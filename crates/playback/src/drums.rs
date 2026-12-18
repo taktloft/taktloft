@@ -13,6 +13,32 @@
 
 use model::DrumPiece;
 
+/// Stable mixer keys for kit pieces. A second piece playing the same sound
+/// still gets a distinct fader. Reserve GM kit keys for "Add lane".
+pub fn mixer_keys(pieces: &[DrumPiece]) -> Vec<u8> {
+    let mut reserved = [false; 128];
+    let mut used = [false; 128];
+    for p in pieces.iter().chain(model::drums::gm_kit().iter()) {
+        reserved[usize::from(drum_key(p) & 127)] = true;
+    }
+    pieces
+        .iter()
+        .map(|p| {
+            let natural = usize::from(drum_key(p) & 127);
+            let lane = if !used[natural] {
+                natural
+            } else {
+                (0..128)
+                    .find(|i| !reserved[*i] && !used[*i])
+                    .or_else(|| used.iter().position(|v| !*v))
+                    .unwrap_or(natural)
+            };
+            used[lane] = true;
+            lane as u8
+        })
+        .collect()
+}
+
 /// The kit key of `piece`: Guitar Pro 7's articulation number (a superset of General MIDI),
 /// derived from the piece's General MIDI note and the technique in its name ("Hi-Hat
 /// (half)"): the text inside the last parentheses, in lower case. Pieces without a known
@@ -62,6 +88,14 @@ mod tests {
         }
     }
 
+    #[test]
+    fn identical_midi_hits_have_independent_faders() {
+        let keys = mixer_keys(&[piece("Kick L", 36), piece("Kick R", 36), piece("Snare", 38)]);
+        assert_eq!(keys[0], 36);
+        assert_ne!(keys[1], 36);
+        assert_ne!(keys[1], 38);
+        assert_eq!(keys[2], 38);
+    }
     #[test]
     fn techniques_map_to_guitar_pros_articulation_numbers() {
         for (name, note, key) in [

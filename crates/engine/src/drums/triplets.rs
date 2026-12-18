@@ -57,7 +57,7 @@ pub(crate) fn on_grid(onset: Rational, tuplet: Option<Tuplet>) -> bool {
 }
 
 /// What the notes of a beat of a bar are: 0 nothing but a hit on the beat (or nothing), 1
-/// straight, 3 or 6 a triplet (eighth or 16th triplets).
+/// straight, 3, 6, 12 or 24 the triplet cells in a quarter.
 pub(crate) const FREE: u8 = 0;
 pub(crate) const STRAIGHT: u8 = 1;
 
@@ -94,8 +94,12 @@ fn division_of(start: Rational, inside: &[&(Rational, Beat)]) -> u8 {
             .iter()
             .all(|(o, _)| quotient(*o - start, unit).is_some())
     };
-    if triplet && on(Rational::new(1, 24)) {
-        return if on(Rational::new(1, 12)) { 3 } else { 6 };
+    if triplet {
+        for division in [3, 6, 12, 24] {
+            if on(Rational::new(1, 4 * i64::from(division))) {
+                return division;
+            }
+        }
     }
     let struck_off_beat = inside
         .iter()
@@ -291,7 +295,7 @@ pub(crate) fn beat_start(at: Rational) -> Rational {
 }
 
 /// Sets (with its velocity) or clears a hit of `piece` at `at` in a triplet beat of cells of
-/// `unit` (1/12 or 1/24): the voice's hits in the beat are written as a triplet group
+/// `unit` (1/12 through 1/96): the voice's hits in the beat are written as a triplet group
 /// (issue #338, point 8). Hits of the voice that aren't on the triplet's cells go to the nearest
 /// one; two on one cell can't be written.
 #[allow(clippy::too_many_arguments)]
@@ -511,7 +515,7 @@ pub(crate) fn plan_divide(
     Ok(out)
 }
 
-/// Whether the triplet group of a voice's beat at `start` has cells of 1/24 (else 1/12), from
+/// The finest triplet grid needed by the voice's beat at `start`, from
 /// its onsets.
 pub(crate) fn unit_of(beats: &[(Rational, Beat)], start: Rational) -> Option<Rational> {
     let inside: Vec<&(Rational, Beat)> = beats
@@ -519,8 +523,7 @@ pub(crate) fn unit_of(beats: &[(Rational, Beat)], start: Rational) -> Option<Rat
         .filter(|(o, b)| b.grace.is_none() && *o >= start && *o < start + beat_length())
         .collect();
     match division_of(start, &inside) {
-        3 => Some(Rational::new(1, 12)),
-        6 => Some(Rational::new(1, 24)),
+        n @ (3 | 6 | 12 | 24) => Some(Rational::new(1, 4 * i64::from(n))),
         _ => None,
     }
 }

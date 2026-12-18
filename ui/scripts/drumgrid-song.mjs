@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The whole song, the lanes and the cursor (issue #311): the standard kit's lanes, the cursor
-// shared with the score both ways, clicks on tiles (the first focuses, the next sets the hit, a
-// quick double-click sets it once), and the grid with a guitar under the cursor. With SHOT=<file>
+// shared with the score both ways, single-click edits and double-click protection,
+// and the grid with a guitar under the cursor. With SHOT=<file>
 // it saves a screenshot of the panel.
 //
 //   node scripts/drumgrid-song.mjs [URL]
@@ -73,23 +73,18 @@ await page.locator(".drumgrid-bar", { has: page.locator(".drumgrid-bar-number", 
 await page.waitForTimeout(200);
 let at = await page.evaluate(() => window.taktloft.editorApi.cursorAt());
 check("a click in the ruler of bar 3 puts the score's cursor on the drums in bar 3", at.track === drum && at.bar === 2, at);
-// The first click focuses a tile and moves the score's cursor; a click on the focused tile sets
-// the hit. On a sound the demo's small kit lacks, the sound joins the kit.
+// One click adds the hit, even on a sound that is not in the demo kit.
 const before = await kitSize();
 const midTom = page.locator('.drumgrid-cell[data-lane="m47"][data-bar="2"][data-step="4"]');
 await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
 await midTom.click();
-await page.waitForTimeout(300);
-check("the first click focuses the tile and sets no hit", (await midTom.evaluate((e) => e === document.activeElement)) && (await midTom.getAttribute("aria-pressed")) === "false" && (await kitSize()) === before);
-at = await page.evaluate(() => window.taktloft.editorApi.cursorAt());
-check("it puts the score's cursor on the drums there", at.track === drum && at.bar === 2, at);
-check("the focused tile has a ring", (await midTom.evaluate((e) => getComputedStyle(e, "::before").boxShadow)) !== "none");
-await midTom.click();
 await settle();
-await page.waitForFunction(() => document.querySelector('.drumgrid-cell[aria-pressed="true"][data-bar="2"][data-step="4"]') !== null, null, { timeout: 5000 });
+const added = page.locator('.drumgrid-cell[aria-pressed="true"][data-bar="2"][data-step="4"]').filter({ has: page.locator(".drum-diamond") });
+await page.waitForFunction(() => [...document.querySelectorAll(".drumgrid-head")][6]?.dataset.lane.startsWith("p"), null, { timeout: 5000 });
+const midKey = await page.locator(".drumgrid-head").nth(6).getAttribute("data-lane");
+check("a single click places the hit in the new lane", (await added.evaluateAll((els) => els.map((el) => el.dataset.lane))).includes(midKey));
 const after = await kitSize();
 check("a hit on the mid tom adds it to the kit", after === before + 1, { before, after });
-await page.waitForFunction(() => [...document.querySelectorAll(".drumgrid-head")][6]?.dataset.lane.startsWith("p"), null, { timeout: 5000 }).catch(() => {});
 const midLane = await page.evaluate(() => [...document.querySelectorAll(".drumgrid-head")][6].querySelector(".drumgrid-lane-name").textContent.trim());
 check("the mid tom keeps its lane", midLane === "Mid tom", midLane);
 at = await page.evaluate(() => window.taktloft.editorApi.cursorAt());
@@ -108,16 +103,18 @@ check("undo takes the hit and the new sound back", (await kitSize()) === before)
   await settle();
   await page.waitForFunction(() => document.querySelector('.drumgrid-cell[data-lane="p1"][data-bar="2"][data-step="3"]')?.getAttribute("aria-pressed") === "true", null, { timeout: 5000 }).catch(() => {});
   check("a double-click sets the hit", (await tile.getAttribute("aria-pressed")) === "true");
-  // Now focused: a double-click clears it, once (not cleared and set again).
-  await tile.dblclick();
+  check("the hit keeps keyboard focus and the focus ring", await tile.evaluate((el) => el === document.activeElement && getComputedStyle(el, "::before").boxShadow !== "none"));
+  // A single click also clears an occupied tile that has lost focus.
+  await page.evaluate(() => window.taktloft.view.canvas.focus());
+  await tile.click();
   await settle();
   await page.waitForFunction(() => document.querySelector('.drumgrid-cell[data-lane="p1"][data-bar="2"][data-step="3"]')?.getAttribute("aria-pressed") === "false", null, { timeout: 5000 }).catch(() => {});
-  check("a double-click on the focused tile clears it", (await tile.getAttribute("aria-pressed")) === "false");
+  check("a single click on an unfocused hit clears it", (await tile.getAttribute("aria-pressed")) === "false");
   await page.evaluate(() => window.taktloft.view.canvas.focus());
   await page.keyboard.press("Control+z");
   await settle();
   await page.waitForFunction(() => document.querySelector('.drumgrid-cell[data-lane="p1"][data-bar="2"][data-step="3"]')?.getAttribute("aria-pressed") === "true", null, { timeout: 5000 }).catch(() => {});
-  check("one undo brings the hit back: the double-click was one change", (await tile.getAttribute("aria-pressed")) === "true");
+  check("one undo brings the hit back", (await tile.getAttribute("aria-pressed")) === "true");
   await page.keyboard.press("Control+z");
   await settle();
   await page.waitForFunction(() => document.querySelector('.drumgrid-cell[data-lane="p1"][data-bar="2"][data-step="3"]')?.getAttribute("aria-pressed") === "false", null, { timeout: 5000 }).catch(() => {});

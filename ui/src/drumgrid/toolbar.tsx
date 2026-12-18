@@ -8,15 +8,36 @@ import { For, Show } from "solid-js";
 import { m } from "../i18n";
 import { Icon } from "../icon";
 import type { Ctx } from "./context";
+import { DrumInstrument, Timing } from "./timing";
 import { LanePicker } from "./lanepicker";
 import { STEPS, straightOf } from "./model";
 import { TripletMenu } from "./tripletmenu";
 
 export function Toolbar(args: { ctx: Ctx }) {
   const {
-    dom, stepId, setStepId, grid, picking, setPicking, drumTracks, shown, choose, step, layouts, groups,
-    offers, addLane, setCollapsed, tabStop, focusCell, targetDivision, tripletPressed, sessionOnly, note,
-    switchBeats, menuAt, setMenuAt,
+    dom,
+    setStepId,
+    grid,
+    picking,
+    setPicking,
+    drumTracks,
+    shown,
+    choose,
+    step,
+    layouts,
+    groups,
+    offers,
+    addLane,
+    setCollapsed,
+    tabStop,
+    focusCell,
+    targetDivision,
+    tripletPressed,
+    sessionOnly,
+    note,
+    switchBeats,
+    menuAt,
+    setMenuAt,
   } = args.ctx;
   return (
     <div class="drumgrid-toolbar">
@@ -36,12 +57,34 @@ export function Toolbar(args: { ctx: Ctx }) {
           {drumTracks()[0].name}
         </span>
       </Show>
+      <DrumInstrument ctx={args.ctx} />
+      <button
+        type="button"
+        class="grid-control"
+        title={m.gridSnapHint()}
+        aria-pressed={args.ctx.snap()}
+        onClick={() => args.ctx.setSnap((v) => !v)}
+      >
+        Snap
+      </button>
       <label class="drumgrid-field">
-        {m.drumGridStep()}
-        <select value={stepId()} onChange={(event) => setStepId(event.currentTarget.value)}>
-          <For each={STEPS}>{(s) => <option value={s.id}>{s.label()}</option>}</For>
+        {m.gridResolution()}
+        <select value={args.ctx.resolution()} onChange={(event) => setStepId(event.currentTarget.value)}>
+          <option value="auto" selected={args.ctx.resolution() === "auto"}>
+            Auto (1/{args.ctx.automatic()})
+          </option>
+          <optgroup label={m.gridStraight()}>
+            <For each={STEPS.slice(0, 7)}>{(s) => <option value={s.id}>{s.label()}</option>}</For>
+          </optgroup>
+          <optgroup label={m.gridTriplets()}>
+            <For each={STEPS.slice(7)}>{(s) => <option value={s.id}>{s.label()}</option>}</For>
+          </optgroup>
         </select>
       </label>
+      <Timing ctx={args.ctx} />
+      <button type="button" class="grid-control grid-zoom" title={m.gridZoomHint()} onClick={() => args.ctx.setZoom(1)}>
+        {Math.round(args.ctx.zoom() * 100)}%
+      </button>
       <Show when={grid() && (offers().kit.length > 0 || offers().more.length > 0 || grid()!.lanes)}>
         <button
           type="button"
@@ -140,7 +183,7 @@ export function Toolbar(args: { ctx: Ctx }) {
         )}
       </Show>
       <span class="drumgrid-hint" title={sessionOnly() ? m.drumGridSessionTriplet() : m.drumGridVelocity()}>
-        {sessionOnly() ? m.drumGridSessionTriplet() : m.drumGridVelocity()}
+        {sessionOnly() ? m.drumGridSessionTriplet() : "ⓘ"}
       </span>
       <Show when={note()}>
         <span class="drumgrid-warning drumgrid-note" role="status">

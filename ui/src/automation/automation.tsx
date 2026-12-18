@@ -16,85 +16,23 @@ import { editorApi } from "../editor-api";
 import { m } from "../i18n";
 import { whenIdle } from "../widgets/edit-sections";
 import type { PanelDefinition, PanelProps } from "../shell/registry";
+import { VOLUME_MIN, VOLUME_MAX } from "../levels";
 import { dbText, panText } from "../tracks";
 import type { AutomationPointSet, Overview } from "../bridge/transport";
-import { curvePath, type Grid, GRIDS, type Knot, SHAPES, snap, Timeline, toPlace, valueAt } from "../widgets/curve";
-import type { AutomationData, LaneTarget, Rat, Shape } from "../bridge/automation";
+import { curvePath, type Grid, GRIDS, SHAPES, snap, Timeline, toPlace, valueAt } from "../widgets/curve";
+import type { AutomationData, LaneTarget, Shape } from "../bridge/automation";
 import { wheelScrollPanel } from "../wheel";
+import { gridName, laneKey, rgb, shapeName, type Preview, type Row, type UiPoint } from "./rows";
 
 const ROW_H = 76;
 const PAD = 9;
 const HEAD = 196;
 
-interface UiPoint extends Knot {
-  /** "" for a point that doesn't exist yet. */
-  id: string;
-  /** Tempo points: the beat's length in whole notes. */
-  unit?: Rat;
-}
-
-interface Row {
-  key: string;
-  kind: "tempo" | "lane";
-  target?: LaneTarget;
-  trackId: string | null;
-  laneId: string | null;
-  label: string;
-  color: string;
-  min: number;
-  max: number;
-  step: number;
-  fine: number;
-  neutral: number | null;
-  points: UiPoint[];
-  shapes: readonly Shape[];
-  format(value: number): string;
-}
-
-interface Preview {
-  row: string;
-  ids: Set<string>;
-  dTime: number;
-  dValue: number;
-  anchor: string;
-}
-
-function rgb(color: [number, number, number] | undefined): string {
-  return color ? `rgb(${color[0]} ${color[1]} ${color[2]})` : "var(--primary)";
-}
-
-function shapeName(shape: Shape): string {
-  switch (shape) {
-    case "step":
-      return m.automationShapeStep();
-    case "linear":
-      return m.automationShapeLinear();
-    case "exponential":
-      return m.automationShapeExponential();
-    case "sCurve":
-      return m.automationShapeSCurve();
-  }
-}
-
-function gridName(grid: Grid): string {
-  switch (grid) {
-    case "bar":
-      return m.automationGridBar();
-    case "beat":
-      return m.automationGridBeat();
-    case "eighth":
-      return m.automationGridEighth();
-    case "sixteenth":
-      return m.automationGridSixteenth();
-    case "off":
-      return m.automationGridOff();
-  }
-}
-
 function AutomationPanel(props: PanelProps) {
   const app: AppStore = props.app;
   const [data, setData] = createSignal<AutomationData | null>(null);
   const [overview, setOverview] = createSignal<Overview | null>(null);
+  const [drumNames,setDrumNames]=createSignal<Record<string,string>>({});
   const [pending, setPending] = createSignal<string[]>([]);
   const [selection, setSelection] = createSignal<{ row: string; ids: string[] }>({ row: "", ids: [] });
   const [preview, setPreview] = createSignal<Preview | null>(null);
@@ -102,6 +40,8 @@ function AutomationPanel(props: PanelProps) {
   const [grid, setGrid] = createSignal<Grid>("beat");
   const [cursor, setCursor] = createSignal<number | null>(null);
   const [menu, setMenu] = createSignal<{ x: number; y: number; row: string } | null>(null);
+  /** The tempo lane's range of values, kept while its points fit (see the rows). */
+  let tempoRange: { song: string; lo: number; hi: number } | null = null;
   const [refocus, setRefocus] = createSignal<string | null>(null);
   let scroller: HTMLDivElement | undefined;
   let cancel: (() => void) | undefined;
@@ -137,6 +77,14 @@ function AutomationPanel(props: PanelProps) {
   });
   createEffect(on(() => [app.state.song.title, app.state.song.fileName, app.state.song.tracks.length], later, { defer: true }));
 
+  createEffect(()=>{
+ const request=app.state.requestedDrum;if(!request)return;
+ const key=laneKey(`drumVolume${request.key}`,request.track);
+ setDrumNames(n=>({...n,[key]:request.label}));
+ setPending(p=>p.includes(key)?p:[...p,key]);
+ app.set("requestedDrum",undefined);
+ requestAnimationFrame(()=>scroller?.querySelector(`[data-lane="${key}"]`)?.scrollIntoView({block:"nearest"}));
+ });
   const timeline = createMemo(() => {
     const d = data();
     return d ? new Timeline(d.bars, d.signatures) : null;
@@ -160,9 +108,16 @@ function AutomationPanel(props: PanelProps) {
         shape: t.ramp ? "linear" : "step",
         unit: t.beatUnit,
       }));
+      // The lane's range stays while its points fit into it: a point added by a click stays
+      // where it was clicked, instead of the lane rescaling under it. It grows when a point
+      // leaves it, and starts anew in another song.
       const values = points.map((p) => p.value);
-      const lo = Math.max(20, Math.floor((Math.min(...values, 120) * 0.8) / 10) * 10);
-      const hi = Math.min(400, Math.ceil((Math.max(...values, 120) * 1.2) / 10) * 10);
+      const song = d.barIds[0] ?? "";
+      const kept = tempoRange;
+      const fits = kept !== null && kept.song === song && Math.min(...values) >= kept.lo && Math.max(...values) <= kept.hi;
+      const lo = fits ? kept.lo : Math.max(20, Math.floor((Math.min(...values, 120) * 0.8) / 10) * 10);
+      const hi = fits ? kept.hi : Math.min(400, Math.ceil((Math.max(...values, 120) * 1.2) / 10) * 10);
+      tempoRange = { song, lo, hi: Math.max(hi, lo + 40) };
       out.push({
         key: "tempo",
         kind: "tempo",
@@ -170,8 +125,8 @@ function AutomationPanel(props: PanelProps) {
         laneId: null,
         label: m.automationTempo(),
         color: "var(--primary)",
-        min: lo,
-        max: Math.max(hi, lo + 40),
+        min: tempoRange.lo,
+        max: tempoRange.hi,
         step: 1,
         fine: 0.1,
         neutral: null,
@@ -189,7 +144,7 @@ function AutomationPanel(props: PanelProps) {
       const label =
         target === "masterVolume"
           ? m.automationMasterVolume()
-          : m.automationTrackLane({ track: trackName(index ?? 0), lane: volume ? m.automationVolume() : m.automationPan() });
+          : m.automationTrackLane({ track: trackName(index ?? 0), lane:target.startsWith("drumVolume")?(drumNames()[key]??m.mixDrumLane()+" "+target.slice(10))+" · dB":volume ? m.automationVolume() : m.automationPan() });
       return {
         key,
         kind: "lane",
@@ -198,8 +153,8 @@ function AutomationPanel(props: PanelProps) {
         laneId: lane?.id ?? null,
         label,
         color: index === null ? "var(--text)" : rgb(ov?.tracks[index]?.color),
-        min: volume ? -60 : -1,
-        max: volume ? 6 : 1,
+        min: volume ? VOLUME_MIN : -1,
+        max: volume ? VOLUME_MAX : 1,
         step: volume ? 0.5 : 0.05,
         fine: volume ? 0.1 : 0.01,
         neutral: 0,
@@ -211,7 +166,11 @@ function AutomationPanel(props: PanelProps) {
     const master = make("masterVolume", null);
     if (master) out.push(master);
     for (let i = 0; i < (ov?.tracks.length ?? 0); i++) {
-      for (const target of ["trackVolume", "trackPan"] as const) {
+      const targets=new Set<LaneTarget>(["trackVolume","trackPan"]);
+ for(const key of [...lanes.keys(),...pending()]){
+ if(key.startsWith("drumVolume")&&key.endsWith(":"+i))targets.add(key.split(":")[0] as LaneTarget);
+ }
+      for (const target of targets) {
         const row = make(target, i);
         if (row) out.push(row);
       }
@@ -417,15 +376,28 @@ function AutomationPanel(props: PanelProps) {
     left: number;
     top: number;
     locked: boolean;
+    scale: number;
   }
   let drag: DragState | null = null;
+
+  /** Window pixels per pixel of the lane: the panel is zoomed with the interface size, while
+   *  the pointer's coordinates are the window's. */
+  const scaleOf = (svg: Element) => {
+    const width = Number(svg.getAttribute("width")) || 0;
+    const shown = svg.getBoundingClientRect().width;
+    return width > 0 && shown > 0 ? shown / width : 1;
+  };
+  /** The interface size's zoom, for what is placed at window coordinates (the menu). */
+  const uiZoom = () => Number(getComputedStyle(document.documentElement).getPropertyValue("--ui-zoom")) || 1;
 
   function pointerDown(event: PointerEvent, row: Row): void {
     if (event.button !== 0) return;
     const svg = event.currentTarget as SVGSVGElement;
     const box = svg.getBoundingClientRect();
-    const x = event.clientX - box.left;
-    const y = event.clientY - box.top;
+    const scale = scaleOf(svg);
+    // Where the pointer is in the lane, in its own pixels: the point goes exactly there.
+    const x = (event.clientX - box.left) / scale;
+    const y = (event.clientY - box.top) / scale;
     const hit = (event.target as Element).closest("[data-point]") as SVGElement | null;
     const tl = timeline();
     if (!tl) return;
@@ -458,6 +430,7 @@ function AutomationPanel(props: PanelProps) {
       left: box.left,
       top: box.top,
       locked: row.kind === "tempo" && point.time === 0,
+      scale,
     };
   }
 
@@ -468,7 +441,7 @@ function AutomationPanel(props: PanelProps) {
     if (!d.moved && Math.hypot(event.clientX - d.x0, event.clientY - d.y0) < 3) return;
     d.moved = true;
     const row = d.row;
-    const pos = (event.clientX - d.left) / barWidth() - d.grab;
+    const pos = (event.clientX - d.left) / d.scale / barWidth() - d.grab;
     const raw = tl.timeAt(Math.max(pos, 0));
     const target = event.shiftKey || grid() === "off" ? raw : snap(tl, raw, grid());
     let dTime = d.locked ? 0 : target - d.anchor.time;
@@ -480,7 +453,7 @@ function AutomationPanel(props: PanelProps) {
     } else dTime = 0;
     const fine = event.ctrlKey || event.altKey;
     const per = (ROW_H - 2 * PAD) / (row.max - row.min);
-    const delta = (-(event.clientY - d.y0) / per) * (fine ? 0.2 : 1);
+    const delta = (-(event.clientY - d.y0) / d.scale / per) * (fine ? 0.2 : 1);
     let value = d.anchor.value + delta;
     value = event.shiftKey ? Math.round(value * 100) / 100 : roundTo(value, fine ? row.fine : row.step);
     let dValue = value - d.anchor.value;
@@ -604,7 +577,9 @@ function AutomationPanel(props: PanelProps) {
     if (!event.ctrlKey) return wheelScrollPanel(event, scroller, ".au-head");
     event.preventDefault();
     const box = scroller.getBoundingClientRect();
-    zoom(event.deltaY < 0 ? 1.15 : 1 / 1.15, event.clientX - box.left - HEAD);
+    const lane = scroller.querySelector(".au-svg");
+    const scale = lane ? scaleOf(lane) : 1;
+    zoom(event.deltaY < 0 ? 1.15 : 1 / 1.15, (event.clientX - box.left) / scale - HEAD);
   }
 
   const playingBar = () => {
@@ -830,7 +805,7 @@ function AutomationPanel(props: PanelProps) {
                         e.preventDefault();
                         const id = hit.dataset.id ?? "";
                         if (!(selection().row === row.key && selection().ids.includes(id))) select(row.key, [id]);
-                        setMenu({ x: e.clientX, y: e.clientY, row: row.key });
+                        setMenu({ x: e.clientX / uiZoom(), y: e.clientY / uiZoom(), row: row.key });
                       }}
                     >
                       <path class="au-grid" d={gridPath().bars} />
@@ -930,10 +905,6 @@ function AutomationPanel(props: PanelProps) {
       </Show>
     </div>
   );
-}
-
-function laneKey(target: LaneTarget, index: number | null): string {
-  return target === "masterVolume" ? "masterVolume" : `${target}:${index}`;
 }
 
 export const automationPanel: PanelDefinition = {

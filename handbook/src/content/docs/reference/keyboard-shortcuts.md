@@ -127,7 +127,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Tab</kbd> | Move through the controls of the channel strips ([More](/getting-started/mixer/)) |
 | <kbd>↑</kbd>, <kbd>↓</kbd> | On a fader: half a decibel up or down (Shift: a tenth) ([More](/getting-started/mixer/)) |
 | <kbd>Page up</kbd>, <kbd>Page down</kbd> | On a fader: three decibels up or down ([More](/getting-started/mixer/)) |
-| <kbd>Home</kbd>, <kbd>End</kbd> | On a fader: +6 dB, or minus infinity ([More](/getting-started/mixer/)) |
+| <kbd>Home</kbd>, <kbd>End</kbd> | On a fader: +10 dB, or minus infinity ([More](/getting-started/mixer/)) |
 | <kbd>Enter</kbd> | On the level number: type a level in decibels; Enter applies it, Esc cancels ([More](/getting-started/mixer/)) |
 | <kbd>←</kbd>, <kbd>→</kbd> | On the pan knob: 5 % left or right (Shift: 1 %); Delete centres it ([More](/getting-started/mixer/)) |
 | <kbd>Enter</kbd> | On the M and S buttons: mute, solo ([More](/getting-started/mixer/)) |

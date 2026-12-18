@@ -38,7 +38,7 @@ const soundfont = join(root, "apps/desktop/sounds/MuseScore_General.sf3");
 const server = spawn(devserver, ["--port", String(port), "--ui", join(root, "ui/dist"), ...(existsSync(soundfont) ? ["--soundfont", soundfont] : [])], {
   cwd: root,
   stdio: "ignore",
-  env: { ...process.env, CLAP_PATH: clap, TAKTLOFT_PLUGIN_PATH: "" },
+  env: { ...process.env, TAKTLOFT_PLUGIN_PATH_ONLY: clap },
 });
 // However the script ends, the devserver it started doesn't stay behind on its port.
 process.on("exit", () => server.kill("SIGKILL"));
@@ -72,16 +72,38 @@ await page.waitForTimeout(400);
 const json = (path) => page.evaluate((p) => fetch(p).then((r) => r.json()), path);
 
 // ---- The insert rack ---------------------------------------------------------------------
-const strip = (track) => page.locator(`.channel-strip[data-track="${track}"]`);
+const strip = (track) => page.locator(`.console:not(.inspector-strip) .channel-strip[data-track="${track}"]`);
 const rack = strip(0).locator(".insert-rack");
-const slots = (track) => page.evaluate((t) => document.querySelectorAll(`.channel-strip[data-track="${t}"] .rack-slot`).length, track);
-const strips = await page.locator(".channel-strip").count();
+const slots = (track) => page.evaluate((t) => document.querySelectorAll(`.console:not(.inspector-strip) .channel-strip[data-track="${t}"] .rack-slot`).length, track);
+const strips = await page.locator(".console:not(.inspector-strip) .channel-strip").count();
 // The mixer shows as many strips as fit (#352): each of them has a rack.
-check("each strip has an insert rack", strips > 0 && (await page.locator(".channel-strip .insert-rack").count()) === strips, strips);
+check("each strip has an insert rack", strips > 0 && (await page.locator(".console:not(.inspector-strip) .channel-strip .insert-rack").count()) === strips, strips);
+
+// Modifier clicks on controls select without operating them. A plain click resets the anchor.
+const marked = () => page.locator(".console:not(.inspector-strip) .track-strip.selected").evaluateAll((els) => els.map((el) => el.dataset.track).join(","));
+await strip(0).locator(".scribble").click();
+await strip(2).locator(".mix-toggle.solo").click({ modifiers: ["Control"] });
+check("Ctrl adds one strip without toggling solo", (await marked()) === "0,2" && (await strip(2).locator(".mix-toggle.solo").getAttribute("aria-pressed")) === "false");
+await strip(3).locator(".fader-input").click({ modifiers: ["Shift"] });
+check("Shift extends the selection from the last Ctrl click", (await marked()) === "0,2,3");
+await strip(2).locator(".input-stage .knob").click();
+check("a plain click on a selected channel isolates it", (await marked()) === "2");
+await strip(0).locator(".scribble").click({ modifiers: ["Shift"] });
+check("the recent single click anchors a backwards range", (await marked()) === "0,1,2");
+await strip(1).locator(".scribble").click({ button: "right" });
+check("right-click preserves the selected channels", (await marked()) === "0,1,2");
+await page.keyboard.press("Escape");
+await strip(3).locator(".pan-row .knob").click();
+check("a normal click outside the selection replaces it", (await marked()) === "3");
+await strip(3).locator(".scribble").click({ modifiers: ["Control"] });
+check("Ctrl can deselect the final strip", (await marked()) === "");
+await strip(0).locator(".scribble").click();
 
 // ---- The amp: the guitar's first insert (#382) ------------------------------------------------
 let inserts = await json("api/inserts");
 const amp0 = inserts.tracks[0][0];
+const bars = (i) => strip(i).locator(".meter-peak").count();
+check("mono guitar and stereo drums use their own layouts even before playback", (await bars(0)) === 1 && (await bars(3)) === 2);
 check("the demo guitar's rack starts with the amp", (await rack.locator(".rack-name").first().textContent()) === "Taktloft Amp");
 check("the player has it, with the preset's settings", amp0?.format === "built-in" && amp0.amp?.preset === "crunch" && amp0.amp.gain === amp0.amp.defaults.gain, amp0);
 const sounds = await json("api/sounds");
@@ -138,20 +160,20 @@ await page.waitForTimeout(200);
 check("Escape closes the panel", (await page.locator(".amp-panel").count()) === 0);
 
 await rack.locator(".rack-power").first().click();
-await page.waitForFunction(() => document.querySelector('.channel-strip[data-track="0"] .rack-slot')?.classList.contains("bypassed"));
+await page.waitForFunction(() => document.querySelector('.console:not(.inspector-strip) .channel-strip[data-track="0"] .rack-slot')?.classList.contains("bypassed"));
 check("the power button bypasses the amp", (await json("api/inserts")).tracks[0][0].bypass === true);
 await rack.locator(".rack-power").first().click();
-await page.waitForFunction(() => !document.querySelector('.channel-strip[data-track="0"] .rack-slot')?.classList.contains("bypassed"));
+await page.waitForFunction(() => !document.querySelector('.console:not(.inspector-strip) .channel-strip[data-track="0"] .rack-slot')?.classList.contains("bypassed"));
 await rack.locator(".rack-slot").first().hover();
 await rack.locator(".rack-remove").first().click();
-await page.waitForFunction(() => document.querySelectorAll('.channel-strip[data-track="0"] .rack-slot').length === 0);
+await page.waitForFunction(() => document.querySelectorAll('.console:not(.inspector-strip) .channel-strip[data-track="0"] .rack-slot').length === 0);
 check("× removes the amp", (await json("api/inserts")).tracks[0].length === 0);
 await rack.locator(".rack-add").click();
 await page.waitForFunction(() => document.querySelector(".insert-popover .picker-item") !== null, null, { timeout: 15000 });
 check("the amp is first in the + list", (await page.locator(".insert-popover .picker-name").first().textContent()) === "Taktloft Amp");
 await page.locator(".insert-popover .picker-search").fill("taktloft amp");
 await page.locator(".insert-popover .picker-search").press("Enter");
-await page.waitForFunction(() => document.querySelectorAll('.channel-strip[data-track="0"] .rack-slot').length === 1, null, { timeout: 15000 });
+await page.waitForFunction(() => document.querySelectorAll('.console:not(.inspector-strip) .channel-strip[data-track="0"] .rack-slot').length === 1, null, { timeout: 15000 });
 amp = (await json("api/inserts")).tracks[0][0];
 check("+ adds it again, with the track's preset", amp?.amp?.preset === "crunch", amp);
 
@@ -162,28 +184,30 @@ await page.waitForFunction(() => document.querySelector(".insert-popover .picker
 check("+ opens the plugin search", await page.locator(".insert-popover .picker-item").first().isVisible());
 await page.locator(".insert-popover .picker-search").fill("test gain");
 await page.locator(".insert-popover .picker-search").press("Enter");
-await page.waitForFunction(() => document.querySelectorAll('.channel-strip[data-track="0"] .rack-slot').length === 2, null, { timeout: 15000 });
+await page.waitForFunction(() => document.querySelectorAll('.console:not(.inspector-strip) .channel-strip[data-track="0"] .rack-slot').length === 2, null, { timeout: 15000 });
 check("Enter adds the plugin and the popover closes", (await page.locator(".insert-popover").count()) === 0);
 check("the rack shows it after the amp", (await rack.locator(".rack-name").nth(1).textContent()) === "Taktloft Test Gain");
 inserts = await json("api/inserts");
+check("the stereo insert opens two real meter bars", (await bars(0)) === 2 && (await strip(0).locator(".meter-canvas").evaluate((el) => el.clientWidth)) === 54);
 check("the player has it on track 1", inserts.tracks[0].length === 2 && inserts.tracks[0][1].name === "Taktloft Test Gain", inserts.tracks[0]);
 
 await rack.locator(".rack-power").nth(1).click();
-await page.waitForFunction(() => document.querySelectorAll('.channel-strip[data-track="0"] .rack-slot')[1]?.classList.contains("bypassed"));
+await page.waitForFunction(() => document.querySelectorAll('.console:not(.inspector-strip) .channel-strip[data-track="0"] .rack-slot')[1]?.classList.contains("bypassed"));
 inserts = await json("api/inserts");
+check("bypass recovers the mono meter", (await bars(0)) === 1);
 check("the power button bypasses it", inserts.tracks[0][1].bypass === true);
 await rack.locator(".rack-power").nth(1).click();
-await page.waitForFunction(() => !document.querySelectorAll('.channel-strip[data-track="0"] .rack-slot')[1]?.classList.contains("bypassed"));
+await page.waitForFunction(() => !document.querySelectorAll('.console:not(.inspector-strip) .channel-strip[data-track="0"] .rack-slot')[1]?.classList.contains("bypassed"));
 
 // Drag the plugin above the amp.
 const before = (await json("api/inserts")).tracks[0].map((i) => i.id);
-await rack.locator(".rack-slot").nth(1).dragTo(rack.locator(".rack-slot").nth(0));
+await rack.locator(".rack-slot").nth(1).dragTo(rack.locator(".rack-slot").nth(0),{targetPosition:{x:40,y:2}});
 await page.waitForTimeout(500);
 const after = (await json("api/inserts")).tracks[0].map((i) => i.id);
 check("dragging a row moves the insert", after.join() === [before[1], before[0]].join(), { before, after });
 await rack.locator(".rack-slot").first().hover();
 await rack.locator(".rack-remove").first().click();
-await page.waitForFunction(() => document.querySelectorAll('.channel-strip[data-track="0"] .rack-slot').length === 1);
+await page.waitForFunction(() => document.querySelectorAll('.console:not(.inspector-strip) .channel-strip[data-track="0"] .rack-slot').length === 1);
 check("× removes it", (await json("api/inserts")).tracks[0].length === 1);
 check("the master has a rack too", (await page.locator(".master-strip .insert-rack .rack-add").count()) === 1);
 check("the song now has unsaved changes", (await json("api/song")).dirty === true);
@@ -196,14 +220,14 @@ await rack.locator(".rack-add").click();
 await page.waitForFunction(() => document.querySelector(".insert-popover .picker-item") !== null, null, { timeout: 15000 });
 await page.locator(".insert-popover .picker-search").fill("test gain");
 await page.locator(".insert-popover .picker-search").press("Enter");
-await page.waitForFunction(() => document.querySelectorAll('.channel-strip[data-track="0"] .rack-slot').length === 2, null, { timeout: 15000 });
+await page.waitForFunction(() => document.querySelectorAll('.console:not(.inspector-strip) .channel-strip[data-track="0"] .rack-slot').length === 2, null, { timeout: 15000 });
 await page.waitForTimeout(200);
 /** The top of each part in every strip (the master too), and whether each name is fully shown. */
 const layout = () =>
   page.evaluate(() => {
     const parts = [".pan-row", ".mute-solo", ".fader-row", ".db-readout", ".scribble"];
-    const console_ = document.querySelector(".console").getBoundingClientRect();
-    const strips = [...document.querySelectorAll(".channel-strip")];
+    const console_ = document.querySelector(".console:not(.inspector-strip)").getBoundingClientRect();
+    const strips = [...document.querySelectorAll(".console:not(.inspector-strip) .channel-strip")];
     const tops = Object.fromEntries(parts.map((p) => [p, strips.map((s) => Math.round(s.querySelector(p).getBoundingClientRect().top))]));
     const names = strips.map((s) => {
       const r = s.querySelector(".scribble").getBoundingClientRect();
@@ -225,7 +249,7 @@ check("... and every name is still shown", lines.names.every(Boolean), lines);
 await page.evaluate((height) => window.taktloft.dock.api.getPanel("mixer").group.api.setSize({ height }), mixerHeight);
 await rack.locator(".rack-slot").nth(1).hover();
 await rack.locator(".rack-remove").nth(1).click();
-await page.waitForFunction(() => document.querySelectorAll('.channel-strip[data-track="0"] .rack-slot').length === 1);
+await page.waitForFunction(() => document.querySelectorAll('.console:not(.inspector-strip) .channel-strip[data-track="0"] .rack-slot').length === 1);
 
 // A click on a track's name: the cursor goes to that track and the Edit panel shows its Track tab.
 await page.evaluate(() => (window.taktloft.dock.show("inspector"), window.taktloft.dock.show("mixer")));

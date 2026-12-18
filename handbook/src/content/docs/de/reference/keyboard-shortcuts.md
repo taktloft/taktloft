@@ -127,7 +127,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Tab</kbd> | Durch die Regler der Kanalzüge gehen ([Mehr](/getting-started/mixer/)) |
 | <kbd>↑</kbd>, <kbd>↓</kbd> | Am Fader: ein halbes Dezibel hoch oder runter (Umschalt: ein Zehntel) ([Mehr](/getting-started/mixer/)) |
 | <kbd>Bild ↑</kbd>, <kbd>Bild ↓</kbd> | Am Fader: drei Dezibel hoch oder runter ([Mehr](/getting-started/mixer/)) |
-| <kbd>Pos1</kbd>, <kbd>Ende</kbd> | Am Fader: +6 dB, oder minus unendlich ([Mehr](/getting-started/mixer/)) |
+| <kbd>Pos1</kbd>, <kbd>Ende</kbd> | Am Fader: +10 dB, oder minus unendlich ([Mehr](/getting-started/mixer/)) |
 | <kbd>Eingabe</kbd> | Auf der Pegelzahl: einen Pegel in Dezibel tippen; Eingabe übernimmt, Esc bricht ab ([Mehr](/getting-started/mixer/)) |
 | <kbd>←</kbd>, <kbd>→</kbd> | Am Pan-Regler: 5 % nach links oder rechts (Umschalt: 1 %); Entf zentriert ihn ([Mehr](/getting-started/mixer/)) |
 | <kbd>Eingabe</kbd> | Auf den Tasten M und S: stumm, Solo ([Mehr](/getting-started/mixer/)) |

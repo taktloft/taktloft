@@ -148,6 +148,13 @@ impl TempoMap {
         s.start.to_f64() + s.position_at(seconds - s.seconds)
     }
 
+    /// Instantaneous quarter notes per minute on the performance clock.
+    pub fn qpm_at_seconds(&self, seconds: f64) -> f64 {
+        let i = self.segments.partition_point(|s| s.seconds <= seconds);
+        let s = &self.segments[i.max(1) - 1];
+        s.qpm_at(s.position_at((seconds - s.seconds).max(0.0)))
+    }
+
     /// Quarter notes per minute at `position`.
     pub fn qpm(&self, position: Rational) -> f64 {
         let s = self.segment_at(position);

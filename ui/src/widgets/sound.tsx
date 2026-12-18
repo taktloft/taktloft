@@ -26,6 +26,7 @@ import { registerSection } from "../shell/registry";
 import { idText } from "../bridge/protocol";
 import { editorApi } from "../editor-api";
 import { change } from "./edit/inspection";
+import { createHoverInfo } from "./hoverinfo";
 
 const NO_SOUNDS: SoundState = { kit: { state: "missing" }, scanning: false, instruments: [], tracks: [] };
 
@@ -45,8 +46,10 @@ export interface SoundController {
   dispose: () => void;
 }
 
-export function createSoundController(transport: Transport): SoundController {
-  const [state, setLoaded] = createSignal<SoundState>(NO_SOUNDS);
+export function createSoundController(transport: Transport, refreshOutputs?: () => Promise<void>): SoundController {
+  const [state, setLoaded] = createSignal<SoundState>(NO_SOUNDS, {
+    equals: (a, b) => JSON.stringify(a) === JSON.stringify(b),
+  });
   const [problem, setProblem] = createSignal<string | null>(null);
   const [loading, setLoading] = createSignal<string | null>(null);
   let polling: ReturnType<typeof setTimeout> | undefined;
@@ -54,7 +57,10 @@ export function createSoundController(transport: Transport): SoundController {
   const windows = watchPluginWindows(() => void refresh());
   const setState = (next: SoundState) => {
     setLoaded(next);
-    windows.update(next.tracks.some((t) => t.plugin?.editorOpen === true));
+    windows.update(
+      next.tracks.some((t) => t.plugin?.editorOpen === true),
+      next.tracks.some((t) => t.plugin?.crashed === false),
+    );
   };
   const dispose = () => {
     clearTimeout(polling);
@@ -99,12 +105,16 @@ export function createSoundController(transport: Transport): SoundController {
       setLoading(plugin?.name ?? null);
       try {
         await run(() => transport.setSound(track, kind, plugin?.key));
+        await refreshOutputs?.();
       } finally {
         setLoading(null);
       }
     },
     editor: (track, open) => run(() => transport.soundEditor(track, open)),
-    restore: () => run(() => transport.restoreSounds()),
+    restore: async () => {
+      await run(() => transport.restoreSounds());
+      await refreshOutputs?.();
+    },
     rescan: async () => {
       await transport.rescanPlugins();
       await refresh();
@@ -118,7 +128,7 @@ const controllers = new WeakMap<AppStore, SoundController>();
 export function controllerFor(app: AppStore): SoundController {
   let controller = controllers.get(app);
   if (!controller) {
-    controller = createSoundController(app.transport);
+    controller = createSoundController(app.transport, () => app.inserts.refresh());
     controllers.set(app, controller);
   }
   return controller;
@@ -162,7 +172,11 @@ function optionText(kind: SoundKind, sound: TrackSound): string {
     case "soundfont":
       return m.soundOptSoundFont();
     default:
-      return sound.plugin ? m.soundChosenPlugin({ name: sound.plugin.name }) : m.soundChoosePlugin();
+      return sound.plugin?.crashed
+        ? m.pluginStopped({ name: sound.plugin.name })
+        : sound.plugin
+          ? m.soundChosenPlugin({ name: sound.plugin.name })
+          : m.soundChoosePlugin();
   }
 }
 
@@ -202,11 +216,13 @@ export function SoundSection(props: { app: AppStore }) {
   };
   const matches = createMemo(() => {
     const words = query().toLowerCase().split(/\s+/).filter(Boolean);
-    return ctl
-      .state()
-      .instruments.filter((p) => words.every((w) => `${p.name} ${p.vendor} ${p.format}`.toLowerCase().includes(w)))
-      // Drum plugins first on drum tracks.
-      .sort((a, b) => (isDrums() ? Number(b.drum) - Number(a.drum) : 0));
+    return (
+      ctl
+        .state()
+        .instruments.filter((p) => words.every((w) => `${p.name} ${p.vendor} ${p.format}`.toLowerCase().includes(w)))
+        // Drum plugins first on drum tracks.
+        .sort((a, b) => (isDrums() ? Number(b.drum) - Number(a.drum) : 0))
+    );
   });
   const busy = () => ctl.loading() !== null;
 
@@ -277,9 +293,12 @@ export function SoundSection(props: { app: AppStore }) {
         <fieldset class="sound" onKeyDown={keydown}>
           <legend>{m.soundGroupLabel({ track: info()?.name || m.trackUnnamed({ number: track() + 1 }) })}</legend>
           <For each={current().options}>
-            {(kind) => (
+            {(kind) => {
+              // The current model’s explanation shows next to the pointer over the option.
+              const info = kind === "guitar" ? createHoverInfo(() => modelText(current())) : undefined;
+              return (
               <div class="sound-choice">
-                <label class="sound-option">
+                <label class="sound-option" {...info?.handlers} aria-description={info?.text()}>
                   <input
                     type="radio"
                     name={`sound-${track()}`}
@@ -293,16 +312,15 @@ export function SoundSection(props: { app: AppStore }) {
                 {/* What more there is to say about an option stands directly under it, and only
                     while it is the chosen one (#572). */}
                 <div class="sound-details">
-                  <Show when={kind === "guitar" && current().choice === "guitar" && current().plays === "guitar"}>
-                    <p class="sound-note">{modelText(current())}</p>
-                  </Show>
                   <Show when={kind === "kit" && current().choice === "kit"}>
                     <Show when={kitProblem()}>{(text) => <p class="sound-status">{text()}</p>}</Show>
                     <Show when={current().plays === "kit"}>
                       <p class="sound-note">{m.soundKitCredit()}</p>
                     </Show>
                     <Show when={current().coverage !== null && (current().coverage ?? 1) < 0.995}>
-                      <p class="sound-note">{m.soundKitCoverage({ percent: Math.round((current().coverage ?? 0) * 100) })}</p>
+                      <p class="sound-note">
+                        {m.soundKitCoverage({ percent: Math.round((current().coverage ?? 0) * 100) })}
+                      </p>
                     </Show>
                   </Show>
                   <Show when={kind === "soundfont" && current().choice === "soundfont" && current().presets.length > 0}>
@@ -316,7 +334,10 @@ export function SoundSection(props: { app: AppStore }) {
                       >
                         <For each={current().presets}>
                           {(preset) => (
-                            <option value={String(isDrums() ? preset.program : preset.bank)} selected={(isDrums() ? preset.program : preset.bank) === presetValue()}>
+                            <option
+                              value={String(isDrums() ? preset.program : preset.bank)}
+                              selected={(isDrums() ? preset.program : preset.bank) === presetValue()}
+                            >
                               {preset.name}
                             </option>
                           )}
@@ -329,7 +350,7 @@ export function SoundSection(props: { app: AppStore }) {
                       {(plugin) => (
                         <div class="sound-plugin">
                           <span class="sound-plugin-name">
-                            {plugin().name}
+                            {plugin().crashed ? m.pluginStopped({ name: plugin().name }) : plugin().name}
                             <span class="insert-format">{plugin().format}</span>
                           </span>
                           <button
@@ -365,7 +386,9 @@ export function SoundSection(props: { app: AppStore }) {
                               if (first) void pick(first);
                             } else if (event.key === "ArrowDown") {
                               event.preventDefault();
-                              (event.currentTarget.parentElement?.querySelector(".picker-item") as HTMLElement | null)?.focus();
+                              (
+                                event.currentTarget.parentElement?.querySelector(".picker-item") as HTMLElement | null
+                              )?.focus();
                             }
                           }}
                         />
@@ -383,8 +406,10 @@ export function SoundSection(props: { app: AppStore }) {
                                       (next as HTMLElement | null)?.focus();
                                     };
                                     const item = event.currentTarget.parentElement;
-                                    if (event.key === "ArrowDown") move(item?.nextElementSibling?.firstElementChild ?? null);
-                                    else if (event.key === "ArrowUp") move(item?.previousElementSibling?.firstElementChild ?? search ?? null);
+                                    if (event.key === "ArrowDown")
+                                      move(item?.nextElementSibling?.firstElementChild ?? null);
+                                    else if (event.key === "ArrowUp")
+                                      move(item?.previousElementSibling?.firstElementChild ?? search ?? null);
                                   }}
                                 >
                                   <span class="picker-name">{plugin.name}</span>
@@ -407,9 +432,20 @@ export function SoundSection(props: { app: AppStore }) {
                                 ? m.soundPluginNone()
                                 : m.soundPluginNoMatch()
                               : ""}
-                          <Show when={!ctl.state().scanning && matches().length === 0 && !offeredInPicker(query()) && ctl.state().instruments.length === 0}>
+                          <Show
+                            when={
+                              !ctl.state().scanning &&
+                              matches().length === 0 &&
+                              !offeredInPicker(query()) &&
+                              ctl.state().instruments.length === 0
+                            }
+                          >
                             {" "}
-                            <button type="button" class="help-link" onClick={() => openHandbook("how-to/install-free-instruments")}>
+                            <button
+                              type="button"
+                              class="help-link"
+                              onClick={() => openHandbook("how-to/install-free-instruments")}
+                            >
                               {m.soundPluginHelp()}
                             </button>
                           </Show>
@@ -441,7 +477,8 @@ export function SoundSection(props: { app: AppStore }) {
                   </Show>
                 </div>
               </div>
-            )}
+              );
+            }}
           </For>
 
           <Show when={ctl.loading()}>

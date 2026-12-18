@@ -283,6 +283,8 @@ fn parse_fake_updates(text: &str) -> Result<updates::Mode, String> {
 static FAKE_UPDATES: std::sync::OnceLock<updates::FakeUpdates> = std::sync::OnceLock::new();
 
 fn main() -> Result<()> {
+    // Match the desktop's plugin isolation, also for the browser integration tests.
+    workspace::app::desktop_host();
     let args = Args::parse();
     if let Some(mode) = args.fake_updates {
         let _ = FAKE_UPDATES.set(updates::FakeUpdates::new(mode));

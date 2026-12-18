@@ -8,7 +8,7 @@ use crate::Id;
 /// One mixer channel: a track's, or the master's (where only `volume_db` counts).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ChannelMix {
-    /// `-60` and below is silence.
+    /// `-100` and below is silence.
     pub volume_db: f32,
     /// -1.0 (left) to 1.0 (right).
     pub pan: f32,

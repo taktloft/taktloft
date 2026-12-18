@@ -150,6 +150,8 @@ fn placeholder() -> Workspace {
     Workspace::blank("Guitar", None)
 }
 
+pub use player::desktop_host;
+
 /// Makes plugin windows belong to the host's main window (`id`: its native handle), so
 /// Windows keeps them in front of it (#322).
 pub fn set_plugin_window_owner(id: u64) {

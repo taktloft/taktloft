@@ -37,8 +37,7 @@ export function createTiles(ctx: StatePart) {
     return out;
   });
 
-  /** The hits under each tile (`bar:cell:piece`), in time order: a tile shows how many notes
-   * lie under it when they are more than one, or one off its start (issue #338). */
+  /** The hits under each tile (`bar:cell:piece`), in drawing order from earliest to latest. */
   const tiles = createMemo(() => {
     const map = new Map<string, Grid["hits"]>();
     const list = layouts();
@@ -60,7 +59,7 @@ export function createTiles(ctx: StatePart) {
     const c = layouts()[bar]?.cells[cell];
     return c ? tileAt(lane, bar, cell)?.find((h) => Math.abs(tickOf(h) - c.start) < 1e-9) : undefined;
   };
-  /** How many notes a tile shows it covers (0: none, or one on its start). */
+  /** Note count for the tooltip and accessible label (0: none, or one on its start). */
   const countAt = (lane: Lane, bar: number, cell: number) => {
     const list = tileAt(lane, bar, cell);
     if (!list) return 0;

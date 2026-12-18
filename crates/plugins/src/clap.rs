@@ -12,8 +12,8 @@ use std::any::Any;
 use std::cell::{Cell, OnceCell, RefCell};
 use std::ffi::{CStr, CString};
 use std::path::Path;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, atomic::AtomicU32};
 use std::thread::ThreadId;
 use std::time::{Duration, Instant};
 
@@ -38,7 +38,9 @@ use clack_extensions::state::{HostState, HostStateImpl, PluginState};
 use clack_extensions::thread_check::{HostThreadCheck, HostThreadCheckImpl};
 use clack_extensions::timer::{HostTimer, HostTimerImpl, PluginTimer, TimerId};
 use clack_host::events::Match;
-use clack_host::events::event_types::{MidiEvent, NoteOffEvent, NoteOnEvent};
+use clack_host::events::event_types::{
+    MidiEvent, NoteOffEvent, NoteOnEvent, TransportEvent, TransportFlags,
+};
 use clack_host::prelude::*;
 
 use crate::midi;
@@ -319,11 +321,12 @@ pub(crate) struct ClapPlugin {
     posix_fd: Option<PluginPosixFd>,
     editor: Option<Editor>,
     ports: String,
-    latency: u32,
+    latency: Arc<AtomicU32>,
 }
 
 /// Audio port layout: channel count per port and which port is the main one.
 struct Ports {
+    names: Vec<String>,
     channels: Vec<usize>,
     main: Option<usize>,
 }
@@ -332,6 +335,7 @@ fn audio_ports(instance: &mut PluginInstance<Host>, is_input: bool) -> Ports {
     let ext: Option<PluginAudioPorts> =
         instance.access_handler(|h| h.plugin.get().and_then(|p| p.get_extension()));
     let mut ports = Ports {
+        names: Vec::new(),
         channels: Vec::new(),
         main: None,
     };
@@ -348,6 +352,9 @@ fn audio_ports(instance: &mut PluginInstance<Host>, is_input: bool) -> Ports {
             if ports.main.is_none() && info.flags.contains(AudioPortFlags::IS_MAIN) {
                 ports.main = Some(ports.channels.len());
             }
+            ports
+                .names
+                .push(String::from_utf8_lossy(info.name).into_owned());
             ports.channels.push(info.channel_count as usize);
         }
     }
@@ -428,6 +435,17 @@ impl ClapPlugin {
 
         let inputs = audio_ports(&mut instance, true);
         let outputs = audio_ports(&mut instance, false);
+        let mut pairs = crate::OutputPairs::default();
+        if info.kind == crate::Kind::Instrument {
+            for (i, &count) in outputs.channels.iter().enumerate() {
+                pairs.add(
+                    i,
+                    count,
+                    outputs.main,
+                    outputs.names.get(i).map_or("", String::as_str),
+                );
+            }
+        }
         let notes = note_port(&mut instance);
         let ports = format!(
             "audio in {:?}, out {:?} (main {:?}), notes {}",
@@ -457,7 +475,9 @@ impl ClapPlugin {
         let alloc = |channels: &[usize]| -> Vec<Vec<Vec<f32>>> {
             channels.iter().map(|&n| vec![vec![0.0; max]; n]).collect()
         };
+        let latency = Arc::new(AtomicU32::new(latency));
         let processor = ClapProcessor {
+            latency: latency.clone(),
             name: info.name.clone(),
             processor: stopped.into(),
             input_ports: AudioPorts::with_capacity(
@@ -469,8 +489,15 @@ impl ClapPlugin {
                 outputs.channels.len(),
             ),
             inputs: alloc(&inputs.channels),
+            pairs,
             outputs: alloc(&outputs.channels),
             main_in: inputs.main,
+            aux: inputs
+                .channels
+                .iter()
+                .enumerate()
+                .position(|(idx, n)| Some(idx) != inputs.main && (1..=2).contains(n)),
+            keyed: false,
             main_out: outputs.main,
             events: EventBuffer::with_capacity(1024),
             notes: notes.map(|(port, clap, _)| (port, clap)),
@@ -479,6 +506,7 @@ impl ClapPlugin {
             bent: 0,
             held: [0; 16],
             steady_time: 0,
+            transport: None,
         };
         let plugin = ClapPlugin {
             instance,
@@ -505,7 +533,7 @@ impl ClapPlugin {
     }
 
     pub(crate) fn latency(&self) -> u32 {
-        self.latency
+        self.latency.load(Ordering::Relaxed)
     }
 
     pub(crate) fn has_editor(&self) -> bool {
@@ -654,6 +682,18 @@ impl ClapPlugin {
 
     /// Main-thread housekeeping: callbacks, timers, resize and close requests.
     pub(crate) fn idle(&mut self, windows: &mut Windows) {
+        if self
+            .instance
+            .access_handler(|h| h.latency_changed.replace(false))
+        {
+            let ext: Option<PluginLatency> = self
+                .instance
+                .access_handler(|h| h.plugin.get().and_then(|p| p.get_extension()));
+            if let Some(ext) = ext {
+                self.latency
+                    .store(ext.get(&self.instance.plugin_handle()), Ordering::Relaxed);
+            }
+        }
         let callback = self
             .instance
             .access_shared_handler(|s| s.callback_requested.swap(false, Ordering::AcqRel));
@@ -735,14 +775,18 @@ impl ClapPlugin {
 // Audio-thread side
 
 struct ClapProcessor {
+    latency: Arc<AtomicU32>,
     name: String,
     processor: PluginAudioProcessor<Host>,
     input_ports: AudioPorts,
     output_ports: AudioPorts,
     /// Port → channel → samples, each `max_frames` long.
     inputs: Vec<Vec<Vec<f32>>>,
+    pairs: crate::OutputPairs,
     outputs: Vec<Vec<Vec<f32>>>,
     main_in: Option<usize>,
+    aux: Option<usize>,
+    keyed: bool,
     main_out: Option<usize>,
     events: EventBuffer,
     notes: Option<(u16, bool)>,
@@ -755,6 +799,7 @@ struct ClapProcessor {
     /// Held keys per channel, for all-notes-off.
     held: [u128; 16],
     steady_time: u64,
+    transport: Option<TransportEvent>,
 }
 
 impl ClapProcessor {
@@ -852,6 +897,57 @@ impl ClapProcessor {
 }
 
 impl Processor for ClapProcessor {
+    fn mono_outputs(&self) -> u64 {
+        self.pairs.mono_outputs(self.main_out, &self.outputs)
+    }
+    fn output_names(&self) -> &[String] {
+        &self.pairs.names
+    }
+    fn output(&self, i: usize) -> Option<(&[f32], &[f32])> {
+        self.pairs.read(i, &self.outputs)
+    }
+    fn has_sidechain(&self) -> bool {
+        self.aux.is_some()
+    }
+    fn sidechain(&mut self, l: &[f32], r: &[f32]) {
+        if let Some(port) = self.aux.and_then(|i| self.inputs.get_mut(i)) {
+            if port.len() == 1 {
+                for ((dst, a), b) in port[0].iter_mut().zip(l).zip(r) {
+                    *dst = (*a + *b) * 0.5;
+                }
+            } else if port.len() == 2 {
+                port[0][..l.len()].copy_from_slice(l);
+                port[1][..r.len()].copy_from_slice(r);
+            }
+            self.keyed = true;
+        }
+    }
+    fn set_transport(&mut self, t: audio::Transport) {
+        use TransportFlags as F;
+        let mut flags =
+            F::HAS_TEMPO | F::HAS_BEATS_TIMELINE | F::HAS_SECONDS_TIMELINE | F::HAS_TIME_SIGNATURE;
+        flags.set(F::IS_PLAYING, t.playing);
+        flags.set(F::IS_LOOP_ACTIVE, t.loop_beats[1] > t.loop_beats[0]);
+        self.transport = Some(TransportEvent {
+            header: Default::default(),
+            flags,
+            tempo: t.bpm,
+            tempo_inc: 0.,
+            song_pos_beats: t.beats.into(),
+            song_pos_seconds: t.seconds.into(),
+            loop_start_beats: t.loop_beats[0].into(),
+            loop_end_beats: t.loop_beats[1].into(),
+            loop_start_seconds: t.loop_seconds[0].into(),
+            loop_end_seconds: t.loop_seconds[1].into(),
+            bar_start: t.bar_start.into(),
+            bar_number: t.bar,
+            time_signature_numerator: t.numerator.into(),
+            time_signature_denominator: t.denominator.into(),
+        });
+    }
+    fn latency_frames(&self) -> Option<u32> {
+        Some(self.latency.load(Ordering::Relaxed))
+    }
     fn name(&self) -> &str {
         &self.name
     }
@@ -862,7 +958,12 @@ impl Processor for ClapProcessor {
 
     fn process(&mut self, events: &[Event], left: &mut [f32], right: &mut [f32]) {
         let n = left.len();
+        self.pairs.clear(&mut self.outputs, n);
+        let keyed = std::mem::take(&mut self.keyed);
         for (p, port) in self.inputs.iter_mut().enumerate() {
+            if keyed && Some(p) == self.aux {
+                continue;
+            }
             for (c, channel) in port.iter_mut().enumerate() {
                 let buf = &mut channel[..n];
                 match (Some(p) == self.main_in, c) {
@@ -904,8 +1005,9 @@ impl Processor for ClapProcessor {
             &InputEvents::from_buffer(&self.events),
             &mut OutputEvents::void(),
             Some(self.steady_time),
-            None,
+            self.transport.as_ref(),
         );
+        self.pairs.valid = result.is_ok();
         self.steady_time += n as u64;
         let Some(main) = self.main_out.and_then(|m| self.outputs.get(m)) else {
             left.fill(0.0);

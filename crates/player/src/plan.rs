@@ -375,6 +375,11 @@ impl Plan {
         let origin = resumed.unwrap_or(0.0);
         let loop_occurrences = looping.clone();
         let timeline = Timeline {
+            signatures: performance
+                .bars
+                .iter()
+                .map(|o| score.master_bars[o.bar].time_signature)
+                .collect(),
             occurrences,
             loop_occurrences,
             origin,

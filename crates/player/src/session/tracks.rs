@@ -79,7 +79,7 @@ impl Session {
             })
             .collect();
         let move_insert = |mut item: SavedInsert| {
-            if item.track != MASTER {
+            if item.track != MASTER && !audio::is_bus(item.track) {
                 item.track = went.get(item.track).copied().flatten()?;
             }
             Some(item)
@@ -104,6 +104,7 @@ impl Session {
         self.mix = mix;
         self.sounds = sounds;
         self.tracks = count;
+        self.console.remap(&went);
 
         // The tracks that are new to the player take what the document has for them.
         let inserts: Vec<SavedInsert> = saved
@@ -118,6 +119,9 @@ impl Session {
             .collect();
         self.restore_inserts(score, inserts);
         self.restore_sounds(score, choices);
+        if let Err(e) = self.sync_returns(score) {
+            self.missing.push(e);
+        }
 
         // What the song is to hold now, in the new order.
         self.save_settings();

@@ -11,6 +11,19 @@
 .drumgrid {
   /* Hits in the track's colour, kept in a middle lightness and with some colour, so a dark
      track colour still shows on the dark theme and a pale one on the light theme. */
+  --bg1: #272525;
+  --bg2: #1d1b1b;
+  --bg3: #393536;
+  --line: #393738;
+  --border: #514f50;
+  --text: #e9e7e5;
+  --muted: #c0bab8;
+  --faint: #aaa7a5;
+  --primary: #eaa858;
+  --primary-text: #ffce96;
+  --on-primary: #1a1613;
+  color: var(--text);
+  color-scheme: dark;
   --hit-color: var(--lane-color);
   display: flex;
   flex-direction: column;
@@ -199,8 +212,13 @@
   color: var(--muted);
 }
 
+.drumgrid .drumgrid-g {
+  --gt: color-mix(in srgb, var(--gc), #fff 62%);
+}
 .drumgrid-hint {
-  flex: 1;
+  flex: 0 0 auto;
+  margin-left: auto;
+  cursor: help;
   min-width: 0;
   overflow: hidden;
   color: var(--faint);
@@ -480,15 +498,42 @@
   --hit-color: var(--gc);
 }
 
-.g-crash { --gc: var(--drum-crash); --gt: var(--drum-crash-text); }
-.g-china { --gc: var(--drum-china); --gt: var(--drum-china-text); }
-.g-splash { --gc: var(--drum-splash); --gt: var(--drum-splash-text); }
-.g-ride { --gc: var(--drum-ride); --gt: var(--drum-ride-text); }
-.g-hi-hat { --gc: var(--drum-hi-hat); --gt: var(--drum-hi-hat-text); }
-.g-toms { --gc: var(--drum-toms); --gt: var(--drum-toms-text); }
-.g-snare { --gc: var(--drum-snare); --gt: var(--drum-snare-text); }
-.g-kick { --gc: var(--drum-kick); --gt: var(--drum-kick-text); }
-.g-percussion { --gc: var(--drum-percussion); --gt: var(--drum-percussion-text); }
+.g-crash {
+  --gc: var(--drum-crash);
+  --gt: var(--drum-crash-text);
+}
+.g-china {
+  --gc: var(--drum-china);
+  --gt: var(--drum-china-text);
+}
+.g-splash {
+  --gc: var(--drum-splash);
+  --gt: var(--drum-splash-text);
+}
+.g-ride {
+  --gc: var(--drum-ride);
+  --gt: var(--drum-ride-text);
+}
+.g-hi-hat {
+  --gc: var(--drum-hi-hat);
+  --gt: var(--drum-hi-hat-text);
+}
+.g-toms {
+  --gc: var(--drum-toms);
+  --gt: var(--drum-toms-text);
+}
+.g-snare {
+  --gc: var(--drum-snare);
+  --gt: var(--drum-snare-text);
+}
+.g-kick {
+  --gc: var(--drum-kick);
+  --gt: var(--drum-kick-text);
+}
+.g-percussion {
+  --gc: var(--drum-percussion);
+  --gt: var(--drum-percussion-text);
+}
 
 /* A group in the name column: its header, then its lanes. The header stays at the top while
    the group's lanes scroll under it, until the next group's header pushes it away. */
@@ -641,7 +686,11 @@
   width: calc(var(--step) - 6px);
   height: 14px;
   border-radius: 3px;
-  background: color-mix(in oklab, var(--gc) calc(var(--velocity, 70) * 1%), color-mix(in oklab, var(--gc) 16%, var(--bg1)));
+  background: color-mix(
+    in oklab,
+    var(--gc) calc(var(--velocity, 70) * 1%),
+    color-mix(in oklab, var(--gc) 16%, var(--bg1))
+  );
   pointer-events: auto;
 }
 
@@ -885,7 +934,7 @@
 
 /* The focused tile: a ring in the accent, also after a click (a click on it sets the hit). */
 .drumgrid-cell:focus::before {
-  box-shadow: 0 0 0 2px var(--primary-text);
+  box-shadow: inset 0 0 0 1px var(--primary-text);
 }
 
 /* Not the app's pressed button: the tile shows the hit. */
@@ -915,23 +964,11 @@
 }
 
 .drumgrid-cell[data-triplet="true"][aria-pressed="true"]::before {
-  background: color-mix(in oklab, var(--hit-color) calc(var(--velocity, 70) * 1%), color-mix(in oklab, var(--primary) 11%, var(--bg2)));
-}
-
-/* How many notes lie under a tile (a grid coarser than the notes, issue #338). */
-.drumgrid-count {
-  position: absolute;
-  inset: 2px;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  color: var(--on-primary);
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  text-shadow: 0 0 2px rgb(0 0 0 / 0.45);
-  pointer-events: none;
+  background: color-mix(
+    in oklab,
+    var(--hit-color) calc(var(--velocity, 70) * 1%),
+    color-mix(in oklab, var(--primary) 11%, var(--bg2))
+  );
 }
 
 /* An accent: a small mark at the top of the tile. */
@@ -1006,4 +1043,124 @@
 /* A group's row in a bar's cells: empty, the band is drawn over it. */
 .drumgrid-band-row {
   grid-column: 1 / -1;
+}
+
+.drumgrid-toolbar {
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 5px 8px;
+  max-height: 46%;
+  overflow-y: auto;
+}
+.drumgrid-toolbar .drum-instrument {
+  min-width: 100px;
+  max-width: 180px;
+}
+.drumgrid-toolbar .grid-control,
+.grid-nudge button,
+.grid-timing select,
+.drumgrid-toolbar .drum-instrument {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg2);
+  color: var(--text);
+  padding: 4px 8px;
+  font-size: 11px;
+}
+.grid-control[aria-pressed="true"],
+.grid-control[aria-expanded="true"] {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 16%, var(--bg2));
+}
+.grid-control:hover,
+.grid-nudge button:hover {
+  background: var(--bg3);
+}
+.grid-timing {
+  order: 10;
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  font-size: 11px;
+  padding: 6px 2px;
+  border-top: 1px solid var(--line);
+}
+.grid-timing label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px;
+}
+.grid-timing input {
+  grid-column: span 2;
+  width: 112px;
+  accent-color: var(--primary);
+  height: 14px;
+}
+.grid-timing output,
+.grid-zoom,
+.grid-nudge {
+  font-variant-numeric: tabular-nums;
+}
+.grid-timing select {
+  grid-column: span 2;
+}
+.grid-nudge {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.drumgrid-bar::before {
+  left: -1px;
+}
+.drumgrid .drumgrid-cell::before,
+.drumgrid .drumgrid-cell[data-offbeat]::before,
+.drumgrid .drumgrid-cell[data-triplet]::before {
+  inset: 0;
+  border-radius: 0;
+  background: var(--bg2);
+  border-right: 1px solid color-mix(in srgb, var(--line), transparent 40%);
+  border-bottom: 1px solid var(--line);
+}
+.drumgrid .drumgrid-cell[data-offbeat="true"]::before {
+  background: color-mix(in srgb, var(--bg3) 34%, var(--bg2));
+}
+.drumgrid .drumgrid-cell[data-offbeat][aria-pressed="true"]::before {
+  background: color-mix(in srgb,var(--hit-color) 12%,var(--bg2));
+}
+.drumgrid .drumgrid-cell[data-beat="true"][data-offbeat]::before {
+  border-left: 1px solid var(--border);
+}
+.drumgrid .drumgrid-cell[data-triplet]:hover::before {
+  background: color-mix(in srgb, var(--primary) 16%, var(--bg2));
+}
+.drumgrid .drumgrid-cell {
+  overflow: visible;
+}
+.drum-diamond {
+  position: absolute;
+  top: 50%;
+  pointer-events: none;
+  width: 11px;
+  height: 11px;
+  z-index: 1;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border: 1px solid #13171d;
+  border-radius: 1px;
+  background: color-mix(in srgb, #fafbff calc(35% + var(--velocity) * 0.5%), #69727f);
+  box-shadow: 1px 1px 2px #0005;
+}
+.drumgrid-cell[data-accent="true"] .drum-diamond {
+  outline: 1px solid var(--text);
+}
+.drumgrid .drumgrid-cell[data-accent="true"]::after {
+  display: none;
+}
+.drumgrid-ruler {
+  background: linear-gradient(var(--bg3), var(--bg2));
+}
+.drumgrid-selection {
+  background: color-mix(in srgb, #4ccbc6 16%, transparent);
+  pointer-events: none;
 }

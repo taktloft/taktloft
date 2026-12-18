@@ -232,7 +232,7 @@ Detail: [`plan/sound.md`](plan/sound.md); guitar engine and amp: [ADR 0005](adr/
 ### 12.1 Engine
 No allocation, locks or I/O on the audio thread; compiled event streams swapped atomically;
 tracks processed in parallel (ADR 0002). To come: delay compensation (#236), multi-output
-(#241), sends (#284), offline render (#157), freeze (#240); out-of-process plugins (#292).
+(#241), sends (#284), offline render (#157), freeze (#240); out-of-process plugins (#293).
 
 ### 12.2 Playback compiler: score → performance events (not MIDI)
 Events carry string, fret, pitch, velocity, technique and continuous curves; third-party

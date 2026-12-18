@@ -192,7 +192,7 @@ fn the_end_stops() {
     assert!(Plan::new(&score, 99, &Settings::default()).is_err());
 }
 
-/// The demo's Guitar 2 plays bars 17–23 in 7/8 (a meter region): eight local bars of seven
+/// The demo's Guitar 2 plays bars 17Ã¢â‚¬â€œ23 in 7/8 (a meter region): eight local bars of seven
 /// eighths. Both the SoundFont compiler and the guitar engine play them, in time.
 #[test]
 fn a_meter_region_plays_its_local_bars() {
@@ -209,7 +209,7 @@ fn a_meter_region_plays_its_local_bars() {
         .iter()
         .filter(|n| n.start >= from - 1e-9 && n.start < to - 1e-9)
         .collect();
-    // 8 bars × 7 eighths, one note each.
+    // 8 bars Ãƒâ€” 7 eighths, one note each.
     assert_eq!(notes.len(), 56);
     // Evenly spaced eighths across the bar lines of the master bars.
     let eighth = (to - from) / 56.0;
@@ -351,4 +351,88 @@ fn a_play_starts_at_a_beat_inside_a_bar_in_its_first_pass() {
     .timeline;
     assert!((t.from - seconds(first, length / 2.0)).abs() < 1e-9);
     assert_eq!(t.looping.is_some(), elsewhere > bar);
+}
+
+#[test]
+fn plugin_clock_tracks_speed_ramps_count_in_pause_and_partial_loops() {
+    use playback::{TempoMap, TempoPoint};
+    use timing::Rational;
+    let rate = 48_000.0;
+    let score = score("gp5/repeat-close.gp5");
+    let mut t = Plan::new(&score, 0, &soundfont()).unwrap().timeline;
+    t.performance.tempo = TempoMap::new(&[
+        TempoPoint {
+            position: Rational::new(0, 1),
+            qpm: 90.,
+            ramp: true,
+        },
+        TempoPoint {
+            position: Rational::new(1, 1),
+            qpm: 150.,
+            ramp: false,
+        },
+    ]);
+    t.speed = 0.5;
+    t.signatures[0] = timing::TimeSignature {
+        numerator: 6,
+        denominator: 8,
+    };
+    t.count_in = 1.;
+    let automation = t.automation(rate);
+    let at = |s: f64| {
+        automation
+            .transport((s * rate).round() as u64, true)
+            .unwrap()
+    };
+    let pre = at(0.);
+    assert_eq!((pre.bpm, pre.beats, pre.bar), (45., -0.75, -1));
+    let first = at(1.);
+    assert_eq!(
+        (first.numerator, first.denominator, first.beats),
+        (6, 8, 0.)
+    );
+    let mid = at(1. + t.performance.tempo.seconds(Rational::new(1, 2)) / t.speed);
+    assert!((mid.bpm - 60.).abs() < 0.001 && (mid.beats - 2.).abs() < 0.001);
+    assert!(!automation.transport(0, false).unwrap().playing);
+    t.from = 0.5;
+    t.looping = Some((0.25, 1.25));
+    t.count_in = 0.;
+    let automation = t.automation(rate);
+    let start = automation.transport(0, true).unwrap();
+    let wrap = automation.transport((1.5 * rate) as u64, true).unwrap();
+    let next = automation.transport((3.5 * rate) as u64, true).unwrap();
+    assert_eq!(start.seconds, 1.);
+    assert_eq!(wrap.seconds, 0.5);
+    assert_eq!(wrap, next);
+    assert_eq!(wrap.loop_beats[0], wrap.beats);
+}
+
+#[test]
+fn nudge_moves_only_the_selected_drum_performance() {
+    let score = engine::demo::score();
+    let mut plan = Plan::new(&score, 0, &soundfont()).unwrap();
+    let parts = &plan.timeline.performance.parts;
+    let i = parts
+        .iter()
+        .position(|p| p.drums && !p.notes.is_empty())
+        .unwrap();
+    let first = parts[i].notes[0].start;
+    let other = parts
+        .iter()
+        .position(|p| !p.drums && !p.notes.is_empty())
+        .unwrap();
+    let same = parts[other].notes[0].start;
+    plan.groove(&[crate::groove::Groove {
+        track: parts[i].track,
+        grid: 16,
+        quantize: 0.,
+        swing: 0.,
+        unit: 8,
+        random: 0.,
+        nudge: 12.,
+        human: 0.,
+    }]);
+    let parts = &plan.timeline.performance.parts;
+    assert!((parts[i].notes[0].start - first - 0.012).abs() < 1e-8);
+    assert_eq!(parts[other].notes[0].start, same);
 }

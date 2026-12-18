@@ -16,7 +16,7 @@
 //! Where the controls act: after the track's inserts (plugins), before the sum. The master
 //! volume acts after the master chain.
 
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
 
 /// The track number that addresses the master: its chain in [`crate::InsertChange`]s and its
 /// volume in automation lanes. Here because both `graph` and `automation` need it, and
@@ -24,7 +24,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 pub const MASTER: usize = usize::MAX;
 
 /// Gains below this many decibels count as silence (the bottom of a fader).
-pub const MIN_DB: f32 = -60.0;
+pub const MIN_DB: f32 = -100.0;
 
 /// Linear gain of a level in decibels; `MIN_DB` and below is exactly silence.
 pub fn db_to_gain(db: f32) -> f32 {
@@ -79,8 +79,20 @@ struct Channel {
     solo_exempt: AtomicBool,
     /// The loudest sample since the last `take_peaks`, f32 bits (non-negative floats order
     /// like their bit patterns, so `fetch_max` on the bits is a max on the values).
-    peak: AtomicU32,
+    peak: [AtomicU32; 2],
+    rms: Energy,
+    drum_active: AtomicBool,
+    drums: Box<[DrumControl]>,
 }
+struct DrumControl {
+    width: AtomicU32,
+    gain: AtomicU32,
+    peak: [AtomicU32; 2],
+    energy: Energy,
+}
+/// Unscaled post-fader sample peak and RMS for one active drum return.
+pub type DrumReading = (usize, u8, [f32; 2], [f32; 2]);
+type RmsFrame = (Vec<[f32; 2]>, Vec<[f32; 2]>, [f32; 2]);
 
 impl Channel {
     fn new() -> Channel {
@@ -90,7 +102,17 @@ impl Channel {
             mute: AtomicBool::new(false),
             solo: AtomicBool::new(false),
             solo_exempt: AtomicBool::new(false),
-            peak: AtomicU32::new(0),
+            peak: Default::default(),
+            rms: Energy::default(),
+            drum_active: AtomicBool::new(false),
+            drums: (0..128)
+                .map(|_| DrumControl {
+                    width: AtomicU32::new(0),
+                    gain: AtomicU32::new(1f32.to_bits()),
+                    peak: Default::default(),
+                    energy: Energy::default(),
+                })
+                .collect(),
         }
     }
 }
@@ -101,7 +123,10 @@ pub struct Mixer {
     /// Linear gain, f32 bits.
     master: AtomicU32,
     /// The loudest sample of the left and right master output since the last `take_peaks`.
+    master_rms: Energy,
+    bus_rms: [Energy; crate::BUS_COUNT],
     master_peak: [AtomicU32; 2],
+    bus_peaks: [[AtomicU32; 2]; crate::BUS_COUNT],
 }
 
 /// Raises a stored peak to `peak`; NaN, infinity and silence change nothing.
@@ -111,16 +136,160 @@ fn raise(slot: &AtomicU32, peak: f32) {
     }
 }
 
+/// Pack the sum of squares and its frame count together so the UI can drain
+/// whole blocks, even when a poll lands between two audio callbacks.
+#[derive(Default)]
+struct Energy([AtomicU64; 2]);
+impl Energy {
+    fn add(&self, sums: [f32; 2], frames: usize) {
+        for (slot, sum) in self.0.iter().zip(sums) {
+            // Rust 1.88 still calls try_update fetch_update.
+            #[allow(deprecated)]
+            let _ = slot.fetch_update(Relaxed, Relaxed, |v| {
+                let n = (v >> 32) as u32;
+                let old = f32::from_bits(v as u32);
+                let total = old + sum;
+                let (n, s) = if n > u32::MAX - frames as u32 || !total.is_finite() {
+                    (frames as u32, if sum.is_finite() { sum } else { 0. })
+                } else {
+                    (n + frames as u32, total)
+                };
+                Some((u64::from(n) << 32) | u64::from(s.to_bits()))
+            });
+        }
+    }
+    fn take(&self) -> [f32; 2] {
+        self.0.each_ref().map(|slot| {
+            let v = slot.swap(0, Relaxed);
+            (f32::from_bits(v as u32) / ((v >> 32).max(1) as f32)).sqrt()
+        })
+    }
+}
 impl Mixer {
+    pub fn set_drum_image(&self, track: usize, key: usize, mono: Option<bool>) {
+        if let Some(k) = self.channel(track).and_then(|c| c.drums.get(key)) {
+            k.width.store(
+                match mono {
+                    None => 0,
+                    Some(true) => 1,
+                    Some(false) => 2,
+                },
+                Relaxed,
+            );
+        }
+    }
+    pub(crate) fn drum_image(&self, track: usize) -> [Option<bool>; 128] {
+        let Some(c) = self.channel(track) else {
+            return [None; 128];
+        };
+        std::array::from_fn(|i| {
+            let k = &c.drums[i];
+            match k.width.load(Relaxed) {
+                0 => None,
+                1 => Some(true),
+                _ => Some(false),
+            }
+        })
+    }
+    pub fn set_drums(&self, track: usize, gains: &[f32; 128]) {
+        if let Some(c) = self.channel(track) {
+            for (k, g) in c.drums.iter().zip(gains) {
+                k.gain.store(g.to_bits(), Relaxed);
+            }
+            c.drum_active.store(gains.iter().any(|g| *g != 1.), Relaxed);
+        }
+    }
+    pub(crate) fn drum_gains(&self, track: usize, auto: Option<&[f32; 128]>) -> Option<[f32; 128]> {
+        let c = self.channel(track)?;
+        if !c.drum_active.load(Relaxed) {
+            return auto.copied();
+        }
+        Some(std::array::from_fn(|i| {
+            f32::from_bits(c.drums[i].gain.load(Relaxed)) * auto.map_or(1., |a| a[i])
+        }))
+    }
+    pub(crate) fn note_drums(&self, track: usize, levels: &[[[f32; 2]; 2]; 128], frames: usize) {
+        if let Some(c) = self.channel(track) {
+            for (d, [peak, power]) in c.drums.iter().zip(levels) {
+                if *peak != [0.; 2] || d.energy.0[0].load(Relaxed) != 0 {
+                    for (slot, v) in d.peak.iter().zip(peak) {
+                        raise(slot, *v);
+                    }
+                    d.energy.add(*power, frames);
+                }
+            }
+        }
+    }
+    pub fn take_drums(&self) -> Vec<DrumReading> {
+        let mut out = vec![];
+        for (track, c) in self.channels.iter().enumerate() {
+            for (key, d) in c.drums.iter().enumerate() {
+                if d.energy.0[0].load(Relaxed) == 0 {
+                    continue;
+                }
+                let rms = d.energy.take();
+                let peak = d
+                    .peak
+                    .each_ref()
+                    .map(|v| f32::from_bits(v.swap(0, Relaxed)));
+                if peak != [0.; 2] {
+                    out.push((track, key as u8, peak, rms));
+                }
+            }
+        }
+        out
+    }
+    pub fn take_rms(&self, buses: usize) -> RmsFrame {
+        (
+            self.channels.iter().map(|c| c.rms.take()).collect(),
+            self.bus_rms.iter().take(buses).map(Energy::take).collect(),
+            self.master_rms.take(),
+        )
+    }
+    pub(crate) fn track_levels(&self, i: usize, p: [(f32, f32); 2], frames: usize) {
+        if let Some(c) = self.channel(i) {
+            c.rms.add(p.map(|x| x.1), frames);
+            self.note_peak(i, p.map(|x| x.0));
+        }
+    }
+    pub(crate) fn master_levels(&self, l: &[f32], r: &[f32]) {
+        let [a, b] = [l, r].map(|s| {
+            s.iter()
+                .fold((0f32, 0f32), |(p, e), x| (p.max(x.abs()), e + x * x))
+        });
+        self.note_master_peak(a.0, b.0);
+        self.master_rms.add([a.1, b.1], l.len());
+    }
+
     /// Controls for `tracks` tracks: unity volume, centred, nothing muted or soloed.
     pub fn new(tracks: usize) -> Mixer {
         Mixer {
             channels: (0..tracks).map(|_| Channel::new()).collect(),
             master: AtomicU32::new(1.0f32.to_bits()),
+            master_rms: Energy::default(),
+            bus_rms: std::array::from_fn(|_| Energy::default()),
             master_peak: [AtomicU32::new(0), AtomicU32::new(0)],
+            bus_peaks: std::array::from_fn(|_| Default::default()),
         }
     }
 
+    pub(crate) fn note_bus(&self, index: usize, levels: [(f32, f32); 2], frames: usize) {
+        self.bus_rms[index].add(levels.map(|x| x.1), frames);
+        let value = levels.map(|x| x.0);
+        for (slot, peak) in self.bus_peaks[index].iter().zip(value) {
+            raise(slot, peak);
+        }
+    }
+    pub fn take_bus_peaks(&self, n: usize) -> Vec<[f32; 2]> {
+        self.bus_peaks
+            .iter()
+            .take(n)
+            .map(|p| {
+                p.each_ref()
+                    .map(|slot| f32::from_bits(slot.swap(0, Relaxed)))
+            })
+            .collect()
+    }
     pub fn len(&self) -> usize {
         self.channels.len()
     }
@@ -202,9 +371,11 @@ impl Mixer {
     }
 
     /// Audio thread: a track's loudest sample in this block (after volume and pan).
-    pub(crate) fn note_peak(&self, track: usize, peak: f32) {
+    pub(crate) fn note_peak(&self, track: usize, peak: [f32; 2]) {
         if let Some(c) = self.channel(track) {
-            raise(&c.peak, peak);
+            for (slot, value) in c.peak.iter().zip(peak) {
+                raise(slot, value);
+            }
         }
     }
 
@@ -217,13 +388,13 @@ impl Mixer {
     /// The loudest sample (linear, 1.0 is full scale) of every track since the last call, in
     /// `tracks` (cleared and refilled), and of the master's left and right output. Resets
     /// them. Any thread; allocates only if `tracks` has to grow.
-    pub fn take_peaks(&self, tracks: &mut Vec<f32>) -> [f32; 2] {
+    pub fn take_peaks(&self, tracks: &mut Vec<[f32; 2]>) -> [f32; 2] {
         tracks.clear();
-        tracks.extend(
-            self.channels
-                .iter()
-                .map(|c| f32::from_bits(c.peak.swap(0, Relaxed))),
-        );
+        tracks.extend(self.channels.iter().map(|c| {
+            c.peak
+                .each_ref()
+                .map(|slot| f32::from_bits(slot.swap(0, Relaxed)))
+        }));
         [
             f32::from_bits(self.master_peak[0].swap(0, Relaxed)),
             f32::from_bits(self.master_peak[1].swap(0, Relaxed)),
@@ -302,29 +473,32 @@ impl Ramp {
         self.add_peak(out, input, target);
     }
 
-    /// Like [`Ramp::add`], and returns the largest `|input * gain|` of the block, in the same
+    /// Like [`Ramp::add`], and returns the peak and sum of squares of this contribution, in the same
     /// pass.
-    pub fn add_peak(&mut self, out: &mut [f32], input: &[f32], target: f32) -> f32 {
+    pub fn add_peak(&mut self, out: &mut [f32], input: &[f32], target: f32) -> (f32, f32) {
+        let mut sum = 0.;
         let mut peak = 0.0f32;
         if self.current == target {
             if target != 0.0 {
                 for (o, x) in out.iter_mut().zip(input) {
                     let y = x * target;
                     *o += y;
+                    sum += y * y;
                     peak = peak.max(y.abs());
                 }
             }
-            return peak;
+            return (peak, sum);
         }
         let mut gain = self.current;
         for (o, x) in out.iter_mut().zip(input) {
             gain = approach(gain, target);
             let y = x * gain;
             *o += y;
+            sum += y * y;
             peak = peak.max(y.abs());
         }
         self.current = gain;
-        peak
+        (peak, sum)
     }
 
     /// Multiplies `buffer` by the gain, moving towards `target`.
@@ -367,31 +541,44 @@ mod tests {
     #[test]
     fn peaks_keep_the_loudest_value_and_reset_when_taken() {
         let mixer = Mixer::new(2);
-        mixer.note_peak(0, 0.25);
-        mixer.note_peak(0, 0.75);
-        mixer.note_peak(0, 0.5);
-        mixer.note_peak(1, 2.0);
+        mixer.note_peak(0, [0.25, 0.9]);
+        mixer.note_peak(0, [0.75, 0.2]);
+        mixer.note_peak(0, [0.5, 0.0]);
+        mixer.note_peak(1, [2.0, 0.0]);
         mixer.note_master_peak(0.1, 0.9);
         mixer.note_master_peak(0.4, 0.2);
         let mut tracks = Vec::new();
         assert_eq!(mixer.take_peaks(&mut tracks), [0.4, 0.9]);
-        assert_eq!(tracks, [0.75, 2.0]);
+        assert_eq!(tracks, [[0.75, 0.9], [2.0, 0.0]]);
         // Taken: back to silence.
         assert_eq!(mixer.take_peaks(&mut tracks), [0.0, 0.0]);
-        assert_eq!(tracks, [0.0, 0.0]);
+        assert_eq!(tracks, [[0.0; 2]; 2]);
     }
 
     #[test]
+    fn rms_uses_every_sample_and_resets() {
+        let m = Mixer::new(1);
+        m.track_levels(0, [(1., 1.), (0., 0.)], 1);
+        m.track_levels(0, [(0., 0.), (1., 1.)], 3);
+        m.master_levels(&[0.5; 4], &[0.; 4]);
+        m.note_bus(0, [(1., 2.), (0., 0.)], 4);
+        let (t, b, master) = m.take_rms(1);
+        assert_eq!(t[0], [0.5, 0.5]);
+        assert_eq!(master, [0.5, 0.]);
+        assert_eq!(b[0], [0.5f32.sqrt(), 0.]);
+        assert_eq!(m.take_rms(1).0[0], [0., 0.]);
+    }
+    #[test]
     fn peaks_ignore_nan_infinity_and_unknown_tracks() {
         let mixer = Mixer::new(1);
-        mixer.note_peak(0, 0.5);
-        mixer.note_peak(0, f32::NAN);
-        mixer.note_peak(0, f32::INFINITY);
-        mixer.note_peak(0, -1.0);
-        mixer.note_peak(5, 1.0);
+        mixer.note_peak(0, [0.5, 0.0]);
+        mixer.note_peak(0, [f32::NAN, 0.0]);
+        mixer.note_peak(0, [f32::INFINITY, 0.0]);
+        mixer.note_peak(0, [-1.0, 0.0]);
+        mixer.note_peak(5, [1.0, 0.0]);
         let mut tracks = Vec::new();
         mixer.take_peaks(&mut tracks);
-        assert_eq!(tracks, [0.5]);
+        assert_eq!(tracks, [[0.5, 0.0]]);
     }
 
     #[test]
@@ -399,11 +586,11 @@ mod tests {
         let mut ramp = Ramp::at(0.5);
         let mut out = vec![0.0; 4];
         let peak = ramp.add_peak(&mut out, &[1.0, -2.0, 0.5, 0.0], 0.5);
-        assert_eq!(peak, 1.0);
+        assert_eq!(peak, (1.0, 1.3125));
         assert_eq!(out, [0.5, -1.0, 0.25, 0.0]);
         // A silent target adds nothing and reports silence.
         let mut silent = Ramp::at(0.0);
-        assert_eq!(silent.add_peak(&mut out, &[1.0; 4], 0.0), 0.0);
+        assert_eq!(silent.add_peak(&mut out, &[1.0; 4], 0.0), (0., 0.));
     }
 
     #[test]
@@ -427,6 +614,7 @@ mod tests {
     fn decibels_convert_and_the_bottom_is_silence() {
         assert_eq!(db_to_gain(0.0), 1.0);
         assert!((db_to_gain(-6.0) - 0.5012).abs() < 1e-3);
+        assert!((db_to_gain(-60.0) - 0.001).abs() < 1e-8);
         assert_eq!(db_to_gain(MIN_DB), 0.0);
         assert_eq!(db_to_gain(-200.0), 0.0);
         assert!((gain_to_db(db_to_gain(3.5)) - 3.5).abs() < 1e-4);

@@ -294,9 +294,34 @@ export class HttpTransport implements Transport {
     const start = preset ? `&preset=${preset}` : "";
     return this.insertRequest(`api/inserts/add?track=${where}&plugin=${encodeURIComponent(plugin)}${start}`);
   }
+  async saveChain(track: number | null) {
+    const response = await fetch(`api/inserts/saveChain?track=${track ?? "master"}&download=1`, { method: "POST" });
+    if (!response.ok) throw new Error(await response.text());
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(await response.blob());
+    link.download = "Taktloft.tlchain";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  }
+  async loadChain(track: number | null, chain: string): Promise<InsertState> {
+    const response = await fetch(`api/inserts/loadChain?track=${track ?? "master"}`, { method: "POST", body:chain });
+    if (!response.ok) throw new Error(await response.text());
+    return response.json();
+  }
+  async pluginParameters(track:number,id:number):Promise<[number,string,number,boolean][]>{
+   const r=await fetch(`api/inserts/parameters?track=${track}&id=${id}`,{method:"POST"});
+   if(!r.ok)throw new Error(await r.text());
+   return r.json();
+  }
   async changeInsert(id: number, change: InsertAction): Promise<InsertState> {
+    if (change.action === "soloOnly") return this.insertRequest(`api/inserts/soloOnly?track=${change.track}`);
+    if (change.action === "route") {
+      const response = await fetch("api/inserts/route", { method:"POST", body:change.routing });
+      if (!response.ok) throw new Error(await response.text());
+      return response.json();
+    }
     const extra =
-      change.action === "move"
+      change.action === "copy" ? `&to=${change.to}&track=${change.track??"master"}` : change.action === "move"
         ? `&to=${change.to}`
         : change.action === "bypass"
           ? `&on=${change.on ? 1 : 0}`
@@ -471,6 +496,9 @@ export class HttpTransport implements Transport {
     const response = await fetch("api/overview");
     if (!response.ok) throw new Error(`api/overview: ${response.status}`);
     return (await response.json()) as Overview;
+  }
+  async automationGrid(from:number,to:number):Promise<[number,number][][]>{
+    const r=await fetch(`api/automation?from=${from}&to=${to}`);if(!r.ok)throw new Error(await r.text());return r.json();
   }
   async automation(): Promise<AutomationData> {
     const response = await fetch("api/automation");

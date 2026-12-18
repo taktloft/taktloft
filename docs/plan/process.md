@@ -160,7 +160,7 @@ are read against their handbook page.
 | Sample libraries: licence, size, sound | Only CC0/MIT/CC-BY/PD; GM fallback stays; packs pinned and credited; listening before committing (#207) |
 | Code written faster than it can be reviewed | Tests, benchmarks, clippy; ADRs; plain code (§8) |
 | Guitar sound not convincing | Model accepted after five blind tests; tuning in M07 (#213); fallback sampled DI, VSTi path, own NAM captures |
-| VST3/CLAP hosting edge cases | 38 plugins load on Windows; out-of-process hosting later (#292); fallback C++ shim |
+| VST3/CLAP hosting edge cases | 38 plugins load on Windows; Windows process isolation (#293); fallback C++ shim |
 | Licence mistake | `cargo-deny`, npm licence check, `reuse lint`, origin notes (§4.2) |
 | Someone hosts a rival service | AGPL server, trademark, being the maintained original |
 | macOS deferred | Platform code isolated; occasional macOS CI build |

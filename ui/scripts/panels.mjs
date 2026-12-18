@@ -99,7 +99,7 @@ check(await page.evaluate(() => window.taktloft.dock.api.getPanel("score").group
   const trackCount = await page.evaluate(() => window.taktloft.app.state.song.tracks.length);
   check((await page.locator(".channel-strip.track-strip").count()) === trackCount, `one strip per track (${trackCount})`);
   check((await page.locator(".channel-strip.master-strip").count()) === 1, "and a master strip");
-  check((await page.locator(".meter").count()) === 0, "no meter column while the engine reports no levels");
+  check((await page.locator(".meter:has(.meter-peak.quiet)").count()) === (await page.locator(".channel-strip").count()), "all strips start with a silent peak");
   const api = async () => (await (await page.request.get(new URL("api/mixer", url).href)).json());
   const strip = page.locator('.channel-strip[data-track="0"]');
   const fader = strip.getByRole("slider", { name: "Volume fader" });
@@ -107,16 +107,21 @@ check(await page.evaluate(() => window.taktloft.dock.api.getPanel("score").group
   await page.keyboard.press("End");
   await settle(200);
   check((await fader.getAttribute("aria-valuetext")) === "−∞ dB", "End puts the fader at minus infinity");
-  check((await api()).tracks[0].volume === -60, "the engine has -60 dB");
+  check((await api()).tracks[0].volume === -100, "the engine has the silent end stop");
   await page.keyboard.press("Home");
   await settle(200);
-  check((await fader.getAttribute("aria-valuetext")) === "+6.0 dB" && (await api()).tracks[0].volume === 6, "Home puts it at +6 dB");
+  check((await fader.getAttribute("aria-valuetext")) === "+10.0 dB" && (await api()).tracks[0].volume === 10, "Home puts it at +10 dB");
   await page.keyboard.press("ArrowDown");
   await settle(200);
-  check(Math.abs((await api()).tracks[0].volume - 5.5) < 0.01, "Arrow down is half a decibel");
+  check(Math.abs((await api()).tracks[0].volume - 9.5) < 0.01, "Arrow down is half a decibel");
   await page.keyboard.press("PageDown");
   await settle(200);
-  check(Math.abs((await api()).tracks[0].volume - 2.5) < 0.01, "Page down is three decibels");
+  check(Math.abs((await api()).tracks[0].volume - 6.5) < 0.01, "Page down is three decibels");
+  await strip.locator(".db-readout").click();
+  await page.keyboard.type("-60");
+  await page.keyboard.press("Enter");
+  await settle(200);
+  check((await api()).tracks[0].volume === -60 && await strip.locator(".db-readout").innerText() === "−60.0 dB", "−60 dB is a finite gain");
   await strip.locator(".db-readout").click();
   await page.keyboard.type("-3.5");
   await page.keyboard.press("Enter");
@@ -124,7 +129,13 @@ check(await page.evaluate(() => window.taktloft.dock.api.getPanel("score").group
   check(Math.abs((await api()).tracks[0].volume + 3.5) < 0.01, "a typed -3.5 dB is applied");
   check((await strip.locator(".db-readout").textContent()) === "−3.5 dB", "and shown");
   const knob = strip.getByRole("slider", { name: "Pan" });
+  await strip.locator(".pan-readout").click();
+  await strip.locator(".pan-input").fill("30 L");
+  await page.keyboard.press("Enter");
+  await settle(200);
+  check((await strip.locator(".pan-readout").innerText()) === "30 L" && Math.abs((await api()).tracks[0].pan + 0.3) < 0.001, "pan reads and edits inline");
   await knob.focus();
+  await page.keyboard.press("Delete");
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
   await settle(200);
@@ -153,11 +164,13 @@ check(await page.evaluate(() => window.taktloft.dock.api.getPanel("score").group
 
 {
   const count = await page.evaluate(() => window.taktloft.app.state.song.tracks.length);
-  await page.evaluate((count) => window.taktloft.app.set("meters", { tracks: Array(count).fill(0.5), master: [0.7, 1.2] }), count);
+  await page.evaluate((count) => window.taktloft.app.set("meters", { tracks: Array(count).fill([0.5, 0.25]), master: [0.7, 1.2] }), count);
   await settle(300);
   check((await page.locator(".meter-canvas").count()) === count + 1, "a meter per track and one for the master appear when levels arrive");
   check((await page.locator(".master-strip .clip-led.on").count()) === 1, "a master peak above full scale lights the clip LED");
   check((await page.locator(".track-strip .clip-led.on").count()) === 0, "and no track's");
+  check((await page.locator(".track-strip .meter-peak").first().innerText()) === "−6.0", "the track reads sample peak in dBFS");
+  check((await page.locator(".master-strip .meter-peak.hot").innerText()) === "+1.6", "the right master peak lights up independently");
   // The meter column draws something (not an empty canvas).
   const drawn = await page.locator(".track-strip .meter-canvas").first().evaluate((c) => {
     const data = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
@@ -166,11 +179,20 @@ check(await page.evaluate(() => window.taktloft.dock.api.getPanel("score").group
     return lit;
   });
   check(drawn > 0, "the meter canvas is drawn");
-  await page.locator(".master-strip .clip-led").click();
+  const leftClip = page.locator('.master-strip .clip-led[data-side="L"]');
+  const rightClip = page.locator('.master-strip .clip-led[data-side="R"]');
+  check(await leftClip.isDisabled() && await rightClip.isEnabled(), "only the right side clips");
+  await page.evaluate(() => window.taktloft.app.set("meters", "master", [1.1, 0]));
+  check(await leftClip.isEnabled() && await rightClip.isEnabled(), "both clips are held independently");
+  await leftClip.click();
+  check(await leftClip.isDisabled() && await rightClip.isEnabled(), "resetting L leaves R lit");
+  await rightClip.click();
   check((await page.locator(".master-strip .clip-led.on").count()) === 0, "clicking the clip LED clears it");
   await page.evaluate(() => window.taktloft.app.set("meters", null));
   await settle(200);
-  check((await page.locator(".meter").count()) === 0, "without levels the meter column is gone again");
+  check(await page.locator(".master-strip .meter-peak").last().innerText() === "+1.6", "peak is held after playback");
+  await page.waitForSelector(".master-strip .meter-peak.quiet", { timeout: 3000 });
+  check(await page.locator(".master-strip .meter-peak").last().innerText() === "−∞", "peak returns to silence");
 }
 
 // ---- 2. Dock to every edge with the View menu -----------------------------------------------
@@ -478,7 +500,7 @@ await page.click('.edit-tabs [data-tab="track"]');
     await mixPopup.keyboard.press("End");
     await settle(300);
     const api = await (await page.request.get(new URL("api/mixer", url).href)).json();
-    check(api.tracks[0].volume === -60, "a fader moved in the pop-out reaches the engine");
+    check(api.tracks[0].volume === -100, "a fader moved in the pop-out reaches the engine");
     await mixPopup.keyboard.press("Home");
     await mixPopup.locator('.channel-strip[data-track="0"] .db-readout').click();
     await mixPopup.keyboard.type("0");

@@ -11,6 +11,34 @@ impl Engine {
     /// interpolated linearly. A column not laid out yet is interpolated over its estimated
     /// width.
     pub fn playhead_x(&self, bar: usize, offset: f64) -> Option<f32> {
+        let points = self.time_anchors(bar)?;
+        let left = if self.layout.system_of(bar).is_some() {
+            self.layout.column_offset(bar)
+        } else {
+            (0..bar).map(|i| self.layout.width_or_estimate(i)).sum()
+        };
+        let &(length, width) = points.last()?;
+        let offset = offset.clamp(0., length);
+        let i = points.partition_point(|p| p.0 <= offset).max(1) - 1;
+        let (t0, x0) = points[i];
+        let (t1, x1) = points.get(i + 1).copied().unwrap_or((length, width));
+        let f = if t1 > t0 {
+            ((offset - t0) / (t1 - t0)) as f32
+        } else {
+            0.
+        };
+        Some(left + x0 + (x1 - x0) * f)
+    }
+
+    /// The same local x positions as playback, including fixed signatures and page stretch.
+    pub fn automation_grid(&self, first: usize, end: usize) -> String {
+        let grid: Vec<_> = (first..end.min(first.saturating_add(512)))
+            .map(|i| self.time_anchors(i).unwrap_or_default())
+            .collect();
+        serde_json::to_string(&grid).unwrap_or_else(|_| "[]".into())
+    }
+
+    fn time_anchors(&self, bar: usize) -> Option<Vec<(f64, f32)>> {
         let score = self.document.score();
         let length = score
             .master_bars
@@ -19,13 +47,10 @@ impl Engine {
             .bar_length()
             .to_f64();
         // In the page view: x within the bar's system, with the column stretched.
-        let (left, scale): (f32, f32) = match self.layout.system_of(bar) {
-            Some((_, system)) => (self.layout.column_offset(bar), system.scale),
-            None => (
-                (0..bar).map(|i| self.layout.width_or_estimate(i)).sum(),
-                1.0,
-            ),
-        };
+        let scale = self
+            .layout
+            .system_of(bar)
+            .map_or(1., |(_, system)| system.scale);
         let fixed = self.layout.column(bar).map_or(0.0, |c| c.fixed);
         let stretch = |x: f32| fixed + (x - fixed) * scale;
         let width = stretch(self.layout.width_or_estimate(bar));
@@ -61,27 +86,8 @@ impl Engine {
             points.push((0.0, 0.0));
         }
         points.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
-        let offset = offset.clamp(0.0, length);
-        // The last point at or before the offset (the leftmost beat at a time) and the first
-        // point after it.
-        let i = points.partition_point(|p| p.0 <= offset).max(1) - 1;
-        let (t0, x0) = points[i];
-        let (t1, x1) = points[i + 1..]
-            .iter()
-            .copied()
-            .find(|p| p.0 > t0)
-            .unwrap_or((length, width));
-        let x0 = points[..=i]
-            .iter()
-            .filter(|p| p.0 == t0)
-            .map(|p| p.1)
-            .fold(x0, f32::min);
-        let fraction = if t1 > t0 {
-            ((offset - t0) / (t1 - t0)) as f32
-        } else {
-            0.0
-        };
-        Some(left + x0 + (x1 - x0) * fraction)
+        points.dedup_by(|a, b| a.0 == b.0);
+        Some(points)
     }
 
     /// Where beat `beat` starts in master bar `bar`: whole notes from the bar's start (for a
