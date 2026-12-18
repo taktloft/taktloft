@@ -81,9 +81,9 @@ which are open.
   [Move notes to the other staff](/how-to/enter-tab/#move-notes-to-the-other-staff)). Back to a
   single staff, the second staff's notes join the first; if a bar has no voice left for them,
   Taktloft names the bar and changes nothing.
-- **Tuning:** the pitch of every string (a semitone up or down), add or remove the highest
-  string, and the capo. Choose whether notes keep their **frets** or their **pitches**; notes on
-  a removed string are deleted.
+- **Tuning:** a preset menu, one row per string (the highest is string 1) with its note name,
+  a semitone up or down, and **+ String above** and **+ String below** to add a string at either
+  end, and the capo ([Change the strings and the tuning](/how-to/change-the-tuning/)).
 
 ## The Song tab
 

@@ -77,8 +77,8 @@ piano, a trumpet or a synthesizer is written like a guitar:
   guitar strings, the left hand on bass strings.
 
 The strings only help to enter notes: the sound is still the instrument's, and only guitars and
-basses play Taktloft Guitar or Taktloft Bass. The tuning can be changed in the
-[Track tab](/getting-started/inspector/#the-track-tab), and its **Notation** can hide the tab or
+basses play Taktloft Guitar or Taktloft Bass. The strings and the tuning can be changed in the
+[Track tab](/how-to/change-the-tuning/), and its **Notation** can hide the tab or
 the standard notation. Drums have no strings: they are written in the
 [drum grid](/how-to/enter-drums/). Entering notes by pitch on a staff without tab is on the
 roadmap ([#552](https://github.com/taktloft/taktloft/issues/552)).

@@ -160,3 +160,53 @@
   color: var(--muted);
   font-size: 0.9em;
 }
+
+/* The Tuning section (#655): a row per string, the highest on top, and a dashed row at each end
+   that adds a string. */
+.tuning-row {
+  display: grid;
+  grid-template-columns: 1.4em minmax(3em, 1fr) auto 2.2em;
+  gap: 4px;
+  align-items: center;
+}
+
+.tuning-row > span:first-child {
+  color: var(--muted);
+  text-align: right;
+}
+
+.tuning-row input[type="text"] {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.tuning-remove {
+  padding: 0;
+}
+
+.tuning-ghost {
+  width: 100%;
+  min-height: var(--control-height);
+  padding: 0 8px;
+  border-style: dashed;
+  border-color: var(--border-strong);
+  background: transparent;
+  color: var(--muted);
+  text-align: left;
+}
+
+.tuning-typed {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.tuning-typed > span {
+  color: var(--muted);
+}
+
+.tuning-typed input {
+  width: 100%;
+  box-sizing: border-box;
+}

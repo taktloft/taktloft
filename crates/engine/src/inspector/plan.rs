@@ -17,6 +17,7 @@ use crate::{Error, MAX_FRET, tracks};
 
 use super::effects::{apply_beat_fx, apply_note_fx, drop_strings, refret};
 use super::read::{parse_groove, track_of};
+use super::strings;
 use super::{parse_color, parse_feel, parse_jump, parse_list, parse_target, rejected};
 
 /// The master bars a signature change reaches: the target's, and with `UntilNextChange` the
@@ -435,16 +436,45 @@ pub(super) fn plan(
             return Err(Error::Request("a staff has 1 to 12 strings".into()));
         }
         let capo = staff_capo(score, staff)?;
-        match tuning.keep.as_str() {
-            "frets" => {
-                let (removals, removed) = drop_strings(score, staff, tuning.strings.len());
-                if removed > 0 {
-                    notices.push((Problem::NotesRemoved, removed.to_string()));
-                }
-                ops.extend(removals);
+        if let Some(shift) = tuning.shift {
+            let keep_pitches = match tuning.keep.as_str() {
+                "frets" => false,
+                "pitches" => true,
+                other => return Err(Error::Request(format!("not a keep rule: {other}"))),
+            };
+            if shift.unsigned_abs() > 11 {
+                return Err(Error::Request("a shift of strings is at most 11".into()));
             }
-            "pitches" => ops.extend(refret(score, staff, &tuning.strings, capo)?),
-            other => return Err(Error::Request(format!("not a keep rule: {other}"))),
+            let (moves, removed) = strings::restring(
+                score,
+                staff,
+                &tuning.strings,
+                capo,
+                i32::from(shift),
+                keep_pitches,
+            )?;
+            if removed > 0 {
+                notices.push((Problem::NotesRemoved, removed.to_string()));
+            }
+            ops.extend(moves);
+            ops.extend(strings::reshape_chords(
+                score,
+                staff,
+                tuning.strings.len(),
+                i32::from(shift),
+            ));
+        } else {
+            match tuning.keep.as_str() {
+                "frets" => {
+                    let (removals, removed) = drop_strings(score, staff, tuning.strings.len());
+                    if removed > 0 {
+                        notices.push((Problem::NotesRemoved, removed.to_string()));
+                    }
+                    ops.extend(removals);
+                }
+                "pitches" => ops.extend(refret(score, staff, &tuning.strings, capo)?),
+                other => return Err(Error::Request(format!("not a keep rule: {other}"))),
+            }
         }
         ops.push(Op::SetTuning {
             staff,
