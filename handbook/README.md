@@ -95,8 +95,10 @@ generated reference pages are German too and always current.
 
 ## What's new: one file per change
 
-The *What's new* page (`src/content/docs/whats-new/index.md`) is generated. A change that users
-can see adds one file, `changes/<issue>-<slug>.md`, and doesn't touch the page:
+The *What's new* page (`src/content/docs/whats-new/index.md`) is not in the repository: it is
+git-ignored, and `scripts/whats-new.mjs` writes it at the start of every `npm run build` and
+`npm run dev` (so `./build.sh handbook` too). A change that users can see adds one file,
+`changes/<issue>-<slug>.md`:
 
 ```md
 ---
@@ -115,11 +117,26 @@ added: 2026-12-04
   of one day, add the time: `2026-12-04T07:20`. Ties go by file name.
 - The text is Markdown as it should read on the page, wrapped like the other entries, without
   the leading `- `. Link to the handbook page that explains the change.
+- A malformed file fails the build with its name.
 
-`cargo run -p docgen -- write` rebuilds the page; `docgen check` (part of `./build.sh check`)
-fails when it is out of date or a file is malformed. At a release, `cargo run -p docgen --
-release X.Y.Z` moves the files under that version's heading (into `changes/released/X.Y.Z.md`)
-and deletes them.
+**How the page is made** (#665). Every stable tag `vX.Y.Z` is a section, dated by the tagged
+commit. Its entries are the files in the tag's tree that no earlier stable tag has, with the
+text they have in that first tag, so a released entry never changes, whatever happens to the
+file later. "Not released yet" lists the files of the working tree that no stable tag has, and
+is left out when there are none, so the handbook built from a release tag opens with its
+version. A pre-release (`v1.2.0-rc1`) is not a section: its handbook lists the entries since the
+last stable tag under its own version (`HANDBOOK_VERSION`, which `scripts/package-handbook.sh`
+sets). Publishing a release in GitHub is all it takes; nothing is committed to `main`. Because
+the tags are the record:
+
+- Entry files stay where they are after a release; don't rename or delete one that is released
+  (it would come back as "Not released yet"). Old files may be deleted in a batch: the tags have
+  them.
+- A checkout without the tags (a shallow clone, a source archive) lists every entry as not
+  released yet, with a warning; in CI it is an error. Workflows that build the handbook fetch the
+  whole history (`fetch-depth: 0`).
+- Tags `v*` must not be moved or deleted (a repository ruleset can forbid it).
+- `node --test scripts/whats-new.test.mjs` tries it against throwaway repositories.
 
 ## Publishing
 
