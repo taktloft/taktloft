@@ -40,10 +40,17 @@ tracks (the panels come back in the layout of each song,
 [more](/getting-started/panels/#your-default-and-a-layout-for-each-song)). A message names the songs whose changes came back. Save to keep the changes; the files
 on disk stay as they were until you do.
 
+The session is exactly the songs that were open when Taktloft ended: close it with two tabs
+open and the next start offers those two, however many times you started it before. If you
+close the tabs yourself first, so that the start page is showing when Taktloft ends, the next
+start has nothing to restore and shows no **Restore last session** button. If Taktloft stopped
+unexpectedly, it is the tabs that were open at that moment.
+
 Songs without unsaved changes come back from their files; a new song that you never changed
-comes back empty. If you start with something else (a new song, a file, the demo), the last
-session stays on offer, at this start and the next ones, until you restore it: unsaved changes
-are never thrown away because you didn't restore them. The
+comes back empty. The offer stays until you open a song of your own (a new song, a file, the
+demo) or end Taktloft; after that the songs of the old session without unsaved changes are no
+longer offered. Songs with unsaved changes that a crash left are never thrown away because you
+didn't restore them: they stay on offer until you restore them. The
 journal and the session are kept in the folder for the app's data: on Windows
 `%APPDATA%\de.strassan.taktloft\session`, on Linux `~/.local/share/de.strassan.taktloft/session`,
 on macOS `~/Library/Application Support/de.strassan.taktloft/session`. If a song's file has
@@ -59,8 +66,8 @@ unsaved changes and the view as you left it. There is nothing to click and no qu
 unsaved changes: they were kept in the journal and come back as they were. A message names the
 songs whose changes came back. Save to keep the changes.
 
-A normal start, after you closed Taktloft yourself, shows the start page and offers the last
-session as described above.
+A normal start, after you closed Taktloft yourself, shows the start page and offers the session
+as described above.
 
 The start page's list of recent songs is kept in the app's settings folder (`recent.json`):
 on Windows `%APPDATA%\de.strassan.taktloft`, on Linux `~/.config/de.strassan.taktloft`, on macOS

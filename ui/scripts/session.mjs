@@ -310,6 +310,59 @@ await page.goto(url);
 await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 60000 });
 check("a normal start still offers the last session on the start page", await page.waitForSelector("#landing-restore", { state: "visible", timeout: 10000 }).then(() => true, () => false));
 
+// ---- A crash with several tabs: every tab comes back, in its order, with its changes (#667) ---------
+// The start page offers the two songs of the crash above. Restore them, add a new song as a third
+// tab and change it, bring the first tab to the front, then kill the devserver (a crash).
+await page.locator("#landing-restore").click();
+const tabCount = (n) => page.waitForFunction((count) => document.querySelectorAll("#song-tabs [role=tab]").length === count, n, { timeout: 15000 });
+const viewReady = () => page.waitForFunction(() => window.taktloft.view.allColumnsAt > 0 && window.taktloft.view.system !== null, null, { timeout: 60000 });
+await tabCount(2);
+await viewReady();
+await page.keyboard.press("Control+n");
+await tabCount(3);
+await viewReady();
+await page.waitForTimeout(500);
+const barsOfFront = () => page.evaluate(() => window.taktloft.view.columns.size);
+const newBars = await barsOfFront();
+await page.locator("#score").click({ position: { x: 5, y: 5 } });
+await page.keyboard.press("Control+Insert");
+await settle();
+await page.waitForFunction((n) => window.taktloft.view.columns.size > n, newBars, { timeout: 5000 });
+const bars = [];
+const frets = [];
+const showAny = async (index) => {
+  await page.locator("#song-tabs [role=tab]").nth(index).click();
+  await page.waitForFunction((i) => document.querySelectorAll("#song-tabs [role=tab]")[i].getAttribute("aria-selected") === "true", index, { timeout: 5000 });
+  await viewReady();
+  await page.waitForTimeout(1000);
+};
+for (const index of [2, 1, 0]) {
+  await showAny(index);
+  bars[index] = await barsOfFront();
+  frets[index] = await firstFret();
+}
+await page.waitForTimeout(1500);
+const tabsBeforeCrash = await tabInfo();
+check("three tabs, all with unsaved changes, the first in front", tabsBeforeCrash.length === 3 && tabsBeforeCrash.every((t) => t.dirty) && tabsBeforeCrash[0].on, tabsBeforeCrash);
+
+await kill();
+start();
+await waitForServer();
+await page.goto(url);
+await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 60000 });
+await page.waitForSelector("#landing-restore", { state: "visible", timeout: 10000 });
+check("after the crash the start page offers the three songs", (await page.locator("#landing-restore").innerText()).includes("3"), await page.locator("#landing-restore").innerText());
+await page.locator("#landing-restore").click();
+await tabCount(3);
+await viewReady();
+await page.waitForTimeout(500);
+const tabsAfterCrash = await tabInfo();
+check("the same three tabs come back in the same order, the same one in front, all unsaved", JSON.stringify(tabsAfterCrash) === JSON.stringify(tabsBeforeCrash), { tabsBeforeCrash, tabsAfterCrash });
+for (const index of [2, 1, 0]) {
+  await showAny(index);
+  check(`tab ${index + 1} has its changes`, (await barsOfFront()) === bars[index] && (await firstFret()) === frets[index], { bars: await barsOfFront(), wanted: bars[index], fret: await firstFret(), wantedFret: frets[index] });
+}
+
 await browser.close();
 await kill();
 const failed = results.filter((r) => !r.ok);

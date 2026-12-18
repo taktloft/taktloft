@@ -307,3 +307,168 @@ fn an_update_restart_brings_the_songs_back_with_their_unsaved_changes() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The volume of the first track of the song in front.
+fn front_volume(app: &Arc<App>) -> Value {
+    json(run(app, "mixer", json!({})).unwrap())["tracks"][0]["volume"].clone()
+}
+
+/// The names the start page offers (`unsaved` per song) at the start of `app`.
+fn offered(app: &Arc<App>) -> Vec<(String, bool)> {
+    json(run(app, "last_session", json!({})).unwrap())["songs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| {
+            (
+                s["name"].as_str().unwrap().to_string(),
+                s["unsaved"].as_bool().unwrap(),
+            )
+        })
+        .collect()
+}
+
+/// The program crashes with several songs open and unsaved changes in some or all of them
+/// (#667, the one thing a session restore must always do): the next start offers exactly those
+/// songs, and restoring brings every tab back in its order, the same song in front, each with
+/// its changes. A song without changes comes back as its file.
+#[test]
+fn a_crash_with_several_tabs_and_changes_restores_every_tab_with_its_changes() {
+    let dir = std::env::temp_dir().join(format!("taktloft-app-crash-tabs-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+
+    // Four songs: a saved one that stays clean, a saved one changed after the save, a new one
+    // (the journal is all there is of it) and the demo in front, both changed.
+    let app = app_on(&dir);
+    run(&app, "new_song", json!({ "track": "Gitarre" })).unwrap();
+    run(&app, "set_mixer", json!({ "track": 0, "volume": -3.0 })).unwrap();
+    run(&app, "save", json!({ "name": "clean" })).unwrap();
+    run(&app, "new_song", json!({ "track": "Gitarre" })).unwrap();
+    run(&app, "set_mixer", json!({ "track": 0, "volume": -4.0 })).unwrap();
+    run(&app, "save", json!({ "name": "changed" })).unwrap();
+    run(&app, "set_mixer", json!({ "track": 0, "volume": -6.0 })).unwrap();
+    run(&app, "new_song", json!({ "track": "Bass" })).unwrap();
+    run(&app, "set_mixer", json!({ "track": 0, "volume": -9.0 })).unwrap();
+    run(&app, "demo_song", json!({})).unwrap();
+    run(&app, "set_mixer", json!({ "track": 0, "volume": -12.0 })).unwrap();
+    let before = json(run(&app, "songs", json!({})).unwrap());
+    let dirty_before: Vec<Value> = before["songs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["dirty"].clone())
+        .collect();
+    assert_eq!(dirty_before, [false, true, true, true]);
+    // The crash: nothing is closed, nothing is saved.
+    drop(app);
+
+    // The next start offers exactly these songs and restores nothing by itself.
+    let app = app_on(&dir);
+    let names = offered(&app);
+    assert_eq!(names.len(), 4);
+    assert_eq!(
+        names
+            .iter()
+            .map(|(_, unsaved)| *unsaved)
+            .collect::<Vec<_>>(),
+        [false, true, true, true]
+    );
+    assert!(
+        json(run(&app, "songs", json!({})).unwrap())["songs"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    let tabs = json(run(&app, "restore_session", json!({})).unwrap());
+    assert_eq!(tabs["missing"], json!([]));
+    assert_eq!(tabs["active"], before["active"]);
+    let after = tabs["songs"].as_array().unwrap();
+    let ids = |tabs: &Value| -> Vec<Value> {
+        tabs["songs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| s["id"].clone())
+            .collect()
+    };
+    assert_eq!(ids(&tabs), ids(&before), "the same tabs in the same order");
+    assert_eq!(
+        after.iter().map(|s| s["dirty"].clone()).collect::<Vec<_>>(),
+        dirty_before
+    );
+    for (index, volume) in [(0, -3.0), (1, -6.0), (2, -9.0), (3, -12.0)] {
+        let id = after[index]["id"].as_str().unwrap().to_string();
+        run(&app, "switch_song", json!({ "id": id })).unwrap();
+        assert_eq!(front_volume(&app), json!(volume), "song {index}");
+    }
+    // Restored, the songs journal on: a second crash brings back the same again.
+    drop(app);
+    let app = app_on(&dir);
+    assert_eq!(offered(&app).len(), 4);
+    let tabs = json(run(&app, "restore_session", json!({})).unwrap());
+    assert_eq!(ids(&tabs), ids(&before));
+    assert_eq!(
+        tabs["songs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| s["dirty"].clone())
+            .collect::<Vec<_>>(),
+        dirty_before
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// What the start page offers is what was open when the app ended: quit with two tabs, the next
+/// start offers those two, however many runs came before; close the tabs by hand and quit, and
+/// it offers nothing (#667).
+#[test]
+fn the_start_page_offers_exactly_the_tabs_that_were_open_last() {
+    let dir = std::env::temp_dir().join(format!("taktloft-app-offer-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+
+    // Several runs that open songs and quit, never restoring: nothing piles up.
+    for run_number in 0..4 {
+        let app = app_on(&dir);
+        let offer = offered(&app);
+        assert_eq!(
+            offer.len(),
+            if run_number == 0 { 0 } else { 2 },
+            "run {run_number}"
+        );
+        run(&app, "demo_song", json!({})).unwrap();
+        run(&app, "new_song", json!({ "track": "Gitarre" })).unwrap();
+        run(&app, "save", json!({ "name": format!("run-{run_number}") })).unwrap();
+        app.close_all();
+    }
+    // Restoring brings back those two and no others.
+    let app = app_on(&dir);
+    let tabs = json(run(&app, "restore_session", json!({})).unwrap());
+    assert_eq!(tabs["songs"].as_array().map(Vec::len), Some(2));
+    // Closing both tabs by hand, then quitting: the next start has nothing to offer.
+    let ids: Vec<String> = tabs["songs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["id"].as_str().unwrap().to_string())
+        .collect();
+    for id in ids {
+        run(
+            &app,
+            "close_song",
+            json!({ "id": id, "discard": true, "track": "Guitar" }),
+        )
+        .unwrap();
+    }
+    app.close_all();
+    drop(app);
+    let app = app_on(&dir);
+    assert!(offered(&app).is_empty());
+    // A start that does nothing and ends on the start page leaves nothing either.
+    app.close_all();
+    drop(app);
+    assert!(offered(&app_on(&dir)).is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}

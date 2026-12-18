@@ -8,6 +8,12 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **Restore last session offers exactly what was open last.** Close Taktloft with two tabs open
+  and the next start offers those two, no matter how many times you started it before without
+  restoring; close the tabs yourself first and there is nothing to restore. After a crash, every
+  tab that was open comes back with its unsaved changes
+  ([save and restore](/how-to/save-and-restore/#after-a-crash-or-a-restart)).
+
 - **Updating waits for you, and restarting is safe.** **Download update** now stops once the new
   version is downloaded; Taktloft restarts only when you click **Restart and reopen … songs**. The
   panel lists your open songs and which have unsaved changes. Nothing is asked and nothing is lost:

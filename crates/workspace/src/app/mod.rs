@@ -507,7 +507,7 @@ impl App {
     }
 
     /// Closes every song as the app quits: the journals go (a new song's stays), the session
-    /// keeps the tabs.
+    /// keeps the tabs that are open, and only those (#667).
     pub fn close_all(&self) {
         let tabs = lock(&self.tabs).take();
         if let Some(song) = lock(&self.front).song.take() {
@@ -515,6 +515,15 @@ impl App {
         }
         if let Some(tabs) = tabs {
             tabs.close_all();
+        }
+        self.settle_session();
+    }
+
+    /// The run ends: the session is what was open (#667). A start that opened nothing leaves
+    /// no offer behind, except songs with unsaved changes that a crash left.
+    fn settle_session(&self) {
+        if let Some(session) = self.session.get() {
+            session.settle();
         }
     }
 
@@ -532,6 +541,7 @@ impl App {
         if let Some(tabs) = tabs {
             tabs.close_all_keeping_changes();
         }
+        self.settle_session();
         // After the songs: the mark says the session is complete.
         if let Some(session) = self.session.get() {
             session.mark_restart();
