@@ -182,6 +182,31 @@ fn moving_a_note_onto_an_occupied_string_changes_nothing() {
     .unwrap();
 }
 
+/// Undo puts a moved note back even if another note took its place meanwhile (found by the
+/// property tests, #636).
+#[test]
+fn undo_moves_a_note_back_onto_a_place_taken_meanwhile() {
+    let mut d = document();
+    let original = d.score().clone();
+    let note = note_ref(d.score(), 0, 0, 0, 0);
+    let place = pitch(d.score(), 0, 0, 0, 0);
+    d.apply(Op::AddNote {
+        beat: note.beat,
+        pitch: place,
+    })
+    .unwrap();
+    let to = beat_ref(d.score(), 0, 1, 1, 1);
+    d.apply(Op::MoveNote {
+        note,
+        to,
+        pitch: fret(5, 5),
+    })
+    .unwrap();
+    d.undo().unwrap();
+    d.undo().unwrap();
+    assert_eq!(first_difference(&original, d.score()), None);
+}
+
 #[test]
 fn inserting_beats_gives_fresh_ids_and_undoes_as_one_step() {
     let mut d = document();

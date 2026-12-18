@@ -100,6 +100,10 @@ facts (`knowledge/`); the user handbook (`handbook/`); build and contributor ins
   imports every file in `bench/corpus/`), the docgen checks (also the crate layer rules of
   ADR 0009), `cargo deny check` and the browser tests against `tools/devserver` (ADR 0004).
   CI runs the same through the same scripts; keep `build.sh` and `build.ps1` in step.
+- **Property tests** (#636, `proptest`; generated scores in `crates/testgen`): the native
+  format's round trip, Guitar Pro → native, edits and undo on the document, and the tempo
+  map's conversions. A change that touches one of these invariants adds or extends a
+  property, not only examples.
 - **Browser tests** (#628): `ui/scripts/uitests.mjs` runs them all, each against a fresh
   devserver (`./build.sh uitest`, or `node scripts/uitests.mjs keyboard panels` in `ui/` for a
   few). It lists every script in `ui/scripts/` as a test (with its devserver arguments) or as a

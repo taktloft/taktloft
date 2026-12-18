@@ -124,6 +124,10 @@ impl Document {
 
     /// Moves a note to another beat, or to another string within its beat (`to` is the beat
     /// it is in then). `position` is where it goes in the target beat (the end if `None`).
+    ///
+    /// A move onto a taken place fails ([`Error::Occupied`]). Undo and redo (which give
+    /// `position`) put a note back without that check: `AddNote` and `SetPitch` may have taken
+    /// the place meanwhile, and refusing left the note in the wrong beat (#636).
     pub(super) fn move_note(
         &mut self,
         note: NoteRef,
@@ -147,11 +151,13 @@ impl Document {
             pitch: old_pitch,
             position,
         };
+        let check = position.is_none();
         if note.beat == to {
-            if source
-                .notes
-                .iter()
-                .any(|other| other.id != note.note && same_place(other.pitch, pitch))
+            if check
+                && source
+                    .notes
+                    .iter()
+                    .any(|other| other.id != note.note && same_place(other.pitch, pitch))
             {
                 return Err(Error::Occupied);
             }
@@ -163,10 +169,11 @@ impl Document {
             return Ok((None, undo(old_position)));
         }
         let (target_list, target_index, mut target) = self.find_beat(to)?;
-        if target
-            .notes
-            .iter()
-            .any(|other| same_place(other.pitch, pitch))
+        if check
+            && target
+                .notes
+                .iter()
+                .any(|other| same_place(other.pitch, pitch))
         {
             return Err(Error::Occupied);
         }

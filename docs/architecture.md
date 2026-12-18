@@ -20,7 +20,7 @@ Highest layer first. A crate's normal and build dependencies on our own crates m
 | sound | infrastructure, foundation | `amp`, `guitar`, `plugins`, `sampler`, `synth` |
 | infrastructure | foundation | `audio`, `downloads`, `io-audio` |
 | score | foundation (and itself) | `document`, `io-gp`, `io-native`, `layout`, `playback` |
-| foundation | nothing (and itself) | `model`, `technique`, `timing` |
+| foundation | nothing (and itself) | `model`, `technique`, `testgen`, `timing` |
 
 Narrower rules, for single crates:
 
@@ -98,6 +98,7 @@ Every crate with the crates of ours that it uses.
 |---|---|---|
 | [`model`](../crates/model) | Domain types of a score: master bars, tracks, staves, bars, voices, beats, notes | `timing` |
 | [`technique`](../crates/technique) | Pure helpers of guitar techniques: trill and tremolo slices, note curves, harmonic partials | `timing` |
+| [`testgen`](../crates/testgen) | Generated scores for property tests (tests only) | `model`, `timing` |
 | [`timing`](../crates/timing) | Exact musical time: rationals and time signatures | – |
 
 ## UI folders
