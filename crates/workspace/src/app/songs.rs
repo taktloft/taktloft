@@ -122,15 +122,7 @@ pub fn demo_song(app: &Arc<App>, _: &Request) -> Answer {
 /// `{"songs": [{"name","kind","unsaved"}]}`.
 pub fn last_session(app: &Arc<App>, _: &Request) -> Answer {
     let answer = match app.session.get() {
-        Some(dir) => {
-            let mut answer = lock(&app.last).songs(dir);
-            // An update restart with nothing open: there is nothing to bring back.
-            if answer.after_update && answer.songs.is_empty() {
-                dir.clear_restart_mark();
-                answer.after_update = false;
-            }
-            answer
-        }
+        Some(dir) => lock(&app.last).songs(dir),
         None => LastSessionSongs {
             songs: Vec::new(),
             after_update: false,
@@ -150,8 +142,6 @@ pub fn restore_session(app: &Arc<App>, _: &Request) -> Answer {
             .get()
             .ok_or_else(|| Failure::NotFound("no session".into()))?;
         let (restored, missing) = lock(&app.last).restore(dir);
-        // Whether the user asked or the update restart did, it is done.
-        dir.clear_restart_mark();
         if !restored.is_empty() {
             app.leave_song();
             if let Some(old) = app.with_song(|front| tabs.add_restored(front, restored))? {

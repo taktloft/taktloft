@@ -843,3 +843,33 @@ fn closing_for_a_restart_keeps_the_changes_and_a_normal_close_does_not() {
     assert_eq!(r.workspace.engine.document().score(), &expected);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A start reads the restart mark of an update once (#661): the songs come back by themselves
+/// at that start or not at all, so a file given at start, or a window closed without restoring,
+/// doesn't make a later start restore on its own.
+#[test]
+fn a_start_uses_up_the_restart_mark() {
+    let dir = temp("restart-mark-used");
+    let session = SessionDir::new(dir.join("session"));
+    let mut ws = Workspace::demo(Some(&session));
+    type_fret(&mut ws.engine, 9);
+    ws.close_keeping_changes();
+    session.mark_restart();
+
+    let mut last = session.last_session();
+    assert!(!session.restart_marked());
+    assert!(last.songs(&session).after_update);
+    // Not restored at that start: the next one offers the songs on the start page.
+    let next = SessionDir::new(dir.join("session")).last_session();
+    assert!(!next.songs(&session).after_update);
+    assert_eq!(next.len(), 1);
+    // Restored: nothing is left to restore automatically.
+    let (restored, _) = last.restore(&session);
+    assert_eq!(restored.len(), 1);
+    assert!(!last.songs(&session).after_update);
+    // With nothing to bring back there is nothing to do by itself either.
+    let session2 = SessionDir::new(dir.join("empty"));
+    session2.mark_restart();
+    assert!(!session2.last_session().songs(&session2).after_update);
+    let _ = std::fs::remove_dir_all(&dir);
+}

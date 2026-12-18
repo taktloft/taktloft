@@ -239,6 +239,8 @@ fn an_update_restart_brings_the_songs_back_with_their_unsaved_changes() {
 
     // The next start.
     let app = app_on(&dir);
+    // The start used the mark up: it is read once, here.
+    assert!(!app.session_dir().unwrap().restart_marked());
     let last = json(run(&app, "last_session", json!({})).unwrap());
     assert_eq!(last["afterUpdate"], true);
     let listed: Vec<_> = last["songs"]

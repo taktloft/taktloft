@@ -220,12 +220,19 @@ impl SessionDir {
     /// The songs the last run left, for the start page to offer. The index keeps them: songs
     /// opened now are added next to them, so a song that isn't restored (and its unsaved
     /// changes) is offered again at the next start.
+    ///
+    /// The restart mark of an update (#661) is read here, once, and used up: this start brings
+    /// the songs back by itself or not at all (the app was given a file, the window was
+    /// closed first), and a later start shows the start page's offer.
     pub fn last_session(&self) -> LastSession {
         let index = self.read();
         *self.index.lock().unwrap_or_else(|e| e.into_inner()) = index.clone();
+        let after_update = self.restart_marked();
+        self.clear_restart_mark();
         LastSession {
             songs: index.songs,
             active: index.active,
+            after_update,
         }
     }
 
@@ -280,6 +287,8 @@ const RESTART_MARK_SECONDS: u64 = 60 * 60;
 pub struct LastSession {
     songs: Vec<SessionSong>,
     active: Option<String>,
+    /// The last run ended to install an update: the UI brings the songs back without asking.
+    after_update: bool,
 }
 
 impl LastSession {
@@ -313,7 +322,7 @@ impl LastSession {
             .collect();
         LastSessionSongs {
             songs,
-            after_update: session.restart_marked(),
+            after_update: self.after_update && !self.songs.is_empty(),
         }
     }
 
@@ -322,6 +331,7 @@ impl LastSession {
     pub fn restore(&mut self, session: &SessionDir) -> (Vec<Restored>, Vec<String>) {
         let songs = std::mem::take(&mut self.songs);
         let active = self.active.take();
+        self.after_update = false;
         restore_entries(session, &songs, active.as_deref())
     }
 }
