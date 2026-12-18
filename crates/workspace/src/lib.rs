@@ -219,11 +219,16 @@ impl SessionDir {
 
     /// The index; empty if there is none or it can't be read.
     pub fn read(&self) -> SessionIndex {
+        self.read_checked().unwrap_or_default()
+    }
+
+    /// The index, or none if there is no index file or it can't be read (damaged, or written
+    /// by a newer version): then it says nothing about which songs there are.
+    fn read_checked(&self) -> Option<SessionIndex> {
         std::fs::read(self.index_path())
             .ok()
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .filter(|index: &SessionIndex| index.version <= 1)
-            .unwrap_or_default()
     }
 
     /// Writes the index through a temporary file. Losing it is not worth an error to the
@@ -243,8 +248,14 @@ impl SessionDir {
     /// the songs back by itself or not at all (the app was given a file, the window was
     /// closed first), and a later start shows the start page's offer.
     pub fn last_session(&self) -> LastSession {
-        let index = self.read();
-        self.remove_orphans(&index);
+        let checked = self.read_checked();
+        // Only an index that was read says which folders belong to no song: with none, or a
+        // damaged one, every journal would look like an orphan, and the journals are all
+        // there is of the unsaved changes.
+        if let Some(index) = &checked {
+            self.remove_orphans(index);
+        }
+        let index = checked.unwrap_or_default();
         *self.index.lock().unwrap_or_else(|e| e.into_inner()) = index.clone();
         *self.offer.lock().unwrap_or_else(|e| e.into_inner()) = Offer {
             ids: index.songs.iter().map(|s| s.id.clone()).collect(),

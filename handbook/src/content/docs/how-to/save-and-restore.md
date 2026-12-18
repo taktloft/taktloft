@@ -51,8 +51,9 @@ comes back empty. The offer stays until you open a song of your own (a new song,
 demo) or end Taktloft; after that the songs of the old session without unsaved changes are no
 longer offered. Songs with unsaved changes that a crash left are never thrown away because you
 didn't restore them: they stay on offer until you restore them. A journal is deleted as soon
-as nobody wants it any more: when you close the song's tab, when you quit, and at the next
-start for songs you didn't restore (those without unsaved changes). The
+as nobody wants it any more: when you close the song's tab, when you quit, and when you open
+a song of your own or quit without restoring the songs on offer (those without unsaved
+changes). The
 journal and the session are kept in the folder for the app's data: on Windows
 `%APPDATA%\de.strassan.taktloft\session`, on Linux `~/.local/share/de.strassan.taktloft/session`,
 on macOS `~/Library/Application Support/de.strassan.taktloft/session`. If a song's file has

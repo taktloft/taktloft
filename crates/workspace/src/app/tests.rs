@@ -568,5 +568,30 @@ fn journals_do_not_pile_up_when_nobody_wants_them_any_more() {
     let app = app_on(&dir);
     assert_eq!(journal_folders(&dir).len(), 1, "the stray folder is gone");
     assert_eq!(offered(&app).len(), 1);
+    // An index that can't be read says nothing about which folders are orphans: all stay.
+    drop(app);
+    std::fs::write(dir.join("session/session.json"), b"{ damaged").unwrap();
+    let app = app_on(&dir);
+    assert_eq!(
+        journal_folders(&dir).len(),
+        1,
+        "a damaged index deletes no journal"
+    );
+    assert!(offered(&app).is_empty());
+    drop(app);
+    std::fs::write(
+        dir.join("session/session.json"),
+        br#"{"version":2,"songs":[]}"#,
+    )
+    .unwrap();
+    let _app = app_on(&dir);
+    assert_eq!(
+        journal_folders(&dir).len(),
+        1,
+        "nor does an index of a newer version"
+    );
+    std::fs::remove_file(dir.join("session/session.json")).unwrap();
+    let _app = app_on(&dir);
+    assert_eq!(journal_folders(&dir).len(), 1, "nor a missing one");
     let _ = std::fs::remove_dir_all(&dir);
 }
