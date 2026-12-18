@@ -6,7 +6,7 @@ use model::{ChannelMix, InsertSpec, Mixer, SoundSpec};
 
 use super::*;
 
-fn temp(name: &str) -> PathBuf {
+pub(crate) fn temp(name: &str) -> PathBuf {
     let dir =
         std::env::temp_dir().join(format!("taktloft-workspace-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -19,7 +19,7 @@ fn gp_fixture() -> PathBuf {
 }
 
 /// Sets a fret on the first beat of the first track of the demo song, as a keystroke would.
-fn type_fret(engine: &mut Engine, fret: u8) {
+pub(crate) fn type_fret(engine: &mut Engine, fret: u8) {
     let score = engine.document().score();
     let staff = &score.tracks[0].staves[0];
     let bar = &staff.bars[0];
@@ -475,7 +475,7 @@ fn the_old_settings_file_moves_into_the_song_once() {
 }
 
 /// Types a fret into the first bar of a new song.
-fn type_into_blank(engine: &mut Engine, fret: u8) {
+pub(crate) fn type_into_blank(engine: &mut Engine, fret: u8) {
     use engine::edit::{CursorRef, EditCode, EditCommand};
     let score = engine.document().score();
     let cursor = CursorRef {
@@ -492,7 +492,7 @@ fn type_into_blank(engine: &mut Engine, fret: u8) {
     engine.edit_v2(&command).unwrap();
 }
 
-fn ids(tabs: &Tabs, active: &Workspace) -> (Vec<String>, String) {
+pub(crate) fn ids(tabs: &Tabs, active: &Workspace) -> (Vec<String>, String) {
     let json: serde_json::Value = serde_json::from_str(&tabs.json(active)).unwrap();
     let songs = json["songs"]
         .as_array()
@@ -671,8 +671,9 @@ fn all_tabs_come_back_in_order_with_the_active_one() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// The start page: nothing is restored on its own; the last session's songs stay in the index
-/// (with their journals) while other songs are opened, and come back when asked for.
+/// The start page: nothing is restored on its own. A song with unsaved changes that a crash left
+/// stays on offer while other songs are opened (its journal is all there is of its work); the
+/// clean ones don't (#667).
 #[test]
 fn the_last_session_waits_for_the_start_page() {
     let dir = temp("last-session");
@@ -682,7 +683,6 @@ fn the_last_session_waits_for_the_start_page() {
     // The first run: a saved song and a new one with unsaved changes; then a crash.
     let mut active = Workspace::demo(Some(&session));
     active.save_blocking(Some(&song)).unwrap();
-    let saved_id = active.id().to_string();
     let mut tabs = Tabs::new(&active);
     let mut edited = Workspace::blank("Guitar", Some(&session));
     type_into_blank(&mut edited.engine, 7);
@@ -706,33 +706,32 @@ fn the_last_session_waits_for_the_start_page() {
     let mut active = Workspace::blank("Guitar", None);
     let mut tabs = Tabs::empty();
     assert!(tabs.is_empty());
+    // Nothing is opened yet: both stay in the session, as after a crash on the start page.
+    assert_eq!(session.read().songs.len(), 2);
 
-    // The user starts with the demo instead: the old songs stay in the session.
+    // The user starts with the demo instead: the saved song is no longer the last session, the
+    // one with unsaved changes stays.
     let demo = Workspace::demo(Some(&session));
     let demo_id = demo.id().to_string();
     tabs.add(&mut active, demo).unwrap().discard();
     let listed: Vec<String> = session.read().songs.into_iter().map(|s| s.id).collect();
-    assert_eq!(
-        listed,
-        [demo_id.clone(), saved_id.clone(), edited_id.clone()]
-    );
+    assert_eq!(listed, [demo_id.clone(), edited_id.clone()]);
+    assert_eq!(last.len(), 1);
+    assert_eq!(last.songs(&session).songs[0].kind, LastSessionKind::New);
 
-    // Restoring later opens them after the demo, the one that was in front in front.
+    // Restoring later opens it after the demo and brings it to the front.
     let (restored, missing) = last.restore(&session);
     assert!(missing.is_empty());
     assert!(last.is_empty());
     assert!(tabs.add_restored(&mut active, restored).is_none());
     assert_eq!(
         ids(&tabs, &active),
-        (
-            vec![demo_id.clone(), saved_id.clone(), edited_id.clone()],
-            edited_id.clone()
-        )
+        (vec![demo_id.clone(), edited_id.clone()], edited_id.clone())
     );
     assert!(active.engine.is_dirty());
     assert_eq!(active.engine.document().score(), &edited_score);
     let index = session.read();
-    assert_eq!(index.songs.len(), 3);
+    assert_eq!(index.songs.len(), 2);
     assert_eq!(index.active.as_deref(), Some(edited_id.as_str()));
     active.flush();
     for parked in tabs.parked_mut() {
@@ -744,7 +743,7 @@ fn the_last_session_waits_for_the_start_page() {
     // A third run restores straight from the start page: the placeholder is given back.
     let session = SessionDir::new(dir.join("session"));
     let mut last = session.last_session();
-    assert_eq!(last.len(), 3);
+    assert_eq!(last.len(), 2);
     let mut active = Workspace::blank("Guitar", None);
     let mut tabs = Tabs::empty();
     let (restored, _) = last.restore(&session);
@@ -753,20 +752,10 @@ fn the_last_session_waits_for_the_start_page() {
         .expect("placeholder");
     assert!(placeholder.session().is_none());
     placeholder.discard();
-    assert_eq!(tabs.len(), 3);
+    assert_eq!(tabs.len(), 2);
     assert_eq!(active.id(), edited_id);
     drop(active);
     drop(tabs);
-
-    // A song whose file is gone is reported and leaves the session.
-    std::fs::remove_file(&song).unwrap();
-    let session = SessionDir::new(dir.join("session"));
-    let mut last = session.last_session();
-    let (restored, missing) = last.restore(&session);
-    assert_eq!(missing, ["kept.tlft"]);
-    assert_eq!(restored.len(), 2);
-    assert!(!session.read().songs.iter().any(|s| s.id == saved_id));
-    drop(restored);
     let _ = std::fs::remove_dir_all(&dir);
 }
 

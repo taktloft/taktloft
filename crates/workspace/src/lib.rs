@@ -21,9 +21,12 @@
 //! the host holds a placeholder song that is no tab.
 //!
 //! At start nothing is restored on its own: the start page offers the songs of the last
-//! session ([`LastSession`]). They stay in the index until they are restored, so a song with
-//! unsaved changes is never lost when the user starts with something else. The songs opened
-//! or saved last are kept by [`RecentFiles`].
+//! session ([`LastSession`]), exactly those that were open when the last run ended. The index
+//! holds the open songs and nothing else (#667): it keeps the offer only until this run opens
+//! a song of its own (or ends), so it never collects the songs of many runs. The one thing it
+//! keeps beyond that is a song with unsaved changes that a crash left and that the user did
+//! not restore: its journal is the only place its work is. The songs opened or saved last are
+//! kept by [`RecentFiles`].
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, channel};
@@ -131,6 +134,18 @@ pub struct SessionDir {
     dir: PathBuf,
     /// The index as the open songs left it; written whole on every change.
     index: Arc<Mutex<SessionIndex>>,
+    /// The songs of the last run that the start page still offers (#667).
+    offer: Arc<Mutex<Offer>>,
+}
+
+/// The songs of the last run that are still on offer ([`SessionDir::last_session`]).
+#[derive(Debug, Default)]
+struct Offer {
+    /// The songs' IDs, in the order of the last run's tabs.
+    ids: Vec<String>,
+    /// This run has opened songs of its own (or ended): what was on offer without unsaved
+    /// changes is gone from the session.
+    settled: bool,
 }
 
 impl SessionDir {
@@ -138,6 +153,7 @@ impl SessionDir {
         SessionDir {
             dir: dir.into(),
             index: Arc::new(Mutex::new(SessionIndex::default())),
+            offer: Arc::new(Mutex::new(Offer::default())),
         }
     }
 
@@ -169,6 +185,7 @@ impl SessionDir {
     /// Puts a song's entry into the index (in place of its old one, else at the end); the
     /// first song becomes the active one.
     fn upsert(&self, song: SessionSong) {
+        self.settle_unless_offered(&song.id);
         self.change(|index| {
             if index.active.is_none() {
                 index.active = Some(song.id.clone());
@@ -202,11 +219,16 @@ impl SessionDir {
 
     /// The index; empty if there is none or it can't be read.
     pub fn read(&self) -> SessionIndex {
+        self.read_checked().unwrap_or_default()
+    }
+
+    /// The index, or none if there is no index file or it can't be read (damaged, or written
+    /// by a newer version): then it says nothing about which songs there are.
+    fn read_checked(&self) -> Option<SessionIndex> {
         std::fs::read(self.index_path())
             .ok()
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .filter(|index: &SessionIndex| index.version <= 1)
-            .unwrap_or_default()
     }
 
     /// Writes the index through a temporary file. Losing it is not worth an error to the
@@ -217,23 +239,110 @@ impl SessionDir {
         Ok(())
     }
 
-    /// The songs the last run left, for the start page to offer. The index keeps them: songs
-    /// opened now are added next to them, so a song that isn't restored (and its unsaved
-    /// changes) is offered again at the next start.
+    /// The songs the last run left, for the start page to offer: exactly the songs that were
+    /// open when it ended (or crashed). The index keeps them until this run opens a song of its
+    /// own or ends ([`SessionDir::settle`]), so a crash right after a crash brings back the
+    /// same tabs, while the songs of many runs never pile up (#667).
     ///
     /// The restart mark of an update (#661) is read here, once, and used up: this start brings
     /// the songs back by itself or not at all (the app was given a file, the window was
     /// closed first), and a later start shows the start page's offer.
     pub fn last_session(&self) -> LastSession {
-        let index = self.read();
+        let checked = self.read_checked();
+        // Only an index that was read says which folders belong to no song: with none, or a
+        // damaged one, every journal would look like an orphan, and the journals are all
+        // there is of the unsaved changes.
+        if let Some(index) = &checked {
+            self.remove_orphans(index);
+        }
+        let index = checked.unwrap_or_default();
         *self.index.lock().unwrap_or_else(|e| e.into_inner()) = index.clone();
+        *self.offer.lock().unwrap_or_else(|e| e.into_inner()) = Offer {
+            ids: index.songs.iter().map(|s| s.id.clone()).collect(),
+            settled: false,
+        };
         let after_update = self.restart_marked();
         self.clear_restart_mark();
         LastSession {
             songs: index.songs,
             active: index.active,
             after_update,
+            offer: self.offer.clone(),
         }
+    }
+
+    /// This run opens a song of its own (`id`; a song that is on offer being restored is none):
+    /// the offer no longer counts as the last session, so the clean songs on it leave the
+    /// session. The ones with unsaved changes (a crash left them, and the user didn't restore
+    /// them) stay on offer: their journal is the only place the work is.
+    fn settle_unless_offered(&self, id: &str) {
+        let first = {
+            let offer = self.offer.lock().unwrap_or_else(|e| e.into_inner());
+            if offer.settled || offer.ids.iter().any(|o| o == id) {
+                return;
+            }
+            offer.ids.is_empty()
+        };
+        if first {
+            self.offer.lock().unwrap_or_else(|e| e.into_inner()).settled = true;
+        } else {
+            self.settle();
+        }
+    }
+
+    /// The run ends, or opens songs of its own: what was on offer without unsaved changes
+    /// leaves the session (see [`SessionDir::settle_unless_offered`]).
+    pub fn settle(&self) {
+        let ids = {
+            let mut offer = self.offer.lock().unwrap_or_else(|e| e.into_inner());
+            if offer.settled {
+                return;
+            }
+            offer.settled = true;
+            offer.ids.clone()
+        };
+        let (keep, gone): (Vec<String>, Vec<String>) =
+            ids.into_iter().partition(|id| self.has_unsaved(id));
+        self.offer.lock().unwrap_or_else(|e| e.into_inner()).ids = keep;
+        if gone.is_empty() {
+            return;
+        }
+        self.change(|index| {
+            index.songs.retain(|s| !gone.contains(&s.id));
+            if index
+                .active
+                .as_ref()
+                .is_some_and(|active| gone.contains(active))
+            {
+                index.active = index.songs.first().map(|s| s.id.clone());
+            }
+        });
+        for id in &gone {
+            let _ = std::fs::remove_dir_all(self.dir.join("songs").join(id));
+        }
+    }
+
+    /// Deletes the song folders no entry of the index points to: nothing can restore what is
+    /// in them (a crash between making the folder and writing the index, or an older version
+    /// left them), and nobody would ever delete them.
+    fn remove_orphans(&self, index: &SessionIndex) {
+        let Ok(entries) = std::fs::read_dir(self.dir.join("songs")) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if !index.songs.iter().any(|s| s.id == name) {
+                let _ = std::fs::remove_dir_all(entry.path());
+            }
+        }
+    }
+
+    /// Nothing is on offer any more (the songs were restored).
+    fn stop_offering(&self) {
+        *self.offer.lock().unwrap_or_else(|e| e.into_inner()) = Offer {
+            ids: Vec::new(),
+            settled: true,
+        };
     }
 
     fn restart_mark_path(&self) -> PathBuf {
@@ -289,23 +398,34 @@ pub struct LastSession {
     active: Option<String>,
     /// The last run ended to install an update: the UI brings the songs back without asking.
     after_update: bool,
+    /// Which of the songs are still on offer ([`SessionDir::last_session`]).
+    offer: Arc<Mutex<Offer>>,
 }
 
 impl LastSession {
+    /// The songs still on offer, in tab order.
+    fn offered(&self) -> Vec<&SessionSong> {
+        let offer = self.offer.lock().unwrap_or_else(|e| e.into_inner());
+        self.songs
+            .iter()
+            .filter(|song| offer.ids.contains(&song.id))
+            .collect()
+    }
+
     pub fn is_empty(&self) -> bool {
-        self.songs.is_empty()
+        self.offered().is_empty()
     }
 
     pub fn len(&self) -> usize {
-        self.songs.len()
+        self.offered().len()
     }
 
     /// The songs for the start page, in tab order. A new song without a title has an empty
     /// name.
     pub fn songs(&self, session: &SessionDir) -> LastSessionSongs {
-        let songs = self
-            .songs
-            .iter()
+        let songs: Vec<LastSessionSong> = self
+            .offered()
+            .into_iter()
             .map(|song| {
                 let (kind, name) = match (&song.file, &song.imported) {
                     (Some(path), _) => (LastSessionKind::File, file_name(path)),
@@ -321,17 +441,20 @@ impl LastSession {
             })
             .collect();
         LastSessionSongs {
+            after_update: self.after_update && !songs.is_empty(),
             songs,
-            after_update: self.after_update && !self.songs.is_empty(),
         }
     }
 
     /// Brings the songs back, like [`Workspace::restore`]; afterwards there is nothing left to
     /// restore. Songs that can't come back leave the session; their names are returned.
     pub fn restore(&mut self, session: &SessionDir) -> (Vec<Restored>, Vec<String>) {
-        let songs = std::mem::take(&mut self.songs);
+        let songs: Vec<SessionSong> = self.offered().into_iter().cloned().collect();
+        self.songs.clear();
         let active = self.active.take();
         self.after_update = false;
+        // The songs coming back are the session, not songs of the run's own.
+        session.stop_offering();
         restore_entries(session, &songs, active.as_deref())
     }
 }
@@ -539,6 +662,7 @@ impl Workspace {
     /// if any came back) and the names of songs that could not be restored.
     pub fn restore(session: &SessionDir) -> (Vec<Restored>, Vec<String>) {
         let index = session.read();
+        session.stop_offering();
         // The index is written again from what comes back.
         session.change(|kept| *kept = SessionIndex::default());
         restore_entries(session, &index.songs, index.active.as_deref())
@@ -878,5 +1002,7 @@ fn restore_song(session: &SessionDir, song: &SessionSong) -> Option<Restored> {
     })
 }
 
+#[cfg(test)]
+mod session_tests;
 #[cfg(test)]
 mod tests;
