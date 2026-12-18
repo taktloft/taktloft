@@ -45,8 +45,10 @@ export const OWNER_PATHS = [
 export function excludedFromSize(path) {
   return (
     /(^|\/)(Cargo\.lock|package-lock\.json)$/.test(path) ||
+    /(^|\/)lint-baseline\.json$/.test(path) || // the lint baselines (#633), generated
     /\.gen\.ts$/.test(path) ||
     /^handbook\/src\/content\/docs\/(.+\/)?reference\/(file-formats|keyboard-shortcuts)\.md$/.test(path) ||
+    /^handbook\/src\/content\/docs\/developers\/architecture\.svg$/.test(path) || // docgen
     path.startsWith("handbook/changes/") ||
     /(^|\/)tests?\//.test(path) ||
     /(^|\/)tests?\.rs$/.test(path) ||

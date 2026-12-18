@@ -1,0 +1,250 @@
+{
+  "src/automation/automation.tsx": {
+    "TS18048": 10,
+    "TS2322": 1,
+    "TS2345": 7,
+    "TS2532": 13,
+    "TS2769": 1
+  },
+  "src/bench.ts": {
+    "TS18048": 6,
+    "TS2322": 3
+  },
+  "src/bridge/http.ts": {
+    "TS2322": 1
+  },
+  "src/bridge/protocol.ts": {
+    "TS2345": 3
+  },
+  "src/bridge/tauri.ts": {
+    "TS2322": 1
+  },
+  "src/drumgrid/arrange.ts": {
+    "TS2345": 2,
+    "TS2532": 1
+  },
+  "src/drumgrid/bars.tsx": {
+    "TS2532": 8
+  },
+  "src/drumgrid/canvas.ts": {
+    "TS18048": 4,
+    "TS2532": 2
+  },
+  "src/drumgrid/cursor.ts": {
+    "TS18048": 3
+  },
+  "src/drumgrid/drag.ts": {
+    "TS2532": 1
+  },
+  "src/drumgrid/heads.tsx": {
+    "TS2345": 1,
+    "TS2532": 13
+  },
+  "src/drumgrid/keys.ts": {
+    "TS2532": 2
+  },
+  "src/drumgrid/lanepicker.tsx": {
+    "TS2532": 1
+  },
+  "src/drumgrid/lanes.ts": {
+    "TS2532": 1
+  },
+  "src/drumgrid/model.ts": {
+    "TS2322": 1,
+    "TS2532": 1
+  },
+  "src/drumgrid/pointer.ts": {
+    "TS2532": 2
+  },
+  "src/drumgrid/selection.ts": {
+    "TS18048": 11,
+    "TS2345": 1,
+    "TS2532": 9
+  },
+  "src/drumgrid/tiles.ts": {
+    "TS2532": 3
+  },
+  "src/drumgrid/toolbar.tsx": {
+    "TS2322": 1,
+    "TS2532": 1
+  },
+  "src/drumgrid/triplets.ts": {
+    "TS18048": 6,
+    "TS2532": 2
+  },
+  "src/editor-api.ts": {
+    "TS2345": 1,
+    "TS2532": 2
+  },
+  "src/editor.ts": {
+    "TS18048": 2,
+    "TS2532": 3
+  },
+  "src/exportaudio.ts": {
+    "TS2532": 1
+  },
+  "src/inspector/inspector.tsx": {
+    "TS2345": 2
+  },
+  "src/keys.ts": {
+    "TS2322": 1,
+    "TS2532": 1
+  },
+  "src/lcd.tsx": {
+    "TS2322": 2
+  },
+  "src/main/songs.ts": {
+    "TS2322": 1,
+    "TS2532": 1
+  },
+  "src/main/theme.ts": {
+    "TS2322": 1
+  },
+  "src/mixer/automated.ts": {
+    "TS2345": 1,
+    "TS2532": 1
+  },
+  "src/mixer/meter.tsx": {
+    "TS2345": 2,
+    "TS2532": 10
+  },
+  "src/open.tsx": {
+    "TS2345": 1
+  },
+  "src/overview/overview.tsx": {
+    "TS2532": 2
+  },
+  "src/pastespecial.ts": {
+    "TS2532": 1
+  },
+  "src/renderer.ts": {
+    "TS2322": 2,
+    "TS2345": 13,
+    "TS2769": 2
+  },
+  "src/scrollbars.ts": {
+    "TS2532": 1
+  },
+  "src/search/search.tsx": {
+    "TS2345": 1,
+    "TS2532": 2
+  },
+  "src/settings/settings.tsx": {
+    "TS2345": 1
+  },
+  "src/shell/areas.ts": {
+    "TS2345": 1
+  },
+  "src/shell/commands.ts": {
+    "TS2345": 1
+  },
+  "src/shell/corners.ts": {
+    "TS2345": 1
+  },
+  "src/shell/layout.ts": {
+    "TS2532": 2
+  },
+  "src/shell/layouts.ts": {
+    "TS2532": 2
+  },
+  "src/shell/viewmenu.tsx": {
+    "TS2532": 1
+  },
+  "src/shortcut-editor.tsx": {
+    "TS2532": 1,
+    "TS2722": 1
+  },
+  "src/shortcuts.ts": {
+    "TS2345": 2,
+    "TS2532": 2
+  },
+  "src/songtabs.tsx": {
+    "TS2532": 2
+  },
+  "src/theme.ts": {
+    "TS18048": 14
+  },
+  "src/view/bands.ts": {
+    "TS2532": 2
+  },
+  "src/view/cursor.ts": {
+    "TS18048": 31,
+    "TS2322": 1,
+    "TS2532": 8
+  },
+  "src/view/draw.ts": {
+    "TS18048": 14,
+    "TS2345": 1
+  },
+  "src/view/edges.ts": {
+    "TS18048": 8,
+    "TS2322": 1,
+    "TS2532": 3
+  },
+  "src/view/geometry.ts": {
+    "TS18048": 3,
+    "TS2322": 2,
+    "TS2532": 6
+  },
+  "src/view/loading.ts": {
+    "TS2345": 1,
+    "TS2532": 1
+  },
+  "src/view/lookup.ts": {
+    "TS18048": 2,
+    "TS2322": 2,
+    "TS2532": 1
+  },
+  "src/view/playhead.ts": {
+    "TS18048": 4
+  },
+  "src/view/relayout.ts": {
+    "TS2532": 1
+  },
+  "src/view/selection.ts": {
+    "TS18048": 13,
+    "TS2322": 13,
+    "TS2345": 2,
+    "TS2532": 4
+  },
+  "src/widgets/bendeditor.tsx": {
+    "TS18048": 8,
+    "TS2532": 4
+  },
+  "src/widgets/curve.ts": {
+    "TS18048": 23,
+    "TS2345": 1,
+    "TS2532": 7
+  },
+  "src/widgets/edit-sections.tsx": {
+    "TS2532": 1
+  },
+  "src/widgets/edit/addtrack.tsx": {
+    "TS2345": 2
+  },
+  "src/widgets/edit/bar.tsx": {
+    "TS2322": 1
+  },
+  "src/widgets/edit/meter.tsx": {
+    "TS2532": 4
+  },
+  "src/widgets/edit/trackactions.ts": {
+    "TS2322": 2
+  },
+  "src/widgets/edit/tuning.tsx": {
+    "TS2345": 1,
+    "TS2532": 6,
+    "TS2722": 1
+  },
+  "src/widgets/edit/tunings.ts": {
+    "TS2532": 5
+  },
+  "src/widgets/fader.tsx": {
+    "TS2488": 4
+  },
+  "src/widgets/valueparse.ts": {
+    "TS18048": 2,
+    "TS2345": 1,
+    "TS2532": 1
+  }
+}

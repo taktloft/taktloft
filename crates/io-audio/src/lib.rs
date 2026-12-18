@@ -16,6 +16,10 @@
 //! streams: nothing of the song is held in memory beyond one encoder block. FLAC's header
 //! (length, MD5) is written again at the end, so FLAC and WAV need a sink that can seek.
 
+// A parser indexes into bytes that come from a file: a bad index is a panic on a broken file,
+// so it is a lint here (#633; existing uses in lint-baseline.toml).
+#![warn(clippy::indexing_slicing)]
+
 use std::io::{Seek, SeekFrom, Write};
 use std::num::{NonZeroU8, NonZeroU32};
 

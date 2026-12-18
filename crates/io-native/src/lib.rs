@@ -24,6 +24,10 @@
 //!
 //! The [`journal`] is the format of the autosave file.
 
+// A parser indexes into bytes that come from a file: a bad index is a panic on a broken file,
+// so it is a lint here (#633; existing uses in lint-baseline.toml).
+#![warn(clippy::indexing_slicing)]
+
 use std::io::{Cursor, Read, Write};
 use std::path::Path;
 
