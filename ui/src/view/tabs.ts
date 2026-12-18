@@ -64,9 +64,18 @@ export abstract class ViewTabs extends ViewLoading {
   async reopen(from: string | null, to: string): Promise<void> {
     const kept = this.parked.get(to);
     this.parked.delete(to);
+    const leavingRoom = this.sentRoom;
+    // A kept view asks for the room its layout has: the room at this zoom may differ without
+    // changing a track's height, and another one would make the engine lay the song out
+    // again (#641). If the height does change, the relayout below starts a new view.
+    let room: number;
+    if (kept) {
+      room = kept.room;
+      this.sentRoom = room;
+    } else room = this.room();
     // Until the answer is here, the song that leaves stays on the screen.
-    const answer = await this.transport.view(this.requestWidth(), this.isPage, this.room(), kept?.generation);
-    if (from !== null && from !== to) this.park(from);
+    const answer = await this.transport.view(this.requestWidth(), this.isPage, room, kept?.generation);
+    if (from !== null && from !== to) this.park(from, leavingRoom);
     this.epoch++;
     this.pending.clear();
     this.backgroundFetch = false;
@@ -88,10 +97,16 @@ export abstract class ViewTabs extends ViewLoading {
     if (this.isPage) this.x = 0;
     this.drawNow();
     this.fetchMissing();
+    if (kept) this.scheduleRelayout();
   }
 
-  /** Keeps what is shown now as the view of song `id`, which goes to the back. */
-  private park(id: string): void {
+  /** Starts a new view if the width or the tracks' room no longer fit the layout (after a
+   * short delay). */
+  protected abstract scheduleRelayout(): void;
+
+  /** Keeps what is shown now as the view of song `id`, which goes to the back; its layout
+   * has `room` per track. */
+  private park(id: string, room: number): void {
     const system = this.system;
     if (!system) return;
     let bytes = 0;
@@ -99,6 +114,7 @@ export abstract class ViewTabs extends ViewLoading {
     this.parked.set(id, {
       system,
       generation: this.generation,
+      room,
       mode: this.mode,
       systems: this.systems,
       offsets: this.offsets,
