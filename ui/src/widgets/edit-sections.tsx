@@ -17,7 +17,8 @@ import { registerSection } from "../shell/registry";
 import { BarFields } from "./edit/bar";
 import { GrooveFields } from "./edit/groove";
 import { MeterSection } from "./edit/meter";
-import { AddTrack, NotationFields, SongFields, TrackFields, TuningFields } from "./edit/song-track";
+import { AddTrack, NotationFields, SongFields, TrackFields } from "./edit/song-track";
+import { TuningFields } from "./edit/tuning";
 
 export { BarFields, GrooveFields, MeterSection };
 export { bendKindLabel, CurveFields, EditCurveButton, whammyKindLabel } from "./edit/curve";

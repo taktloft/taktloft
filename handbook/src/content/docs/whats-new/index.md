@@ -8,6 +8,11 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **Strings and tuning:** a 6-string guitar becomes a 7-string with a low B in one click
+  (**+ String below** in the Track tab's **Tuning** section), and every note stays on its string.
+  There are tuning presets for guitars and basses, a field for a typed tuning, and the strings are
+  numbered from the highest ([Change the strings and the tuning](/how-to/change-the-tuning/)).
+
 - **Vote for the Guitar Pro features you need.** A new handbook page lists what Guitar Pro has and
   Taktloft doesn't yet, as roadmap issues you can vote and comment on
   ([Guitar Pro parity](/coming-from-guitar-pro/parity/)). The handbook is reorganised: answers
