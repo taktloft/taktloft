@@ -69,7 +69,8 @@ facts (`knowledge/`); the user handbook (`handbook/`); build and contributor ins
   in build order, so sorting by name gives the order; no "phases". New planned issues become
   sub-issues of their milestone's tracking issue (`epic`).
 - **Every request in chat to fix a bug or build a feature starts as an issue**, created once
-  the owner has confirmed your restatement (see "How a task runs"). Before writing code: search for an existing issue (`gh api -X GET search/issues -f q='repo:taktloft/taktloft
+  the owner has confirmed your restatement (see "How a task runs"). Before writing code:
+  search for an existing issue (`gh api -X GET search/issues -f q='repo:taktloft/taktloft
   is:issue <terms>'`); if there is none, create one (type Bug, Feature or Task; labels and
   milestone as above) that says what is expected, what happens now and when it is done. Then
   implement it on a branch and open a pull request whose description says `Closes #n`, so
@@ -190,9 +191,9 @@ pushes from the owner's.
   - If an unpushed commit lacks the sign-off, amend it (`git commit --amend`, with the
     options above in a cloud session); never rewrite pushed history for it.
 - After opening a pull request, subscribe to it and fix what CI reports with a new commit
-  (never skip or weaken a check to get green); see "How a task runs". At the start of a session look at the latest
-  nightly run on `main` (`gh run list --workflow ci.yml --branch main --limit 3`, `gh run
-  view`) and, if it failed, fix it on a branch like any other change (or file an issue if it
+  (never skip or weaken a check to get green); see "How a task runs". At the start of a
+  session look at the latest nightly run on `main` (`gh run list --workflow ci.yml --branch
+  main --limit 3`, `gh run view`) and, if it failed, fix it on a branch like any other change (or file an issue if it
   is more than a small fix).
 
 ## Documentation: every user-facing change updates the handbook
