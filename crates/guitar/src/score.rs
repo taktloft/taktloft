@@ -295,8 +295,36 @@ pub fn setup(track: &model::Track) -> Option<Setup> {
     if let Some(pickup) = track.instrument.pickup {
         setup.pickup = pickup;
     }
+    if kind == Kind::Guitar {
+        setup.body = body(track);
+    }
     setup.seed = seed(track);
     Some(setup)
+}
+
+/// The body of an acoustic guitar track (#344), `None` for an electric one. Guitar Pro's
+/// sound bank says what the track sounds like ("D-Steel", "Nylon-Guitar"), even where the
+/// General MIDI program says otherwise; without one, the program does (24 nylon, 25 steel),
+/// and a track called a nylon or classical guitar is one.
+pub fn body(track: &model::Track) -> Option<crate::Body> {
+    use crate::Body;
+    let bank = track.instrument.gp_sound.soundbank.to_lowercase();
+    let name = track.instrument.gp_type.to_lowercase();
+    if bank.contains("nylon") {
+        return Some(Body::Nylon);
+    }
+    if bank.contains("steel") {
+        return Some(Body::Steel);
+    }
+    if !bank.is_empty() {
+        return None;
+    }
+    match track.instrument.midi_program {
+        24 => Some(Body::Nylon),
+        25 => Some(Body::Steel),
+        _ if name.contains("nylon") || name.contains("classical") => Some(Body::Nylon),
+        _ => None,
+    }
 }
 
 /// The seed of everything random about how a track sounds: its instrument

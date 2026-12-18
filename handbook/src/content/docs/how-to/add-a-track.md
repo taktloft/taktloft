@@ -31,10 +31,10 @@ Under the lists:
   instruments it offers the SoundFont's own sound and its variations, such as *Slow Violin* next
   to the violin or *Mellow Grand Piano* next to the grand piano. Drums offer **Taktloft Rock
   Kit**, the default, and the SoundFont's 37 kits, such as *Jazz*, *Brush* and *TR-808*.
-  Electric guitars and basses offer **Taktloft DI**, the default, and the SoundFont's sounds;
-  acoustic guitars and the acoustic bass start on the SoundFont. The sound can be changed any
+  Guitars and basses offer **Taktloft Guitar** or **Taktloft Bass**, the default, and the
+  SoundFont's sounds; only the acoustic bass starts on the SoundFont. The sound can be changed any
   time in the track's [Sound section](/how-to/choose-a-sound/).
-- **Amp**, for guitars and basses that play the Taktloft DI: **Clean**, **Crunch**,
+- **Amp**, for guitars and basses that play Taktloft Guitar or Taktloft Bass: **Clean**, **Crunch**,
   **High gain**, **Bass** or **No amp**. It starts on the preset that suits the instrument
   (an overdriven guitar *Crunch*, a distortion guitar *High gain*, the basses *Bass*, the
   others *Clean*). Acoustic and nylon-string guitars have no amp, and neither has a track that
@@ -76,8 +76,8 @@ piano, a trumpet or a synthesizer is written like a guitar:
 - **A piano's grand staff** (and an organ's or a harp's) has two tab staves: the right hand on
   guitar strings, the left hand on bass strings.
 
-The strings only help to enter notes: the sound is still the instrument's, and only electric
-guitars and basses play the Taktloft DI. The strings and the tuning can be changed in the
+The strings only help to enter notes: the sound is still the instrument's, and only guitars and
+basses play Taktloft Guitar or Taktloft Bass. The strings and the tuning can be changed in the
 [Track tab](/how-to/change-the-tuning/), and its **Notation** can hide the tab or
 the standard notation. Drums have no strings: they are written in the
 [drum grid](/how-to/enter-drums/). Entering notes by pitch on a staff without tab is on the
@@ -135,10 +135,11 @@ the amp as for a new track, and press **Change** (or <kbd>Enter</kbd>). **Cancel
   [Notation section](/getting-started/inspector/#the-track-tab) does; if a bar has no voice
   left for them, Taktloft says which bar and changes nothing.
 - **The sound follows too.** A variation or kit chosen in the dialog makes the track play the
-  SoundFont. Otherwise it plays the new instrument's own sound: Taktloft DI for an electric
-  guitar or bass, the Taktloft Rock Kit for drums, the SoundFont for everything else. A track
-  that gets the DI and has no amp gets one, with the preset you choose; a track that keeps its
-  amp keeps its settings. A track that leaves the DI loses the Taktloft amp. Its other
+  SoundFont. Otherwise it plays the new instrument's own sound: Taktloft Guitar for a guitar,
+  Taktloft Bass for an electric bass, the Taktloft Rock Kit for drums, the SoundFont for
+  everything else. An electric guitar or bass that gets Taktloft's sound and has no amp gets
+  one, with the preset you choose; a track that keeps its amp keeps its settings. A track that
+  leaves Taktloft Guitar or Taktloft Bass loses the Taktloft amp. Its other
   inserts stay, and so does an instrument plugin the track plays
   ([Choose a sound for a track](/how-to/choose-a-sound/)).
 - **The name** changes with the instrument if it was still the old instrument's name; a name

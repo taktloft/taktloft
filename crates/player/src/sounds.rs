@@ -6,8 +6,9 @@
 //! ([`Available`]: a loaded drum kit, instrument plugins).
 //!
 //! A track without a stored choice plays its default ([`default_choice`], #482): an electric
-//! guitar or bass the guitar engine (Taktloft DI; the amp is an insert of the track, issue
-//! #382), acoustic guitars and the acoustic bass the SoundFont (#512), drums
+//! or acoustic guitar or an electric bass the guitar engine (Taktloft DI; the amp is an insert
+//! of an electric's track, issue #382; acoustic guitars play through a body, #344), the
+//! acoustic bass the SoundFont (#512), drums
 //! the Taktloft Rock Kit unless the loaded kit lacks too many of the track's sounds, and
 //! everything else the SoundFont. The UI shows that default as the track's choice; there is no
 //! "automatic" for it to pick. A choice that can't be carried out (a kit that isn't loaded, a
@@ -116,8 +117,8 @@ pub(crate) fn drum_coverage(track: &Track, keys: &[bool; 128]) -> Option<f64> {
     })
 }
 
-/// The guitar engine's setup for `track` if it is a guitar or bass, the tracks the Taktloft DI
-/// can play: General MIDI programs 24–39, as in the instrument catalogue (#512). Having strings
+/// The guitar engine's setup for `track` if it is a guitar or bass, the tracks Taktloft's own
+/// guitar sound can play: General MIDI programs 24–39, as in the instrument catalogue (#512). Having strings
 /// isn't enough: Guitar Pro gives a tuning to pianos, violins and synths too.
 pub(crate) fn guitar_setup(track: &Track) -> Option<::guitar::Setup> {
     if !(24..=39).contains(&track.instrument.midi_program) {
@@ -126,10 +127,20 @@ pub(crate) fn guitar_setup(track: &Track) -> Option<::guitar::Setup> {
     ::guitar::score::setup(track)
 }
 
-/// Acoustic guitars (nylon and steel strings) and the acoustic bass: the DI can play them, but
-/// the SoundFont is their default (#512); the DI is the signal of an electric pickup.
-fn acoustic(track: &Track) -> bool {
-    matches!(track.instrument.midi_program, 24 | 25 | 32)
+/// What the guitar engine plays a track with `setup` as: one of [`crate::api::GUITAR_MODELS`].
+pub(crate) fn guitar_model(setup: &::guitar::Setup) -> &'static str {
+    match (setup.kind, setup.body) {
+        (::guitar::Kind::Bass, _) => "bass",
+        (_, Some(::guitar::body::Body::Steel)) => "steel",
+        (_, Some(::guitar::body::Body::Nylon)) => "nylon",
+        (_, None) => "electric",
+    }
+}
+
+/// The acoustic bass: the DI can play it, but the SoundFont is its default (#512); the
+/// guitar engine has no acoustic bass body. Acoustic guitars have one (#344).
+fn acoustic_bass(track: &Track) -> bool {
+    track.instrument.midi_program == 32
 }
 
 /// Whether `track` can play `choice` (the kit's being installed isn't checked here).
@@ -147,23 +158,26 @@ pub(crate) fn validate(track: &Track, choice: &SoundChoice) -> Result<(), String
 
 /// The amp a guitar or bass track gets by default (issue #382): the preset
 /// [`amp::preset_for`] picks from its Guitar Pro effect chain and program; `None` for
-/// acoustic and nylon guitars and for tracks the guitar engine doesn't play.
+/// acoustic and nylon guitars (whatever their program: a "D-Steel" sound on an electric
+/// guitar's program is acoustic, #344) and for tracks the guitar engine doesn't play.
 pub(crate) fn default_amp(track: &Track) -> Option<amp::Preset> {
-    guitar_setup(track)?;
+    if guitar_setup(track)?.body.is_some() {
+        return None;
+    }
     amp::preset_for(
         track.instrument.gp_sound.effects.iter().map(String::as_str),
         track.instrument.midi_program,
     )
 }
 
-/// The sound `track` plays when nothing is chosen for it (#482): [`SoundChoice::Guitar`] for an
-/// electric guitar or bass, [`SoundChoice::Kit`] for drums, [`SoundChoice::SoundFont`] for the
-/// rest, acoustic guitars and the acoustic bass included (#512). A
+/// The sound `track` plays when nothing is chosen for it (#482): [`SoundChoice::Guitar`] for a
+/// guitar (electric, steel-string or nylon, #344) or an electric bass, [`SoundChoice::Kit`] for
+/// drums, [`SoundChoice::SoundFont`] for the rest, the acoustic bass included (#512). A
 /// drum track that the loaded kit (`kit_keys`) covers below [`KIT_COVERAGE`] defaults to the
 /// SoundFont. It is judged whenever it is asked for, not stored: without a loaded kit there is
 /// no coverage to judge, so drums show the kit (and play the SoundFont until it is loaded).
 pub(crate) fn default_choice(track: &Track, kit_keys: Option<&[bool; 128]>) -> SoundChoice {
-    if guitar_setup(track).is_some() && !acoustic(track) {
+    if guitar_setup(track).is_some() && !acoustic_bass(track) {
         return SoundChoice::Guitar;
     }
     if track.instrument.kind != InstrumentKind::Drums {

@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The inspector's "Sound" section (M2, ADR 0006): what the chosen track plays on. Guitars and
-// basses offer Taktloft DI (its amp is an insert), drums the Taktloft Rock Kit, every track the
-// SoundFont and an instrument plugin (VST3 or CLAP) with its own window. A track nobody chose a
+// basses offer Taktloft Guitar or Taktloft Bass (an electric's amp is an insert), drums the
+// Taktloft Rock Kit, every track the SoundFont and an instrument plugin (VST3 or CLAP) with its own window. A track nobody chose a
 // sound for shows its default as the choice (#482): there is no "Automatic". The choice is
 // saved with the song by the player. Where the SoundFont plays, a dropdown chooses its preset
 // (#487): a variation of the track's program from the SoundFont's other banks, or on a drum
@@ -128,7 +128,7 @@ export function controllerFor(app: AppStore): SoundController {
 function playsText(sound: TrackSound): string {
   switch (sound.plays) {
     case "guitar":
-      return m.soundPlaysGuitar();
+      return sound.model === "bass" ? m.soundPlaysBass() : m.soundPlaysGuitar();
     case "kit":
       return m.soundPlaysKit();
     case "plugin":
@@ -138,10 +138,25 @@ function playsText(sound: TrackSound): string {
   }
 }
 
+/** What Taktloft's own guitar sound is for this track: a modelled electric guitar or bass that
+ *  plays a DI into the amp, or an acoustic guitar with a wooden body and no amp (#344). */
+function modelText(sound: TrackSound): string {
+  switch (sound.model) {
+    case "bass":
+      return m.soundBassAmpHint();
+    case "steel":
+      return m.soundSteelHint();
+    case "nylon":
+      return m.soundNylonHint();
+    default:
+      return m.soundGuitarAmpHint();
+  }
+}
+
 function optionText(kind: SoundKind, sound: TrackSound): string {
   switch (kind) {
     case "guitar":
-      return m.soundOptGuitar();
+      return sound.model === "bass" ? m.soundOptBass() : m.soundOptGuitar();
     case "kit":
       return m.soundOptKit();
     case "soundfont":
@@ -167,8 +182,13 @@ export function SoundSection(props: { app: AppStore }) {
   // other panels may have changed.
   createEffect(
     on(
-      // Also when the tracks change places: each keeps its sound with it (#579).
-      () => [props.app.state.song.title, props.app.state.song.tracks.map((t) => (t.staves[0] ? idText(t.staves[0]) : "")).join(",")],
+      // Also when the tracks change places: each keeps its sound with it (#579); and when a
+      // track changes its instrument, which changes what it can play and how the guitar sound
+      // is named and explained (#344).
+      () => [
+        props.app.state.song.title,
+        props.app.state.song.tracks.map((t) => `${t.staves[0] ? idText(t.staves[0]) : ""}:${t.instrument}:${t.program}:${t.bank}`).join(","),
+      ],
       () => void ctl.refresh(),
     ),
   );
@@ -274,7 +294,7 @@ export function SoundSection(props: { app: AppStore }) {
                     while it is the chosen one (#572). */}
                 <div class="sound-details">
                   <Show when={kind === "guitar" && current().choice === "guitar" && current().plays === "guitar"}>
-                    <p class="sound-note">{m.soundGuitarAmpHint()}</p>
+                    <p class="sound-note">{modelText(current())}</p>
                   </Show>
                   <Show when={kind === "kit" && current().choice === "kit"}>
                     <Show when={kitProblem()}>{(text) => <p class="sound-status">{text()}</p>}</Show>

@@ -36,7 +36,7 @@ with the amount: at 50 %, they are half of what they are at 100 %.
 | Piano and keyboards | **Chord roll:** the notes of a chord spread by a few milliseconds, as a hand rolls over the keys. **Length**, except for the organ, which ignores how hard a key is struck. |
 | Drums and percussion | **Timing** and **strength**. Every piece of the kit sits a little differently, as a drummer's hands and feet do: kick, snare and hi-hat are a few milliseconds apart from one another. Drum hits have no length to vary. |
 | Bowed strings, sections and choirs, brass, woodwinds, synths | **Timing** (sections are looser than a single player), **strength** and **length**: where the bow or the breath stops. They don't strum. |
-| Guitar and bass on Taktloft DI | Everything a player's picking hand does: timing and strength as above, and also where and how the pick or the fingers hit the string (position, angle, depth), the palm mute, how fast a strum crosses the strings, and how hard the fretting finger presses. Strums themselves are always natural; **Humanize** changes how much each one varies. |
+| Guitar and bass on Taktloft Guitar or Taktloft Bass | Everything a player's picking hand does: timing and strength as above, and also where and how the pick or the fingers hit the string (position, angle, depth), the palm mute, how fast a strum crosses the strings, and how hard the fretting finger presses. Strums themselves are always natural; **Humanize** changes how much each one varies. |
 | Sound effects | Nothing: nobody plays a seashore. |
 
 The sizes are judgement, not measurement: they aim at a good, practised player, not at a beginner.

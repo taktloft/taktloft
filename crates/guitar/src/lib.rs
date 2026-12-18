@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The built-in guitar and bass DI engine: a physical model of plucked strings and a magnetic
-//! pickup (plan §12.3, tier 2).
+//! pickup (plan §12.3, tier 2), or, for acoustic guitars, the strings' pull on the bridge
+//! through a model of the body (#344, [`body`]).
 //!
 //! **Status: spike S4** (ADR 0005). The question is whether a physical model sounds good
 //! enough to be the default guitar sound; it is answered by a blind listening test, not by
@@ -14,16 +15,22 @@
 //! The amp and cabinet come after it (`crates/amp`).
 //!
 //! - [`string`]: one string, a waveguide with loss, dispersion and pickup comb;
-//! - [`Guitar`]: the strings of one instrument, the pickup's tone and event dispatch;
+//! - [`Guitar`]: the strings of one instrument, the pickup's tone or the body, and event
+//!   dispatch;
+//! - [`body`]: an acoustic guitar's body (steel-string or classical);
 //! - [`score`]: a score track turned into [`Event`]s, on a timeline the player hands over
 //!   ([`score::compile_slots`]; the engine doesn't depend on the playback compiler, #465).
 
+pub mod body;
+pub mod dispersion;
 pub mod dsp;
 pub mod etude;
 pub mod hand;
 pub mod score;
 pub mod string;
 
+pub use body::Body;
+use body::BodyFilter;
 use dsp::{Biquad, DcBlocker};
 use string::{StringSpec, StringVoice};
 
@@ -43,7 +50,11 @@ pub struct Setup {
     pub kind: Kind,
     /// MIDI pitch of each open string, lowest string first (as in the score), capo included.
     pub tuning: Vec<u8>,
+    /// The magnetic pickup of an electric instrument; ignored when it has a [`Body`].
     pub pickup: Pickup,
+    /// An acoustic guitar: its body and strings (bronze or nylon), and no pickup. `None`
+    /// for electric guitars and basses.
+    pub body: Option<Body>,
     /// Which instrument of its kind this is. No two guitars are alike: each string is tuned a
     /// few cents off, decays and sounds a little differently, and has its own pick noise.
     /// Without that, two tracks playing the same part are near-copies of each other and
@@ -64,6 +75,7 @@ impl Setup {
             kind,
             tuning,
             pickup,
+            body: None,
             seed: 0,
         }
     }
@@ -92,6 +104,8 @@ impl Setup {
     pub fn strings(&self) -> Vec<StringSpec> {
         let longest_scale = match (self.kind, self.tuning.len()) {
             (Kind::Bass, _) => 0.864,
+            (Kind::Guitar, n) if n < 8 && self.body == Some(Body::Steel) => 0.645,
+            (Kind::Guitar, n) if n < 8 && self.body == Some(Body::Nylon) => 0.650,
             (Kind::Guitar, n) if n >= 8 => 0.686,
             (Kind::Guitar, _) => 0.648,
         };
@@ -113,28 +127,45 @@ impl Setup {
             .map(|(string, &open)| {
                 let open = f64::from(open);
                 let v = self.variation(string);
-                let spec = match self.kind {
-                    Kind::Guitar => {
+                let spec = match (self.kind, self.body) {
+                    (Kind::Guitar, Some(body)) => acoustic_string(body, open, longest_scale),
+                    (Kind::Guitar, None) => {
                         // Below G3 the strings are wound: darker and stiffer.
                         let wound = open < 54.0;
                         StringSpec {
                             open_pitch: open,
                             scale: longest_scale,
-                            inharmonicity: if wound { 1.0e-4 } else { 1.5e-5 },
+                            inharmonicity: if wound {
+                                1.0e-4
+                            } else {
+                                plain_stiffness(open, ELECTRIC_PLAIN)
+                            },
                             t60: 12.0 * (dsp::pitch_to_hz(40.0) / dsp::pitch_to_hz(open)).powf(0.4),
-                            t60_high: if wound { 0.7 } else { 1.5 },
+                            t60_high: if wound {
+                                ELECTRIC_HIGH.0
+                            } else {
+                                ELECTRIC_HIGH.1
+                            },
+                            f_high: 8000.0,
+                            loss_corner: ELECTRIC_HIGH.2,
                             pluck_position: 0.11,
                             pickup_positions,
+                            bridge_output: false,
+                            nails: false,
                         }
                     }
-                    Kind::Bass => StringSpec {
+                    (Kind::Bass, _) => StringSpec {
                         open_pitch: open,
                         scale: longest_scale,
                         inharmonicity: 1.7e-4,
                         t60: 14.0 * (dsp::pitch_to_hz(28.0) / dsp::pitch_to_hz(open)).powf(0.6),
                         t60_high: 0.15,
+                        f_high: 4000.0,
+                        loss_corner: 0.0,
                         pluck_position: 0.12,
                         pickup_positions,
+                        bridge_output: false,
+                        nails: false,
                     },
                 };
                 StringSpec {
@@ -146,6 +177,88 @@ impl Setup {
                 }
             })
             .collect()
+    }
+}
+
+/// Inharmonicity B of the plain strings, high E, B and G (open pitch 64, 59, 55): from
+/// `B = π³·E·d⁴ / (64·T·L²)` with the gauges and tensions of common sets; a thicker plain
+/// string is much stiffer (d⁴), and stiffness is what smears the pick's click over the period
+/// instead of letting it come round as a burst (knowledge/guitar-physical-model.md, "Snarl").
+/// Electric 10–46 (steel, 25.5"); steel-string 12–53 (its G is wound: [`acoustic_string`]);
+/// nylon, normal tension (E ≈ 4 GPa).
+const ELECTRIC_PLAIN: [f64; 3] = [1.3e-5, 4.0e-5, 1.1e-4];
+const STEEL_PLAIN: [f64; 3] = [2.0e-5, 6.0e-5, 6.0e-5];
+const NYLON_PLAIN: [f64; 3] = [2.0e-5, 4.0e-5, 8.0e-5];
+
+/// The B of a plain string with this open pitch from a set's high E, B and G.
+fn plain_stiffness(open: f64, set: [f64; 3]) -> f64 {
+    if open >= 63.0 {
+        set[0]
+    } else if open >= 58.0 {
+        set[1]
+    } else {
+        set[2]
+    }
+}
+
+/// An electric guitar string's treble decay (seconds, wound and plain) and the loss shelf's
+/// corner (Hz): the decay times of a sampled clean electric guitar level off at about 1–2 s
+/// above 2–4 kHz (knowledge/guitar-physical-model.md, "Snarl").
+const ELECTRIC_HIGH: (f64, f64, f64) = (1.0, 1.4, 1500.0);
+
+/// One string of an acoustic guitar (#344). The values are reasoning and judgement, to be
+/// tuned by ear (knowledge/guitar-physical-model.md, "Acoustic guitars"): the body takes
+/// energy from the strings, so they ring shorter than on a solid body.
+///
+/// - Bronze (steel-string): a light set (12–53) is heavier and tighter than an electric's,
+///   so a little stiffer; bronze windings are bright when new and lose that treble quickly.
+/// - Nylon: a soft, lossy material: the treble dies fast and the notes are shorter. The
+///   plain trebles are thick (0.7–1 mm) and so about as stiff as steel trebles; the basses
+///   are fine copper wound on a soft multifilament core and barely stiff at all. Played with
+///   fingers and nails, a little further from the bridge.
+fn acoustic_string(body: Body, open: f64, scale: f64) -> StringSpec {
+    let wound = open < 54.0;
+    let falloff = (dsp::pitch_to_hz(40.0) / dsp::pitch_to_hz(open)).powf(0.4);
+    let (inharmonicity, t60, t60_high, loss_corner, pluck_position, nails) = match body {
+        Body::Steel => (
+            if open < 54.0 {
+                1.2e-4
+            } else if open < 59.0 {
+                3.0e-5
+            } else {
+                plain_stiffness(open, STEEL_PLAIN)
+            },
+            10.0 * falloff,
+            if wound { 0.6 } else { 1.0 },
+            2500.0,
+            0.12,
+            false,
+        ),
+        Body::Nylon => (
+            if wound {
+                2.0e-5
+            } else {
+                plain_stiffness(open, NYLON_PLAIN)
+            },
+            7.0 * falloff,
+            0.65,
+            1500.0,
+            0.14,
+            true,
+        ),
+    };
+    StringSpec {
+        open_pitch: open,
+        scale,
+        inharmonicity,
+        t60,
+        t60_high,
+        f_high: 8000.0,
+        loss_corner,
+        pluck_position,
+        pickup_positions: [0.0, 0.0],
+        bridge_output: true,
+        nails,
     }
 }
 
@@ -275,14 +388,22 @@ pub struct Event {
     pub action: Action,
 }
 
-/// The strings of one instrument plus its pickup: events in, mono DI out.
+/// Where the strings' signal goes.
+enum Output {
+    /// Pickup inductance against the capacitance of the coil and a short cable into a DI or
+    /// interface: a resonant lowpass.
+    Pickup(Biquad),
+    /// An acoustic guitar's body.
+    Body(Box<BodyFilter>),
+}
+
+/// The strings of one instrument plus its pickup or body: events in, mono DI out.
 pub struct Guitar {
     strings: Vec<StringVoice>,
     /// Each string's tuning offset, in semitones.
     detune: Vec<f32>,
-    /// Pickup inductance against the capacitance of the coil and a short cable into a DI or
-    /// interface: a resonant lowpass.
-    tone: Biquad,
+    /// What the strings' sum goes through: the pickup's tone or the acoustic body.
+    output: Output,
     dc: DcBlocker,
 }
 
@@ -313,10 +434,14 @@ impl Guitar {
             (_, Pickup::BridgeMiddle | Pickup::NeckMiddle) => (8500.0, 1.5),
             _ => (6000.0, 2.0),
         };
+        let output = match (setup.kind, setup.body) {
+            (Kind::Guitar, Some(body)) => Output::Body(Box::new(BodyFilter::new(body, fs))),
+            _ => Output::Pickup(Biquad::lowpass(fs, resonance, q)),
+        };
         Guitar {
             strings,
             detune,
-            tone: Biquad::lowpass(fs, resonance, q),
+            output,
             dc: DcBlocker::new(fs, 10.0),
         }
     }
@@ -346,8 +471,17 @@ impl Guitar {
         if pos < out.len() {
             self.render_strings(&mut out[pos..]);
         }
-        for sample in out.iter_mut() {
-            *sample = self.dc.process(self.tone.process(*sample));
+        match &mut self.output {
+            Output::Pickup(tone) => {
+                for sample in out.iter_mut() {
+                    *sample = self.dc.process(tone.process(*sample));
+                }
+            }
+            Output::Body(body) => {
+                for sample in out.iter_mut() {
+                    *sample = self.dc.process(body.process(*sample));
+                }
+            }
         }
     }
 
@@ -396,6 +530,8 @@ impl Guitar {
     }
 }
 
+#[cfg(test)]
+mod acoustic_tests;
 #[cfg(test)]
 mod doubling;
 #[cfg(test)]

@@ -4,7 +4,7 @@
 // The Add Track dialog (#484, part of #481): the General MIDI families (and the drums) on the
 // left, their instruments on the right, a search over all names (the SoundFont's variations
 // too), the name of the new track, the SoundFont's variation of the instrument or on drums its
-// kit, and for guitars and basses the Taktloft DI plays, the amp's preset.
+// kit, and for guitars and basses that Taktloft's own sound plays, the amp's preset.
 //
 // The same dialog changes the instrument of a track that exists (#523, "Change instrument…"):
 // it starts on the track's own instrument, and choosing one gives the track the instrument's
@@ -63,10 +63,10 @@ function presetsOf(entry: InstrumentEntry, all: SoundFontPreset[]): SoundFontPre
     : all.filter((p) => p.program === entry.program && p.bank < DRUM_BANK);
 }
 
-/** What the new track plays by default when it is not the SoundFont: Taktloft's DI for guitars
- *  and basses, its Rock Kit for drums; null where the SoundFont is the default. */
+/** What the new track plays by default when it is not the SoundFont: Taktloft Guitar or Taktloft
+ *  Bass for guitars and basses, its Rock Kit for drums; null where the SoundFont is the default. */
 const defaultSound = (entry: InstrumentEntry): string | null =>
-  isDrums(entry) ? m.soundOptKit() : entry.di ? m.soundOptGuitar() : null;
+  isDrums(entry) ? m.soundOptKit() : entry.di ? (entry.family === "bass" ? m.soundOptBass() : m.soundOptGuitar()) : null;
 
 /** The instrument catalogue never changes while the app runs: the first dialog asks for it,
  *  the next ones have it at once. */

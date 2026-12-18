@@ -14,12 +14,13 @@
 //!
 //! The loop is a delay line of one period, read with Lagrange interpolation so its length can
 //! change smoothly (bends, slides, vibrato), followed by a loss filter (frequency-dependent
-//! decay) and a dispersion allpass (inharmonicity of a stiff string). A pluck adds a short
+//! decay) and a dispersion allpass cascade (inharmonicity of a stiff string, [`dispersion`]). A pluck adds a short
 //! excitation into the loop: a pulse whose width is the pick's distance from the bridge
 //! (this gives the comb-shaped spectrum of a plucked string), rounded by the width of the
 //! pick's contact, which varies a little from stroke to stroke, plus a little noise. The
 //! output is taken like a magnetic pickup sees it: the loop signal minus a copy delayed by
-//! the pickup's distance from the bridge.
+//! the pickup's distance from the bridge; on an acoustic guitar it is the loop signal itself,
+//! the string's slope at the bridge, i.e. the force that drives the body.
 //!
 //! Two of the player's hands act on the loop: a palm near the bridge (palm mute) is a
 //! lowpass shelf that stops the upper partials and leaves the body; a finger touching a node
@@ -27,16 +28,16 @@
 
 use std::f64::consts::PI;
 
+use crate::dispersion::{self, Dispersion, MAX_SECTIONS, Section};
 use crate::dsp::{
-    DISPERSION_STAGES, DelayLine, Dispersion, LossFilter, Rng, allpass_phase_delay, fit_dispersion,
-    loss_coefficients, loss_phase_delay, pitch_to_hz,
+    DelayLine, Loss, LossFilter, Rng, lagrange_gain, loss_coefficients, pitch_to_hz, shelf_loss,
 };
 use crate::{Attack, Mute, Touch};
 
 /// Samples between control updates (pitch, loss filter).
 pub const CONTROL: usize = 16;
 
-/// Frets with a precomputed dispersion coefficient; higher pitches use the last one.
+/// Frets with a precomputed dispersion filter; higher pitches use the last one.
 const FRETS: usize = 49;
 
 /// Physical description of one string.
@@ -51,12 +52,24 @@ pub struct StringSpec {
     /// Decay to −60 dB of the fundamental at the open string's pitch, in seconds; higher
     /// notes decay faster (∝ f^−0.6).
     pub t60: f64,
-    /// Decay at 4 kHz, in seconds (wound strings lose their highs sooner).
+    /// Decay at [`StringSpec::f_high`], in seconds (wound strings lose their highs sooner).
     pub t60_high: f64,
+    /// The frequency `t60_high` is given at (Hz).
+    pub f_high: f64,
+    /// Where the loss filter's shelf turns (Hz): from about there up the partials all decay
+    /// in about `t60_high` ([`crate::dsp::shelf_loss`]), as on a real guitar. 0: a one-pole
+    /// lowpass, whose decay keeps shortening above `f_high` (the bass).
+    pub loss_corner: f64,
     /// Where the string is plucked, in metres from the bridge.
     pub pluck_position: f64,
     /// The two coils of the pickup (equal for a single coil), in metres from the bridge.
     pub pickup_positions: [f64; 2],
+    /// An acoustic guitar's string has no pickup: the output is the force it pulls the
+    /// bridge with (its slope there), which drives the body (#344, [`crate::body`]).
+    pub bridge_output: bool,
+    /// Fingers play with the nails as well as the flesh (classical guitar): a narrower,
+    /// brighter contact with a little click.
+    pub nails: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -73,8 +86,8 @@ pub struct StringVoice {
     line: DelayLine,
     loss: LossFilter,
     dispersion: Dispersion,
-    /// Dispersion coefficient per fret.
-    dispersion_table: [f32; FRETS],
+    /// Dispersion filter per fret: how many sections, and the sections.
+    dispersion_table: Vec<(usize, [Section; MAX_SECTIONS])>,
     excitation: Vec<f32>,
     excitation_len: usize,
     excitation_pos: usize,
@@ -97,8 +110,9 @@ pub struct StringVoice {
     damping: Damping,
     /// Pitch and damping the loss filter was computed for.
     loss_for: Option<(f64, Damping)>,
-    loss_a: f64,
-    dispersion_c: f64,
+    loss_coefficients: Loss,
+    /// Which fret's dispersion filter is in use.
+    dispersion_fret: usize,
 
     /// Current and per-sample change of the loop delay.
     delay: f32,
@@ -154,14 +168,17 @@ impl StringVoice {
         // 20 Hz.
         let lowest = pitch_to_hz(spec.open_pitch - 12.0).max(20.0);
         let line = DelayLine::new((fs / lowest).ceil() as usize + 8);
-        let mut dispersion_table = [0.0f32; FRETS];
-        for (fret, c) in dispersion_table.iter_mut().enumerate() {
-            let pitch = spec.open_pitch + fret as f64;
-            let f0 = pitch_to_hz(pitch);
-            let b = spec.inharmonicity * (2.0 * fret as f64 / 12.0).exp2();
-            let (_, a) = loss_for(&spec, f0, Damping::Ringing, 0.5, fs);
-            *c = fit_dispersion(f0, b, fs, |w| loss_phase_delay(a, w)) as f32;
-        }
+        let dispersion_table = (0..FRETS)
+            .map(|fret| {
+                let pitch = spec.open_pitch + fret as f64;
+                let f0 = pitch_to_hz(pitch);
+                let b = spec.inharmonicity * (2.0 * fret as f64 / 12.0).exp2();
+                let mut sections = [(0.0, 0.0); MAX_SECTIONS];
+                // The delay line keeps at least a third of the period.
+                let n = dispersion::design(f0, b, fs, 0.65 * fs / f0, &mut sections);
+                (n, sections)
+            })
+            .collect();
         let excitation = vec![0.0; (fs * 0.08) as usize];
         StringVoice {
             spec,
@@ -185,8 +202,8 @@ impl StringVoice {
             vibrato_fade: 0.0,
             damping: Damping::Ringing,
             loss_for: None,
-            loss_a: 0.0,
-            dispersion_c: 0.0,
+            loss_coefficients: Loss::default(),
+            dispersion_fret: 0,
             delay: 2.0,
             delay_step: 0.0,
             pickup: [1.0; 2],
@@ -397,7 +414,11 @@ impl StringVoice {
             self.line.push(y);
             let pickup = 0.5
                 * (self.line.read_linear(self.pickup[0]) + self.line.read_linear(self.pickup[1]));
-            let v = y - pickup;
+            let v = if self.spec.bridge_output {
+                y
+            } else {
+                y - pickup
+            };
             peak = peak.max(v.abs());
             *sample += v;
         }
@@ -501,25 +522,51 @@ impl StringVoice {
             .loss_for
             .is_none_or(|(p, d)| (pitch - p).abs() > 0.25 || d != self.damping);
         if stale {
-            let (g, a) = loss_for(&self.spec, f0, self.damping, self.palm_pressure, self.fs);
-            self.loss.set(g, a);
-            self.loss_a = a;
             let fret = (self.fret_pitch - self.spec.open_pitch)
                 .round()
                 .clamp(0.0, (FRETS - 1) as f64);
-            self.dispersion_c = f64::from(self.dispersion_table[fret as usize]);
-            self.dispersion.set(self.dispersion_c);
+            self.dispersion_fret = fret as usize;
+            let (n, sections) = &self.dispersion_table[self.dispersion_fret];
+            self.dispersion.set(&sections[..*n]);
+            let loss = |interpolation: f64, voice: &StringVoice| {
+                loss_for(
+                    &voice.spec,
+                    f0,
+                    voice.damping,
+                    voice.palm_pressure,
+                    interpolation,
+                    voice.fs,
+                )
+            };
+            self.loss_coefficients = loss(1.0, self);
+            // The top treble would otherwise die by the interpolator's loss (`lagrange_gain`),
+            // not by the string's: make up for it where the decay is given. The bass's treble
+            // decay was tuned by ear with that loss in (ADR 0005), so it keeps it.
+            if (self.spec.bridge_output || self.spec.loss_corner > 0.0)
+                && self.damping == Damping::Ringing
+            {
+                let fraction = f64::from(self.delay_for(f0)).fract();
+                let w_high = 2.0 * PI * self.spec.f_high.min(0.45 * self.fs) / self.fs;
+                self.loss_coefficients = loss(lagrange_gain(fraction, w_high), self);
+            }
+            self.loss.set(self.loss_coefficients);
             self.loss_for = Some((pitch, self.damping));
         }
+        self.set_pickup(self.fs / f0);
+        self.delay_for(f0)
+    }
+
+    /// The delay line's length for a loop at `f0`: one period minus the filters' delay.
+    fn delay_for(&self, f0: f64) -> f32 {
         let period = self.fs / f0;
-        self.set_pickup(period);
         let w = 2.0 * PI * f0 / self.fs;
-        let mut filters = loss_phase_delay(self.loss_a, w)
-            + DISPERSION_STAGES as f64 * allpass_phase_delay(self.dispersion_c, w);
+        let (n, sections) = &self.dispersion_table[self.dispersion_fret];
+        let mut filters =
+            self.loss_coefficients.phase_delay(w) + dispersion::phase_delay(&sections[..*n], w);
         if self.palm_mix > 0.0 {
             filters += palm_phase_delay(f64::from(self.palm_pole), f64::from(self.palm_mix), w);
         }
-        ((period - filters) as f32).clamp(2.0, self.line.capacity() as f32 - 4.0)
+        ((period - filters) as f32).clamp(3.0, self.line.capacity() as f32 - 4.0)
     }
 
     /// The palm rests on the string a few centimetres from the bridge. A damper there barely
@@ -590,6 +637,13 @@ impl StringVoice {
                 0.06 * scrape_factor,
                 level_factor,
             ),
+            // A nail is narrow and hard, and clicks a little as the string leaves it; the
+            // flesh before it rounds the stroke less than a bare fingertip does.
+            Attack::Finger if self.spec.nails => (
+                contact((0.045 - 0.015 * velocity) * width_factor),
+                0.03,
+                1.3 * level_factor,
+            ),
             // A fingertip is wide and soft: the string rolls off it slowly.
             Attack::Finger => (
                 contact((0.08 - 0.02 * velocity) * width_factor),
@@ -651,7 +705,8 @@ fn palm_phase_delay(pole: f64, mix: f64, w: f64) -> f64 {
     -hi.atan2(hr) / w
 }
 
-/// Loss filter coefficients `(g, a)` for a loop at `f0` with the given damping;
+/// Loss filter for a loop at `f0` with the given damping (the shelf of
+/// [`StringSpec::loss_corner`] while it rings);
 /// `palm_pressure` (0–1) sets how quickly a palm-muted string dies: 4 s for the fundamental
 /// at an average pressure.
 fn loss_for(
@@ -659,17 +714,40 @@ fn loss_for(
     f0: f64,
     damping: Damping,
     palm_pressure: f64,
+    interpolation: f64,
     fs: f64,
-) -> (f64, f64) {
+) -> Loss {
     let open = pitch_to_hz(spec.open_pitch);
-    let (t60, t60_high) = match damping {
-        Damping::Ringing => ((spec.t60 * (open / f0).powf(0.6)).max(0.3), spec.t60_high),
+    let (t60, t60_high, f_high) = match damping {
+        Damping::Ringing => (
+            (spec.t60 * (open / f0).powf(0.6)).max(0.3),
+            spec.t60_high,
+            spec.f_high,
+        ),
         Damping::Palm => {
             let firm = 1.5 - palm_pressure.clamp(0.0, 1.0);
-            (4.0 * firm, 0.4 * firm)
+            (4.0 * firm, 0.4 * firm, 4000.0)
         }
-        Damping::Released => (0.08, 0.02),
-        Damping::Dead => (0.025, 0.008),
+        Damping::Released => (0.08, 0.02, 4000.0),
+        Damping::Dead => (0.025, 0.008, 4000.0),
     };
-    loss_coefficients(f0, t60, 4000.0, t60_high, fs)
+    if damping == Damping::Ringing && spec.loss_corner > 0.0 {
+        return shelf_loss(
+            f0,
+            t60,
+            spec.loss_corner,
+            t60_high,
+            f_high,
+            interpolation,
+            fs,
+        );
+    }
+    Loss::lowpass(loss_coefficients(
+        f0,
+        t60,
+        f_high,
+        t60_high,
+        interpolation,
+        fs,
+    ))
 }
