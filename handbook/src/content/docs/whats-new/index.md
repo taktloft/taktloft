@@ -37,6 +37,11 @@ description: Changes in each version of Taktloft.
   first, the mixer on a page of its own ([Mix the tracks](/getting-started/mixer/)), and building
   from source in the [Developers](/developers/build-from-source/) section.
 
+- **Touchpad scrolling follows your fingers:** moving two fingers sideways scrolls sideways and
+  moving them up and down scrolls up and down, in the score, the track overview, the drum grid and
+  the automation panel, over the names and over the bars. The mouse wheel keeps its rules
+  ([Scrolling](/getting-started/views/#scrolling)).
+
 - The display next to the Play button shows the **time** in the song and how long the song
   plays, like `0:28 / 1:09`: the playhead's time while it plays, the cursor's time when it is
   stopped. Repeats are played out and tempo changes count ([Play a song](/getting-started/play/)).

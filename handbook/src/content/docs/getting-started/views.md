@@ -21,6 +21,11 @@ you are working on stays in view, and Taktloft remembers your choice.
 - **Mouse wheel:** over the score, sideways in the horizontal view and up and down in the page
   view; over the [track names](#track-names), always up and down. <kbd>Shift</kbd> inverts it.
   <kbd>Ctrl</kbd>+wheel zooms.
+- **Touchpad** (two fingers on a laptop): scrolling always follows your fingers, sideways or up
+  and down, over the score and the names alike, in the score, the track overview, the drum grid
+  and the automation panel. <kbd>Shift</kbd> changes nothing there; the page view scrolls up and
+  down only. Taktloft tells a touchpad from a mouse wheel by the size and direction of the steps,
+  so a mouse with very fine steps may be taken for a touchpad.
 - **Scrollbars** at the right and bottom edge appear when the song doesn't fit the window. Drag
   the handle, or click beside it to move by almost a screen; a focused scrollbar takes the arrow
   keys, <kbd>Page Up</kbd>/<kbd>Page Down</kbd>, <kbd>Home</kbd> and <kbd>End</kbd>.

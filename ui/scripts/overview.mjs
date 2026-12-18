@@ -313,9 +313,9 @@ await page.evaluate(() => {
   e.scrollLeft = 0;
   e.scrollTop = 0;
 });
-const wheelAt = async (selector, shiftKey) => {
+const wheelAt = async (selector, shiftKey, init = { deltaY: 40 }) => {
   await page.evaluate(() => Object.assign(document.querySelector(".overview"), { scrollLeft: 0, scrollTop: 0 }));
-  return wheelMoves(page, selector, ".overview", { deltaY: 40, shiftKey });
+  return wheelMoves(page, selector, ".overview", { ...init, shiftKey });
 };
 const overBars = ".ov-track .ov-cell";
 const overHeads = ".ov-track .ov-head";
@@ -327,6 +327,14 @@ moved = await wheelAt(overBars, true);
 check("overview: Shift+wheel over the bars scrolls up and down", moved[1] > 0 && moved[0] === 0, moved);
 moved = await wheelAt(overHeads, true);
 check("overview: Shift+wheel over the heads scrolls sideways", moved[0] > 0 && moved[1] === 0, moved);
+// A touchpad follows the fingers (#623), over the bars and over the heads.
+for (const selector of [overBars, overHeads]) {
+  moved = await wheelAt(selector, false, { deltaY: 12 });
+  check(`overview: touchpad fingers down over ${selector} scroll down`, moved[1] > 0 && moved[0] === 0, moved);
+  moved = await wheelAt(selector, false, { deltaX: 12 });
+  check(`overview: touchpad fingers sideways over ${selector} scroll sideways`, moved[0] > 0 && moved[1] === 0, moved);
+}
+await page.waitForTimeout(300); // the touchpad gesture is over
 await page.evaluate(() => { document.querySelector(".overview").style.removeProperty("max-height"); document.querySelector(".overview").style.removeProperty("max-width"); });
 check("no page errors", errors.length === 0, errors);
 

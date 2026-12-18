@@ -83,6 +83,14 @@ check((await page.locator('.au-lane[data-lane="trackVolume:0"]').count()) === 1,
   check(moved[1] > 0 && moved[0] === 0, `Shift+wheel over the bars scrolls up and down (${moved})`);
   moved = await wheelAt(".au-lane .au-head", { shiftKey: true });
   check(moved[0] > 0 && moved[1] === 0, `Shift+wheel over the lane names scrolls sideways (${moved})`);
+  // A touchpad follows the fingers (#623): up and down is up and down, over the bars and the names.
+  for (const selector of [".au-lane .au-svg", ".au-lane .au-head"]) {
+    moved = await wheelAt(selector, { deltaY: 12 });
+    check(moved[1] > 0 && moved[0] === 0, `touchpad: fingers down over ${selector} scroll down (${moved})`);
+    moved = await wheelAt(selector, { deltaX: 12, deltaY: 0 });
+    check(moved[0] > 0 && moved[1] === 0, `touchpad: fingers sideways over ${selector} scroll sideways (${moved})`);
+  }
+  await page.waitForTimeout(300); // the touchpad gesture is over
   await page.evaluate(() => { const e = document.querySelector(".au-scroll"); e.style.removeProperty("max-height"); e.style.removeProperty("max-width"); });
 }
 check((await lanes()).length === 0, "an empty lane is not stored");

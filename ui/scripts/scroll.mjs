@@ -83,6 +83,22 @@ for (const [how, deltaX, deltaY] of [["in deltaY (Chromium)", 0, 200], ["in delt
   const after = await camera();
   check(after.y > before.y && after.x === before.x, `Shift+wheel ${how} scrolls down, not sideways (${before.y.toFixed(1)} -> ${after.y.toFixed(1)})`);
 }
+// A touchpad follows the fingers (#623): down is down and sideways is sideways, no Shift needed.
+for (const [how, deltaX, deltaY] of [["down", 0, 12], ["sideways", 12, 0]]) {
+  await page.evaluate(() => window.taktloft.view.scrollTo(0, 0));
+  await frame();
+  const before = await camera();
+  await page.evaluate(
+    ([deltaX, deltaY]) =>
+      document.getElementById("score").dispatchEvent(new WheelEvent("wheel", { deltaX, deltaY, bubbles: true, cancelable: true })),
+    [deltaX, deltaY],
+  );
+  await frame();
+  const after = await camera();
+  const ok = how === "down" ? after.y > before.y && after.x === before.x : after.x > before.x && after.y === before.y;
+  check(ok, `touchpad fingers ${how} scroll ${how} (${before.x.toFixed(1)},${before.y.toFixed(1)} -> ${after.x.toFixed(1)},${after.y.toFixed(1)})`);
+}
+await sleep(300); // the touchpad gesture is over
 await page.setViewportSize({ width: 1400, height: 900 });
 await sleep(300);
 await frame();

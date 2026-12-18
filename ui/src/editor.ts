@@ -13,7 +13,7 @@ import { EDIT_AFTER, EDIT_KEEP_FRET, EditCode, encodeSelection, type PasteOption
 import { popoutCaptureHandlers, popoutKeyHandlers } from "./popoutkeys";
 import type { CopyResult, Transport } from "./bridge/transport";
 import { DIGIT_WINDOW_MS, type Pos, type ScoreView, type SelectedNote } from "./view";
-import { wheelDeltaY, wheelFromNames, wheelPixels, wheelScroll } from "./wheel";
+import { isTouchpadWheel, wheelDeltaY, wheelFromNames, wheelPixels, wheelScroll } from "./wheel";
 
 export interface EditorHooks {
   /** Space: plays from the cursor, or pauses (the cursor stays where the music was). */
@@ -760,7 +760,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
       // Over the score the wheel scrolls sideways, over the track names up and down; Shift
       // inverts it. The page view only scrolls up and down (#604).
       const { dx, dy } = view.isPage
-        ? { dx: 0, dy: wheelDeltaY(event) * wheelPixels(event, canvas.clientWidth) }
+        ? { dx: 0, dy: (isTouchpadWheel(event) ? event.deltaY : wheelDeltaY(event)) * wheelPixels(event, canvas.clientWidth) }
         : wheelScroll(event, wheelFromNames.has(event), canvas.clientWidth);
       view.scrollBy(dx / view.scale, dy / view.scale);
       view.userScrolled();
