@@ -22,6 +22,7 @@ on:
     paths:
       - "handbook/**"
       - "scripts/assemble-handbook-site.*"
+      - "scripts/whats-new.*"
       - "scripts/*.test.mjs"
       - "scripts/package-handbook.sh"
       - ".github/workflows/handbook.yml"
@@ -29,6 +30,7 @@ on:
     paths:
       - "handbook/src/lib/**"
       - "scripts/assemble-handbook-site.*"
+      - "scripts/whats-new.*"
       - "scripts/*.test.mjs"
       - "scripts/package-handbook.sh"
       - ".github/workflows/handbook.yml"
@@ -58,7 +60,10 @@ jobs:
     timeout-minutes: 15
     steps:
       # The default branch for a push to main, a finished Release run and a run by hand on main.
+      # With the tags: /next/'s What's new page is made from them (scripts/whats-new.mjs, #665).
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v5
         with:
           node-version: 24

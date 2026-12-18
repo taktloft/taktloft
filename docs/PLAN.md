@@ -340,8 +340,8 @@ AppImage to try), nightly on `main` (#536).
 ### 18.1 Documentation (decided 2026-11-09)
 **A user-facing change is not done until the handbook describes it**, in the same commit or pull
 request (CLAUDE.md). Starlight in `handbook/`; reference pages are **generated from the code**
-(`tools/docgen`); what's new is generated from one file per change in `handbook/changes/`
-(#408). **1.0 ships in English and German**, every UI string through Paraglide; before 1.0 **a
+(`tools/docgen`); what's new comes from `handbook/changes/` and the release tags (#408,
+#665). **1.0 ships in English and German**, every UI string through Paraglide; before 1.0 **a
 feature changes only the English handbook** and one batch updates German (#255, #407). Checks
 and contents: [`plan/process.md`](plan/process.md).
 

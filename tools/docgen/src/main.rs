@@ -4,14 +4,13 @@
 //! The handbook's generated pages and checks (plan §18.1).
 //!
 //! ```text
-//! docgen write                 # rewrite the generated pages (reference, What's new), the
+//! docgen write                 # rewrite the generated pages (reference), the
 //!                              # UI's generated TypeScript (engine::typescript, #376) and the
 //!                              # architecture map docs/architecture.md (#380) and the diagram of
 //!                              # the developers page (#456)
 //! docgen check [--strict]      # fail if they are out of date or a crate breaks its layer
 //!                              # rules (ADR 0009); list German pages missing or behind
 //! docgen mark PAGE...          # German PAGE follows its English page as of now (`source:`)
-//! docgen release X.Y.Z         # move handbook/changes/*.md under a version of What's new
 //! docgen trailers BASE [HEAD]  # fail if a commit changes the app without handbook or Docs: trailer
 //! ```
 //!
@@ -32,7 +31,6 @@ mod pages;
 mod sound_types;
 mod trailers;
 mod translations;
-mod whatsnew;
 
 #[derive(Parser)]
 #[command(about = "Generated handbook pages and handbook checks (plan §18.1)")]
@@ -48,15 +46,6 @@ struct Args {
 enum Cmd {
     /// Rewrite the generated pages and the UI's generated TypeScript files.
     Write,
-    /// Release a version: move the entries in `handbook/changes/` under its heading on the
-    /// What's new page and delete the files.
-    Release {
-        /// The version, such as 0.1.0.
-        version: String,
-        /// The release date (default: today, UTC), such as 2026-12-31.
-        #[arg(long)]
-        date: Option<String>,
-    },
     /// Fail if a generated page or TypeScript file is out of date or a crate breaks the layer rules of ADR 0009.
     /// Also list the German handbook pages that are missing or behind their English page, and
     /// the app messages without a German text.
@@ -94,15 +83,9 @@ fn main() -> Result<()> {
                 println!("{line}");
             }
         }
-        Cmd::Release { version, date } => {
-            let date = date.unwrap_or_else(whatsnew::today);
-            let moved = whatsnew::release(&root, &version, &date)?;
-            println!("{moved} entries moved to {version} ({date})");
-            write_pages(&root, &docs)?;
-        }
         Cmd::Check { strict } => {
             let mut stale = Vec::new();
-            for page in pages::generated(&root)? {
+            for page in pages::generated() {
                 let path = docs.join(&page.path);
                 // Git on Windows may check the pages out with CRLF line endings.
                 let current = std::fs::read_to_string(&path).map(|t| t.replace("\r\n", "\n"));
@@ -123,7 +106,7 @@ fn main() -> Result<()> {
                 println!("not translated into German yet: {page}");
                 gaps += 1;
             }
-            let german = pages::german_pages(&root, &docs)?;
+            let german = pages::german_pages(&docs)?;
             for (page, gap) in translations::gaps(&root, &docs, &german)? {
                 println!("{}", gap.describe(&page));
                 gaps += 1;
@@ -262,7 +245,7 @@ fn repository_files(root: &Path, metadata: &serde_json::Value) -> Result<Vec<(St
 }
 
 fn write_pages(root: &Path, docs: &Path) -> Result<()> {
-    for page in pages::generated(root)? {
+    for page in pages::generated() {
         let path = docs.join(&page.path);
         std::fs::create_dir_all(path.parent().unwrap())?;
         std::fs::write(&path, &page.text).with_context(|| format!("writing {}", path.display()))?;

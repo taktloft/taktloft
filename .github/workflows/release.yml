@@ -18,7 +18,9 @@
 #
 # The handbook of the release is built from the same tag and attached as handbook-v<version>.zip
 # (scripts/package-handbook.sh, #594): the Pages deployment takes the versions of the handbook
-# from these files (#595, #256). A pre-release (v1.3.0-rc1) gets one too.
+# from these files (#595, #256). A pre-release (v1.3.0-rc1) gets one too. Its What's new page
+# is written during the build from the entries and the release tags, so the new version is its
+# first section and nothing has to be committed to main (#665): the job fetches the tags.
 #
 # No `push: tags` trigger: a release made in the web interface also creates its tag, and that
 # would build twice.
@@ -159,6 +161,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
+        with:
+          # The release tags: the What's new page is made from them (scripts/whats-new.mjs, #665).
+          fetch-depth: 0
       - uses: actions/setup-node@v5
         with:
           node-version: 24

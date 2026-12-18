@@ -47,7 +47,6 @@ export function excludedFromSize(path) {
     /(^|\/)(Cargo\.lock|package-lock\.json)$/.test(path) ||
     /\.gen\.ts$/.test(path) ||
     /^handbook\/src\/content\/docs\/(.+\/)?reference\/(file-formats|keyboard-shortcuts)\.md$/.test(path) ||
-    path === "handbook/src/content/docs/whats-new/index.md" ||
     path.startsWith("handbook/changes/") ||
     /(^|\/)tests?\//.test(path) ||
     /(^|\/)tests?\.rs$/.test(path) ||

@@ -8,6 +8,10 @@ bench/corpus/
 node_modules/
 dist/
 
+# The handbook's What's new page: written by scripts/whats-new.mjs at the start of every handbook
+# build, from handbook/changes/ and the release tags (#665)
+handbook/src/content/docs/whats-new/index.md
+
 # Python bytecode (ml/ scripts)
 __pycache__/
 
