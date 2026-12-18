@@ -32,6 +32,7 @@ export const OWNER_PATHS = [
   ["scripts/", "build, release and CI scripts"],
   ["deny.toml", "the licence and advisory policy"],
   ["size-limits.toml", "the file size limits"],
+  [".cargo/mutants.toml", "the mutants left out of mutation testing"],
   ["REUSE.toml", "licensing"],
   ["LICENSES/", "licensing"],
   ["CLAUDE.md", "the rules for agents"],

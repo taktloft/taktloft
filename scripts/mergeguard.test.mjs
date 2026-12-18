@@ -33,7 +33,7 @@ test("a stale branch may not be merged, not even with the owner's label", () => 
 });
 
 test("risky paths need the owner's label", () => {
-  for (const path of [".github/workflows/ci.yml", "build.sh", "CLAUDE.md", ".claude/settings.json", "deny.toml", "crates/io-native/src/lib.rs", "crates/io-gp/src/gp5.rs", "crates/audio/src/graph.rs", "scripts/cloud-setup.sh"]) {
+  for (const path of [".github/workflows/ci.yml", "build.sh", "CLAUDE.md", ".claude/settings.json", "deny.toml", ".cargo/mutants.toml", "crates/io-native/src/lib.rs", "crates/io-gp/src/gp5.rs", "crates/audio/src/graph.rs", "scripts/cloud-setup.sh"]) {
     assert.ok(ownerPath(path), path);
     const files = [{ path, added: 1, deleted: 0 }];
     assert.equal(assess({ ...ok, files }).ok, false, path);
