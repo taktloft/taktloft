@@ -11,6 +11,8 @@ import type { ParkedColumns } from "../renderer";
 export interface Parked {
   system: System;
   generation: number;
+  /** The room per track its layout was asked for (staff spaces, #571). */
+  room: number;
   mode: "horizontal" | "page";
   systems: SystemInfo[];
   offsets: Float32Array<ArrayBufferLike>;

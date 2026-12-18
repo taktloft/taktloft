@@ -7,8 +7,6 @@
 # `node scripts/uitests.mjs --quarantined` runs them.
 
 layout.mjs #541 "the grid stretches to the panel" fails since the overview's bars have a fixed size
-tabs.mjs #641 "its view comes back as it was kept" fails
-drumgrid-triplets.mjs #642 the 1/8 refusal step waits for a cell that doesn't appear
 
 drumgrid-groups.mjs #652 [windows] undo after expanding a group or moving a lane
 editing.mjs #652 [windows] keystroke to engine answer over 25 ms (debug build)

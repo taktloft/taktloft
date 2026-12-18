@@ -87,11 +87,19 @@ const { page, check, settle, goTo, drum, undoInScore, finish } = await startDrum
   await page.waitForFunction(() => document.querySelector('.drumgrid-ruler[data-bar="3"] .drumgrid-tri-bracket') !== null, null, { timeout: 5000 }).catch(() => {});
   check("undo restores the triplet", (await bar4()).division[2] === 3 && (await bracket.count()) === 1, [(await bar4()).division, await bracket.count()]);
   // A whole-grid triplet view; then 1/8: two hits on one eighth refuse the switch.
-  await stepSelect.selectOption("12");
-  await page.waitForTimeout(500);
+  // The grid keeps its scroll position in pixels when the step changes, and the undo scrolled
+  // to the score's cursor at the end of bar 4 (#642): with narrower steps bar 4 would lie left
+  // of the view, where no tiles are made. Bring it back into view after each switch.
+  const showBar4 = async (stepId) => {
+    await stepSelect.selectOption(stepId);
+    await page.waitForTimeout(300);
+    await goTo(drum, 3);
+    await page.waitForSelector(`.drumgrid-cell[data-lane="${snareLane}"][data-bar="3"]`, { timeout: 5000 });
+    await page.waitForTimeout(200);
+  };
+  await showBar4("12");
   check("in 1/12 the triplet beat stays a triplet, beats with straight notes stay straight", (await tiles('[data-triplet="true"]').count()) >= 3 && (await tiles('[data-triplet="false"]').count()) > 0);
-  await stepSelect.selectOption("8");
-  await page.waitForTimeout(500);
+  await showBar4("8");
   await page.locator(`.drumgrid-cell[data-lane="${snareLane}"][data-bar="3"][data-step="5"]`).focus();
   await page.keyboard.press("t");
   await page.waitForTimeout(600);
