@@ -272,6 +272,34 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
       await page.waitForTimeout(100);
     }
 
+    // The Edit panel's Tuning section (#655): the Track tab with the preset menu, a row at each
+    // end that adds a string, and the field for a typed tuning showing its error.
+    {
+      const where = `${label} tuning`;
+      const was = await page.evaluate(() => window.taktloft.dock.isVisible("inspector"));
+      await page.evaluate(() => window.taktloft.dock.show("inspector", true));
+      await page.waitForTimeout(250);
+      try {
+        // A DOM click: at the smallest sizes the toolbar can cover the tabs (checked above).
+        await page.getByRole("tab", { name: "Track", exact: true }).first().evaluate((el) => el.click());
+        await page.locator(".tuning select").first().selectOption("custom", { timeout: 3000 });
+        const typed = page.locator(".tuning-typed input");
+        await typed.fill("not a tuning");
+        await typed.evaluate((el) => el.dispatchEvent(new Event("change", { bubbles: true })));
+        await page.locator(".tuning .edit-problem").waitFor({ timeout: 3000 });
+        // From the top: a control that scrolls under the panel's sticky tab bar counts as covered.
+        await page.evaluate(() => {
+          document.querySelector(".edit-tabs-bar").closest(".inspector").scrollTop = 0;
+        });
+        await checkPart(page, where, null, stress);
+        if (shots) await page.screenshot({ path: `${shots}/${label}-tuning.png` });
+      } catch (e) {
+        check(false, where, `the Tuning section opens: ${String(e).split("\n")[0]}`);
+      }
+      if (!was) await page.evaluate(() => window.taktloft.dock.hide("inspector"));
+      await page.getByRole("tab", { name: "Note", exact: true }).first().evaluate((el) => el.click()).catch(() => undefined);
+    }
+
     // The dialogs: the audio export (Ctrl+Shift+E) and the Add Track dialog (from the search).
     await page.evaluate(() => document.getElementById("score").focus());
     await checkDialog(page, `${label} audio export`, "dialog.audio-export", () => page.keyboard.press("Control+Shift+E"));

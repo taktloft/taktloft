@@ -3,7 +3,8 @@
 
 //! The Taktloft DI is for guitars and basses only (#512). Guitar Pro gives most tracks a string
 //! tuning, pianos, violins and synths too, so the importer marks them fretted: their sound must
-//! still be the SoundFont.
+//! still be the SoundFont. Acoustic guitars play the DI through a body (#344); the acoustic bass
+//! starts on the SoundFont.
 
 use super::*;
 
@@ -38,6 +39,8 @@ fn from_guitar_pro() -> (Score, Vec<(&'static str, usize)>) {
         };
         track.name = name.into();
         track.instrument.midi_program = program;
+        // The program alone says what it is (no Guitar Pro sound bank).
+        track.instrument.gp_sound = Default::default();
         // What the Guitar Pro importer makes of a track with a tuning.
         assert_eq!(track.instrument.kind, model::InstrumentKind::Fretted);
         assert!(!track.staves[0].tuning.is_empty());
@@ -53,12 +56,13 @@ fn sound_entries(json: &str) -> Vec<&str> {
 }
 
 #[test]
-fn only_electric_guitars_and_basses_default_to_the_di() {
+fn guitars_and_electric_basses_default_to_the_di() {
     let (score, named) = from_guitar_pro();
     let plan = Plan::with(&score, 0, &Settings::default(), &Available::default()).unwrap();
     for &(name, track) in &named {
         let electric = name.starts_with("electric");
-        let expected = if electric {
+        let on_di = electric || name.ends_with("guitar");
+        let expected = if on_di {
             SoundChoice::Guitar
         } else {
             SoundChoice::SoundFont
@@ -70,9 +74,13 @@ fn only_electric_guitars_and_basses_default_to_the_di() {
         );
         assert_eq!(
             matches!(plan.instruments[track], Sound::Guitar(_)),
-            electric,
+            on_di,
             "{name}"
         );
+        // Acoustic guitars have a body, electric ones a pickup.
+        if let Sound::Guitar(setup) = &plan.instruments[track] {
+            assert_eq!(setup.body.is_some(), !electric, "{name}");
+        }
         if !electric {
             assert_eq!(sounds::default_amp(&score.tracks[track]), None, "{name}");
         }
@@ -80,34 +88,41 @@ fn only_electric_guitars_and_basses_default_to_the_di() {
 }
 
 #[test]
-fn only_guitars_and_basses_offer_the_di() {
+fn only_guitars_and_basses_offer_taktlofts_own_sound() {
     let (score, named) = from_guitar_pro();
     let mut session = Session::new(None, Default::default());
     let json = session.sounds_json(&score);
     let entries = sound_entries(&json);
     for &(name, track) in &named {
         let entry = entries[track];
-        let expected = match name {
-            "electric guitar" | "electric bass" => {
-                r#""guitar","plays":"guitar","options":["guitar","soundfont","plugin"]"#
-            }
-            // Acoustic: the DI can play them, but they start on the SoundFont.
-            "steel guitar" | "nylon guitar" | "acoustic bass" => {
-                r#""soundfont","plays":"soundfont","options":["guitar","soundfont","plugin"]"#
-            }
-            _ => r#""soundfont","plays":"soundfont","options":["soundfont","plugin"]"#,
+        // The UI names and explains the option by the model (#344).
+        let guitar = |model: &str| {
+            format!(
+                r#""guitar","plays":"guitar","options":["guitar","soundfont","plugin"],"model":"{model}""#
+            )
         };
-        assert!(entry.starts_with(expected), "{name}: {entry}");
+        let expected = match name {
+            "electric guitar" => guitar("electric"),
+            "electric bass" => guitar("bass"),
+            "steel guitar" => guitar("steel"),
+            "nylon guitar" => guitar("nylon"),
+            // The acoustic bass: the DI can play it, but it starts on the SoundFont.
+            "acoustic bass" => {
+                r#""soundfont","plays":"soundfont","options":["guitar","soundfont","plugin"],"model":"bass""#.into()
+            }
+            _ => r#""soundfont","plays":"soundfont","options":["soundfont","plugin"],"model":null"#.into(),
+        };
+        assert!(entry.starts_with(&expected), "{name}: {entry}");
     }
-    // An acoustic guitar can be put on the DI by hand; a piano can't.
+    // The acoustic bass can be put on the DI by hand; a piano can't.
     let find = |wanted: &str| named.iter().find(|(n, _)| *n == wanted).unwrap().1;
-    let (steel, piano) = (find("steel guitar"), find("piano"));
+    let (bass, piano) = (find("acoustic bass"), find("piano"));
     session
-        .set_track_sound(&score, steel, SoundChoice::Guitar)
+        .set_track_sound(&score, bass, SoundChoice::Guitar)
         .unwrap();
     let json = session.sounds_json(&score);
     assert!(
-        sound_entries(&json)[steel].starts_with(r#""guitar","plays":"guitar""#),
+        sound_entries(&json)[bass].starts_with(r#""guitar","plays":"guitar""#),
         "{json}"
     );
     assert!(

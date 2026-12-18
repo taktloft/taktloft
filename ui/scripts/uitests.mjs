@@ -81,6 +81,7 @@ const TESTS = {
   "tabs.mjs": { own: true, seconds: 25 },
   "trackmenu.mjs": { args: ["--demo"], seconds: 25 },
   "transport.mjs": { args: ["--demo"], seconds: 20 },
+  "tuning.mjs": { args: ["--demo"], seconds: 25 },
   "uisize.mjs": { args: ["--demo"], seconds: 30 },
   "updates.mjs": { args: ["--demo", "--fake-updates"], seconds: 15 },
 };

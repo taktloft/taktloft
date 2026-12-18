@@ -8,6 +8,23 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **A cleaner Taktloft Guitar.** The strings no longer buzz or snarl: their treble spreads
+  out after the pick's attack the way it does on a real guitar, and it decays like a real
+  string's, with the upper mids fading and the highest treble ringing on, instead of the upper
+  mids sustaining while the top dies at once.
+
+- **Acoustic guitars on Taktloft Guitar.** Taktloft's own guitar sound is called **Taktloft
+  Guitar** (**Taktloft Bass** on basses) instead of Taktloft DI, and the Sound section says what it
+  plays. Steel-string and nylon-string guitars play it with a simulated body instead of a pickup,
+  and no amp: bronze strings on a bright, full
+  body, or nylon strings played with fingers and nails on a softer one. They are the default for
+  these guitars instead of the SoundFont ([Choose a sound](/how-to/choose-a-sound/#the-sounds)).
+
+- **Strings and tuning:** a 6-string guitar becomes a 7-string with a low B in one click
+  (**+ String below** in the Track tab's **Tuning** section), and every note stays on its string.
+  There are tuning presets for guitars and basses, a field for a typed tuning, and the strings are
+  numbered from the highest ([Change the strings and the tuning](/how-to/change-the-tuning/)).
+
 - **Vote for the Guitar Pro features you need.** A new handbook page lists what Guitar Pro has and
   Taktloft doesn't yet, as roadmap issues you can vote and comment on
   ([Guitar Pro parity](/coming-from-guitar-pro/parity/)). The handbook is reorganised: answers

@@ -12,6 +12,7 @@ mod effects;
 mod inspect;
 mod instruments;
 mod lyrics;
+mod restring;
 mod staves;
 mod strings;
 mod stylesheet;

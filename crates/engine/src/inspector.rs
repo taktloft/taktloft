@@ -7,6 +7,7 @@
 mod effects;
 mod plan;
 mod read;
+mod strings;
 
 use std::time::Instant;
 

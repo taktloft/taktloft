@@ -202,10 +202,35 @@ to `main`). We use `actions/upload-artifact` v7.
 - The Windows runner (Edge, debug devserver, no audio device, no sounds): 44 tests in 21.5 min;
   26 passed, 12 skipped a part, 6 failed that pass on Linux (#652). **verified**: run
   50020630159.
-- `pull_request_target` runs the workflow file of the base branch, with a token that can write
-  unless `permissions` says otherwise. So a guard that must not be changed by the pull request
-  it judges goes there, and it runs only once it is on `main`. **unverified**: from memory of
-  GitHub's docs, not re-read; the merge guard (#632) relies on it.
+- **`pull_request_target` is blocked by default in public repositories since 2026-12-02**
+  (GitHub Free, Team and Enterprise Cloud; private and internal repositories are not affected),
+  "unless an applicable Actions event policy explicitly allows them". The merge guard (#632)
+  used it and every run ended as `startup_failure` after 0 s, with no jobs, so the required
+  check `guard` was never reported and no pull request could be merged (#657). Its copies with
+  `push` and `pull_request` triggers started and ran. An owner can allow the event again in
+  Settings → Actions → Policies (an event policy, targeted at a workflow file); the session's
+  token cannot read or change it. **reported**: [GitHub changelog, 2026-11-02](https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2),
+  read 2026-12-17; that the policy is the cause here is the best-supported explanation, the
+  run's annotation is not readable through the API (**unverified**). The guard keeps
+  `pull_request_target`; the owner allows it for `merge-guard.yml` with an Actions policy.
+- A second check with the same name does not override a failing required one: on PR #658 a
+  workflow added by the pull request reported a passing `guard` 90 s after the real `guard`
+  failed; with every other check green the pull request stayed `blocked` (2026-12-17).
+  **verified** (once, by `mergeable_state` of the REST API). So a guard on `pull_request_target`
+  can't be faked by a pull request; one on `pull_request` can, by editing its workflow file.
+- Why GitHub blocks it: the event runs with "elevated trust" (the base repository's token and
+  its secrets), while `pull_request` runs with a read-only token and no secrets. The named
+  attack is the "pwn request": a `pull_request_target` workflow checks out the pull request's
+  head (or fetches it with `git fetch`, `gh pr checkout`, a fork's artifact) and then builds,
+  tests or runs it. Safe use: never run the pull request's code, only read it as data (labels,
+  triage, status checks); `actions/checkout` has `allow-unsafe-pr-checkout: true` for the rare
+  deliberate case. For anything that needs no secrets GitHub recommends `pull_request`.
+  **reported**: [Securely using pull_request_target](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target),
+  read 2026-12-17 (page shows no date); the exact steps to allow the event are on the linked
+  "Governing execution of GitHub Actions workflows" page, not read (**unverified**).
+- `pull_request_target` runs the workflow file of the base branch, so a pull request can't
+  change it; that was the reason for choosing it. **unverified**: from memory of GitHub's docs,
+  not re-read.
 
 ## Dead ends
 
@@ -252,3 +277,5 @@ to `main`). We use `actions/upload-artifact` v7.
   devserver, shard times, the null sink, download-artifact v5, the Windows results;
   pull_request_target for the merge guard (#632). Reviewed the whole note: the download-artifact
   dead end corrected (v5 is in use), the summary says how pull requests run the browser tests.
+- 2026-12-17: `pull_request_target` is blocked by default in public repositories (#657); why;
+  a duplicate `guard` check doesn't satisfy the ruleset.

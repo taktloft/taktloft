@@ -290,7 +290,7 @@ fn sounds_json_lists_what_each_track_can_play() {
     let json = session.sounds_json(&riff);
     assert!(
         json.contains(
-            r#"{"choice":"guitar","plays":"guitar","options":["guitar","soundfont","plugin"],"coverage""#
+            r#"{"choice":"guitar","plays":"guitar","options":["guitar","soundfont","plugin"],"model":"electric","coverage""#
         ),
         "{json}"
     );
