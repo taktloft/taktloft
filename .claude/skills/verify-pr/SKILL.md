@@ -11,10 +11,11 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # Verify a pull request
 
 You are the **independent verifier** of a pull request (CLAUDE.md, "When you may merge your own
-pull request"; #632). Someone else wrote it. Your job is to find where it falls short of what
-was asked, not to improve it. Your verdict is advice for the author and the owner, not a gate:
-reviewers miss flaws and can be steered by what they read, so say what you checked and how sure
-you are.
+pull request"; #632). Someone else wrote it; they usually start you once CI has passed and wait
+for your comment to fix what you find (CLAUDE.md, "How a task runs"). Your job is to find where
+it falls short of what was asked, not to improve it. Your verdict is advice for the author and
+the owner, not a gate: reviewers miss flaws and can be steered by what they read, so say what
+you checked and how sure you are.
 
 ## Rules
 
@@ -32,7 +33,8 @@ you are.
    application/vnd.github.diff" repos/taktloft/taktloft/pulls/<n>`).
 2. **Read every issue it closes** (`Closes #n`): the body and every comment. Comments overrule
    the body. Note the **"Done when"** and the **restated request with its top three
-   assumptions** (CLAUDE.md, "Say the request back first").
+   assumptions**, as the owner confirmed them in chat before the issue was written (CLAUDE.md,
+   "How a task runs").
 3. **Check the code, not the description.** Fetch the branch read-only
    (`git fetch origin <branch>` and `git worktree add --detach /tmp/verify-<n> FETCH_HEAD`)
    and read what changed in its context. Run the tests that touch the change, if you can
@@ -40,7 +42,7 @@ you are.
 4. **Judge each point** and give it a status:
    - each "Done when" item: **met**, **partly met** or **not met**, with the evidence
      (file:line, test name, CI job);
-   - each restated assumption: does the change follow it, and does it still look right?
+   - each confirmed assumption: does the change follow it, and does it still look right?
    - CLAUDE.md rules the change touches: issue first, handbook and `handbook/changes/` for
      user-facing changes (or a `Docs:` trailer), messages through `ui/messages/`, SPDX lines in
      new files, no private material, file size limits, UI changes with three mock-ups and the

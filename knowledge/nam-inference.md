@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-13
+updated: 2026-12-18
 area: sounds, audio, rust
 ---
 
@@ -20,7 +20,7 @@ normalization are the host's job.
 may be shipped), [plugin-formats-and-free-plugins](plugin-formats-and-free-plugins.md) (the
 NAM plugin), [rust-crates](rust-crates.md) (crates in use),
 [guitar-physical-model](guitar-physical-model.md) (the DI signal that feeds the amp),
-[open-source-licences](open-source-licences.md) (NAM core MIT), [neural-guitar-synthesis](neural-guitar-synthesis.md) (a learned DI in front of the amp)
+[open-source-licences](open-source-licences.md) (NAM core MIT), [neural-guitar-synthesis](neural-guitar-synthesis.md) (a learned DI in front of the amp; dropped, #294)
 
 ## Findings
 
@@ -165,3 +165,4 @@ against NAM core with exact tanh, after the first second. **verified**: own meas
 - 2026-11-11: NAM core and NeuralAmpModeler-rs built and measured with the owner's go; parity of all three; the plugin's fast tanh; NeuralAmpModeler-rs fails on Windows
 - 2026-11-11: NAM core vendored and built into crates/amp; allocation check; static registration pitfall
 - 2026-11-13: real A2 captures on Windows (NAM core and nam-rs)
+- 2026-12-18: marked the link to the learned-DI note as dropped (#294)

@@ -52,7 +52,7 @@ The decisions in force. Superseded ones are in git history.
 | 11-09 | Documentation | **Extensive handbook, always current**; no feature without its docs | §18.1 |
 | 11-09 | Languages | English first; **1.0 ships in English and German** | Message catalog from M01; #255 |
 | 11-11 | NAM | **NAM's C++ core** vendored, built with `cc`; `nam-rs` only for the web | C++20 compiler in every desktop build (ADR 0005) |
-| 11-15 | Learned guitar sound | **Paused**; the waveguide engine is the guitar sound | Resume only as a hybrid or small vocoder (#294) |
+| 11-15 | Learned guitar sound | **Dropped** (12-18); the waveguide engine is the guitar sound | #294 |
 | 11-16 | Guitar sound | The **physical model** is the default guitar and bass sound; MuseScore General SF3 and the Taktloft Rock Kit ship in the installer | Tuning in M07 (#213); §12.6 |
 | 11-16 | UI | **Solid** + **Paraglide JS** (§8); **modular panels** (dockview, 11-19; ADR 0006); **Studio** plus **Focus** layout, colours from one accent (11-20; `docs/design/ui-redesign/`) | Guitar Pro-like default layout; virtual drums and synths in M02 |
 | 11-20 | Default bass | **Taktloft's simulated bass**; Surge XT not bundled | Users install instruments themselves; Surge XT fetched since 11-29 (§12.6) |
@@ -246,7 +246,7 @@ simulations for every GM family (§12.7). **One interface** (owner, 2026-11-29, 
 and hosted instruments sit in one catalog; a track plays the SoundFont or an instrument;
 built-ins are in-process Rust so the web viewer plays them. The **guitar engine** (waveguide per
 string, pickup model; ADR 0005) is the default since 2026-11-16 (tuning #213); the **amp is an
-insert** (#382); the learned model is paused (#294). **Drums:** `crates/sampler` with the
+insert** (#382); the learned model was dropped (#294). **Drums:** `crates/sampler` with the
 Taktloft Rock Kit ([ADR 0006](adr/0006-virtual-instruments.md)).
 
 ### 12.4 Plugins and collaboration
