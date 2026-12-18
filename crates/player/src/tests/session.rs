@@ -149,7 +149,11 @@ fn the_old_settings_file_is_read_and_becomes_a_mixer() {
 #[test]
 fn a_plugins_state_is_saved_and_restored_in_both_formats() {
     use plugins::{Format, Kind};
-    // Uses the effects installed on this machine (none: nothing to check).
+    // Tests run in-process. Never load arbitrary system plugins or their license
+    // dialogs from the test runner. Opt in with a directory of known fixtures.
+    if std::env::var_os("TAKTLOFT_PLUGIN_PATH_ONLY").is_none() {
+        return;
+    }
     let (found, _) = plugins::scan(&[]);
     for format in [Format::Clap, Format::Vst3] {
         let Some(info) = found
@@ -409,4 +413,81 @@ fn a_removed_track_comes_back_with_what_the_song_holds_for_it() {
     assert!(session.follow_tracks(&song, saved::from_mixer(&song, &|_| None)));
     assert_eq!(volumes(&mut session, &song), [-3.0, -6.0, -9.0, -12.0]);
     assert_eq!(session.sound_choices()[2], SoundChoice::SoundFont);
+}
+
+#[test]
+fn bus_chains_and_routing_survive_native_song_roundtrip() {
+    let font = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../apps/desktop/sounds/MuseScore_General.sf3");
+    if !font.exists() {
+        return;
+    }
+    let mut score = engine::demo::score();
+    let mut s = Session::new(Some(font), Default::default());
+    s.open_song(&score, None);
+    let links = serde_json::json!({
+        "styles":[{"id":0,"color":"#6c70ad","notes":true},{"id":3,"notes":false,"collapsed":false}],
+        "drums":[{"track":3,"key":38,"db":-9.0,"mute":false,"solo":true}],
+        "inputs":[{"id":0,"db":2.5,"invert":true},{"id":999999,"db":-3.0,"invert":false}],
+        "buses":[{"id":1000000,"name":"Kit","pan":0.0,"db":-3.0,"mute":false},
+        {"id":1000001,"name":"FX","fx":true,"pan":0.0,"db":0.0,"mute":false}],
+        "sends":[{"from":0,"to":1000000,"key":null,"db":0.0,"group":true},
+        {"from":1000000,"to":1000001,"key":null,"db":-4.0,"group":false,"pre":true}],
+        "grooves":[{"track":0,"grid":16,"quantize":15.0,"swing":0.0,"unit":8,"random":0.0,"nudge":3.0,"human":0.0}]
+    });
+    s.set_routing(&score, &links.to_string()).unwrap();
+    s.add_insert(&score, Some(1000000), None, crate::AMP_KEY, Some("clean"))
+        .unwrap();
+    let (mixer, blobs) = crate::saved::to_mixer(&score, &s.full_state());
+    score.mixer = mixer;
+    let song = crate::saved::from_mixer(&score, &|h| {
+        blobs.iter().find(|x| &x.0 == h).map(|x| x.1.clone())
+    });
+    s.open_song(&score, song);
+    let data: serde_json::Value = serde_json::from_str(&s.inserts_json(&score)).unwrap();
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(data["routing"].as_str().unwrap()).unwrap(),
+        links
+    );
+    assert_eq!(data["buses"][0].as_array().unwrap().len(), 1);
+    let chain = s.export_chain(Some(1000000)).unwrap();
+    let src = data["buses"][0][0]["id"].as_u64().unwrap();
+    s.copy_insert(&score, src, Some(1000001), 0).unwrap();
+    assert_eq!(s.export_chain(Some(1000000)).unwrap(), chain);
+    assert_eq!(s.export_chain(Some(1000001)).unwrap(), chain);
+    let mut broken: serde_json::Value = serde_json::from_str(&chain).unwrap();
+    let mut bad = broken["inserts"][0].clone();
+    bad["key"] = "absent".into();
+    broken["inserts"].as_array_mut().unwrap().push(bad);
+    assert!(
+        s.append_chain(&score, Some(1000001), &broken.to_string())
+            .is_err()
+    );
+    assert_eq!(s.export_chain(Some(1000001)).unwrap(), chain);
+}
+
+#[test]
+fn exclusive_solo_replaces_even_an_already_selected_channel() {
+    let score = engine::demo::score();
+    let mut session = Session::new(None, Default::default());
+    session.open_song(&score, None);
+    for i in 0..3 {
+        session.set_mixer(
+            &score,
+            Some(i),
+            &MixUpdate {
+                solo: Some(i < 2),
+                volume_db: (i == 1).then_some(-6.),
+                mute: Some(i == 2),
+                ..Default::default()
+            },
+        );
+    }
+    session.solo_only(&score, 1).unwrap();
+    session.solo_only(&score, 1).unwrap();
+    assert!(session.solo_only(&score, audio::BUS_BASE).is_err());
+    let tracks = &session.mixer(&score).tracks;
+    assert!(tracks.iter().enumerate().all(|(i, t)| t.solo == (i == 1)));
+    assert_eq!(tracks[1].volume_db, -6.);
+    assert!(tracks[2].mute);
 }

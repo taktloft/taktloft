@@ -16,6 +16,13 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 clack-plugin = "0.2"
 
+[dev-dependencies]
+clack-extensions = { version = "0.2", features = ["clack-plugin", "latency"] }
+
+[[example]]
+name = "testdelay"
+crate-type = ["cdylib"]
+
 [lints]
 workspace = true
 

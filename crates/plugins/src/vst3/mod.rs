@@ -19,6 +19,7 @@ mod processor;
 use std::any::Any;
 use std::ffi::{c_char, c_void};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use audio::Processor;
 use vst3::Steinberg::Vst::BusDirections_::{kInput, kOutput};
@@ -75,7 +76,9 @@ struct Editor {
 pub(crate) struct Vst3Plugin {
     name: String,
     ports: String,
-    latency: u32,
+    latency: Arc<AtomicU32>,
+    #[cfg(windows)]
+    aux: Option<usize>,
     component: ComPtr<IComponent>,
     controller: Option<ComPtr<IEditController>>,
     separate_controller: bool,
@@ -94,6 +97,8 @@ fn channels(arrangement: SpeakerArrangement) -> usize {
 
 /// Bus layout in one direction: arrangement per bus and the main bus.
 struct Buses {
+    names: Vec<String>,
+    aux: Option<usize>,
     arrangements: Vec<SpeakerArrangement>,
     main: Option<usize>,
 }
@@ -106,6 +111,8 @@ unsafe fn audio_buses(
     dir: i32,
 ) -> Buses {
     let mut buses = Buses {
+        aux: None,
+        names: Vec::new(),
         arrangements: Vec::new(),
         main: None,
     };
@@ -122,6 +129,32 @@ unsafe fn audio_buses(
             if buses.main.is_none() && info.busType == kMain as i32 {
                 buses.main = Some(buses.arrangements.len());
             }
+            if buses.aux.is_none()
+                && info.busType == vst3::Steinberg::Vst::BusTypes_::kAux as i32
+                && (1..=2).contains(&info.channelCount)
+            {
+                buses.aux = Some(i as usize);
+                if arrangement == 0 {
+                    arrangement = if info.channelCount == 1 {
+                        1 << 2
+                    } else {
+                        kStereo
+                    };
+                }
+            }
+            let n = info
+                .name
+                .iter()
+                .position(|&x| x == 0)
+                .unwrap_or(info.name.len());
+            buses.names.push(String::from_utf16_lossy(&info.name[..n]));
+            if dir == kOutput as i32 && arrangement == 0 && (1..=2).contains(&info.channelCount) {
+                arrangement = if info.channelCount == 1 {
+                    1 << 2
+                } else {
+                    kStereo
+                };
+            }
             buses.arrangements.push(arrangement);
         }
     }
@@ -129,6 +162,24 @@ unsafe fn audio_buses(
 }
 
 impl Vst3Plugin {
+    #[cfg(windows)]
+    pub(crate) fn activate_key(&self, enabled: bool) -> bool {
+        let Some(index) = self.aux else { return false };
+        // SAFETY: the isolated DSP thread called setProcessing(false) and is
+        // parked until this main-thread bus transition finishes.
+        unsafe {
+            if self.component.setActive(0) != kResultOk {
+                return false;
+            }
+            let result = self.component.activateBus(
+                kAudio as i32,
+                kInput as i32,
+                index as i32,
+                enabled.into(),
+            );
+            self.component.setActive(1) == kResultOk && result == kResultOk
+        }
+    }
     pub(crate) fn load(
         info: &PluginInfo,
         host: &HostInfo,
@@ -229,6 +280,20 @@ impl Vst3Plugin {
             if let Some(m) = inputs.main {
                 component.activateBus(kAudio as i32, kInput as i32, m as i32, 1);
             }
+            if outputs.main.is_none() && !outputs.arrangements.is_empty() {
+                outputs.main = Some(0);
+            }
+            let mut pairs = crate::OutputPairs::default();
+            if info.kind == crate::Kind::Instrument {
+                for (i, &arr) in outputs.arrangements.iter().enumerate() {
+                    if Some(i) == outputs.main
+                        || component.activateBus(kAudio as i32, kOutput as i32, i as i32, 1)
+                            == kResultOk
+                    {
+                        pairs.add(i, channels(arr), outputs.main, &outputs.names[i]);
+                    }
+                }
+            }
             if let Some(m) = outputs.main {
                 component.activateBus(kAudio as i32, kOutput as i32, m as i32, 1);
             }
@@ -249,7 +314,7 @@ impl Vst3Plugin {
             if component.setActive(1) != kResultOk {
                 return Err(err("setActive failed"));
             }
-            let latency = processor.getLatencySamples();
+            let latency = Arc::new(AtomicU32::new(processor.getLatencySamples()));
 
             let in_channels: Vec<usize> =
                 inputs.arrangements.iter().map(|&a| channels(a)).collect();
@@ -275,22 +340,27 @@ impl Vst3Plugin {
                 }),
                 _ => MidiMap::default(),
             };
-            let vst_processor = Vst3Processor::new(
+            let mut vst_processor = Vst3Processor::new(
                 info.name.clone(),
                 processor.clone(),
                 &in_channels,
                 &out_channels,
                 inputs.main,
+                inputs.aux,
                 outputs.main,
                 event_inputs > 0,
                 midi_map,
                 edits_rx,
+                latency.clone(),
                 setup,
             );
+            vst_processor.pairs = pairs;
             let plugin = Vst3Plugin {
                 name: info.name.clone(),
                 ports,
                 latency,
+                #[cfg(windows)]
+                aux: inputs.aux,
                 component,
                 controller,
                 separate_controller,
@@ -314,14 +384,47 @@ impl Vst3Plugin {
     }
 
     pub(crate) fn latency(&self) -> u32 {
-        self.latency
+        self.latency.load(Ordering::Relaxed)
     }
 
     pub(crate) fn has_editor(&self) -> bool {
         self.controller.is_some()
     }
 
-    /// The component's state (what `IComponent::getState` writes), `None` if it has none.
+    /// VST3 counts intervals, so one step means exactly two legal states.
+    pub(crate) fn parameters(&self) -> Vec<(u32, String, f64, bool)> {
+        let Some(c) = &self.controller else {
+            return vec![];
+        };
+        // SAFETY: host main thread, live controller, output structure owned by us.
+        unsafe {
+            (0..c.getParameterCount().clamp(0, 65536))
+                .filter_map(|index| {
+                    let mut p: vst3::Steinberg::Vst::ParameterInfo = std::mem::zeroed();
+                    if c.getParameterInfo(index, &mut p) != kResultOk
+                        || p.flags & 1 == 0
+                        || p.flags & 0x12 != 0
+                    {
+                        return None;
+                    }
+                    let name = String::from_utf16_lossy(
+                        &p.title[..p
+                            .title
+                            .iter()
+                            .position(|v| *v == 0)
+                            .unwrap_or(p.title.len())],
+                    );
+                    let v = c.getParamNormalized(p.id);
+                    Some((
+                        p.id,
+                        name,
+                        if v.is_finite() { v.clamp(0., 1.) } else { 0. },
+                        p.stepCount == 1,
+                    ))
+                })
+                .collect()
+        }
+    }
     pub(crate) fn save_state(&mut self) -> Option<Vec<u8>> {
         let stream = ComWrapper::new(MemoryStream::default());
         let s = stream.as_com_ref::<IBStream>()?;
@@ -473,8 +576,12 @@ impl Vst3Plugin {
     }
 
     pub(crate) fn idle(&mut self, windows: &mut Windows) {
-        // Latency changes etc. would need a restart of processing; recorded, not acted on.
-        let _ = self.handler.take_restart_flags();
+        let flags = self.handler.take_restart_flags();
+        if flags & vst3::Steinberg::Vst::RestartFlags_::kLatencyChanged as i32 != 0 {
+            // SAFETY: the main thread owns the live component and its audio processor.
+            let frames = unsafe { self.audio_processor.getLatencySamples() };
+            self.latency.store(frames, Ordering::Relaxed);
+        }
         let Some(editor) = &self.editor else { return };
         let requested = editor.frame.requested.lock().unwrap().take();
         if let Some((w, h)) = requested.filter(|&(w, h)| w > 0 && h > 0) {

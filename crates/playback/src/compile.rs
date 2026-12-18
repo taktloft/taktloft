@@ -41,6 +41,8 @@ pub struct PlayedNote {
     /// number, which tells a rim shot, a half-open hi-hat or a choke from a plain hit.
     /// `key` stays the General MIDI note.
     pub articulation: Option<u8>,
+    /// Per-piece mixer key before mapping to the selected instrument.
+    pub drum_lane: Option<u8>,
     /// Index into [`Part::curves`]: how the note bends, slides, vibrates or fades while it
     /// sounds.
     pub curve: Option<u32>,
@@ -377,6 +379,11 @@ fn compile_track(
     tempo: &TempoMap,
 ) -> Part {
     let drums = track.instrument.kind == InstrumentKind::Drums;
+    let drum_keys = if drums {
+        crate::drums::mixer_keys(&track.instrument.drum_pieces)
+    } else {
+        Vec::new()
+    };
     let mut spans: Vec<Span> = Vec::new();
     // The span a tie on (staff, key) would continue.
     let mut sounding: HashMap<(usize, u8), usize> = HashMap::new();
@@ -445,6 +452,7 @@ fn compile_track(
                             velocity: hit,
                             string: None,
                             articulation: None,
+                            drum_lane: None,
                             curve: None,
                         });
                     }
@@ -640,6 +648,11 @@ fn compile_track(
                                 end: start + slice.end,
                                 key,
                                 articulation,
+                                drum_lane: if let NotePitch::Drum { piece } = note.pitch {
+                                    drum_keys.get(usize::from(piece)).copied()
+                                } else {
+                                    None
+                                },
                                 velocity: v.min(1.0),
                                 string,
                                 strum: match rasgueado.get(n) {
@@ -688,6 +701,7 @@ fn compile_track(
             velocity: span.velocity,
             string: span.string,
             articulation: span.articulation,
+            drum_lane: span.drum_lane,
             curve,
         });
     }

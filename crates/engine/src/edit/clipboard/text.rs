@@ -238,7 +238,15 @@ impl Clip {
         // The automation comes after the chords, for the same reason.
         w.u32(self.automation.len() as u32);
         for lane in &self.automation {
-            w.u8(lane.target as u8);
+            match lane.target {
+                ClipTarget::MasterVolume => w.u8(0),
+                ClipTarget::TrackVolume => w.u8(1),
+                ClipTarget::TrackPan => w.u8(2),
+                ClipTarget::DrumVolume(key) => {
+                    w.u8(3);
+                    w.u8(key);
+                }
+            }
             w.u32(lane.staff as u32);
             w.u32(lane.points.len() as u32);
             for (offset, value, shape) in &lane.points {
@@ -326,6 +334,7 @@ impl Clip {
                     0 => ClipTarget::MasterVolume,
                     1 => ClipTarget::TrackVolume,
                     2 => ClipTarget::TrackPan,
+                    3 => ClipTarget::DrumVolume(r.u8().filter(|v| *v < 128)?),
                     _ => return None,
                 };
                 let staff = r.u32()? as usize;

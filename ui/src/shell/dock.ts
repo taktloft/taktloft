@@ -318,7 +318,9 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     group.locked = true;
   }
 
+  let mixerSized = false;
   function defaultLayout(hidden: readonly string[] = []): void {
+    mixerSized = false;
     api.clear();
     places.clear();
     order = DEFAULT_ORDER;
@@ -637,6 +639,8 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
           else panel.api.moveTo({ group: score, position: place });
         });
         nestAreas();
+        // A tall mixer and a newly docked panel can squeeze the score to its minimum.
+        if (score.height < 128 * uiZoom()) makeRoomForScore();
       }
       places.set(id, place);
       panel.api.setActive();
@@ -809,9 +813,24 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     notify();
   });
   api.onDidRemovePanel(notify);
+  // The mixer normally shares the overview's short tab group. Give the faders
+  // room on first display only. Subsequent manual resizes belong to the user.
+  function fitMixer() {
+    const mixer = api.getPanel("mixer");
+    const score = scoreGroup();
+    if (mixerSized || !mixer?.api.isVisible || !score || !score.height) return;
+    const edge = edgeOf(mixer.group);
+    if (edge !== "bottom" && edge !== "top") return;
+    mixerSized = true;
+    const target = panelDefinition("mixer")!.defaultSize * uiZoom();
+    const available = mixer.group.height + score.height - Math.max(175, host.clientHeight * 0.26);
+    const height = Math.min(target, available);
+    if (height > mixer.group.height) mixer.group.api.setSize({ height });
+  }
   api.onDidActivePanelChange((event) => {
     const id = event?.panel?.id;
     if (id && id !== SCORE_ID) last = id;
+    if (id === "mixer" && !mixerSized) requestAnimationFrame(fitMixer);
   });
 
   // ---- Start: the saved layout, or the default one -----------------------------------------
@@ -827,7 +846,10 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
   }
   configureScore();
   // Once dockview has measured the restored layout.
-  requestAnimationFrame(() => requestAnimationFrame(settleAreas));
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    settleAreas();
+    fitMixer();
+  }));
   // The score had been in a hidden holder; the dock owns it now.
   holder?.remove();
   attachCorners(api, host);

@@ -329,6 +329,12 @@ impl Engine {
     }
 
     /// Moves insert `id` to position `to` of its chain. False if the queue is full.
+    pub fn route(&mut self, plan: Option<Box<crate::RoutePlan>>) -> bool {
+        self.empty_trash();
+        self.commands
+            .push(Command::Inserts(Box::new(InsertChange::Routing(plan))))
+            .is_ok()
+    }
     pub fn move_insert(&mut self, track: usize, id: u64, to: usize) -> bool {
         self.empty_trash();
         self.commands
@@ -433,7 +439,7 @@ fn drain_trash(trash: &mut rtrb::Consumer<Discard>, removed: &mut Vec<Insert>) {
             match *change {
                 InsertChange::Remove { removed: r, .. } => removed.extend(r),
                 InsertChange::Add { insert, .. } => removed.extend(insert),
-                InsertChange::Move { .. } => {}
+                InsertChange::Move { .. } | InsertChange::Routing(_) => {}
             }
         }
     }

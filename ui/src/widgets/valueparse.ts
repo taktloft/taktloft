@@ -5,9 +5,7 @@
 // and a pan position left or right. Both are forgiving about what people type (a comma for the
 // decimal point, a real minus sign, "30 L", "right 20") and return null for what they can't read.
 
-/** The volume range of a track, in dB; the bottom is silence (the fader's end stop). */
-export const VOLUME_MIN = -60;
-export const VOLUME_MAX = 6;
+import { VOLUME_MIN, VOLUME_MAX } from "../levels";
 
 /** A number from text: digits with `.` or `,`, an optional sign (also the real minus sign). */
 function number(text: string): number | null {
@@ -19,7 +17,7 @@ function number(text: string): number | null {
 
 /** A level in dB for the text field: "-3.5", with the minus sign as typed on a keyboard. */
 export function volumeText(db: number): string {
-  if (db <= VOLUME_MIN) return String(VOLUME_MIN);
+  if (db <= VOLUME_MIN) return "−∞";
   return String(Math.round(db * 10) / 10);
 }
 

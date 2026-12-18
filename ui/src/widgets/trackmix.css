@@ -107,3 +107,139 @@ SPDX-License-Identifier: GPL-3.0-or-later
     linear-gradient(to top, transparent var(--level, 0%), var(--bg2) var(--level, 0%)),
     linear-gradient(to top, var(--success) 0 60%, var(--warning) 60% 85%, var(--danger) 85%);
 }
+
+.track-slider {
+  position: relative;
+  flex: 1 1 48px;
+  min-width: 40px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+}
+.track-mix .track-volume {
+  width: 100%;
+  min-width: 0;
+  --primary: var(--track-color);
+}
+.track-ticks {
+  position: absolute;
+  inset: 0 7px;
+  pointer-events: none;
+  color: var(--muted);
+  font: 9px/1 system-ui;
+  font-variant-numeric: tabular-nums;
+}
+.track-ticks span {
+  position: absolute;
+  bottom: -4px;
+  left: -5px;
+}
+.track-ticks span:nth-child(2) {
+  bottom: auto;
+  top: -4px;
+  transform: translateX(-50%);
+}
+.track-ticks span:last-child {
+  right: -6px;
+  left: auto;
+}
+.track-ticks span::before {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  width: 1px;
+  height: 3px;
+  background: currentColor;
+  left: 5px;
+}
+.track-ticks span:nth-child(2)::before {
+  left: 50%;
+  top: 100%;
+}
+.track-ticks span:last-child::before {
+  left: auto;
+  right: 6px;
+}
+.track-pan {
+  flex: none;
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 26px;
+}
+.track-pan span {
+  display: none;
+}
+.track-header-mix .track-pan span {
+  display: block;
+  color: var(--muted);
+  font: 9px/10px system-ui;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.track-header-label {
+  right: 9px;
+}
+.track-header-label .track-header-select {
+  height: 30px;
+}
+.track-header-label .track-header-mix {
+  height: 34px;
+}
+.track-header-label .track-header-mix .knob {
+  height: 22px;
+  width: 22px;
+}
+.track-header > .track-meter,
+.track-mix .track-meter {
+  position: relative;
+  overflow: hidden;
+  background: var(--bg3);
+  width: 6px;
+  border-radius: 2px;
+}
+.track-header > .track-meter {
+  position: absolute;
+  right: 2px;
+  inset-block: 2px;
+}
+.track-meter::before,
+.track-meter::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, var(--meter-green) 0 60%, var(--meter-yellow) 60% 85%, var(--meter-red) 85%);
+  clip-path: inset(calc(100% - var(--level)) 0 0);
+}
+.track-meter::after {
+  background: var(--text);
+  clip-path: none;
+  bottom: var(--peak);
+  top: auto;
+  height: 2px;
+  transform: translateY(2px);
+}
+
+.track-header-label .track-slider {
+  height: 25px;
+}
+.track-header-label .track-ticks {
+  font-size: 9.5px;
+}
+.track-header-label .track-pan {
+  min-width: 28px;
+}
+.track-header-label .track-volume::-webkit-slider-thumb {
+  height: 11px;
+  width: 11px;
+  margin-top: -3.5px;
+}
+.track-header-label .track-ticks {
+  inset-inline: 5.5px;
+}
+.track-header-label .track-pan span {
+  font-weight: 550;
+}
+.ov-head .track-ticks {
+  display: none;
+}

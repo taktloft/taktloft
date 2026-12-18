@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 use super::request::number;
-use super::{App, Failure, Reply, Request, lock};
+use super::{App, Failure, Reply, Request, SaveAsk, SaveKind, lock};
 
 type Answer = Result<Reply, Failure>;
 
@@ -575,6 +575,34 @@ pub fn insert_add(app: &Arc<App>, request: &Request) -> Answer {
 pub fn insert_change(app: &Arc<App>, request: &Request) -> Answer {
     let id = request.number("id").unwrap_or(0.0) as u64;
     let action = request.text("action").unwrap_or_default();
+    let channel = request.number("track").map(|v| v as usize);
+    if action == "parameters" {
+        return Ok(Reply::JsonText(
+            lock(&app.player)
+                .parameter_list(channel.unwrap_or(usize::MAX), id)
+                .map_err(Failure::Invalid)?,
+        ));
+    }
+    if action == "saveChain" {
+        let data = lock(&app.player)
+            .export_chain(channel)
+            .map_err(Failure::Invalid)?;
+        if request.flag("download") == Some(true) {
+            return Ok(Reply::JsonText(data));
+        }
+        let ask = SaveAsk {
+            kind: SaveKind::Export,
+            suggested: "Taktloft",
+            chosen: None,
+            extension: "tlchain",
+            label: "Taktloft Plugin Chain",
+            folder: None,
+        };
+        if let Some(file) = app.host.save_path(&ask)? {
+            std::fs::write(file, data).map_err(|e| Failure::Save(e.to_string()))?;
+        }
+        return Ok(Reply::Empty);
+    }
     if action == "amp" {
         return amp_change(app, request, id);
     }
@@ -584,9 +612,13 @@ pub fn insert_change(app: &Arc<App>, request: &Request) -> Answer {
         .unwrap_or(true);
     let to = request.number("to").unwrap_or(0.0) as usize;
     app.player_change(
-        |session, _| {
+        |session, score| {
             let found = || "no such insert".to_string();
             match action.as_str() {
+                "copy" => session.copy_insert(score, id, channel, to),
+                "loadChain" => session.append_chain(score, channel, &request.json_text("chain")),
+                "soloOnly" => session.solo_only(score, channel.ok_or("Missing solo channel")?),
+                "route" => session.set_routing(score, &request.json_text("routing")),
                 "remove" => session.remove_insert(id).then_some(()).ok_or_else(found),
                 "move" => session.move_insert(id, to).then_some(()).ok_or_else(found),
                 "bypass" => session

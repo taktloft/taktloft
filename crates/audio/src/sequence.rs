@@ -43,6 +43,8 @@ pub enum ControlKind {
 /// Note events at absolute frame positions.
 #[derive(Clone, Debug, Default)]
 pub struct Sequence {
+    /// Maps internal drum faders to the kit articulation or MIDI note at dispatch.
+    pub drum_keys: Option<Box<[u8; 128]>>,
     /// Sorted by frame; at equal frames note-offs come first, so a repeated note restarts.
     events: Vec<(u64, EventKind)>,
     /// Length in frames (> 0 unless empty).
@@ -172,6 +174,7 @@ impl Sequence {
             length,
             wrap_to: None,
             next: 0,
+            drum_keys: None,
             actions: None,
         }
     }
@@ -197,6 +200,7 @@ impl Sequence {
             length,
             wrap_to: wrap_to.map(|w| w.min(length - 1)),
             next: 0,
+            drum_keys: None,
             actions: Some(actions),
         }
     }
@@ -266,6 +270,18 @@ impl Sequence {
     /// ended (or where [`Sequence::seek`] put it). Returns the number of events that didn't
     /// fit into `out`'s capacity (they are dropped rather than allocating).
     pub fn collect(&mut self, position: u64, frames: u32, out: &mut Vec<Event>) -> usize {
+        self.collect_mixed(position, frames, out, false, None)
+    }
+    /// Keep the lane identity until the last possible moment. The sampler
+    /// receives lanes and renders separate audio; MIDI processors need notes.
+    pub(crate) fn collect_mixed(
+        &mut self,
+        position: u64,
+        frames: u32,
+        out: &mut Vec<Event>,
+        native: bool,
+        gains: Option<&[f32; 128]>,
+    ) -> usize {
         let mut dropped = 0;
         let mut pos = self.local(position);
         let mut done: u64 = 0;
@@ -280,6 +296,23 @@ impl Sequence {
                     break;
                 }
                 self.next += 1;
+                let mut kind = kind;
+                if !native && let Some(map) = self.drum_keys.as_deref() {
+                    match &mut kind {
+                        EventKind::NoteOn { key, velocity, .. } => {
+                            let lane = usize::from(*key & 127);
+                            *key = map[lane];
+                            if let Some(g) = gains {
+                                *velocity = (*velocity * g[lane]).clamp(0., 1.);
+                                if *velocity == 0. {
+                                    continue;
+                                }
+                            }
+                        }
+                        EventKind::NoteOff { key, .. } => *key = map[usize::from(*key & 127)],
+                        _ => {}
+                    }
+                }
                 if out.len() < out.capacity() {
                     out.push(Event {
                         frame: (done + frame - p) as u32,

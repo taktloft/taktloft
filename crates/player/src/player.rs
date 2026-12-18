@@ -30,6 +30,9 @@ pub struct Player {
     /// The output that opened last (`output.rs`).
     pub(crate) output: Option<OutputState>,
     pub(crate) engine: Option<Engine>,
+    pub(crate) routes: audio::Routing,
+    pub(crate) drums: Vec<crate::mix::DrumFader>,
+    pub(crate) grooves: Vec<crate::groove::Groove>,
     /// The test sound's engine, until the song's opens again.
     pub(crate) test: Option<Engine>,
     pub(crate) sample_rate: f64,
@@ -67,6 +70,9 @@ impl Player {
             output: None,
             engine: None,
             test: None,
+            routes: Default::default(),
+            drums: vec![],
+            grooves: vec![],
             sample_rate: 48_000.0,
             instruments: Vec::new(),
             latencies: Vec::new(),
@@ -217,7 +223,7 @@ impl Player {
         index: usize,
         info: &plugins::PluginInfo,
     ) -> Result<u64, Error> {
-        if track != MASTER && track >= tracks {
+        if track != MASTER && !audio::is_bus(track) && track >= tracks {
             return Err(Error::Plugin(format!("the song has no track {track}")));
         }
         self.reclaim();
@@ -241,7 +247,7 @@ impl Player {
         index: usize,
         settings: AmpSettings,
     ) -> Result<u64, Error> {
-        if track != MASTER && track >= tracks {
+        if track != MASTER && !audio::is_bus(track) && track >= tracks {
             return Err(Error::Plugin(format!("the song has no track {track}")));
         }
         self.reclaim();
@@ -365,6 +371,9 @@ impl Player {
     /// Another song has been opened: its inserts start empty. Stops the engine (the next
     /// play opens it again).
     pub fn reset_inserts(&mut self) {
+        self.grooves.clear();
+        self.drums.clear();
+        self.routes = Default::default();
         self.release_engine();
         self.inserts.clear();
     }
@@ -425,9 +434,32 @@ impl Player {
         let mut tracks = Vec::with_capacity(mixer.len());
         let master = mixer.take_peaks(&mut tracks);
         tracks.pop();
-        Some(Meters { tracks, master })
+        let n = self
+            .routes
+            .buses
+            .iter()
+            .map(|(id, _, _)| id - audio::BUS_BASE + 1)
+            .max()
+            .unwrap_or(0);
+        let (mut rms, bus_rms, master_rms) = mixer.take_rms(n);
+        rms.pop();
+        Some(Meters {
+            drums: mixer.take_drums(),
+            rms,
+            bus_rms,
+            master_rms,
+            tracks,
+            master,
+            buses: mixer.take_bus_peaks(n),
+        })
     }
 
+    pub(crate) fn set_drums(&mut self, values: &[crate::mix::DrumFader]) {
+        if let Some(mixer) = &self.mixer {
+            crate::mix::apply_drums(mixer, values);
+        }
+        self.drums = values.to_vec();
+    }
     /// Replaces the mixer; takes effect at once (smoothed) if the engine runs, and is what
     /// the next play starts with otherwise.
     pub fn set_mix(&mut self, mix: &MixState) {
@@ -484,7 +516,8 @@ impl Player {
     ) -> Result<(), Error> {
         self.times = PlayTimes::default();
         let started = Instant::now();
-        let plan = Plan::build(score, Origin::Start(from), settings, &self.available())?;
+        let mut plan = Plan::build(score, Origin::Start(from), settings, &self.available())?;
+        plan.groove(&self.grooves);
         self.times.compile = started.elapsed();
         if let Some(mix) = &settings.mix {
             self.mix = mix.clone();
@@ -668,6 +701,7 @@ impl Player {
             if let Some(training) = &mut plan.timeline.training {
                 training.passes = passes;
             }
+            plan.groove(&self.grooves);
             // Tracks that only switch to another SoundFont preset keep their instrument.
             let switches = preset_switches(&self.instruments, &plan.instruments);
             if plan.instruments != self.instruments && swapped.is_none() && switches.is_none() {
@@ -789,6 +823,7 @@ impl Player {
         }
         self.inserts.drop_beyond(instruments.len());
         let mixer = mixer_for(&self.mix, instruments.len());
+        crate::mix::apply_drums(&mixer, &self.drums);
         let inserts = &mut self.inserts;
         let (mut tracks, latencies) = tracks(
             &self.font,
@@ -801,7 +836,9 @@ impl Player {
             track.inserts = self.inserts.take_parked(i);
         }
         let master = self.inserts.take_parked(MASTER);
-        let graph = Graph::new_mixed(tracks, master, mixer.clone());
+        let count = tracks.len();
+        let mut graph = Graph::new_mixed(tracks, master, mixer.clone());
+        self.wire_buses(&mut graph, count);
         self.times.instruments = started.elapsed();
         let started = Instant::now();
         self.instruments = instruments.to_vec();
@@ -831,4 +868,28 @@ impl Drop for Player {
 /// where the music before it was: that is the start.
 pub(crate) fn position(engine: &Engine) -> u64 {
     engine.first_sound().map_or(0, |_| engine.position())
+}
+
+impl Player {
+    pub(crate) fn change_routing(
+        &mut self,
+        plan: Option<Box<audio::RoutePlan>>,
+        routes: audio::Routing,
+    ) -> bool {
+        if let Some(engine) = &mut self.engine
+            && !engine.route(plan)
+        {
+            return false;
+        }
+        self.routes = routes;
+        true
+    }
+    pub(crate) fn wire_buses(&mut self, graph: &mut Graph, count: usize) {
+        for &(id, _, _) in &self.routes.buses {
+            graph.load_bus(id, self.inserts.take_parked(id));
+        }
+        if let Ok(plan) = self.routes.compile(count) {
+            graph.set_routes(plan);
+        }
+    }
 }

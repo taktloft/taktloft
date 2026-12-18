@@ -1,0 +1,16 @@
+/* SPDX-FileCopyrightText: 2026 Taktloft contributors */
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+
+/* "Level and pan" in the Edit panel: the mixer's channel strip of the track
+   (mixer/inspectorstrip.tsx), centred, as tall as a short console. */
+.console.inspector-strip {
+  flex: none;
+  justify-content: center;
+  height: 560px;
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.console.inspector-strip .channel-strip {
+  border-left: 1px solid var(--strip-edge);
+}

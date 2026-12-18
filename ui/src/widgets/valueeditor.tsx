@@ -8,18 +8,20 @@
 // pop-out window, above the anchor when that is in the lower half of the window.
 
 import "./valueeditor.css";
-import { createSignal, onCleanup, onMount } from "solid-js";
+import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { Portal } from "solid-js/web";
 import { m } from "../i18n";
 
 export interface ValueEditorProps {
   /** The control the window belongs to. */
-  anchor: HTMLElement;
+  anchor: Element;
+  /** Switches offer only these two values instead of a text field. */
+  binary?: { value: number; off: string; on: string };
   /** What is edited, for people: "Volume of Guitar 1". */
   title: string;
   /** The value as it is written in the field to begin with. */
   text: string;
-  /** What may be typed ("dB, −60 to +6"). */
+  /** What may be typed ("dB, −∞ to +10"). */
   hint: string;
   /** The value of a text, or null when it can't be read. */
   parse: (text: string) => number | null;
@@ -49,10 +51,18 @@ export function ValueEditor(props: ValueEditorProps) {
   };
   onMount(() => {
     doc.addEventListener("mousedown", outside, true);
-    input.focus();
-    input.select();
+    if (props.binary) element.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.focus();
+    else {
+      input.focus();
+      input.select();
+    }
   });
   onCleanup(() => doc.removeEventListener("mousedown", outside, true));
+
+  function switchTo(value: number) {
+    props.onCommit(value);
+    props.onClose(true);
+  }
 
   function keydown(event: KeyboardEvent): void {
     if (event.key === "Enter") {
@@ -76,20 +86,48 @@ export function ValueEditor(props: ValueEditorProps) {
   return (
     <Portal mount={doc.body}>
       <div ref={element} class="value-editor" style={style} role="dialog" aria-label={props.title}>
-        <label for="value-editor-input">{props.title}</label>
-        <input
-          ref={input}
-          id="value-editor-input"
-          type="text"
-          inputmode="decimal"
-          autocomplete="off"
-          spellcheck={false}
-          value={props.text}
-          aria-invalid={invalid()}
-          onInput={() => setInvalid(false)}
-          onKeyDown={keydown}
-        />
-        <span class="value-hint">{invalid() ? m.valueEditorInvalid() : props.hint}</span>
+        <Show
+          when={props.binary}
+          fallback={
+            <>
+              <label for="value-editor-input">{props.title}</label>
+              <input
+                ref={input}
+                id="value-editor-input"
+                type="text"
+                inputmode="decimal"
+                autocomplete="off"
+                spellcheck={false}
+                value={props.text}
+                aria-invalid={invalid()}
+                onInput={() => setInvalid(false)}
+                onKeyDown={keydown}
+              />
+              <span class="value-hint">{invalid() ? m.valueEditorInvalid() : props.hint}</span>
+            </>
+          }
+        >
+          {(state) => (
+            <>
+              <b>{props.title}</b>
+              <div
+                class="value-switch"
+                onKeyDown={(e) => {
+                  e.stopPropagation();
+                  if (e.key === "Escape") props.onClose(true);
+                  if (e.key === "0" || e.key === "1") switchTo(Number(e.key));
+                }}
+              >
+                <button aria-pressed={state().value === 0} onClick={() => switchTo(0)}>
+                  {state().off}
+                </button>
+                <button aria-pressed={state().value === 1} onClick={() => switchTo(1)}>
+                  {state().on}
+                </button>
+              </div>
+            </>
+          )}
+        </Show>
       </div>
     </Portal>
   );

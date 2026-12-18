@@ -26,7 +26,7 @@ pub fn set_owner(owner: Option<WindowId>) {
 }
 
 #[cfg_attr(not(windows), allow(dead_code))]
-fn owner() -> Option<WindowId> {
+pub(crate) fn owner() -> Option<WindowId> {
     match OWNER.load(Ordering::Relaxed) {
         0 => None,
         w => Some(WindowId(w)),

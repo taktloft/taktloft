@@ -96,10 +96,17 @@ check((await page.locator('.au-lane[data-lane="trackVolume:0"]').count()) === 1,
 check((await lanes()).length === 0, "an empty lane is not stored");
 
 const svg = page.locator('.au-lane[data-lane="trackVolume:0"] .au-svg');
+/** A bar's width in window pixels: the panel is zoomed with the interface size, so a bar is
+ *  --bw times the zoom wide on the screen, where the pointer clicks. */
+const shownBarWidth = () =>
+  page.evaluate(() => {
+    const bw = Number(getComputedStyle(document.querySelector(".au-table")).getPropertyValue("--bw").replace("px", ""));
+    const lane = document.querySelector(".au-svg");
+    return bw * (lane.getBoundingClientRect().width / Number(lane.getAttribute("width")));
+  });
 async function clickLane(bar, fraction, level) {
   const box = await svg.boundingBox();
-  const bw = await page.evaluate(() => Number(getComputedStyle(document.querySelector(".au-table")).getPropertyValue("--bw").replace("px", "")));
-  await page.mouse.click(box.x + (bar + fraction) * bw, box.y + box.height * level);
+  await page.mouse.click(box.x + (bar + fraction) * (await shownBarWidth()), box.y + box.height * level);
 }
 await clickLane(2, 0, 0.5);
 await settle(700);
@@ -185,7 +192,7 @@ await settle();
 const tempoSvg = page.locator('.au-lane[data-lane="tempo"] .au-svg');
 check((await tempoSvg.count()) === 1, "the tempo lane is shown (the song has a tempo)");
 const tbox = await tempoSvg.boundingBox();
-const bw = await page.evaluate(() => Number(getComputedStyle(document.querySelector(".au-table")).getPropertyValue("--bw").replace("px", "")));
+const bw = await shownBarWidth();
 await page.mouse.click(tbox.x + 8 * bw, tbox.y + tbox.height * 0.8);
 await settle(700);
 let tempo = (await api("api/automation")).tempo;
@@ -260,7 +267,7 @@ check((await api("api/automation")).tempo.at(-1).ramp === false, "undo takes the
 // ---- The mixer follows the lane -------------------------------------------------------------
 
 const readout = () => page.locator('.track-strip[data-track="0"] .db-readout').first().textContent();
-const dbOf = (text) => (text.includes("∞") ? -60 : Number(text.replace("−", "-").replace(/[^0-9.+-]/g, "")));
+const dbOf = (text) => (text.includes("∞") ? -100 : Number(text.replace("−", "-").replace(/[^0-9.+-]/g, "")));
 let trackId;
 {
   trackId = (await api("api/automation")).tracks[0];
@@ -289,7 +296,7 @@ let trackId;
   await settle(500);
   const atFour = dbOf(await readout());
   check(Math.abs(atStart - atFour - 12) < 0.11, `the fader shows the lane at the cursor's bar (${atStart} dB at bar 1, ${atFour} dB at bar 5)`);
-  const knob = page.locator('.track-strip[data-track="0"] .knob');
+  const knob = page.locator('.track-strip[data-track="0"] .pan-row .knob');
   check((await knob.getAttribute("class")).includes("automated") === false, "the pan knob of a track without a pan lane is not marked");
   await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
   await settle(500);
@@ -316,7 +323,7 @@ else {
     await page.waitForFunction(
       ([from]) => {
         const text = document.querySelector('.track-strip[data-track="0"] .db-readout')?.textContent ?? "";
-        const db = text.includes("∞") ? -60 : Number(text.replace("−", "-").replace(/[^0-9.+-]/g, ""));
+        const db = text.includes("∞") ? -100 : Number(text.replace("−", "-").replace(/[^0-9.+-]/g, ""));
         return db < from - 0.5;
       },
       [first],

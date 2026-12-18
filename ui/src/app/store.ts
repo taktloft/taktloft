@@ -6,6 +6,7 @@
 // `app.state.*` and change things only through `app.actions` or `app.inserts`; `main.ts` owns
 // the store and fills it from the engine. The editor core fills `selection` and `inspector`.
 
+import { createSoloState } from "./solo";
 import { createStore, type SetStoreFunction } from "solid-js/store";
 import type { InsertsController } from "../inserts";
 import type { ThemeName } from "../theme";
@@ -18,6 +19,7 @@ export interface SongState {
   title: string;
   fileName: string | null;
   tracks: TrackInfo[];
+  colors?:string[];
 }
 export interface PlaybackState {
   playing: boolean;
@@ -37,6 +39,7 @@ export interface AppState {
   mixer: MixState;
   /** null: no meter feed (the engine reports none, or nothing plays). */
   meters: MeterFrame | null;
+  requestedDrum?:{track:number;key:number;label:string};
   playback: PlaybackState;
   selection: SelectionState;
   /** The editor core's JSON inspector data for the selection. Opaque to the shell. */
@@ -65,6 +68,7 @@ export interface AppActions {
   setViewMode(mode: ViewMode): void;
   /** Moves the focus to the score (from a panel, also from a pop-out window). */
   focusScore(): void;
+  showAutomation(): void;
   showMessage: ShowMessage;
   /** For the editor core. */
   setSelection(selection: Partial<SelectionState>): void;
@@ -77,6 +81,8 @@ export interface AppStore {
   set: SetStoreFunction<AppState>;
   actions: AppActions;
   inserts: InsertsController;
+  solo: ReturnType<typeof createSoloState>;
+  soloOnly(id: number): Promise<void>;
   transport: Transport;
 }
 
@@ -101,7 +107,13 @@ export function createAppStore(
     inspector: null,
     ui,
   });
-  current = { state, set, actions, inserts, transport };
+  const solo = createSoloState(() => state.mixer, inserts);
+  const soloOnly = (id: number) => inserts.soloOnly(id, () => {
+    state.mixer.tracks.forEach((track, i) => {
+      if (track.solo !== (i === id)) set("mixer", "tracks", i, "solo", i === id);
+    });
+  });
+  current = { state, set, actions, inserts, transport, solo, soloOnly };
   return current;
 }
 

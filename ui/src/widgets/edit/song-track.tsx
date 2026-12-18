@@ -78,10 +78,10 @@ export function TrackFields(props: { app: AppStore }) {
             max={t().adrianMode ? 300 : 100}
             step={1}
             value={t().humanize}
+            info={() => m.inspectorTrackHumanizeHint()}
             onCommit={(humanize) => void change(props.app, { track: { track: t().id, humanize } }, true)}
             onLabelTripleClick={(label) => void toggleAdrianMode(props.app, t(), label.ownerDocument)}
           />
-          <p class="pending">{m.inspectorTrackHumanizeHint()}</p>
           <button type="button" id="change-instrument-open" onClick={() => void openChangeInstrument(props.app)} title={m.inspectorChangeInstrumentTooltip()}>
             {m.inspectorChangeInstrument()}
           </button>

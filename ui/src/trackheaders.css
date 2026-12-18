@@ -168,3 +168,258 @@ body[data-track-headers="on"] .tl-panel[data-panel="score"] {
 .tl-panel[data-panel="score"] #score-scroll-x {
   left: var(--track-header-width);
 }
+
+.track-ink {
+  position: absolute;
+  inset-inline: 0;
+  opacity: 0.76;
+}
+.track-lines:has(.track-ink) {
+  mix-blend-mode: multiply;
+}
+:root:not([data-theme="dark"]) .track-lines:has(.track-ink) {
+  mix-blend-mode: screen;
+}
+
+.track-header.chosen {
+  background: color-mix(in srgb, var(--track-color) 24%, var(--bg1));
+  box-shadow: inset 0 0 0 1px var(--track-color);
+}
+.track-header[data-place="before"] {
+  border-top: 3px solid var(--track-color);
+}
+.track-header[data-place="after"] {
+  border-bottom: 3px solid var(--track-color);
+}
+.track-header-select {
+  cursor: grab;
+}
+body.score-folders {
+  --folder-size: 28px;
+}
+body.score-automation {
+  --tool-size: 34px;
+}
+body.score-automation .tl-panel[data-panel="score"] {
+  --track-header-width: 156px;
+}
+body:is(.score-folders, .score-automation) #score {
+  margin-top: calc(var(--folder-size, 0px) + var(--tool-size, 0px));
+  height: calc(100% - var(--folder-size, 0px) - var(--tool-size, 0px));
+}
+body:is(.score-folders, .score-automation) :is(.track-lines, .track-headers) {
+  top: calc(var(--folder-size, 0px) + var(--tool-size, 0px));
+}
+body.score-automation #score {
+  opacity: 0.26;
+}
+.score-curve {
+  position: absolute;
+  width: 100%;
+  pointer-events: auto;
+  cursor: crosshair;
+  touch-action: none;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, currentColor 4%, transparent);
+}
+.score-curve circle {
+  cursor: move;
+}
+.track-lines.score-lanes {
+  z-index: 3;
+}
+.score-tools,
+nav.score-folders {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 28px;
+  background: var(--bg1);
+  z-index: 4;
+  padding: 2px 6px;
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: thin;
+}
+.score-tools {
+  top: var(--folder-size, 0px);
+  height: 34px;
+}
+.score-tools b {
+  background: #ffbd79;
+  color: #19181a;
+  padding: 3px 6px;
+  border-radius: 4px;
+}
+.score-tools output {
+  min-width: 55px;
+  flex: 1;
+}
+.score-tools input {
+  width: 46px;
+}
+nav.score-folders button {
+  border-left: 4px solid var(--family);
+  background: color-mix(in srgb, var(--family) 15%, var(--bg1));
+}
+.score-lane-select {
+  width: 100%;
+  min-width: 0;
+}
+.score-pick {
+  background: var(--bg1);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  max-width: 96vw;
+  padding: 15px;
+  width: 760px;
+}
+.score-pick::backdrop {
+  background: #0007;
+}
+.score-pick header,
+.score-pick > div,
+.score-pick aside,
+.score-pick section {
+  display: flex;
+  gap: 10px;
+}
+.score-pick header {
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.score-pick aside,
+.score-pick section {
+  flex-direction: column;
+}
+.score-pick aside {
+  justify-content: center;
+}
+.score-pick section {
+  min-width: 0;
+  flex: 1;
+  border: 1px solid var(--line);
+  padding: 10px;
+  overflow: auto;
+  height: min(54vh, 410px);
+}
+.score-pick section button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin: 3px 0;
+}
+.score-pick button[aria-pressed="true"] {
+  background: #356292;
+  color: #fff;
+}
+.score-pick summary {
+  cursor: pointer;
+  padding: 6px;
+  font-weight: bold;
+}
+.score-pick small {
+  float: right;
+  opacity: 0.8;
+}
+
+body.score-automation {
+  --tool-size: 57px;
+}
+.au-ruler-host {
+  position: absolute;
+  top: calc(var(--folder-size, 0px) + 34px);
+  left: var(--track-header-width);
+  height: 23px;
+  right: 0;
+  overflow: hidden;
+}
+.score-ruler {
+  display: block;
+  width: 100%;
+  height: 23px;
+  position: absolute;
+  z-index: 3;
+  pointer-events: auto;
+  background: var(--bg1);
+  border-bottom: 1px solid var(--line);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.score-ruler text {
+  fill: var(--muted);
+}
+.score-ruler .bar text {
+  font-weight: bold;
+  fill: var(--text);
+}
+.score-ruler .current text {
+  fill: #e79344;
+}
+.au-grid,
+.score-ruler line {
+  stroke: var(--text);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+.score-ruler line {
+  opacity: 0.42;
+}
+.au-grid.step {
+  opacity: 0.09;
+}
+.au-grid.beat {
+  opacity: 0.22;
+}
+.au-grid.bar {
+  opacity: 0.48;
+}
+.au-now {
+  stroke: #ffb670;
+  stroke-width: 1.75;
+}
+.score-tools button[aria-pressed="true"] {
+  color: #252120;
+  background: #ffbc7a;
+}
+.score-tools output {
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+}
+
+.au-switch {
+  stroke: currentColor;
+  stroke-width: 1;
+  opacity: 0.35;
+  pointer-events: none;
+}
+.au-zero {
+  stroke: var(--text);
+  stroke-width: 1;
+  stroke-dasharray: 6 4;
+  opacity: 0.5;
+  pointer-events: none;
+}
+.au-scale {
+  font: 600 10px system-ui;
+  fill: var(--text);
+  stroke: var(--bg1);
+  stroke-width: 4;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  pointer-events: none;
+  opacity: 0.88;
+}
+.score-curve circle:hover {
+  r: 5px;
+  fill: currentColor;
+  stroke: var(--text);
+}
+.score-curve {
+  border-bottom: 0;
+}

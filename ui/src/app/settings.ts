@@ -300,11 +300,11 @@ const BEHAVIOUR: Record<string, Behaviour> = {
   },
   metronomeVolume: {
     type: "range",
-    min: -60,
-    max: 6,
+    min: -100,
+    max: 10,
     step: 1,
     text: (db) => `${db > 0 ? "+" : ""}${db} dB`,
-    load: () => storedNumber("metronomeVolume", (n) => n >= -60 && n <= 6, 0),
+    load: () => storedNumber("metronomeVolume", (n) => n >= -100 && n <= 10, 0),
     save: (value) => store("metronomeVolume", String(value)),
   },
   countIn: {

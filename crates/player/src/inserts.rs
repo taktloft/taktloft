@@ -4,10 +4,10 @@
 //! Plugin inserts (VST3 and CLAP effects) on tracks and on the master.
 //!
 //! ```text
-//!  main thread (Player) ──requests──▶ plugin host thread: owns every `plugins::Plugin`,
-//!        │                             loads/unloads them, opens editors, runs the
-//!        │ Insert (processor)          plugins' main loop (windows, timers, callbacks)
-//!        ▼
+//!  main thread (Player) â”€â”€requestsâ”€â”€â–¶ plugin host thread: owns every `plugins::Plugin`,
+//!        â”‚                             loads/unloads them, opens editors, runs the
+//!        â”‚ Insert (processor)          plugins' main loop (windows, timers, callbacks)
+//!        â–¼
 //!  audio thread: the processors, in `Track::inserts`
 //! ```
 //!
@@ -38,7 +38,7 @@
 //! that are saved with the song rather than a state blob (issue #382). Its latency is
 //! compensated by the guitar sequences ([`Inserts::latency`]).
 //!
-//! Not yet: delay compensation for plugins, and crash isolation (plugins run in this process).
+//! The Windows desktop isolates external plugins. A shared fault flag lets the UI report a failed worker.
 
 use std::any::Any;
 use std::collections::BTreeMap;
@@ -82,6 +82,10 @@ enum Request {
         reply: Sender<Vec<u64>>,
     },
     /// The state of plugin `id` (none if it has none).
+    Parameters {
+        id: u64,
+        reply: Sender<Vec<(u32, String, f64, bool)>>,
+    },
     SaveState {
         id: u64,
         reply: Sender<Option<Vec<u8>>>,
@@ -101,6 +105,8 @@ struct Loaded {
     name: String,
     latency: u32,
     has_editor: bool,
+    sidechain: bool,
+    fault: Option<Arc<AtomicBool>>,
 }
 
 /// The plugin host thread.
@@ -233,11 +239,13 @@ impl HostState {
                         let id = self.next_id;
                         self.next_id += 1;
                         let loaded = Loaded {
+                            sidechain: processor.has_sidechain(),
                             id,
                             processor,
                             name: plugin.name().to_string(),
                             latency: plugin.latency(),
                             has_editor: plugin.has_editor(),
+                            fault: plugin.fault_flag(),
                         };
                         self.ids.push(id);
                         self.plugins.push(plugin);
@@ -245,6 +253,13 @@ impl HostState {
                     })
                     .map_err(|e| e.to_string());
                 let _ = reply.send(result);
+            }
+            Request::Parameters { id, reply } => {
+                let params = self
+                    .index(id)
+                    .map(|i| self.plugins[i].parameters())
+                    .unwrap_or_default();
+                let _ = reply.send(params);
             }
             Request::Unload { id, processor } => {
                 if let Some(i) = self.index(id) {
@@ -354,6 +369,8 @@ pub struct InsertView {
     /// The plugin's reported latency in frames.
     pub latency: u32,
     pub has_editor: bool,
+    pub crashed: bool,
+    pub sidechain: bool,
     pub editor_open: bool,
 }
 
@@ -366,6 +383,7 @@ pub struct InstrumentView {
     /// The plugin's catalog key.
     pub key: String,
     pub has_editor: bool,
+    pub crashed: bool,
     pub editor_open: bool,
 }
 
@@ -377,6 +395,8 @@ enum Source {
 
 /// An insert of the song, or a track's instrument plugin.
 struct Entry {
+    mono_outputs: u64,
+    outputs: Vec<String>,
     id: u64,
     name: String,
     format: Format,
@@ -384,6 +404,8 @@ struct Entry {
     bypass: Arc<AtomicBool>,
     latency: u32,
     has_editor: bool,
+    sidechain: bool,
+    fault: Option<Arc<AtomicBool>>,
     /// The processor while no graph holds it.
     parked: Option<Box<dyn Processor>>,
 }
@@ -456,10 +478,12 @@ impl Inserts {
                         Source::Amp(_) => AMP_FORMAT,
                     },
                     amp: e.amp_settings(),
-                    bypass: e.bypass.load(Relaxed),
-                    latency: e.latency,
-                    has_editor: e.has_editor,
-                    editor_open: open.contains(&e.id),
+                    bypass: e.crashed() || e.bypass.load(Relaxed),
+                    latency: if e.crashed() { 0 } else { e.latency },
+                    has_editor: e.has_editor && !e.crashed(),
+                    crashed: e.crashed(),
+                    sidechain: e.sidechain,
+                    editor_open: !e.crashed() && open.contains(&e.id),
                 })
                 .collect()
         })
@@ -468,12 +492,29 @@ impl Inserts {
     /// Every insert with its plugin's state, for saving with the song: chains in track order
     /// (the master last), each in processing order.
     pub fn export(&self) -> Vec<SavedInsert> {
-        let mut tracks: Vec<usize> = self.chains.keys().copied().collect();
+        self.export_tracks(None)
+    }
+
+    pub(crate) fn export_tracks(&self, selected: Option<usize>) -> Vec<SavedInsert> {
+        self.export_selected(selected, None)
+    }
+    pub(crate) fn export_selected(
+        &self,
+        selected: Option<usize>,
+        only: Option<u64>,
+    ) -> Vec<SavedInsert> {
+        let mut tracks: Vec<usize> = self
+            .chains
+            .keys()
+            .copied()
+            .filter(|t| selected.is_none_or(|id| id == *t))
+            .collect();
         // The master chain's key is the largest number; keep it last.
         tracks.sort_unstable();
         tracks
             .into_iter()
             .flat_map(|track| self.chains[&track].iter().map(move |e| (track, e)))
+            .filter(|(_, e)| only.is_none_or(|id| e.id == id))
             .map(|(track, e)| SavedInsert {
                 track,
                 name: e.name.clone(),
@@ -488,8 +529,22 @@ impl Inserts {
             .collect()
     }
 
-    /// Gives insert (or instrument) `id` a state saved by [`Inserts::export`]; false if the
-    /// plugin refuses it.
+    /// List automatable parameters. An id of zero selects the instrument.
+    pub fn parameters(&self, track: usize, id: u64) -> Vec<(u32, String, f64, bool)> {
+        let Some(id) = (if id == 0 {
+            self.instruments.get(&track).map(|e| e.id)
+        } else {
+            self.find(id).filter(|(t, _)| *t == track).map(|_| id)
+        }) else {
+            return vec![];
+        };
+        let (reply, answer) = channel();
+        if !self.host.send(Request::Parameters { id, reply }) {
+            return vec![];
+        }
+        answer.recv().unwrap_or_default()
+    }
+    /// Restore state saved by the plugin.
     pub fn load_state(&self, id: u64, state: &[u8]) -> bool {
         self.has(id) && self.host.load_state(id, state.to_vec())
     }
@@ -499,6 +554,26 @@ impl Inserts {
         self.find(id).is_some() || self.instruments.values().any(|e| e.id == id)
     }
 
+    pub(crate) fn mono(&self, id: usize, source: Option<(usize, usize)>, default: bool) -> bool {
+        if let Some(last) = self.chains.get(&id).and_then(|chain| {
+            chain
+                .iter()
+                .rev()
+                .find(|e| !e.bypass.load(Relaxed) && !e.crashed())
+        }) {
+            return last.mono_outputs & 1 != 0;
+        }
+        let Some((track, bit)) = source else {
+            return default;
+        };
+        self.instruments
+            .get(&track)
+            .map_or(default, |e| bit < 64 && e.mono_outputs & (1 << bit) != 0)
+    }
+
+    pub(crate) fn outputs(&self, track: usize) -> &[String] {
+        self.instruments.get(&track).map_or(&[], |e| &e.outputs)
+    }
     /// The tracks that have an instrument plugin.
     pub fn instrument_tracks(&self) -> Vec<usize> {
         self.instruments.keys().copied().collect()
@@ -511,8 +586,9 @@ impl Inserts {
             name: e.name.clone(),
             format: e.format,
             key: e.key(),
-            has_editor: e.has_editor,
-            editor_open: open.contains(&e.id),
+            has_editor: e.has_editor && !e.crashed(),
+            crashed: e.crashed(),
+            editor_open: !e.crashed() && open.contains(&e.id),
         })
     }
 
@@ -550,6 +626,10 @@ impl Inserts {
                 bypass: Arc::new(AtomicBool::new(false)),
                 latency: loaded.latency,
                 has_editor: loaded.has_editor,
+                mono_outputs: loaded.processor.mono_outputs(),
+                outputs: loaded.processor.output_names().to_vec(),
+                sidechain: loaded.sidechain,
+                fault: loaded.fault,
                 parked: Some(loaded.processor),
             },
         );
@@ -578,6 +658,10 @@ impl Inserts {
                 bypass: Arc::new(AtomicBool::new(false)),
                 latency: 0,
                 has_editor: false,
+                mono_outputs: 0,
+                outputs: vec![],
+                sidechain: false,
+                fault: None,
                 parked: Some(Box::new(audio::Silence)),
             },
         );
@@ -632,6 +716,7 @@ impl Inserts {
         }
         self.rate = Some(rate);
         let loaded = self.host().load(info, f64::from(rate))?;
+        let mono_outputs = loaded.processor.mono_outputs();
         let mut insert = Insert::new(loaded.id, loaded.processor);
         insert.latency = loaded.latency;
         let chain = self.chains.entry(track).or_default();
@@ -645,6 +730,10 @@ impl Inserts {
                 bypass: insert.bypass.clone(),
                 latency: loaded.latency,
                 has_editor: loaded.has_editor,
+                mono_outputs,
+                outputs: vec![],
+                sidechain: loaded.sidechain,
+                fault: loaded.fault,
                 parked: None,
             },
         );
@@ -696,6 +785,10 @@ impl Inserts {
                 latency: insert.latency,
                 // The amp's "editor" is Taktloft's own panel, in the UI.
                 has_editor: true,
+                mono_outputs: 1,
+                outputs: vec![],
+                sidechain: false,
+                fault: None,
                 parked: None,
             },
         );
@@ -869,8 +962,8 @@ impl Inserts {
     /// [`crate::Player::release_engine`].
     pub(crate) fn remap_tracks(&mut self, map: &[Option<usize>]) {
         let target = |track: usize| {
-            if track == MASTER {
-                Some(MASTER)
+            if track == MASTER || audio::is_bus(track) {
+                Some(track)
             } else {
                 map.get(track).copied().flatten()
             }
@@ -902,7 +995,7 @@ impl Inserts {
         let gone: Vec<u64> = self
             .chains
             .iter()
-            .filter(|(track, _)| **track != MASTER && **track >= tracks)
+            .filter(|(track, _)| **track != MASTER && !audio::is_bus(**track) && **track >= tracks)
             .flat_map(|(_, chain)| chain.iter().map(|e| e.id))
             .collect();
         for id in gone {
@@ -968,6 +1061,9 @@ impl Inserts {
 }
 
 impl Entry {
+    fn crashed(&self) -> bool {
+        self.fault.as_ref().is_some_and(|f| f.load(Relaxed))
+    }
     fn amp_settings(&self) -> Option<AmpSettings> {
         match &self.source {
             Source::Amp(handle) => Some(handle.settings()),

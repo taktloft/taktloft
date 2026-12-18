@@ -105,6 +105,11 @@ pub fn encode_automation(lane: &StoredLane) -> Vec<u8> {
             w.u8(1);
             w.id(track);
         }
+        AutomationTarget::DrumVolume(track, key) => {
+            w.u8(3);
+            w.id(track);
+            w.u8(key);
+        }
         AutomationTarget::TrackPan(track) => {
             w.u8(2);
             w.id(track);
@@ -128,6 +133,14 @@ pub fn decode_automation(bytes: &[u8]) -> Result<StoredLane> {
         0 => AutomationTarget::MasterVolume,
         1 => AutomationTarget::TrackVolume(r.id()?),
         2 => AutomationTarget::TrackPan(r.id()?),
+        3 => {
+            let track = r.id()?;
+            let key = r.u8()?;
+            if key >= 128 {
+                return Err(r.damaged());
+            }
+            AutomationTarget::DrumVolume(track, key)
+        }
         _ => return Err(r.damaged()),
     };
     let count = r.u32()? as usize;
@@ -190,6 +203,7 @@ mod tests {
         for target in [
             AutomationTarget::MasterVolume,
             AutomationTarget::TrackVolume(id(7)),
+            AutomationTarget::DrumVolume(id(7), 42),
         ] {
             let lane = StoredLane {
                 id: id(8),

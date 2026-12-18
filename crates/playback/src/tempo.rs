@@ -235,6 +235,13 @@ impl TempoMap {
         s.start.to_f64() + s.position_at(seconds - s.seconds)
     }
 
+    /// Quarter notes per minute at `seconds` as they sound (see [`TempoMap::qpm`]).
+    pub fn qpm_at_seconds(&self, seconds: f64) -> f64 {
+        let i = self.segments.partition_point(|s| s.seconds <= seconds);
+        let s = &self.segments[i.max(1) - 1];
+        s.written_qpm_at(s.position_at((seconds - s.seconds).max(0.0))) / s.stretch
+    }
+
     /// Quarter notes per minute at `position` as written, whether or not a fermata holds the
     /// music there.
     pub fn written_qpm(&self, position: Rational) -> f64 {

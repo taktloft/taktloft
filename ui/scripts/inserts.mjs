@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The plugin inserts of a track (src/inserts.tsx): opens the full insert list ("⋯" in the insert
-// rack) of the first track, adds
+// The insert rack opens the chain actions with ⋯ and adds
 // plugins through the search, bypasses, moves and removes them with the mouse and the
 // keyboard, and checks the engine's list after each step. Needs `tools/devserver` with
 // the effect plugins "Dragonfly Room Reverb" and "Airwindows Consolidated" installed (CLAP or
@@ -60,10 +59,12 @@ const fx = page.locator('.channel-strip[data-track="0"] .rack-more');
 check((await popover.count()) === 0, "the inserts popover starts closed");
 await fx.click();
 check((await popover.count()) === 1, "the rack's ⋯ opens the popover");
-check(await popover.getByText("No plugins yet.").isVisible(), "an empty list says so");
-
-// Add by search, with the keyboard: Enter adds the first match.
-await popover.getByRole("button", { name: "Add plugin…" }).click();
+check(await popover.locator(".chain-load").isEnabled(), "an empty channel can load a chain");
+check(await popover.locator(".chain-save").isDisabled(), "an empty channel cannot save a chain");
+check((await popover.locator("button").count()) === 2, "only chain actions are shown");
+await page.keyboard.press("Escape");
+const add = page.locator('.channel-strip[data-track="0"] .rack-add');
+await add.click();
 const search = popover.getByRole("searchbox");
 check(await search.evaluate((el) => el === document.activeElement), "the search box has the focus");
 await page.waitForFunction(() => document.querySelectorAll(".picker-item").length > 0, null, { timeout: 60000 });
@@ -73,46 +74,38 @@ await search.fill("dragonfly room");
 const matching = await page.locator(".picker-item").count();
 check(matching >= 1 && matching <= 2, `the search narrows the list to the Room reverb (${matching})`);
 await search.press("Enter");
-await page.waitForFunction(() => document.querySelectorAll(".insert").length === 1, null, { timeout: 15000 });
+await slots.first().waitFor();
 check((await engineNames()).join() === "Dragonfly Room Reverb", "Enter added the first match; the engine has it");
-check(
-  await popover.getByRole("button", { name: "Add plugin…" }).evaluate((el) => el === document.activeElement),
-  "the focus is back on Add plugin",
-);
+await popover.waitFor({state:"detached"});
+check(await add.evaluate((el) => el === document.activeElement), "focus is back on the + button");
 check((await slots.count()) === 1, "the rack shows a row for the insert");
 
-// Add a second one by clicking.
-await popover.getByRole("button", { name: "Add plugin…" }).click();
+await add.click();
 await popover.getByRole("searchbox").fill("airwindows");
 await page.locator(".picker-item").first().click();
-await page.waitForFunction(() => document.querySelectorAll(".insert").length === 2, null, { timeout: 15000 });
+await slots.nth(1).waitFor();
 check((await engineNames()).join() === "Dragonfly Room Reverb,Airwindows Consolidated", "a second plugin follows the first");
 
-// Bypass, move, remove.
-await popover.getByRole("button", { name: "Bypass Dragonfly Room Reverb" }).click();
-await page.waitForFunction(
-  () => document.querySelector(".insert-toggle")?.getAttribute("aria-pressed") === "true",
-  null,
-  { timeout: 5000 },
-);
+await slots.first().locator(".rack-power").click();
+await slots.first().locator('.rack-power[aria-pressed="false"]').waitFor();
 check((await api("api/inserts")).tracks[0][0].bypass === true, "bypass reaches the engine");
+await fx.click();
+check(await popover.locator(".chain-save").isEnabled(), "a populated rack can save its chain");
 if (shots) await page.screenshot({ path: `${shots}/inserts-light.png`, clip: { x: 0, y: 0, width: 1280, height: 800 } });
-await popover.getByRole("button", { name: "Move Dragonfly Room Reverb down" }).click();
-await page.waitForFunction(() => document.querySelector(".insert-name")?.textContent?.startsWith("Airwindows"), null, {
-  timeout: 5000,
-});
+await page.keyboard.press("Escape");
+await slots.first().locator(".rack-name").press("Alt+ArrowDown");
+await slots.first().locator(".rack-name").filter({hasText:"Airwindows"}).waitFor();
 check((await engineNames()).join() === "Airwindows Consolidated,Dragonfly Room Reverb", "moving down reorders the chain");
 check((await api("api/inserts")).tracks[0][1].bypass === true, "the bypass stays with its plugin");
-await popover.getByRole("button", { name: "Remove Airwindows Consolidated" }).click();
-await page.waitForFunction(() => document.querySelectorAll(".insert").length === 1, null, { timeout: 5000 });
+await slots.first().hover();
+await slots.first().locator(".rack-remove").click();
+await slots.nth(1).waitFor({state:"detached"});
 check((await engineNames()).join() === "Dragonfly Room Reverb", "remove takes the plugin out of the engine");
 
-// A plugin is not offered twice by accident, but twice on purpose works; Escape handling.
-await popover.getByRole("button", { name: "Add plugin…" }).click();
+await add.click();
+await popover.locator(".picker-search").waitFor();
 await page.keyboard.press("Escape");
-check((await page.locator(".picker").count()) === 0, "Escape closes the search first");
-await page.keyboard.press("Escape");
-check((await popover.count()) === 0, "a second Escape closes the popover");
+check((await popover.count()) === 0, "Escape closes the search");
 check(await page.evaluate(() => document.activeElement?.closest(".insert-rack") !== null), "the focus goes back to the insert rack");
 
 if (shots) {

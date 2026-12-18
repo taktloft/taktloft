@@ -19,9 +19,14 @@ use super::Session;
 
 impl Session {
     /// Loads the saved inserts again; those that can't be loaded are remembered by name.
-    pub(super) fn restore_inserts(&mut self, score: &Score, inserts: Vec<SavedInsert>) {
+    pub(super) fn restore_inserts(
+        &mut self,
+        score: &Score,
+        inserts: Vec<SavedInsert>,
+    ) -> Vec<(usize, Option<u64>)> {
+        let mut ids = Vec::new();
         if inserts.is_empty() {
-            return;
+            return ids;
         }
         // A first scan (no cache yet) is a matter of seconds; the built-in amp needs none.
         let catalog = self.catalog().clone();
@@ -31,6 +36,7 @@ impl Session {
             waited += 1;
         }
         for item in inserts {
+            ids.push((item.track, None));
             if item.key == AMP_KEY {
                 let settings = item.amp.unwrap_or(AmpSettings::preset(amp::Preset::Clean));
                 let tracks = score.tracks.len();
@@ -41,6 +47,7 @@ impl Session {
                     p.set_insert_bypass(id, item.bypass);
                     Ok(id)
                 });
+                ids.last_mut().unwrap().1 = added.as_ref().ok().copied();
                 if added.is_err() {
                     self.kept.push(item);
                 }
@@ -55,6 +62,7 @@ impl Session {
             let added = self.add_insert_info(score, track, None, &info);
             match added {
                 Ok(id) => {
+                    ids.last_mut().unwrap().1 = Some(id);
                     if let Some(player) = &mut self.player {
                         player.set_insert_bypass(id, item.bypass);
                         if let Some(state) = &item.state {
@@ -68,6 +76,7 @@ impl Session {
                 }
             }
         }
+        ids
     }
 
     /// The inserts as they are now, plus those that couldn't be restored.
@@ -164,6 +173,8 @@ impl Session {
                     bypass: v.bypass,
                     latency: v.latency,
                     editor: v.has_editor,
+                    crashed: v.crashed,
+                    sidechain: v.sidechain,
                     editor_open: v.editor_open,
                 })
                 .collect()
@@ -172,9 +183,33 @@ impl Session {
             .player
             .as_ref()
             .map_or_else(Vec::new, |p| p.inserts().open_editors());
+        use crate::sounds::SoundChoice;
+        let mut mono = Vec::new();
+        let inserts = self.player.as_ref().map(|p| p.inserts());
+        for (i, track) in score.tracks.iter().enumerate() {
+            let guitar = match self.sounds.get(i) {
+                None | Some(SoundChoice::Auto) => matches!(
+                    crate::sounds::default_choice(track, None),
+                    SoundChoice::Guitar
+                ),
+                Some(choice) => matches!(choice, SoundChoice::Guitar | SoundChoice::GuitarClean),
+            };
+            if inserts.map_or(guitar, |v| v.mono(i, Some((i, 0)), guitar)) {
+                mono.push(i);
+            }
+        }
+        if let Some(v) = inserts {
+            mono.extend(self.console.mono_buses(v));
+        }
         api::to_json(&api::InsertState {
+            mono: (!mono.is_empty()).then_some(mono),
             max: audio::MAX_INSERTS,
             missing: self.missing.clone(),
+            routing: self.console.json(),
+            buses: (0..audio::BUS_COUNT)
+                .take(self.console.last_slot())
+                .map(|i| views(audio::BUS_BASE + i, &open))
+                .collect(),
             master: views(MASTER, &open),
             tracks: (0..score.tracks.len()).map(|t| views(t, &open)).collect(),
         })
@@ -192,6 +227,9 @@ impl Session {
         key: &str,
         preset: Option<&str>,
     ) -> Result<u64, String> {
+        if track.is_some_and(|id| audio::is_bus(id) && !self.console.has(id)) {
+            return Err("Unknown bus".into());
+        }
         if key == AMP_KEY {
             let preset = match preset {
                 Some(name) => {
@@ -240,12 +278,13 @@ impl Session {
                 index.unwrap_or(usize::MAX),
                 info,
             )
-            .map_err(|e| e.to_string())
+            .map_err(|e| format!("{}: {e}", info.name))
     }
 
     pub fn remove_insert(&mut self, id: u64) -> bool {
         let removed = self.player.as_mut().is_some_and(|p| p.remove_insert(id));
         if removed {
+            self.unlink(id);
             self.save_settings();
         }
         removed

@@ -344,8 +344,11 @@ fn names() -> String {
     union(
         &mut out,
         "What an automation lane controls.",
-        "AutomationTargetName",
+        "FixedAutomationTargetName",
         AUTOMATION_TARGETS,
+    );
+    out.push_str(
+        "export type AutomationTargetName = FixedAutomationTargetName | `drumVolume${number}`;\n",
     );
     list(
         &mut out,

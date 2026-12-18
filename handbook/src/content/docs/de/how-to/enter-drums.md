@@ -39,16 +39,24 @@ folgt das Auswahlmenü. Ein Song ohne Schlagzeugspur zeigt einen Hinweis: Füge 
 
 - **Klicke** ein Feld, um einen Schlag zu setzen (mf), klicke ein gesetztes Feld, um ihn zu
   löschen. Die Partitur ändert sich sofort, jeder Klick ist ein Rückgängig-Schritt.
-- **Umschalt+Klick** setzt einen lauten Schlag (f) mit Akzent.
-- Das **Mausrad** über einem gesetzten Feld oder <kbd>Bild auf</kbd> und <kbd>Bild ab</kbd> auf
+- **Umschalt+Klick** auf das fokussierte Feld setzt einen lauten Schlag (f) mit Akzent.
+- Das **Mausrad** scrollt vertikal. Halte <kbd>Umschalt</kbd> zum horizontalen Scrollen
+  oder <kbd>Strg</kbd> zum Zoomen am Mauszeiger. Ein Klick auf die Prozentzahl setzt den Zoom zurück.
+- Im Instrumentenmenü kannst du ein VST3- oder CLAP-Instrument wählen. Taktloft sendet
+  General-MIDI-Schlagzeugnoten. Das erste Stereopaar liegt auf der Instrumentenspur. Weitere
+  Ausgänge erscheinen rechts daneben als blaue Kanäle im Mixer. Weise die Sounds im Instrument
+  den gewünschten Ausgängen zu. Wähle die Kanäle mit Umschalt aus und lege sie per Rechtsklick
+  auf einen gemeinsamen Bus. **Timing** und **Humanize**
+  verändern Wiedergabe und Mixexport für die gesamte Schlagzeugspur. Die Noten bleiben erhalten.
+- <kbd>Alt</kbd> und **Mausrad** über einem gesetzten Feld oder <kbd>Bild auf</kbd> und <kbd>Bild ab</kbd> auf
   einem fokussierten Feld ändern die Lautstärke von ppp bis fff; die Farbe des Felds zeigt sie.
 - Die Pfeiltasten wechseln zwischen den Feldern, <kbd>Eingabe</kbd> drückt
   eines, <kbd>Esc</kbd> geht zurück zur Partitur.
-- **Schritt** wählt das Raster: Sechzehntel, Achtel, Zweiunddreißigstel oder die Triolenraster
-  1/12 und 1/24 (siehe [Triolen-Schläge](#triolen-schläge)). Ein anderer Schritt löscht nie eine
-  Note: Liegen unter einem Feld mehrere Noten oder eine, die nicht am Anfang des Felds beginnt,
-  zeigt das Feld ihre **Anzahl** (Sechzehntel im Achtelraster zeigen viele „2“). Ein solches Feld
-  zu löschen entfernt alle Noten darunter; neu gesetzt folgt es dem aktuellen Raster. Nur Noten
+- Die automatische **Auflösung** folgt dem Zoom. Du kannst gerade Werte von 1/1 bis 1/64
+  oder Triolen von 1/2t bis 1/64t wählen. Bei ausgeschaltetem **Snap** gilt die feinste
+  schreibbare Unterteilung. Die Rasterweite ändert die Position der Schläge nicht.
+  Jeder Schlag erscheint als Raute. Beim Herauszoomen können sich die Rauten überdecken.
+  Ein Klick auf ein belegtes Feld löscht alle Schläge darin. Nur Noten
   in anderen N-tolen (Quintolen, Septolen …) werden nicht gezeigt; der Bereich zählt sie als
   neben dem Raster.
 
@@ -82,4 +90,4 @@ eine Klammer **3** oder **6**, seine Felder sind getönt.
 
 **Das ganze Raster in Triolen.** Die Schritte **1/12** und **1/24** zeigen jeden Schlag als Achtel-
 bzw. Sechzehnteltriolen. Ein Schlag mit geraden Noten bleibt dort gerade und zeigt seine Noten
-auf geraden Feldern, wo nötig mit Anzahl.
+auf geraden Feldern.

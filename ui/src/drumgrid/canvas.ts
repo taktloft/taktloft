@@ -4,8 +4,9 @@
 // The canvas: the ruler's beats and menu, the wheel, and measuring the scroll area.
 
 import { createEffect, createSignal, on, onCleanup, onMount } from "solid-js";
-import { wheelDeltaY, wheelScrollPanel } from "../wheel";
-import { QUARTER, TICKS, cellAt } from "./model";
+import { wheelDeltaY, wheelScroll } from "../wheel";
+import { HEAD, BAR_GAP, QUARTER, TICKS, cellAt } from "./model";
+import type { TilesPart } from "./tiles";
 import type { StatePart } from "./state";
 import type { CursorPart } from "./cursor";
 import type { LanesPart } from "./lanes";
@@ -13,11 +14,32 @@ import type { SelectionPart } from "./selection";
 import type { PointerPart } from "./pointer";
 import type { TripletsPart } from "./triplets";
 
-export function createCanvas(ctx: StatePart & CursorPart & LanesPart & SelectionPart & PointerPart & TripletsPart) {
+export function createCanvas(
+  ctx: StatePart & TilesPart & CursorPart & LanesPart & SelectionPart & PointerPart & TripletsPart,
+) {
   const {
-    dom, grid, setScrollX, setScrollY, setViewWidth, active, track, layouts, quarterW, lanes, placeCursor,
-    cursorTo, louderBy, toAt, selection, setSelection, selected, spotOf, focusCell, targetBeats,
-    selectedBeats, beatCells,
+    dom,
+    grid,
+    setScrollX,
+    setScrollY,
+    setViewWidth,
+    active,
+    track,
+    layouts,
+    quarterW,
+    lanes,
+    placeCursor,
+    cursorTo,
+    louderBy,
+    toAt,
+    selection,
+    setSelection,
+    selected,
+    spotOf,
+    focusCell,
+    targetBeats,
+    selectedBeats,
+    beatCells,
   } = ctx;
 
   /** Where the triplet menu is open (px in the window), or null. */
@@ -69,11 +91,25 @@ export function createCanvas(ctx: StatePart & CursorPart & LanesPart & Selection
     setMenuAt({ x: event.clientX, y: event.clientY });
   }
 
-  /** The wheel as in the score: over the bars sideways through the song, over the lane names
-   * up and down, and Shift inverts it (#604). Alt+wheel over a hit makes it louder or softer;
-   * Ctrl+wheel is left to the app (zoom). */
+  /** Keep the musical position beneath the mouse when scaling the timeline. */
   function onWheel(event: WheelEvent): void {
-    if (event.ctrlKey) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const el = dom.scroller;
+    const dy = wheelDeltaY(event) || event.deltaX;
+    if (event.ctrlKey || event.metaKey) {
+      const rect = el.getBoundingClientRect();
+      const pointer = Math.max(0, ((event.clientX - rect.left) * el.offsetWidth) / rect.width - HEAD);
+      const old = ctx.zoom(),
+        next = Math.min(8, Math.max(0.25, old * Math.exp(-Math.max(-180, Math.min(180, dy)) * 0.002)));
+      const x = el.scrollLeft + pointer;
+      const gaps = ctx.geometry().left.filter((v) => v <= x).length - 1;
+      const fixed = Math.max(0, gaps) * BAR_GAP;
+      ctx.setZoom(next);
+      el.scrollLeft = ((x - fixed) * next) / old + fixed - pointer;
+      setScrollX(el.scrollLeft);
+      return;
+    }
     if (event.altKey) {
       event.preventDefault();
       const delta = wheelDeltaY(event) || event.deltaX;
@@ -82,7 +118,10 @@ export function createCanvas(ctx: StatePart & CursorPart & LanesPart & Selection
       if (cell && lane) louderBy(lane, Number(cell.dataset.bar), Number(cell.dataset.step), delta < 0 ? 1 : -1);
       return;
     }
-    wheelScrollPanel(event, dom.scroller, ".drumgrid-heads");
+    // On the grid and on the names, the wheel moves through lanes. Touchpads keep both axes.
+    const delta = wheelScroll(event, true, el.clientWidth);
+    el.scrollLeft += delta.dx;
+    el.scrollTop += delta.dy;
   }
 
   onMount(() => {
@@ -109,9 +148,11 @@ export function createCanvas(ctx: StatePart & CursorPart & LanesPart & Selection
     });
   });
   // A new track or step size: the cursor's place again, and into view.
-  createEffect(on(grid, (g, before) => {
-    if (g && (!before || before.bars.length !== g.bars.length)) queueMicrotask(() => placeCursor(true));
-  }));
+  createEffect(
+    on(grid, (g, before) => {
+      if (g && (!before || before.bars.length !== g.bars.length)) queueMicrotask(() => placeCursor(true));
+    }),
+  );
 
   /** The numbers of a bar's ruler: its quarter-note beats (with their division and whether
    * they are selected) in x/4, else the beats of its time signature. */
@@ -119,11 +160,27 @@ export function createCanvas(ctx: StatePart & CursorPart & LanesPart & Selection
     const bar = grid()!.bars[k];
     const layout = layouts()[k];
     if (bar.timeSignature[1] === 4 && layout) {
-      return layout.beats.map((b, i) => ({ x: b.x, w: b.w, label: i + 1, beat: i, division: b.division, session: b.session, sel: selectedBeats().has(`${k}:${i}`) }));
+      return layout.beats.map((b, i) => ({
+        x: b.x,
+        w: b.w,
+        label: i + 1,
+        beat: i,
+        division: b.division,
+        session: b.session,
+        sel: selectedBeats().has(`${k}:${i}`),
+      }));
     }
     const ticks = TICKS / bar.timeSignature[1];
     const w = (ticks / QUARTER) * quarterW();
-    return Array.from({ length: bar.timeSignature[0] }, (_, i) => ({ x: i * w, w, label: i + 1, beat: -1, division: 0, session: false, sel: false }));
+    return Array.from({ length: bar.timeSignature[0] }, (_, i) => ({
+      x: i * w,
+      w,
+      label: i + 1,
+      beat: -1,
+      division: 0,
+      session: false,
+      sel: false,
+    }));
   };
 
   const color = () => track()?.color ?? "var(--primary)";
