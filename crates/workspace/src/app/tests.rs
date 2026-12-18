@@ -472,3 +472,101 @@ fn the_start_page_offers_exactly_the_tabs_that_were_open_last() {
     assert!(offered(&app_on(&dir)).is_empty());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The song folders (journals) in the session folder of `dir`.
+fn journal_folders(dir: &std::path::Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(dir.join("session/songs"))
+        .map(|entries| {
+            entries
+                .flatten()
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect()
+        })
+        .unwrap_or_default();
+    names.sort();
+    names
+}
+
+/// Journals exist for a crash. They must not stay when the user no longer wants them (#667):
+/// a song that was saved and closed, one whose changes were discarded, Taktloft quit with
+/// either, and a start that restores nothing.
+#[test]
+fn journals_do_not_pile_up_when_nobody_wants_them_any_more() {
+    let dir = std::env::temp_dir().join(format!("taktloft-app-leak-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let close = |app: &Arc<App>, discard: bool| {
+        let tabs = json(run(app, "songs", json!({})).unwrap());
+        let id = tabs["active"].as_str().unwrap().to_string();
+        run(
+            app,
+            "close_song",
+            json!({ "id": id, "discard": discard, "track": "Guitar" }),
+        )
+        .unwrap();
+    };
+
+    let app = app_on(&dir);
+    // Edit, save, close the tab.
+    run(&app, "new_song", json!({ "track": "Gitarre" })).unwrap();
+    run(&app, "set_mixer", json!({ "track": 0, "volume": -3.0 })).unwrap();
+    assert_eq!(
+        journal_folders(&dir).len(),
+        1,
+        "a journal while the song is open"
+    );
+    run(&app, "save", json!({ "name": "one" })).unwrap();
+    close(&app, false);
+    assert_eq!(
+        journal_folders(&dir),
+        Vec::<String>::new(),
+        "saved and closed"
+    );
+    // Edit, close the tab and throw the changes away.
+    run(&app, "new_song", json!({ "track": "Gitarre" })).unwrap();
+    run(&app, "set_mixer", json!({ "track": 0, "volume": -3.0 })).unwrap();
+    close(&app, true);
+    assert_eq!(
+        journal_folders(&dir),
+        Vec::<String>::new(),
+        "changes discarded"
+    );
+    // Three songs open at quit: saved and clean, changed and discarded at the quit's question,
+    // and a new one that was never changed (its journal is all there is of it).
+    run(&app, "new_song", json!({ "track": "Gitarre" })).unwrap();
+    run(&app, "save", json!({ "name": "two" })).unwrap();
+    run(&app, "new_song", json!({ "track": "Gitarre" })).unwrap();
+    run(&app, "save", json!({ "name": "three" })).unwrap();
+    run(&app, "set_mixer", json!({ "track": 0, "volume": -3.0 })).unwrap();
+    run(&app, "new_song", json!({ "track": "Gitarre" })).unwrap();
+    app.close_all();
+    drop(app);
+    assert_eq!(
+        journal_folders(&dir).len(),
+        1,
+        "only the untouched new song's"
+    );
+    // The next start restores nothing and ends: that journal goes too.
+    let app = app_on(&dir);
+    assert_eq!(offered(&app).len(), 3);
+    app.close_all();
+    drop(app);
+    assert_eq!(
+        journal_folders(&dir),
+        Vec::<String>::new(),
+        "a start that restored nothing"
+    );
+    assert!(offered(&app_on(&dir)).is_empty());
+    // A folder the session doesn't know (a crash while a song was being opened) goes at the
+    // next start; the one it knows stays.
+    let app = app_on(&dir);
+    run(&app, "new_song", json!({ "track": "Gitarre" })).unwrap();
+    run(&app, "set_mixer", json!({ "track": 0, "volume": -3.0 })).unwrap();
+    std::fs::create_dir_all(dir.join("session/songs/stray")).unwrap();
+    std::fs::write(dir.join("session/songs/stray/journal.tkj"), b"x").unwrap();
+    drop(app);
+    let app = app_on(&dir);
+    assert_eq!(journal_folders(&dir).len(), 1, "the stray folder is gone");
+    assert_eq!(offered(&app).len(), 1);
+    let _ = std::fs::remove_dir_all(&dir);
+}

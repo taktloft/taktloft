@@ -244,6 +244,7 @@ impl SessionDir {
     /// closed first), and a later start shows the start page's offer.
     pub fn last_session(&self) -> LastSession {
         let index = self.read();
+        self.remove_orphans(&index);
         *self.index.lock().unwrap_or_else(|e| e.into_inner()) = index.clone();
         *self.offer.lock().unwrap_or_else(|e| e.into_inner()) = Offer {
             ids: index.songs.iter().map(|s| s.id.clone()).collect(),
@@ -307,6 +308,21 @@ impl SessionDir {
         });
         for id in &gone {
             let _ = std::fs::remove_dir_all(self.dir.join("songs").join(id));
+        }
+    }
+
+    /// Deletes the song folders no entry of the index points to: nothing can restore what is
+    /// in them (a crash between making the folder and writing the index, or an older version
+    /// left them), and nobody would ever delete them.
+    fn remove_orphans(&self, index: &SessionIndex) {
+        let Ok(entries) = std::fs::read_dir(self.dir.join("songs")) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if !index.songs.iter().any(|s| s.id == name) {
+                let _ = std::fs::remove_dir_all(entry.path());
+            }
         }
     }
 
