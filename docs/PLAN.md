@@ -246,7 +246,7 @@ simulations for every GM family (§12.7). **One interface** (owner, 2026-11-29, 
 and hosted instruments sit in one catalog; a track plays the SoundFont or an instrument;
 built-ins are in-process Rust so the web viewer plays them. The **guitar engine** (waveguide per
 string, pickup model; ADR 0005) is the default since 2026-11-16 (tuning #213); the **amp is an
-insert** (#382); the learned model is paused (#294). **Drums:** `crates/sampler` with the
+insert** (#382); a learned model was dropped: the simulated DI sound is good enough (owner, 2026-12-18, #294). **Drums:** `crates/sampler` with the
 Taktloft Rock Kit ([ADR 0006](adr/0006-virtual-instruments.md)).
 
 ### 12.4 Plugins and collaboration

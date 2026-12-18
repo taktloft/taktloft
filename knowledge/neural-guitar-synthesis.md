@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-14
+updated: 2026-12-18
 area: sounds
 ---
 
@@ -14,8 +14,11 @@ Two lessons repeat: small real sets work better with synthetic pre-training or a
 and tab and audio must be aligned tightly. GuitarFlow blames its single-note artifacts on
 misalignment.
 
-**Used by:** `docs/PLAN.md` §12.3 (learned DI model, explored 2026-11-14); `ml/README.md` on
-branch `neural-sound` (how recordings are prepared for training)
+**Status:** the learned DI model was dropped (owner, 2026-12-18, #294): the simulated DI sound
+of the guitar engine is good enough. The branch `neural-sound` and its `ml/` code are gone; the
+findings stay here in case the idea comes back.
+
+**Used by:** `docs/PLAN.md` §12.3 (records the decision)
 
 **Related:** [guitar-physical-model](guitar-physical-model.md) (the waveguide engine, which can
 render synthetic pairs), [string-synthesis-research](string-synthesis-research.md) (physics
@@ -116,23 +119,11 @@ literature), [gp-file-format](gp-file-format.md) (where the note fields come fro
 - MIDI-VALLE (codec language model, piano) and ViolinDiff (diffusion, violin with pitch bend).
   **reported**: search summary, date not confirmed
 
-### What this means for preparing our data (own conclusions, 2026-11-14)
+### Lessons if the idea comes back (own conclusions, 2026-11-14)
 
-- Store note events per string with exact times, not a fixed roll. A loader can then
-  rasterize at any frame rate (50–128 Hz in the papers) and in any layout (guitarroll,
-  one-hot, tokens).
-- Cut 4–8 s excerpts at training time from longer aligned segments. Keep the notes that ring
-  in from before the window.
-- Split by song (held out completely). Doubled takes of one riff and repeated choruses would
-  otherwise leak.
-- Keep absolute DI level: the amp after it depends on input level. Never normalize the
-  targets per file.
-- Prepare a synthetic rendering of the same tab (our waveguide engine) as an optional second
-  input or a pre-training set, following GuitarFlow and Kim et al.
-
-Statistics and lessons from preparing our own recordings are not kept here: they derive from
-private training data (CLAUDE.md, "Neural sound experiment") and live with the code on branch
-`neural-sound` (`ml/README.md`).
+Keep note events per string with exact times (rasterize in the loader), cut 4–8 s excerpts at
+training time, split by song, keep absolute DI level, and offer a synthetic rendering of the
+same tab (our waveguide engine) as a second input or pre-training set.
 
 ## Dead ends
 
@@ -141,15 +132,10 @@ private training data (CLAUDE.md, "Neural sound experiment") and live with the c
 - A search for 2024–2025 papers on segment length and conditioning for MIDI-to-audio found no
   survey; the details are in the individual papers above (2026-11-14).
 
-## Open questions
-
-- Does GuitarFlow's code release include GOAT's tab→token conversion? It might be reusable
-  under its licence (unchecked).
-- The model size that fits a small paired set (5–10 h) and a GPU with 8 GB: to measure
-  in the training spike.
-
 ## Changelog
 
 - 2026-11-14: created: research for a learned DI model and what it means for data preparation
 - 2026-12-12: removed our own data's statistics and alignment lessons (private training data,
   they stay with the code on `neural-sound`; #546)
+- 2026-12-18: approach dropped (#294); condensed the data-preparation conclusions, removed
+  the open questions for the training spike and the pointers to the deleted `neural-sound` branch

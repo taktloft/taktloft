@@ -11,23 +11,45 @@ If this file (or any other Markdown file) describes the code differently from ho
 the code is right: follow the code, and correct the file in the same pull request (#634). The
 rules for how to work stay rules.
 
-## Before you start: say it back, and mock up UI changes (owner, 2026-12-17)
+## How a task runs: confirm first, then through to the end (owner, 2026-12-18, #670)
 
-- **Say the request back first.** Before acting on a request, describe it back to the owner in
-  your own words, then list your **top three assumptions** (the ones that would change the
-  result most if wrong). Put both into the issue the work starts from, so the pull request can
-  be checked against them. If an assumption is doubtful, ask before building (#626).
-- **A UI change starts with at least three mock-ups**, genuinely different, and at least one
-  of them thinks outside the box: rethink the task for the best experience (fewer steps,
-  direct manipulation, no dialog at all) instead of rearranging the obvious layout. Put them
-  into the issue (images under `docs/design/issues/<n>/`), say which you recommend and why, and
-  build only once the owner's choice is in the issue. Every mock-up, and the built UI, must
-  work in edge cases: the smallest and largest interface size, browser zoom and small windows
-  (nothing cut off without a way to reach it, no overlap, controls still clickable); show
-  those cases in the mock-ups and check them in the browser tests (#627, #629):
-  `ui/scripts/edges.mjs` drives every panel and the main dialogs through window sizes ×
-  interface sizes (320×256 up to 2560×1440, 80–200 %) and fails on controls that are cut off
-  or covered; a new panel or dialog is added to it.
+The owner's confirmation comes at the start; after that the work runs through to a merged (or
+owner-routed) pull request without the owner having to step in.
+
+1. **Say the request back first, in chat.** Before acting on a request, describe it back to the
+   owner in your own words and list your **top three assumptions** (the ones that would change
+   the result most if wrong) (#626). Don't create an issue, branch or code yet: wait until the
+   owner has confirmed them in chat or corrected them, and told you to go ahead.
+2. **Then the issue.** Create the issue (or update the existing one, see "GitHub issues are the
+   ground truth") with the confirmed restatement, the confirmed assumptions and what "done"
+   means, so the pull request can be checked against them.
+3. **Then build, if asked.** Implement it when the owner asked for that, in the first request
+   or in the confirmation; otherwise stop at the issue.
+4. **Then see the pull request through without waiting to be asked:**
+   - Subscribe to its activity (`subscribe_pr_activity`) as soon as it is open, and fix every
+     CI failure with a new commit until CI passes.
+   - If the merge rule (see "Git") needs an independent verifier, start it yourself once CI
+     has passed: a fresh session (`create_session`, preferably another model than yours) told
+     to run the `verify-pr` skill on the pull request. Watch the pull request for its verdict
+     comment, fix what is right, and say in the pull request why you leave any finding.
+   - Merge when the merge rule allows it; otherwise say what it waits for (`owner-approved`).
+
+The owner's other checkpoints stay: mock-ups for UI changes (below) and `owner-approved` for
+pull requests the merge guard routes to the owner.
+
+### UI changes: mock-ups first (owner, 2026-12-17)
+
+**A UI change starts with at least three mock-ups**, genuinely different, and at least one
+of them thinks outside the box: rethink the task for the best experience (fewer steps,
+direct manipulation, no dialog at all) instead of rearranging the obvious layout. Put them
+into the issue (images under `docs/design/issues/<n>/`), say which you recommend and why, and
+build only once the owner's choice is in the issue. Every mock-up, and the built UI, must
+work in edge cases: the smallest and largest interface size, browser zoom and small windows
+(nothing cut off without a way to reach it, no overlap, controls still clickable); show
+those cases in the mock-ups and check them in the browser tests (#627, #629):
+`ui/scripts/edges.mjs` drives every panel and the main dialogs through window sizes ×
+interface sizes (320×256 up to 2560×1440, 80–200 %) and fails on controls that are cut off
+or covered; a new panel or dialog is added to it.
 
 ## GitHub issues are the ground truth (owner, 2026-11-28)
 
@@ -46,8 +68,8 @@ facts (`knowledge/`); the user handbook (`handbook/`); build and contributor ins
   `gp-parity`; open decisions are labelled `decision`. Milestones are named `Mnn` (two digits)
   in build order, so sorting by name gives the order; no "phases". New planned issues become
   sub-issues of their milestone's tracking issue (`epic`).
-- **Every request in chat to fix a bug or build a feature starts as an issue.** Before writing
-  code: search for an existing issue (`gh api -X GET search/issues -f q='repo:taktloft/taktloft
+- **Every request in chat to fix a bug or build a feature starts as an issue**, created once
+  the owner has confirmed your restatement (see "How a task runs"). Before writing code: search for an existing issue (`gh api -X GET search/issues -f q='repo:taktloft/taktloft
   is:issue <terms>'`); if there is none, create one (type Bug, Feature or Task; labels and
   milestone as above) that says what is expected, what happens now and when it is done. Then
   implement it on a branch and open a pull request whose description says `Closes #n`, so
@@ -108,8 +130,7 @@ pushes from the owner's.
 - Never commit to or push to `main`. Work on a branch, push it and open a pull request; once
   checks pass, it is merged (see the next rule).
 - **When you may merge your own pull request** (owner, 2026-11-16; risk-routed since
-  2026-12-17, #632): only when all of these hold. Otherwise leave it open and say why. Pull
-  requests into `neural-sound` follow the same rule.
+  2026-12-17, #632): only when all of these hold. Otherwise leave it open and say why.
   - CI on the pull request has passed (below), and the change does what it should (tried, not
     assumed).
   - The **merge guard** passed (`merge-guard.yml`, `scripts/mergeguard.mjs`): the description
@@ -121,11 +142,12 @@ pushes from the owner's.
     owner's label `owner-approved`. **Never set, or ask a tool to set, that label yourself**:
     you push with the owner's token, so GitHub can't tell your label from theirs; that is why
     this rule holds. A pull request too large for the cap is better split.
-  - An **independent verifier** has checked it: a fresh session (preferably another model)
-    runs the `verify-pr` skill (`.claude/skills/verify-pr/`), which checks the pull request
-    against its issue's "Done when" and the restated assumptions without editing the branch,
-    and comments its verdict. The verdict is advice, not a gate: weigh what it finds, fix
-    what is right, and say in the pull request why you merge despite a finding.
+  - An **independent verifier** has checked it: a fresh session (preferably another model),
+    which you start yourself (step 4 of "How a task runs"), runs the `verify-pr` skill
+    (`.claude/skills/verify-pr/`). It checks the pull request against its issue's "Done when"
+    and the confirmed assumptions without editing the branch, and comments its verdict. The
+    verdict is advice, not a gate: weigh what it finds, fix what is right, and say in the pull
+    request why you merge despite a finding.
 - **CI runs on every pull request** (owner, 2026-12-13, #536; it is free for a public
   repository, so it replaces the local check of the private-repository time, #359).
   `ci.yml` runs the checks on Linux (`./build.sh check`'s steps; the browser tests in jobs of
@@ -167,29 +189,11 @@ pushes from the owner's.
     author. Don't override `user.name`/`user.email` for the committer either.
   - If an unpushed commit lacks the sign-off, amend it (`git commit --amend`, with the
     options above in a cloud session); never rewrite pushed history for it.
-- After opening a pull request, wait for its CI run and fix what fails with a new commit
-  (never skip or weaken a check to get green). At the start of a session look at the latest
+- After opening a pull request, subscribe to it and fix what CI reports with a new commit
+  (never skip or weaken a check to get green); see "How a task runs". At the start of a session look at the latest
   nightly run on `main` (`gh run list --workflow ci.yml --branch main --limit 3`, `gh run
   view`) and, if it failed, fix it on a branch like any other change (or file an issue if it
   is more than a small fix).
-
-## Neural sound experiment: branch `neural-sound`, not `main`
-
-The learned guitar sound (a model that turns tab notes into a DI signal; plan §12.3) is
-explored on the long-lived branch `neural-sound`, next to `main`. It is merged into `main` only
-if it proves useful.
-
-- Everything for it (`ml/`, `tools/gpnotes`, training code, models, experiments) goes on
-  feature branches cut from `neural-sound`, with pull requests into `neural-sound`
-  (`gh pr create --base neural-sound`), never into `main`. The rules above apply the same way.
-- `main` carries on with the rest of Taktloft. To bring its changes into `neural-sound`, merge
-  `main` into it through a pull request; never rebase or force-push either branch.
-- Research for it goes into the vault as usual. Vault notes and plan entries can go to
-  `main` too (so `main` knows what is being explored); code and experiment results stay on
-  `neural-sound`.
-- The training data is private, like `bench/corpus/`: the band's recordings, tabs and
-  everything derived from them stay outside the repository. That includes the dataset, its
-  config, reports, plots and audio, and song, track and member names in code or docs.
 
 ## Documentation: every user-facing change updates the handbook
 
