@@ -12,6 +12,10 @@
 # that judges it. This workflow and the guard's script come from the base branch; the pull
 # request's commits are only read by git (diff, merge-base), never run, and the token can only
 # read. So it runs from the first pull request after the one that adds it.
+#
+# Public repositories block `pull_request_target` by default (since 2026-12-02): without an
+# Actions policy that allows it for this workflow (Settings → Actions → Policies), every run
+# ends as `startup_failure` and the required check `guard` is never reported (#657).
 
 name: Merge guard
 
