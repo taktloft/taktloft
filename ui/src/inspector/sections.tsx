@@ -12,6 +12,7 @@
 import { For, Show } from "solid-js";
 import type { AppStore } from "../app/store";
 import { InsertPanel } from "../inserts";
+import { SoloButton } from "../widgets/solo";
 import { m } from "../i18n";
 import { Fader } from "../widgets/fader";
 import { Knob } from "../widgets/knob";
@@ -92,26 +93,21 @@ function TrackMix(props: { app: AppStore }) {
         >
           {m.mixMuteShort()}
         </button>
-        <button
-          type="button"
-          class="mix-toggle solo"
-          aria-pressed={mix()?.solo ?? false}
-          aria-label={m.mixSolo()}
-          title={m.mixSoloTooltip()}
-          onClick={() => change(track(), { solo: !mix()?.solo })}
-        >
-          {m.mixSoloShort()}
-        </button>
-        <span class="compact-level">{dbText(mix()?.volume ?? 0)}</span>
+        <SoloButton app={props.app} id={track()} />
       </div>
-      <div class="compact-fader">
-        <Fader
-          value={mix()?.volume ?? 0}
-          label={m.mixFader()}
-          onChange={(volume) => change(track(), { volume })}
-          onLeave={props.app.actions.focusScore}
-          onContextMenu={editor.open("volume")}
-        />
+      <div class="compact-stack">
+        <div class="compact-fader">
+          <Fader
+            value={mix()?.volume ?? 0}
+            label={m.mixFader()}
+            onChange={(volume) => change(track(), { volume })}
+            onLeave={props.app.actions.focusScore}
+            onContextMenu={editor.open("volume")}
+          />
+        </div>
+        <button class="compact-level" onClick={editor.open("volume")}>
+          {dbText(mix()?.volume ?? 0)}
+        </button>
       </div>
       {editor.view()}
     </div>

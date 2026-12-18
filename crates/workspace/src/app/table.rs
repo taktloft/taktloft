@@ -277,7 +277,12 @@ fn drum_grid_write(app: &Arc<App>, request: &Request) -> Answer {
 }
 
 /// The volume and pan lanes (`Engine::automation`).
-fn automation(app: &Arc<App>, _: &Request) -> Answer {
+fn automation(app: &Arc<App>, request: &Request) -> Answer {
+    if let (Some(a), Some(b)) = (request.number("from"), request.number("to")) {
+        return Ok(Reply::JsonText(
+            app.with_engine(|e| e.automation_grid(a as usize, b as usize))?,
+        ));
+    }
     Ok(Reply::JsonText(app.with_engine(|e| e.automation())?))
 }
 

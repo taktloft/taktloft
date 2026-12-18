@@ -12,6 +12,8 @@ publish.workspace = true
 
 [dependencies]
 audio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 clack-host.workspace = true
 clack-extensions.workspace = true
 libloading.workspace = true
@@ -24,7 +26,7 @@ rustix.workspace = true
 x11rb.workspace = true
 
 [target.'cfg(windows)'.dependencies]
-windows-sys.workspace = true
+windows-sys = { workspace = true, features = ["Win32_Security","Win32_System_Memory","Win32_System_Threading","Win32_System_StationsAndDesktops","Win32_System_Diagnostics_Debug"] }
 
 [lints]
 workspace = true

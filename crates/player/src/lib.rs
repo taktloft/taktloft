@@ -34,8 +34,7 @@
 //! ([`inserts`]). They can be added, removed, reordered and bypassed while the music plays.
 //!
 //! Not yet: note chasing (a note that started before the play position stays silent),
-//! changing the score while it plays, saving plugin state with the song, delay compensation
-//! for plugins.
+//! changing the score while it plays.
 //!
 //! The mixer (volume, pan, mute and solo per track, master volume) is a [`MixState`] that
 //! belongs to the song, not to a play: it starts from the file ([`initial_mix`]), is changed
@@ -45,6 +44,7 @@ mod ampinsert;
 pub mod api;
 mod catalog;
 pub mod export;
+mod groove;
 pub mod guitar;
 pub mod guitar_score;
 mod inserts;
@@ -58,6 +58,7 @@ pub mod saved;
 mod session;
 mod sounds;
 mod timeline;
+mod transport;
 pub mod typescript;
 
 pub use ampinsert::{AMP_FORMAT, AMP_KEY, AMP_NAME, AmpSettings};
@@ -68,6 +69,7 @@ pub use mix::{
 };
 pub use offline::{Rendered, Sounds, render};
 /// The window plugin editors belong to (the app's main window; issue #322).
+pub use plugins::desktop_host;
 pub use plugins::{WindowId as NativeWindowId, set_editor_owner as set_plugin_window_owner};
 
 pub use player::Player;
@@ -238,7 +240,12 @@ pub enum Status {
 /// left and right output since the last reading (linear; 1.0 is full scale).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Meters {
-    pub tracks: Vec<f32>,
+    pub drums: Vec<audio::DrumReading>,
+    pub rms: Vec<[f32; 2]>,
+    pub bus_rms: Vec<[f32; 2]>,
+    pub master_rms: [f32; 2],
+    pub buses: Vec<[f32; 2]>,
+    pub tracks: Vec<[f32; 2]>,
     pub master: [f32; 2],
 }
 

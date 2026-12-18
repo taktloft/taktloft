@@ -39,6 +39,7 @@ fn note(start: f64, key: u8) -> PlayedNote {
         velocity: 0.7,
         string: None,
         articulation: None,
+        drum_lane: None,
         curve: None,
     }
 }

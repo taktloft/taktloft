@@ -3,7 +3,7 @@
 
 // Triplet beats (issue #338, point 8): selecting a beat in the ruler, T, the bracket (dashed
 // while empty), the shading, switching back with its note, undo, the refusal, the menu, tiles that
-// show how many notes lie under them, and the arrows across bar lines.
+// display overlapping hits, and the arrows across bar lines.
 //
 //   node scripts/drumgrid-triplets.mjs [URL]
 
@@ -65,8 +65,6 @@ const { page, check, settle, goTo, drum, undoInScore, finish } = await startDrum
   for (const k of [9, 10]) {
     const tile = page.locator(`.drumgrid-cell[data-lane="${snareLane}"][data-bar="3"][data-step="${k}"]`);
     await tile.click();
-    await page.waitForTimeout(350);
-    await tile.click();
     await settle();
     await page.waitForFunction((sel) => document.querySelector(sel)?.getAttribute("aria-pressed") === "true", `.drumgrid-cell[data-lane="${snareLane}"][data-bar="3"][data-step="${k}"]`, { timeout: 5000 }).catch(() => {});
   }
@@ -107,13 +105,11 @@ const { page, check, settle, goTo, drum, undoInScore, finish } = await startDrum
   await page.locator('.drumgrid-menu [data-division="6"]').click();
   await page.waitForFunction(() => document.querySelector('.drumgrid-ruler[data-bar="3"] .drumgrid-tri-bracket')?.textContent === "6", null, { timeout: 5000 }).catch(() => {});
   check("16th triplets: a 6 over the beat and six tiles", (await bracket.textContent()) === "6" && (await tiles('[data-triplet="true"]').count()) === 6);
-  // Notes finer than the view: 16ths on a 1/8 grid show a number; clearing the tile clears them.
+  // Notes finer than the view: 16ths on a 1/8 grid keep their diamonds; clearing the tile clears them.
   await stepSelect.selectOption("16");
   await page.waitForTimeout(400);
   const hat = await bar4();
   const sixteenth = page.locator(`.drumgrid-cell[data-lane="${snareLane}"][data-bar="3"][data-step="1"]`);
-  await sixteenth.click();
-  await page.waitForTimeout(350);
   await sixteenth.click();
   await settle();
   await page.waitForTimeout(400);
@@ -121,9 +117,9 @@ const { page, check, settle, goTo, drum, undoInScore, finish } = await startDrum
   await page.waitForTimeout(500);
   const first = page.locator(`.drumgrid-cell[data-lane="${snareLane}"][data-bar="3"][data-step="0"]`);
   const hadBeat1 = hat.hits.some((h) => h.piece === snarePiece && h.at[0] === 0);
-  check("a tile over two notes shows 2", (await first.getAttribute("data-count")) === (hadBeat1 ? "2" : "1") && (await first.locator(".drumgrid-count").textContent()) === (hadBeat1 ? "2" : "1"), await first.getAttribute("data-count"));
-  await first.click();
-  await page.waitForTimeout(350);
+  const offsets = await first.locator(".drum-diamond").evaluateAll((els) => els.map((el) => el.style.left));
+  check("each hit keeps its position on a coarse grid", offsets.join() === (hadBeat1 ? "0%,50%" : "50%"), offsets);
+  check("no numbers cover the diamonds", (await first.textContent()).trim() === "");
   await first.click();
   await settle();
   await page.waitForTimeout(500);

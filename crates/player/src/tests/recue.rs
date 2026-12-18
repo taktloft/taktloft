@@ -331,3 +331,39 @@ fn a_scheduled_cue_swaps_at_its_frame_without_allocating() {
     let applied = applied.expect("the cue took effect");
     assert!(applied.sequences[0].event_count() > 0);
 }
+
+#[test]
+fn a_speed_change_while_playing_goes_on_where_the_music_is_at_the_new_speed() {
+    // Played at 50 %, then switched to 100 % in the second bar: the playhead stays where it
+    // is, and from there the music runs twice as fast (the speed menu while playing).
+    let score = score("gp5/repeat-close.gp5");
+    let slow = Settings {
+        speed: 0.5,
+        ..soundfont()
+    };
+    let plain = Plan::new(&score, 0, &slow).unwrap();
+    let t = &plain.timeline;
+    let clock = t.performance.bar_seconds[1] / 0.5 + 0.1;
+    let seconds = t.performance_seconds(clock);
+    let cursor = t.performance.locate(seconds).unwrap();
+    let origin = Origin::Resume {
+        occurrence: cursor.occurrence,
+        bar: cursor.bar,
+        offset: cursor.offset,
+        clock,
+    };
+    let fast = Settings {
+        speed: 1.0,
+        ..soundfont()
+    };
+    let resumed = Plan::build(&score, origin, &fast, &Available::default()).unwrap();
+    let r = &resumed.timeline;
+    assert!(
+        (r.performance_seconds(clock) - seconds).abs() < 1e-6,
+        "the playhead jumped"
+    );
+    // One second later the music is one second further on, not half a second.
+    let later = r.performance_seconds(clock + 1.0) - seconds;
+    assert!((later - 1.0).abs() < 1e-6, "{later} s of music in 1 s");
+    assert!((t.performance_seconds(clock + 1.0) - seconds - 0.5).abs() < 1e-6);
+}

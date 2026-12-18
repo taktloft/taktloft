@@ -62,6 +62,7 @@ pub enum ClipTarget {
     MasterVolume,
     TrackVolume,
     TrackPan,
+    DrumVolume(u8),
 }
 
 /// The points of one lane in the clip. A track's lane goes to the track of the target staff
@@ -165,11 +166,15 @@ pub(crate) fn copy(score: &Score, selection: &Selection) -> Result<Clip, Problem
         for lane in &score.automation {
             let (target, staff) = match lane.target {
                 AutomationTarget::MasterVolume => (ClipTarget::MasterVolume, 0),
-                AutomationTarget::TrackVolume(track) | AutomationTarget::TrackPan(track) => {
+                AutomationTarget::TrackVolume(track)
+                | AutomationTarget::TrackPan(track)
+                | AutomationTarget::DrumVolume(track, _) => {
                     let Some(staff) = staff_tracks.iter().position(|&t| t == track) else {
                         continue;
                     };
-                    let kind = if lane.target.is_volume() {
+                    let kind = if let AutomationTarget::DrumVolume(_, key) = lane.target {
+                        ClipTarget::DrumVolume(key)
+                    } else if lane.target.is_volume() {
                         ClipTarget::TrackVolume
                     } else {
                         ClipTarget::TrackPan

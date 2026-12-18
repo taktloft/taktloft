@@ -11,15 +11,23 @@
 //! serviced there. The [`audio::Processor`] returned by [`Plugin::load`] goes to the audio
 //! engine and comes back through [`Plugin::shutdown`].
 //!
-//! Plugins run in the host's process. A crashing plugin takes the app down; running them in
-//! a separate process is planned for later (plan §3.9).
+//! The Windows desktop calls [`desktop_host`] before starting its UI. It runs external
+//! plugins in child processes. Other hosts use the native in-process backend.
 
 use std::any::Any;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+#[cfg(windows)]
+mod isolated;
+#[cfg(windows)]
+pub use isolated::desktop_host;
+#[cfg(not(windows))]
+pub fn desktop_host() {}
 mod clap;
+#[cfg(test)]
+mod delay_test;
 mod midi;
 mod scan;
 mod vst3;
@@ -50,7 +58,7 @@ fn loading() -> MutexGuard<'static, ()> {
 }
 
 /// How the host introduces itself to plugins.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct HostInfo {
     pub name: String,
     pub vendor: String,
@@ -58,7 +66,9 @@ pub struct HostInfo {
     pub version: String,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub enum Format {
     Clap,
     Vst3,
@@ -73,7 +83,9 @@ impl Format {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub enum Kind {
     Instrument,
     Effect,
@@ -81,7 +93,7 @@ pub enum Kind {
 }
 
 /// A plugin found by [`scan`].
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct PluginInfo {
     pub format: Format,
     /// The `.clap` file or `.vst3` bundle.
@@ -97,7 +109,7 @@ pub struct PluginInfo {
 }
 
 /// What a plugin is activated for.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct AudioSetup {
     pub sample_rate: f64,
     /// The most frames per process call (the engine uses [`audio::MAX_BLOCK`]).
@@ -105,6 +117,8 @@ pub struct AudioSetup {
 }
 
 enum Inner {
+    #[cfg(windows)]
+    Worker(Box<isolated::Worker>),
     Clap(Box<clap::ClapPlugin>),
     Vst3(Box<vst3::Vst3Plugin>),
 }
@@ -115,6 +129,13 @@ pub struct Plugin {
 }
 
 impl Plugin {
+    pub fn fault_flag(&self) -> Option<std::sync::Arc<std::sync::atomic::AtomicBool>> {
+        #[cfg(windows)]
+        if let Inner::Worker(p) = &self.inner {
+            return Some(p.fault.clone());
+        }
+        None
+    }
     /// Loads, instantiates and activates `info`'s plugin. The returned processor goes to the
     /// audio engine; hand it back to [`Plugin::shutdown`] when the engine stops.
     pub fn load(
@@ -122,6 +143,10 @@ impl Plugin {
         host: &HostInfo,
         setup: AudioSetup,
     ) -> Result<(Plugin, Box<dyn audio::Processor>), Error> {
+        #[cfg(windows)]
+        if isolated::enabled() {
+            return isolated::load(info, host, setup);
+        }
         // A scan may be running on another thread.
         let _turn = loading();
         Ok(match info.format {
@@ -150,6 +175,8 @@ impl Plugin {
         match &self.inner {
             Inner::Clap(p) => p.name(),
             Inner::Vst3(p) => p.name(),
+            #[cfg(windows)]
+            Inner::Worker(p) => p.name(),
         }
     }
 
@@ -158,6 +185,8 @@ impl Plugin {
         match &self.inner {
             Inner::Clap(p) => p.ports(),
             Inner::Vst3(p) => p.ports(),
+            #[cfg(windows)]
+            Inner::Worker(p) => p.ports(),
         }
     }
 
@@ -166,6 +195,8 @@ impl Plugin {
         match &self.inner {
             Inner::Clap(p) => p.latency(),
             Inner::Vst3(p) => p.latency(),
+            #[cfg(windows)]
+            Inner::Worker(p) => p.latency(),
         }
     }
 
@@ -173,14 +204,27 @@ impl Plugin {
         match &self.inner {
             Inner::Clap(p) => p.has_editor(),
             Inner::Vst3(p) => p.has_editor(),
+            #[cfg(windows)]
+            Inner::Worker(p) => p.has_editor(),
         }
     }
 
+    /// Automatable parameters as (id, name, normalized value, two-state switch). Main thread.
+    pub fn parameters(&mut self) -> Vec<(u32, String, f64, bool)> {
+        match &mut self.inner {
+            Inner::Vst3(p) => p.parameters(),
+            Inner::Clap(_) => vec![],
+            #[cfg(windows)]
+            Inner::Worker(p) => p.parameters(),
+        }
+    }
     /// The plugin's state to save with a song, `None` if it has none to save. Main thread.
     pub fn save_state(&mut self) -> Option<Vec<u8>> {
         match &mut self.inner {
             Inner::Clap(p) => p.save_state(),
             Inner::Vst3(p) => p.save_state(),
+            #[cfg(windows)]
+            Inner::Worker(p) => p.save_state(),
         }
     }
 
@@ -189,6 +233,8 @@ impl Plugin {
         match &mut self.inner {
             Inner::Clap(p) => p.load_state(bytes),
             Inner::Vst3(p) => p.load_state(bytes),
+            #[cfg(windows)]
+            Inner::Worker(p) => p.load_state(bytes),
         }
     }
 
@@ -196,6 +242,8 @@ impl Plugin {
         match &self.inner {
             Inner::Clap(p) => p.editor_is_open(),
             Inner::Vst3(p) => p.editor_is_open(),
+            #[cfg(windows)]
+            Inner::Worker(p) => p.editor_is_open(),
         }
     }
 
@@ -203,6 +251,8 @@ impl Plugin {
         match &self.inner {
             Inner::Clap(p) => p.editor_window(),
             Inner::Vst3(p) => p.editor_window(),
+            #[cfg(windows)]
+            Inner::Worker(_) => None,
         }
     }
 
@@ -211,6 +261,8 @@ impl Plugin {
         match &self.inner {
             Inner::Clap(p) => p.owns(processor),
             Inner::Vst3(p) => p.owns(processor),
+            #[cfg(windows)]
+            Inner::Worker(p) => p.owns(processor),
         }
     }
 
@@ -220,6 +272,8 @@ impl Plugin {
         match self.inner {
             Inner::Clap(p) => p.shutdown(&mut main_loop.windows, processor),
             Inner::Vst3(p) => p.shutdown(&mut main_loop.windows, processor),
+            #[cfg(windows)]
+            Inner::Worker(p) => p.shutdown(),
         }
     }
 }
@@ -240,6 +294,8 @@ impl MainLoop {
         match &mut plugin.inner {
             Inner::Clap(p) => p.open_editor(&mut self.windows),
             Inner::Vst3(p) => p.open_editor(&mut self.windows),
+            #[cfg(windows)]
+            Inner::Worker(p) => p.open_editor(),
         }
     }
 
@@ -247,6 +303,8 @@ impl MainLoop {
         match &mut plugin.inner {
             Inner::Clap(p) => p.close_editor(&mut self.windows),
             Inner::Vst3(p) => p.close_editor(&mut self.windows),
+            #[cfg(windows)]
+            Inner::Worker(p) => p.close_editor(),
         }
     }
 
@@ -258,6 +316,8 @@ impl MainLoop {
             .filter_map(|p| match &p.inner {
                 Inner::Clap(c) => c.next_timer(),
                 Inner::Vst3(_) => None,
+                #[cfg(windows)]
+                Inner::Worker(_) => None,
             })
             .chain(platform_next_timer())
             .min();
@@ -271,6 +331,8 @@ impl MainLoop {
                 continue;
             };
             match (event, &mut plugin.inner) {
+                #[cfg(windows)]
+                (_, Inner::Worker(_)) => {}
                 (WindowEvent::CloseRequested(_), Inner::Clap(p)) => {
                     p.close_editor(&mut self.windows)
                 }
@@ -291,6 +353,8 @@ impl MainLoop {
             match &mut plugin.inner {
                 Inner::Clap(p) => p.idle(&mut self.windows),
                 Inner::Vst3(p) => p.idle(&mut self.windows),
+                #[cfg(windows)]
+                Inner::Worker(p) => p.idle(),
             }
         }
     }
@@ -432,6 +496,17 @@ pub fn short_path(path: &Path) -> String {
 mod tests {
     use super::*;
 
+    #[test]
+    fn mono_mask_follows_declared_main_and_aux_outputs_even_when_silent() {
+        let mut pairs = OutputPairs::default();
+        let buffers = vec![vec![vec![]; 1], vec![vec![]; 2], vec![vec![]; 3]];
+        for (bus, channels) in buffers.iter().enumerate() {
+            pairs.add(bus, channels.len(), Some(0), "Kit");
+        }
+        // Main mono, then stereo, stereo and the unpaired last output.
+        assert_eq!(pairs.mono_outputs(Some(0), &buffers), 0b1001);
+    }
+
     fn info(format: Format, name: &str) -> PluginInfo {
         PluginInfo {
             format,
@@ -458,5 +533,66 @@ mod tests {
         assert_eq!(vst3[0].format, Format::Vst3);
         assert_eq!(select(&list, "clap:effects").len(), 1);
         assert!(select(&list, "dragonfly").is_empty());
+    }
+}
+
+/// Physical output bus and first channel for each additional stereo strip.
+#[derive(Default)]
+struct OutputPairs {
+    names: Vec<String>,
+    ports: Vec<(usize, usize)>,
+    valid: bool,
+}
+impl OutputPairs {
+    fn mono_outputs(&self, main: Option<usize>, buffers: &[Vec<Vec<f32>>]) -> u64 {
+        let mut mask = u64::from(
+            main.and_then(|m| buffers.get(m))
+                .is_some_and(|b| b.len() == 1),
+        );
+        for (i, &(bus, channel)) in self.ports.iter().enumerate() {
+            if buffers[bus].len() == channel + 1 {
+                mask |= 1 << (i + 1);
+            }
+        }
+        mask
+    }
+    fn add(&mut self, bus: usize, channels: usize, main: Option<usize>, name: &str) {
+        for c in (0..channels).step_by(2) {
+            if Some(bus) == main && c == 0 {
+                continue;
+            }
+            if self.ports.len() >= 63 {
+                break;
+            }
+            let mut label = name.trim().to_owned();
+            if label.is_empty() {
+                label = format!("Out {}", bus + 1);
+            }
+            if channels > 2 {
+                label.push_str(&format!(" {}–{}", c + 1, (c + 2).min(channels)));
+            }
+            self.names.push(label);
+            self.ports.push((bus, c));
+        }
+    }
+    fn clear(&mut self, buffers: &mut [Vec<Vec<f32>>], n: usize) {
+        self.valid = false;
+        for &(bus, c) in &self.ports {
+            for part in buffers[bus].iter_mut().skip(c).take(2) {
+                part[..n].fill(0.);
+            }
+        }
+    }
+    fn read<'a>(
+        &self,
+        index: usize,
+        buffers: &'a [Vec<Vec<f32>>],
+    ) -> Option<(&'a [f32], &'a [f32])> {
+        if !self.valid {
+            return None;
+        }
+        let &(bus, c) = self.ports.get(index)?;
+        let b = buffers.get(bus)?;
+        Some((b.get(c)?, b.get(c + 1).unwrap_or(&b[c])))
     }
 }

@@ -3,7 +3,7 @@
 
 // A level meter: one or two bars of segments, lined up with the fader's scale. Green up to
 // -18 dBFS, yellow to -3, red above (the thresholds of the DL806 console in the vault). The
-// shown level falls at 24 dB per second, the peak is held for 1.5 s, and the clip light stays
+// shown level falls at 24 dB per second, the peak is held for 1.5 s, and each clip light stays
 // on until it is clicked. Drawing runs only while something is above the floor, on the frames
 // of the window the meter is in (a pop-out window has its own).
 //
@@ -12,32 +12,96 @@
 // `width: auto` that made a silent track's meter about 160 px wide, so its fader row spilled
 // over the neighbouring strips and covered their faders while the song played (issue #90).
 
-import { createEffect, createSignal, onCleanup, onMount } from "solid-js";
+import { Show, createEffect, createSignal, onCleanup, onMount } from "solid-js";
 import { m } from "../i18n";
-import { dbToPos, posToDb } from "../widgets/fader";
+import { MIN_DB, dbToPos, posToDb } from "../widgets/fader";
 
-const FLOOR = -60;
+const FLOOR = MIN_DB;
 const FALL_DB_PER_SECOND = 24;
 const HOLD_MS = 1500;
-const BAR_WIDTH = 6;
-const GAP = 2;
+const BAR_WIDTH = 13;
+// The two bar centres line up with the peak readouts and clip buttons.
+const COLUMN_WIDTH = 27;
 const SEGMENT = 3;
 
 export interface MeterProps {
   /** Linear peaks since the last reading: one number, or left and right. */
   level: () => number | [number, number];
+  rms: () => number | [number, number];
 }
 
 const toDb = (peak: number) => (peak > 0.000001 ? Math.max(FLOOR, 20 * Math.log10(peak)) : FLOOR);
 
+function PeakReadout(props: { level: () => number; side: string }) {
+  // Keep the actual highest sample over the last hold window, not a value
+  // interpolated by the meter animation. Only falling peaks need queuing.
+  const [clipped, setClipped] = createSignal(false);
+  const [peakDb, setPeakDb] = createSignal(-Infinity);
+  const recent: { value: number; until: number }[] = [];
+  let expiry: ReturnType<typeof setTimeout> | undefined;
+  function refreshPeak() {
+    expiry = undefined;
+    const now = performance.now();
+    while (recent.length && recent[0].until <= now) recent.shift();
+    const first = recent[0];
+    setPeakDb(first ? 20 * Math.log10(first.value) : -Infinity);
+    if (first) expiry = setTimeout(refreshPeak, Math.ceil(first.until - now));
+  }
+  function recordPeak(value: number, now: number) {
+    if (!(value > 0) || !Number.isFinite(value)) return;
+    if (value >= 1) setClipped(true);
+    while (recent.length && recent[recent.length - 1].value <= value) recent.pop();
+    recent.push({ value, until: now + HOLD_MS });
+    if (recent.length === 1) {
+      setPeakDb(20 * Math.log10(value));
+      expiry ??= setTimeout(refreshPeak, HOLD_MS);
+    }
+  }
+  const reading = () => {
+    const db = peakDb();
+    if (db === -Infinity) return "−∞";
+    if (db < -99.9) return "<−99";
+    if (db > 99.9) return ">99";
+    return (db > 0 ? "+" : "") + db.toFixed(1).replace("-", "−");
+  };
+  createEffect(() => recordPeak(props.level(), performance.now()));
+  onCleanup(() => clearTimeout(expiry));
+  return (
+    <div class="meter-channel">
+      <span
+        class="meter-peak"
+        data-side={props.side}
+        classList={{ hot: peakDb() >= 0, quiet: peakDb() === -Infinity }}
+        title={`${props.side} Peak ${reading()} dBFS`}
+        aria-label={`${props.side} Peak ${reading()} dBFS`}
+      >
+        {reading()}
+      </span>
+      <button
+        type="button"
+        class="clip-led"
+        data-side={props.side}
+        classList={{ on: clipped() }}
+        aria-label={`${props.side} ${m.mixClip()}`.trim()}
+        title={`${props.side} ${m.mixClip()}`.trim()}
+        disabled={!clipped()}
+        onClick={() => setClipped(false)}
+      >
+        {props.side}
+      </button>
+    </div>
+  );
+}
+
 export function Meter(props: MeterProps) {
   let canvas!: HTMLCanvasElement;
-  const [clipped, setClipped] = createSignal(false);
   const channels = () => (Array.isArray(props.level()) ? 2 : 1);
-  const cssWidth = () => channels() * BAR_WIDTH + (channels() - 1) * GAP;
+  const cssWidth = () => channels() * COLUMN_WIDTH;
+  const rms = [FLOOR, FLOOR];
   const shown = [FLOOR, FLOOR];
   const held = [FLOOR, FLOOR];
   const heldAt = [0, 0];
+  let previousCount = 0;
   let frame = 0;
   let last = 0;
 
@@ -58,15 +122,23 @@ export function Meter(props: MeterProps) {
     context.clearRect(0, 0, width, height);
     const segments = Math.max(1, Math.floor(height / SEGMENT));
     for (let c = 0; c < count; c++) {
-      const x = c * (BAR_WIDTH + GAP);
-      const lit = dbToPos(shown[c]);
+      const x = c * COLUMN_WIDTH + (COLUMN_WIDTH - BAR_WIDTH) / 2;
+      context.fillStyle = color("--meter-well");
+      context.fillRect(x - 2, 0, BAR_WIDTH + 4, height);
+      const lit = dbToPos(rms[c]);
+      const peak = dbToPos(shown[c]);
       const hold = dbToPos(held[c]);
       for (let k = 0; k < segments; k++) {
         const pos = (k + 0.5) / segments;
         const db = posToDb(pos);
         const y = height - (k + 1) * SEGMENT;
-        const on = pos <= lit || (held[c] > FLOOR && Math.abs(pos - hold) < 0.5 / segments + 0.001);
-        if (!on) {
+        const marker = (value: number) => k === Math.min(segments - 1, Math.floor(value * segments));
+        const on = pos <= lit;
+        if (shown[c] > FLOOR && marker(peak)) {
+          context.fillStyle = color(shown[c] >= 0 ? "--meter-red" : "--meter-marker");
+        } else if (held[c] > FLOOR && marker(hold)) {
+          context.fillStyle = color(held[c] >= 0 ? "--meter-red" : "--unity");
+        } else if (!on) {
           context.fillStyle = color("--meter-off");
         } else {
           context.fillStyle = color(db > -3 ? "--meter-red" : db > -18 ? "--meter-yellow" : "--meter-green");
@@ -87,6 +159,7 @@ export function Meter(props: MeterProps) {
     last = now;
     let active = false;
     for (let c = 0; c < channels(); c++) {
+      rms[c] = Math.max(FLOOR, rms[c] - FALL_DB_PER_SECOND * seconds);
       shown[c] = Math.max(FLOOR, shown[c] - FALL_DB_PER_SECOND * seconds);
       if (now - heldAt[c] > HOLD_MS) held[c] = Math.max(FLOOR, held[c] - FALL_DB_PER_SECOND * seconds);
       if (shown[c] > FLOOR || held[c] > FLOOR) active = true;
@@ -97,16 +170,24 @@ export function Meter(props: MeterProps) {
 
   createEffect(() => {
     const level = props.level();
+    const energy = props.rms();
+    const values = Array.isArray(energy) ? energy : [energy];
     const peaks = Array.isArray(level) ? level : [level];
     const now = performance.now();
+    if (peaks.length !== previousCount) {
+      shown.fill(FLOOR);
+      rms.fill(FLOOR);
+      held.fill(FLOOR);
+      previousCount = peaks.length;
+    }
     peaks.forEach((peak, c) => {
       const db = toDb(peak);
+      rms[c] = Math.max(rms[c], toDb(values[c] ?? 0));
       if (db > shown[c]) shown[c] = db;
       if (db >= held[c]) {
         held[c] = db;
         heldAt[c] = now;
       }
-      if (peak >= 1) setClipped(true);
     });
     if (!frame && (shown[0] > FLOOR || shown[1] > FLOOR)) {
       last = now;
@@ -120,6 +201,11 @@ export function Meter(props: MeterProps) {
       if (!frame) draw();
     });
     observer.observe(canvas);
+    const theme = new MutationObserver(() => {
+      if (!frame) draw();
+    });
+    theme.observe(canvas.ownerDocument.documentElement, { attributes: true, attributeFilter: ["data-theme", "style"] });
+    onCleanup(() => theme.disconnect());
     onCleanup(() => observer.disconnect());
   });
   onCleanup(() => {
@@ -127,17 +213,20 @@ export function Meter(props: MeterProps) {
   });
 
   return (
-    <div class="meter" role="img" aria-label={m.mixMeter()}>
-      <button
-        type="button"
-        class="clip-led"
-        classList={{ on: clipped() }}
-        aria-label={m.mixClip()}
-        title={m.mixClip()}
-        disabled={!clipped()}
-        onClick={() => setClipped(false)}
-      />
-      <canvas ref={canvas} class="meter-canvas" style={{ width: `${cssWidth()}px` }} />
+    <div
+      class="meter"
+      classList={{ stereo: channels() === 2 }}
+      style={{ width: `${cssWidth()}px` }}
+      role="group"
+      aria-label={m.mixMeter()}
+    >
+      <div class="meter-readings">
+        <Show when={channels() === 2} fallback={<PeakReadout side="" level={() => props.level() as number} />}>
+          <PeakReadout side="L" level={() => (props.level() as [number, number])[0]} />
+          <PeakReadout side="R" level={() => (props.level() as [number, number])[1]} />
+        </Show>
+      </div>
+      <canvas ref={canvas} class="meter-canvas" title={m.mixRms()} />
     </div>
   );
 }

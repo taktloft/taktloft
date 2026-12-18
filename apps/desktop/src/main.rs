@@ -441,6 +441,7 @@ fn report(app: AppHandle, state: State<'_, AppState>, kind: String, data: String
 }
 
 fn main() -> ExitCode {
+    workspace::app::desktop_host();
     let options = parse_options();
     #[cfg(target_os = "linux")]
     software_rendering::wait_for_previous_instance();

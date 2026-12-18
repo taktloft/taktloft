@@ -3,6 +3,7 @@
 
 // The mixer, the metronome's volume and the plugin inserts of the song in front.
 
+import { VOLUME_MIN as MIN_DB, VOLUME_MAX as MAX_DB } from "../levels";
 import { reconcile } from "solid-js/store";
 import { onSetting, setSetting, settingValue } from "../app/settings";
 import type { AppStore } from "../app/store";
@@ -18,10 +19,6 @@ export function installMixing(
   inserts: ReturnType<typeof createInsertsController>,
   showMessage: (text: string) => void,
 ) {
-  /** The mixer's limits, as in `player::mix` (decibels). */
-  const MIN_DB = -60;
-  const MAX_DB = 6;
-
   /** A change from the strips: shown at once, sent to the engine as it comes. */
   function changeMix(track: number | null, change: MixChange): void {
     const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));

@@ -16,8 +16,7 @@
 // step where one of its sounds has a hit. Groups stand in the order of their first saved lane,
 // else in the order of a drum set; they move by dragging the header (or Alt+Up/Down on it),
 // lanes only within their group. Which groups are collapsed is saved with the lanes.
-// The wheel scrolls as in the score: over the bars sideways, over the lane names up and down,
-// Shift inverts it (#604); Alt+wheel: velocity.
+// Wheel: lanes. Shift: timeline. Ctrl: zoom. Alt: velocity.
 //
 // Triplet beats (issue #338, point 8; the mock-ups' "triplet" pages): a beat (a quarter note)
 // is divided in 3 or 6 cells instead of the straight ones, keeping its width, so beats stay
@@ -25,7 +24,7 @@
 // triplet that is still empty is kept here, for the session (a dashed bracket). The step size
 // 1/12 or 1/24 shows every beat without straight notes as a triplet. Switching a beat moves its
 // hits to the nearest new cell (the engine refuses where two would meet). A tile covers a span
-// of time: notes finer than the grid stay, and the tile shows how many lie under it; clearing
+// of time: each hit retains its position, even when diamonds overlap. Clearing
 // it clears them all.
 //
 // The grid and the score share the cursor: a line in the grid shows where the score's cursor
@@ -128,7 +127,7 @@ export const drumGridPanel: PanelDefinition = {
   // menu, or Ctrl+Shift+D, asks for it).
   defaultEdge: "bottom",
   order: 20,
-  defaultSize: 300,
+  defaultSize: 460,
   minimumSize: 160,
   defaultVisible: false,
   component: DrumGridPanel,

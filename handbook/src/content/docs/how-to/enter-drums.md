@@ -118,22 +118,25 @@ score, the drop-down follows it. A song without a drum track shows a hint instea
 **Add track…** in the [Edit panel's Song tab](/getting-started/inspector/#the-song-tab), and
 choose *Drums* ([Add a track](/how-to/add-a-track/)).
 
-- **Click** a tile to focus it: it gets a ring, and the score's cursor goes to that beat.
-  **Click the focused tile** to set a hit (at mf), or to clear the hit it has. A quick
-  **double-click** on any tile does both at once: it focuses the tile and sets or clears its
-  hit, as one change. The score changes at once, and each hit set or cleared is one undo step.
+- **Click** an empty tile to set a hit (mf), or an occupied tile to clear it. The cursor moves
+  to that beat. Each edit is one undo step.
 - **Shift+click on the focused tile** (or <kbd>Shift</kbd>+<kbd>Enter</kbd>) sets a loud hit
   (f) with an accent; an accent shows as a small mark.
-- The **mouse wheel** scrolls as in the score: over the bars sideways through the song, over the
-  lane names up and down through the lanes. <kbd>Shift</kbd> inverts it.
+- The **mouse wheel** scrolls vertically. Hold <kbd>Shift</kbd> to scroll horizontally
+  or <kbd>Ctrl</kbd> to zoom at the pointer. Click the percentage to reset zoom.
+- Choose a VST3 or CLAP drum instrument in the toolbar. Taktloft sends General MIDI drum
+  notes. The first pair plays on the instrument track. Additional outputs appear as blue
+  strips in the mixer. Assign kit pieces to their outputs inside the instrument.
+  **Timing** and **Humanize** affect playback and
+  mix export for the whole drum track, leaving the written notes in place.
 - <kbd>Alt</kbd>+**wheel** over a set tile, or <kbd>Page up</kbd> and <kbd>Page down</kbd> on a
   focused one, change its velocity from ppp to fff; the strength of the colour shows it.
 - The arrow keys move between the tiles, also across bar lines, <kbd>Enter</kbd> presses one,
   <kbd>Esc</kbd> goes back to the score.
-- **Step** chooses the grid: sixteenths, eighths, thirty-seconds, or the triplet grids 1/12 and
-  1/24 (see [Triplet beats](#triplet-beats)). Changing the step never deletes a note: where a
-  tile covers more than one note, or a note that doesn't start on the tile's start, the tile
-  shows a **count** of the notes under it (sixteenths on an eighth grid show many "2"s).
+- **Resolution** follows zoom in Auto mode. Pick a straight grid from 1/1 to 1/64 or
+  triplets from 1/2t to 1/64t. Turning **Snap** off uses the finest writable subdivision.
+  Changing the step keeps the notes. Each hit appears as a diamond at its original time.
+  When you zoom out, nearby diamonds can overlap within a tile.
   Clearing such a tile removes every note under it; setting it again writes one hit on the
   current grid. Only notes in other tuplets (quintuplets, septuplets …) are not shown; the panel
   counts them as off the grid.
@@ -182,13 +185,12 @@ tinted.
 
 **The whole grid in triplets.** The steps **1/12** and **1/24** show every beat as eighth or
 sixteenth triplets, so you can enter a shuffle or a triplet feel throughout. A beat that holds
-straight notes stays straight there and shows its notes on straight tiles, with counts where
-needed; switch it with <kbd>T</kbd> if you want it in triplets.
+straight notes keeps its straight tiles. Switch it with <kbd>T</kbd> if you want it in triplets.
 
 ### Select, copy and paste
 
 - **Drag** across the tiles to select them: a rectangle of lanes and steps, also across bar
-  lines (past the grid's edge the view scrolls along). Or click a tile and **Shift+click**
+  lines (past the grid's edge the view scrolls along). Or focus a tile with the arrow keys and **Shift+click**
   another: everything between them is selected; a further Shift+click changes where the
   selection ends. <kbd>Shift</kbd> with the arrow keys selects from the focused tile,
   <kbd>Ctrl</kbd>+<kbd>A</kbd> selects the whole grid. <kbd>Esc</kbd> drops the selection (a

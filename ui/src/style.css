@@ -1745,3 +1745,22 @@ body[data-landing="true"] #workspace {
   border: 0;
   background: transparent;
 }
+
+/* An explanation next to the mouse pointer (widgets/hoverinfo.ts): Humanize, Taktloft DI. */
+.hover-info {
+  position: fixed;
+  z-index: 1000;
+  zoom: var(--ui-zoom);
+  box-sizing: border-box;
+  max-width: 280px;
+  padding: 6px 9px;
+  background: var(--button);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 22%);
+  font-size: 12px;
+  line-height: 1.4;
+  pointer-events: none;
+  white-space: normal;
+}

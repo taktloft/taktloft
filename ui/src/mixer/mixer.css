@@ -7,12 +7,15 @@
 :root {
   /* The colours (--console-bg, --fader-cap, --meter-green, ...) come from theme.ts, derived
      from the accent colour. */
-  --strip-width: 92px;
-  --master-width: 96px;
+  --strip-width: 126px;
+  --master-width: 126px;
 }
 
 .console {
-  display: flex;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-width: 0;
   flex: 1;
   min-height: 0;
   background: var(--console-bg);
@@ -33,23 +36,24 @@
   flex: none;
   width: var(--strip-width);
   min-height: 0;
-  padding: 6px 5px;
-  gap: 5px;
+  padding: 4px 5px;
+  gap: 3px;
   background: var(--strip-bg);
   border-right: 1px solid var(--strip-edge);
   box-shadow: inset 1px 0 0 var(--strip-highlight);
 }
 
-/* Everything above the level field: it gives up height when the panel is short (the fader
-   first, then it is cut at its foot), so the level field and the scribble strip always show. */
+/* Scroll the controls together on a short console, keeping names and levels pinned. */
 .strip-body {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   flex: 1;
   min-height: 0;
-  gap: 5px;
-  overflow: hidden;
+  gap: 3px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
 }
 
 .strip-body > :not(.fader-row),
@@ -109,7 +113,41 @@
 .pan-row {
   display: flex;
   justify-content: center;
-  min-height: 36px;
+  flex-direction: column;
+  align-items: center;
+  min-height: 53px;
+}
+
+.pan-readout,
+.pan-input {
+  width: 52px;
+  height: 17px;
+  padding: 0;
+  box-sizing: border-box;
+  background: color-mix(in srgb, var(--scribble-text) 6%, transparent);
+  color: var(--scribble-text);
+  font:
+    600 11px/15px system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  cursor: text;
+}
+.pan-readout:hover,
+.pan-readout:focus-visible,
+.pan-input {
+  background: #141a22;
+  border-color: var(--strip-edge);
+  color: #fff;
+}
+.pan-input[aria-invalid="true"],
+.db-input[aria-invalid="true"] {
+  outline: 2px solid #e65354;
+}
+.pan-input:focus {
+  outline: 1px solid var(--pressed-border);
 }
 
 .knob {
@@ -179,102 +217,331 @@
   color: var(--on-warning);
 }
 
-/* The fader takes the height that is left: a taller panel gives a longer fader. */
+/* A fixed centre line keeps the fader in place as mono/stereo meters appear. */
 .fader-row {
   display: flex;
   flex: 1;
-  min-height: 0;
+  min-height: 170px;
+  align-items: stretch;
   justify-content: center;
-  gap: 4px;
+  container-type: size;
+  background: linear-gradient(100deg, #242b34, #1d232c 75%);
+  border-radius: 5px;
+  box-shadow:
+    inset 0 1px 3px #070b1070,
+    inset 0 0 0 1px #0003,
+    0 1px #fff2;
 }
 
 .fader {
+  --cap: 46px;
+  --cap-width: 24px;
+  --cap-line: #f7f8f6;
+  --unity: #82e1d3;
   position: relative;
-  display: flex;
-  align-items: stretch;
-  gap: 2px;
+  width: 100%;
+  margin: 5px 0;
+  user-select: none;
+  color: #b7c3d0;
+}
+.fader-row .fader {
+  margin-right: 26px;
+}
+.bus-strip .fader {
+  --cap-line: #53aaff;
+}
+.fx-strip .fader {
+  --cap-line: #130606;
+}
+.instrument-out .fader {
+  --cap-line: #f7f8f6;
+}
+.master-strip .fader {
+  --cap-line: #ff4949;
 }
 
+/* The inspector reuses the control outside a channel strip. */
+.compact-fader {
+  width: 104px;
+  min-width: 90px;
+  container-type: size;
+  background: #202630;
+  border-radius: 5px;
+}
 .fader-scale {
-  position: relative;
-  width: 18px;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
-
 .fader-mark {
   position: absolute;
-  right: 0;
-  bottom: calc(var(--p) * (100% - 14px) + 7px);
+  right: calc(50% + 24px);
+  bottom: calc(var(--p) * (100% - var(--cap)) + var(--cap) / 2);
   transform: translateY(50%);
-  color: var(--scale-text);
-  font-size: 9px;
+  font-size: 10px;
   line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-
-/* Not a range input (#319): a slot and a thumb, placed by --p (0 at the bottom, 1 at the top)
-   like the scale's marks. */
+.fader-mark::after {
+  content: "";
+  position: absolute;
+  left: calc(100% + 4px);
+  top: calc(50% - 0.5px);
+  height: 1px;
+  width: 13px;
+  background: currentColor;
+  opacity: 0.58;
+}
+.fader-mark.unity {
+  color: var(--unity);
+  font-weight: 700;
+}
+.fader-mark.unity::after {
+  height: 2px;
+  top: calc(50% - 1px);
+  width: 15px;
+  box-shadow: 25px 0 currentColor;
+  opacity: 1;
+}
+.fader-mark.minor {
+  color: transparent;
+}
+.fader-mark.minor::after {
+  left: calc(100% + 12px);
+  width: 5px;
+  color: #8190a3;
+}
 .fader-input {
-  position: relative;
-  width: 22px;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 44px;
   height: 100%;
-  cursor: pointer;
+  cursor: ns-resize;
   touch-action: none;
+  border-radius: 4px;
 }
-
 .fader-slot {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 8px;
-  width: 6px;
-  border-radius: 3px;
-  background: var(--fader-slot);
+  inset: 4px auto 4px 50%;
+  width: 5px;
+  transform: translateX(-50%);
+  border-radius: 4px;
+  background: linear-gradient(90deg, #06090d, #0d1117 72%, #050609);
+  box-shadow:
+    0 1px 0 1px #ffffff20,
+    0 -1px 0 1px #0f141a,
+    inset 0 3px 4px #0009;
 }
 
+/* A narrow graphite cap. The outer bevel, grip and index move as one piece.
+   Keep the index centred on the same point as the scale and the drag target. */
 .fader-thumb {
   position: absolute;
-  left: 0;
-  bottom: calc(var(--p) * (100% - 14px));
-  box-sizing: border-box;
-  width: 22px;
-  height: 14px;
-  border: 1px solid var(--strip-edge);
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--p) * (100% - var(--cap)));
+  width: var(--cap-width);
+  height: var(--cap);
+  border-radius: 3px;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, #0006, #fff4 5%, transparent 10% 89%, #0006 96%, #0009),
+    linear-gradient(#acb2ba, #535a63 5%, #13161a 23%, #111316 51%, #454a52 88%, #747b84 93%, #282c31 96%, #101216);
+  box-shadow:
+    inset 0 1px #fff6,
+    0 0 0 1px #050609,
+    0 2px 0 1px #101114,
+    0 3px 4px 1px #000b,
+    0 7px 9px #0006;
+}
+.fader-thumb::before {
+  content: "";
+  position: absolute;
+  inset: 1px 2px 2px;
   border-radius: 2px;
   background:
-    linear-gradient(var(--fader-cap-line), var(--fader-cap-line)) center / 100% 2px no-repeat,
-    var(--fader-cap);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+    linear-gradient(90deg, #fff1, transparent 25%, #0001 82%, #0003),
+    linear-gradient(
+      #737980,
+      #464b50 6%,
+      #30343a 12%,
+      #202327 30%,
+      #2d3136 50%,
+      #50565c 72%,
+      #6b727a 89%,
+      #90959a 95%,
+      #51555a
+    );
+  box-shadow:
+    inset 0 1px #fffa,
+    inset 0 -1px #0007,
+    0 0 0 0.5px #090b0e88;
+}
+.fader-grip {
+  position: absolute;
+  inset: 15% 17%;
+  --ridges: repeating-linear-gradient(#07090ba8 0 1px, #ffffff38 1px 2px, transparent 2px 3px);
+  --grip-depth: 8px;
+  background:
+    var(--ridges) top / 100% var(--grip-depth) no-repeat,
+    var(--ridges) bottom / 100% var(--grip-depth) no-repeat;
+}
+.fader-thumb::after {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 1.5px) 0 auto;
+  height: 3px;
+  background: linear-gradient(90deg, #0005, transparent 10% 90%, #0005), var(--cap-line);
+  box-shadow:
+    0 -1px #0009,
+    0 1px #080a0d99,
+    inset 0 1px #fff3;
+}
+.fader-input:hover .fader-thumb,
+.fader-input:focus-visible .fader-thumb {
+  filter: brightness(1.13);
+}
+.fader-input:active .fader-thumb {
+  box-shadow:
+    inset 0 1px #fff6,
+    0 0 0 1px #050609,
+    0 2px 4px #000b;
+}
+.fader-row .auto-badge {
+  left: auto;
+  right: 25px;
+  top: 2px;
+  background: #1a222e;
+  color: #a9ddd9;
+}
+
+@container (height > 190px) {
+  .fader {
+    --cap: 56px;
+    --cap-width: 26px;
+  }
+}
+@container (height > 235px) {
+  .fader-mark.minor {
+    color: #b7c3d0;
+  }
+}
+@container (height < 141px) {
+  .fader {
+    --cap: 42px;
+    --cap-width: 22px;
+  }
+  .fader-grip {
+    --grip-depth: 5px;
+  }
+  .fader-mark.compact-hide {
+    display: none;
+  }
+}
+@container (height < 114px) {
+  .fader {
+    --cap: 36px;
+    --cap-width: 21px;
+  }
+  .fader-mark.short-hide {
+    display: none;
+  }
+}
+@container (height < 88px) {
+  .fader {
+    --cap: 31px;
+    --cap-width: 20px;
+  }
+  .fader-mark.tiny-hide,
+  .fader-grip {
+    display: none;
+  }
 }
 
 .meter {
+  position: absolute;
+  right: 28px;
+  transform: translateX(50%);
+  top: 3px;
+  bottom: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  --meter-off: #283641;
+}
+.meter-readings {
+  display: flex;
+  flex: none;
+}
+.meter-channel {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
-  padding: 0 2px;
-  background: var(--meter-bg);
-  border-radius: 2px;
+  gap: 2px;
 }
-
-/* Its width is set by meter.tsx from the bars (never the canvas's own 300 px, issue #90). */
+.meter-peak {
+  width: calc(100% - 1px);
+  text-align: center;
+  color: #a0eddb;
+  font:
+    600 9px/14px "Segoe UI",
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+  background: #10161d;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+.meter-peak.hot {
+  color: #ff948a;
+  background: #421f24;
+}
+.meter-peak.quiet {
+  color: #92a3b4;
+}
+.fader-row .auto-badge {
+  right: auto;
+  left: 2px;
+  top: 2px;
+  line-height: 10px;
+  padding: 0 2px;
+}
+/* Fill only the width reserved by the meter, including when a track is silent. */
 .meter-canvas {
+  width: 100%;
   flex: 1;
   min-height: 0;
   image-rendering: pixelated;
 }
-
 .clip-led {
+  width: 18px;
+  height: 12px;
   min-width: 0;
-  width: 10px;
-  height: 6px;
-  margin-top: 2px;
   padding: 0;
-  border: 0;
-  border-radius: 1px;
-  background: var(--meter-off);
+  border: none;
+  border-radius: 2px;
+  background: #10161d;
+  color: #bbc8d5;
+  font:
+    700 9px/12px system-ui,
+    sans-serif;
 }
-
+.meter:not(.stereo) .clip-led {
+  height: 6px;
+  margin: 3px 0;
+}
+.clip-led:disabled {
+  opacity: 1;
+}
 .clip-led.on {
+  cursor: pointer;
   background: var(--meter-red);
+  color: #160608;
 }
 
 .db-readout,
@@ -285,8 +552,8 @@
   padding: 0 2px;
   border: 1px solid var(--strip-edge);
   border-radius: 2px;
-  background: var(--meter-bg);
-  color: var(--insert-slot-text);
+  background: #20262e;
+  color: #dee9f5;
   font: inherit;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
@@ -413,7 +680,6 @@
   overflow-y: auto;
   /* As many rows as the strip with the most inserts has (--rack-rows, set by mixer.tsx). */
   height: max(0px, calc(var(--rack-rows, 0) * 17px - 1px));
-  max-height: 120px;
 }
 
 .rack-slot {
@@ -586,4 +852,799 @@
   margin: 8px 0 0;
   font-size: 11px;
   color: var(--muted);
+}
+
+.console {
+  overflow-y: auto;
+  position: relative;
+  align-items: stretch;
+}
+.console .strips {
+  position: sticky;
+  left: 0;
+}
+.console :is(.insert-rack, .route-output, .send-rack) {
+  --insert-slot-bg: #20262e;
+  --insert-slot-text: #d9e3eb;
+  --insert-slot-bypass: #9dafbf;
+}
+.console .rack-header button,
+.console .rack-slot button,
+.console .send-row {
+  min-height: 0;
+  height: 16px;
+  box-sizing: border-box;
+  line-height: 16px;
+  padding: 0 3px;
+  border-radius: 2px;
+}
+.console .rack-header {
+  height: 18px;
+}
+.console .route-output select {
+  min-height: 0;
+  height: 20px;
+  padding: 0 4px;
+  box-sizing: border-box;
+}
+.rack-empty {
+  height: 16px;
+  flex: none;
+}
+.console .rack-empty button {
+  display: block;
+  padding: 0 5px;
+  text-align: right;
+  width: 100%;
+  height: 16px;
+  min-height: 0;
+  border: 0;
+  background: #ffffff0b;
+  color: #899aaa;
+  font: 11px/16px system-ui;
+  border-radius: 2px;
+}
+.console .rack-empty button:hover {
+  background: #ffffff1a;
+  color: white;
+}
+.input-stage {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 4px;
+  background: #20262e;
+  color: #e4ebf3;
+  border-radius: 5px;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.input-stage .knob {
+  width: 27px;
+  height: 27px;
+  --knob-body: #353e49;
+  --knob-pointer: #f2f7ff;
+  --strip-edge: #0f151c;
+  --knob-arc: #79d6c6;
+}
+.input-stage span {
+  display: block;
+  color: #9aaec3;
+  font-size: 8px;
+  letter-spacing: 0.08em;
+}
+.input-stage strong {
+  font-weight: 500;
+  white-space: nowrap;
+}
+.console .input-stage .phase {
+  margin-left: auto;
+  background: #303a45;
+  color: #d4dde8;
+  padding: 0;
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  border: 1px solid #495464;
+  font: 500 14px/19px system-ui;
+  border-radius: 4px;
+}
+.console .input-stage .phase[aria-pressed="true"] {
+  background: #ffc476;
+  border-color: #ffc476;
+  color: #382009;
+}
+.console .input-stage .phase:hover {
+  border-color: #dae3ed;
+}
+.console .send-row:hover {
+  background: #387d7b;
+}
+.console .channel-strip.selected {
+  box-shadow: inset 0 2px var(--primary);
+}
+.console .bus-strip {
+  background: color-mix(in srgb, var(--strip-bg), #32979b 11%);
+}
+.console .bus-strip .scribble {
+  background: #9cd8cc;
+  color: #102926;
+}
+.send-rack {
+  box-sizing: border-box;
+  height: calc(24px + var(--send-rows) * 18px);
+  background: var(--insert-slot-bg);
+  padding: 2px;
+  border-radius: 4px;
+}
+.master-strip .send-rack {
+  visibility: hidden;
+}
+.send-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 17px;
+  border: none;
+  border-left: 2px solid #44bdb8;
+  background: #49b6af1a;
+  color: var(--insert-slot-text);
+  padding: 0 3px;
+  gap: 3px;
+  font-size: 10px;
+}
+.send-row span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  flex: 1;
+  text-align: left;
+}
+.send-row b {
+  font-weight: 500;
+  opacity: 0.8;
+  font-variant-numeric: tabular-nums;
+}
+.route-output {
+  display: flex;
+  align-items: center;
+  height: 22px;
+  border-radius: 4px;
+  background: var(--insert-slot-bg);
+  color: var(--insert-slot-text);
+  padding: 0 4px;
+  font-size: 11px;
+}
+.route-output::before {
+  content: "↳";
+  opacity: 0.7;
+  margin-right: 4px;
+}
+.route-output select {
+  background: var(--insert-slot-bg);
+  color: inherit;
+  font: inherit;
+  width: 100%;
+  min-width: 0;
+  border: none;
+}
+.route-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  width: 296px;
+  max-height: min(540px, 85vh);
+  overflow: auto;
+  border: 1px solid #48505c;
+  border-radius: 9px;
+  background: #1f242d;
+  color: #eef2f8;
+  box-shadow: 0 12px 40px #0007;
+  font-size: 12px;
+}
+.route-menu::backdrop {
+  background: #04090f30;
+}
+.route-menu > div {
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+}
+.route-menu header,
+.route-menu label,
+.route-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+.route-menu label {
+  display: grid;
+  grid-template-columns: minmax(0, 40%) minmax(0, 60%);
+}
+.route-menu h4 {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #92cfc9;
+  border-top: 1px solid #ffffff21;
+  margin: 4px 0 0;
+  padding-top: 10px;
+}
+.route-menu button,
+.route-menu input,
+.route-menu select {
+  min-width: 0;
+  border: 1px solid #424956;
+  border-radius: 5px;
+  font: inherit;
+  padding: 5px 7px;
+  background: #2e3541;
+  color: inherit;
+}
+.route-menu button:hover {
+  background: #414b5b;
+}
+.route-menu input {
+  background: #171c24;
+  accent-color: #69cbc4;
+  flex: 1;
+}
+.route-menu button:disabled {
+  opacity: 0.45;
+}
+.route-menu .route-action {
+  padding: 8px;
+  text-align: left;
+}
+.route-level output {
+  min-width: 52px;
+  font-variant-numeric: tabular-nums;
+}
+.route-error {
+  position: sticky;
+  right: 4px;
+  top: 6px;
+  align-self: start;
+  max-width: 250px;
+  background: #4f2628;
+  color: #ffd9d8;
+  padding: 8px;
+  border-radius: 5px;
+  z-index: 3;
+}
+
+.console .instrument-out {
+  background: color-mix(in srgb, var(--strip-bg), #5a89cf 10%);
+}
+.console .instrument-out .scribble {
+  background: #bad3f1;
+  color: #182f4b;
+  font-variant-numeric: tabular-nums;
+}
+.console .port-first {
+  font-size: 10px;
+  font-weight: 600;
+  opacity: 0.76;
+}
+.console .instrument-out .mix-toggle {
+  min-width: 0;
+  width: 24px;
+  padding: 0;
+}
+
+.console .channel-strip.selected {
+  background: color-mix(in srgb, var(--strip-bg), var(--primary) 13%);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+.console .fx-strip .scribble {
+  background: #c4b5eb;
+  color: #271d44;
+}
+.fx-badge {
+  font-size: 9px;
+  padding: 1px 3px;
+  border-radius: 3px;
+  background: #342757;
+  color: #ede7ff;
+}
+.send-slot {
+  display: grid;
+  grid-template-columns: 29px minmax(0, 1fr);
+  gap: 2px;
+  margin-bottom: 2px;
+}
+.console .send-tap {
+  font:
+    600 9px/16px system-ui,
+    sans-serif;
+  color: #b6e4df;
+  background: #253e43;
+  border-radius: 3px;
+  padding: 0;
+  min-height: 0;
+  border: none;
+  height: 16px;
+}
+.console .send-tap[aria-pressed="true"],
+.route-menu .route-tap[aria-pressed="true"] {
+  background: #63451d;
+  color: #ffdf97;
+}
+.console .send-tap:hover,
+.route-menu .route-tap:hover {
+  filter: brightness(1.3);
+}
+.route-menu .route-tap {
+  flex: none;
+  font-size: 11px;
+}
+.route-level .route-line > span {
+  overflow-wrap: anywhere;
+}
+.route-targets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  max-height: 125px;
+  overflow: auto;
+}
+.route-targets button {
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.route-menu .route-action:last-child {
+  color: #e4d7ff;
+  border-color: #70608e;
+}
+
+.meter {
+  --meter-well: #10161d;
+  --meter-marker: #fff;
+  --unity: #9edcfa;
+}
+.fx-strip .fader-thumb {
+  background: linear-gradient(#ffb0a8, #c43029 9%, #76100b 55%, #f73828 88%, #81100b);
+}
+.fx-strip .fader-thumb::before {
+  background:
+    linear-gradient(90deg, #fff2, transparent 45%, #0002), linear-gradient(#ff7362, #d31b16 25%, #e13528 65%, #ff8275);
+}
+.console .channel-strip[data-accent] {
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--strip-accent) 15%, transparent),
+      color-mix(in srgb, var(--strip-accent) 7%, transparent)
+    ),
+    var(--strip-bg);
+  border-top: 2px solid var(--strip-accent);
+}
+.console .channel-strip[data-accent] .scribble {
+  background: color-mix(in srgb, var(--strip-accent) 27%, var(--bg1));
+  color: var(--text);
+}
+.strip-color {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 8px;
+  flex: none;
+  cursor: pointer;
+  background: var(--strip-accent);
+  padding: 0;
+  border: none;
+  border-radius: 3px;
+}
+.strip-color::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.strip-color::-webkit-color-swatch {
+  border: 0;
+  border-radius: 3px;
+}
+.strip-color:hover {
+  outline: 1px solid var(--text);
+}
+.console .drum-bus .fader {
+  --cap-line: #53aaff;
+}
+.route-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+.route-menu .route-actions button {
+  white-space: normal;
+  text-align: center;
+  line-height: 1.25;
+}
+.route-menu .route-actions button:first-child {
+  color: #abd4ff;
+  border-color: #436d99;
+}
+.route-menu button[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+:root[data-theme="light"] :is(.compact-fader, .fader-row) {
+  background: linear-gradient(105deg, #f8f9fb, #e3e7ed);
+  box-shadow:
+    inset 0 0 0 1px #0002,
+    inset 0 1px 3px #0001;
+}
+:root[data-theme="light"] .fader {
+  color: #495364;
+  --unity: #036e71;
+}
+:root[data-theme="light"] .meter {
+  --meter-well: #ccd2d9;
+  --meter-marker: #111827;
+  --unity: #175196;
+  --meter-off: #e7ebef;
+}
+:root[data-theme="light"]
+  .console
+  :is(
+    .input-stage,
+    .insert-rack,
+    .route-output,
+    .send-rack,
+    .db-readout,
+    .db-input,
+    .rack-slot,
+    .send-row,
+    .route-output select,
+    .meter-peak,
+    .clip-led:not(.on),
+    .send-tap,
+    .rack-empty button,
+    .input-stage .phase:not([aria-pressed="true"])
+  ) {
+  background: var(--bg2);
+  color: var(--text);
+  border-color: var(--line);
+}
+:root[data-theme="light"] .console :is(.input-stage, .insert-rack, .route-output, .send-rack, .db-readout) {
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+:root[data-theme="light"]
+  .console
+  :is(.rack-title, .rack-header, .rack-header button, .input-stage span, .rack-name, .rack-remove, .meter-peak.quiet) {
+  color: var(--muted);
+}
+:root[data-theme="light"]
+  .console
+  :is(.rack-slot, .rack-empty button, .send-row, .input-stage .phase:not([aria-pressed="true"])) {
+  background: var(--bg1);
+}
+:root[data-theme="light"] .console .meter-peak.hot {
+  color: var(--danger);
+}
+:root[data-theme="light"] .input-stage .knob {
+  --knob-body: #fff;
+  --knob-pointer: #151618;
+  --strip-edge: #c2c8ce;
+  --knob-arc: #007870;
+}
+:root[data-theme="light"] .console .route-menu,
+:root[data-theme="light"] .console .route-menu :is(button, input, select, h4) {
+  color: var(--text);
+  background: var(--bg1);
+  border-color: var(--line);
+}
+:root[data-theme="light"] .console .route-menu :is(button:hover, button[aria-pressed="true"]) {
+  background: var(--bg3);
+}
+
+.console .drum-lane {
+  background: color-mix(in srgb, var(--strip-accent) 9%, var(--strip-bg));
+}
+.drum-source {
+  justify-content: space-between;
+}
+.drum-source strong,
+.drum-lane small,
+.drum-info span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.drum-lane .drum-info,
+.drum-tools {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--insert-slot-text);
+  font-size: 11px;
+}
+.drum-lane .drum-info b {
+  font-size: 21px;
+  color: var(--strip-accent);
+}
+.drum-lane .drum-auto {
+  font-size: 10px;
+  background: var(--bg2);
+  color: var(--text);
+  border: 1px solid var(--strip-accent);
+  padding: 4px;
+  border-radius: 4px;
+}
+.drum-lane .drum-auto[aria-pressed="true"] {
+  color: var(--strip-accent);
+}
+.drum-lane .pan-row {
+  color: var(--muted);
+  font-size: 11px;
+}
+.drum-lane .drum-info svg {
+  width: 93%;
+  height: 100%;
+}
+.drum-lane .drum-rms {
+  font: 600 11px/17px system-ui;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.drum-lane .pan-row small {
+  color: var(--muted);
+  font: 500 9px/20px system-ui;
+  letter-spacing: 1px;
+}
+.drum-lane .route-output {
+  width: 100%;
+  border: 0;
+}
+.drum-lane .drum-context {
+  margin: auto;
+  inset: 0;
+}
+
+.drum-lane .drum-info {
+  box-sizing: border-box;
+  height: calc(23px + var(--rack-rows) * 17px);
+  flex-direction: row;
+}
+:root[data-theme="light"] .console :is(.insert-rack, .route-output, .send-rack) {
+  --insert-slot-bg: var(--bg2);
+  --insert-slot-text: var(--text);
+  --insert-slot-bypass: var(--muted);
+}
+
+.route-menu {
+  width: min(338px, 95vw);
+  max-height: min(700px, 91vh);
+}
+.route-menu .route-actions button {
+  height: auto;
+  min-height: 32px;
+  padding: 5px 6px;
+}
+.route-menu .route-actions .route-trim {
+  grid-column: 1/-1;
+  align-items: center;
+  grid-template-columns: 1fr 85px;
+}
+.route-menu .route-color label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.route-menu .route-color input[type="color"] {
+  height: 25px;
+  width: 42px;
+  padding: 1px 3px;
+}
+.route-menu .route-line .route-default {
+  font-size: 11px;
+}
+.route-menu .route-actions .route-action:last-child {
+  color: #ffb8af;
+  border-color: #914941;
+}
+:root[data-theme="light"] .console .route-menu .route-action:first-child {
+  color: #214e85;
+  background: #e6f1ff;
+}
+:root[data-theme="light"] .console .route-menu .route-action:last-child {
+  color: #9e2922;
+  background: #ffedeb;
+}
+:root[data-theme="light"] .console .auto-badge {
+  background: #e5efee;
+  color: #00595a;
+}
+.console .channel-strip[data-accent] {
+  border-top: none;
+  box-shadow: inset 0 2px var(--strip-accent);
+}
+.console .channel-strip.selected {
+  box-shadow:
+    inset 0 0 0 1px var(--primary),
+    inset 0 3px var(--strip-accent);
+}
+.console .drum-lane .drum-info {
+  height: calc(23px + var(--rack-rows) * 17px);
+}
+:root[data-theme="light"] .console .rack-power[aria-pressed="false"] {
+  color: #8f2f28;
+}
+@container (height > 235px) {
+  :root[data-theme="light"] .fader-mark.minor {
+    color: #515d6b;
+  }
+}
+
+.console .strip-family {
+  height: 20px;
+  flex: none;
+  border-radius: 4px;
+  padding: 2px 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  letter-spacing: 0.04em;
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 16px;
+  background: color-mix(in srgb, var(--strip-accent) 12%, var(--strip-bg));
+  cursor: grab;
+}
+.console :is(.drum-bus, .bus-strip:not(.instrument-out, .fx-strip)) .strip-family {
+  background: var(--strip-accent);
+  color: #121722;
+  cursor: pointer;
+}
+.console .channel-strip[data-parent] {
+  background: color-mix(in srgb, var(--family) 10%, var(--strip-bg));
+  border-top: 3px solid color-mix(in srgb, var(--family) 60%, var(--strip-bg));
+  padding-top: 1px;
+}
+.console .channel-strip[data-parent] .strip-family {
+  margin: 4px 0 0 6px;
+  height: 16px;
+  padding: 0 4px;
+  border-left: 2px solid var(--family);
+  background: color-mix(in srgb, var(--family) 22%, var(--strip-bg));
+}
+.console .channel-strip[data-parent] .scribble {
+  background: color-mix(in srgb, var(--family) 17%, var(--strip-bg));
+}
+.console .channel-strip[data-moving] {
+  opacity: 0.55;
+}
+.console .channel-strip[data-place="before"] {
+  box-shadow: inset 3px 0 var(--family);
+}
+.console .channel-strip[data-place="after"] {
+  box-shadow: inset -3px 0 var(--family);
+}
+.console .rack-list {
+  position: relative;
+  overflow: visible;
+}
+.console .rack-instrument {
+  box-shadow: inset 2px 0 var(--strip-accent);
+  background: color-mix(in srgb, var(--strip-accent) 22%, var(--strip-bg));
+  padding-left: 4px;
+}
+.console .rack-origin {
+  outline: 1px dashed var(--strip-accent);
+  opacity: 0.55;
+}
+.console .rack-destination {
+  pointer-events: none;
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  right: 0;
+  border-top: 2px solid #61d9fc;
+  list-style: none;
+}
+.console .rack-destination span {
+  position: absolute;
+  right: 0;
+  bottom: 1px;
+  background: #8be4ff;
+  color: #102433;
+  border-radius: 3px;
+  padding: 2px 4px;
+  font-size: 10px;
+  font-weight: 700;
+}
+.console .drum-lane .pan-row {
+  justify-content: center;
+}
+
+.console .channel-strip[data-parent] .scribble {
+  color: var(--text);
+}
+.console .channel-strip[data-parent]:not([data-accent]) .strip-color {
+  opacity: 0.68;
+}
+.console .channel-strip[data-parent]:not([data-accent]) .strip-color::-webkit-color-swatch {
+  background-color: color-mix(in srgb, var(--family) 78%, var(--text)) !important;
+}
+
+.console .rack-journey {
+  position: fixed;
+  left: 50%;
+  bottom: 32px;
+  transform: translateX(-50%);
+  z-index: 90;
+  pointer-events: none;
+  border: 1px solid #61d9fc;
+  border-radius: 6px;
+  padding: 8px 14px;
+  background: #102433;
+  color: #ebf9ff;
+  font-weight: 600;
+  box-shadow: 0 6px 24px #0005;
+}
+
+/* One set of section controls keeps every strip aligned, including Main. */
+.mixer-sections {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  gap: 3px;
+  padding: 3px 5px;
+  background: var(--strip-bg);
+  border-bottom: 1px solid var(--strip-edge);
+}
+.mixer-sections button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  height: 23px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 550;
+  white-space: nowrap;
+  color: var(--muted);
+  background: transparent;
+}
+.mixer-sections svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.mixer-sections button[aria-expanded="false"] svg {
+  transform: rotate(-90deg);
+}
+.mixer-sections button[aria-expanded="true"] {
+  color: var(--text);
+  background: var(--bg3);
+}
+.mixer-sections .faders-only {
+  margin-right: 5px;
+  color: var(--text);
+  border-color: var(--line);
+}
+.mixer-sections button[aria-pressed="true"],
+.mixer-sections button:hover {
+  border-color: var(--pressed-border);
+  background: var(--pressed);
+  color: var(--text);
+}
+.console[data-hidden~="trim"] .strip-body > .input-stage,
+.console[data-hidden~="inserts"] .strip-body > .insert-rack,
+.console[data-hidden~="sends"] .strip-body > .send-rack,
+.console[data-hidden~="outputs"] .strip-body > .route-output {
+  display: none;
 }

@@ -55,8 +55,8 @@ export function installPlayback(transport: Transport, view: ScoreView, app: AppS
   /** The meters fall to silence (they animate themselves), then the column goes away. */
   function settleMeters(): void {
     clearTimeout(meterReset);
-    const tracks = app.state.mixer.tracks.map(() => 0);
-    if (app.state.meters) app.set("meters", { tracks, master: [0, 0] });
+    const tracks = app.state.mixer.tracks.map((): [number, number] => [0, 0]);
+    if (app.state.meters) app.set("meters", { tracks,rms:[],bus_rms:[],master_rms:[0,0],drums:[], buses: [], master: [0, 0] });
     meterReset = setTimeout(() => {
       if (!playing) app.set("meters", null);
     }, 2500);
@@ -92,7 +92,7 @@ export function installPlayback(transport: Transport, view: ScoreView, app: AppS
       const meters = state.meters;
       if (meters) {
         clearTimeout(meterReset);
-        app.set("meters", meters);
+        app.set("meters",{buses:[],rms:[],bus_rms:[],master_rms:[0,0],drums:[],...meters});
       }
       showPlayback(state);
       // Not the main window's frame: minimised or covered, it gets none, and the meters in a
@@ -240,6 +240,20 @@ export function installPlayback(transport: Transport, view: ScoreView, app: AppS
       await play(start.bar, start.beat, true);
     }
   }
+
+  /** The speed was changed: while playing, the music goes on where it is at the new speed
+   * (like turning the loop on or off). Still counting in, it starts again at the new speed. */
+  async function changeSpeed(): Promise<void> {
+    if (!playing) return;
+    app.set("playback", "speed", Number(speedSelect.value));
+    const at = lastPosition;
+    const start = at ? { bar: at.bar, beat: null } : playStart();
+    await play(start.bar, start.beat, true);
+  }
+
+  speedSelect.addEventListener("change", () => {
+    void changeSpeed();
+  });
 
   loopButton.setAttribute("aria-pressed", "false");
   loopButton.addEventListener("click", () => {

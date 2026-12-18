@@ -4,11 +4,16 @@
 //! The audio-thread side of a loaded VST3 plugin.
 
 use std::any::Any;
+use std::sync::{
+    Arc,
+    atomic::{AtomicU32, Ordering},
+};
 
 use audio::{Event as AudioEvent, EventKind, Processor};
 use vst3::Steinberg::Vst::Event_::EventTypes_::{kNoteOffEvent, kNoteOnEvent};
 use vst3::Steinberg::Vst::ProcessContext_::StatesAndFlags_::{
-    kContTimeValid, kPlaying, kProjectTimeMusicValid, kTempoValid, kTimeSigValid,
+    kBarPositionValid, kContTimeValid, kCycleActive, kCycleValid, kPlaying, kProjectTimeMusicValid,
+    kTempoValid, kTimeSigValid,
 };
 use vst3::Steinberg::Vst::ProcessModes_::kRealtime;
 use vst3::Steinberg::Vst::SymbolicSampleSizes_::kSample32;
@@ -29,23 +34,28 @@ use super::com::{EventList, ParameterChanges};
 // Audio-thread side
 
 pub(super) struct Vst3Processor {
+    pub(super) pairs: crate::OutputPairs,
     name: String,
     pub(super) processor: ComPtr<IAudioProcessor>,
-    /// Bus → channel → samples, each `max_frames` long.
+    /// Bus â†’ channel â†’ samples, each `max_frames` long.
     in_buffers: Vec<Vec<Vec<f32>>>,
     out_buffers: Vec<Vec<Vec<f32>>>,
-    /// Bus → channel pointers into the buffers above (what AudioBusBuffers points to).
+    /// Bus â†’ channel pointers into the buffers above (what AudioBusBuffers points to).
     _in_pointers: Vec<Vec<*mut f32>>,
     _out_pointers: Vec<Vec<*mut f32>>,
     in_buses: Vec<AudioBusBuffers>,
     out_buses: Vec<AudioBusBuffers>,
     main_in: Option<usize>,
+    aux: Option<usize>,
+    keyed: bool,
     main_out: Option<usize>,
     events: Option<ComWrapper<EventList>>,
+    automation: Vec<(u32, f64)>,
     param_in: ComWrapper<ParameterChanges>,
     param_out: ComWrapper<ParameterChanges>,
     edits: rtrb::Consumer<(ParamID, ParamValue)>,
     context: ProcessContext,
+    latency: Arc<AtomicU32>,
     held: [u128; 16],
     /// Where the plugin maps pitch bend and expression.
     midi_map: MidiMap,
@@ -67,10 +77,12 @@ impl Vst3Processor {
         in_channels: &[usize],
         out_channels: &[usize],
         main_in: Option<usize>,
+        aux: Option<usize>,
         main_out: Option<usize>,
         has_event_input: bool,
         midi_map: MidiMap,
         edits: rtrb::Consumer<(ParamID, ParamValue)>,
+        latency: Arc<AtomicU32>,
         setup: AudioSetup,
     ) -> Vst3Processor {
         let max = setup.max_frames as usize;
@@ -104,13 +116,9 @@ impl Vst3Processor {
         // SAFETY: ProcessContext is plain data; all-zero is a valid (empty) value.
         let mut context: ProcessContext = unsafe { std::mem::zeroed() };
         context.sampleRate = setup.sample_rate;
-        context.tempo = 120.0;
-        context.timeSigNumerator = 4;
-        context.timeSigDenominator = 4;
-        context.state =
-            (kPlaying | kTempoValid | kTimeSigValid | kProjectTimeMusicValid | kContTimeValid)
-                as u32;
+        context.state = kContTimeValid as u32;
         Vst3Processor {
+            pairs: Default::default(),
             name,
             processor,
             in_buffers,
@@ -120,12 +128,16 @@ impl Vst3Processor {
             in_buses,
             out_buses,
             main_in,
+            aux,
+            keyed: false,
             main_out,
             events: has_event_input.then(|| ComWrapper::new(EventList::with_capacity(1024))),
-            param_in: ComWrapper::new(ParameterChanges::input(64)),
+            automation: Vec::with_capacity(256),
+            param_in: ComWrapper::new(ParameterChanges::input(320)),
             param_out: ComWrapper::new(ParameterChanges::output()),
             edits,
             context,
+            latency,
             held: [0; 16],
             midi_map,
             bent: 0,
@@ -264,7 +276,62 @@ impl Vst3Processor {
     }
 }
 
+fn apply_transport(c: &mut ProcessContext, t: audio::Transport) {
+    let mut flags =
+        kContTimeValid | kProjectTimeMusicValid | kTempoValid | kTimeSigValid | kBarPositionValid;
+    if t.playing {
+        flags |= kPlaying;
+    }
+    if t.loop_beats[1] > t.loop_beats[0] {
+        flags |= kCycleActive | kCycleValid;
+    }
+    c.state = flags as u32;
+    c.projectTimeSamples = (t.seconds * c.sampleRate).round() as i64;
+    c.projectTimeMusic = t.beats;
+    c.tempo = t.bpm;
+    c.timeSigNumerator = t.numerator.into();
+    c.timeSigDenominator = t.denominator.into();
+    c.barPositionMusic = t.bar_start;
+    [c.cycleStartMusic, c.cycleEndMusic] = t.loop_beats;
+}
+
 impl Processor for Vst3Processor {
+    fn mono_outputs(&self) -> u64 {
+        self.pairs.mono_outputs(self.main_out, &self.out_buffers)
+    }
+    fn output_names(&self) -> &[String] {
+        &self.pairs.names
+    }
+    fn output(&self, i: usize) -> Option<(&[f32], &[f32])> {
+        self.pairs.read(i, &self.out_buffers)
+    }
+    fn has_sidechain(&self) -> bool {
+        self.aux.is_some()
+    }
+    fn sidechain(&mut self, l: &[f32], r: &[f32]) {
+        if let Some(port) = self.aux.and_then(|i| self.in_buffers.get_mut(i)) {
+            if port.len() == 1 {
+                for ((dst, a), b) in port[0].iter_mut().zip(l).zip(r) {
+                    *dst = (*a + *b) * 0.5;
+                }
+            } else if port.len() == 2 {
+                port[0][..l.len()].copy_from_slice(l);
+                port[1][..r.len()].copy_from_slice(r);
+            }
+            self.keyed = true;
+        }
+    }
+    fn automate(&mut self, id: u32, v: f64) {
+        if self.automation.len() < 256 {
+            self.automation.push((id, v));
+        }
+    }
+    fn set_transport(&mut self, time: audio::Transport) {
+        apply_transport(&mut self.context, time);
+    }
+    fn latency_frames(&self) -> Option<u32> {
+        Some(self.latency.load(Ordering::Relaxed))
+    }
     fn name(&self) -> &str {
         &self.name
     }
@@ -279,7 +346,15 @@ impl Processor for Vst3Processor {
 
     fn process(&mut self, events: &[AudioEvent], left: &mut [f32], right: &mut [f32]) {
         let n = left.len();
+        self.pairs.clear(&mut self.out_buffers, n);
+        for bus in &mut self.out_buses {
+            bus.silenceFlags = 0;
+        }
+        let keyed = std::mem::take(&mut self.keyed);
         for (b, bus) in self.in_buffers.iter_mut().enumerate() {
+            if keyed && Some(b) == self.aux {
+                continue;
+            }
             for (c, channel) in bus.iter_mut().enumerate() {
                 let buf = &mut channel[..n];
                 match (Some(b) == self.main_in, c) {
@@ -292,6 +367,9 @@ impl Processor for Vst3Processor {
         self.param_in.clear();
         while let Ok((id, value)) = self.edits.pop() {
             self.param_in.set(id, value);
+        }
+        for (id, v) in self.automation.drain(..) {
+            self.param_in.set(id, v);
         }
         self.push_events(events);
         let events_ptr: *mut IEventList = self
@@ -307,9 +385,6 @@ impl Processor for Vst3Processor {
             .param_out
             .as_com_ref::<IParameterChanges>()
             .map_or(std::ptr::null_mut(), |r| r.as_ptr());
-        self.context.projectTimeMusic =
-            self.context.projectTimeSamples as f64 / self.context.sampleRate * self.context.tempo
-                / 60.0;
         let mut data = ProcessData {
             processMode: kRealtime as i32,
             symbolicSampleSize: kSample32 as i32,
@@ -325,10 +400,11 @@ impl Processor for Vst3Processor {
             processContext: &mut self.context,
         };
         // SAFETY: every pointer in `data` points into buffers and objects this struct owns,
-        // sized for `max_frames` ≥ n.
+        // sized for `max_frames` â‰¥ n.
         let result = unsafe { self.processor.process(&mut data) };
         self.context.projectTimeSamples += n as i64;
         self.context.continousTimeSamples += n as i64;
+        self.pairs.valid = result == kResultOk;
         let main = self.main_out.and_then(|m| self.out_buffers.get(m));
         match main {
             Some(bus) if result == kResultOk && !bus.is_empty() => {
@@ -353,4 +429,59 @@ impl Processor for Vst3Processor {
     fn into_any(self: Box<Self>) -> Box<dyn Any + Send> {
         self
     }
+}
+
+#[test]
+fn transport_preserves_ppq_through_rate_changes_and_clears_play_and_loop_flags() {
+    // SAFETY: ProcessContext is plain data with an all-zero initial state.
+    let mut c: ProcessContext = unsafe { std::mem::zeroed() };
+    c.sampleRate = 48000.;
+    c.continousTimeSamples = 12345;
+    let mut t = audio::Transport {
+        bpm: 93.,
+        seconds: 2.,
+        beats: 3.5,
+        bar: 1,
+        bar_start: 3.,
+        numerator: 6,
+        denominator: 8,
+        playing: true,
+        loop_beats: [3., 6.],
+        loop_seconds: [1., 3.],
+    };
+    apply_transport(&mut c, t);
+    assert_eq!(
+        (c.tempo, c.timeSigNumerator, c.timeSigDenominator),
+        (93., 6, 8)
+    );
+    assert_eq!(
+        (
+            c.projectTimeMusic,
+            c.barPositionMusic,
+            c.cycleStartMusic,
+            c.cycleEndMusic
+        ),
+        (3.5, 3., 3., 6.)
+    );
+    assert_eq!(
+        (c.projectTimeSamples, c.continousTimeSamples),
+        (96000, 12345)
+    );
+    for f in [
+        kPlaying,
+        kTempoValid,
+        kCycleActive,
+        kCycleValid,
+        kTimeSigValid,
+        kBarPositionValid,
+        kProjectTimeMusicValid,
+    ] {
+        assert_ne!(c.state & f as u32, 0);
+    }
+    t.playing = false;
+    t.loop_beats = [0.; 2];
+    t.bpm = 80.;
+    apply_transport(&mut c, t);
+    assert_eq!(c.state & (kPlaying | kCycleActive | kCycleValid) as u32, 0);
+    assert_eq!(c.projectTimeMusic, 3.5);
 }

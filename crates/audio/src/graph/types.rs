@@ -52,6 +52,7 @@ impl std::fmt::Debug for Insert {
 /// returns the box in the trash ([`Discard`]).
 #[derive(Debug)]
 pub enum InsertChange {
+    Routing(Option<Box<super::RoutePlan>>),
     /// Puts the insert at `index` of the chain (the end if beyond it) of track `track`
     /// ([`MASTER`] for the master chain). The insert stays in the box (and the box comes
     /// back) if the chain is full or the track doesn't exist.
@@ -67,7 +68,11 @@ pub enum InsertChange {
         removed: Option<Insert>,
     },
     /// Moves insert `id` to position `to`.
-    Move { track: usize, id: u64, to: usize },
+    Move {
+        track: usize,
+        id: u64,
+        to: usize,
+    },
 }
 
 /// What the audio thread hands back to the main thread to free.

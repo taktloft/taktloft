@@ -97,7 +97,7 @@ await poll(async () => (await api("api/playback")).state === "playing", { timeou
 await sleep(600);
 // The engine reports peak levels while playing; the UI keeps the latest in its store.
 const sawLevel = await page
-  .waitForFunction(() => window.taktloft.app.state.meters?.tracks.some((v) => v > 0.001), null, { timeout: 5000 })
+  .waitForFunction(() => window.taktloft.app.state.meters?.tracks.some((v) => Math.max(...v) > 0.001), null, { timeout: 5000 })
   .then(() => true)
   .catch(() => false);
 check(sawLevel, "while playing, the UI receives peak levels above silence");

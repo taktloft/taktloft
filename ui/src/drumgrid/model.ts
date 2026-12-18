@@ -7,21 +7,21 @@
 import { DYNAMIC_NAMES, type DrumGroupId, type DynamicName, type DrumGrid as Grid } from "../bridge/api";
 import { m } from "../i18n";
 
-/** Time in a bar, in ticks of 1/96 of a whole note: every cell of every step size (1/8 … 1/32,
- * 1/12, 1/24) starts on a whole tick. */
-export const TICKS = 96;
+/** Time in a bar, in ticks of 1/192 of a whole note: every cell of every step size (1/1 … 1/64,
+ * 1/3 … 1/96) starts on a whole tick. */
+export const TICKS = 192;
 
 export const QUARTER = TICKS / 4;
 
 /** The straight step that goes with a step size (eighths with eighth triplets), and the
  * division of a triplet step's beats (0: a straight step). */
-export const straightOf = (d: number) => (d === 12 ? 8 : d === 24 ? 16 : d);
+export const straightOf = (d: number) => (d % 3 === 0 ? (d * 2) / 3 : d);
 
-const tripletOf = (d: number) => (d === 12 ? 3 : d === 24 ? 6 : 0);
+const tripletOf = (d: number) => (d % 3 === 0 && d >= 12 ? d / 4 : 0);
 
 /** A tile of a bar (issue #338): where it starts and how long it is (ticks), where it is drawn
  * (px from the bar's left edge), the step its hit is written with and its index there, the beat
- * it is in and how that beat is divided (3 or 6: a triplet, 0: straight). */
+ * it is in and how that beat is divided (3, 6, 12 or 24: a triplet, 0: straight). */
 interface Cell {
   start: number;
   length: number;
@@ -53,36 +53,64 @@ export interface BarLayout {
 }
 
 /** Lays out a bar for a step of 1/`d`; `session(q)`: the division beat q got in this session. */
-export function layoutBar(bar: Grid["bars"][number], d: number, session: (q: number) => number | undefined): BarLayout {
+export function layoutBar(
+  bar: Grid["bars"][number],
+  d: number,
+  session: (q: number) => number | undefined,
+  width?: number,
+): BarLayout {
   const ticks = Math.round((TICKS * bar.timeSignature[0]) / bar.timeSignature[1]);
   // Every quarter is as wide as on the step's own grid.
-  const quarterW = (d / 4) * STEP_W;
+  const quarterW = width ?? (d / 4) * STEP_W;
   const px = (t: number) => (t / QUARTER) * quarterW;
   const straight = straightOf(d);
   const cells: Cell[] = [];
   const beats: BeatView[] = [];
   const push = (start: number, length: number, division: number, beat: number) => {
-    const sd = division === 3 ? 12 : division === 6 ? 24 : straight;
-    cells.push({ start, length, x: px(start), w: px(length), step: [1, sd], index: Math.round(start / (TICKS / sd)), beat, division });
+    const sd = division > 0 ? division * 4 : straight;
+    cells.push({
+      start,
+      length,
+      x: px(start),
+      w: px(length),
+      step: [1, sd],
+      index: Math.round(start / (TICKS / sd)),
+      beat,
+      division,
+    });
   };
   const divisions = bar.division ?? [];
-  if (divisions.length > 0) {
+  if (d < 8 || divisions.length === 0) {
+    const size = TICKS / d,
+      pulse = TICKS / bar.timeSignature[1];
+    for (let t = 0; t < ticks; t += size) {
+      const length = Math.min(size, ticks - t);
+      cells.push({
+        start: t,
+        length,
+        x: px(t),
+        w: px(length),
+        step: [1, d],
+        index: Math.round(t / size),
+        beat: Math.floor(t / pulse),
+        division: tripletOf(d),
+      });
+    }
+    for (let i = 0; i < bar.timeSignature[0]; i++)
+      beats.push({ x: px(i * pulse), w: px(pulse), division: 0, detected: 0, session: false });
+  } else {
     divisions.forEach((detected, q) => {
       const own = session(q);
       // The song's triplets show as triplets; straight notes as straight cells; an empty beat
       // as switched in this session, else as the step size says.
       let division: number;
-      if (detected === 3 || detected === 6) division = own === 6 ? 6 : detected;
+      if (detected >= 3) division = Math.max(detected, own ?? 0, tripletOf(d));
       else if (detected === 1) division = 0;
       else division = own ?? tripletOf(d);
-      beats.push({ x: px(q * QUARTER), w: quarterW, division, detected, session: division > 0 && detected !== 3 && detected !== 6 });
+      beats.push({ x: px(q * QUARTER), w: quarterW, division, detected, session: division > 0 && detected < 3 });
       const n = division || straight / 4;
       for (let i = 0; i < n; i++) push(q * QUARTER + (i * QUARTER) / n, QUARTER / n, division, q);
     });
-  } else {
-    const size = TICKS / straight;
-    const beatTicks = TICKS / bar.timeSignature[1];
-    for (let t = 0; t + size <= ticks; t += size) push(t, size, 0, Math.floor(t / beatTicks));
   }
   return { cells, width: px(ticks), ticks, beats };
 }
@@ -105,36 +133,23 @@ export function cellAt(layout: BarLayout, t: number): number {
 export const tickOf = (h: { at: [number, number] }) => (h.at[0] * TICKS) / h.at[1];
 
 export const STEPS: Array<{ id: string; step: [number, number]; label: () => string }> = [
-  { id: "16", step: [1, 16], label: () => "1/16" },
-  { id: "8", step: [1, 8], label: () => "1/8" },
-  { id: "32", step: [1, 32], label: () => "1/32" },
-  { id: "12", step: [1, 12], label: () => "1/12" },
-  { id: "24", step: [1, 24], label: () => "1/24" },
+  ...[1, 2, 4, 8, 16, 32, 64, 3, 6, 12, 24, 48, 96].map((d) => ({
+    id: String(d),
+    step: [1, d] as [number, number],
+    label: () => "1/" + straightOf(d) + (d % 3 === 0 ? "t" : ""),
+  })),
 ];
 
-/** The standard kit, top to bottom as a drummer sees the kit: cymbals, hi-hat, toms, snare,
- * kick. Each lane plays the plain piece of its General MIDI notes the song plays most, else the
- * first one the track's kit has, else the first note (added to the kit with the first hit). */
-export const STANDARD: Array<{ id: string; midi: number[]; label: () => string }> = [
-  { id: "crash1", midi: [49], label: () => m.drumGridLaneCrash1() },
-  { id: "crash2", midi: [57], label: () => m.drumGridLaneCrash2() },
-  { id: "ride", midi: [51], label: () => m.drumGridLaneRide() },
-  { id: "bell", midi: [53], label: () => m.drumGridLaneBell() },
-  { id: "hiHat", midi: [42], label: () => m.drumGridLaneHiHat() },
-  { id: "highTom", midi: [48, 50], label: () => m.drumGridLaneHighTom() },
-  { id: "midTom", midi: [47, 45], label: () => m.drumGridLaneMidTom() },
-  { id: "floorTom", midi: [41, 43], label: () => m.drumGridLaneFloorTom() },
-  { id: "snare", midi: [38, 40], label: () => m.drumGridLaneSnare() },
-  { id: "kick", midi: [36, 35], label: () => m.drumGridLaneKick() },
-];
+import type {Lane} from "../widgets/drumrows";
+export {isPlain,shortName,STANDARD,type Lane} from "../widgets/drumrows";
 
 /** Sizes in CSS px: a step, the gap before a bar, a lane, a group's header, the ruler, the
  * lane names (wider than before the groups, for the chevron and the numbers). */
 export const STEP_W = 22;
 
-export const BAR_GAP = 8;
+export const BAR_GAP = 1;
 
-export const ROW = 21;
+export const ROW = 26;
 
 export const GROUP_ROW = 24;
 
@@ -178,25 +193,19 @@ export interface Group {
 export const BUFFER_PX = 400;
 
 /** How strong a hit's colour is, in percent. */
-export const STRENGTH: Record<DynamicName, number> = { ppp: 28, pp: 38, p: 48, mp: 58, mf: 70, f: 82, ff: 92, fff: 100 };
+export const STRENGTH: Record<DynamicName, number> = {
+  ppp: 28,
+  pp: 38,
+  p: 48,
+  mp: 58,
+  mf: 70,
+  f: 82,
+  ff: 92,
+  fff: 100,
+};
 
 export const louder = (d: DynamicName, by: number): DynamicName =>
   DYNAMIC_NAMES[Math.max(0, Math.min(DYNAMIC_NAMES.length - 1, DYNAMIC_NAMES.indexOf(d) + by))];
-
-/** A lane: a piece of the track's kit, or a sound of the General MIDI kit it lacks (`add`). */
-export interface Lane {
-  key: string;
-  label: string;
-  title: string;
-  piece: number | null;
-  /** Its General MIDI note, shown after its name (issue #338, point 6). */
-  midi: number;
-  /** The group of its drum or cymbal (issue #338). */
-  group: DrumGroupId;
-  add: number | null;
-  /** Without hits: it can be hidden. */
-  removable: boolean;
-}
 
 /** A cell of the grid by lane row and step counted through the whole song. */
 export interface Spot {
@@ -206,13 +215,6 @@ export interface Spot {
 
 /** The "Add lane" menu's entry that takes the lanes back to the standard kit. */
 export const RESET = "reset";
-
-/** Whether a piece is a sound in its plain form: a "(hit)", the ride's "(middle)", the closed
- * hi-hat, or a name without a manner of playing. */
-export const isPlain = (name: string) => /\((hit|middle|closed)\)|^[^(]*$/.test(name);
-
-/** A sound's name without "(hit)", the plain way to play it (the full name is the tooltip). */
-export const shortName = (name: string) => name.replace(/\s*\(hit\)$/, "");
 
 /** A sound "Add lane" offers: its lane key, its kit name, for a standard lane that name, and
  * its General MIDI note. */

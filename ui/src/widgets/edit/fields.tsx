@@ -5,6 +5,7 @@
 
 import { createEffect, createSignal, For, type JSX, Show } from "solid-js";
 import { m } from "../../i18n";
+import { createHoverInfo } from "../hoverinfo";
 
 export function Row(props: { label: string; children: JSX.Element }) {
   return (
@@ -45,10 +46,13 @@ export function SliderField(props: {
   step: number;
   value: number;
   disabled?: boolean;
+  /** An explanation that shows next to the pointer over the slider and its number. */
+  info?: () => string;
   onCommit: (value: number) => void;
 }) {
   const [shown, setShown] = createSignal<number | null>(null);
   const value = () => shown() ?? props.value;
+  const info = props.info ? createHoverInfo(props.info) : undefined;
   const commit = (raw: number) => {
     setShown(null);
     if (!Number.isFinite(raw)) return;
@@ -57,7 +61,7 @@ export function SliderField(props: {
   };
   return (
     <Row label={props.label}>
-      <span class="edit-pair">
+      <span class="edit-pair" {...info?.handlers} aria-description={info?.text()}>
         <input
           type="range"
           data-field={`${props.field}-slider`}

@@ -20,8 +20,13 @@ export type AmpPreset = "clean" | "crunch" | "high-gain" | "bass";
 
 /** The peak levels since the last poll (linear; 1.0 is full scale). */
 export type MeterFrame = {
+  drums?: Array<[number,number,[number,number],[number,number]]>;
+  rms?: Array<[number, number]>;
+  bus_rms?: Array<[number, number]>;
+  master_rms?: [number, number];
+  buses?: Array<[number, number]>;
   /** Linear peak per track since the last poll (0..; above 1 clips). */
-  tracks: Array<number>;
+  tracks: Array<[number, number]>;
   master: [number, number];
 };
 
@@ -40,7 +45,7 @@ export type AudioExportStatus = { "state": "idle" } | { "state": "running", prog
 
 /** One track's mixer settings. */
 export type TrackMix = {
-  /** Decibels: MIN_DB (-60) is silence. */
+  /** Decibels: MIN_DB (-100) is silence. */
   volume: number;
   /** -1 (left) to 1 (right). */
   pan: number;
@@ -72,6 +77,7 @@ export type PluginList = {
   scanning: boolean;
   /** Plugin files that failed to load in the last scan. */
   failed: number;
+  skipped: Array<string>;
   plugins: Array<PluginEntry>;
 };
 
@@ -111,14 +117,20 @@ export type InsertInfo = {
   /** The plugin has a window of its own. */
   editor: boolean;
   editorOpen: boolean;
+  crashed: boolean;
+  sidechain: boolean;
 };
 
 /** The inserts of the open song: per track and on the master, in processing order. */
 export type InsertState = {
+  /** Mono channel ids, including instrument returns. Other strips are stereo. */
+  mono?: Array<number>;
   /** How many inserts a track has room for. */
   max: number;
   /** Plugins saved with the song that are no longer installed (left out). */
   missing: Array<string>;
+  routing: string;
+  buses: Array<Array<InsertInfo>>;
   master: Array<InsertInfo>;
   tracks: Array<Array<InsertInfo>>;
 };
@@ -140,6 +152,7 @@ export type TrackPlugin = {
   format: "CLAP" | "VST3";
   editor: boolean;
   editorOpen: boolean;
+  crashed: boolean;
 };
 
 /**

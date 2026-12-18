@@ -125,13 +125,14 @@ impl Player {
             looping: None,
             ..settings.clone()
         };
-        let plan = Plan::build_until(
+        let mut plan = Plan::build_until(
             score,
             Origin::Start(PlayFrom::bar(request.from)),
             &settings,
             &self.available(),
             request.until,
         )?;
+        plan.groove(&self.grooves);
         if let Some(mix) = &settings.mix {
             self.mix = mix.clone();
         } else if self.mix.tracks.len() != plan.instruments.len() {
@@ -139,6 +140,7 @@ impl Player {
         }
         self.inserts.drop_beyond(plan.instruments.len());
         let mixer = mixer_for(&self.mix, plan.instruments.len());
+        crate::mix::apply_drums(&mixer, &self.drums);
         let inserts = &mut self.inserts;
         let (mut graph_tracks, latencies) = tracks(
             &self.font,
@@ -156,6 +158,8 @@ impl Player {
         }
         let master = self.inserts.take_parked(MASTER);
         let mut graph = Graph::new_mixed(graph_tracks, master, mixer.clone());
+        self.wire_buses(&mut graph, plan.instruments.len() + 1);
+        graph.set_offline(true);
         let leads: Vec<usize> = latencies
             .iter()
             .enumerate()
@@ -201,6 +205,7 @@ impl Player {
 
         // Everything back where a play finds it, whatever happened.
         graph.stop();
+        graph.set_offline(false);
         for (_, insert) in graph.take_inserts() {
             self.inserts.park(insert);
         }

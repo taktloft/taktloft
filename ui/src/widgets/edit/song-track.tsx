@@ -66,9 +66,9 @@ export function TrackFields(props: { app: AppStore }) {
             max={100}
             step={1}
             value={t().humanize}
+            info={() => m.inspectorTrackHumanizeHint()}
             onCommit={(humanize) => void change(props.app, { track: { track: t().id, humanize } }, true)}
           />
-          <p class="pending">{m.inspectorTrackHumanizeHint()}</p>
           <button type="button" id="change-instrument-open" onClick={() => void openChangeInstrument(props.app)} title={m.inspectorChangeInstrumentTooltip()}>
             {m.inspectorChangeInstrument()}
           </button>

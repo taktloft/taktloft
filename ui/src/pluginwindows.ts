@@ -10,13 +10,14 @@ const EVERY_MS = 500;
 
 export interface PluginWindowWatch {
   /** Call with every new state: whether any plugin window is shown as open. */
-  update: (anyOpen: boolean) => void;
+  update: (anyOpen: boolean, monitor?: boolean) => void;
   dispose: () => void;
 }
 
 export function watchPluginWindows(refresh: () => void): PluginWindowWatch {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let listening = false;
+  let disposed = false;
   const onFocus = () => refresh();
   const listen = (on: boolean) => {
     if (on === listening || typeof window === "undefined") return;
@@ -25,12 +26,15 @@ export function watchPluginWindows(refresh: () => void): PluginWindowWatch {
     else window.removeEventListener("focus", onFocus);
   };
   return {
-    update: (anyOpen) => {
+    update: (anyOpen, monitor = false) => {
+      if (disposed) return;
       clearTimeout(timer);
       listen(anyOpen);
-      if (anyOpen) timer = setTimeout(refresh, EVERY_MS);
+      // A worker can also fail while its editor is closed.
+      if (anyOpen || monitor) timer = setTimeout(refresh, anyOpen ? EVERY_MS : 1500);
     },
     dispose: () => {
+      disposed = true;
       clearTimeout(timer);
       listen(false);
     },

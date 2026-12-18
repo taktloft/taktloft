@@ -28,6 +28,7 @@ import { Icon as Glyph } from "../icon";
 import { Icon, instrumentType } from "../tracks";
 import { openAddTrack } from "../widgets/edit/addtrack";
 import { runTrackAction, type TrackAction } from "../widgets/edit/trackactions";
+import {channelColor} from "../channelcolors";
 import { TrackMix } from "../widgets/trackmix";
 import type { Overview } from "../bridge/transport";
 import { HEAD_DEFAULT, HEAD_MAX, HEAD_MIN, headWidth, setHeadWidth } from "./headwidth";
@@ -63,7 +64,7 @@ function TrackHead(props: { app: AppStore; track: number; color: [number, number
     <div
       class="ov-head track-mix"
       classList={{ selected: app.state.selection.track === props.track }}
-      style={{ "--track-color": rgb(props.color) }}
+      style={{ "--track-color": channelColor(app,props.track,rgb(props.color)) }}
       role="group"
       aria-label={name()}
     >
@@ -389,7 +390,7 @@ function OverviewPanel(props: PanelProps) {
                       count: [...track().filled].filter((c) => c === "1").length,
                       bars: overview().bars,
                     })}
-                    style={{ "--track-color": rgb(track().color) }}
+                    style={{ "--track-color": channelColor(app,index,rgb(track().color)) }}
                     onPointerDown={press}
                     onDblClick={pick}
                   >

@@ -32,7 +32,7 @@ fn automation_lanes_are_read_and_written_as_json_with_one_undo_step_each() {
     assert_eq!(lane["trackIndex"], 0);
     assert_eq!(
         (lane["min"].clone(), lane["max"].clone()),
-        (json!(-60.0), json!(6.0))
+        (json!(-100.0), json!(10.0))
     );
     // Ordered by position; the shape defaults to linear.
     let shapes: Vec<&str> = lane["points"]
@@ -119,7 +119,7 @@ fn bad_automation_requests_are_refused_and_change_nothing() {
     let before = engine.automation();
     let point = |value: f64, bar: u32, shape: &str| json!([{"bar": bar, "offset": [0, 1], "value": value, "shape": shape}]);
     let bad = [
-        json!({"op": "add", "target": "trackVolume", "track": track, "points": point(9.0, 0, "linear")}),
+        json!({"op": "add", "target": "trackVolume", "track": track, "points": point(10.1, 0, "linear")}),
         json!({"op": "add", "target": "trackPan", "track": track, "points": point(-1.5, 0, "linear")}),
         json!({"op": "add", "target": "trackVolume", "track": track, "points": point(0.0, 999, "linear")}),
         json!({"op": "add", "target": "trackVolume", "track": track, "points": point(0.0, 0, "wobble")}),
@@ -142,4 +142,21 @@ fn bad_automation_requests_are_refused_and_change_nothing() {
     engine.automation_set(&add).unwrap();
     assert!(engine.automation_set(&add).is_err());
     assert_eq!(lanes(&engine)["lanes"].as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn separate_drum_faders_can_be_automated_up_to_ten_db() {
+    let mut engine = Engine::demo();
+    let track = score(&engine).tracks[3].id.to_string();
+    for (key, value) in [(36, 10.), (38, -13.)] {
+        engine.automation_set(&json!({"op":"put","target":format!("drumVolume{key}"),"track":track,"points":[{"bar":0,"offset":[0,1],"value":value}]}).to_string()).unwrap();
+    }
+    let read = lanes(&engine);
+    assert_eq!(read["lanes"][0]["target"], "drumVolume36");
+    assert_eq!(read["lanes"][1]["points"][0]["value"], -13.);
+    assert!(
+        engine
+            .automation_set(&json!({"op":"add","target":"drumVolume128","track":track}).to_string())
+            .is_err()
+    );
 }

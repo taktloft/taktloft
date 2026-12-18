@@ -305,6 +305,11 @@ pub(crate) struct AmpProcessor {
 }
 
 impl Processor for AmpProcessor {
+    // Guitar sequences already start early by the cabinet delay.
+    fn latency_frames(&self) -> Option<u32> {
+        Some(0)
+    }
+
     fn name(&self) -> &str {
         AMP_NAME
     }

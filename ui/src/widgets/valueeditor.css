@@ -57,3 +57,26 @@ SPDX-License-Identifier: GPL-3.0-or-later
 .value-editor input[aria-invalid="true"] ~ .value-hint {
   color: var(--danger);
 }
+
+.value-switch {
+  display: flex;
+  gap: 5px;
+}
+.value-switch button {
+  flex: 1;
+  padding: 6px 0;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.value-switch button[aria-pressed="true"] {
+  border-color: var(--primary-text);
+  color: var(--primary-text);
+  font-weight: 650;
+}
+.value-switch button:hover {
+  border-color: var(--text);
+}
