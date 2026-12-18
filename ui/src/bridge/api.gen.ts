@@ -328,6 +328,14 @@ export type TuningChange = {
   strings: Array<number>;
   /** "frets": the notes keep their frets; "pitches": they are fingered again. */
   keep: "frets" | "pitches";
+  /**
+   * Where the old strings sit among the new ones: old string `i` becomes string
+   * `i + shift`. 1 is a string added below, -1 the lowest string removed; 0 a string added
+   * or removed above, or none. Every note stays on its own string, notes on a string that
+   * is gone are deleted, and the staff's chord diagrams follow (#655). Absent: the notes
+   * keep their string numbers (and with "pitches" are fingered again, dropping none).
+   */
+  shift?: number | null;
 };
 
 export type CapoChange = {

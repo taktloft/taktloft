@@ -41,14 +41,13 @@ fn the_amp_follows_the_sound_the_file_names() {
         presets(&score("gp/lyrics-null.gp"), &none),
         [Some(Preset::Bass)]
     );
-    // A steel-string guitar plays the SoundFont (#512); put on the DI, with only an
-    // equalizer, it stays unamped.
-    assert!(presets(&score("gp/notes.gp"), &none).is_empty());
+    // A steel-string guitar plays the DI through its body, unamped (#344).
+    assert_eq!(presets(&score("gp/notes.gp"), &none), [None]);
     assert_eq!(presets(&score("gp/notes.gp"), &di()), [None]);
-    // The distortion program without effects in the file: high gain.
+    // The distortion program without a sound or effects in the file: high gain.
     let mut distorted = score("gp/notes.gp");
     distorted.tracks[0].instrument.midi_program = 30;
-    distorted.tracks[0].instrument.gp_sound.effects.clear();
+    distorted.tracks[0].instrument.gp_sound = Default::default();
     assert_eq!(presets(&distorted, &none), [Some(Preset::HighGain)]);
     // The override turns the amp off for one track.
     let off = Settings {

@@ -4,7 +4,11 @@
 // Run: node --test scripts/*.test.mjs
 import assert from "node:assert/strict";
 import test from "node:test";
-import { APPROVAL_LABEL, SIZE_CAP, assess, excludedFromSize, ownerPath, unsafeAdditions } from "./mergeguard.mjs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { APPROVAL_LABEL, SIZE_CAP, assess, excludedFromSize, ownerPath, parseNumstat, unsafeAdditions } from "./mergeguard.mjs";
 
 const small = [{ path: "ui/src/main.ts", added: 10, deleted: 2 }];
 const ok = { files: small, body: "Closes #12", labels: [], upToDate: true };
@@ -81,4 +85,39 @@ test("new unsafe code needs the owner, comments don't count", () => {
   assert.match(found[0], /^crates\/model\/src\/a\.rs: let x = unsafe/);
   assert.equal(assess({ ...ok, unsafeLines: found }).ok, false);
   assert.equal(assess({ ...ok, unsafeLines: found, labels: [APPROVAL_LABEL] }).ok, true);
+});
+
+test("paths git would quote still need the owner (#657)", () => {
+  const files = parseNumstat("1\t0\t.github/workflows/\u00e4.yml\x002\t1\t.github/a\tb.yml\x00-\t-\tdocs/x.png\x00");
+  assert.deepEqual(files, [
+    { path: ".github/workflows/\u00e4.yml", added: 1, deleted: 0 },
+    { path: ".github/a\tb.yml", added: 2, deleted: 1 },
+    { path: "docs/x.png", added: null, deleted: null },
+  ]);
+  assert.equal(assess({ ...ok, files }).ok, false);
+});
+
+test("the command line reads such paths from git unquoted (#657)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "mergeguard-"));
+  const git = (...args) => execFileSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@t", ...args]);
+  try {
+    git("init", "-q");
+    writeFileSync(join(dir, "a.txt"), "a\n");
+    git("add", "-A");
+    git("commit", "-q", "-m", "base");
+    mkdirSync(join(dir, ".github", "workflows"), { recursive: true });
+    writeFileSync(join(dir, ".github", "workflows", "\u00e4.yml"), "on: push\n");
+    writeFileSync(join(dir, "body.md"), "Closes #1\n");
+    git("add", ".github");
+    git("commit", "-q", "-m", "head");
+    const script = new URL("./mergeguard.mjs", import.meta.url).pathname;
+    const run = () =>
+      execFileSync("node", [script, "--base", "HEAD~1", "--head", "HEAD", "--body-file", join(dir, "body.md")], {
+        cwd: dir,
+        encoding: "utf8",
+      });
+    assert.throws(run, (e) => e.status === 1 && /need the owner/.test(e.stdout));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

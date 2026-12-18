@@ -86,20 +86,21 @@ mod tests {
         assert_eq!(amp("distortion-guitar"), Some("high-gain"));
         assert_eq!(amp("finger-bass"), Some("bass"));
         assert_eq!(amp("slap-bass-2"), Some("bass"));
-        // Acoustic: the DI can play them, but they start on the SoundFont, without an amp
-        // (#512).
-        for id in ["nylon-guitar", "steel-guitar", "acoustic-bass"] {
-            assert!(!entry(id).di, "{id}");
+        // Acoustic guitars play the DI through their body, without an amp (#344); the
+        // acoustic bass can play the DI, but starts on the SoundFont (#512).
+        for id in ["nylon-guitar", "steel-guitar"] {
+            assert!(entry(id).di, "{id}");
             assert_eq!(amp(id), None, "{id}");
         }
+        assert!(!entry("acoustic-bass").di);
+        assert_eq!(amp("acoustic-bass"), None);
     }
 
     #[test]
     fn everything_else_plays_the_soundfont_or_the_kit() {
         for e in catalogue() {
             let strings = (24..=39).contains(&e.program) && e.family != "drums";
-            let acoustic = [24, 25, 32].contains(&e.program);
-            assert_eq!(e.di, strings && !acoustic, "{}", e.id);
+            assert_eq!(e.di, strings && e.program != 32, "{}", e.id);
             if !strings {
                 assert_eq!(e.amp, None, "{}", e.id);
             }

@@ -50,6 +50,11 @@ pub fn parts() -> Vec<Part> {
             items: SOUND_KINDS.to_vec(),
         },
         Part::Union {
+            doc: "What Taktloft's own guitar sound plays a track as.",
+            name: "GuitarModel",
+            items: GUITAR_MODELS.to_vec(),
+        },
+        Part::Union {
             doc: "The built-in amp's presets.",
             name: "AmpPreset",
             items: Preset::ALL.iter().map(|p| p.name()).collect(),

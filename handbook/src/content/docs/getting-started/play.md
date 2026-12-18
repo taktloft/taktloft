@@ -96,7 +96,7 @@ turning it on or off while the song plays doesn't interrupt the music.
 ## Techniques you hear
 
 Taktloft plays the techniques written in the song, on guitars and basses with
-[Taktloft DI](/how-to/choose-a-sound/) and on every instrument that plays the SoundFont:
+[Taktloft Guitar or Taktloft Bass](/how-to/choose-a-sound/) and on every instrument that plays the SoundFont:
 
 - **Bends** follow their curve: a bend rises over the note, a pre-bend starts bent, a release
   comes back down ([Edit bends](/how-to/edit-bends/)).

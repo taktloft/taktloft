@@ -370,7 +370,9 @@ impl Session {
                 }
                 .kind();
                 let mut options = Vec::with_capacity(3);
-                if crate::sounds::guitar_setup(track).is_some() {
+                let setup = crate::sounds::guitar_setup(track);
+                let model = setup.as_ref().map(crate::sounds::guitar_model);
+                if setup.is_some() {
                     options.push("guitar");
                 } else if track.instrument.kind == model::InstrumentKind::Drums {
                     options.push("kit");
@@ -395,6 +397,7 @@ impl Session {
                     choice,
                     plays,
                     options,
+                    model,
                     coverage,
                     missing,
                     plugin,

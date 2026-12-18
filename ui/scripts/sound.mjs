@@ -144,7 +144,21 @@ const status = (kind) => page.evaluate(async ([t, k]) => (await fetch(`api/sound
 check((await status("guitar")) === 400, "the guitar sound on drums is refused");
 check((await status("auto")) === 400, "there is no auto in the API");
 const guitarTrack = (await api(page, "api/sounds")).tracks.findIndex((t) => t.options.includes("guitar"));
-check(guitarTrack >= 0 && (await api(page, "api/sounds")).tracks[guitarTrack].choice === "guitar", "a guitar starts on its default, Taktloft DI");
+check(guitarTrack >= 0 && (await api(page, "api/sounds")).tracks[guitarTrack].choice === "guitar", "a guitar starts on its default, Taktloft Guitar");
+// The option is named and explained by what Taktloft's sound plays the track as (#344).
+for (const [model, name, note] of [
+  ["electric", "Taktloft Guitar", "A modelled electric guitar"],
+  ["bass", "Taktloft Bass", "A modelled bass"],
+]) {
+  const track = (await api(page, "api/sounds")).tracks.findIndex((t) => t.model === model);
+  if (track < 0) {
+    check(false, `the demo song has a track that plays as ${model}`);
+    continue;
+  }
+  await selectTrack(page, track);
+  const text = await section.innerText();
+  check(text.includes(name) && text.includes(note), `the ${model} track's option reads ${name} and is explained${text.includes(name) && text.includes(note) ? "" : `: ${text}`}`);
+}
 
 // An instrument plugin, if the server found one.
 const state = await api(page, "api/sounds");

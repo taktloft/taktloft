@@ -109,12 +109,14 @@ export function useInspection(cursorOnly = false): () => Inspection | null {
   return mine.data;
 }
 
-/** Makes a change; a refusal is shown as a message. */
-export async function change(app: AppStore, changes: Changes, cursorOnly = false): Promise<void> {
+/** Makes a change; a refusal is shown as a message. Whether it was made. */
+export async function change(app: AppStore, changes: Changes, cursorOnly = false): Promise<boolean> {
   try {
     await editorApi().set(changes, cursorOnly);
+    return true;
   } catch (error) {
     if (error instanceof ProblemError) app.actions.showMessage(problemText(error.problem, error.detail));
     else app.actions.showMessage(m.error({ message: String(error) }));
   }
+  return false;
 }
