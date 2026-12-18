@@ -74,7 +74,16 @@ export abstract class ViewTabs extends ViewLoading {
       this.sentRoom = room;
     } else room = this.room();
     // Until the answer is here, the song that leaves stays on the screen.
-    const answer = await this.transport.view(this.requestWidth(), this.isPage, room, kept?.generation);
+    let answer: Awaited<ReturnType<typeof this.transport.view>>;
+    try {
+      answer = await this.transport.view(this.requestWidth(), this.isPage, room, kept?.generation);
+    } catch (error) {
+      // Nothing changed on the screen: the view that was asked for stays kept, and the room
+      // the shown layout has stays the one the relayout check compares with.
+      this.sentRoom = leavingRoom;
+      if (kept) this.parked.set(to, kept);
+      throw error;
+    }
     if (from !== null && from !== to) this.park(from, leavingRoom);
     this.epoch++;
     this.pending.clear();
