@@ -135,10 +135,19 @@ impl Setup {
                         StringSpec {
                             open_pitch: open,
                             scale: longest_scale,
-                            inharmonicity: if wound { 1.0e-4 } else { 1.5e-5 },
+                            inharmonicity: if wound {
+                                1.0e-4
+                            } else {
+                                plain_stiffness(open, ELECTRIC_PLAIN)
+                            },
                             t60: 12.0 * (dsp::pitch_to_hz(40.0) / dsp::pitch_to_hz(open)).powf(0.4),
-                            t60_high: if wound { 0.7 } else { 1.5 },
-                            f_high: 4000.0,
+                            t60_high: if wound {
+                                ELECTRIC_HIGH.0
+                            } else {
+                                ELECTRIC_HIGH.1
+                            },
+                            f_high: 8000.0,
+                            loss_corner: ELECTRIC_HIGH.2,
                             pluck_position: 0.11,
                             pickup_positions,
                             bridge_output: false,
@@ -152,6 +161,7 @@ impl Setup {
                         t60: 14.0 * (dsp::pitch_to_hz(28.0) / dsp::pitch_to_hz(open)).powf(0.6),
                         t60_high: 0.15,
                         f_high: 4000.0,
+                        loss_corner: 0.0,
                         pluck_position: 0.12,
                         pickup_positions,
                         bridge_output: false,
@@ -170,6 +180,32 @@ impl Setup {
     }
 }
 
+/// Inharmonicity B of the plain strings, high E, B and G (open pitch 64, 59, 55): from
+/// `B = π³·E·d⁴ / (64·T·L²)` with the gauges and tensions of common sets; a thicker plain
+/// string is much stiffer (d⁴), and stiffness is what smears the pick's click over the period
+/// instead of letting it come round as a burst (knowledge/guitar-physical-model.md, "Snarl").
+/// Electric 10–46 (steel, 25.5"); steel-string 12–53 (its G is wound: [`acoustic_string`]);
+/// nylon, normal tension (E ≈ 4 GPa).
+const ELECTRIC_PLAIN: [f64; 3] = [1.3e-5, 4.0e-5, 1.1e-4];
+const STEEL_PLAIN: [f64; 3] = [2.0e-5, 6.0e-5, 6.0e-5];
+const NYLON_PLAIN: [f64; 3] = [2.0e-5, 4.0e-5, 8.0e-5];
+
+/// The B of a plain string with this open pitch from a set's high E, B and G.
+fn plain_stiffness(open: f64, set: [f64; 3]) -> f64 {
+    if open >= 63.0 {
+        set[0]
+    } else if open >= 58.0 {
+        set[1]
+    } else {
+        set[2]
+    }
+}
+
+/// An electric guitar string's treble decay (seconds, wound and plain) and the loss shelf's
+/// corner (Hz): the decay times of a sampled clean electric guitar level off at about 1–2 s
+/// above 2–4 kHz (knowledge/guitar-physical-model.md, "Snarl").
+const ELECTRIC_HIGH: (f64, f64, f64) = (1.0, 1.4, 1500.0);
+
 /// One string of an acoustic guitar (#344). The values are reasoning and judgement, to be
 /// tuned by ear (knowledge/guitar-physical-model.md, "Acoustic guitars"): the body takes
 /// energy from the strings, so they ring shorter than on a solid body.
@@ -183,18 +219,30 @@ impl Setup {
 fn acoustic_string(body: Body, open: f64, scale: f64) -> StringSpec {
     let wound = open < 54.0;
     let falloff = (dsp::pitch_to_hz(40.0) / dsp::pitch_to_hz(open)).powf(0.4);
-    let (inharmonicity, t60, t60_high, pluck_position, nails) = match body {
+    let (inharmonicity, t60, t60_high, loss_corner, pluck_position, nails) = match body {
         Body::Steel => (
-            if wound { 1.2e-4 } else { 2.0e-5 },
+            if open < 54.0 {
+                1.2e-4
+            } else if open < 59.0 {
+                3.0e-5
+            } else {
+                plain_stiffness(open, STEEL_PLAIN)
+            },
             10.0 * falloff,
             if wound { 0.6 } else { 1.0 },
+            2500.0,
             0.12,
             false,
         ),
         Body::Nylon => (
-            if wound { 2.0e-5 } else { 4.0e-5 },
+            if wound {
+                2.0e-5
+            } else {
+                plain_stiffness(open, NYLON_PLAIN)
+            },
             7.0 * falloff,
-            0.4,
+            0.65,
+            1500.0,
             0.14,
             true,
         ),
@@ -206,6 +254,7 @@ fn acoustic_string(body: Body, open: f64, scale: f64) -> StringSpec {
         t60,
         t60_high,
         f_high: 8000.0,
+        loss_corner,
         pluck_position,
         pickup_positions: [0.0, 0.0],
         bridge_output: true,

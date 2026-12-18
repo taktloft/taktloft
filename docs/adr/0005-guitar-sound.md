@@ -36,9 +36,11 @@ Facts: [`nam-inference`](../../knowledge/nam-inference.md),
 ## Decisions
 
 1. **The string model** (`crates/guitar/src/string.rs`): one single-delay-loop waveguide per
-   string (extended Karplus–Strong). Third-order Lagrange interpolation lets the length glide
-   (bends, slides, vibrato) without clicks; a one-pole loss filter is solved from two decay
-   times (fundamental, 4 kHz); two allpasses give inharmonicity, fitted per fret at load time;
+   string (extended Karplus–Strong). Lagrange interpolation (fifth order since #344's follow-up;
+   third before) lets the length glide (bends, slides, vibrato) without clicks; the loss filter
+   is solved from two decay times (fundamental, treble; a one-pole lowpass, for guitars a
+   shelf since #344, knowledge/guitar-snarl.md); an allpass cascade gives inharmonicity
+   (two first-order allpasses until #344), designed per fret at load time;
    the loop delay subtracts the filters' phase delay, so notes are in tune to 0.02 cents. A pluck injects a pulse as wide as the pick's distance from the
    bridge (the comb spectrum of a plucked string), smoothed by pick hardness, plus a little
    pick noise; a new pluck first damps the old vibration. The output is what a magnetic pickup

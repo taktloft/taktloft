@@ -8,9 +8,10 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
-- **A cleaner Taktloft Guitar.** The wound strings' treble no longer buzzes in time with the note:
-  the model's strings are as stiff in the treble as real ones, so the pick's attack spreads out
-  the way it does on a guitar.
+- **A cleaner Taktloft Guitar.** The strings no longer buzz or snarl: their treble spreads
+  out after the pick's attack the way it does on a real guitar, and it decays like a real
+  string's, with the upper mids fading and the highest treble ringing on, instead of the upper
+  mids sustaining while the top dies at once.
 
 - **Acoustic guitars on Taktloft Guitar.** Taktloft's own guitar sound is called **Taktloft
   Guitar** (**Taktloft Bass** on basses) instead of Taktloft DI, and the Sound section says what it

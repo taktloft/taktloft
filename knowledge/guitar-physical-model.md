@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-17
+updated: 2026-12-18
 area: sounds, audio
 ---
 
@@ -10,7 +10,7 @@ guitars and basses (acoustic guitars' bodies: [acoustic-guitar-body](acoustic-gu
 inharmonicity, pick and pickup positions, pickup resonance, DI level) are informed guesses
 from textbook physics, not measured on instruments; the blind listening test (ADR 0005) is
 where they get checked. Measured: tuning within 0.02 cents (the reference instrument; since
-#569 each track's guitar is a few cents off on purpose, see "Doubled parts"), ~0.24 % of a 128-frame block per
+#569 each track's guitar is a few cents off on purpose, see "Doubled parts"), ~0.27 % of a 128-frame block per
 sounding string (0.12 % before the high-order dispersion filter of 2026-12-17), 135 KB as WebAssembly.
 
 **Used by:** [ADR 0005](../docs/adr/0005-guitar-sound.md), `docs/PLAN.md` §12.3,
@@ -19,6 +19,7 @@ sounding string (0.12 % before the high-order dispersion filter of 2026-12-17), 
 **Related:** [nam-inference](nam-inference.md) (the amp after the DI), [acoustic-guitar-body](acoustic-guitar-body.md) (steel-string and nylon guitars), [string-synthesis-research](string-synthesis-research.md) (literature and measured data behind the values),
 [gp-file-format](gp-file-format.md) (how techniques are encoded in the scores we play),
 [gp-rse-sound](gp-rse-sound.md) (the pickup settings and sound banks of GP files),
+[guitar-snarl](guitar-snarl.md) (the snarl: decay shape, stiffness and interpolator measured against sampled guitars),
 [neural-guitar-synthesis](neural-guitar-synthesis.md) (the learned alternative; this engine can render synthetic training pairs)
 
 ## Findings
@@ -35,22 +36,26 @@ as a calibration, not a measurement of a real instrument. The rest is reasoning
 |---|---|---|
 | Scale length | 0.648 m (25.5"); 0.686 m for 8 strings | 0.864 m (34") |
 | Fundamental decay to −60 dB, open string | 12 s at E2, ∝ f^−0.4 across strings (≈ 8.4 s at G3; Paté: ≈ 15 s for an open G3 on a Les Paul); fretted notes ∝ f^−0.6 within a string | 14 s at E1, ∝ f^−0.6 |
-| Decay at 4 kHz | 0.7 s wound (below G3), 1.5 s plain (were 0.35 / 0.9 s; GP8's top band decays at about half our old rate) | 0.15 s (was 0.25 s) |
-| Inharmonicity B, open string, ∝ 1/length² when fretted | 1.0e-4 wound, 1.5e-5 plain | 1.7e-4 |
-| Pluck position from the bridge | 0.11 m (pick), also when palm-muted; varied per stroke by the hand (below) (until 2026-11-13: 0.09 m, and a palm mute moved it to 0.035 m, which made palm mutes nearly silent; 2026-11-13 to 15: ±10 % in the string) | 0.12 m (finger) |
-| Pick / finger contact width, as a share of the vibrating length | pick 6 % (soft) to 2.5 % (hard), scaled by the stroke's depth and angle: a lowpass at f0/(π·share) (before 2026-11-13: a fixed 1.2–10 kHz; until 2026-11-15: ±15 % at random) | finger 8 % to 6 % |
-| Pickup position(s) | bridge humbucker 0.032 + 0.050 m, neck humbucker 0.145 + 0.163 m; Strat-style single coils bridge 0.04, middle 0.10, neck 0.16 m, and the in-between settings bridge + middle, middle + neck (two readouts averaged, as two coils in parallel) (until 2026-11-15: bridge and neck single coil only). Strat distances are the common layout from memory, **unverified** | 0.125 m (neck), 0.04 m (bridge) |
-| Pickup + cable resonance (lowpass) | as a DI over a short cable: humbucker 4.5 kHz Q 1.0; single coil 6 kHz Q 2; two single coils in parallel 8.5 kHz Q 1.5 (2026-11-13 to 15: 3.2 kHz Q 0.8 / 3.5 kHz Q 1.5, a long cable into an amp; before: 3.0 kHz Q 1.6 / 4.5 kHz Q 2.2). Physics and fit below | 1.2 kHz Q 0.8 (was 2.5 kHz Q 1.2) |
-| Palm mute | a damper 0.03 m from the bridge: lowpass shelf in the loop at c/(8·0.03 m) (≈ 300 Hz on a low A, 450 Hz on a low E), treble loses 42 % per period; base decay 4 s / 0.4 s (fundamental / 4 kHz) (was 0.3 s / 0.05 s, no shelf). At an average palm; since 2026-11-15 the palm's position and pressure vary (below): pressure 0–1 scales the share 25–58 % and the decays ×1.5–0.5 | same |
+| Treble decay | level above a shelf at 1.5 kHz: 1.0 s wound (below G3), 1.4 s plain (until 2026-12-18 a one-pole lowpass: 0.7 / 1.5 s at 4 kHz, much longer in the upper mids, much shorter above 6 kHz; see [guitar-snarl](guitar-snarl.md)) | 0.15 s at 4 kHz, one-pole |
+| Inharmonicity B, open string, ∝ 1/length² when fretted | 1.0e-4 wound; plain E 1.3e-5, B 4e-5, G 1.1e-4 (until 2026-12-18 1.5e-5 for every plain string) | 1.7e-4 |
+| Pluck position from the bridge | 0.11 m (pick), also when palm-muted; varied per stroke by the hand (below) | 0.12 m (finger) |
+| Pick / finger contact width, as a share of the vibrating length | pick 6 % (soft) to 2.5 % (hard), scaled by the stroke's depth and angle: a lowpass at f0/(π·share) | finger 8 % to 6 % |
+| Pickup position(s) | bridge humbucker 0.032 + 0.050 m, neck humbucker 0.145 + 0.163 m; Strat-style single coils bridge 0.04, middle 0.10, neck 0.16 m, and the in-between settings bridge + middle, middle + neck (two readouts averaged, as two coils in parallel). Strat distances are the common layout from memory, **unverified** | 0.125 m (neck), 0.04 m (bridge) |
+| Pickup + cable resonance (lowpass) | as a DI over a short cable: humbucker 4.5 kHz Q 1.0; single coil 6 kHz Q 2; two single coils in parallel 8.5 kHz Q 1.5. Physics and fit below | 1.2 kHz Q 0.8 |
+| Palm mute | a damper 0.03 m from the bridge: lowpass shelf in the loop at c/(8·0.03 m) (≈ 300 Hz on a low A, 450 Hz on a low E), treble loses 42 % per period; base decay 4 s / 0.4 s (fundamental / 4 kHz). At an average palm; since 2026-11-15 the palm's position and pressure vary (below): pressure 0–1 scales the share 25–58 % and the decays ×1.5–0.5 | same |
 | Natural harmonic | normal pluck plus a finger at the node for 40 ms, taking 70 % of the non-node partials per period | same |
 | Release / dead note decay | 0.08 s / 0.025 s (fundamental) | same |
 | Upstroke | 10 % softer than a downstroke | same |
 | DI level | hard strum ≈ −10 dBFS peak, single note ≈ −18 dBFS, 0 dBFS = +12 dBu | same |
 
-- B from `B = π³·E·d⁴ / (64·T·L²)` with steel (E ≈ 2·10¹¹ Pa), a 0.010" plain string at
-  ~72 N gives ≈ 1.3·10⁻⁵; a wound low E (core ≈ 0.43 mm, ~77 N) ≈ 1·10⁻⁴; a bass E (core
-  ≈ 0.7 mm, ~180 N) ≈ 1.7·10⁻⁴. **unverified**: formula and string data from memory, not
-  looked up
+- B from `B = π³·E·d⁴ / (64·T·L²)` with steel (E ≈ 2·10¹¹ Pa), L = 0.648 m: plain 0.010"
+  at 72 N ≈ 1.3·10⁻⁵, 0.013" at 68.5 N ≈ 4·10⁻⁵, 0.017" at 73.8 N ≈ 1.1·10⁻⁴ (own computation;
+  the D'Addario EXL110 tensions 16.2 / 15.4 / 16.6 lb are **reported** by a retailer's listing,
+  [zzounds](https://www.zzounds.com/item--DADEXL1107), 2026-12-18; the formula is
+  **verified** in [Murray, USC](https://dornsife.usc.edu/sergey-lototsky/wp-content/uploads/sites/211/2023/06/Musical-string-inharmonicity-Chris-Murray.pdf)).
+  A wound low E (core ≈ 0.43 mm, ~77 N) ≈ 1·10⁻⁴; a bass E (core ≈ 0.7 mm, ~180 N)
+  ≈ 1.7·10⁻⁴ (**unverified**: core sizes from memory). No measured B per guitar string found
+  (search 2026-12-18).
 - An ideal plucked string, seen by a velocity-sensing (magnetic) pickup, gives a pulse pair
   per period with flat stretches between: the displacement at a point is a trapezoid. The
   model's DI waveforms look like that. **unverified**: textbook physics from memory
@@ -103,23 +108,10 @@ as a calibration, not a measurement of a real instrument. The rest is reasoning
 Steel-string and nylon guitars (#344): the body, the string values and their sources are in
 [acoustic-guitar-body](acoustic-guitar-body.md).
 
-### Snarl: the treble pulsed once per period (2026-12-17, #344, #213)
+### Snarl
 
-The owner heard the acoustic demos (and the electric DI before, #213) as "snarly", like an
-acoustic recorded with a clipping mic. Own measurement (single open strings, 2–8 kHz band,
-2 ms frames; sampled reference: MuseScore General's steel-string guitar), **verified**:
-- Model, wound low E: the treble came in bursts once per period, 15–20 dB between burst and
-  gap, still at 200 ms. Sample: steady within ±2 dB from 10 ms on. Kurtosis of the 2–8 kHz
-  band, 0.05–0.5 s: model 177, sample 7.7 (G3 10 vs 5.5, E4 7.3 vs 3.6).
-- Cause: the treble stayed locked to the fundamental. A wound E string's treble at ~5 kHz
-  should make its round trip ~240 samples (5 ms) faster than the fundamental (own computation
-  from B = 1.2e-4), smearing the pick's corner over the period within a few round trips; the
-  two-stage dispersion filter left it nearly harmonic above ~3 kHz. On plain strings
-  (little stiffness) a real acoustic's dense body modes do the smearing.
-- After the high-order dispersion filter: low E kurtosis 19, steady (±3 dB) after ~30 ms;
-  with the body's dense part as well ([acoustic-guitar-body](acoustic-guitar-body.md)):
-  10 / 5.2 / 3.9 for E2 / G3 / E4, about the sample's. The electric DI gets the dispersion
-  fix too; whether that answers #213 is for the owner's ears.
+Why the model sounded "snarly" (like a clipping mic) and what fixed it, measured against
+sampled guitars: [guitar-snarl](guitar-snarl.md).
 
 ### Humanizing (since 2026-11-15; all values judgement, **unverified**)
 
@@ -171,12 +163,10 @@ each finger ±11.6 ms (was ±4 ms), ±6 % strength, ±8 % position, ±0.1 depth 
   [DAFx archive](https://dafx.de/paper-archive/details/FxpIAYIVGkUKoqVYzYCHQg),
   [PASP, Dispersion filter design](https://ccrma.stanford.edu/~jos/pasp/Dispersion_Filter_Design.html),
   search 2026-12-17; the section bandwidths are our own choice). A wound low E needs ~18
-  sections, plain trebles 0–1. Before: two identical first-order allpasses fitted at one
-  partial near 2.5 kHz (the Rauhala & Välimäki idea), which left the partials above ~3 kHz
-  hundreds of cents too flat (−128 cents at the 51st partial of a wound E, −385 at the 81st,
-  own computation), i.e. nearly harmonic: see "Snarl" below.
-- Lagrange interpolation for time-varying delays (smooth under modulation, unlike a Thiran
-  allpass, which has transients when its delay changes).
+  sections, plain trebles 0–3. Before: two first-order allpasses fitted near 2.5 kHz, which
+  left the partials above ~3 kHz nearly harmonic: see [guitar-snarl](guitar-snarl.md).
+- Lagrange interpolation (5th order since 2026-12-18) for time-varying delays (smooth under
+  modulation, unlike a Thiran allpass, which has transients when its delay changes).
 
 ### Measurements (own, 2026-11-11; `tonecheck tuning`, `tonecheck bench`, ADR 0005)
 
@@ -187,8 +177,9 @@ each finger ±11.6 ms (was ±4 ms), ±6 % strength, ±8 % position, ±0.1 depth 
 - Cost: median 0.14 % of a 128-frame block for the étude's parts; 1.0 % with all 8 strings of
   an 8-string sounding (≈ 0.12 % per string); 0 allocations. **verified**: own measurement.
   With the high-order dispersion filter (2026-12-17): median 0.43 %, 1.95 % with 8 strings
-  (≈ 0.24 % per string), 0 allocations; tuning still within 0.02 cents (`tonecheck tuning`).
-  **verified**: own measurement, one run on a shared container
+  (≈ 0.24 % per string), 0 allocations; with the shelf loss and 5th-order Lagrange
+  (2026-12-18) median 0.47 %, ≈ 0.27 % per string; tuning still within 0.02 cents.
+  **verified**: own measurement, single runs on a shared container
 - WebAssembly (`opt-level = "s"`, LTO, stripped): engine + score compiler + étude 135 KB
   (59 KB gzipped). **verified**: own measurement
 - Loudness for the listening test: ITU-R BS.1770 K-weighting at 48 kHz with the standard's
@@ -305,3 +296,4 @@ From outside (searched 2026-12-13):
 - 2026-12-14: humanize amount per track, default 50 %, for every instrument (#606): the guitar rows above are unchanged at 100 %; other instruments humanize timing, strength, strum or roll and length with the same drift and scatter sizes
 - 2026-12-17: acoustic guitars (#344) moved to their own note, [acoustic-guitar-body](acoustic-guitar-body.md); "Not modelled" corrected (acoustic bodies are)
 - 2026-12-17: snarl measured and explained (treble locked to the fundamental); dispersion filter replaced by a high-order design (Abel & Smith); cost updated
+- 2026-12-18: snarl stage 2: shelf-shaped loss filter (decay times measured against sampled guitars), 5th-order Lagrange, plain strings' stiffness per gauge; dispersion design limit and its cost measured; Snarl section moved to [guitar-snarl](guitar-snarl.md)

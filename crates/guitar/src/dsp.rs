@@ -16,14 +16,115 @@ fn period_gain(f0: f64, t60: f64) -> f64 {
     10f64.powf(-3.0 / (t60.max(1e-4) * f0))
 }
 
-/// The string's loss filter: a one-pole lowpass with gain, `y = b0·x + a·y[n-1]`, i.e.
-/// `H(z) = g(1−a) / (1 − a z⁻¹)`. Its DC gain is `g`; higher frequencies lose more per
+/// The string's loss filter, `H(z) = (b0 + b1·z⁻¹) / (1 − a·z⁻¹)` ([`Loss`]): a one-pole
+/// lowpass with gain, or a shelf. Its DC gain is below 1; higher frequencies lose more per
 /// round trip, so they decay faster, as on a real string.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct LossFilter {
     b0: f32,
+    b1: f32,
     a: f32,
+    x1: f32,
     z: f32,
+}
+
+/// Coefficients of a [`LossFilter`]: `H(z) = (b0 + b1·z⁻¹) / (1 − a·z⁻¹)`.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Loss {
+    pub b0: f64,
+    pub b1: f64,
+    pub a: f64,
+}
+
+impl Loss {
+    /// The one-pole lowpass `g(1−a) / (1 − a·z⁻¹)` ([`loss_coefficients`]).
+    pub fn lowpass((g, a): (f64, f64)) -> Loss {
+        Loss {
+            b0: g * (1.0 - a),
+            b1: 0.0,
+            a,
+        }
+    }
+
+    fn response(&self, w: f64) -> ((f64, f64), (f64, f64)) {
+        let (s, c) = w.sin_cos();
+        (
+            (self.b0 + self.b1 * c, -self.b1 * s),
+            (1.0 - self.a * c, self.a * s),
+        )
+    }
+
+    /// Gain at angular frequency `w` (rad/sample).
+    pub fn gain(&self, w: f64) -> f64 {
+        let ((nr, ni), (dr, di)) = self.response(w);
+        ((nr * nr + ni * ni) / (dr * dr + di * di)).sqrt()
+    }
+
+    /// Phase delay in samples at angular frequency `w`.
+    pub fn phase_delay(&self, w: f64) -> f64 {
+        let ((nr, ni), (dr, di)) = self.response(w);
+        (di.atan2(dr) - ni.atan2(nr)) / w
+    }
+}
+
+/// A shelf-shaped [`Loss`] for a loop of frequency `f0`: a partial at `f0` decays by 60 dB in
+/// `t60` seconds; from about `corner` (Hz) up every partial decays alike, in `t60_high`
+/// seconds (checked at `f_high`, where `other_high` is the gain of the rest of the loop: the
+/// filter makes up for it). This is how sampled guitars decay: the decay time falls from the
+/// low partials to about 1–2 kHz and then stays about level up to 11 kHz
+/// (knowledge/guitar-physical-model.md, "Snarl"). A one-pole lowpass can't: fitted at two
+/// points, it keeps the upper mids ringing too long and cuts the top treble.
+///
+/// A first-order analog shelf `(1 + s/ωz) / (1 + s/ωp)` with its corners around `corner`,
+/// through the bilinear transform; its depth is corrected until the gain at `f_high` fits.
+pub fn shelf_loss(
+    f0: f64,
+    t60: f64,
+    corner: f64,
+    t60_high: f64,
+    f_high: f64,
+    other_high: f64,
+    fs: f64,
+) -> Loss {
+    let w0 = 2.0 * PI * f0 / fs;
+    let wh = 2.0 * PI * f_high.clamp(f0 * 1.01, 0.45 * fs) / fs;
+    let g0 = period_gain(f0, t60);
+    // Making up for the rest of the loop would take a boost on the highest notes, which a
+    // loss filter can't give: there the string's own decay is met instead.
+    let string = period_gain(f0, t60_high.min(t60));
+    let made_up = string / other_high.clamp(0.1, 1.0);
+    let gh = if made_up < g0 {
+        made_up
+    } else {
+        string.min(g0)
+    };
+    let k = |f: f64| 1.0 / (PI * f.clamp(1.0, 0.45 * fs) / fs).tan();
+    let mut r = gh / g0;
+    let mut loss = Loss::default();
+    for _ in 0..6 {
+        let (kp, kz) = (k(corner * r.sqrt()), k(corner / r.sqrt()));
+        let shape = Loss {
+            b0: (1.0 + kz) / (1.0 + kp),
+            b1: (1.0 - kz) / (1.0 + kp),
+            a: (kp - 1.0) / (kp + 1.0),
+        };
+        let g = g0 / shape.gain(w0);
+        loss = Loss {
+            b0: shape.b0 * g,
+            b1: shape.b1 * g,
+            ..shape
+        };
+        let got = loss.gain(wh) / g0;
+        r = (r * (gh / g0) / got).clamp(1e-3, 1.0);
+    }
+    // The DC gain must stay below 1 or the loop is unstable.
+    let dc = (loss.b0 + loss.b1) / (1.0 - loss.a);
+    if dc > 0.99995 {
+        let scale = 0.99995 / dc;
+        loss.b0 *= scale;
+        loss.b1 *= scale;
+    }
+    loss
 }
 
 /// Coefficients `(g, a)` of a [`LossFilter`] for a loop of frequency `f0`: a partial at `f0`
@@ -61,46 +162,43 @@ pub fn loss_coefficients(
     (g, a)
 }
 
-/// Phase delay in samples of a [`LossFilter`] with pole `a` at angular frequency `w`.
-pub fn loss_phase_delay(a: f64, w: f64) -> f64 {
-    (a * w.sin()).atan2(1.0 - a * w.cos()) / w
-}
-
 impl LossFilter {
-    pub fn set(&mut self, g: f64, a: f64) {
-        self.b0 = (g * (1.0 - a)) as f32;
-        self.a = a as f32;
+    pub fn set(&mut self, loss: Loss) {
+        self.b0 = loss.b0 as f32;
+        self.b1 = loss.b1 as f32;
+        self.a = loss.a as f32;
     }
 
     #[inline]
     pub fn process(&mut self, x: f32) -> f32 {
-        self.z = self.b0 * x + self.a * self.z;
+        self.z = self.b0 * x + self.b1 * self.x1 + self.a * self.z;
+        self.x1 = x;
         self.z
     }
 
     pub fn reset(&mut self) {
+        self.x1 = 0.0;
         self.z = 0.0;
     }
 }
 
 /// Gain of [`DelayLine::read_lagrange`] at angular frequency `w` (rad/sample) for a delay
 /// whose fractional part is `fraction`: Lagrange interpolation is a gentle lowpass, strongest
-/// halfway between samples (−0.23 dB at 8 kHz, −1.1 dB at 12 kHz at 48 kHz). In a string's
+/// halfway between samples (−0.05 dB at 8 kHz, −0.44 dB at 12 kHz at 48 kHz). In a string's
 /// loop that loss is taken once per period, so on a high string it would make the top treble
 /// die fast, more on some notes than others.
 pub fn lagrange_gain(fraction: f64, w: f64) -> f64 {
-    let d = 1.0 + fraction.clamp(0.0, 1.0);
-    let (dm1, dm2, dm3) = (d - 1.0, d - 2.0, d - 3.0);
-    let h = [
-        -dm1 * dm2 * dm3 / 6.0,
-        d * dm2 * dm3 / 2.0,
-        -d * dm1 * dm3 / 2.0,
-        d * dm1 * dm2 / 6.0,
-    ];
+    let x = 2.0 + fraction.clamp(0.0, 1.0);
     let (mut re, mut im) = (0.0, 0.0);
-    for (k, hk) in h.iter().enumerate() {
-        re += hk * (w * k as f64).cos();
-        im -= hk * (w * k as f64).sin();
+    for k in 0..6 {
+        let mut h = 1.0;
+        for j in 0..6 {
+            if j != k {
+                h *= (x - j as f64) / (k as f64 - j as f64);
+            }
+        }
+        re += h * (w * k as f64).cos();
+        im -= h * (w * k as f64).sin();
     }
     (re * re + im * im).sqrt()
 }
@@ -237,23 +335,30 @@ impl DelayLine {
         self.buf[self.write.wrapping_sub(n) & self.mask]
     }
 
-    /// Third-order Lagrange interpolation at `delay` ≥ 2 samples before the next write
+    /// Fifth-order Lagrange interpolation at `delay` ≥ 3 samples before the next write
     /// (`delay` = 1 would be the latest sample). Smooth under modulation, which bends and
-    /// vibrato need; it rolls off the top octave slightly, which a string does anyway.
+    /// vibrato need. It rolls off the top a little ([`lagrange_gain`]): 0.05 dB at 8 kHz
+    /// halfway between samples, where third order lost 0.23 dB, which on a high string,
+    /// taken once per period, cut the top treble's ring to well under a second.
     #[inline]
     pub fn read_lagrange(&self, delay: f32) -> f32 {
-        let delay = delay.max(2.0);
-        let base = delay as usize - 1;
-        let d = delay - base as f32; // in [1, 2)
-        let (dm1, dm2, dm3) = (d - 1.0, d - 2.0, d - 3.0);
-        let h0 = -dm1 * dm2 * dm3 / 6.0;
-        let h1 = d * dm2 * dm3 / 2.0;
-        let h2 = -d * dm1 * dm3 / 2.0;
-        let h3 = d * dm1 * dm2 / 6.0;
+        let delay = delay.max(3.0);
+        let base = delay as usize - 2;
+        let x = delay - base as f32; // in [2, 3)
+        let (a, b, c, d, e, f) = (x, x - 1.0, x - 2.0, x - 3.0, x - 4.0, x - 5.0);
+        let (ab, de, ef) = (a * b, d * e, e * f);
+        let h0 = -b * c * d * ef / 120.0;
+        let h1 = a * c * d * ef / 24.0;
+        let h2 = -ab * d * ef / 12.0;
+        let h3 = ab * c * ef / 12.0;
+        let h4 = -ab * c * d * f / 24.0;
+        let h5 = ab * c * de / 120.0;
         h0 * self.at(base)
             + h1 * self.at(base + 1)
             + h2 * self.at(base + 2)
             + h3 * self.at(base + 3)
+            + h4 * self.at(base + 4)
+            + h5 * self.at(base + 5)
     }
 
     /// Linear interpolation at `delay` ≥ 1 samples.
@@ -309,6 +414,27 @@ mod tests {
             let t = |f: f64| -3.0 / (f0 * mag(f).log10());
             assert!((t(f0) - t60).abs() / t60 < 0.01, "{f0}: {}", t(f0));
             assert!((t(fh) - t60h).abs() / t60h < 0.02, "{f0}: {}", t(fh));
+        }
+    }
+
+    #[test]
+    fn shelf_loss_levels_the_treble_decay_off() {
+        let fs = 48000.0;
+        for &(f0, t60, t60h) in &[(82.4, 10.0, 0.6), (196.0, 7.0, 1.0), (329.6, 6.0, 1.8)] {
+            let loss = shelf_loss(f0, t60, 2000.0, t60h, 8000.0, 1.0, fs);
+            let t = |f: f64| -3.0 / (f0 * loss.gain(2.0 * PI * f / fs).log10());
+            assert!((t(f0) - t60).abs() / t60 < 0.01, "{f0}: {}", t(f0));
+            assert!(
+                (t(8000.0) - t60h).abs() / t60h < 0.02,
+                "{f0}: {}",
+                t(8000.0)
+            );
+            // Level above the corner (a lowpass would halve it again by 16 kHz) ...
+            assert!(t(16000.0) > 0.85 * t60h, "{f0}: {}", t(16000.0));
+            // ... falling through the upper mids, not after them.
+            assert!(t(2000.0) < 3.0 * t60h, "{f0}: {}", t(2000.0));
+            assert!(t(400.0) > 0.5 * t60, "{f0}: {}", t(400.0));
+            assert!(loss.a.abs() < 1.0 && (loss.b0 + loss.b1) / (1.0 - loss.a) < 1.0);
         }
     }
 
