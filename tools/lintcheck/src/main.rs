@@ -200,7 +200,9 @@ fn run(update: bool) -> Result<bool, String> {
     }
     let mut ok = clippy.others.is_empty() && success;
     if !success && clippy.others.is_empty() {
-        println!("cargo clippy failed");
+        println!(
+            "cargo clippy failed; until it builds, counts below the baseline are not reported"
+        );
     }
 
     let (over, under) = compare(&clippy.counts, &baseline);
@@ -224,7 +226,8 @@ fn run(update: bool) -> Result<bool, String> {
         println!("(only reported: {BASELINE} counts the code clippy sees on {BASELINE_OS})");
     }
 
-    if here && !under.is_empty() {
+    // After a failed build the counts are incomplete: lowering the baseline then would be wrong.
+    if here && success && !under.is_empty() {
         if update {
             for (file, lint, n, _) in &under {
                 let lints = baseline.entry(file.clone()).or_default();
