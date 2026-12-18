@@ -251,6 +251,26 @@ impl Biquad {
         )
     }
 
+    /// RBJ high shelf (slope 1): `gain_db` above about `f`.
+    pub fn high_shelf(fs: f64, f: f64, gain_db: f64) -> Biquad {
+        let a = 10f64.powf(gain_db / 40.0);
+        let w = 2.0 * PI * f / fs;
+        let (s, c) = w.sin_cos();
+        let beta = 2.0 * a.sqrt() * s / 2.0 * 2f64.sqrt();
+        let a0 = (a + 1.0) - (a - 1.0) * c + beta;
+        Biquad::from_coefficients(
+            [
+                a * ((a + 1.0) + (a - 1.0) * c + beta) / a0,
+                -2.0 * a * ((a - 1.0) + (a + 1.0) * c) / a0,
+                a * ((a + 1.0) + (a - 1.0) * c - beta) / a0,
+            ],
+            [
+                2.0 * ((a - 1.0) - (a + 1.0) * c) / a0,
+                ((a + 1.0) - (a - 1.0) * c - beta) / a0,
+            ],
+        )
+    }
+
     fn from_coefficients(b: [f64; 3], a: [f64; 2]) -> Biquad {
         Biquad {
             b: b.map(|x| x as f32),

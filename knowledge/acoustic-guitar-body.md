@@ -101,15 +101,16 @@ Our values (judgement, **unverified**, for the owner's ears):
 | Treble T60, level above a loss shelf at 2.5 kHz ([guitar-snarl](guitar-snarl.md), 2026-12-18; before: given at 8 kHz with a one-pole loss, which kept 1.5–3 kHz ringing 4–7 s) | 0.6 s wound, 1.0 s plain | 0.65 s (was 0.4 s at 8 kHz) |
 | Inharmonicity B | 1.2e-4 wound E, A, D; 3e-5 wound G; plain B 6e-5, E 2e-5 (12–53 set, own computation from gauge and tension) | 2e-5 wound (soft core); plain G 8e-5, B 4e-5, E 2e-5 (E ≈ 4 GPa, **unverified**) |
 | Pluck position | 0.12 m | 0.14 m, fingers with nails (narrower contact, a little click) |
-| Body peaks (Hz, Q, dB) | 102/18/+9, 190/22/+10, 225/26/+5, 262, 315, 385, 481, 580, 749 (Q 24–30, +2–4 dB); broad 1.2 kHz +3, 2.5 kHz +6, 4.5 kHz +5 | 98/16/+9, 200/20/+9, 245/22/+4, 290, 390, 460, 540, 680, 850 (Q 18–24, +1.5–3 dB); broad 1.4 kHz +2, 2.6 kHz +3 |
-| Highpass, lowpass | 80 Hz, 16 kHz (was 11 kHz) | 75 Hz, 8 kHz (was 7 kHz) |
-| Level | RMS of the demo equal to the same notes on the electric DI (gain 0.61) | same (gain 0.71) |
+| Body peaks (Hz, Q, dB) | 102/18/+9, 190/22/+10, 225/26/+5, 262, 315, 385, 481, 580, 749 (Q 24–30, +2–4 dB); broad 1.2 kHz +4, 2.7 kHz +10 (Q 1), 5 kHz +7; air shelf +6 dB at 8 kHz | 98/16/+9, 200/20/+9, 245/22/+4, 290, 390, 460, 540, 680, 850 (Q 18–24, +1.5–3 dB); broad 1.4 kHz +3, 2.8 kHz +6, 4.5 kHz +5; air shelf +4 dB at 7 kHz |
+| Highpass, lowpass | 80 Hz, 18 kHz | 75 Hz, 13 kHz |
+| Level | RMS of the demo equal to the same notes on the electric DI (gain 0.55) | within 0.3 dB (gain 0.71) |
 
-Own measurement (`tonecheck acoustic`, third-octave long-term spectra, 2026-12-17,
-**verified**): relative to its loudest band, the steel-string demo is −10 to −13 dB at
-2–2.5 kHz, −18 dB at 4 kHz and −37 dB at 8 kHz (electric DI of the same notes −10, −24,
-−43); the nylon demo −15 to −16 dB at 2–2.5 kHz, −23 dB at 4 kHz, −44 dB at 8 kHz. That is
-3–6 dB brighter above 2.5 kHz than the first version, as the owner asked.
+Own measurement (`tonecheck acoustic`, third-octave long-term spectra relative to the loudest
+band, **verified**): after the loss shelf (2026-12-18) the demos had lost 2–5 dB at 1–5 kHz,
+and the owner asked for a "crystal clear", present treble. Since then the steel-string demo
+is −12 dB at 2 kHz, −9 at 2.5 kHz, −16 at 4 kHz, −30 at 8 kHz, −36 at 12.5 kHz (the 2026-12-17
+version: −13, −10, −18, −37, −45); the nylon demo −17, −14, −18, −34, −39 (was −16, −15, −23,
+−44, −55). The brightness is judgement, set to the owner's ears.
 
 ## Dead ends
 
@@ -127,6 +128,7 @@ Own measurement (`tonecheck acoustic`, third-octave long-term spectra, 2026-12-1
 
 ## Changelog
 
+- 2026-12-18: brighter on the owner's request (presence bands, air shelf, higher lowpass); spectra re-measured
 - 2026-12-18: loss shelf at 2.5 kHz with level treble decay, per-string stiffness of the plain strings (owner still heard a little snarl; [guitar-snarl](guitar-snarl.md))
 - 2026-12-17: longer decays, treble decay at 8 kHz, interpolator loss made up for, brighter (owner: strums spike and die too fast); decay measured against a sampled guitar
 - 2026-12-17: dense part of the body (FDN above 900 Hz) after the owner heard a "snarl"

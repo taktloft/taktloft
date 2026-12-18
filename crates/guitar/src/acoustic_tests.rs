@@ -100,9 +100,15 @@ fn the_body_resonates_at_its_air_and_top_modes() {
             "{body:?} below the air mode"
         );
     }
-    // The steel-string body keeps more treble than the classical one.
-    let treble = |body| gain_db(body, 5000.0) - gain_db(body, 1000.0);
-    assert!(treble(Body::Steel) > treble(Body::Nylon) + 3.0);
+    // Both are bright (the owner asked for a crystal-clear treble, 2026-12-18), the
+    // steel-string body a little more so (its strings, not its body, are what make the
+    // classical guitar softer).
+    let treble = |body, f| gain_db(body, f) - gain_db(body, 1000.0);
+    for body in [Body::Steel, Body::Nylon] {
+        assert!(treble(body, 3000.0) > 3.0, "{body:?} presence");
+    }
+    assert!(treble(Body::Steel, 5000.0) > treble(Body::Nylon, 5000.0));
+    assert!(treble(Body::Steel, 12000.0) > treble(Body::Nylon, 12000.0));
 }
 
 #[test]

@@ -46,9 +46,9 @@ const STEEL: [Band; 12] = [
     (481.0, 30.0, 3.0),
     (580.0, 26.0, 2.0),
     (749.0, 24.0, 3.0),
-    (1200.0, 2.5, 3.0),
-    (2500.0, 1.5, 6.0),
-    (4500.0, 1.5, 5.0),
+    (1200.0, 2.0, 4.0),
+    (2700.0, 1.0, 10.0),
+    (5000.0, 1.2, 7.0),
 ];
 
 /// The classical body: A0 a little lower, T(1,1) near 200 Hz, a second top mode near
@@ -63,9 +63,9 @@ const NYLON: [Band; 12] = [
     (540.0, 22.0, 2.0),
     (680.0, 20.0, 1.5),
     (850.0, 18.0, 1.5),
-    (1400.0, 2.0, 2.0),
-    (2600.0, 1.5, 3.0),
-    (4000.0, 2.0, 0.0),
+    (1400.0, 2.0, 3.0),
+    (2800.0, 1.2, 6.0),
+    (4500.0, 1.2, 5.0),
 ];
 
 /// The body's response as a filter: bridge force in, sound out.
@@ -73,6 +73,8 @@ const NYLON: [Band; 12] = [
 pub struct BodyFilter {
     bands: [Biquad; 12],
     highpass: Biquad,
+    /// The "air": a high shelf for the sparkle a microphone near the sound hole hears.
+    air: Biquad,
     lowpass: Biquad,
     /// The force above ~1 kHz, which the dense part of the body takes.
     split: Biquad,
@@ -84,16 +86,18 @@ pub struct BodyFilter {
 
 impl BodyFilter {
     pub fn new(body: Body, fs: f64) -> BodyFilter {
-        let (bands, highpass, lowpass, gain) = match body {
-            // Below the air mode the box radiates little (12 dB per octave); the top's
-            // response falls above a few kHz, a steel-string top later than a classical one.
-            Body::Steel => (&STEEL, 80.0, 16000.0f64, STEEL_GAIN),
-            Body::Nylon => (&NYLON, 75.0, 8000.0, NYLON_GAIN),
+        let (bands, highpass, air, lowpass, gain) = match body {
+            // Below the air mode the box radiates little (12 dB per octave). The owner asked
+            // for a crystal-clear, present treble (2026-12-18): presence bands near 3 and
+            // 5 kHz and an air shelf, the classical guitar a little softer.
+            Body::Steel => (&STEEL, 80.0, (8000.0, 6.0), 18000.0f64, STEEL_GAIN),
+            Body::Nylon => (&NYLON, 75.0, (7000.0, 4.0), 13000.0, NYLON_GAIN),
         };
         let nyquist = 0.45 * fs;
         BodyFilter {
             bands: bands.map(|(f, q, db)| Biquad::peak(fs, f.min(nyquist), q, db)),
             highpass: Biquad::highpass(fs, highpass, 0.8),
+            air: Biquad::high_shelf(fs, air.0, air.1),
             lowpass: Biquad::lowpass(fs, lowpass.min(nyquist), 0.7),
             split: Biquad::highpass(fs, SPLIT, 0.7),
             dense: Dense::new(fs),
@@ -115,7 +119,7 @@ impl BodyFilter {
         for band in &mut self.bands {
             y = band.process(y);
         }
-        self.gain * self.lowpass.process(y)
+        self.gain * self.lowpass.process(self.air.process(y))
     }
 }
 
@@ -200,5 +204,5 @@ impl Dense {
 
 /// Output levels, so that an acoustic part comes out about as loud as the same part on the
 /// electric DI (measured with `the_bodies_are_about_as_loud_as_the_electric_di`).
-const STEEL_GAIN: f32 = 0.61;
+const STEEL_GAIN: f32 = 0.55;
 const NYLON_GAIN: f32 = 0.71;
