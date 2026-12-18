@@ -42,9 +42,11 @@ impl Segment {
         self.length.is_finite() && (self.to_qpm - self.from_qpm).abs() > 1e-9
     }
 
-    /// Seconds from the segment start to `x` whole notes into it.
+    /// Seconds from the segment start to `x` whole notes into it. Before the start (a
+    /// count-in before the first segment) the tempo is the segment's first: a ramp doesn't
+    /// reach back (#636: extending it gave no time, or not a number).
     fn seconds_at(&self, x: f64) -> f64 {
-        if !self.ramps() {
+        if !self.ramps() || x < 0.0 {
             return x * WHOLE_AT_ONE_QPM / self.from_qpm;
         }
         let slope = (self.to_qpm - self.from_qpm) / self.length;
@@ -54,7 +56,7 @@ impl Segment {
 
     /// Whole notes from the segment start after `t` seconds (inverse of `seconds_at`).
     fn position_at(&self, t: f64) -> f64 {
-        if !self.ramps() {
+        if !self.ramps() || t < 0.0 {
             return t * self.from_qpm / WHOLE_AT_ONE_QPM;
         }
         let slope = (self.to_qpm - self.from_qpm) / self.length;
