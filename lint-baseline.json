@@ -1,0 +1,152 @@
+{
+  "apps/desktop/src/main.rs": {
+    "expect_used": 3
+  },
+  "crates/amp/src/builtin/cabinet.rs": {
+    "expect_used": 1
+  },
+  "crates/amp/src/lib.rs": {
+    "expect_used": 1
+  },
+  "crates/audio/src/device.rs": {
+    "expect_used": 1
+  },
+  "crates/audio/src/pool.rs": {
+    "expect_used": 1
+  },
+  "crates/audio/src/realtime.rs": {
+    "expect_used": 1
+  },
+  "crates/downloads/src/manager.rs": {
+    "expect_used": 1,
+    "unwrap_used": 18
+  },
+  "crates/engine/src/lib.rs": {
+    "expect_used": 1
+  },
+  "crates/engine/src/native.rs": {
+    "unwrap_used": 5
+  },
+  "crates/engine/src/open.rs": {
+    "expect_used": 3
+  },
+  "crates/engine/src/protocol.rs": {
+    "unwrap_used": 1
+  },
+  "crates/guitar/src/etude.rs": {
+    "expect_used": 4
+  },
+  "crates/io-audio/src/lib.rs": {
+    "expect_used": 2,
+    "indexing_slicing": 2
+  },
+  "crates/io-gp/src/container.rs": {
+    "indexing_slicing": 1
+  },
+  "crates/io-gp/src/gp5/beats.rs": {
+    "indexing_slicing": 5
+  },
+  "crates/io-gp/src/gp5/mix.rs": {
+    "indexing_slicing": 4
+  },
+  "crates/io-gp/src/gp5/notes.rs": {
+    "indexing_slicing": 2
+  },
+  "crates/io-gp/src/gp5/reader.rs": {
+    "indexing_slicing": 4,
+    "unwrap_used": 2
+  },
+  "crates/io-gp/src/gp5/score.rs": {
+    "indexing_slicing": 3,
+    "unwrap_used": 1
+  },
+  "crates/io-gp/src/gp5/tracks.rs": {
+    "indexing_slicing": 3
+  },
+  "crates/io-gp/src/gpif.rs": {
+    "indexing_slicing": 2
+  },
+  "crates/io-gp/src/gpif/tracks.rs": {
+    "indexing_slicing": 1
+  },
+  "crates/io-gp/src/gpx.rs": {
+    "indexing_slicing": 6,
+    "unwrap_used": 2
+  },
+  "crates/io-native/src/journal.rs": {
+    "indexing_slicing": 18
+  },
+  "crates/io-native/src/lib.rs": {
+    "indexing_slicing": 11
+  },
+  "crates/layout/src/column/bar_lines.rs": {
+    "expect_used": 1
+  },
+  "crates/layout/src/column/collect.rs": {
+    "expect_used": 1
+  },
+  "crates/layout/src/column/hairpins.rs": {
+    "expect_used": 1
+  },
+  "crates/layout/src/column/place.rs": {
+    "expect_used": 1
+  },
+  "crates/layout/src/column/spacing.rs": {
+    "expect_used": 1
+  },
+  "crates/layout/src/column/spanners.rs": {
+    "expect_used": 1
+  },
+  "crates/layout/src/column/techniques.rs": {
+    "expect_used": 1
+  },
+  "crates/layout/src/columns.rs": {
+    "expect_used": 1
+  },
+  "crates/model/src/ids.rs": {
+    "expect_used": 1
+  },
+  "crates/playback/src/unroll.rs": {
+    "unwrap_used": 3
+  },
+  "crates/player/src/api.rs": {
+    "expect_used": 1
+  },
+  "crates/player/src/catalog.rs": {
+    "expect_used": 1,
+    "unwrap_used": 9
+  },
+  "crates/player/src/inserts.rs": {
+    "expect_used": 1
+  },
+  "crates/player/src/player.rs": {
+    "expect_used": 1
+  },
+  "crates/player/src/session/inserts.rs": {
+    "expect_used": 1
+  },
+  "crates/plugins/src/clap.rs": {
+    "unwrap_used": 2
+  },
+  "crates/plugins/src/vst3/com.rs": {
+    "unwrap_used": 23
+  },
+  "crates/plugins/src/vst3/mod.rs": {
+    "unwrap_used": 1
+  },
+  "crates/plugins/src/window.rs": {
+    "unwrap_used": 1
+  },
+  "crates/synth/src/sf3.rs": {
+    "unwrap_used": 1
+  },
+  "crates/workspace/src/lib.rs": {
+    "expect_used": 1
+  },
+  "crates/workspace/src/recent.rs": {
+    "expect_used": 1
+  },
+  "crates/workspace/src/tabs.rs": {
+    "expect_used": 1
+  }
+}

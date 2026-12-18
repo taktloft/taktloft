@@ -168,6 +168,14 @@ unsafe_code = "deny"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
+# Stricter lints for agent-written code (#633), outside tests (clippy.toml) and tools. Existing
+# uses are in lint-baseline.json, which `./build.sh clippy` (tools/lintcheck) lets only shrink.
+# Where a panic is right, say why: `#[expect(clippy::unwrap_used, reason = "...")]`. The parser
+# crates (io-*) add `indexing_slicing` in their lib.rs.
+unwrap_used = "warn"
+expect_used = "warn"
+dbg_macro = "warn"
+todo = "warn"
 
 [profile.release]
 debug = "line-tables-only"

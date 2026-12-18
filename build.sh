@@ -24,7 +24,8 @@ usage() {
 Usage: ./build.sh [OPTIONS] TARGET...
 
 Targets (each builds what it needs first):
-  ui          npm dependencies, type check, import rules and build of ui/ (ui/dist)
+  ui          npm dependencies, type check and linter (their errors may only shrink:
+              ui/lint-baseline.json), import rules, unit tests and build of ui/ (ui/dist)
   handbook    the user handbook (handbook/dist), with every link checked
   sounds      download the SoundFont and drum kit into apps/desktop/sounds when missing
               (checked against their SHA-256; the kit needs gh), and copy them next
@@ -35,7 +36,8 @@ Targets (each builds what it needs first):
               with the SoundFont and drum kit inside                        needs: ui, sounds
   tools       the developer tools in tools/ (gpstat, devserver, ...)
   fmt         cargo fmt (with --ci: only check)
-  clippy      cargo clippy on the workspace, warnings are errors            needs: ui
+  clippy      cargo clippy on the workspace, warnings are errors, but the stricter
+              lints of lint-baseline.json may only shrink (tools/lintcheck)  needs: ui
   test        cargo test on the workspace (imports bench/corpus too)        needs: ui
   docgen      the handbook's generated pages are current, and app changes
               since --base come with handbook changes or a Docs: trailer
@@ -150,8 +152,10 @@ excerpt() { # step log
             lines=$(excerpt_cargo "$log")
         fi
         ;;
-    clippy | test | deny | desktop | tools) lines=$(excerpt_cargo "$log") ;;
+    test | deny | desktop | tools) lines=$(excerpt_cargo "$log") ;;
     sizecheck) lines=$(cat "$log") ;; # its output is the message: file, size, limit, what to do
+    # lintcheck's too (clippy's messages, then the counts over the baseline), without cargo's progress.
+    clippy) lines=$(no_backtraces "$log" | grep -Ev '^ +(Blocking|Checking|Compiling|Finished|Fresh|Running|Downloaded|Downloading|Locking|Updating|Adding) ' || true) ;;
     *) lines="" ;;
     esac
     [ -n "$lines" ] || lines=$(no_backtraces "$log" | tail -n 40)
@@ -243,7 +247,8 @@ run_target() {
     fmt)
         if [ "$ci" = 1 ]; then cargo fmt --all --check; else cargo fmt --all; fi
         ;;
-    clippy) cargo clippy --workspace --all-targets -- -D warnings ;;
+    # Fails on every warning, but counts the stricter lints of #633 against lint-baseline.json.
+    clippy) cargo run -q -p lintcheck ;;
     # --no-fail-fast: one run lists every failing test, not just those of the first binary.
     test) cargo test --workspace --no-fail-fast ;;
     docgen)

@@ -24,6 +24,10 @@ path = [
   "**/package.json",
   "**/package-lock.json",
   "ui/tsconfig.json",
+  "ui/.oxlintrc.json",
+  # The baselines of the stricter lints (#633), generated.
+  "lint-baseline.json",
+  "ui/lint-baseline.json",
   "apps/desktop/tauri.conf.json",
   "apps/desktop/tauri.bundle.json",
   "apps/desktop/capabilities/*.json",

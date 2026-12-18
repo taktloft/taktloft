@@ -6,8 +6,9 @@
   "type": "module",
   "scripts": {
     "dev": "npm run i18n && vite",
-    "build": "npm run i18n && tsc --noEmit && node scripts/importrules.mjs && vite build",
-    "check": "npm run i18n && tsc --noEmit && node scripts/importrules.mjs",
+    "build": "npm run check && vite build",
+    "check": "npm run i18n && node scripts/typecheck.mjs && node scripts/importrules.mjs && vitest run",
+    "unit": "vitest run",
     "measure": "node scripts/measure.mjs",
     "frames": "node scripts/frames.mjs",
     "test": "node scripts/uitests.mjs",
@@ -58,10 +59,13 @@
     "@inlang/plugin-message-format": "4.6.0",
     "dockview": "8.9.1",
     "dockview-core": "8.9.1",
+    "oxlint": "1.98.0",
+    "oxlint-tsgolint": "7.1.2000",
     "playwright-core": "1.65.0",
     "solid-js": "1.9.19",
     "typescript": "7.0.2",
     "vite": "8.3.8",
-    "vite-plugin-solid": "2.11.16"
+    "vite-plugin-solid": "2.11.16",
+    "vitest": "5.1.2"
   }
 }
