@@ -8,6 +8,12 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **Updating waits for you, and restarting is safe.** **Download update** now stops once the new
+  version is downloaded; Taktloft restarts only when you click **Restart and reopen … songs**. The
+  panel lists your open songs and which have unsaved changes. Nothing is asked and nothing is lost:
+  the new version opens every song again by itself, with its unsaved changes
+  ([After an update](/how-to/save-and-restore/#after-an-update)).
+
 - **A cleaner Taktloft Guitar.** The strings no longer buzz or snarl: their treble spreads
   out after the pick's attack the way it does on a real guitar, and it decays like a real
   string's, with the upper mids fading and the highest treble ringing on, instead of the upper
@@ -44,11 +50,11 @@ description: Changes in each version of Taktloft.
 - Taktloft now also refuses an update that is not signed for the version it is offered as, so an
   older installer can't pass for a newer one.
 
-- Fixed: **Update and restart** no longer freezes the app when the download starts. Versions `0.1.0-pre1` to `0.1.0-pre3` still do, so install the next release once from its installer.
+- Fixed: updating no longer freezes the app when the download starts. Versions `0.1.0-pre1` to `0.1.0-pre3` still do, so install the next release once from its installer.
 
 - **Taktloft updates itself.** It looks for a new version when it starts and every few hours; an
-  **Update available** button in the title bar then downloads, installs and restarts into it,
-  after asking about unsaved changes. Nothing to download or open by hand. **Settings → Updates**
+  **Update available** button in the title bar then downloads the update and restarts into it when
+  you say so. Nothing to download or open by hand. **Settings → Updates**
   has **Also offer pre-releases** for new features before the official release
   ([Update Taktloft](/getting-started/install/#update-taktloft)).
 

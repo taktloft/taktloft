@@ -12,7 +12,6 @@ import { type Id, idText, parseIdText } from "./protocol";
 import type { UpdateState } from "./updates";
 import {
   fixTabs,
-  type LastSessionSong,
   OpenFailure,
   type OpenProblem,
   type RecentFile,
@@ -109,8 +108,8 @@ export class TauriTransport implements Transport {
   demoSong(): Promise<SongTabs> {
     return this.tabs("demo_song");
   }
-  async lastSession(): Promise<LastSessionSong[]> {
-    return (JSON.parse((await this.tauri.core.invoke("last_session")) as string) as LastSessionSongs).songs;
+  async lastSession(): Promise<LastSessionSongs> {
+    return JSON.parse((await this.tauri.core.invoke("last_session")) as string) as LastSessionSongs;
   }
   restoreSession(): Promise<SongTabs> {
     return this.tabs("restore_session");

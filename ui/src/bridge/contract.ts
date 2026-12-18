@@ -8,7 +8,7 @@ import type { DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, Inspection,
 import type { AutomationData, LaneTarget, Rat, Shape } from "./automation";
 import type { Id } from "./protocol";
 import type { UpdateState } from "./updates";
-import type { LastSessionSong, RecentFile, SaveResult, SessionState, SongInfo, SongSource, SongTabs, StartFile, ViewState } from "./songs";
+import type { LastSessionSongs, RecentFile, SaveResult, SessionState, SongInfo, SongSource, SongTabs, StartFile, ViewState } from "./songs";
 import type {
   AmpPreset,
   AudioExportRequest,
@@ -82,8 +82,9 @@ export interface Transport {
   newSong(track: string, stylesheet?: string): Promise<SongTabs>;
   /** The demo song in a new tab, in front. */
   demoSong(): Promise<SongTabs>;
-  /** The songs of the last session that can be restored (none once they are). */
-  lastSession(): Promise<LastSessionSong[]>;
+  /** The songs of the last session that can be restored (none once they are), and whether the
+   *  last run ended to install an update: then they are brought back without asking (#661). */
+  lastSession(): Promise<LastSessionSongs>;
   /** Restores the songs of the last session in tabs; `missing` names those that couldn't. */
   restoreSession(): Promise<SongTabs>;
   /** Brings a song to the front; stops playback. */

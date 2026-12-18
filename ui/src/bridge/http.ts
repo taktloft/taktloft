@@ -14,7 +14,6 @@ import { NO_UPDATES, type UpdateState } from "./updates";
 import {
   fixTabs,
   IMPORT_EXTENSIONS,
-  type LastSessionSong,
   OpenFailure,
   type OpenProblem,
   type RecentFile,
@@ -113,8 +112,8 @@ export class HttpTransport implements Transport {
   demoSong(): Promise<SongTabs> {
     return this.tabs("api/songs/demo");
   }
-  async lastSession(): Promise<LastSessionSong[]> {
-    return ((await (await fetch("api/last-session")).json()) as LastSessionSongs).songs;
+  async lastSession(): Promise<LastSessionSongs> {
+    return (await (await fetch("api/last-session")).json()) as LastSessionSongs;
   }
   restoreSession(): Promise<SongTabs> {
     return this.tabs("api/songs/restore");

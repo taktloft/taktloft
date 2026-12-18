@@ -220,13 +220,56 @@ impl SessionDir {
     /// The songs the last run left, for the start page to offer. The index keeps them: songs
     /// opened now are added next to them, so a song that isn't restored (and its unsaved
     /// changes) is offered again at the next start.
+    ///
+    /// The restart mark of an update (#661) is read here, once, and used up: this start brings
+    /// the songs back by itself or not at all (the app was given a file, the window was
+    /// closed first), and a later start shows the start page's offer.
     pub fn last_session(&self) -> LastSession {
         let index = self.read();
         *self.index.lock().unwrap_or_else(|e| e.into_inner()) = index.clone();
+        let after_update = self.restart_marked();
+        self.clear_restart_mark();
         LastSession {
             songs: index.songs,
             active: index.active,
+            after_update,
         }
+    }
+
+    fn restart_mark_path(&self) -> PathBuf {
+        self.dir.join("restart-after-update")
+    }
+
+    /// Notes that the app ends to install an update (#661): the next start brings the songs
+    /// back by itself, without the start page's offer. The mark is the time, so one that a
+    /// failed update left behind doesn't surprise a start long after.
+    pub fn mark_restart(&self) {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        if let Err(error) = std::fs::create_dir_all(&self.dir)
+            .and_then(|()| std::fs::write(self.restart_mark_path(), now.to_string()))
+        {
+            eprintln!("the restart couldn't be noted: {error}");
+        }
+    }
+
+    /// Whether the last run ended to install an update, a short while ago.
+    pub fn restart_marked(&self) -> bool {
+        let Ok(text) = std::fs::read_to_string(self.restart_mark_path()) else {
+            return false;
+        };
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        text.trim()
+            .parse::<u64>()
+            .is_ok_and(|then| now.saturating_sub(then) <= RESTART_MARK_SECONDS)
+    }
+
+    /// Forgets the mark (the songs are back, or there is nothing to bring back).
+    pub fn clear_restart_mark(&self) {
+        let _ = std::fs::remove_file(self.restart_mark_path());
     }
 
     /// Whether the song `id` has unsaved changes in its journal.
@@ -235,11 +278,17 @@ impl SessionDir {
     }
 }
 
+/// How long a restart mark counts: installing takes a while (a password dialog on Linux, the
+/// installer on Windows), but not an hour.
+const RESTART_MARK_SECONDS: u64 = 60 * 60;
+
 /// The songs of the last session that have not been restored yet ([`SessionDir::last_session`]).
 #[derive(Clone, Debug, Default)]
 pub struct LastSession {
     songs: Vec<SessionSong>,
     active: Option<String>,
+    /// The last run ended to install an update: the UI brings the songs back without asking.
+    after_update: bool,
 }
 
 impl LastSession {
@@ -271,7 +320,10 @@ impl LastSession {
                 }
             })
             .collect();
-        LastSessionSongs { songs }
+        LastSessionSongs {
+            songs,
+            after_update: self.after_update && !self.songs.is_empty(),
+        }
     }
 
     /// Brings the songs back, like [`Workspace::restore`]; afterwards there is nothing left to
@@ -279,6 +331,7 @@ impl LastSession {
     pub fn restore(&mut self, session: &SessionDir) -> (Vec<Restored>, Vec<String>) {
         let songs = std::mem::take(&mut self.songs);
         let active = self.active.take();
+        self.after_update = false;
         restore_entries(session, &songs, active.as_deref())
     }
 }
@@ -652,6 +705,20 @@ impl Workspace {
         self.engine.set_journal(None);
         let keep = self.source == Source::New;
         self.worker.close(!keep);
+    }
+
+    /// Closes the song for the app to start again at once (an update, #661) and bring it back
+    /// as it is: unsaved changes stay in the journal, the only place they are kept, and the
+    /// session keeps the song. This is what a crash leaves, written with the changes flushed
+    /// first. A song without changes closes as [`Workspace::close`] does.
+    pub fn close_keeping_changes(mut self) {
+        if !self.engine.is_dirty() {
+            return self.close();
+        }
+        self.write_index();
+        self.flush();
+        self.engine.set_journal(None);
+        self.worker.close(false);
     }
 
     /// Closes the song for good (its tab was closed, or another song took its tab): the

@@ -6,6 +6,10 @@
 //
 //   node scripts/session.mjs [PORT]
 //
+// The last part is the update restart (#661): the devserver pretends to update (`--fake-updates`)
+// and, with a session folder, ends the way the app does when it installs (the songs close keeping
+// their unsaved changes, the program exits); the next start opens the songs by itself.
+//
 // Environment: DEVSERVER (default: the newer of target/release and target/debug), CHROMIUM.
 
 import { spawn } from "node:child_process";
@@ -26,8 +30,8 @@ const url = `http://127.0.0.1:${port}/`;
 let server;
 // However the script ends, the devserver it started doesn't stay behind on its port.
 process.on("exit", () => server?.kill("SIGKILL"));
-function start() {
-  server = spawn(devserver, ["--port", String(port), "--ui", join(root, "ui/dist"), "--session-dir", sessionDir, "--save-dir", saveDir], {
+function start(extra = []) {
+  server = spawn(devserver, ["--port", String(port), "--ui", join(root, "ui/dist"), "--session-dir", sessionDir, "--save-dir", saveDir, ...extra], {
     cwd: root,
     stdio: "ignore",
   });
@@ -220,6 +224,91 @@ await waitForServer();
 await load(true);
 const info2 = await (await fetch(`${url}api/song`)).json();
 check("a saved song comes back from its file", info2.file?.endsWith("drum-tabs.tlft") === true && !info2.dirty, info2);
+
+// ---- An update restarts the app: the songs come back by themselves, with their changes (#661) --------
+await kill();
+start(["--fake-updates"]);
+await waitForServer();
+await load(true);
+const tabInfo = () =>
+  page.evaluate(() => [...document.querySelectorAll("#song-tabs [role=tab]")].map((t) => ({ name: t.textContent.trim(), dirty: t.dataset.dirty === "true", on: t.getAttribute("aria-selected") === "true" })));
+const frontFile = async () => {
+  const info = await (await fetch(`${url}api/song`)).json();
+  return info.file ?? info.imported;
+};
+const showTab = async (index) => {
+  await page.locator("#song-tabs [role=tab]").nth(index).click();
+  await page.waitForFunction((i) => document.querySelectorAll("#song-tabs [role=tab]")[i].getAttribute("aria-selected") === "true", index, { timeout: 5000 });
+  // The view still shows the song before until the new one has arrived.
+  await page.waitForFunction(() => window.taktloft.view.allColumnsAt > 0 && window.taktloft.view.system !== null && window.taktloft.view.beatsWithNotes().length > 0, null, { timeout: 15000 });
+  await page.waitForTimeout(1000);
+};
+// Both songs have unsaved changes, the second is in front.
+await showTab(0);
+await typeFret((await firstFret()) === 7 ? 6 : 7);
+const firstSong = await firstFret();
+// The second is a drum song with no fret to type: it gets a bar.
+await showTab(1);
+const barsOfSecond = () => page.evaluate(() => window.taktloft.view.columns.size);
+const barsBefore = await barsOfSecond();
+await page.locator("#score").click({ position: { x: 5, y: 5 } });
+await page.keyboard.press("Control+Insert");
+await settle();
+await page.waitForFunction((n) => window.taktloft.view.columns.size > n, barsBefore, { timeout: 5000 });
+await page.waitForTimeout(1500);
+const secondSong = await barsOfSecond();
+const tabsBefore = await tabInfo();
+check("two songs, both with unsaved changes, the second in front", tabsBefore.length === 2 && tabsBefore.every((t) => t.dirty) && tabsBefore[1].on, tabsBefore);
+
+const updateButton = page.locator("#update-button");
+await updateButton.waitFor({ state: "visible", timeout: 15000 });
+await updateButton.click();
+await page.locator("#update-install").click();
+const popover = page.locator("#update-popover");
+const restartButton = popover.locator("#update-restart");
+await restartButton.waitFor({ state: "visible", timeout: 15000 });
+check("nothing restarts by itself once downloaded", (await fetch(`${url}api/update`).then((r) => r.json())).phase === "ready");
+check(
+  "the panel lists both songs with their unsaved changes kept",
+  (await popover.locator(".update-songs li").count()) === 2 && (await popover.locator('.update-songs li[data-dirty="true"]').count()) === 2 && (await popover.innerText()).includes("unsaved changes kept"),
+  await popover.innerText(),
+);
+check("the button says what comes back", (await restartButton.innerText()) === "Restart and reopen 2 songs", await restartButton.innerText());
+check("saving first is on offer", await popover.locator("#update-save").isVisible());
+await page.waitForTimeout(3000);
+check("it still waits for the click", (await fetch(`${url}api/update`).then((r) => r.json())).phase === "ready");
+
+const ended = new Promise((resolve) => server.once("exit", resolve));
+await restartButton.click();
+await Promise.race([ended, new Promise((_, reject) => setTimeout(() => reject(new Error("the devserver didn't end")), 10000))]);
+check("restarting asked nothing about unsaved changes", !(await page.$("dialog#unsaved")));
+const journalsAfter = readdirSync(join(sessionDir, "songs"));
+check("both journals stayed", journalsAfter.length === 2, journalsAfter);
+check("the restart is noted", existsSync(join(sessionDir, "restart-after-update")));
+
+start(["--fake-updates"]);
+await waitForServer();
+await page.goto(url);
+await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 60000 });
+await page.waitForFunction(() => document.querySelectorAll("#song-tabs [role=tab]").length === 2, null, { timeout: 15000 });
+await page.waitForFunction(() => window.taktloft.view.allColumnsAt > 0 && window.taktloft.view.system !== null, null, { timeout: 60000 });
+await page.waitForTimeout(500);
+check("after the update the songs are open without the start page's offer", (await page.locator("#landing-restore").count()) === 0 && (await page.evaluate(() => document.body.dataset.landing)) !== "true");
+const tabsAfter = await tabInfo();
+check("same tabs, same song in front, all with unsaved changes", JSON.stringify(tabsAfter) === JSON.stringify(tabsBefore), { tabsBefore, tabsAfter });
+check("the user is told what came back", await page.evaluate(() => !document.getElementById("message").hidden && document.getElementById("message-text").textContent.length > 0));
+check("the song in front has its edit", (await barsOfSecond()) === secondSong, { got: await barsOfSecond(), secondSong });
+await showTab(0);
+check("the other song has its edit", (await firstFret()) === firstSong, { got: await firstFret(), firstSong });
+check("the restart's note is used up", !existsSync(join(sessionDir, "restart-after-update")));
+
+// A start that isn't after an update shows the start page: the restore is offered, not done.
+await kill();
+start();
+await waitForServer();
+await page.goto(url);
+await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 60000 });
+check("a normal start still offers the last session on the start page", await page.waitForSelector("#landing-restore", { state: "visible", timeout: 10000 }).then(() => true, () => false));
 
 await browser.close();
 await kill();

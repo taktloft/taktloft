@@ -51,6 +51,17 @@ gone and there are no changes to bring back, a message names it when you restore
 on the command line (or opened from the file manager) opens straight away, without the start
 page; the last session waits on the start page for later.
 
+## After an update
+
+After [updating Taktloft](/getting-started/install/#update-taktloft), the new version opens by
+itself with the songs that were open, in the same tabs and the same song in front, with their
+unsaved changes and the view as you left it. There is nothing to click and no question about
+unsaved changes: they were kept in the journal and come back as they were. A message names the
+songs whose changes came back. Save to keep the changes.
+
+A normal start, after you closed Taktloft yourself, shows the start page and offers the last
+session as described above.
+
 The start page's list of recent songs is kept in the app's settings folder (`recent.json`):
 on Windows `%APPDATA%\de.strassan.taktloft`, on Linux `~/.config/de.strassan.taktloft`, on macOS
 `~/Library/Application Support/de.strassan.taktloft`. It holds the last twelve songs you opened

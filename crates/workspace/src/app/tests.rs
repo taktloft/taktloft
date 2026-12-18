@@ -183,3 +183,127 @@ fn a_refusal_of_the_panels_api_keeps_its_problem_code() {
     let (status, _, _) = failure.http();
     assert!(status == 400 || status == 422);
 }
+
+/// An app on a session folder that stays (the others start from an empty one), like the
+/// next start of the desktop app.
+fn app_on(dir: &std::path::Path) -> Arc<App> {
+    let options = Options {
+        soundfont: Some(dir.join("no-soundfont.sf2")),
+        kit: Some(dir.join("no-kit.zip")),
+        ..Options::default()
+    };
+    let app = Arc::new(App::new(
+        options,
+        Box::new(TestHost {
+            dir: dir.to_path_buf(),
+        }),
+    ));
+    app.set_session_dir(SessionDir::new(dir.join("session")));
+    assert_eq!(app.start(None, false), None);
+    app
+}
+
+/// An update restarts the app while songs have unsaved changes (#661): nothing is asked, the
+/// next start brings every song back by itself, in its tab and with its changes, while a
+/// normal quit starts with the start page's offer and no changes.
+#[test]
+fn an_update_restart_brings_the_songs_back_with_their_unsaved_changes() {
+    let dir = std::env::temp_dir().join(format!("taktloft-app-update-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+
+    // Three songs, all with unsaved changes: a saved one that was changed after the save, a
+    // new one (it has no file, the journal is all there is of it) and the demo in front.
+    let app = app_on(&dir);
+    run(&app, "new_song", json!({ "track": "Gitarre" })).unwrap();
+    run(&app, "set_mixer", json!({ "track": 0, "volume": -3.0 })).unwrap();
+    let saved = json(run(&app, "save", json!({ "name": "first" })).unwrap());
+    assert_eq!(saved["status"], "saved");
+    run(&app, "set_mixer", json!({ "track": 0, "volume": -6.0 })).unwrap();
+    run(&app, "new_song", json!({ "track": "Bass" })).unwrap();
+    run(&app, "set_mixer", json!({ "track": 0, "volume": -9.0 })).unwrap();
+    run(&app, "demo_song", json!({})).unwrap();
+    run(&app, "set_mixer", json!({ "track": 0, "volume": -12.0 })).unwrap();
+    let before = json(run(&app, "songs", json!({})).unwrap());
+    let ids: Vec<_> = before["songs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| (s["id"].clone(), s["dirty"].clone()))
+        .collect();
+    assert_eq!(ids.len(), 3);
+    assert!(ids.iter().all(|(_, dirty)| dirty == true));
+
+    app.close_for_update();
+    drop(app);
+
+    // The next start.
+    let app = app_on(&dir);
+    // The start used the mark up: it is read once, here.
+    assert!(!app.session_dir().unwrap().restart_marked());
+    let last = json(run(&app, "last_session", json!({})).unwrap());
+    assert_eq!(last["afterUpdate"], true);
+    let listed: Vec<_> = last["songs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["unsaved"].clone())
+        .collect();
+    assert_eq!(listed, vec![json!(true); 3]);
+    assert_eq!(
+        json(run(&app, "songs", json!({})).unwrap())["songs"]
+            .as_array()
+            .map(Vec::len),
+        Some(0)
+    );
+
+    let tabs = json(run(&app, "restore_session", json!({})).unwrap());
+    assert_eq!(tabs["missing"], json!([]));
+    let songs = tabs["songs"].as_array().unwrap();
+    assert_eq!(songs.len(), 3);
+    // Same order, same song in front, same changes; the saved song is still its file.
+    let after: Vec<_> = songs
+        .iter()
+        .map(|s| (s["id"].clone(), s["dirty"].clone()))
+        .collect();
+    assert_eq!(after, ids);
+    assert_eq!(tabs["active"], before["active"]);
+    assert_eq!(
+        songs[0]["file"]
+            .as_str()
+            .map(|f| f.ends_with(&format!("first.{NATIVE_EXTENSION}"))),
+        Some(true)
+    );
+    for (index, volume) in [(0, -6.0), (1, -9.0), (2, -12.0)] {
+        let id = songs[index]["id"].as_str().unwrap().to_string();
+        run(&app, "switch_song", json!({ "id": id })).unwrap();
+        let mixer = json(run(&app, "mixer", json!({})).unwrap());
+        assert_eq!(
+            mixer["tracks"][0]["volume"],
+            json!(volume),
+            "song {index}: {mixer}"
+        );
+    }
+    // The songs are back: no second automatic restore, and the mark is gone.
+    assert_eq!(
+        json(run(&app, "last_session", json!({})).unwrap())["afterUpdate"],
+        false
+    );
+    assert!(!app.session_dir().unwrap().restart_marked());
+    app.close_all();
+    drop(app);
+
+    // A normal quit: the changes were decided about, so the start page offers the songs, the
+    // changes aren't there and nothing is restored by itself.
+    let app = app_on(&dir);
+    let last = json(run(&app, "last_session", json!({})).unwrap());
+    assert_eq!(last["afterUpdate"], false);
+    assert!(
+        last["songs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|s| s["unsaved"] == false)
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

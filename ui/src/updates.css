@@ -36,6 +36,8 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  /* In the title bar the toolbar's `nowrap` is inherited: the sentences wrap here. */
+  white-space: normal;
 }
 
 .update-panel progress {
@@ -83,4 +85,34 @@
 
 .settings-section[data-section="updates"] .update-panel {
   margin-top: 6px;
+}
+
+/* The songs that come back after the restart (#661): a name and what happens to its changes.
+   A long list scrolls in itself, so the restart button stays near. */
+.update-songs {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 9em;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  font-size: 12px;
+}
+
+.update-songs li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 8px;
+}
+
+.update-song-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.update-song-state {
+  color: var(--muted);
 }

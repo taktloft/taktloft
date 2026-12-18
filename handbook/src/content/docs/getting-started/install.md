@@ -49,17 +49,20 @@ If it doesn't start, install FUSE 2 (on Ubuntu 22.04 and newer: `sudo apt instal
 ## Update Taktloft
 
 Taktloft looks for a new version when it starts and every few hours. When there is one, an
-**Update available** button appears in the title bar, left of the gear. Click it:
+**Update available** button appears in the title bar, left of the gear. Click it. Updating takes
+two clicks, and nothing restarts until you click the second:
 
-- **Update and restart** downloads the new version (with a progress bar and **Cancel**), asks
-  about unsaved changes as closing the window does
-  ([Save and restore](/how-to/save-and-restore/#closing-with-unsaved-changes)), installs it
-  and starts it. **Restore last session** on the start page brings your songs back, unsaved
-  changes included. If you answer **Cancel** to the question, the button reads **Restart to
-  update** and offers the downloaded update again when you are ready.
+- **Download update** downloads the new version (with a progress bar and **Cancel**). Then it
+  waits; the button in the title bar reads **Restart to update**.
+- The panel then lists your open songs and says which have unsaved changes. **Restart and reopen
+  3 songs** installs the update and starts the new version. **Restarting is safe with unsaved
+  changes:** Taktloft keeps them, asks nothing, and the new version opens every song again by
+  itself, each in its tab with its unsaved changes
+  ([After an update](/how-to/save-and-restore/#after-an-update)). **Save changes first** writes
+  them to their files before you restart, if you prefer that.
 - **What's new** opens the handbook page of that version in your web browser.
 
-Nothing is installed without that click. Taktloft checks each download against a key built into
+Taktloft checks each download against a key built into
 the app and refuses a file that isn't Taktloft's, was changed on the way, or is another version
 than the one offered. On Windows the setup program runs by itself and starts Taktloft again; the
 AppImage replaces itself where it lies (it needs write access to its folder); the `.deb` package

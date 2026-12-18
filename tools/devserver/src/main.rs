@@ -492,7 +492,22 @@ fn answer(app: &Arc<App>, ui: &Path, method: &str, target: &str, body: &[u8]) ->
                 "/api/update/download" => json(fake.download()),
                 "/api/update/cancel" => json(fake.cancel()),
                 _ => match fake.install() {
-                    Ok(_) => (204, "text/plain", Vec::new()).into(),
+                    Ok(_) => {
+                        // With a session folder, the pretend install does what the app does
+                        // (`apps/desktop/src/updates.rs`, #661): the songs close so that their
+                        // unsaved changes stay, the next start opens them by itself, and the
+                        // program ends; the test starts it again. Without one (the update
+                        // flow's own test) nothing ends.
+                        if app.session_dir().is_some() {
+                            app.closing();
+                            app.close_for_update();
+                            std::thread::spawn(|| {
+                                std::thread::sleep(std::time::Duration::from_millis(300));
+                                std::process::exit(0);
+                            });
+                        }
+                        (204, "text/plain", Vec::new()).into()
+                    }
                     Err(message) => (400, "text/plain", message.into_bytes()).into(),
                 },
             };

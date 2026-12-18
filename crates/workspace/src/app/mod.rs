@@ -518,6 +518,26 @@ impl App {
         }
     }
 
+    /// Ends the window's songs for an update that restarts the app (#661): the unsaved changes
+    /// stay in their journals and the session keeps the tabs and the song in front, and the
+    /// next start brings them back by itself, with the changes. Nothing is asked: the journal
+    /// is what a crash would leave, written in full first. Playback stops and the plugins'
+    /// state goes into the songs first, as for a quit.
+    pub fn close_for_update(&self) {
+        self.prepare_quit();
+        let tabs = lock(&self.tabs).take();
+        if let Some(song) = lock(&self.front).song.take() {
+            song.close_keeping_changes();
+        }
+        if let Some(tabs) = tabs {
+            tabs.close_all_keeping_changes();
+        }
+        // After the songs: the mark says the session is complete.
+        if let Some(session) = self.session.get() {
+            session.mark_restart();
+        }
+    }
+
     /// Opens a song by its path, as the open command does (a file dropped on the window, a
     /// file given when the app is started again).
     pub fn open_path(self: &Arc<Self>, path: &Path) -> Result<Reply, Failure> {

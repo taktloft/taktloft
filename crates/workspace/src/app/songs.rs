@@ -123,7 +123,10 @@ pub fn demo_song(app: &Arc<App>, _: &Request) -> Answer {
 pub fn last_session(app: &Arc<App>, _: &Request) -> Answer {
     let answer = match app.session.get() {
         Some(dir) => lock(&app.last).songs(dir),
-        None => LastSessionSongs { songs: Vec::new() },
+        None => LastSessionSongs {
+            songs: Vec::new(),
+            after_update: false,
+        },
     };
     Ok(Reply::JsonText(
         serde_json::to_string(&answer).map_err(|e| Failure::Internal(e.to_string()))?,

@@ -43,7 +43,7 @@ export interface StartFile {
 }
 
 // The answers about songs are generated from the workspace's Rust types (#458): songs.gen.ts.
-export type { LastSessionKind, LastSessionSong, RecentFile, SongInfo } from "./songs.gen";
+export type { LastSessionKind, LastSessionSong, LastSessionSongs, RecentFile, SongInfo } from "./songs.gen";
 import type { SongInfo, SongTabs as SongTabsAnswer } from "./songs.gen";
 
 /** The songs of the window, one per tab, in tab order (`workspace::SongTabs`) with `active`

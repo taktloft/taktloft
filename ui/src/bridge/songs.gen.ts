@@ -45,6 +45,11 @@ export type LastSessionSong = {
 /** The songs of the last session, in tab order. */
 export type LastSessionSongs = {
   songs: Array<LastSessionSong>;
+  /**
+   * The last run ended to install an update (#661): the UI brings the songs back without
+   * asking.
+   */
+  afterUpdate: boolean;
 };
 
 /** A song opened or saved recently. */

@@ -12,7 +12,7 @@
 // smallest case is the WCAG reflow case, 1280×1024 at 400 % = 320×256, a stress test for a
 // desktop app: there only reachability and overlap count, not the page's own scrolling.
 // Known problems are listed in KNOWN with their issue; anything else fails. Needs
-// `tools/devserver --demo`.
+// `tools/devserver --demo --fake-updates` (without the flag the update panel is skipped).
 //
 //   node scripts/edges.mjs [URL] [--only 800x600@200] [--shots DIR]
 
@@ -246,6 +246,26 @@ async function checkDialog(page, where, selector, openIt) {
   await page.locator(selector).waitFor({ state: "hidden", timeout: 3000 }).catch(() => undefined);
 }
 
+/** Brings the pretended update to "downloaded" once: the server keeps it, so the pages after the
+ * first one start with it. False where the server has no pretend updates. */
+let updateReady = null;
+async function prepareUpdate(page) {
+  if (updateReady !== null) return updateReady;
+  updateReady = false;
+  if ((await page.evaluate(async () => (await fetch("api/update")).status)) === 404) return false;
+  try {
+    await page.locator("#update-button").waitFor({ state: "visible", timeout: 20000 });
+    await page.click("#update-button");
+    await page.click("#update-install");
+    await page.locator("#update-restart").waitFor({ state: "visible", timeout: 20000 });
+    await page.keyboard.press("Escape");
+    updateReady = true;
+  } catch {
+    check(false, "update panel", "the pretend update can be downloaded");
+  }
+  return updateReady;
+}
+
 let cases = 0;
 for (const [width, height, sizes, what, stress] of WINDOWS) {
   for (const size of sizes) {
@@ -308,6 +328,20 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
       await page.keyboard.press("Shift+F4");
       await page.locator("#add-track-open").click({ timeout: 3000 });
     });
+    // The title bar's update panel with a downloaded update, listing a song with unsaved
+    // changes (#661): its restart and save buttons have to be reachable.
+    if (await prepareUpdate(page)) {
+      await page.evaluate(() => document.getElementById("score").focus());
+      await page.keyboard.press("Control+Insert");
+      await checkDialog(page, `${label} update panel`, "#update-popover", async () => {
+        await page.click("#update-button", { timeout: 3000 });
+        await page.locator('#update-popover .update-songs li[data-dirty="true"]').waitFor({ state: "visible", timeout: 5000 });
+      });
+      // The demo song is the server's, and the next cases use it: the edit is undone.
+      await page.evaluate(() => document.getElementById("score").focus());
+      await page.keyboard.press("Control+z");
+      await page.waitForTimeout(300);
+    }
     // The start page and its settings dialog (#settings-dialog).
     await page.evaluate(() => {
       document.body.dataset.landing = "true";
