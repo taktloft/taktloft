@@ -5,8 +5,9 @@
 // update is pretended: version 0.9.0 is running, the official channel offers 1.0.0, the
 // pre-release channel 1.1.0-rc.1, the download takes two seconds): the title bar's button
 // appears by itself, its panel, the settings' Updates section with the pre-release channel, the
-// download with progress and Cancel, the question about unsaved changes before installing (and
-// that "cancel" there keeps the update downloaded), and the install.
+// download with progress and Cancel, that the downloaded update waits for the click on restart,
+// that restarting with unsaved changes asks nothing and says what comes back, and the install.
+// The restart itself, with the songs coming back, is `session.mjs`.
 //
 //   node scripts/updates.mjs [URL]     (without the flag the settings have no Updates section: it skips)
 
@@ -68,7 +69,7 @@ await button.click();
 const popover = page.locator("#update-popover");
 check("the button opens a panel", await popover.isVisible());
 check("it names the version, not a pre-release", (await popover.innerText()).includes("Taktloft 1.0.0 is available.") && !(await popover.innerText()).includes("pre-release"), await popover.innerText());
-check("it offers Update and restart and What's new", (await popover.locator("#update-install").isVisible()) && (await popover.getByText("What's new").isVisible()));
+check("it offers Download update and What's new", (await popover.locator("#update-install").isVisible()) && (await popover.getByText("What's new").isVisible()));
 await popover.getByText("What's new").click();
 check("What's new opens the handbook page of that version", (await page.evaluate(() => window.__opened)).at(-1) === "https://docs.taktloft.com/v1.0.0/whats-new/", await page.evaluate(() => window.__opened));
 await page.keyboard.press("Escape");
@@ -106,29 +107,33 @@ await popover.locator("#update-cancel").click();
 check("Cancel stops it and the update stays on offer", await waitFor(async () => (await state()).phase === "available", 5000), await state());
 check("and offers it again", await waitFor(() => popover.locator("#update-install").isVisible(), 5000));
 
-// ---- Unsaved changes: the same question as closing the window ----------------------------------
+// ---- Downloaded: it waits for the user; unsaved changes are no reason to ask (#661) ------------------
 
 await page.keyboard.press("Escape");
 await page.click("canvas", { position: { x: 400, y: 200 } });
 await page.keyboard.press("Control+Insert");
 await page.waitForTimeout(1500);
 await button.click();
+check("the offer says Download update, not restart", (await popover.locator("#update-install").innerText()) === "Download update", await popover.innerText());
 await popover.locator("#update-install").click();
-const unsaved = page.locator("dialog#unsaved");
-check("with unsaved changes, it asks before installing", await unsaved.waitFor({ state: "visible", timeout: 10000 }).then(() => true, () => false));
-await unsaved.locator('[data-choice="cancel"]').click();
-check("Cancel there keeps the update downloaded", (await state()).phase === "ready", await state());
+check("the download finishes", await waitFor(async () => (await state()).phase === "ready", 8000), await state());
+await page.waitForTimeout(2500);
+check("and then nothing restarts by itself", (await state()).phase === "ready" && !(await page.$("dialog#unsaved")), await state());
 check("the button says to restart", (await text("#update-button")) === "Restart to update", await text("#update-button"));
-// The click on the question closed the panel; the button opens it again.
 if (!(await popover.isVisible())) await button.click();
-check("and the panel offers Restart now", await waitFor(() => popover.locator("#update-restart").isVisible(), 3000));
+check("the panel says what comes back", (await popover.innerText()).includes("After the restart these come back:"), await popover.innerText());
+// The panel sits in the toolbar, which doesn't wrap text: its sentences have to (they were cut off).
+check("its sentences wrap instead of being cut off", await popover.locator(".update-text").evaluateAll((all) => all.every((p) => p.scrollWidth <= p.clientWidth)));
+check("it lists the song with its unsaved changes kept", await waitFor(async () => (await popover.locator('.update-songs li[data-dirty="true"]').count()) === 1 && (await popover.innerText()).includes("unsaved changes kept"), 4000), await popover.innerText());
+check("the button names the result", (await popover.locator("#update-restart").innerText()) === "Restart and reopen 1 song", await popover.locator("#update-restart").innerText());
+check("saving first is on offer", await popover.locator("#update-save").isVisible());
+check("so is What's new", await popover.getByText("What's new").isVisible());
 
 await popover.locator("#update-restart").click();
-await unsaved.waitFor({ state: "visible", timeout: 5000 });
-await unsaved.locator('[data-choice="discard"]').click();
-check("Discard installs", await waitFor(async () => (await state()).phase === "installing", 5000), await state());
+check("Restart installs without asking about unsaved changes", await waitFor(async () => (await state()).phase === "installing", 5000), await state());
+check("no question about unsaved changes came up", !(await page.$("dialog#unsaved")));
 if (!(await popover.isVisible())) await button.click();
-check("the panel says Taktloft restarts by itself", (await popover.innerText()).includes("restarts by itself"), await popover.innerText());
+check("the panel says Taktloft restarts by itself and opens the songs again", (await popover.innerText()).includes("restarts by itself and opens your songs again"), await popover.innerText());
 
 check("no script errors", errors.length === 0, errors);
 await browser.close();

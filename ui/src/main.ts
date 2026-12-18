@@ -103,8 +103,9 @@ labelControls();
 const transport = connect();
 // Free instruments to download (#383): the picker, the settings and the first start use it.
 initDownloads(transport);
-// Updating from inside the app (#252): looks by itself, asks about unsaved changes before installing.
-initUpdates(transport, () => confirmAll());
+// Updating from inside the app (#252): looks by itself, downloads on request and restarts on
+// request; unsaved changes stay in their journals and come back (#661).
+initUpdates(transport, { openSongs: () => songs.openSongs(), saveAll: () => songs.saveAll() });
 saveButton.addEventListener("click", () => {
   void session.save(false);
   canvas.focus();
@@ -511,6 +512,8 @@ async function start(): Promise<void> {
   status.textContent = m.firstPage({ ms: harness.firstPage.toFixed(0) });
   const startFile = await transport.startFile();
   await refreshTabs();
+  // An update restarted Taktloft: the songs come back before the start page would show.
+  await songs.restoreAfterUpdate();
   setTabsKnown(true);
   // The window shows what it was left with: the layout of the song in front is only checked.
   const front = frontSong();

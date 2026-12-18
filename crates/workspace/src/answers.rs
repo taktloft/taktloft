@@ -58,8 +58,12 @@ pub struct LastSessionSong {
 
 /// The songs of the last session, in tab order.
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct LastSessionSongs {
     pub songs: Vec<LastSessionSong>,
+    /// The last run ended to install an update (#661): the UI brings the songs back without
+    /// asking.
+    pub after_update: bool,
 }
 
 /// A song opened or saved recently.

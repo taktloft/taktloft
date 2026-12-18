@@ -15,9 +15,10 @@
 //!   matches, and names the version the manifest offers (`requireSignedVersion`, #612: the
 //!   manifest itself isn't signed). An installer that isn't signed with our key is never run.
 //! - **The steps** are the UI's: `update_check`, `update_download` (in the background, the UI
-//!   polls `update_state`), `update_cancel`, and `update_install` once the UI has asked about
-//!   unsaved changes. Installing closes the songs the way closing the window does (the
-//!   journals keep what wasn't saved), runs the installer and starts the app again.
+//!   polls `update_state`), `update_cancel`, and `update_install`, which the user starts
+//!   with a click once the update is downloaded (nothing restarts by itself). Installing closes
+//!   the songs so that their unsaved changes stay in the journals, runs the installer and
+//!   starts the app again; the new version opens the songs again by itself (#661).
 //!
 //! Only a release build updates: not a build from source or from a pull request's CI (version
 //! `0.0.0`), not a program that isn't installed from one of our bundles, and not a build
@@ -296,14 +297,15 @@ pub fn cancel(app: &AppHandle) -> Snapshot {
     inner.snapshot.clone()
 }
 
-/// What happens to the songs before the old version goes, as when the window is closed: the
-/// plugins' state goes into the songs, playback stops, the journals go and the session keeps
-/// the tabs, so the new version opens them again. The UI has asked about unsaved changes.
+/// What happens to the songs before the old version goes: the plugins' state goes into the
+/// songs, playback stops, and the songs close the way a crash leaves them: unsaved changes stay
+/// in their journals, the session keeps the tabs and the song in front, and a mark tells the
+/// new version to open them again by itself (`App::close_for_update`, #661). Nothing is asked:
+/// that is why restarting is safe with unsaved changes.
 fn finish(app: &AppHandle) {
     let state = app.state::<AppState>();
     state.app.closing();
-    state.app.prepare_quit();
-    state.app.close_all();
+    state.app.close_for_update();
     app.cleanup_before_exit();
 }
 

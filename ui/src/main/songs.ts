@@ -114,10 +114,10 @@ export function installSongs(deps: SongDeps) {
 
   async function refreshLanding(): Promise<void> {
     const [last, recent] = await Promise.all([
-      transport.lastSession().catch(() => []),
+      transport.lastSession().catch(() => null),
       transport.recentFiles().catch(() => []),
     ]);
-    setLastSession(last);
+    setLastSession(last?.songs ?? []);
     setRecentFiles(recent);
   }
 
@@ -331,6 +331,16 @@ export function installSongs(deps: SongDeps) {
     void refreshLanding();
   }
 
+  /** At start, after an update restarted Taktloft (#661): the songs of the last session come back
+   * by themselves, with their unsaved changes, where a normal start offers them on the start page. */
+  async function restoreAfterUpdate(): Promise<void> {
+    if (songTabs().songs.length > 0) return;
+    const last = await transport.lastSession().catch(() => null);
+    if (!last?.afterUpdate || last.songs.length === 0) return;
+    setLastSession(last.songs);
+    await restoreSession();
+  }
+
   async function forgetRecent(path: string): Promise<void> {
     try {
       setRecentFiles(await transport.forgetRecent(path));
@@ -400,6 +410,29 @@ export function installSongs(deps: SongDeps) {
       if (songTabs().active !== song.id) return false;
       if ((await session.confirmUnsaved()) === "cancel") return false;
     }
+    return true;
+  }
+
+  /** The songs of the window in tab order, as the host has them now: for the update panel. */
+  async function openSongs(): Promise<{ name: string; dirty: boolean }[]> {
+    const tabs = await transport.songs().catch(() => songTabs());
+    return tabs.songs.map((song) => ({ name: song.name || m.untitledSong(), dirty: song.dirty }));
+  }
+
+  /** Saves every song with unsaved changes (a song without a file asks for a name); the song
+   * in front stays in front. False if one wasn't saved. */
+  async function saveAll(): Promise<boolean> {
+    const original = songTabs().active;
+    const tabs = await transport.songs().catch(() => songTabs());
+    for (const song of tabs.songs) {
+      if (!song.dirty) continue;
+      if (song.id !== songTabs().active) {
+        await switchSong(song.id);
+        if (songTabs().active !== song.id) return false;
+      }
+      if (!(await session.save(false))) return false;
+    }
+    if (songTabs().active !== original) await switchSong(original);
     return true;
   }
 
@@ -493,5 +526,8 @@ export function installSongs(deps: SongDeps) {
     closeSong,
     switchStep,
     confirmAll,
+    openSongs,
+    saveAll,
+    restoreAfterUpdate,
   };
 }

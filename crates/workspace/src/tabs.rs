@@ -256,6 +256,14 @@ impl Tabs {
         }
     }
 
+    /// Like [`Tabs::close_all`], for a restart that brings the songs back with their unsaved
+    /// changes ([`Workspace::close_keeping_changes`]).
+    pub fn close_all_keeping_changes(self) {
+        for song in self.parked {
+            song.close_keeping_changes();
+        }
+    }
+
     /// The song `id`, in front or not (never the placeholder).
     pub fn song<'a>(&'a self, active: &'a Workspace, id: &str) -> Option<&'a Workspace> {
         if self.order.is_empty() {

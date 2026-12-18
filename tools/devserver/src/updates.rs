@@ -13,7 +13,9 @@
 //!                                  nothing; `fail`: the look fails)
 //! POST /api/update/download        "downloads" 70 MB in two seconds
 //! POST /api/update/cancel
-//! POST /api/update/install         once downloaded; prints `update installed VERSION`
+//! POST /api/update/install         once downloaded; prints `update installed VERSION`. With
+//!                                  `--session-dir` it then ends like the app does (the songs
+//!                                  close keeping their unsaved changes, the program exits, #661)
 //! ```
 
 use std::sync::Mutex;

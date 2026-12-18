@@ -769,3 +769,77 @@ fn the_last_session_waits_for_the_start_page() {
     drop(restored);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_restart_mark_counts_for_an_hour() {
+    let dir = temp("restart-mark");
+    let session = SessionDir::new(dir.join("session"));
+    assert!(!session.restart_marked());
+    session.mark_restart();
+    assert!(session.restart_marked());
+    // One that a failed update left behind is no use long after.
+    let hours_ago = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs()
+        - 2 * 60 * 60;
+    std::fs::write(
+        session.path().join("restart-after-update"),
+        hours_ago.to_string(),
+    )
+    .unwrap();
+    assert!(!session.restart_marked());
+    std::fs::write(session.path().join("restart-after-update"), "no time").unwrap();
+    assert!(!session.restart_marked());
+    session.mark_restart();
+    session.clear_restart_mark();
+    assert!(!session.restart_marked());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// What an update restart relies on (#661): closing for it keeps the unsaved changes, with
+/// the view, where a normal close (the user decided) deletes them.
+#[test]
+fn closing_for_a_restart_keeps_the_changes_and_a_normal_close_does_not() {
+    let dir = temp("restart-close");
+    let session = SessionDir::new(dir.join("session"));
+    let song = dir.join("song.tlft");
+    let mut ws = Workspace::demo(Some(&session));
+    ws.save_blocking(Some(&song)).unwrap();
+    type_fret(&mut ws.engine, 9);
+    ws.set_view(serde_json::json!({"mode": "page", "zoom": 1.5}));
+    let expected = ws.engine.document().score().clone();
+    assert!(ws.engine.is_dirty());
+    ws.close_keeping_changes();
+
+    let (mut restored, missing) = Workspace::restore(&session);
+    assert!(missing.is_empty());
+    let r = restored.remove(0);
+    assert!(r.from_journal);
+    assert!(r.workspace.engine.is_dirty());
+    assert_eq!(r.workspace.engine.document().score(), &expected);
+    assert_eq!(
+        r.workspace.view_state(),
+        Some(&serde_json::json!({"mode": "page", "zoom": 1.5}))
+    );
+
+    // A song without changes closes as always: the file is what comes back.
+    let mut ws = r.workspace;
+    ws.save_blocking(None).unwrap();
+    ws.close_keeping_changes();
+    let (mut restored, _) = Workspace::restore(&session);
+    let r = restored.remove(0);
+    assert!(!r.from_journal);
+    assert_eq!(r.workspace.engine.document().score(), &expected);
+
+    // A normal close of a changed song throws the changes away.
+    let mut ws = r.workspace;
+    type_fret(&mut ws.engine, 4);
+    ws.flush();
+    ws.close();
+    let (mut restored, _) = Workspace::restore(&session);
+    let r = restored.remove(0);
+    assert!(!r.from_journal);
+    assert_eq!(r.workspace.engine.document().score(), &expected);
+    let _ = std::fs::remove_dir_all(&dir);
+}
