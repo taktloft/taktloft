@@ -193,8 +193,8 @@ pushes from the owner's.
 - After opening a pull request, subscribe to it and fix what CI reports with a new commit
   (never skip or weaken a check to get green); see "How a task runs". At the start of a
   session look at the latest nightly run on `main` (`gh run list --workflow ci.yml --branch
-  main --limit 3`, `gh run view`) and, if it failed, fix it on a branch like any other change (or file an issue if it
-  is more than a small fix).
+  main --limit 3`, `gh run view`) and, if it failed, fix it on a branch like any other change
+  (or file an issue if it is more than a small fix).
 
 ## Documentation: every user-facing change updates the handbook
 
