@@ -137,7 +137,9 @@ check(await trackSound(drums, (t) => t.bank === 0, 15000), "undo goes back to th
 check((await poll(async () => (await kitSelect.inputValue()) === "0", { timeout: 10000 })) !== null, "the dropdown follows the undo");
 await radio("kit").check();
 check(await trackSound(drums, (t) => t.choice === "kit" && t.plays === "kit", 30000), "the kit can be chosen again");
-check((await kitSelect.count()) === 0, "the kit dropdown is only there for the SoundFont");
+// The API has the kit before the page has its own reply: wait for the page (on a busy runner the
+// check raced it), then it must be gone.
+check((await poll(async () => (await kitSelect.count()) === 0, { timeout: 10000 })) !== null, "the kit dropdown is only there for the SoundFont");
 
 // An impossible choice is refused by the server and reported; so is "auto" (#482).
 const status = (kind) => page.evaluate(async ([t, k]) => (await fetch(`api/sounds/set?track=${t}&kind=${k}`, { method: "POST" })).status, [drums, kind]);
