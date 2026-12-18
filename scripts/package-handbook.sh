@@ -16,7 +16,10 @@
 #
 # A page can't be moved between folders after the build (every link and asset path carries the
 # base, handbook/astro.config.mjs), so each place a handbook is served gets its own build.
-# `docgen release` is not run here: the handbook is built from the tag as it is.
+# The What's new page is written by the build itself (scripts/whats-new.mjs, #665) from the
+# entries and the release tags: a stable version is its first section, and nothing is
+# committed when a release is published. It needs the tags (a checkout with fetch-depth: 0),
+# and HANDBOOK_VERSION, set below, tells it which version this is.
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -51,7 +54,7 @@ mkdir -p "$work/pack" "$out"
 
 build() { # base, folder
     rm -rf handbook/dist
-    HANDBOOK_BASE="$1" ./build.sh --ci handbook
+    HANDBOOK_VERSION="$version" HANDBOOK_BASE="$1" ./build.sh --ci handbook
     mv handbook/dist "$work/pack/$2"
 }
 

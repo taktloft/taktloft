@@ -54,7 +54,6 @@ test("the size cap counts code, not generated files, lockfiles, tests or change 
     "ui/package-lock.json",
     "ui/src/bridge/api.gen.ts",
     "handbook/changes/12-thing.md",
-    "handbook/src/content/docs/whats-new/index.md",
     "handbook/src/content/docs/reference/keyboard-shortcuts.md",
     "crates/model/tests/roundtrip.rs",
     "crates/model/src/tests.rs",

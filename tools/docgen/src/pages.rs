@@ -10,22 +10,19 @@ use std::path::Path;
 use anyhow::Result;
 use io_gp::{FORMATS, Gap, Support};
 
-use crate::whatsnew;
-
 pub struct Page {
     /// Relative to `handbook/src/content/docs/`.
     pub path: String,
     pub text: String,
 }
 
-pub fn generated(root: &Path) -> Result<Vec<Page>> {
-    Ok(vec![
+pub fn generated() -> Vec<Page> {
+    vec![
         file_formats(Lang::En),
         file_formats(Lang::De),
         keyboard_shortcuts(Lang::En),
         keyboard_shortcuts(Lang::De),
-        whatsnew::generated(root)?,
-    ])
+    ]
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -327,8 +324,8 @@ fn german_page_exists(page: &str) -> bool {
 
 /// The German pages that people translate, as paths relative to the docs folder (starting with
 /// `de/`): all of them but the generated ones, which always follow the code.
-pub fn german_pages(root: &Path, docs: &Path) -> Result<Vec<String>> {
-    let generated: Vec<String> = generated(root)?.into_iter().map(|p| p.path).collect();
+pub fn german_pages(docs: &Path) -> Result<Vec<String>> {
+    let generated: Vec<String> = generated().into_iter().map(|p| p.path).collect();
     let mut pages = Vec::new();
     collect(docs, &docs.join("de"), &mut pages)?;
     pages.retain(|p| !generated.contains(p));

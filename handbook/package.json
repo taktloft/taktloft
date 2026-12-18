@@ -4,8 +4,8 @@
   "type": "module",
   "license": "CC-BY-4.0",
   "scripts": {
-    "dev": "astro dev",
-    "build": "astro build",
+    "dev": "node ../scripts/whats-new.mjs && astro dev",
+    "build": "node ../scripts/whats-new.mjs && astro build",
     "preview": "astro preview"
   },
   "dependencies": {

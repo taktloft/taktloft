@@ -217,10 +217,12 @@ start of M01) is part of every feature. Details in `docs/PLAN.md` §18.1.
 - **What's new: one small file per change** (#408). Add `handbook/changes/<issue>-<slug>.md`
   with the front matter `issue:`, `added:` (today, `YYYY-MM-DD`; add `THH:MM` UTC to order
   entries of one day) and optionally `area:`, then the entry's text as it should read on the
-  page (no leading `- `), written like the entries on the page. Never edit or read
-  `whats-new/index.md`: it is generated (`cargo run -p docgen -- write`) and `docgen check`
-  fails when it is out of date. A fragment counts as a handbook change for the `Docs:`
-  trailer check. `docgen release X.Y.Z` moves the files under that version at release time.
+  page (no leading `- `), written like the entries on the page. The page
+  `whats-new/index.md` is not in the repository (git-ignored): every handbook build writes it
+  (`scripts/whats-new.mjs`, #665) from the entries and the release tags, so never edit or read
+  it, and never move, rename or delete an entry when releasing. A fragment counts as a handbook
+  change for the `Docs:` trailer check. Publishing a release in GitHub is all a release needs
+  for the page: the new version becomes its first section.
 - **A feature changes the English handbook only** (#407). Don't edit the German pages
   (`handbook/src/content/docs/de/`) with a feature, and don't ask for German in the `Docs:`
   trailer: they are brought up to date in one batch before 1.0 (M09, #255). Each German page's
