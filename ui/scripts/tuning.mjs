@@ -6,6 +6,8 @@
 // lowest string; presets, a typed tuning, a note name typed into a string, strings numbered from
 // the highest, the limit of 12 strings, and one Undo per change. Needs `tools/devserver --demo`.
 //
+// The inspection is held back by 0.7 s throughout, to catch results that arrive late (#664).
+//
 //   node scripts/tuning.mjs [URL]
 
 import { launchBrowser, poll } from "./browser.mjs";
@@ -21,6 +23,13 @@ function check(ok, what, detail) {
 const page = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
+// The inspection answers late, as on a busy machine: one asked before a click can arrive after
+// it, and the fields must not go back to the old tuning then (#664).
+await page.route(/\/api\/inspect$/, async (route) => {
+  const response = await route.fetch();
+  await new Promise((r) => setTimeout(r, 700));
+  await route.fulfill({ response });
+});
 const address = new URL(url);
 address.searchParams.set("demo", "");
 await page.goto(address.href);
@@ -128,7 +137,7 @@ await preset.selectOption(await optionOf("Standard (E A D G B E)"));
 await poll(async () => (await tuning()).join(" ") === "40 45 50 55 59 64", { timeout: 5000 });
 for (let n = 7; n <= 12; n++) {
   await section.getByRole("button", { name: /String below/ }).click();
-  await strings(n);
+  if (!(await strings(n))) check(false, `the ${n}th string appears`, await tuning());
 }
 check((await tuning()).length === 12, "twelve strings", await tuning());
 check(await section.getByRole("button", { name: /String below/ }).isDisabled(), "no more can be added below");

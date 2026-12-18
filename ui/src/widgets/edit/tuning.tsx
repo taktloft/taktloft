@@ -43,6 +43,12 @@ const PRESET_NAMES: Record<string, () => string> = {
 
 const presetLabel = (p: Preset): string => `${PRESET_NAMES[p.id]()} (${presetLetters(p)})`;
 
+/** How long a change waits for the inspection to show it before the fields go by the inspection
+ *  again. */
+const GIVE_UP_MS = 3000;
+
+const sameTuning = (a: readonly number[], b: readonly number[]): boolean => a.length === b.length && a.every((v, i) => v === b[i]);
+
 export function TuningFields(props: { app: AppStore }) {
   const data = useInspection(true);
   const [keep, setKeep] = createSignal<"frets" | "pitches">("pitches");
@@ -52,7 +58,20 @@ export function TuningFields(props: { app: AppStore }) {
   // that a second click works on the first click's result.
   const [pending, setPending] = createSignal<number[] | null>(null);
   const staff = () => data()?.track?.staves[0] ?? null;
-  createEffect(on(() => staff()?.tuning, () => setPending(null), { defer: true }));
+  // Only an inspection that shows what was asked for ends the wait: one that was started before
+  // the click can arrive after it, and with the old tuning the next click would build on that
+  // and lose a string (#664). If it never shows it (the song changed some other way), the
+  // wait ends by itself.
+  createEffect(
+    on(
+      () => staff()?.tuning,
+      (now) => {
+        const asked = pending();
+        if (asked && (!now || sameTuning(now, asked))) setPending(null);
+      },
+      { defer: true },
+    ),
+  );
   const strings = (): number[] => pending() ?? staff()?.tuning ?? [];
 
   const apply = async (next: number[], shift: number) => {
@@ -61,6 +80,7 @@ export function TuningFields(props: { app: AppStore }) {
     setPending(next);
     const made = await change(props.app, { tuning: { staff: s.id, strings: next, keep: keep(), shift } }, true);
     if (!made) setPending(null);
+    else setTimeout(() => pending() === next && setPending(null), GIVE_UP_MS);
   };
   const setPitch = (k: number, midi: number) => {
     if (midi < 0 || midi > 127) return;
