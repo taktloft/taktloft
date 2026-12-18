@@ -29,9 +29,12 @@ owner-routed) pull request without the owner having to step in.
    - Subscribe to its activity (`subscribe_pr_activity`) as soon as it is open, and fix every
      CI failure with a new commit until CI passes.
    - If the merge rule (see "Git") needs an independent verifier, start it yourself once CI
-     has passed: a fresh session (`create_session`, preferably another model than yours) told
+     has passed (the merge guard fails until `owner-approved` where it routes to the owner;
+     that doesn't count): a fresh session (`create_session`, preferably another model than yours) told
      to run the `verify-pr` skill on the pull request. Watch the pull request for its verdict
-     comment, fix what is right, and say in the pull request why you leave any finding.
+     comment, fix what is right, and say in the pull request why you leave any finding. The
+     verifier posts with the owner's token, so its comment may not arrive as a pull request
+     event: also check its session (`get_session`) with a `send_later` check-in.
    - Merge when the merge rule allows it; otherwise say what it waits for (`owner-approved`).
 
 The owner's other checkpoints stay: mock-ups for UI changes (below) and `owner-approved` for
