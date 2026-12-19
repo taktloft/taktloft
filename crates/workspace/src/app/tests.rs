@@ -510,6 +510,11 @@ fn journals_do_not_pile_up_when_nobody_wants_them_any_more() {
     // Edit, save, close the tab.
     run(&app, "new_song", json!({ "track": "Gitarre" })).unwrap();
     run(&app, "set_mixer", json!({ "track": 0, "volume": -3.0 })).unwrap();
+    // The song's worker thread writes the journal: wait for it, a while at most (#687).
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while journal_folders(&dir).is_empty() && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
     assert_eq!(
         journal_folders(&dir).len(),
         1,
