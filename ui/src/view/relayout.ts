@@ -100,7 +100,7 @@ export abstract class ViewRelayout extends ViewTabs {
 
   /** The page view cuts its systems again when the view or the zoom changed the width; both
    * views start again when a track needs another height for its controls. */
-  private scheduleRelayout(): void {
+  protected scheduleRelayout(): void {
     if (!this.system) return;
     clearTimeout(this.relayoutTimer);
     this.relayoutTimer = setTimeout(() => {
