@@ -21,6 +21,9 @@ thiserror.workspace = true
 zip.workspace = true
 
 [dev-dependencies]
+io-gp.workspace = true
+proptest.workspace = true
+testgen.workspace = true
 timing.workspace = true
 
 [lints]

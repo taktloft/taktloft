@@ -80,6 +80,16 @@ tests, the handbook's generated pages, licences and the browser tests. The brows
 the user interface in a browser against `tools/devserver`, which serves the engine over HTTP;
 see `tools/devserver/README.md`.
 
+Some checks are stricter than the code that was there before them: clippy's `unwrap_used`,
+`expect_used`, `dbg_macro` and `todo` outside tests and `tools/` (and `indexing_slicing` in the
+file readers, `crates/io-*`), and in `ui/` TypeScript's `noUncheckedIndexedAccess` and oxlint's
+rules against promises nobody awaits. The older uses are counted per file in
+`lint-baseline.json` and `ui/lint-baseline.json`, and a count may only shrink. When you remove
+some, the check asks you to lower the count: `cargo run -q -p lintcheck -- --update-baseline`,
+or `node scripts/typecheck.mjs --update-baseline` in `ui/`. Where a panic is right, say why:
+`#[expect(clippy::unwrap_used, reason = "...")]`. Unit tests of the interface's logic are
+`ui/src/**/*.test.ts` (Vitest, `npm run unit` in `ui/`).
+
 CI also runs mutation testing on the code a pull request changes in `model`, `timing`,
 `playback`, `io-gp` and `document`: it changes that code one small bug at a time and fails
 when the tests still pass. `node scripts/mutants.mjs` runs it locally (it needs

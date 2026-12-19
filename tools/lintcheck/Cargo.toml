@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: 2026 Taktloft contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[package]
+name = "lintcheck"
+description = "Runs clippy; the stricter lints of #633 have a baseline that only shrinks (lint-baseline.json)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true
+
+# Architecture layer (ADR 0009); the rules are in the workspace Cargo.toml.
+[package.metadata.taktloft]
+layer = "tool"

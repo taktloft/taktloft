@@ -115,13 +115,15 @@ function StylesheetFields(props: { app: AppStore }) {
             <button
               type="button"
               id="stylesheet-save-default"
-              onClick={async () => {
-                // Asked afresh: the section catches up with edits only when typing pauses.
-                const current = (await editorApi().inspect())?.stylesheet ?? s();
-                saveDefault(current);
-                setSaved(true);
-                props.app.actions.showMessage(m.stylesheetDefaultSaved());
-              }}
+              onClick={() =>
+                void (async () => {
+                  // Asked afresh: the section catches up with edits only when typing pauses.
+                  const current = (await editorApi().inspect())?.stylesheet ?? s();
+                  saveDefault(current);
+                  setSaved(true);
+                  props.app.actions.showMessage(m.stylesheetDefaultSaved());
+                })()
+              }
             >
               {m.stylesheetSaveDefault()}
             </button>

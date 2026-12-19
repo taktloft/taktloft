@@ -15,6 +15,10 @@
 //! Everything it skips is counted in [`FileInfo::not_imported`], so running `gpstat` over a
 //! set of files shows what the importer still lacks.
 
+// A parser indexes into bytes that come from a file: a bad index is a panic on a broken file,
+// so it is a lint here (#633; existing uses in lint-baseline.json).
+#![warn(clippy::indexing_slicing)]
+
 use std::collections::BTreeMap;
 
 use model::Score;
