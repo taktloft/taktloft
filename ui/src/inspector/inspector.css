@@ -251,3 +251,17 @@
 .edit-fold[open] > summary::before {
   content: "▾";
 }
+
+.compact-stack {
+  display: grid;
+  justify-items: stretch;
+  gap: 4px;
+}
+.compact-stack .compact-level {
+  font-size: 11px;
+  padding: 2px;
+  background: var(--bg2);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}

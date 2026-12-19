@@ -11,6 +11,7 @@ mod cues;
 mod inserts;
 mod mixer;
 mod parallel;
+mod pdc;
 mod render;
 
 /// Outputs a constant 1.0 while any note is held; counts the events it got.

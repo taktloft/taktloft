@@ -16,12 +16,44 @@ use model::Score;
 use crate::api;
 
 /// The loudest a fader goes (a little headroom for quiet tracks).
-pub const MAX_DB: f32 = 6.0;
+pub const MAX_DB: f32 = model::VOLUME_MAX_DB;
+
+/// Independent drum fader before the track's inserts and fader.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct DrumFader {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mono: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    pub track: usize,
+    pub key: u8,
+    pub db: f32,
+    pub mute: bool,
+    pub solo: bool,
+}
+pub(crate) fn apply_drums(mixer: &Mixer, faders: &[DrumFader]) {
+    for track in 0..mixer.len() {
+        let solo = faders.iter().any(|d| d.track == track && d.solo);
+        let mut gains = if solo { [0.; 128] } else { [1.; 128] };
+        for k in 0..128 {
+            mixer.set_drum_image(track, k, None);
+        }
+        for d in faders.iter().filter(|d| d.track == track && d.key < 128) {
+            mixer.set_drum_image(track, usize::from(d.key), d.mono);
+            gains[usize::from(d.key)] = if d.solo || (!d.mute && !solo) {
+                db_to_gain(d.db)
+            } else {
+                0.
+            };
+        }
+        mixer.set_drums(track, &gains);
+    }
+}
 
 /// One track's mixer settings.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TrackMix {
-    /// `MIN_DB` (-60) and below is silence.
+    /// `MIN_DB` (-100) and below is silence.
     pub volume_db: f32,
     /// -1.0 (left) to 1.0 (right).
     pub pan: f32,

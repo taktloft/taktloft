@@ -12,15 +12,30 @@ use crate::{Settings, Status};
 /// `{"state":"countIn","beat":1,"beats":4}` or
 /// `{"state":"playing","bar":3,"offset":0.25,"seconds":7.5,"x":123.5}`, with `x` from `playhead_x`
 /// (staff spaces from the system start). While playing or counting in, `meters` (if any) adds
-/// `,"meters":{"tracks":[0.1234,...],"master":[0.5,0.4]}`: the peak levels since the last poll.
+/// `,"meters":{"tracks":[[0.1234,0.25],...],"master":[0.5,0.4]}`: the peak levels since the last poll.
 pub fn status_json(
     status: Status,
     playhead_x: impl FnOnce(usize, f64) -> Option<f32>,
     meters: Option<&Meters>,
 ) -> String {
     let meters = meters.map(|m| MeterFrame {
-        tracks: m.tracks.iter().map(|v| rounded(*v, 4)).collect(),
-        master: [rounded(m.master[0], 4), rounded(m.master[1], 4)],
+        drums: (!m.drums.is_empty()).then(|| m.drums.clone()),
+        rms: (!m.rms.is_empty()).then(|| m.rms.iter().map(|v| v.map(|x| rounded(x, 7))).collect()),
+        bus_rms: (!m.bus_rms.is_empty())
+            .then(|| m.bus_rms.iter().map(|v| v.map(|x| rounded(x, 7))).collect()),
+        master_rms: (m.master_rms != [0.; 2]).then(|| m.master_rms.map(|x| rounded(x, 7))),
+        buses: (!m.buses.is_empty()).then(|| {
+            m.buses
+                .iter()
+                .map(|v| v.map(|sample| rounded(sample, 7)))
+                .collect()
+        }),
+        tracks: m
+            .tracks
+            .iter()
+            .map(|v| v.map(|sample| rounded(sample, 7)))
+            .collect(),
+        master: m.master.map(|sample| rounded(sample, 7)),
     });
     to_json(&match status {
         Status::Stopped => PlaybackStatus::Stopped,
@@ -63,7 +78,12 @@ mod tests {
 
     fn meters() -> Meters {
         Meters {
-            tracks: vec![0.1, 0.5],
+            drums: vec![],
+            buses: vec![],
+            rms: vec![],
+            bus_rms: vec![],
+            master_rms: [0.; 2],
+            tracks: vec![[0.1, 0.2], [0.5, 0.0]],
             master: [0.25, 1.0],
         }
     }
@@ -78,7 +98,7 @@ mod tests {
         assert_eq!(
             read(status_json(status, |_, _| None, Some(&meters()))),
             serde_json::json!({"state": "countIn", "beat": 1, "beats": 4,
-                "meters": {"tracks": [0.1, 0.5], "master": [0.25, 1.0]}})
+                "meters": {"tracks": [[0.1,0.2], [0.5,0.0]], "master": [0.25, 1.0]}})
         );
         assert_eq!(
             status_json(status, |_, _| None, None),
@@ -110,7 +130,7 @@ mod tests {
         // A bar the layout doesn't have: no x, but the key stays (the UI reads null).
         assert_eq!(
             status_json(Status::Playing(cursor), |_, _| None, Some(&meters())),
-            r#"{"state":"playing","bar":3,"offset":0.25,"seconds":7.5,"x":null,"meters":{"tracks":[0.1,0.5],"master":[0.25,1.0]}}"#
+            r#"{"state":"playing","bar":3,"offset":0.25,"seconds":7.5,"x":null,"meters":{"tracks":[[0.1,0.2],[0.5,0.0]],"master":[0.25,1.0]}}"#
         );
     }
 }

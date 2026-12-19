@@ -30,7 +30,7 @@ struct State {
     plugins: Vec<PluginInfo>,
     scanning: bool,
     /// Plugin files that failed to load in the last scan.
-    failed: usize,
+    skipped: Vec<String>,
 }
 
 /// The installed plugins.
@@ -72,6 +72,8 @@ impl Catalog {
     /// As [`Catalog::new`], scanning `folders` too (always, in addition to the standard
     /// folders).
     pub fn with_folders(cache: Option<PathBuf>, folders: Vec<PathBuf>) -> Catalog {
+        // A fixture-only scan must neither read nor replace the user's normal catalog.
+        let cache = cache.filter(|_| std::env::var_os("TAKTLOFT_PLUGIN_PATH_ONLY").is_none());
         let plugins = cache.as_deref().and_then(read_cache);
         let catalog = Catalog {
             state: Arc::new(Mutex::new(State {
@@ -89,6 +91,10 @@ impl Catalog {
 
     /// Scans on another thread (a scan already running goes on).
     pub fn rescan(&self) {
+        #[cfg(test)]
+        if std::env::var_os("TAKTLOFT_PLUGIN_PATH_ONLY").is_none() {
+            return;
+        }
         {
             let mut state = self.state.lock().unwrap();
             if state.scanning {
@@ -119,7 +125,15 @@ impl Catalog {
                 }
                 let mut state = state.lock().unwrap();
                 state.plugins = found;
-                state.failed = failures.len();
+                state.skipped = failures
+                    .into_iter()
+                    .map(|(p, _)| {
+                        p.file_name()
+                            .unwrap_or_default()
+                            .to_string_lossy()
+                            .into_owned()
+                    })
+                    .collect();
                 state.scanning = false;
             })
             .expect("the scan thread starts");
@@ -208,7 +222,8 @@ impl Catalog {
         let state = self.state.lock().unwrap();
         api::PluginList {
             scanning: state.scanning,
-            failed: state.failed,
+            failed: state.skipped.len(),
+            skipped: state.skipped.clone(),
             plugins: state
                 .plugins
                 .iter()

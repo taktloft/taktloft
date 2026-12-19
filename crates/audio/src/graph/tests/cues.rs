@@ -79,7 +79,7 @@ fn a_scheduled_cue_swaps_automation_at_its_frame() {
     g.set_playing(true);
     let cue = Box::new(Cue {
         sequences: Vec::new(),
-        automation: crate::Automation::once(vec![volume_lane(0, -60.0)], 1000.0),
+        automation: crate::Automation::once(vec![volume_lane(0, crate::MIN_DB)], 1000.0),
         position: 0,
         at: Some(500),
         instruments: Vec::new(),

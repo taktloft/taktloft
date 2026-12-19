@@ -31,8 +31,26 @@ pub(crate) fn rounded(value: impl Into<f64>, digits: i32) -> f64 {
 /// The peak levels since the last poll (linear; 1.0 is full scale).
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 pub struct MeterFrame {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(
+        optional,
+        type = "Array<[number,number,[number,number],[number,number]]>"
+    )]
+    pub drums: Option<Vec<audio::DrumReading>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub rms: Option<Vec<[f64; 2]>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub bus_rms: Option<Vec<[f64; 2]>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub master_rms: Option<[f64; 2]>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub buses: Option<Vec<[f64; 2]>>,
     /// Linear peak per track since the last poll (0..; above 1 clips).
-    pub tracks: Vec<f64>,
+    pub tracks: Vec<[f64; 2]>,
     pub master: [f64; 2],
 }
 
@@ -82,7 +100,7 @@ pub enum AudioExportStatus {
 /// One track's mixer settings.
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 pub struct TrackMix {
-    /// Decibels: MIN_DB (-60) is silence.
+    /// Decibels: MIN_DB (-100) is silence.
     pub volume: f64,
     /// -1 (left) to 1 (right).
     pub pan: f64,
@@ -119,6 +137,7 @@ pub struct PluginList {
     pub scanning: bool,
     /// Plugin files that failed to load in the last scan.
     pub failed: usize,
+    pub skipped: Vec<String>,
     pub plugins: Vec<PluginEntry>,
 }
 
@@ -159,15 +178,23 @@ pub struct InsertInfo {
     /// The plugin has a window of its own.
     pub editor: bool,
     pub editor_open: bool,
+    pub crashed: bool,
+    pub sidechain: bool,
 }
 
 /// The inserts of the open song: per track and on the master, in processing order.
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 pub struct InsertState {
+    /// Mono channel ids, including instrument returns. Other strips are stereo.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub mono: Option<Vec<usize>>,
     /// How many inserts a track has room for.
     pub max: usize,
     /// Plugins saved with the song that are no longer installed (left out).
     pub missing: Vec<String>,
+    pub routing: String,
+    pub buses: Vec<Vec<InsertInfo>>,
     pub master: Vec<InsertInfo>,
     pub tracks: Vec<Vec<InsertInfo>>,
 }
@@ -194,6 +221,7 @@ pub struct TrackPlugin {
     pub format: &'static str,
     pub editor: bool,
     pub editor_open: bool,
+    pub crashed: bool,
 }
 
 /// What one track plays on.

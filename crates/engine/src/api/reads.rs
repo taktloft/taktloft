@@ -364,6 +364,7 @@ pub enum LaneJson {
 /// A piece of the track's kit in the drum grid.
 #[derive(Clone, Debug, Serialize, TS)]
 pub struct GridPiece {
+    pub key: u8,
     pub index: usize,
     pub name: String,
     pub midi: u8,

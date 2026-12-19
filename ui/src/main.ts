@@ -55,6 +55,7 @@ import { installTitleSearch } from "./main/titlesearch";
 import { registerNoteTab } from "./inspector/note-tab";
 import { registerStylesheetSection } from "./inspector/stylesheet";
 import { mixerPanel } from "./mixer/mixer";
+import { registerStripSection } from "./mixer/inspectorstrip";
 import { automationPanel } from "./automation/automation";
 import { overviewPanel } from "./overview/overview";
 import { installShortcuts } from "./shell/commands";
@@ -138,6 +139,7 @@ const actions: AppActions = {
   selectTrack: (track) => app.set("selection", "track", track),
   togglePlay: () => togglePlay(),
   playFromCursor: () => playFromCursor(),
+  showAutomation:()=>dock.show("automation",true),
   focusScore: () => {
     // From a pop-out window the main window comes first.
     window.focus();
@@ -158,6 +160,8 @@ const { changeMix, refreshMixer, refreshInserts, installMetronomeVolume } = inst
 
 registerPanel(inspectorPanel);
 registerPanel(mixerPanel);
+// "Level and pan" in the Edit panel is the mixer's channel strip of the track.
+registerStripSection();
 registerPanel(overviewPanel);
 registerPanel(automationPanel);
 // The settings (#96): closed, and floating over the window when opened.
@@ -165,6 +169,19 @@ registerPanel(settingsPanel);
 // Editing (M2): the drum grid is tabbed with the mixer and hidden until a drum staff is chosen.
 registerPanel(drumGridPanel);
 setDrumGridApi(editorApi());
+let colorRevision=0;
+let colorTimer:ReturnType<typeof setTimeout>;
+function refreshColors(){
+ const current=++colorRevision;
+ clearTimeout(colorTimer);
+ colorTimer=setTimeout(async()=>{
+ try{
+ const ov=await transport.overview();
+ if(current===colorRevision)app.set("song","colors",reconcile(ov.tracks.map(t=>"#"+t.color.map(v=>v.toString(16).padStart(2,"0")).join(""))));
+ }catch{ /* Use the palette while the document is loading. */ }
+ },100);
+}
+editorApi().onChange(refreshColors);
 registerEditInspector();
 registerStylesheetSection();
 
@@ -348,6 +365,7 @@ const trackOrder = (tracks: readonly { staves: readonly Id[] }[]): string => tra
 view.onSystem = (system) => {
   const moved = trackOrder(app.state.song.tracks) !== trackOrder(system.tracks);
   app.set("song", "tracks", reconcile(system.tracks));
+  refreshColors();
   // Tracks were added, removed or moved: the mixer, the inserts and the sounds follow them
   // (the player keeps each track's settings with the track, #579).
   if ((system.tracks.length !== app.state.mixer.tracks.length || moved) && harness.ready) {

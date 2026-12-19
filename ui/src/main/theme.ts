@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The theme: follows the system until chosen, then remembered; the colours from the accent.
+// The theme: starts dark until chosen, then remembered; the colours from the accent.
 
 import { onSetting, setSetting, settingValue, type ThemeSetting } from "../app/settings";
 import type { AppStore } from "../app/store";

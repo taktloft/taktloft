@@ -102,7 +102,7 @@ await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - 30, { step
 await page.mouse.up();
 check("dragging the knob up pans to the right", (await pan(1)) > 0.2, await pan(1));
 await page.locator('.dv-tab', { hasText: "Mixer" }).click();
-const strip = page.locator(".track-strip").nth(1).locator(".knob");
+const strip = page.locator(".track-strip").nth(1).locator(".pan-row .knob");
 check("the mixer's knob follows", (await strip.getAttribute("aria-valuenow")) === String(Math.round((await pan(1)) * 100)));
 await page.locator(".dv-tab", { hasText: "Track overview" }).click();
 await page.waitForSelector(".overview .ov-track");
@@ -129,19 +129,19 @@ await typeValue("+2 dB");
 check("a unit and a plus sign are fine", (await level(1)) === 2, await level(1));
 await slider.click({ button: "right" });
 await typeValue("40");
-check("a value over the range is brought to the top", (await level(1)) === 6, await level(1));
+check("a value over the range is brought to the top", (await level(1)) === 10, await level(1));
 await slider.click({ button: "right" });
 await typeValue("-inf");
-check("-inf is silence", (await level(1)) === -60, await level(1));
+check("-inf is silence", (await level(1)) === -100, await level(1));
 await slider.click({ button: "right" });
 await typeValue("hello");
-check("a text that isn't a value is flagged and the window stays", (await field.getAttribute("aria-invalid")) === "true" && (await editor.isVisible()) && (await level(1)) === -60);
+check("a text that isn't a value is flagged and the window stays", (await field.getAttribute("aria-invalid")) === "true" && (await editor.isVisible()) && (await level(1)) === -100);
 await field.press("Escape");
-check("Escape closes it unchanged", !(await editor.count()) && (await level(1)) === -60);
+check("Escape closes it unchanged", !(await editor.count()) && (await level(1)) === -100);
 await slider.click({ button: "right" });
 await field.fill("-3");
 await page.mouse.click(5, 5);
-check("a click elsewhere closes it unchanged", !(await editor.count()) && (await level(1)) === -60);
+check("a click elsewhere closes it unchanged", !(await editor.count()) && (await level(1)) === -100);
 await slider.click({ button: "right" });
 await field.fill("0");
 await field.press("Enter");
@@ -183,8 +183,16 @@ check("... and on its pan knob centres it", (await pan(1)) === 0, await pan(1));
 /** Right-click `control`, type `text`: the value it applied; and a double-click back to 0. */
 async function viaWindow(where, control, text, read, want) {
   await control.click({ button: "right" });
-  await field.waitFor();
-  await typeValue(text);
+  if(where.startsWith("mixer")||where.startsWith("master")){
+    const menu=page.locator("dialog.route-menu");
+    await menu.getByRole("button",{name:where.endsWith("knob")?"Pan":"Volume fader",exact:true}).click();
+    const edited=page.locator(".console .db-input,.console .pan-input");
+    await edited.fill(text);
+    await edited.press("Enter");
+  }else{
+    await field.waitFor();
+    await typeValue(text);
+  }
   check(`${where}: the window applies ${text}`, Math.abs((await read()) - want) < 0.001, await read());
   await control.dblclick();
   check(`${where}: a double-click resets to 0`, (await read()) === 0, await read());
@@ -192,7 +200,7 @@ async function viaWindow(where, control, text, read, want) {
 await page.locator(".dv-tab", { hasText: "Mixer" }).click();
 const strip1 = page.locator(".track-strip").nth(1);
 await viaWindow("mixer fader", strip1.locator(".fader-input"), "-9", () => level(1), -9);
-await viaWindow("mixer knob", strip1.locator(".knob"), "35 L", () => pan(1), -0.35);
+await viaWindow("mixer knob", strip1.locator(".pan-row .knob"), "35 L", () => pan(1), -0.35);
 const master = () => page.evaluate(() => window.taktloft.app.state.mixer.master);
 await viaWindow("master fader", page.locator(".master-strip .fader-input"), "-4", master, -4);
 await page.locator(".dv-tab", { hasText: "Track overview" }).click();

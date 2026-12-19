@@ -52,7 +52,7 @@ export function Bands(args: { ctx: Ctx }) {
                             title={m.drumGridCollapsedHits({ name: groupLabel(g.id) })}
                             style={{
                               left: `${cellX(k, stepIndex) + 3}px`,
-                              width: `${(layouts()[k]?.cells[stepIndex]?.w ?? STEP_W) - 6}px`,
+                              width: `${Math.max(2,(layouts()[k]?.cells[stepIndex]?.w ?? STEP_W) - 6)}px`,
                               "--velocity": String(strength),
                             }}
                           />

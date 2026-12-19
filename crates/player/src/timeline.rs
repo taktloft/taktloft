@@ -54,6 +54,7 @@ const CLICK: u8 = 77;
 #[derive(Clone, Debug)]
 pub(crate) struct Timeline {
     pub(crate) performance: Performance,
+    pub(crate) signatures: Vec<timing::TimeSignature>,
     /// The occurrences played: from the start occurrence to the end of the song or the loop.
     pub(crate) occurrences: Range<usize>,
     /// The occurrences of the looped bars.
@@ -151,6 +152,7 @@ impl Timeline {
                 AutomationTarget::MasterVolume => (audio::MASTER, Param::Volume),
                 AutomationTarget::TrackVolume(track) => (track, Param::Volume),
                 AutomationTarget::TrackPan(track) => (track, Param::Pan),
+                AutomationTarget::DrumVolume(track, key) => (track, Param::DrumVolume(key)),
             };
             let end = self.looping.map(|(_, end)| end).or(self.stop);
             let place = |knots: Vec<playback::automation::Knot>, base: f64, lo: f64| {
@@ -192,6 +194,7 @@ impl Timeline {
             }
             (None, _) => Automation::once(lanes, sample_rate),
         }
+        .with_clock(crate::transport::Clock::new(self, sample_rate))
     }
 
     /// The notes of a timeline on `channel` as they sound: those from the start position to
@@ -316,8 +319,20 @@ impl Timeline {
         if !curves.is_empty() {
             self.control_curves(&mut mapped, curves, &mut controls);
         }
-        let notes: Vec<Note> = mapped.iter().map(|m| m.note).collect();
-        match (section, section_end) {
+        let mut keys = None;
+        let notes: Vec<Note> = mapped
+            .iter()
+            .map(|m| {
+                let mut note = m.note;
+                if let Some(lane) = m.source.drum_lane {
+                    let map = keys.get_or_insert_with(|| std::array::from_fn(|i| i as u8));
+                    map[usize::from(lane)] = note.key;
+                    note.key = lane;
+                }
+                note
+            })
+            .collect();
+        let mut sequence = match (section, section_end) {
             (Some(_), Some((base_b, span))) => {
                 let length = base_b + span / self.speed;
                 Sequence::looped_with(&notes, &controls, length, base_b, sample_rate)
@@ -326,7 +341,9 @@ impl Timeline {
                 Sequence::looped_with(&notes, &controls, self.at(end), self.at(start), sample_rate)
             }
             (None, _) => Sequence::once_with(&notes, &controls, sample_rate),
-        }
+        };
+        sequence.drum_keys = keys.map(Box::new);
+        sequence
     }
 
     /// Gives the notes with a pitch or volume curve an effect channel and samples their
@@ -567,6 +584,7 @@ impl Timeline {
             velocity: if accent { 0.9 } else { 0.7 },
             string: None,
             articulation: None,
+            drum_lane: None,
             curve: None,
         };
         // The count-in comes before `from` in performance seconds.

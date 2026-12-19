@@ -109,9 +109,9 @@ const layout = () =>
   );
 const shown = await layout();
 check(shown.every((s) => s.meter !== null), "every strip shows its meter while playing", shown);
-check(shown[silent].meter !== null && shown[silent].meter <= 6, "a silent track's meter is one bar wide, not the canvas's 300 px", shown[silent]);
+check(shown[silent].meter !== null && shown[silent].meter <= 27, "a silent track's meter is one bar wide, not the canvas's 300 px", shown[silent]);
 check(
-  shown.every((s) => s.meter <= 14 && s.spill <= 1),
+  shown.every((s) => s.meter <= 54 && s.spill <= 1),
   "no fader row spills over its strip",
   shown.map((s) => [s.meter, s.spill]),
 );

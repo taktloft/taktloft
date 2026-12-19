@@ -144,6 +144,9 @@ export interface Transport {
    * without a second undo step (the Add Track dialog, #484). */
   addInsert(track: number | null, plugin: string, preset?: AmpPreset): Promise<InsertState>;
   /** Removes, moves, bypasses an insert or opens its window; throws with the reason. */
+  saveChain(track: number | null): Promise<void>;
+  loadChain(track: number | null, chain: string): Promise<InsertState>;
+  pluginParameters(track:number,id:number):Promise<[number,string,number,boolean][]>;
   changeInsert(id: number, change: InsertAction): Promise<InsertState>;
   /** What each track plays on, and what there is to choose from. */
   sounds(): Promise<SoundState>;
@@ -220,6 +223,7 @@ export interface Transport {
   /** Which bars each track plays in, for the track overview. */
   overview(): Promise<Overview>;
   /** The automation lanes, the bars they sit on and the tempo changes (`Engine::automation`). */
+  automationGrid(from:number,to:number):Promise<[number,number][][]>;
   automation(): Promise<AutomationData>;
   /** One change to a lane as one undo step (`Engine::automation_set`); the answer is an update. */
   automationSet(request: AutomationSet): Promise<ArrayBuffer>;

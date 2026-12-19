@@ -18,7 +18,11 @@
 // (`setTrackRoom`), and the engine lays the staves out with that room.
 
 import "./trackheaders.css";
-import { createSignal, For, type JSX, onCleanup, Show } from "solid-js";
+import { createScoreAutomation } from "./widgets/scoreautomation";
+import { createFollowed } from "./widgets/automated";
+import { marker, startMove, endMove, dropMove, overMove } from "./widgets/channelorder";
+import { channelColor, stripStyle } from "./channelcolors";
+import { createMemo, createEffect, createSignal, For, type JSX, onCleanup, Show } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 import { render } from "solid-js/web";
 import type { AppStore } from "./app/store";
@@ -29,7 +33,7 @@ import { onSetting, settingValue } from "./app/settings";
 import { instrumentText, instrumentType } from "./tracks";
 import { trackBands } from "./view/bands";
 import { copyWheelClass, wheelFromNames } from "./wheel";
-import { TrackMix } from "./widgets/trackmix";
+import { TrackMix, TrackMeter } from "./widgets/trackmix";
 import type { ScoreView } from "./view";
 
 /** Width of the column in CSS px (trackheaders.css has it too). */
@@ -101,6 +105,42 @@ export interface TrackHeaderOptions {
 function TrackHeaders(props: { view: ScoreView; app: AppStore; options: TrackHeaderOptions }): JSX.Element {
   const view = props.view;
   const app = props.app;
+  const auto = createScoreAutomation(app, view);
+  const follow = createFollowed(app);
+  const routes = createMemo(
+    () =>
+      JSON.parse(app.inserts.state().routing || '{"buses":[],"sends":[]}') as {
+        buses: { id: number; port?: unknown; name: string; fx?: boolean }[];
+        sends: { from: number; to: number; group: boolean }[];
+      },
+  );
+  const folders = createMemo(() => routes().buses.filter((b) => !b.port && !b.fx));
+  const sources = (id: number): number[] =>
+    routes()
+      .sends.filter((s) => s.group && s.to === id)
+      .flatMap((s) => (s.from < 1e6 ? [s.from] : sources(s.from)));
+  const [collapsed, fold] = createSignal<number[]>([]);
+  let initial: number[] | undefined;
+  async function folder(id: number) {
+    const ts = app.state.song.tracks;
+    if (!initial) initial = ts.flatMap((t, i) => (t.shown ? [i] : []));
+    const next = collapsed().includes(id) ? collapsed().filter((v) => v !== id) : [...collapsed(), id];
+    const hidden = new Set(next.flatMap(sources));
+    const shown = initial.filter((i) => !hidden.has(i));
+    fold(next);
+    await app.actions.showTracks(shown.length === ts.length ? null : shown.length ? shown : initial.slice(0, 1));
+    if (!next.length) initial = undefined;
+  }
+  createEffect(() => {
+    app.state.song.fileName;
+    app.state.song.title;
+    initial = undefined;
+    fold([]);
+  });
+  createEffect(() => {
+    document.body.classList.toggle("score-folders", folders().length > 0);
+    requestAnimationFrame(() => view.resize());
+  });
   // Cells keep their element while they move (a key per system and track): a slider being
   // dragged, or the window to type a value, stays while the score scrolls.
   const [state, setState] = createStore<{ cells: Cell[] }>({ cells: [] });
@@ -114,6 +154,15 @@ function TrackHeaders(props: { view: ScoreView; app: AppStore; options: TrackHea
     last = key;
     setState("cells", reconcile(next, { key: "key" }));
   };
+  function pickRow(e: PointerEvent) {
+    if (e.button !== 0) return;
+    const rect = view.canvas.getBoundingClientRect();
+    const y = ((e.clientY - rect.top) * view.canvas.clientHeight) / rect.height;
+    const cell = state.cells.find((c) => y >= c.top && y < c.top + c.height);
+    if (cell) app.actions.selectTrack(cell.track);
+  }
+  view.canvas.addEventListener("pointerdown", pickRow, true);
+  onCleanup(() => view.canvas.removeEventListener("pointerdown", pickRow, true));
   const stop = view.onCamera(update);
   onCleanup(stop);
   update();
@@ -130,46 +179,96 @@ function TrackHeaders(props: { view: ScoreView; app: AppStore; options: TrackHea
   };
   return (
     <>
-      <div class="track-headers" role="list" aria-label={m.trackHeaders()} onWheel={wheel}>
-        <For each={state.cells}>
-          {(cell) => (
-            <div
-              role="listitem"
-              class="track-header"
-              data-track={cell.track}
-              style={{
-                top: `${cell.top}px`,
-                height: `${cell.height}px`,
-                "--track-color": `var(--track-${cell.track % TRACK_COLORS})`,
-              }}
-            >
-              <div class="track-header-label" style={{ top: `${cell.labelTop}px` }}>
-                <button
-                  type="button"
-                  class="track-header-select"
-                  tabindex="-1"
-                  title={m.trackHeaderTooltip({ track: name(cell.track) })}
-                  aria-label={m.trackHeaderTooltip({ track: name(cell.track) })}
-                  // The score keeps the focus (and the keys).
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => props.options.onSelect(cell.track)}
-                >
-                  <Icon name={track(cell.track) ? iconOf(track(cell.track)!) : "music"} />
-                  <span class="track-header-text">
-                    <span class="track-header-name">{name(cell.track)}</span>
-                    <span class="track-header-kind">{track(cell.track) ? instrumentText(track(cell.track)!) : ""}</span>
-                  </span>
-                </button>
-                <div class="track-header-mix track-mix" role="group" aria-label={name(cell.track)}>
-                  <TrackMix app={app} track={cell.track} />
+      <auto.Overlay cells={state.cells} />
+      <Show when={folders().length}>
+        <nav class="score-folders" aria-label={m.auBus()}>
+          <For each={folders()}>
+            {(b) => (
+              <button
+                style={{ "--family": channelColor(app, b.id) }}
+                onClick={() => void folder(b.id)}
+                title={sources(b.id).map(name).join(", ")}
+              >
+                {collapsed().includes(b.id) ? "▸" : "▾"} {b.name} ({sources(b.id).length})
+              </button>
+            )}
+          </For>
+        </nav>
+      </Show>
+      <Show when={settingValue<boolean>("trackHeaders") || auto.active()}>
+        <div class="track-headers" role="list" aria-label={m.trackHeaders()} onWheel={wheel}>
+          <For each={state.cells}>
+            {(cell) => (
+              <div
+                role="listitem"
+                class="track-header"
+                classList={{ chosen: app.state.selection.track === cell.track }}
+                onPointerDown={(e) => {
+                  if (e.button === 0) app.actions.selectTrack(cell.track);
+                }}
+                onDragOver={(e) => overMove(e, cell.track, true)}
+                onDrop={(e) => void dropMove(e, app)}
+                data-place={marker()?.at === cell.track ? (marker()?.after ? "after" : "before") : undefined}
+                data-track={cell.track}
+                style={{
+                  top: `${cell.top}px`,
+                  height: `${cell.height}px`,
+                  "--track-color": channelColor(
+                    app,
+                    cell.track,
+                    channelColor(app, cell.track, `var(--track-${cell.track % TRACK_COLORS})`),
+                  ),
+                }}
+              >
+                <TrackMeter app={app} track={cell.track} />
+                <div class="track-header-label" style={{ top: `${cell.labelTop}px` }}>
+                  <button
+                    type="button"
+                    class="track-header-select"
+                    draggable={true}
+                    onDragStart={(e) => startMove(e, cell.track)}
+                    onDragEnd={endMove}
+                    tabindex="-1"
+                    title={m.trackHeaderTooltip({ track: name(cell.track) })}
+                    aria-label={m.trackHeaderTooltip({ track: name(cell.track) })}
+                    // The score keeps the focus (and the keys).
+
+                    onClick={() => props.options.onSelect(cell.track)}
+                  >
+                    <Icon name={track(cell.track) ? iconOf(track(cell.track)!) : "music"} />
+                    <span class="track-header-text">
+                      <span class="track-header-name">{name(cell.track)}</span>
+                      <span class="track-header-kind">
+                        {track(cell.track) ? instrumentText(track(cell.track)!) : ""}
+                      </span>
+                    </span>
+                  </button>
+                  <div class="track-header-mix track-mix" role="group" aria-label={name(cell.track)}>
+                    <Show
+                      when={auto.active()}
+                      fallback={<TrackMix header app={app} track={cell.track} followed={follow} />}
+                    >
+                      <auto.Selector track={cell.track} />
+                    </Show>
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
+          </For>
+        </div>
+      </Show>
+      <div class="track-lines" aria-hidden="true">
+        <For each={state.cells}>
+          {(cell) => (
+            <Show when={stripStyle(app, cell.track)?.notes}>
+              <div
+                class="track-ink"
+                style={{ top: `${cell.top}px`, height: `${cell.height}px`, background: channelColor(app, cell.track) }}
+              />
+            </Show>
           )}
         </For>
-      </div>
-      <div class="track-lines" aria-hidden="true">
-        <For each={state.cells.filter((c) => c.line)}>
+        <For each={state.cells.filter((c) => c.line && settingValue<boolean>("trackHeaders"))}>
           {(cell) => (
             <div
               class="track-line"
@@ -198,19 +297,12 @@ export function installTrackHeaders(
   const apply = () => {
     const on = settingValue<boolean>("trackHeaders");
     document.body.dataset.trackHeaders = on ? "on" : "off";
-    host.hidden = !on;
+    host.hidden = false;
     // Every track gets the height its name and controls need (#571).
     view.setTrackRoom(on ? TRACK_ROOM : 0);
     requestAnimationFrame(options.resize);
   };
-  render(
-    () => (
-      <Show when={settingValue<boolean>("trackHeaders")}>
-        <TrackHeaders view={view} app={app} options={{ onSelect: options.onSelect }} />
-      </Show>
-    ),
-    host,
-  );
+  render(() => <TrackHeaders view={view} app={app} options={{ onSelect: options.onSelect }} />, host);
   onSetting("trackHeaders", apply);
   apply();
 }

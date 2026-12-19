@@ -20,7 +20,7 @@
 //! - Automation (`automation.rs`): volume and pan curves per track and for the master, evaluated
 //!   once per block and fed into the same smoothing (ADR 0008).
 //!
-//! Not yet: plugin delay compensation, swapping the graph while playing. The playback
+//! The graph aligns plugin paths before mixing. Not yet: swapping the graph while playing. The playback
 //! compiler (score → notes, plan §12.2) is `crates/playback`.
 
 mod alloc;
@@ -38,10 +38,11 @@ pub use alloc::{CountingAllocator, audio_thread_allocations, is_audio_thread, se
 pub use automation::{Automation, Knot, Lane, Levels, Param};
 pub use device::{DeviceInfo, Engine, Output, OutputRequest, list_devices};
 pub use graph::{
-    Command, Cue, Discard, Graph, Insert, InsertChange, MAX_INSERTS, NewInstrument, Silence, Track,
+    AudioSend, BUS_BASE, BUS_COUNT, Command, Cue, Discard, Graph, Insert, InsertChange,
+    MAX_INSERTS, NewInstrument, PluginLane, RoutePlan, Routing, Silence, Track, is_bus,
 };
-pub use mixer::{MASTER, MIN_DB, Mixer, db_to_gain, gain_to_db, pan_gains};
-pub use processor::{Actions, BEND_RANGE, Event, EventKind, Processor};
+pub use mixer::{DrumReading, MASTER, MIN_DB, Mixer, db_to_gain, gain_to_db, pan_gains};
+pub use processor::{Actions, BEND_RANGE, Event, EventKind, PluginClock, Processor, Transport};
 pub use sequence::{Control, ControlKind, Note, Sequence};
 pub use stats::{Stats, StatsSnapshot};
 

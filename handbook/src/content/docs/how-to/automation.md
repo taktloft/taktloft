@@ -20,6 +20,20 @@ own zoom: use the **+** and **−** buttons or <kbd>Ctrl</kbd>+mouse wheel. It s
 cursor. The mouse wheel scrolls it sideways over the bars and up and down over the lane names
 (<kbd>Shift</kbd> inverts it). (Its bars are not lined up with the columns of the score.)
 
+## Draw over the score
+
+Press <kbd>A</kbd> in the score to dim the notes and show automation over the bars.
+Choose volume or pan from the track menu. To add a VST3 parameter, open the parameter
+chooser, expand an insert, select its parameter and add it to the track menu.
+
+Choose a grid and turn on snapping to place points on subdivisions of the beat.
+Draw a ramp, an S-curve or a repeating wave. Right-click a point to enter its value.
+Pan is centred on the middle line. Volume runs from silence to +10 dB, with a guide
+at 0 dB. A switch such as a low cut jumps between 0 and 1.
+
+Press <kbd>A</kbd> again to return to the notes. The separate Automation panel below
+has its own zoom and timeline.
+
 ## The lanes
 
 The panel shows a lane only when it has something to show:

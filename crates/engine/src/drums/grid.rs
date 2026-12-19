@@ -117,12 +117,14 @@ impl Engine {
                 }
             }
         }
+        let keys = playback::drums::mixer_keys(&track.instrument.drum_pieces);
         let pieces: Vec<GridPiece> = track
             .instrument
             .drum_pieces
             .iter()
             .enumerate()
             .map(|(k, p)| GridPiece {
+                key: keys[k],
                 index: k,
                 name: p.name.clone(),
                 midi: p.midi_note,

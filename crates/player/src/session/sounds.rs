@@ -63,6 +63,9 @@ impl Session {
         self.restore_sounds(score, kept);
         let back = before - self.kept_sounds.len();
         if back > 0 {
+            if let Err(e) = self.sync_returns(score) {
+                self.missing.push(e);
+            }
             self.save_settings();
             if self.player.is_some() {
                 let _ = self.prepare(score);
@@ -202,11 +205,13 @@ impl Session {
             // The plugin it had is gone: the track plays its default.
             if matches!(self.sounds.get(track), Some(SoundChoice::Plugin(_))) {
                 self.set_choice(score, track, SoundChoice::Auto);
+                let _ = self.sync_returns(score);
             }
             return Err(error);
         }
         self.set_choice(score, track, choice);
         self.kept_sounds.retain(|s| s.track != track);
+        self.sync_returns(score)?;
         self.save_settings();
         match restart {
             Some((at, settings, playing)) => {
@@ -274,6 +279,9 @@ impl Session {
             changed |= done;
         }
         if changed {
+            if let Err(e) = self.sync_returns(score) {
+                self.missing.push(e);
+            }
             self.save_settings();
         }
         changed
@@ -391,6 +399,7 @@ impl Session {
                         name: v.name,
                         format: v.format.name(),
                         editor: v.has_editor,
+                        crashed: v.crashed,
                         editor_open: v.editor_open,
                     });
                 api::TrackSound {

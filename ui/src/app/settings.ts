@@ -164,7 +164,7 @@ export const SETTINGS: readonly SettingDefinition[] = [
     section: "appearance",
     type: "choice",
     label: () => m.settingsTheme(),
-    default: "system",
+    default: "dark",
     options: () => [
       { value: "system", label: () => m.themeSystem() },
       { value: "light", label: () => m.themeLight() },
@@ -173,9 +173,9 @@ export const SETTINGS: readonly SettingDefinition[] = [
     ],
     load: () => {
       const value = stored("theme");
-      return value === "light" || value === "dark" || value === "paper" ? value : "system";
+      return value === "light" || value === "dark" || value === "paper" || value === "system" ? value : "dark";
     },
-    save: (value) => store("theme", value === "system" ? null : value),
+    save: (value) => store("theme", value),
   },
   {
     id: "accent",
@@ -225,11 +225,11 @@ export const SETTINGS: readonly SettingDefinition[] = [
     type: "range",
     label: () => m.metronomeVolume(),
     default: 0,
-    min: -60,
-    max: 6,
+    min: -100,
+    max: 10,
     step: 1,
     text: (db) => `${db > 0 ? "+" : ""}${db} dB`,
-    load: () => storedNumber("metronomeVolume", (n) => n >= -60 && n <= 6, 0),
+    load: () => storedNumber("metronomeVolume", (n) => n >= -100 && n <= 10, 0),
     save: (value) => store("metronomeVolume", String(value)),
   },
   {

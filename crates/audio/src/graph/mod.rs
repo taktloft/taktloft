@@ -3,6 +3,9 @@
 
 //! The processing graph: tracks (instrument → inserts) summed into the master chain.
 
+mod delay;
+mod routing;
+pub use routing::{AudioSend, BUS_BASE, BUS_COUNT, PluginLane, RoutePlan, Routing, is_bus};
 #[cfg(test)]
 mod tests;
 mod types;
@@ -26,7 +29,14 @@ pub use types::{
 const EVENT_CAPACITY: usize = 512;
 
 struct Slot {
+    drum_mask: u128,
+    drum_gains: Option<[f32; 128]>,
+    defer: bool,
+    input_gain: f32,
+    input_ramp: Ramp,
     track: Track,
+    delay: delay::Delay,
+    latency: u32,
     events: Vec<Event>,
     left: Vec<f32>,
     right: Vec<f32>,
@@ -51,10 +61,18 @@ impl Job for Slot {
                 kind: EventKind::AllNotesOff,
             });
         }
+        self.track
+            .instrument
+            .drum_keys(self.track.sequence.drum_keys.as_deref());
+        let native = self.track.instrument.drum_gains(self.drum_gains.as_ref());
         self.dropped = if block.playing {
-            self.track
-                .sequence
-                .collect(block.position, frames as u32, &mut self.events) as u64
+            self.track.sequence.collect_mixed(
+                block.position,
+                frames as u32,
+                &mut self.events,
+                native,
+                self.drum_gains.as_ref(),
+            ) as u64
         } else {
             0
         };
@@ -65,9 +83,19 @@ impl Job for Slot {
         self.track
             .instrument
             .process_actions(&self.events, actions, left, right);
+        if !self.defer {
+            self.input_ramp.scale_stereo(left, right, self.input_gain);
+        }
+        self.latency = self.track.instrument.latency_frames().unwrap_or(0);
+        if self.defer {
+            return;
+        }
         for insert in &mut self.track.inserts {
             if !insert.bypass.load(Relaxed) {
                 insert.processor.process(&[], left, right);
+                self.latency = self
+                    .latency
+                    .saturating_add(insert.processor.latency_frames().unwrap_or(insert.latency));
             }
         }
     }
@@ -75,11 +103,14 @@ impl Job for Slot {
 
 /// Everything the audio thread owns while playing.
 pub struct Graph {
+    buses: Vec<Vec<Insert>>,
+    routes: Option<Box<RoutePlan>>,
     slots: Vec<Slot>,
     master: Vec<Insert>,
     /// Volume, pan, mute and solo of every track and the master volume, set from the main
     /// thread.
     mixer: Arc<Mixer>,
+    master_input: Ramp,
     master_ramp: Ramp,
     /// Worker threads that render tracks in parallel (plan §12.1).
     pool: Pool<Slot>,
@@ -142,9 +173,16 @@ impl Graph {
                 reserve_chain(&mut track.inserts);
                 let (left, right) = mixer.targets(i, any_solo);
                 Slot {
+                    drum_mask: 0,
+                    drum_gains: None,
+                    defer: false,
+                    input_gain: 1.,
+                    input_ramp: Ramp::at(1.),
                     ramp_left: Ramp::at(left * track.gain),
                     ramp_right: Ramp::at(right * track.gain),
                     track,
+                    delay: delay::Delay::new(),
+                    latency: 0,
                     events: Vec::with_capacity(EVENT_CAPACITY),
                     left: vec![0.0; MAX_BLOCK],
                     right: vec![0.0; MAX_BLOCK],
@@ -157,8 +195,13 @@ impl Graph {
         let mut master = master;
         reserve_chain(&mut master);
         Graph {
+            buses: (0..BUS_COUNT)
+                .map(|_| Vec::with_capacity(MAX_INSERTS))
+                .collect(),
+            routes: None,
             slots,
             master,
+            master_input: Ramp::at(1.),
             master_ramp: Ramp::at(mixer.master()),
             mixer,
             pool: Pool::new(workers),
@@ -242,6 +285,12 @@ impl Graph {
         all
     }
 
+    pub fn set_offline(&mut self, offline: bool) {
+        for p in self.processors_mut() {
+            p.set_offline(offline);
+        }
+    }
+
     /// Audio thread: tells every processor that processing starts.
     pub fn start(&mut self) {
         if self.started {
@@ -279,8 +328,12 @@ impl Graph {
         self.swap_instruments(&mut cue.instruments);
         std::mem::swap(&mut self.automation, &mut cue.automation);
         self.snap_gains = true;
+        if let Some(p) = &mut self.routes {
+            p.clear();
+        }
         self.position = cue.position;
         for slot in &mut self.slots {
+            slot.delay.clear();
             slot.track.sequence.seek(self.position);
         }
         self.release_notes = true;
@@ -334,6 +387,7 @@ impl Graph {
             if self.started {
                 new.instrument.start();
             }
+            new.instrument.split_drums(slot.drum_mask);
             std::mem::swap(&mut slot.track.instrument, &mut new.instrument);
             std::mem::swap(&mut slot.track.gain, &mut new.gain);
             if self.started {
@@ -399,7 +453,86 @@ impl Graph {
             playing: self.playing,
             release_notes: self.release_notes,
         };
+        if let Some(time) = self.automation.transport(self.position, self.playing) {
+            for p in self.processors_mut() {
+                p.set_transport(time);
+            }
+            if let Some(plan) = &self.routes
+                && self.playing
+            {
+                let t = self.automation.score_position(time);
+                for lane in &plan.parameters {
+                    let Some(v) = lane.value(t) else { continue };
+                    if is_bus(lane.track) {
+                        if let Some(id) = lane.insert
+                            && let Some(e) = self.buses[lane.track - BUS_BASE]
+                                .iter_mut()
+                                .find(|e| e.id == id && !e.bypass.load(Relaxed))
+                        {
+                            e.processor.automate(lane.param, v);
+                        }
+                        continue;
+                    }
+                    let Some(s) = self.slots.get_mut(lane.track) else {
+                        continue;
+                    };
+                    if let Some(id) = lane.insert {
+                        if let Some(e) = s
+                            .track
+                            .inserts
+                            .iter_mut()
+                            .find(|e| e.id == id && !e.bypass.load(Relaxed))
+                        {
+                            e.processor.automate(lane.param, v);
+                        }
+                    } else {
+                        s.track.instrument.automate(lane.param, v)
+                    }
+                }
+            }
+        }
+        let end = self.position + if self.playing { frames as u64 } else { 0 };
+        self.levels.reset();
+        self.automation.evaluate(end, &mut self.levels);
+        for (i, s) in self.slots.iter_mut().enumerate() {
+            if s.track.instrument.drum_levels().is_some() {
+                s.track.instrument.drum_image(&self.mixer.drum_image(i));
+            }
+            s.drum_gains = self.mixer.drum_gains(i, self.levels.drums[i].as_ref());
+            // Split strips apply their automation after inserts, at the strip fader.
+            if let Some(gains) = &mut s.drum_gains
+                && s.track.instrument.drum_levels().is_some()
+            {
+                let mut mask = s.drum_mask;
+                while mask != 0 {
+                    gains[mask.trailing_zeros() as usize] = 1.;
+                    mask &= mask - 1;
+                }
+            }
+        }
         self.pool.run(&mut self.slots, block);
+        for (i, s) in self.slots.iter().enumerate() {
+            if let Some(values) = s.track.instrument.drum_levels() {
+                self.mixer.note_drums(i, values, frames);
+            }
+        }
+        if self.routes.is_none() {
+            // Use the latency of exactly the processors that ran on each worker.
+            // Master inserts are downstream of this sum and delay every path equally.
+            let longest = self
+                .slots
+                .iter()
+                .map(|s| s.latency)
+                .max()
+                .unwrap_or_default();
+            for slot in &mut self.slots {
+                slot.delay.align(
+                    &mut slot.left[..frames],
+                    &mut slot.right[..frames],
+                    longest - slot.latency,
+                );
+            }
+        }
         // Sum in track order, whichever thread rendered which track.
         left.fill(0.0);
         right.fill(0.0);
@@ -417,55 +550,64 @@ impl Graph {
                 slot.ramp_right = Ramp::at(r * slot.track.gain);
             }
             self.master_ramp = Ramp::at(self.mixer.master() * self.levels.master);
+            self.levels.reset();
+            self.automation.evaluate(end, &mut self.levels);
         }
-        self.levels.reset();
-        let end = self.position + if self.playing { frames as u64 } else { 0 };
-        self.automation.evaluate(end, &mut self.levels);
-        for (i, slot) in self.slots.iter_mut().enumerate() {
-            let (target_left, target_right) =
-                Self::automated_targets(&self.mixer, &self.levels, i, any_solo);
-            let gain = slot.track.gain;
-            let (peak_left, peak_right) = if self.stems {
-                // The track's part on its own first, then into the mix: the same sums.
-                let (stem_left, stem_right) = (
-                    &mut slot.stem_left[..frames],
-                    &mut slot.stem_right[..frames],
-                );
-                stem_left.fill(0.0);
-                stem_right.fill(0.0);
-                let peaks = (
-                    slot.ramp_left
-                        .add_peak(stem_left, &slot.left[..frames], target_left * gain),
-                    slot.ramp_right.add_peak(
-                        stem_right,
-                        &slot.right[..frames],
-                        target_right * gain,
-                    ),
-                );
-                left.iter_mut()
-                    .zip(stem_left.iter())
-                    .for_each(|(o, x)| *o += x);
-                right
-                    .iter_mut()
-                    .zip(stem_right.iter())
-                    .for_each(|(o, x)| *o += x);
-                peaks
-            } else {
-                (
-                    slot.ramp_left
-                        .add_peak(left, &slot.left[..frames], target_left * gain),
-                    slot.ramp_right
-                        .add_peak(right, &slot.right[..frames], target_right * gain),
-                )
-            };
-            if i < self.mixer.len() {
-                self.mixer.note_peak(i, peak_left.max(peak_right));
+        if let Some(mut plan) = self.routes.take() {
+            plan.mix(self, left, right, any_solo);
+            self.routes = Some(plan);
+            dropped = self.slots.iter().map(|s| s.dropped).sum();
+        } else {
+            for (i, slot) in self.slots.iter_mut().enumerate() {
+                let (target_left, target_right) =
+                    Self::automated_targets(&self.mixer, &self.levels, i, any_solo);
+                let gain = slot.track.gain;
+                let (peak_left, peak_right) = if self.stems {
+                    // The track's part on its own first, then into the mix: the same sums.
+                    let (stem_left, stem_right) = (
+                        &mut slot.stem_left[..frames],
+                        &mut slot.stem_right[..frames],
+                    );
+                    stem_left.fill(0.0);
+                    stem_right.fill(0.0);
+                    let peaks = (
+                        slot.ramp_left.add_peak(
+                            stem_left,
+                            &slot.left[..frames],
+                            target_left * gain,
+                        ),
+                        slot.ramp_right.add_peak(
+                            stem_right,
+                            &slot.right[..frames],
+                            target_right * gain,
+                        ),
+                    );
+                    left.iter_mut()
+                        .zip(stem_left.iter())
+                        .for_each(|(o, x)| *o += x);
+                    right
+                        .iter_mut()
+                        .zip(stem_right.iter())
+                        .for_each(|(o, x)| *o += x);
+                    peaks
+                } else {
+                    (
+                        slot.ramp_left
+                            .add_peak(left, &slot.left[..frames], target_left * gain),
+                        slot.ramp_right
+                            .add_peak(right, &slot.right[..frames], target_right * gain),
+                    )
+                };
+                if i < self.mixer.len() {
+                    self.mixer.track_levels(i, [peak_left, peak_right], frames);
+                }
+                dropped += slot.dropped;
             }
-            dropped += slot.dropped;
-        }
-        for effect in &mut self.master {
-            if !effect.bypass.load(Relaxed) {
-                effect.processor.process(&[], left, right);
+            self.master_input.scale_stereo(left, right, 1.);
+            for effect in &mut self.master {
+                if !effect.bypass.load(Relaxed) {
+                    effect.processor.process(&[], left, right);
+                }
             }
         }
         let master = self.mixer.master() * self.levels.master;
@@ -482,8 +624,7 @@ impl Graph {
         }
         self.last_frames = frames;
         self.master_ramp.scale_stereo(left, right, master);
-        let peak = |buffer: &[f32]| buffer.iter().fold(0.0f32, |m, x| m.max(x.abs()));
-        self.mixer.note_master_peak(peak(left), peak(right));
+        self.mixer.master_levels(left, right);
         self.release_notes = false;
         if self.playing {
             self.position += frames as u64;
@@ -513,6 +654,7 @@ impl Graph {
                 std::iter::once(&mut s.track.instrument)
                     .chain(s.track.inserts.iter_mut().map(|i| &mut i.processor))
             })
+            .chain(self.buses.iter_mut().flatten().map(|i| &mut i.processor))
             .chain(self.master.iter_mut().map(|i| &mut i.processor))
     }
 
@@ -523,6 +665,9 @@ impl Graph {
         let mut all = Vec::new();
         for (i, slot) in self.slots.iter_mut().enumerate() {
             all.extend(slot.track.inserts.drain(..).map(|insert| (i, insert)));
+        }
+        for (i, bus) in self.buses.iter_mut().enumerate() {
+            all.extend(bus.drain(..).map(|fx| (BUS_BASE + i, fx)));
         }
         all.extend(self.master.drain(..).map(|insert| (MASTER, insert)));
         all
@@ -547,11 +692,17 @@ impl Graph {
     pub fn change_inserts(&mut self, change: &mut InsertChange) {
         let started = self.started;
         let chain: Option<&mut Vec<Insert>> = match change {
+            InsertChange::Routing(plan) => {
+                *plan = self.set_routes(plan.take());
+                return;
+            }
             InsertChange::Add { track, .. }
             | InsertChange::Remove { track, .. }
             | InsertChange::Move { track, .. } => {
                 if *track == MASTER {
                     Some(&mut self.master)
+                } else if is_bus(*track) {
+                    self.buses.get_mut(*track - BUS_BASE)
                 } else {
                     self.slots.get_mut(*track).map(|s| &mut s.track.inserts)
                 }
@@ -561,6 +712,7 @@ impl Graph {
             return;
         };
         match change {
+            InsertChange::Routing(_) => unreachable!(),
             InsertChange::Add { index, insert, .. } => {
                 if chain.len() < chain.capacity()
                     && let Some(mut new) = insert.take()

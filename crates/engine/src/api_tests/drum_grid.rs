@@ -54,8 +54,7 @@ fn the_grid_reads_the_demo_drums() {
     assert!(grid["offGrid"].is_number());
 }
 
-#[test]
-fn a_hit_on_an_empty_step_splits_the_rest_and_clearing_it_joins_the_rests_again() {
+fn empty_hands() -> (Engine, String, usize) {
     let mut engine = Engine::demo();
     let (track, track_index) = drum_track(&engine);
     // Start from an empty bar of drums: one whole-bar rest.
@@ -93,6 +92,47 @@ fn a_hit_on_an_empty_step_splits_the_rest_and_clearing_it_joins_the_rests_again(
         .collect();
     doc.apply(document::Op::SetVoice { voice, beats }).unwrap();
     let _ = engine.relayout();
+    (engine, track, track_index)
+}
+
+#[test]
+fn writing_and_clearing_the_extended_resolutions_preserves_the_bar() {
+    for d in [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96] {
+        let (mut engine, track, idx) = empty_hands();
+        let index = u32::from(d > 1);
+        set_hit(
+            &mut engine,
+            &track,
+            [1, d],
+            index,
+            json!({"dynamic":"mf","accent":false}),
+        );
+        let read = grid(&engine, &track, [1, d]);
+        let hit = read["hits"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|h| h["voice"] == 0)
+            .unwrap();
+        assert_eq!(hit["step"], index, "1/{d}");
+        assert_eq!(fill(&engine, idx, 0), Rational::ONE, "1/{d}");
+        set_hit(&mut engine, &track, [1, d], index, Value::Null);
+        let cleared = grid(&engine, &track, [1, d]);
+        assert!(
+            !cleared["hits"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|h| h["voice"] == 0),
+            "1/{d}"
+        );
+        assert_eq!(fill(&engine, idx, 0), Rational::ONE, "1/{d}");
+    }
+}
+
+#[test]
+fn a_hit_on_an_empty_step_splits_the_rest_and_clearing_it_joins_the_rests_again() {
+    let (mut engine, track, track_index) = empty_hands();
     let length = Rational::ONE;
     assert_eq!(fill(&engine, track_index, 0), length);
 

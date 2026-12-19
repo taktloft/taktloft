@@ -13,6 +13,7 @@ publish.workspace = true
 [dependencies]
 amp.workspace = true
 audio.workspace = true
+base64.workspace = true
 guitar.workspace = true
 io-audio.workspace = true
 model.workspace = true

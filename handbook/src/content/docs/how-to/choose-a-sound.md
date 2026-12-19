@@ -78,8 +78,9 @@ If the list is empty, install an instrument
   set it to 12 for bends to sound as written. Articulation maps for plugins are on the roadmap
   ([#237](https://github.com/taktloft/taktloft/issues/237)).
 
-Plugins run inside Taktloft, so a plugin that crashes takes Taktloft with it
-([#293](https://github.com/taktloft/taktloft/issues/293)).
+On Windows, the desktop runs each external instrument in a separate process.
+If it fails, that instrument falls silent. Choose it again to reload it. On other
+platforms an instrument crash can still close Taktloft.
 
 ## Drum plugins
 

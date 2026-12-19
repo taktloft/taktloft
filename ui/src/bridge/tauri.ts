@@ -235,13 +235,22 @@ export class TauriTransport implements Transport {
   async addInsert(track: number | null, plugin: string, preset?: AmpPreset): Promise<InsertState> {
     return JSON.parse((await this.tauri.core.invoke("insert_add", { track, plugin, preset: preset ?? null })) as string) as InsertState;
   }
+  async saveChain(track: number | null) {
+    await this.tauri.core.invoke("insert_change", { action: "saveChain", track });
+  }
+  async loadChain(track: number | null, chain: string): Promise<InsertState> {
+    return JSON.parse((await this.tauri.core.invoke("insert_change", { action: "loadChain", track, chain })) as string) as InsertState;
+  }
+  async pluginParameters(track:number,id:number):Promise<[number,string,number,boolean][]>{
+    return JSON.parse(await this.tauri.core.invoke("insert_change",{action:"parameters",track,id}) as string)
+  }
   async changeInsert(id: number, change: InsertAction): Promise<InsertState> {
-    const to = change.action === "move" ? change.to : null;
+    const to = change.action === "copy" || change.action === "move" ? change.to : null;
     const on = change.action === "bypass" || change.action === "editor" ? change.on : null;
     const amp =
       change.action === "amp" ? { preset: change.preset ?? null, knobs: change.knobs ?? null, commit: change.commit } : {};
     return JSON.parse(
-      (await this.tauri.core.invoke("insert_change", { id, action: change.action, to, on, ...amp })) as string,
+      (await this.tauri.core.invoke("insert_change", { id, track: change.action === "copy" || change.action === "soloOnly" ? change.track : null, action: change.action, to, on, routing: change.action==="route"?change.routing:null, ...amp })) as string,
     ) as InsertState;
   }
   async sounds(): Promise<SoundState> {
@@ -363,6 +372,9 @@ export class TauriTransport implements Transport {
   }
   async overview(): Promise<Overview> {
     return JSON.parse((await this.call("overview")) as string) as Overview;
+  }
+  async automationGrid(from:number,to:number):Promise<[number,number][][]>{
+    return JSON.parse(await this.call("automation",{from,to}) as string)
   }
   async automation(): Promise<AutomationData> {
     return JSON.parse((await this.call("automation")) as string) as AutomationData;

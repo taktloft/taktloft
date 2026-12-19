@@ -806,6 +806,7 @@ dependencies = [
  "bitflags 2.13.2",
  "clack-common",
  "clack-host",
+ "clack-plugin",
  "clap-sys",
 ]
 
@@ -4409,6 +4410,7 @@ version = "0.0.0"
 dependencies = [
  "amp",
  "audio",
+ "base64 0.23.1",
  "claxon",
  "engine",
  "guitar",
@@ -4453,6 +4455,8 @@ dependencies = [
  "libloading 0.8.9",
  "rtrb",
  "rustix",
+ "serde",
+ "serde_json",
  "thiserror 2.0.21",
  "vst3",
  "windows-sys 0.61.2",
@@ -6263,6 +6267,7 @@ dependencies = [
 name = "testplugin"
 version = "0.0.0"
 dependencies = [
+ "clack-extensions",
  "clack-plugin",
 ]
 

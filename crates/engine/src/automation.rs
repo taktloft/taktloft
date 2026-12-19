@@ -85,16 +85,25 @@ fn target(name: &str, track: &Option<IdText>) -> Result<AutomationTarget, Error>
         MASTER => Ok(AutomationTarget::MasterVolume),
         TRACK_VOLUME => Ok(AutomationTarget::TrackVolume(track()?)),
         TRACK_PAN => Ok(AutomationTarget::TrackPan(track()?)),
-        other => Err(Error::Request(format!("not an automation target: {other}"))),
+        other => {
+            let key = other
+                .strip_prefix("drumVolume")
+                .and_then(|v| v.parse::<u8>().ok())
+                .filter(|v| *v < 128)
+                .ok_or_else(|| Error::Request(format!("not an automation target: {other}")))?;
+            Ok(AutomationTarget::DrumVolume(track()?, key))
+        }
     }
 }
 
-fn target_name(target: AutomationTarget) -> &'static str {
+fn target_name(target: AutomationTarget) -> String {
     match target {
         AutomationTarget::MasterVolume => MASTER,
         AutomationTarget::TrackVolume(_) => TRACK_VOLUME,
         AutomationTarget::TrackPan(_) => TRACK_PAN,
+        AutomationTarget::DrumVolume(_, key) => return format!("drumVolume{key}"),
     }
+    .into()
 }
 
 /// A point of a lane, as the lane panel reads it.
@@ -118,7 +127,7 @@ pub struct LanePointJson {
 pub struct AutomationLaneJson {
     pub id: String,
     #[ts(type = "AutomationTargetName")]
-    pub target: &'static str,
+    pub target: String,
     /// The track's ID, null for the master.
     pub track: Option<String>,
     pub track_index: Option<usize>,
@@ -215,7 +224,7 @@ fn points(score: &model::Score, json: &[PointJson]) -> Result<Vec<PointAt>, Erro
 impl Engine {
     /// All automation lanes and what the lane panel draws them on, as [`AutomationData`]
     /// JSON. `target` is `"masterVolume"`, `"trackVolume"` or `"trackPan"`; volumes are in dB
-    /// (-60 to 6, the lane adds to the fader), pans -1 to 1 (the lane replaces the fader's).
+    /// (-100 to 6, the lane adds to the fader), pans -1 to 1 (the lane replaces the fader's).
     /// Points are ordered by position.
     pub fn automation(&self) -> String {
         let score = self.document.score();
@@ -385,7 +394,7 @@ mod tests {
                 &json!("dB")
             )
         );
-        assert_eq!((&lane["min"], &lane["max"]), (&json!(-60.0), &json!(6.0)));
+        assert_eq!((&lane["min"], &lane["max"]), (&json!(-100.0), &json!(10.0)));
         let point = &lane["points"][0];
         assert_eq!(
             keys(point),

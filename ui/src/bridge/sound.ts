@@ -110,7 +110,10 @@ export type DownloadAnswer = "ask" | "later" | "never";
 
 /** What can be done to an insert that is there. */
 export type InsertAction =
+  | { action:"route"; routing:string }
+  | { action: "soloOnly"; track: number }
   | { action: "remove" }
+  | { action: "copy"; track:number|null; to:number }
   | { action: "move"; to: number }
   | { action: "bypass"; on: boolean }
   | { action: "editor"; on: boolean }

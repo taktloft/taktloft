@@ -158,8 +158,9 @@ for (const [model, name, note] of [
     continue;
   }
   await selectTrack(page, track);
-  const text = await section.innerText();
-  check(text.includes(name) && text.includes(note), `the ${model} track's option reads ${name} and is explained${text.includes(name) && text.includes(note) ? "" : `: ${text}`}`);
+  const option = section.locator(".sound-option", { hasText: name });
+  const description = await option.getAttribute("aria-description");
+  check(description?.startsWith(note), `the ${model} track's option reads ${name} and is explained: ${description}`);
 }
 
 // An instrument plugin, if the server found one.

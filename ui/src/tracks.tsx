@@ -10,7 +10,7 @@ import { createSignal, For, type JSX } from "solid-js";
 import { m } from "./i18n";
 import type { TrackInfo } from "./bridge/protocol";
 
-const MIN_DB = -60;
+import { VOLUME_MIN as MIN_DB } from "./levels";
 
 /** A level for people: "-3.5 dB", "+2.0 dB", "-∞ dB" at the bottom. */
 export function dbText(db: number): string {

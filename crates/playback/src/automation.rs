@@ -38,6 +38,7 @@ pub enum Target {
     TrackVolume(usize),
     /// A track's pan, -1.0 to 1.0, replacing the fader's.
     TrackPan(usize),
+    DrumVolume(usize, u8),
 }
 
 /// A value at a time.
@@ -130,11 +131,15 @@ pub fn compile(score: &Score, bars: &[Occurrence], tempo: &TempoMap) -> Vec<Auto
     for lane in &score.automation {
         let target = match lane.target {
             AutomationTarget::MasterVolume => Target::MasterVolume,
-            AutomationTarget::TrackVolume(id) | AutomationTarget::TrackPan(id) => {
+            AutomationTarget::TrackVolume(id)
+            | AutomationTarget::TrackPan(id)
+            | AutomationTarget::DrumVolume(id, _) => {
                 let Some(track) = score.tracks.iter().position(|t| t.id == id) else {
                     continue;
                 };
-                if lane.target.is_volume() {
+                if let AutomationTarget::DrumVolume(_, key) = lane.target {
+                    Target::DrumVolume(track, key)
+                } else if lane.target.is_volume() {
                     Target::TrackVolume(track)
                 } else {
                     Target::TrackPan(track)

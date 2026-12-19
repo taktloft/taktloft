@@ -163,7 +163,7 @@ const tileColours = await page.evaluate(() =>
 check(tileColours[0] !== tileColours[1], `each track's tiles are in its own colour (${tileColours.join(" / ")})`);
 await page.evaluate(() => {
   window.taktloft.app.set("playback", "status", { state: "playing", bar: 12, offset: 0, x: null });
-  window.taktloft.app.set("meters", { tracks: [0.5, 0.3, 0.7, 0.9], master: [0.6, 0.6] });
+  window.taktloft.app.set("meters", { tracks: [[0.5,0.5],[0.3,0.3],[0.7,0.7],[0.9,0.9]], rms:[[0.2,0.2],[0.1,0.1],[0.4,0.4],[0.2,0.2]], master: [0.6, 0.6] });
 });
 check((await page.locator(".ov-playing").count()) === 1, "a line marks the bar that plays");
 check((await page.locator(".ov-head .track-meter").first().getAttribute("style")).includes("--level"), "each track has a level meter");
@@ -227,9 +227,10 @@ await page.keyboard.press("Escape");
 
 const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
 const before = await theme();
+check(before === "dark", "the app opens dark on a fresh profile");
 await page.click("#theme");
 check((await theme()) !== before, "the theme button switches the theme");
-check(await page.evaluate(() => window.taktloft.view.renderer.theme.name === document.documentElement.dataset.theme), "the score follows");
+check(await page.evaluate(() => window.taktloft.view.renderer.theme.name === (document.documentElement.dataset.theme === "paper" ? "light" : document.documentElement.dataset.theme)), "the score follows");
 
 // ---- The transport's display -----------------------------------------------------------------
 

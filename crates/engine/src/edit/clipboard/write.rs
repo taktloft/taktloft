@@ -661,7 +661,7 @@ fn paste_automation(
         let mut targets: Vec<AutomationTarget> = Vec::new();
         match lane.target {
             ClipTarget::MasterVolume => targets.push(AutomationTarget::MasterVolume),
-            ClipTarget::TrackVolume | ClipTarget::TrackPan => {
+            ClipTarget::TrackVolume | ClipTarget::TrackPan | ClipTarget::DrumVolume(_) => {
                 for &(k, staff) in pairs {
                     let Some((track, _)) = staff_of(score, staff) else {
                         continue;
@@ -669,7 +669,9 @@ fn paste_automation(
                     if k != lane.staff {
                         continue;
                     }
-                    targets.push(if lane.target == ClipTarget::TrackVolume {
+                    targets.push(if let ClipTarget::DrumVolume(key) = lane.target {
+                        AutomationTarget::DrumVolume(track.id, key)
+                    } else if lane.target == ClipTarget::TrackVolume {
                         AutomationTarget::TrackVolume(track.id)
                     } else {
                         AutomationTarget::TrackPan(track.id)

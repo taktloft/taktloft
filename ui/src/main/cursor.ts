@@ -72,9 +72,11 @@ export function installCursorFollow(
   }
   /** When the pointer last went down in the track overview (it moves the cursor from there). */
   let overviewTouched = Number.NEGATIVE_INFINITY;
+  let mixerTouched = Number.NEGATIVE_INFINITY;
   document.addEventListener(
     "pointerdown",
     (e) => {
+      mixerTouched = (e.target as Element | null)?.closest?.(".console .channel-strip") ? performance.now() : Number.NEGATIVE_INFINITY;
       if ((e.target as Element | null)?.closest?.('.tl-panel[data-panel="overview"]')) overviewTouched = performance.now();
     },
     true,
@@ -87,6 +89,9 @@ export function installCursorFollow(
     const model = cursor && view.system?.modelStaves[cursor.staff];
     // Not in the focus layout: showing a panel would end it.
     if (model?.instrument === 1 && !drumGridOffered && !dock.isFocusLayout()) {
+      // Selecting the first pair starts a range selection across instrument outputs.
+      // Keep that mixer mounted, including its selection anchor and scroll position.
+      if (dock.api.getPanel("mixer")?.api.isVisible && performance.now() - mixerTouched < 1500) return;
       drumGridOffered = true;
       // Not over the track overview when the click that brought the cursor here was in it (a drum
       // track's bar there): the overview stays where the user is working.

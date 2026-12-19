@@ -6,10 +6,12 @@
 //! engine, the drum kit or an instrument plugin, chosen per track and saved with the song), and
 //! the status as a small JSON message for the UI.
 
+mod chain;
 mod inserts;
 mod json;
 mod kit;
 mod mixer;
+mod routing;
 mod sounds;
 mod tracks;
 
@@ -101,6 +103,7 @@ enum KitState {
 
 /// A player whose SoundFont and drum kit load in the background.
 pub struct Session {
+    console: routing::Console,
     font: Font,
     kit: KitState,
     /// How long loading the SoundFont took and when it was done, once it has loaded.
@@ -186,6 +189,7 @@ impl Session {
             kept: Vec::new(),
             missing: Vec::new(),
             saved_inserts: Vec::new(),
+            console: Default::default(),
             sounds: Vec::new(),
             kept_sounds: Vec::new(),
             saved_sounds: Vec::new(),
@@ -230,7 +234,10 @@ impl Session {
             .into_iter()
             .filter(|i| i.track == MASTER || i.track < score.tracks.len())
             .collect();
-        self.restore_inserts(score, inserts);
+        let mut inserts = inserts;
+        self.unpack_console(&mut inserts);
+        let ids = self.restore_inserts(score, inserts);
+        self.connect_console(&ids);
         self.saved_inserts = self.current_inserts();
         let sounds: Vec<SavedSound> = song
             .sounds
@@ -238,6 +245,9 @@ impl Session {
             .filter(|s| s.track < score.tracks.len())
             .collect();
         self.restore_sounds(score, sounds);
+        if let Err(e) = self.sync_returns(score) {
+            self.missing.push(e);
+        }
         self.saved_inserts = self.current_inserts();
         self.saved_sounds = self.current_sounds();
         // What the song says now (and what the amps of a song without settings are migrated
@@ -277,7 +287,11 @@ impl Session {
     fn settings(&self) -> SavedSong {
         SavedSong {
             mix: if self.mix_set { self.mix.clone() } else { None },
-            inserts: self.saved_inserts.clone(),
+            inserts: {
+                let mut data = self.saved_inserts.clone();
+                self.pack_console(&mut data);
+                data
+            },
             sounds: self.saved_sounds.clone(),
             amp_chains: (0..self.tracks).chain([MASTER]).collect(),
         }
@@ -411,7 +425,7 @@ impl Session {
         }
     }
 
-    /// The loop changed while the music plays: it goes on where it is (see
+    /// The loop or the speed changed while the music plays: it goes on where it is (see
     /// [`Player::change_loop`]). Returns whether it did.
     pub fn change_loop(&mut self, score: &Score, settings: &Settings) -> Result<bool, String> {
         match &mut self.player {
