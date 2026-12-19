@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-17
+updated: 2026-12-19
 area: tooling
 ---
 
@@ -13,7 +13,7 @@ cannot edit, mutation testing instead of coverage, an independent verifier with 
 changes routed by risk, and prose rules backed by checks. **Freshness rule (owner, 2026-12-17):** in this
 field, sources older than three months count as background only; the date of each source is given.
 
-**Related:** epic #625, [github-actions](github-actions.md) (CI setup), [ui-tooling](ui-tooling.md) (browser tests)
+**Related:** epic #625, [github-actions](github-actions.md) (CI setup), [ui-tooling](ui-tooling.md) (browser tests), [rust-verification-tools](rust-verification-tools.md) (mutation testing and the `unsafe` checks in CI)
 
 ## Current findings (published after 2026-09-17)
 
@@ -88,3 +88,4 @@ field, sources older than three months count as background only; the date of eac
 - 2026-12-17: rewritten around Oct–Dec 2026 primary sources; older sources moved to "Background" (owner's
   three-month freshness rule); METR 2025 and GitClear churn dropped as outdated secondary figures
 - 2026-12-17: architecture-for-agents background and dead end added (codebase level of the review, epic #625)
+- 2026-12-19: linked [rust-verification-tools](rust-verification-tools.md)
