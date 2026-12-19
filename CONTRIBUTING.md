@@ -38,8 +38,10 @@ matter.
 - **Checks** on Linux (the steps of `./build.sh check`; every browser test of `ui/scripts/`,
   in four shards that run in parallel) and the tests on Windows. Windows also runs clippy and
   the browser tests every night. Fix what fails with a new commit.
-- **Merge guard** (`merge-guard.yml`): the description closes an issue (`Closes #n`), the
-  branch contains the latest `main`, and changes to CI, build scripts, licensing, the file
+- **Merge guard** (`merge-guard.yml`): the description closes an issue (`Closes #n`) that says
+  when it is done ("Done when"), every commit is signed off by its author (below), German
+  handbook pages change only in the translation batch (#255), the branch contains the latest
+  `main`, and changes to CI, build scripts, licensing, the file
   formats or the audio thread, new `unsafe` code or more than 800 changed lines wait for the
   maintainer's approval.
 - **Programs to try the change with:** CI comments on the pull request with links to the
@@ -69,6 +71,7 @@ change or have the right to submit it under the project's licence.
 If your tool commits for you in an environment that signs commits with its own identity (for
 example a cloud coding session), keep that committer, but make yourself the author and add the
 line yourself: `git commit --author="Name <email>" --trailer "Signed-off-by=Name <email>"`.
+The merge guard checks that the sign-off names the commit's author.
 
 ## What a change needs
 

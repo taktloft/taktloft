@@ -4,14 +4,15 @@
 # The merge guard (#632, scripts/mergeguard.mjs): whether a pull request may be merged without
 # the owner. Risky paths, new `unsafe` code and pull requests over the size cap need the label
 # `owner-approved`, which only the owner sets (CLAUDE.md); every pull request closes an issue
-# and contains the latest base. Its own workflow, so a change of labels or description checks
+# that says when it is done, contains the latest base, has commits signed off by their author
+# and leaves the German pages to the translation batch (#634). Its own workflow, so a change of labels or description checks
 # again without running CI. It becomes a required check once the "Protect main" ruleset lists
 # it.
 #
 # `pull_request_target`, unlike ci.yml: a pull request must not be able to change the guard
 # that judges it. This workflow and the guard's script come from the base branch; the pull
-# request's commits are only read by git (diff, merge-base), never run, and the token can only
-# read. So it runs from the first pull request after the one that adds it.
+# request's commits are only read by git (diff, merge-base, log), never run, and the token can
+# only read (the code, and the closed issues for their "Done when"). So it runs from the first pull request after the one that adds it.
 #
 # Public repositories block `pull_request_target` by default (since 2026-12-02): without an
 # Actions policy that allows it for this workflow (Settings → Actions → Policies), every run
@@ -25,6 +26,7 @@ on:
 
 permissions:
   contents: read
+  issues: read
 
 concurrency:
   group: merge-guard-${{ github.event.pull_request.number }}
@@ -50,10 +52,12 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           BODY: ${{ github.event.pull_request.body }}
           LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           git fetch --no-tags origin "refs/pull/$PR/head"
           git cat-file -e "$HEAD_SHA^{commit}"
           printf '%s' "$BODY" > "$RUNNER_TEMP/body.md"
           node scripts/mergeguard.mjs --base HEAD --head "$HEAD_SHA" \
-            --body-file "$RUNNER_TEMP/body.md" --labels "$LABELS" --summary "$GITHUB_STEP_SUMMARY"
+            --body-file "$RUNNER_TEMP/body.md" --labels "$LABELS" --summary "$GITHUB_STEP_SUMMARY" \
+            --repo "$GITHUB_REPOSITORY"

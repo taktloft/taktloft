@@ -41,6 +41,8 @@ Targets (each builds what it needs first):
   docgen      the handbook's generated pages are current, and app changes
               since --base come with handbook changes or a Docs: trailer
   sizecheck   file size limits (size-limits.toml); files over a limit may only shrink
+  corpusnames no corpus song name in the changes since --base (local only: needs
+              bench\corpus; prints where, never the name; scripts\corpusnames.mjs)
   deny        cargo deny check: licences and security advisories
   reuse       reuse lint: every file has a copyright and licence (REUSE.toml; plan 4.2).
               Needs the reuse tool: pipx install reuse (or pip install --user reuse)
@@ -51,9 +53,9 @@ Targets (each builds what it needs first):
 
 Groups:
   all         ui handbook desktop
-  check       fmt sizecheck clippy test docgen deny reuse uitest: what must pass before a merge
-  ci          what the Linux CI job runs: check and handbook, without deny, reuse and
-              uitest (CI runs the browser tests in jobs of their own)
+  check       fmt sizecheck clippy test docgen corpusnames deny reuse uitest: what must pass before a merge
+  ci          what the Linux CI job runs: check and handbook, without corpusnames, deny, reuse
+              and uitest (CI runs the browser tests in jobs of their own)
 
 Options:
   --debug           debug instead of release build (desktop, installer, tools, sounds)
@@ -82,7 +84,7 @@ $base = 'origin/main'
 $targets = @()
 
 $known = @('ui', 'handbook', 'sounds', 'desktop', 'installer', 'tools', 'fmt', 'clippy', 'test',
-    'docgen', 'sizecheck', 'deny', 'reuse', 'uitest', 'all', 'check', 'ci')
+    'docgen', 'sizecheck', 'corpusnames', 'deny', 'reuse', 'uitest', 'all', 'check', 'ci')
 $groups = @('all', 'check', 'ci')
 
 function Get-OptionValue([int]$i, [string]$name) {
@@ -238,7 +240,7 @@ function Get-Deps([string]$t) {
         { @('clippy', 'test', 'uitest') -contains $_ } { return @('ui') }
         { @('desktop', 'installer') -contains $_ } { return @('ui', 'sounds') }
         'all' { return @('ui', 'handbook', 'desktop') }
-        'check' { return @('fmt', 'sizecheck', 'clippy', 'test', 'docgen', 'deny', 'reuse', 'uitest') }
+        'check' { return @('fmt', 'sizecheck', 'clippy', 'test', 'docgen', 'corpusnames', 'deny', 'reuse', 'uitest') }
         'ci' { return @('ui', 'handbook', 'fmt', 'sizecheck', 'clippy', 'test', 'docgen') }
     }
     return @()
@@ -307,6 +309,7 @@ function Invoke-Target([string]$t) {
             Invoke-Native 'cargo' @('run', '-q', '-p', 'docgen', '--', 'trailers', $base, 'HEAD')
         }
         'sizecheck' { Invoke-Native 'cargo' @('run', '-q', '-p', 'sizecheck') }
+        'corpusnames' { Invoke-Native 'node' @('scripts/corpusnames.mjs', '--base', $base) }
         'deny' { Invoke-Native 'cargo' @('deny', 'check') }
         'reuse' {
             if (-not (Get-Command 'reuse' -ErrorAction SilentlyContinue)) {
@@ -383,8 +386,8 @@ function Show-Excerpt([string]$t, [string]$log) {
         }
     }
     if ($cargo) { $lines = @(Get-CargoExcerpt $all) }
-    # sizecheck's output is the message: file, size, limit, what to do.
-    if ($t -eq 'sizecheck') { $lines = @($all) }
+    # sizecheck's and corpusnames' output is the message.
+    if (@('sizecheck', 'corpusnames') -contains $t) { $lines = @($all) }
     if ($lines.Count -eq 0) { $lines = @(Remove-Backtraces $all | Select-Object -Last 40) }
     $lines | Select-Object -First 80 | ForEach-Object { Write-Host $_ }
     if ($lines.Count -gt 80) { Write-Host "... $($lines.Count - 80) more lines" }

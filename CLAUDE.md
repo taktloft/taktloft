@@ -295,3 +295,33 @@ Whenever you do research, in any task and however small:
    planned work, update the issue.
 6. **Report it:** end your reply by listing the vault notes you created or changed, and say
    which ones you corrected or condensed.
+
+## Which rules are checked (#634)
+
+A rule that a check enforces fails the build or the merge guard when it is broken; a new check
+gets a row here. `guard` is the merge guard (`scripts/mergeguard.mjs`), `check` a step of
+`build.sh check`.
+
+| Rule | Check |
+| --- | --- |
+| Pull request closes an issue that has a "Done when"; branch contains `main` | guard |
+| `owner-approved` for risky paths, `unsafe`, over 800 lines | guard; `unsafe.yml` (#683) |
+| Sign-off and author are the operator, not the agent | guard; DCO app (trailer present) |
+| German pages only in the translation batch (#255) | guard |
+| Only through pull requests, squash, no force-push to `main` | ruleset "Protect main" |
+| No corpus file names in changes (local only) | check `corpusnames` |
+| SPDX lines | check `reuse` |
+| File size limits | check `sizecheck` |
+| Crate layer rules; generated reference pages current | check `docgen` |
+| Handbook or `Docs:` trailer with user-facing changes | check `docgen` (`docgen trailers`) |
+| Browser tests listed; quarantine only shrinks; UI edge cases | check `uitest` (`uitests.mjs`, `edges.mjs`) |
+| Lint baselines only shrink | check `clippy` (`lintcheck`), `ui` (`typecheck.mjs`), #678 |
+| Changed code is tested | CI `mutants` (#681) |
+
+Prose on purpose, because they need judgement or happen outside the repository: confirm
+first and the issue workflow, mock-ups, issues as ground truth, seeing the pull request
+through, the verifier, never setting `owner-approved`, releases, no force-push to branches,
+the product name, corpus track and section names and screenshots, no personal names in new
+copyright lines, a property for a touched invariant, `build.sh`/`build.ps1` in step, how
+handbook pages are written, the message catalog, the knowledge vault (a hook reminds), the
+nightly run.
