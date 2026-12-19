@@ -110,6 +110,9 @@ facts (`knowledge/`); the user handbook (`handbook/`); build and contributor ins
   When a step fails it prints the lines that matter (errors, failed tests, the failing browser
   test) and the log's path: read that summary, then the log if you need more (`grep`, `tail`);
   don't re-run the check or add `--verbose` just to see more output (#406).
+- New `unsafe` code (plan §8) gets tool coverage in the same pull request (#631): tests the
+  sanitizer or Miri job of `.github/workflows/unsafe.yml` runs, and for pure index, length or
+  pointer arithmetic behind it a small Kani harness (`#[cfg(kani)] mod proofs`).
 - File size limits (a session re-reads every file it has read): `size-limits.toml` holds the
   limits and the baseline of files that are over them; `build.sh check` runs the check
   (`tools/sizecheck`) and a hook warns after each edit (#404). Split a file, don't raise a cap.

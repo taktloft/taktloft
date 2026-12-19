@@ -1,0 +1,153 @@
+# SPDX-FileCopyrightText: 2026 Taktloft contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# The `unsafe` code checked by tools, not only by review (#631; plan §8 says where it may be).
+# #433, a heap corruption in plugin loading, was found by chance in a local run: these jobs
+# look for that kind of bug on purpose.
+#
+# - asan: the tests of the crates with `unsafe` (plugins, audio, amp with its C++ NAM bridge,
+#   synth with the vendored RustySynth) under AddressSanitizer, on nightly Rust with the
+#   standard library rebuilt instrumented. The plugins tests host the test plugin
+#   (tools/testplugin) for real. Leaks count as failures (LeakSanitizer).
+# - miri: the modules whose `unsafe` is pure Rust (no foreign calls): the audio worker pool
+#   and the host's VST3 COM objects. Miri also finds data races and aliasing errors.
+# - kani: the proof harnesses (`#[cfg(kani)] mod proofs`) of the pure functions behind the
+#   foreign interfaces.
+#
+# A pull request runs them when it touches those crates or adds or removes a line with
+# `unsafe` anywhere (the gate below); every night they run on main.
+#
+# Locally (nightly toolchain with rust-src, clang; Kani: `cargo install kani-verifier`):
+#   RUSTFLAGS=-Zsanitizer=address cargo +nightly test -Zbuild-std \
+#     --target x86_64-unknown-linux-gnu -p plugins -p audio -p synth
+#   cargo +nightly miri test -p audio --lib pool
+#   cargo kani -p audio -p plugins
+
+name: Unsafe code
+
+on:
+  pull_request:
+  schedule:
+    # Every night at 03:17 UTC, after CI's nightly run.
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unsafe-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+
+jobs:
+  # Does this pull request touch unsafe code? The nightly and manual runs always check.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      unsafe: ${{ steps.gate.outputs.unsafe }}
+    steps:
+      - uses: actions/checkout@v5
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 0
+      - id: gate
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" != pull_request ]; then
+            echo "Not a pull request: check."
+            echo unsafe=true >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # The crates and files that hold `unsafe` code (plan §8), their C++, this workflow.
+          files=$(git diff --name-only "$BASE...HEAD" -- crates/plugins crates/audio \
+            crates/amp/src/nam_core.rs crates/amp/cpp crates/synth/vendor tools/testplugin \
+            apps/desktop/src/main.rs .github/workflows/unsafe.yml)
+          # A line with `unsafe` added or removed anywhere in Rust code.
+          lines=$(git diff -U0 "$BASE...HEAD" -- '*.rs' | grep -E '^[+-][^+-].*\bunsafe\b' || true)
+          if [ -n "$files$lines" ]; then
+            echo "Touches unsafe code:"
+            printf '%s\n' "$files" "$lines" | head -n 40
+            echo unsafe=true >> "$GITHUB_OUTPUT"
+          else
+            echo "No unsafe code touched: nothing to check."
+            echo unsafe=false >> "$GITHUB_OUTPUT"
+          fi
+
+  asan:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.unsafe != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      RUSTFLAGS: -Zsanitizer=address
+      RUSTDOCFLAGS: -Zsanitizer=address
+      # The C++ of crates/amp instrumented too, by clang (the sanitizer runtime is LLVM's).
+      CC: clang
+      CXX: clang++
+      CFLAGS_x86_64_unknown_linux_gnu: -fsanitize=address
+      CXXFLAGS_x86_64_unknown_linux_gnu: -fsanitize=address
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: rust-src
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: asan
+          save-if: ${{ github.event_name != 'pull_request' }}
+      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libdbus-1-dev
+      # The test plugin, built normally (a plugin from elsewhere isn't instrumented either),
+      # as the .clap file the plugins tests host.
+      - name: Test plugin
+        env:
+          RUSTFLAGS: ""
+        run: |
+          cargo build -p testplugin
+          mkdir -p "$RUNNER_TEMP/clap"
+          cp target/debug/libtestplugin.so "$RUNNER_TEMP/clap/Taktloft Test Gain.clap"
+      - name: Tests under AddressSanitizer
+        run: >-
+          TAKTLOFT_TEST_CLAP="$RUNNER_TEMP/clap/Taktloft Test Gain.clap"
+          cargo test -Zbuild-std --target x86_64-unknown-linux-gnu
+          -p plugins -p audio -p amp -p synth
+
+  miri:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.unsafe != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: miri, rust-src
+      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libdbus-1-dev
+      # Only these modules: the rest calls foreign code (devices, plugins), which Miri can't
+      # run, or is slow there and has no `unsafe` (Miri's deliberately inexact sin and cos
+      # also fail exact float comparisons in the mixer tests).
+      - name: Tests under Miri
+        run: |
+          cargo miri test -p audio --lib pool
+          cargo miri test -p plugins --lib vst3::com
+
+  kani:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.unsafe != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libdbus-1-dev
+      # Pinned: the action by commit (v1.1), Kani by version.
+      - uses: model-checking/kani-github-action@f838096619a707b0f6b2118cf435eaccfa33e51f
+        with:
+          kani-version: "0.68.0"
+          args: -p audio -p plugins

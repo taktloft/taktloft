@@ -48,8 +48,14 @@ fn from_utf16(chars: &[TChar]) -> String {
 
 /// Writes `s` as NUL-terminated UTF-16 into `dst`, truncating if needed.
 fn write_utf16(dst: &mut [TChar], s: &str) {
+    write_units(dst, s.encode_utf16());
+}
+
+/// Writes `units` into `dst` and ends them with a NUL, truncating if needed
+/// (`kani_write_units_ends_with_nul`, #631).
+fn write_units(dst: &mut [TChar], units: impl Iterator<Item = TChar>) {
     let mut len = 0;
-    for (d, c) in dst.iter_mut().zip(s.encode_utf16()) {
+    for (d, c) in dst.iter_mut().zip(units) {
         *d = c;
         len += 1;
     }
@@ -295,12 +301,10 @@ impl IAttributeListTrait for HostAttributeList {
         if string.is_null() || capacity == 0 {
             return kInvalidArgument;
         }
-        let n = chars.len().min(capacity);
-        // SAFETY: the plugin provides `size_in_bytes` writable bytes at `string`.
-        unsafe {
-            std::ptr::copy_nonoverlapping(chars.as_ptr(), string, n);
-            *string.add(n - 1) = 0;
-        }
+        // SAFETY: the plugin provides `size_in_bytes` writable bytes at `string`, a TChar
+        // array (aligned), which nothing else references during the call.
+        let dst = unsafe { std::slice::from_raw_parts_mut(string, capacity) };
+        copy_terminated(chars, dst);
         kResultTrue
     }
 
@@ -339,6 +343,16 @@ impl IAttributeListTrait for HostAttributeList {
             }
             _ => kResultFalse,
         }
+    }
+}
+
+/// Copies the NUL-terminated `src` into `dst`, cut to its length and still NUL-terminated
+/// (`kani_copy_terminated_stays_in_bounds`, #631).
+fn copy_terminated(src: &[TChar], dst: &mut [TChar]) {
+    let n = src.len().min(dst.len());
+    dst[..n].copy_from_slice(&src[..n]);
+    if let Some(last) = dst.get_mut(n.saturating_sub(1)) {
+        *last = 0;
     }
 }
 
@@ -651,9 +665,10 @@ impl IBStreamTrait for MemoryStream {
         }
         let mut inner = self.inner.lock().unwrap();
         let (data, pos) = &mut *inner;
-        let n = (num_bytes as usize).min(data.len().saturating_sub(*pos));
-        // SAFETY: the plugin provides `num_bytes` writable bytes at `buffer`.
-        unsafe { std::ptr::copy_nonoverlapping(data[*pos..].as_ptr(), buffer as *mut u8, n) };
+        let span = read_span(data.len(), *pos, num_bytes as usize);
+        let n = span.len();
+        // SAFETY: the plugin provides `num_bytes` writable bytes at `buffer`, and n ≤ num_bytes.
+        unsafe { std::ptr::copy_nonoverlapping(data[span].as_ptr(), buffer as *mut u8, n) };
         *pos += n;
         if !num_bytes_read.is_null() {
             // SAFETY: non-null out-pointer.
@@ -690,17 +705,9 @@ impl IBStreamTrait for MemoryStream {
     unsafe fn seek(&self, pos: int64, mode: int32, result: *mut int64) -> tresult {
         let mut inner = self.inner.lock().unwrap();
         let (data, current) = &mut *inner;
-        // kIBSeekSet = 0, kIBSeekCur = 1, kIBSeekEnd = 2
-        let base = match mode {
-            0 => 0,
-            1 => *current as i64,
-            2 => data.len() as i64,
-            _ => return kInvalidArgument,
-        };
-        let new = base + pos;
-        if new < 0 {
+        let Some(new) = seek_target(data.len(), *current, pos, mode) else {
             return kInvalidArgument;
-        }
+        };
         *current = new as usize;
         if !result.is_null() {
             // SAFETY: non-null out-pointer.
@@ -717,6 +724,27 @@ impl IBStreamTrait for MemoryStream {
         unsafe { *pos = self.inner.lock().unwrap().1 as int64 };
         kResultOk
     }
+}
+
+/// The bytes a read of `wanted` bytes at `pos` gets from a stream of `len` bytes: inside the
+/// data, none past its end (a plugin may seek past it, #631), at most `wanted`
+/// (`kani_read_span_stays_in_data`).
+fn read_span(len: usize, pos: usize, wanted: usize) -> std::ops::Range<usize> {
+    let start = pos.min(len);
+    start..start + wanted.min(len - start)
+}
+
+/// Where `IBStream::seek` moves to: `offset` from the start (mode 0, kIBSeekSet), the current
+/// position (1, kIBSeekCur) or the end (2, kIBSeekEnd). `None` for another mode, a position
+/// before the start, or one past `i64` (`kani_seek_target_never_overflows`, #631).
+fn seek_target(len: usize, current: usize, offset: int64, mode: int32) -> Option<int64> {
+    let base = match mode {
+        0 => 0,
+        1 => i64::try_from(current).ok()?,
+        2 => i64::try_from(len).ok()?,
+        _ => return None,
+    };
+    base.checked_add(offset).filter(|&new| new >= 0)
 }
 
 // ---------------------------------------------------------------------------------------
@@ -1013,6 +1041,78 @@ impl IParameterChangesTrait for ParameterChanges {
     }
 }
 
+/// Kani proof harnesses (#631): `cargo kani -p plugins`. Small by design, for one review by
+/// a person: each proves that a function behind the VST3 interface stays inside its buffers.
+#[cfg(kani)]
+mod proofs {
+    use super::*;
+
+    #[kani::proof]
+    #[kani::unwind(10)]
+    fn kani_write_units_ends_with_nul() {
+        let mut dst: [TChar; 4] = kani::any();
+        let len: usize = kani::any_where(|&l| l <= 4);
+        let units: [TChar; 4] = kani::any();
+        let count: usize = kani::any_where(|&c| c <= 4);
+        write_units(&mut dst[..len], units[..count].iter().copied());
+        if len > 0 {
+            let end = count.min(len - 1);
+            assert_eq!(dst[end], 0);
+            assert!(dst[..end] == units[..end]);
+        }
+    }
+
+    #[kani::proof]
+    #[kani::unwind(6)]
+    fn kani_copy_terminated_stays_in_bounds() {
+        let src: [TChar; 4] = kani::any();
+        let src_len: usize = kani::any_where(|&l| l <= 4);
+        let mut dst: [TChar; 4] = kani::any();
+        let dst_len: usize = kani::any_where(|&l| l <= 4);
+        copy_terminated(&src[..src_len], &mut dst[..dst_len]);
+        let n = src_len.min(dst_len);
+        if dst_len > 0 {
+            assert_eq!(dst[n.max(1) - 1], 0);
+        }
+    }
+
+    #[kani::proof]
+    fn kani_read_span_stays_in_data() {
+        let (len, pos, wanted): (usize, usize, usize) = (kani::any(), kani::any(), kani::any());
+        let span = read_span(len, pos, wanted);
+        assert!(span.start <= span.end && span.end <= len);
+        assert!(span.len() <= wanted);
+        if pos <= len {
+            assert_eq!(span.start, pos);
+        } else {
+            assert!(span.is_empty());
+        }
+    }
+
+    #[kani::proof]
+    fn kani_seek_target_never_overflows() {
+        let (len, current): (usize, usize) = (kani::any(), kani::any());
+        let (offset, mode): (int64, int32) = (kani::any(), kani::any());
+        if let Some(new) = seek_target(len, current, offset, mode) {
+            assert!(new >= 0);
+            assert!((0..=2).contains(&mode));
+        }
+    }
+
+    /// A parameter's points never grow past the array, whatever the plugin's host sends.
+    #[kani::proof]
+    fn kani_queue_points_stay_in_the_array() {
+        let mut queue = QueuePoints::EMPTY;
+        queue.len = kani::any_where(|&l| l <= QUEUE_POINTS);
+        queue.points[QUEUE_POINTS - 1].0 = kani::any();
+        if queue.len > 0 {
+            queue.points[queue.len - 1].0 = kani::any();
+        }
+        queue.add(kani::any(), kani::any());
+        assert!(queue.len >= 1 && queue.len <= QUEUE_POINTS);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1045,6 +1145,41 @@ mod tests {
             assert_eq!(queue.getPoint(0, &mut offset, &mut value), kResultOk);
             assert_eq!((offset, value), (0, 0.5));
         }
+    }
+
+    #[test]
+    fn memory_stream_reads_nothing_past_its_end() {
+        // A plugin may seek past the end; reading there used to panic (#631), which aborts
+        // the process inside a plugin call.
+        let stream = MemoryStream::with_bytes(b"abc".to_vec());
+        let (mut n, mut at) = (-1, 0);
+        let mut out = [0u8; 4];
+        // SAFETY: test-only, valid buffers.
+        unsafe {
+            assert_eq!(stream.seek(10, 0, &mut at), kResultOk);
+            assert_eq!(at, 10);
+            assert_eq!(
+                stream.read(out.as_mut_ptr() as *mut c_void, 4, &mut n),
+                kResultOk
+            );
+            assert_eq!(stream.seek(i64::MAX, 1, &mut at), kInvalidArgument);
+            assert_eq!(stream.seek(-1, 0, &mut at), kInvalidArgument);
+        }
+        assert_eq!(n, 0);
+    }
+
+    #[test]
+    fn get_string_cuts_to_the_buffer_and_ends_with_nul() {
+        let list = HostAttributeList::default();
+        let text: Vec<TChar> = "Taktloft\0".encode_utf16().collect();
+        let mut out = [7u16; 5];
+        // SAFETY: test-only, valid strings and buffers.
+        unsafe {
+            assert_eq!(list.setString(c"name".as_ptr(), text.as_ptr()), kResultTrue);
+            let r = list.getString(c"name".as_ptr(), out.as_mut_ptr(), 10);
+            assert_eq!(r, kResultTrue);
+        }
+        assert_eq!(from_utf16(&out), "Takt");
     }
 
     #[test]

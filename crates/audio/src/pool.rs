@@ -43,6 +43,15 @@ pub(crate) struct Block {
 /// The low half of a closed claim word: no job index reaches it.
 const CLOSED: u64 = 0xFFFF_FFFF;
 
+/// The job a claim under claim word `word` takes when the block has `count` jobs, and the
+/// claim word after it; `None` when no job is left (or the word is closed). The pure
+/// arithmetic behind the `unsafe` job access in [`Shared::help`]: the index is below `count`,
+/// and the next word keeps the block number (`kani_claim_stays_in_block`, #631).
+fn next_claim(word: u64, count: u32) -> Option<(usize, u64)> {
+    let index = (word & 0xFFFF_FFFF) as u32;
+    (index < count).then(|| (index as usize, word + 1))
+}
+
 struct Shared<J> {
     /// Block number (high 32 bits) and next unclaimed job (low 32 bits).
     claim: AtomicU64,
@@ -80,13 +89,12 @@ impl<J: Job> Shared<J> {
             let block = self.block();
             let jobs = self.jobs.load(Ordering::Acquire);
             let count = self.count.load(Ordering::Acquire);
-            let index = (word & 0xFFFF_FFFF) as u32;
-            if index >= count {
+            let Some((index, next)) = next_claim(word, count) else {
                 return ran;
-            }
+            };
             if self
                 .claim
-                .compare_exchange_weak(word, word + 1, Ordering::AcqRel, Ordering::Acquire)
+                .compare_exchange_weak(word, next, Ordering::AcqRel, Ordering::Acquire)
                 .is_err()
             {
                 continue;
@@ -96,7 +104,7 @@ impl<J: Job> Shared<J> {
             // happens only after we decrement it below.
             #[allow(unsafe_code)]
             unsafe {
-                (*jobs.add(index as usize)).run(&block)
+                (*jobs.add(index)).run(&block)
             };
             self.remaining.fetch_sub(1, Ordering::AcqRel);
             ran += 1;
@@ -276,6 +284,27 @@ pub(crate) fn default_workers(tracks: usize) -> usize {
     cores.saturating_sub(1).min(7).min(tracks.saturating_sub(1))
 }
 
+/// Kani proof harnesses (#631): `cargo kani -p audio`.
+#[cfg(kani)]
+mod proofs {
+    use super::*;
+
+    /// Every claim takes a job that exists, never one of a closed word, and leaves the block
+    /// number alone (the low half can't carry into it).
+    #[kani::proof]
+    fn kani_claim_stays_in_block() {
+        let word: u64 = kani::any();
+        let count: u32 = kani::any();
+        if let Some((index, next)) = next_claim(word, count) {
+            assert!(index < count as usize);
+            assert_eq!(next >> 32, word >> 32);
+            assert_eq!(next & 0xFFFF_FFFF, index as u64 + 1);
+        }
+        let block: u32 = kani::any();
+        assert!(next_claim(u64::from(block) << 32 | CLOSED, count).is_none());
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -310,11 +339,12 @@ mod tests {
                 runs: 0,
                 last_frames: 0,
                 thread: None,
-                busy: 200_000,
+                busy: if cfg!(miri) { 20 } else { 200_000 },
             })
             .collect();
         let threads = AtomicUsize::new(0);
-        for block in 0..200 {
+        // Miri (#631) interprets every step: a few blocks are enough to find a data race.
+        for block in 0..if cfg!(miri) { 3 } else { 200 } {
             pool.run(
                 &mut jobs,
                 Block {
@@ -331,8 +361,9 @@ mod tests {
             ids.dedup();
             threads.fetch_max(ids.len(), Ordering::Relaxed);
         }
-        // With 16 busy jobs per block, the workers must have helped at some point.
-        assert!(threads.load(Ordering::Relaxed) > 1);
+        // With 16 busy jobs per block, the workers must have helped at some point (Miri's
+        // few short blocks may finish before a worker wakes).
+        assert!(cfg!(miri) || threads.load(Ordering::Relaxed) > 1);
     }
 
     #[test]
