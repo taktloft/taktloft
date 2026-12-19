@@ -238,10 +238,13 @@ const frontFile = async () => {
   return info.file ?? info.imported;
 };
 const showTab = async (index) => {
+  // The view still shows the song before until the new one has arrived: wait for another
+  // system, not for notes (a drum song has no fretted notes, and the song before has them).
+  const before = await page.evaluateHandle(() => window.taktloft.view.system);
   await page.locator("#song-tabs [role=tab]").nth(index).click();
   await page.waitForFunction((i) => document.querySelectorAll("#song-tabs [role=tab]")[i].getAttribute("aria-selected") === "true", index, { timeout: 5000 });
-  // The view still shows the song before until the new one has arrived.
-  await page.waitForFunction(() => window.taktloft.view.allColumnsAt > 0 && window.taktloft.view.system !== null && window.taktloft.view.beatsWithNotes().length > 0, null, { timeout: 15000 });
+  await page.waitForFunction((old) => window.taktloft.view.system !== null && window.taktloft.view.system !== old && window.taktloft.view.allColumnsAt > 0, before, { timeout: 15000 });
+  await before.dispose();
   await page.waitForTimeout(1000);
 };
 // Both songs have unsaved changes, the second is in front.
