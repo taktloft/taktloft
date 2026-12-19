@@ -7,7 +7,7 @@ import { createSignal, For, Show } from "solid-js";
 import type { AppStore } from "../../app/store";
 import { type BarJson, JUMP_NAMES, type JumpName, MAX_REPEAT, TARGET_NAMES, type TargetName, type TripletFeel } from "../../bridge/api";
 import { m } from "../../i18n";
-import { Check, Row, SelectField, TextField, Toggles } from "./fields";
+import { Check, keepTyped, Row, SelectField, TextField, Toggles } from "./fields";
 import { change, useInspection } from "./inspection";
 
 const KEYS: Array<[string, string]> = Array.from({ length: 15 }, (_, k): [string, string] => {
@@ -47,7 +47,7 @@ export function BarFields(props: { app: AppStore }) {
                 type="number"
                 min="1"
                 max="32"
-                value={b().timeSignature[0]}
+                ref={(input) => keepTyped(input, () => b().timeSignature[0])}
                 aria-label={m.inspectorBeatsPerBar()}
                 onChange={(event) =>
                   void change(props.app, { timeSignature: { value: [Number(event.currentTarget.value), b().timeSignature[1]], scope: scope() } })
@@ -110,7 +110,7 @@ export function BarFields(props: { app: AppStore }) {
                 type="number"
                 min="20"
                 max="400"
-                value={b().tempo?.beatsPerMinute ?? 120}
+                ref={(input) => keepTyped(input, () => b().tempo?.beatsPerMinute ?? 120)}
                 onChange={(event) =>
                   void change(props.app, {
                     tempo: {
@@ -175,7 +175,7 @@ export function BarFields(props: { app: AppStore }) {
                 type="number"
                 min="2"
                 max={MAX_REPEAT}
-                value={b().repeatEnd ?? 2}
+                ref={(input) => keepTyped(input, () => b().repeatEnd ?? 2)}
                 onChange={(event) => {
                   const times = Math.round(Number(event.currentTarget.value));
                   const clamped = Number.isFinite(times) ? Math.min(MAX_REPEAT, Math.max(2, times)) : 2;

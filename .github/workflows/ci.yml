@@ -273,7 +273,7 @@ jobs:
         env:
           DEVSERVER: ${{ github.workspace }}/target/release/devserver
           TESTPLUGIN: ${{ github.workspace }}/target/release/libtestplugin.so
-          # Wall-clock limits that measure the machine (editpanel.mjs) skip instead of failing:
+          # Wall-clock limits that measure the machine (editing.mjs) skip instead of failing:
           # a shared runner is no measure of speed (#651).
           UITEST_TIMING: lenient
         run: |
@@ -358,12 +358,27 @@ jobs:
       - name: UI, then the tests
         if: github.event_name == 'pull_request'
         run: ./build.ps1 --ci test
-      # The browser tests that fail only on Windows are quarantined for it (#652); a failed
-      # test runs once more, as in the uitest jobs.
+      # The SoundFont and the drum kit for the browser tests, as in the uitest jobs: the player
+      # (and with it the mixer's inserts, mixer.mjs) needs the SoundFont (#652). Cached as for
+      # windows-exe (the kit needs the token).
+      - uses: actions/cache@v6
+        if: github.event_name != 'pull_request'
+        with:
+          path: apps/desktop/sounds
+          key: sounds-${{ runner.os }}-${{ hashFiles('apps/desktop/scripts/fetch-sounds.sh') }}
+      - name: Sounds
+        if: github.event_name != 'pull_request'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash apps/desktop/scripts/fetch-sounds.sh
+      # A failed browser test runs once more, as in the uitest jobs. Wall-clock limits that
+      # measure the machine (editing.mjs; a debug build here) skip instead of failing (#651).
       - name: UI, then clippy, the tests and the browser tests
         if: github.event_name != 'pull_request'
         env:
           UITEST_RETRIES: "1"
+          UITEST_TIMING: lenient
         run: ./build.ps1 --ci clippy test uitest
       # Only for a manual run: the programs of the Windows test session
       # (docs/windows-test-session.md): the desktop app (needs the WebView2 runtime, part of
