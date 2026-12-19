@@ -154,6 +154,10 @@ test("every commit is signed off by its author, a person (#634)", () => {
   const commit = { sha: "abcdef1234567", name: "Ann Example", email: "1+ann@users.noreply.github.com", signoffs: [me] };
   assert.deepEqual(signoffProblems([commit]), []);
   assert.equal(assess({ ...ok, commits: [commit] }).ok, true);
+  // The login instead of the name, as on 1e2e20c.
+  assert.deepEqual(signoffProblems([{ ...commit, signoffs: ["ann <1+ann@users.noreply.github.com>"] }]), []);
+  // Merging main in (also GitHub's "Update branch") needs no sign-off.
+  assert.deepEqual(signoffProblems([{ ...commit, name: "GitHub", email: "noreply@github.com", parents: 2, signoffs: [] }]), []);
   const bad = [
     { ...commit, signoffs: [] },
     { ...commit, signoffs: ["Claude <noreply@anthropic.com>"] },

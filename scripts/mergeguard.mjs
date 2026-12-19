@@ -124,16 +124,22 @@ const AGENT = /^claude$|noreply@anthropic\.com/i;
 
 /**
  * Commits whose author is the agent, or that no Signed-off-by of their author covers.
- * commits: [{ sha, name, email, signoffs: ["Name <email>"] }].
+ * A sign-off covers its author when the email matches: the name may be the person's
+ * name or their login (CLAUDE.md, "Who the person is"). Merge commits (more than one
+ * parent) are skipped: merging `main` in, by hand or with GitHub's "Update branch",
+ * adds no work of its own, and the squash merge drops them.
+ * commits: [{ sha, name, email, parents, signoffs: ["Name <email>"] }].
  */
 export function signoffProblems(commits) {
   const problems = [];
+  const emailOf = (s) => /<([^>]*)>\s*$/.exec(s)?.[1]?.toLowerCase();
   for (const c of commits) {
     const short = c.sha.slice(0, 9);
+    if ((c.parents ?? 1) > 1) continue;
     if (AGENT.test(c.name) || AGENT.test(c.email)) {
       problems.push(`\`${short}\`: the author is the agent; the author is the person operating it (\`gh api user\`).`);
-    } else if (!c.signoffs.some((s) => s.trim() === `${c.name} <${c.email}>`)) {
-      problems.push(`\`${short}\`: no \`Signed-off-by: ${c.name} <${c.email}>\` (the author's name and email).`);
+    } else if (!c.signoffs.some((s) => emailOf(s) === c.email.toLowerCase())) {
+      problems.push(`\`${short}\`: no \`Signed-off-by: ${c.name} <${c.email}>\` (the author's email, with their name or login).`);
     }
   }
   return problems;
@@ -236,14 +242,14 @@ async function fetchIssues(repo, numbers) {
 
 /** The pull request's commits with author and sign-offs. */
 function readCommits(mergeBase, head) {
-  const log = git("log", "--format=%H%x1f%an%x1f%ae%x1f%(trailers:key=Signed-off-by,valueonly,separator=%x1d)%x1e", `${mergeBase}..${head}`);
+  const log = git("log", "--format=%H%x1f%P%x1f%an%x1f%ae%x1f%(trailers:key=Signed-off-by,valueonly,separator=%x1d)%x1e", `${mergeBase}..${head}`);
   return log
     .split("\x1e")
     .map((r) => r.trim())
     .filter(Boolean)
     .map((r) => {
-      const [sha, name, email, signoffs] = r.split("\x1f");
-      return { sha, name, email, signoffs: (signoffs ?? "").split("\x1d").filter(Boolean) };
+      const [sha, parents, name, email, signoffs] = r.split("\x1f");
+      return { sha, name, email, parents: parents.split(" ").filter(Boolean).length, signoffs: (signoffs ?? "").split("\x1d").filter(Boolean) };
     });
 }
 
