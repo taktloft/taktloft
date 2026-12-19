@@ -9,7 +9,7 @@ import type { ChordEdit, ChordInfo } from "../../bridge/api";
 import { editorApi } from "../../editor-api";
 import { m } from "../../i18n";
 import { LYRIC_LINES, lyricLine, setLyricLine } from "../../lyrics";
-import { Check, Row, SelectField, TextField } from "./fields";
+import { Check, keepTyped, Row, SelectField, TextField } from "./fields";
 import { change, useInspection } from "./inspection";
 
 // ---- The selection -----------------------------------------------------------------------------------
@@ -46,7 +46,7 @@ export function LyricsFields(props: { app: AppStore }) {
         <input
           type="text"
           class="lyric-syllable"
-          value={syllable()}
+          ref={(input) => keepTyped(input, () => syllable())}
           disabled={!sung()}
           onChange={(event) => void run(() => editorApi().setLyric(lyricLine(), event.currentTarget.value.trim(), 0))}
           onKeyDown={(event) => {
@@ -141,7 +141,7 @@ export function ChordFields(props: { app: AppStore }) {
                 type="number"
                 min="1"
                 max={CHORD_MAX_FRET}
-                value={chord().firstFret}
+                ref={(input) => keepTyped(input, () => chord().firstFret)}
                 onChange={(event) => {
                   const fret = Math.round(Number(event.currentTarget.value));
                   if (fret >= 1 && fret <= CHORD_MAX_FRET) save(chord().id, () => ({ firstFret: fret }));

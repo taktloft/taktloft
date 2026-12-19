@@ -13,7 +13,7 @@
 //
 // Real mouse drags and key presses go through Chromium (Playwright).
 
-import { launchBrowser } from "./browser.mjs";
+import { launchBrowser, poll } from "./browser.mjs";
 
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
 const shots = process.env.SHOTS;
@@ -426,7 +426,9 @@ pasted = await barContent(dst);
 check("Ctrl+C on an overview selection copies the hidden tracks too, Ctrl+V pastes them", JSON.stringify(pasted) === JSON.stringify(sourceBar), { pasted, sourceBar });
 await page.keyboard.press("Control+z");
 await settle();
-check("one undo takes the paste back on all four", JSON.stringify(await barContent(dst)) === JSON.stringify(targetBar));
+// The undo's columns come in as the view asks for them: wait for the bar to show it.
+const undone = await poll(async () => JSON.stringify(await barContent(dst).catch(() => null)) === JSON.stringify(targetBar), { timeout: 10000 });
+check("one undo takes the paste back on all four", undone !== null, { now: await barContent(dst).catch(() => null), targetBar });
 
 // Ctrl+Shift+C with only the first track shown.
 await hide([0]);

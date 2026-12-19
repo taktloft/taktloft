@@ -3,7 +3,7 @@
 
 // The fields the Edit panel's sections are made of.
 
-import { createEffect, createSignal, For, type JSX, Show } from "solid-js";
+import { createEffect, createRenderEffect, createSignal, For, type JSX, Show } from "solid-js";
 import { m } from "../../i18n";
 
 export function Row(props: { label: string; children: JSX.Element }) {
@@ -15,12 +15,29 @@ export function Row(props: { label: string; children: JSX.Element }) {
   );
 }
 
+/**
+ * Shows `value` in `input`, but leaves text the user is typing there alone until it is confirmed
+ * (change) or left (blur). The Edit panel's data catches up when edits pause: after a change, its
+ * new value can land while the user already types the next one, and replacing the typed text
+ * lost that change (#652).
+ */
+export function keepTyped(input: HTMLInputElement, value: () => string | number): void {
+  let typing = false;
+  input.addEventListener("input", () => (typing = true));
+  input.addEventListener("change", () => (typing = false));
+  input.addEventListener("blur", () => (typing = false));
+  createRenderEffect(() => {
+    const shown = String(value());
+    if (!typing) input.value = shown;
+  });
+}
+
 export function TextField(props: { label: string; value: string; placeholder?: string; onCommit: (value: string) => void }) {
   return (
     <Row label={props.label}>
       <input
         type="text"
-        value={props.value}
+        ref={(input) => keepTyped(input, () => props.value)}
         placeholder={props.placeholder}
         onChange={(event) => props.onCommit(event.currentTarget.value)}
         onKeyDown={(event) => {
@@ -76,7 +93,7 @@ export function SliderField(props: {
           min={props.min}
           max={props.max}
           step={props.step}
-          value={Number(value().toFixed(2))}
+          ref={(input) => keepTyped(input, () => Number(value().toFixed(2)))}
           disabled={props.disabled}
           onChange={(event) => commit(Number(event.currentTarget.value))}
         />
