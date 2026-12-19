@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-16
+updated: 2026-12-18
 area: tooling
 ---
 
@@ -8,9 +8,10 @@ area: tooling
 **Summary:** UI framework: Solid (Svelte's type checker doesn't support TypeScript 7 yet);
 messages: Paraglide JS. The UI builds with Vite 8.3.8 (MIT) and TypeScript 7.0.2 (Apache-2.0, the native
 compiler) on Node 24; tests and measurements drive Chromium with `playwright-core` 1.65.0
-(Apache-2.0, downloads no browsers). The whole npm tree is 16 packages under MIT, Apache-2.0,
-MPL-2.0, ISC and BSD-3-Clause. Debian's Node cannot run TypeScript files directly, so the
-test scripts are plain JavaScript modules.
+(Apache-2.0, downloads no browsers). Linting: oxlint with its type-aware rules (tsgolint, on
+TypeScript 7), because typescript-eslint needs TypeScript < 6.1; unit tests: Vitest 5. The npm
+tree is under MIT, Apache-2.0, MPL-2.0, ISC, BSD and one CC-BY-4.0 (caniuse data). Debian's
+Node cannot run TypeScript files directly, so the test scripts are plain JavaScript modules.
 
 **Used by:** [ADR 0004](../docs/adr/0004-layout-and-rendering.md), `ui/package.json`,
 `ui/scripts/`, `.github/workflows/ci.yml`
@@ -79,6 +80,25 @@ test scripts are plain JavaScript modules.
   FormatJS 6.1.5 (MIT), messageformat 4.1.0 (Apache-2.0). **verified** (`npm view`,
   2026-11-16)
 
+### Linting and unit tests on TypeScript 7 (2026-12-18, #633)
+
+- `typescript-eslint` 8.76.0 declares the peer `typescript >=4.8.4 <6.1.0`, so its typed rules
+  (`no-floating-promises`) don't run on our TypeScript 7. **verified** (`npm view`, 2026-12-18)
+- `oxlint` 1.98.0 with `oxlint-tsgolint` 7.1.2000 (both MIT; tsgolint is built on the native
+  TypeScript compiler) runs `typescript/no-floating-promises` and `no-misused-promises` with
+  `--type-aware` over `ui/src` in under a second; `--format json` gives file, rule and span.
+  It has no suppressions file (ESLint's `--suppress-all`), so `ui/scripts/typecheck.mjs`
+  counts per file. On our code: 2 findings, both fixed. **verified** (own test, 2026-12-18)
+- `noUncheckedIndexedAccess` on our code: 409 `tsc` errors in 68 files (TS18048, TS2532,
+  TS2345, TS2322, …), about 1 s. **verified** (own test, 2026-12-18)
+- `vitest` 5.1.2 (MIT, peer Vite ^6–^8). With `vite.config.ts` it inherits the Solid plugin,
+  which asks for `jsdom`; a separate `vitest.config.ts` with `environment: "node"` runs pure
+  modules without it. **verified** (own test, 2026-12-18)
+- Clippy (1.97): `allow-unwrap-in-tests`, `allow-expect-in-tests` and
+  `allow-indexing-slicing-in-tests` in `clippy.toml` exempt `#[test]` and `#[cfg(test)]` code.
+  CI's `RUSTFLAGS=-D warnings` turns clippy's warnings into errors that stop a crate's check;
+  `cargo clippy -- --cap-lints warn` keeps them warnings. **verified** (own test, 2026-12-18)
+
 ## Open questions
 
 - An npm licence check in CI (plan §8): not set up yet.
@@ -88,3 +108,5 @@ test scripts are plain JavaScript modules.
 - 2026-11-11: created in spike S2
 - 2026-11-16: Solid vs Svelte with TypeScript 7; Paraglide JS for the message catalog
 - 2026-12-05: linked rust-typescript-types (the UI's generated API types, #376); reviewed, nothing outdated found
+- 2026-12-18: linting and unit tests on TypeScript 7 (#633); corrected the summary's package
+  count (16 at spike time, many more since Solid and Paraglide)

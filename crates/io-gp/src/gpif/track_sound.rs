@@ -24,7 +24,8 @@ pub(super) fn read_sound(sound: Node) -> GpSound {
         pickup_setting: rse
             .and_then(|rse| child_named(rse, "Pickups"))
             .and_then(|pickups| child_text(pickups, "OverloudPosition"))
-            .and_then(|position| position.trim().parse().ok()),
+            .and_then(|position| position.trim().parse().ok())
+            .filter(|&setting| setting <= sound::MAX_SETTING),
         effects: rse
             .and_then(|rse| child_named(rse, "EffectChain"))
             .map(effect_ids)

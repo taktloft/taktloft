@@ -46,6 +46,7 @@ export function runningLanguage(): Language {
 /** Sets the language when the interface starts: the chosen one, else the system's. */
 export function startLanguage(): void {
   const chosen = languageSetting();
-  setLocale(chosen === "system" ? systemLanguage() : chosen, { reload: false });
+  // Synchronous with our strategies (globalVariable, baseLocale): nothing to await.
+  void setLocale(chosen === "system" ? systemLanguage() : chosen, { reload: false });
   document.documentElement.lang = runningLanguage();
 }
