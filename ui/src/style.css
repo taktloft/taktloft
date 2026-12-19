@@ -1340,14 +1340,13 @@ body[data-layout="focus"] #transport .spacer {
 }
 
 /* Narrow windows: the rail gives its width to the score (the View menu and the function keys
-   still reach every panel), and the transport's less used parts step aside. */
-@media (max-width: 900px) {
-  #rail,
-  #search-hint,
-  #metronome-volume,
-  #transport .separator {
-    display: none;
-  }
+   still reach every panel), and the transport's less used parts step aside. Narrow is in layout
+   px, the window divided by the interface size (data-width, shell/compact.ts, #647). */
+body[data-width="narrow"] #rail,
+body[data-width="narrow"] #search-hint,
+body[data-width="narrow"] #metronome-volume,
+body[data-width="narrow"] #transport .separator {
+  display: none;
 }
 
 /* The lyrics entry: a small panel over the bottom of the score. */
@@ -1425,32 +1424,30 @@ body[data-landing="true"] #workspace {
 }
 
 /* The New button's label only where the transport row has room for it (it is "New song" in
-   its tooltip either way). */
-@media (max-width: 1399px) {
-  #new .button-label {
-    display: none;
-  }
+   its tooltip either way): below 1400 layout px (data-width, #647). */
+body:is([data-width="narrow"], [data-width="medium"]) #new .button-label {
+  display: none;
+}
 
-  /* The time cell (#645) needs room: below 1400 px the Page view button keeps its icon (its
-   * name is the tooltip), the display's cells sit closer, the gaps and the metronome's volume
-   * slider are smaller, so the transport stays on one row at 1280 px, also with a wide fallback
-   * font (the UI asks for Inter; a machine without it may fall back to DejaVu Sans). */
-  #page-view .button-label {
-    display: none;
-  }
+/* The time cell (#645) needs room: below 1400 px the Page view button keeps its icon (its
+ * name is the tooltip), the display's cells sit closer, the gaps and the metronome's volume
+ * slider are smaller, so the transport stays on one row at 1280 px, also with a wide fallback
+ * font (the UI asks for Inter; a machine without it may fall back to DejaVu Sans). */
+body:is([data-width="narrow"], [data-width="medium"]) #page-view .button-label {
+  display: none;
+}
 
-  #transport {
-    column-gap: 6px;
-  }
+body:is([data-width="narrow"], [data-width="medium"]) #transport {
+  column-gap: 6px;
+}
 
-  #metronome-volume {
-    width: 3.5em;
-  }
+body:is([data-width="narrow"], [data-width="medium"]) #metronome-volume {
+  width: 3.5em;
+}
 
-  .lcd > div {
-    min-width: 0;
-    padding: 0 8px;
-  }
+body:is([data-width="narrow"], [data-width="medium"]) .lcd > div {
+  min-width: 0;
+  padding: 0 8px;
 }
 
 #landing-holder {

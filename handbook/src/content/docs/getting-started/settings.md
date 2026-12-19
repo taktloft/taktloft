@@ -45,7 +45,8 @@ Scales everything but the score, from 80 % to 200 %: the title bar, the transpor
 the panels, the messages and the status bar. Choose a larger size on a 4K screen or if you sit
 far from it. In a small window, the panels beside the score start narrower, so the score keeps
 at least two fifths of the room; if it is still cramped, close a panel or use the
-[focus layout](/getting-started/panels/#the-focus-layout).
+[focus layout](/getting-started/panels/#the-focus-layout). A window too small for the size you
+chose shows the [compact layout](/getting-started/panels/#the-compact-layout).
 
 ## Score size when a song opens
 

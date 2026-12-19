@@ -8,7 +8,7 @@
 // all). Needs `tools/devserver` with the demo song. Any topic that changes the song undoes it
 // again.
 
-import { launchBrowser } from "./browser.mjs";
+import { launchBrowser, poll } from "./browser.mjs";
 
 /** Starts the browser on the demo song with the drum grid open; `finish()` ends the script. */
 export async function startDrumGrid() {
@@ -70,11 +70,22 @@ export async function startDrumGrid() {
   }
   const head = (name) => page.locator(".drumgrid-head", { has: page.locator(".drumgrid-lane-name", { hasText: new RegExp(`^${name}$`) }) });
   const cellOf = (lane, bar, stepIndex) => page.locator(`.drumgrid-cell[data-lane="${lane}"][data-bar="${bar}"][data-step="${stepIndex}"]`);
+  /** Undo with the focus in the score. The grid asks the engine again once edits pause, so a
+   * check after it waits for what it expects (`until`). */
   const undoInScore = async () => {
     await page.evaluate(() => window.taktloft.view.canvas.focus());
     await page.keyboard.press("Control+z");
     await settle();
-    await page.waitForTimeout(400);
+  };
+  /** Waits (at most 5 s) until `condition` (async) holds; whether it did. For what the grid shows
+   * after an edit: it re-renders when edits pause, later on a slow machine (#651, #652). */
+  const until = async (condition) => (await poll(async () => (await condition().catch(() => false)) === true, { timeout: 5000 })) !== null;
+  /** The bounding box of `locator`, waiting for it: the grid makes its cells anew when it
+   * re-renders, and a box read in between is null (#651). */
+  const box = async (locator) => {
+    const found = await poll(() => locator.boundingBox().catch(() => null), { timeout: 5000 });
+    if (!found) throw new Error(`no bounding box for ${locator}`);
+    return found;
   };
 
   /** Ends the script: checks the page had no errors, closes the browser, prints the count and exits. */
@@ -86,7 +97,7 @@ export async function startDrumGrid() {
     process.exit(failed ? 1 : 0);
   }
 
-  return { page, check, settle, drumTracks, goTo, picker, drums, drum, laneNames, standard, scroller, kitSize, savedLanes, picker2, laneLabels, laneRules, openPicker, head, cellOf, undoInScore, finish };
+  return { page, check, settle, drumTracks, goTo, picker, drums, drum, laneNames, standard, scroller, kitSize, savedLanes, picker2, laneLabels, laneRules, openPicker, head, cellOf, undoInScore, until, box, finish };
 }
 
 /** The demo song opens at start (`?demo`) instead of the start page. */

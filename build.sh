@@ -42,6 +42,8 @@ Targets (each builds what it needs first):
   docgen      the handbook's generated pages are current, and app changes
               since --base come with handbook changes or a Docs: trailer
   sizecheck   file size limits (size-limits.toml); files over a limit may only shrink
+  corpusnames no corpus song name in the changes since --base (local only: needs
+              bench/corpus; prints where, never the name; scripts/corpusnames.mjs)
   deny        cargo deny check: licences and security advisories
   reuse       reuse lint: every file has a copyright and licence (REUSE.toml; plan §4.2).
               Needs the reuse tool: pipx install reuse (or pip install --user reuse)
@@ -52,9 +54,9 @@ Targets (each builds what it needs first):
 
 Groups:
   all         ui handbook desktop
-  check       fmt sizecheck clippy test docgen deny reuse uitest: what must pass before a merge
-  ci          what the Linux CI job runs: check and handbook, without deny, reuse and
-              uitest (CI runs the browser tests in jobs of their own)
+  check       fmt sizecheck clippy test docgen corpusnames deny reuse uitest: what must pass before a merge
+  ci          what the Linux CI job runs: check and handbook, without corpusnames, deny, reuse
+              and uitest (CI runs the browser tests in jobs of their own)
 
 Options:
   --debug           debug instead of release build (desktop, installer, tools, sounds)
@@ -153,7 +155,7 @@ excerpt() { # step log
         fi
         ;;
     test | deny | desktop | tools) lines=$(excerpt_cargo "$log") ;;
-    sizecheck) lines=$(cat "$log") ;; # its output is the message: file, size, limit, what to do
+    sizecheck | corpusnames) lines=$(cat "$log") ;; # its output is the message: file, size, limit, what to do
     # lintcheck's too (clippy's messages, then the counts over the baseline), without cargo's progress.
     clippy) lines=$(no_backtraces "$log" | grep -Ev '^ +(Blocking|Checking|Compiling|Finished|Fresh|Running|Downloaded|Downloading|Locking|Updating|Adding) ' || true) ;;
     *) lines="" ;;
@@ -199,7 +201,7 @@ deps() {
     clippy | test | uitest) echo ui ;;
     desktop | installer) echo ui sounds ;;
     all) echo ui handbook desktop ;;
-    check) echo fmt sizecheck clippy test docgen deny reuse uitest ;;
+    check) echo fmt sizecheck clippy test docgen corpusnames deny reuse uitest ;;
     ci) echo ui handbook fmt sizecheck clippy test docgen ;;
     esac
 }
@@ -256,6 +258,7 @@ run_target() {
         cargo run -q -p docgen -- trailers "$base" HEAD
         ;;
     sizecheck) cargo run -q -p sizecheck ;;
+    corpusnames) node scripts/corpusnames.mjs --base "$base" ;;
     deny) cargo deny check ;;
     reuse)
         command -v reuse >/dev/null || {
@@ -322,7 +325,7 @@ visit() {
 # Unknown targets fail before anything is built.
 for t in "${targets[@]}"; do
     case "$t" in
-    ui | handbook | sounds | desktop | installer | tools | fmt | clippy | test | docgen | sizecheck | deny | reuse | uitest | all | check | ci) ;;
+    ui | handbook | sounds | desktop | installer | tools | fmt | clippy | test | docgen | sizecheck | corpusnames | deny | reuse | uitest | all | check | ci) ;;
     *) echo "build.sh: unknown target '$t' (see --help)" >&2; exit 2 ;;
     esac
 done

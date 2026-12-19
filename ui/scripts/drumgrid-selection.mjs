@@ -9,7 +9,7 @@
 import { wheelMoves } from "./browser.mjs";
 import { startDrumGrid } from "./drumgrid-common.mjs";
 
-const { page, check, drum, scroller, kitSize, finish } = await startDrumGrid();
+const { page, check, drum, scroller, kitSize, box, finish } = await startDrumGrid();
 
 // The wheel as in the score: sideways; with Shift up and down.
 await scroller.evaluate((e) => { e.scrollLeft = 0; e.scrollTop = 0; });
@@ -59,8 +59,8 @@ await scroller.evaluate((e) => { e.scrollLeft = 0; e.scrollTop = 0; });
 await page.waitForTimeout(150);
 const cellLoc = (lane, bar, stepIndex) => page.locator(`.drumgrid-cell[data-lane="${lane}"][data-bar="${bar}"][data-step="${stepIndex}"]`);
 async function dragCells(from, to) {
-  const a = await from.boundingBox();
-  const b = await to.boundingBox();
+  const a = await box(from);
+  const b = await box(to);
   await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
   await page.mouse.down();
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 8 });
@@ -72,9 +72,9 @@ const beforeShift = await hitsOf();
 await cellLoc("p2", 0, 2).click();
 await cellLoc("p1", 0, 9).click({ modifiers: ["Shift"] });
 await page.waitForTimeout(150);
-const selBox = await page.locator(".drumgrid-selection").boundingBox();
-const c1 = await cellLoc("p2", 0, 2).boundingBox();
-const c2 = await cellLoc("p1", 0, 9).boundingBox();
+const selBox = await box(page.locator(".drumgrid-selection")).catch(() => null);
+const c1 = await box(cellLoc("p2", 0, 2));
+const c2 = await box(cellLoc("p1", 0, 9));
 check("Shift+click selects from the focused tile to the clicked one", selBox && Math.abs(selBox.x - c1.x) < 4 && Math.abs(selBox.x + selBox.width - (c2.x + c2.width)) < 4 && Math.abs(selBox.y + selBox.height - (c2.y + c2.height)) < 4, { selBox, c1, c2 });
 check("and sets no hit", (await hitsOf()).join() === beforeShift.join());
 await page.keyboard.press("Escape");

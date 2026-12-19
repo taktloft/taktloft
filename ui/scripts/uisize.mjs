@@ -64,6 +64,7 @@ async function open(percent) {
 
 async function ready(page) {
   await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
+  await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(300);
 }
 
@@ -76,7 +77,9 @@ const measure = (page) =>
     return {
       zoom: getComputedStyle(document.documentElement).getPropertyValue("--ui-zoom").trim(),
       toolbar: rect("#toolbar").height,
+      titlebar: rect("#titlebar").height,
       statusbar: rect("#statusbar").height,
+      compact: document.body.dataset.compact === "true",
       rail: rect("#rail").width,
       tab: rect(".dv-tab").height,
       // The score panel (the canvas and the track names beside it, #95).
@@ -107,10 +110,14 @@ const box = (page, selector) =>
 
 const inside = (r) => r.left >= -1 && r.top >= -1 && r.right <= WIDTH + 1 && r.bottom <= HEIGHT + 1;
 
-/** Clicks the middle of `selector` with the mouse, as a user would. */
+/** Clicks the middle of `selector` with the mouse, as a user would, once it stands still and
+ *  nothing covers it (Playwright's checks; a click that can't land throws). In the compact
+ *  layout (#647: 1200×800 at 175 % and more) a control of the transport is in the ⋯ menu:
+ *  open it first. */
 async function click(page, selector) {
-  const b = await page.locator(selector).boundingBox();
-  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  const inMenu = await page.evaluate((s) => !!document.querySelector(s)?.closest("#more-menu[hidden]"), selector);
+  if (inMenu) await page.click("#more");
+  await page.locator(selector).click({ timeout: 10000 });
 }
 
 let base = null;
@@ -133,12 +140,16 @@ for (const size of SIZES) {
   }
   if (shots) await page.screenshot({ path: `${shots}/uisize-${size}.png` });
 
-  // Toolbar buttons under a real mouse: the view toggle, there and back.
+  // Toolbar buttons under a real mouse: the view toggle, there and back. The page starts in the
+  // view the last one left on the server (it sends its view every second), which can be the page
+  // view when that one closed soon after its second click (#652).
   const pressed = () => page.getAttribute("#page-view", "aria-pressed");
+  const before = await pressed();
+  const [there, back] = before === "true" ? ["horizontal", "page"] : ["page", "horizontal"];
   await click(page, "#page-view");
-  check((await pressed()) === "true", `${label}: clicking Page view switches to it`);
+  check((await pressed()) === (before === "true" ? "false" : "true"), `${label}: clicking Page view switches the view (to the ${there} view)`);
   await click(page, "#page-view");
-  check((await pressed()) === "false", `${label}: clicking it again switches back`);
+  check((await pressed()) === before, `${label}: clicking it again switches back (to the ${back} view)`);
 
   // The View menu opens under its button, inside the window.
   await click(page, "#view-menu-button");
@@ -188,7 +199,10 @@ for (const size of SIZES) {
   });
 
   await page.context().close();
-  if (size === 200 && base) {
+  if (size === 200 && base && m.compact) {
+    // 1200×800 at 200 % is the compact layout (#647): one top bar, no status bar.
+    check(m.toolbar >= 1.8 * base.titlebar, `200 %: the top bar grew (${base.titlebar} -> ${m.toolbar} px)`);
+  } else if (size === 200 && base) {
     check(m.toolbar >= 1.8 * base.toolbar, `200 %: the toolbar grew (${base.toolbar} -> ${m.toolbar} px)`);
     check(m.statusbar >= 1.8 * base.statusbar, `200 %: the status bar grew (${base.statusbar} -> ${m.statusbar} px)`);
     check(m.rail >= 1.8 * base.rail, `200 %: the icon rail grew (${base.rail} -> ${m.rail} px)`);

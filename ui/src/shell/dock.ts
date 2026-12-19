@@ -31,6 +31,8 @@ import type { AppStore } from "../app/store";
 import { m } from "../i18n";
 import { type AreaOrder, DEFAULT_ORDER, isSide, isWhole, normalizeOrder, withWhole } from "./areas";
 import { arrangeAreas } from "./arrange";
+import { areaMinimum } from "./room";
+import { createSheet } from "./sheet";
 import { attachCorners } from "./corners";
 import { areaGroups, type DropRules, type DropSource, dropAllowed, watchDragOut } from "./dockdrop";
 import {
@@ -91,6 +93,14 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
   let last: string | null = null;
   let api!: DockviewApi;
   let focusLayout = false;
+  /** The compact layout (#647): the panel in the sheet, where its element came from, and
+   *  whether it was added for the sheet (it goes again when the sheet closes). */
+  let compact = false;
+  let sheetPanel: string | null = null;
+  let sheetHome: HTMLElement | null = null;
+  let sheetAdded = false;
+  /** The tab that was in front in the sheet panel's area: in front again when the sheet closes. */
+  let sheetFront: IDockviewPanel | undefined;
   /** How the areas around the score nest, the outermost first (areas.ts, #522). */
   let order: AreaOrder = DEFAULT_ORDER;
   let saveLayout: () => void = () => undefined;
@@ -103,8 +113,10 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     const score = scoreGroup();
     for (const group of api.groups) {
       if (group === score || group.api.location.type !== "grid") continue;
-      const show = !focusLayout && group.panels.length > 0;
+      const show = !focusLayout && !compact && group.panels.length > 0;
       if (group.api.isVisible !== show) group.api.setVisible(show);
+      // dockview keeps a hidden group's content at no size, not out of reach of the keyboard.
+      group.element.inert = !show;
     }
   }
 
@@ -159,6 +171,7 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
       const tag = (event.target as Element).tagName;
       if (event.key !== "Escape" || event.defaultPrevented || tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
       event.preventDefault();
+      if (sheetPanel === id) closeSheet();
       app.actions.focusScore();
     });
     let dispose: (() => void) | undefined;
@@ -275,7 +288,7 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     const base = { id: def.id, component: def.id, title: def.title() };
     if (place === "float") return api.addPanel({ ...base, floating: floatRect(def) });
     const horizontal = place === "left" || place === "right";
-    const minimum = (def.minimumSize ?? 120) * zoom;
+    const minimum = areaMinimum((def.minimumSize ?? 120) * zoom, horizontal ? host.clientWidth : host.clientHeight);
     const existing = known?.get(place) ?? (known ? undefined : groupAtEdge(place));
     const group = scoreGroup();
     if (!group) throw new Error("the score panel is missing");
@@ -456,7 +469,7 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
    *  has measured the dock. */
   function nestAreas(): void {
     const score = scoreGroup();
-    if (focusLayout || !score || score.element.getBoundingClientRect().width === 0) return;
+    if (focusLayout || compact || !score || score.element.getBoundingClientRect().width === 0) return;
     arrangeAreas({ api, groupsAt: (edge) => areaGroups(rules, edge), keepingSizes }, order);
   }
 
@@ -481,6 +494,71 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     });
   }
 
+  // ---- Minimums follow the room (#647) -------------------------------------------------------
+
+  /** An area's minimum is its front panel's, but never more than its share of the dock
+   *  (room.ts): otherwise areas that ask for more than the dock has run past its edge. */
+  const minimums = new WeakMap<DockviewGroupPanel, number>();
+  function fitMinimums(): void {
+    const zoom = uiZoom();
+    for (const group of api.groups) {
+      const edge = edgeOf(group);
+      if (!edge) continue;
+      const side = isSide(edge);
+      const wanted = (panelDefinition(group.activePanel?.id ?? "")?.minimumSize ?? 120) * zoom;
+      const minimum = Math.round(areaMinimum(wanted, side ? host.clientWidth : host.clientHeight));
+      if (minimums.get(group) === minimum) continue;
+      minimums.set(group, minimum);
+      group.api.setConstraints(side ? { minimumWidth: minimum } : { minimumHeight: minimum });
+    }
+  }
+
+  // ---- The sheet of the compact layout (#647) --------------------------------------------------
+
+  const sheet = createSheet(host, () => {
+    closeSheet();
+    app.actions.focusScore();
+  });
+
+  /** Shows panel `id` in the sheet. A panel in a window of its own stays there. */
+  function openSheet(id: string): void {
+    if (sheetPanel === id) return;
+    closeSheet();
+    let panel = api.getPanel(id);
+    const def = panelDefinition(id);
+    if (panel?.api.location.type === "popout" || (!panel && !def)) return;
+    sheetAdded = !panel;
+    sheetFront = panel?.group.activePanel;
+    if (!panel && def) panel = addAt(def, places.get(id) ?? (def.float ? "float" : def.defaultEdge));
+    panel?.api.setActive();
+    applyFocusLayout();
+    const element = elements.get(id);
+    if (!panel || !element) return;
+    sheetHome = element.parentElement;
+    sheetPanel = id;
+    sheet.show(element, panel.title ?? id);
+    notify();
+  }
+
+  /** Puts the panel in the sheet back where it was (or away, if it was added for the sheet). */
+  function closeSheet(): void {
+    const id = sheetPanel;
+    if (!id) return;
+    sheetPanel = null;
+    const panel = api.getPanel(id);
+    const element = elements.get(id);
+    // dockview shows the front panel of a group by keeping its element in the group: put it back.
+    if (element && panel && sheetHome && panel.group.activePanel === panel) sheetHome.append(element);
+    else element?.remove();
+    sheet.hide();
+    sheetHome = null;
+    if (sheetAdded) panel?.api.close();
+    else if (sheetFront && sheetFront !== panel && sheetFront.group === panel?.group) sheetFront.api.setActive();
+    sheetAdded = false;
+    sheetFront = undefined;
+    notify();
+  }
+
   // ---- The dock ----------------------------------------------------------------------------
 
   function focusFirst(id: string): void {
@@ -493,7 +571,8 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
   const dock: Dock = {
     api,
     canvas,
-    isVisible: (id) => api.getPanel(id)?.api.isVisible ?? false,
+    isVisible: (id) =>
+      compact && api.getPanel(id)?.api.location.type !== "popout" ? sheetPanel === id : (api.getPanel(id)?.api.isVisible ?? false),
     toggle(id) {
       const element = elements.get(id);
       if (!api.getPanel(id) || !dock.isVisible(id)) {
@@ -507,6 +586,11 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     },
     show(id, focus = false) {
       endFocusLayout();
+      if (compact && api.getPanel(id)?.api.location.type !== "popout") {
+        openSheet(id);
+        if (focus) dock.focusPanel(id);
+        return;
+      }
       const existing = api.getPanel(id);
       if (existing) {
         existing.api.setActive();
@@ -519,6 +603,10 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
       if (focus) dock.focusPanel(id);
     },
     hide(id) {
+      if (sheetPanel === id) {
+        closeSheet();
+        return;
+      }
       const panel = api.getPanel(id);
       if (!panel || id === SCORE_ID) return;
       rememberPlaces();
@@ -582,7 +670,7 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     },
     layout() {
       const json: DockLayout = { ...api.toJSON(), areas: [...order] };
-      if (focusLayout) showPanelGroups(json);
+      if (focusLayout || compact) showPanelGroups(json);
       return json;
     },
     applyLayout(layout, endFocus = false) {
@@ -599,7 +687,7 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
         requestAnimationFrame(() => requestAnimationFrame(settleAreas));
       }
       // The new groups are shown; the focus layout hides them again.
-      if (wasFocus) applyFocusLayout();
+      if (wasFocus || compact) applyFocusLayout();
       notify();
     },
     onChange(fn) {
@@ -620,6 +708,14 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
       notify();
     },
     isFocusLayout: () => focusLayout,
+    setCompact(on) {
+      if (compact === on) return;
+      if (!on) closeSheet();
+      compact = on;
+      applyFocusLayout();
+      if (!on) requestAnimationFrame(() => requestAnimationFrame(settleAreas));
+      notify();
+    },
     onLeaveFocus(fn) {
       leaveFocus.add(fn);
       return () => leaveFocus.delete(fn);
@@ -691,7 +787,8 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
   api.onDidLayoutChange(() => {
     // A panel that comes back from its window (the window was closed) docks into a hidden
     // group and shows it: in the focus layout it stays out of sight (#533).
-    if (focusLayout) applyFocusLayout();
+    if (focusLayout || compact) applyFocusLayout();
+    fitMinimums();
     notify();
   });
   api.onDidAddPanel(notify);
@@ -723,7 +820,8 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     attachCorners(api, popup.document.body);
     attachStripMenu(popup.document.body);
   });
-  saveLayout = saveLayoutOnChange(api, rememberPlaces, () => ({ ...api.toJSON(), areas: [...order] }));
+  saveLayout = saveLayoutOnChange(api, rememberPlaces, () => dock.layout());
+  new ResizeObserver(() => fitMinimums()).observe(host);
   watchPopouts(dock);
   notify();
   return dock;

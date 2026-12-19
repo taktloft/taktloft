@@ -9,7 +9,7 @@
 //
 //   node scripts/editpanel.mjs [URL]
 
-import { launchBrowser } from "./browser.mjs";
+import { launchBrowser, poll } from "./browser.mjs";
 
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
 const browser = await launchBrowser({
@@ -108,50 +108,36 @@ await page.evaluate(() => window.taktloft.app.actions.showTracks(null));
 await page.locator(".ov-track").nth(1).waitFor({ timeout: 5000 });
 const fieldName = () => page.evaluate(() => document.querySelector(".edit-fields input")?.value ?? "");
 const trackTip = () => page.evaluate(() => document.querySelector('.edit-tabs [data-tab="track"]')?.title ?? "");
-/** Waits (at most `ms`) until the Track tab's name field shows a name; how long it took, or null. */
-/** "At once" is under 100 ms, below the 120 ms after which the inspection catches up when
- * typing pauses (INSPECT_DELAY_MS): a wall-clock limit. A loaded CI runner takes longer even
- * for what happens at once (#651), so with UITEST_TIMING=lenient (the CI shards) a slower
- * answer is a skip line, not a failure; it still must come. */
-function atOnce(ms, what) {
-  if (ms !== null && ms >= 100 && process.env.UITEST_TIMING === "lenient") {
-    console.log(`skip the time limit of "${what}": ${ms.toFixed(0)} ms on this machine (UITEST_TIMING=lenient)`);
-    return;
-  }
-  check(ms !== null && ms < 100, what, ms);
+/** Whether the Track tab's name field comes to show `name` (within 5 s). */
+const fieldShows = async (name) => (await poll(async () => (await fieldName()) === name, { timeout: 5000 })) !== null;
+/** Does `action` bring the name field to `name` at once, not when typing pauses? The pause is a
+ * timer (INSPECT_DELAY_MS after the last edit or cursor move): with the page's clock stopped it
+ * never comes, so the field can only follow by the way that doesn't wait for it. No wall-clock
+ * limit, which a loaded CI runner broke (#651). */
+async function followsAtOnce(action, name) {
+  // Timers set before the clock was taken over run out first.
+  await page.waitForTimeout(600);
+  await page.clock.pauseAt(Date.now() + 1000);
+  await action();
+  const shown = await fieldShows(name);
+  await page.clock.resume();
+  return shown;
 }
-
-const fieldShows = (name, ms) =>
-  page
-    .evaluate(
-      ([wanted, limit]) =>
-        new Promise((resolve) => {
-          const t0 = performance.now();
-          const look = () => {
-            if (document.querySelector(".edit-fields input")?.value === wanted) resolve(performance.now() - t0);
-            else if (performance.now() - t0 > limit) resolve(null);
-            else requestAnimationFrame(look);
-          };
-          look();
-        }),
-      [name, ms],
-    );
+await page.clock.install();
 await page.locator('.edit-tabs [data-tab="track"]').click();
 await page.evaluate(() => window.taktloft.editorApi.goTo(0, 2));
-check((await fieldShows("Guitar 1", 4000)) !== null, "the Track tab starts on the first track");
-await page.locator(".ov-track").nth(1).locator(".ov-cell").nth(3).click();
-const cellMs = await fieldShows("Guitar 2", 4000);
+check(await fieldShows("Guitar 1"), "the Track tab starts on the first track");
+const cellAtOnce = await followsAtOnce(() => page.locator(".ov-track").nth(1).locator(".ov-cell").nth(3).click(), "Guitar 2");
 check((await page.evaluate(() => window.taktloft.editorApi.cursorAt()))?.track === 1, "a click on a bar of another track in the overview moves the cursor there");
-atOnce(cellMs, "and the Track tab's name field follows at once, not when typing pauses");
+check(cellAtOnce, "and the Track tab's name field follows at once, not when typing pauses", await fieldName());
 check((await trackTip()) === "Track: Guitar 2", "with its title on the same track", await trackTip());
 check((await tab()) === "track", "a click on a bar leaves the Edit panel's tab alone");
 await page.locator('.edit-tabs [data-tab="note"]').click();
-await page.locator(".ov-head .ov-name").nth(2).click();
-const nameMs = await fieldShows("Bass", 4000);
+const nameAtOnce = await followsAtOnce(() => page.locator(".ov-head .ov-name").nth(2).click(), "Bass");
 check((await tab()) === "track", "a click on a track's name in the overview opens the Track tab", await tab());
 check((await page.evaluate(() => window.taktloft.editorApi.cursorAt()))?.track === 2, "and moves the cursor to that track");
 check((await page.evaluate(() => window.taktloft.editorApi.cursorAt()))?.bar === 3, "in the bar it was in");
-atOnce(nameMs, "the Track tab's name field is on that track at once");
+check(nameAtOnce, "the Track tab's name field is on that track at once", await fieldName());
 check((await trackTip()) === "Track: Bass" && (await fieldName()) === "Bass", "title and fields agree", [await trackTip(), await fieldName()]);
 await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
 await page.locator('.edit-tabs [data-tab="note"]').click();
@@ -375,7 +361,7 @@ const focusMore = page.locator(".focus-edit .palette-button[aria-expanded]");
 check((await focusMore.count()) === 1, "the focus layout's edit bar has More…");
 await focusMore.click();
 await page.locator(".focus-note").waitFor({ timeout: 3000 }).catch(() => undefined);
-check((await page.locator(".focus-note .note-tab .palette-group").count()) >= 4, "it opens the Note tab as a popover");
+check(await poll(async () => (await page.locator(".focus-note .note-tab .palette-group").count()) >= 4, { timeout: 5000 }), "it opens the Note tab as a popover", await page.locator(".focus-note .note-tab .palette-group").count());
 check((await page.evaluate(() => document.body.dataset.layout)) === "focus", "without leaving the focus layout");
 await page.locator(".focus-note .palette-toolbar").first().focus();
 await page.keyboard.press("Escape");

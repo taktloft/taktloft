@@ -11,7 +11,8 @@
 //   const browser = await launchBrowser({ args: ["--use-angle=swiftshader"] });
 //
 // `CHROMIUM` names the browser binary (default `/usr/bin/chromium`). The scripts that start
-// their own devserver find it with `devserverBinary()`.
+// their own devserver find it with `devserverBinary()`. `UITEST_CPU_SLOWDOWN=4` runs every page
+// four times slower (Chromium's CPU throttling), to find the races a slow CI runner hits (#651).
 
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -28,7 +29,16 @@ export async function launchBrowser(options = {}) {
   });
   // `newPage` makes its context through `newContext`, so this covers both.
   const newContext = browser.newContext.bind(browser);
-  browser.newContext = (contextOptions = {}) => newContext({ locale: TEST_LOCALE, ...contextOptions });
+  const slowdown = Number(process.env.UITEST_CPU_SLOWDOWN ?? 0);
+  browser.newContext = async (contextOptions = {}) => {
+    const context = await newContext({ locale: TEST_LOCALE, ...contextOptions });
+    if (slowdown > 1) {
+      context.on("page", (page) => {
+        void context.newCDPSession(page).then((cdp) => cdp.send("Emulation.setCPUThrottlingRate", { rate: slowdown }));
+      });
+    }
+    return context;
+  };
   return browser;
 }
 

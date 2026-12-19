@@ -123,6 +123,7 @@ function DrumGridPanel(props: PanelProps) {
 
 export const drumGridPanel: PanelDefinition = {
   id: "drumgrid",
+  shortTitle: () => m.panelDrumGridShort(),
   title: () => m.panelDrumGrid(),
   // Tabbed with the mixer along the bottom. Hidden until a drum staff is chosen (or the View
   // menu, or Ctrl+Shift+D, asks for it).

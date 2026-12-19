@@ -60,4 +60,5 @@ export const LUCIDE = {
   merge: `<path d="m8 6 4-4 4 4" /> <path d="M12 2v10.3a4 4 0 0 1-1.172 2.872L4 22" /> <path d="m20 22-5-5" />`,
   search: `<circle cx="11" cy="11" r="8" /> <path d="m21 21-4.3-4.3" />`,
   "panel-right": `<rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M15 3v18" />`,
+  ellipsis: `<circle cx="12" cy="12" r="1" /> <circle cx="19" cy="12" r="1" /> <circle cx="5" cy="12" r="1" />`,
 } as const;

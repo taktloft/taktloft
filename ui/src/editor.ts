@@ -675,7 +675,11 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
     if (current.kind === "note") moveNote(current.hit, x, y, event.shiftKey);
     else {
       const [x0, y0] = dragAnchor(current);
-      rubberBand({ x0, y0, x1: x, y1: y, free: current.free }, current.add);
+      // A band let go beyond an edge ends at the edge: it selects what can be seen, not the
+      // bar just past it (#652).
+      const x1 = Math.min(Math.max(x, 0), canvas.clientWidth);
+      const y1 = Math.min(Math.max(y, 0), canvas.clientHeight);
+      rubberBand({ x0, y0, x1, y1, free: current.free }, current.add);
     }
     view.requestDraw();
   });

@@ -3,7 +3,7 @@
 
 // The groove of the bar's section, in the Bar tab.
 
-import { Show } from "solid-js";
+import { createEffect, createSignal, on, Show } from "solid-js";
 import type { AppStore } from "../../app/store";
 import { type BarJson, GROOVE_TEMPLATES, type GrooveJson, type GrooveTemplateName } from "../../bridge/api";
 import { m } from "../../i18n";
@@ -28,7 +28,16 @@ const templateLabel = (name: GrooveTemplateName): string =>
 export function GrooveFields(props: { app: AppStore }) {
   const data = useInspection(true);
   const bar = (): BarJson | null => data()?.bar ?? null;
-  const set = (groove: GrooveJson | null) => void change(props.app, { groove }, true);
+  // Each control writes the whole groove: built on the one it last wrote until the inspection
+  // (refreshed when edits pause) shows it, so a second change made before that doesn't undo
+  // the first (#652).
+  const [written, setWritten] = createSignal<GrooveJson | null | undefined>(undefined);
+  createEffect(on(data, () => setWritten(undefined), { defer: true }));
+  const set = (groove: GrooveJson | null) => {
+    setWritten(groove);
+    void change(props.app, { groove }, true);
+  };
+  const latest = (shown: GrooveJson): GrooveJson => written() ?? shown;
   return (
     <Show when={bar()} fallback={<p class="pending">{m.inspectorNoTarget()}</p>}>
       {(b) => (
@@ -47,7 +56,7 @@ export function GrooveFields(props: { app: AppStore }) {
                         ["eighth", m.inspectorGridEighth()],
                         ["sixteenth", m.inspectorGridSixteenth()],
                       ]}
-                      onCommit={(grid) => set({ ...g(), grid: grid as GrooveJson["grid"] })}
+                      onCommit={(grid) => set({ ...latest(g()), grid: grid as GrooveJson["grid"] })}
                     />
                     <SliderField
                       field="groove-swing"
@@ -57,7 +66,7 @@ export function GrooveFields(props: { app: AppStore }) {
                       max={75}
                       step={0.1}
                       value={g().swingPermille / 10}
-                      onCommit={(percent) => set({ ...g(), swingPermille: Math.round(percent * 10) })}
+                      onCommit={(percent) => set({ ...latest(g()), swingPermille: Math.round(percent * 10) })}
                     />
                     <p class="pending">{m.inspectorGrooveSwingHint()}</p>
                     <SelectField
@@ -67,7 +76,7 @@ export function GrooveFields(props: { app: AppStore }) {
                         ["none", m.inspectorNone()],
                         ...GROOVE_TEMPLATES.map((name): [string, string] => [name, templateLabel(name)]),
                       ]}
-                      onCommit={(name) => set({ ...g(), template: name === "none" ? null : (name as GrooveTemplateName) })}
+                      onCommit={(name) => set({ ...latest(g()), template: name === "none" ? null : (name as GrooveTemplateName) })}
                     />
                     <SliderField
                       field="groove-amount"
@@ -78,7 +87,7 @@ export function GrooveFields(props: { app: AppStore }) {
                       step={1}
                       value={g().amount}
                       disabled={g().template === null}
-                      onCommit={(amount) => set({ ...g(), amount })}
+                      onCommit={(amount) => set({ ...latest(g()), amount })}
                     />
                   </>
                 )}

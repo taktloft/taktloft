@@ -21,7 +21,8 @@ beat. In an empty bar a click goes to the end slot too.
 on every staff it touches. While you drag, the rectangle already covers the whole height of
 those staves (notation and tab of a track), because that is what gets selected: all notes of
 the beats, however high you draw it. Drag to an edge of the score, or past it, and the score
-scrolls along, faster the further out you go, so you can select more than fits in the view;
+scrolls along, faster the further out you go, so you can select more than fits in the view
+(let go past the edge, and the selection ends at the edge: it takes what you see);
 in the page view a drag over several systems selects like text, from where you started to
 where you let go. **Shift+click** selects from the cursor, or from where the
 selection started, to the beat you click. Both work across staves. See

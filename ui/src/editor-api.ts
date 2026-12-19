@@ -114,8 +114,7 @@ export function createEditorApi(view: ScoreView, transport: Transport, editor: E
       const t = target(cursorOnly) ?? fallback();
       if (!t) return;
       // Queued behind the edits in flight, so it sees what they left.
-      await view.settled();
-      view.applyExternal(await transport.inspectSet({ target: t, set: changes }));
+      await view.queued(async () => view.applyExternal(await transport.inspectSet({ target: t, set: changes })));
     },
     run: (id) => editor.run(id),
     selectBars: (first, last) => editor.selectBars(first - 1, last - 1),
@@ -187,23 +186,19 @@ export function createEditorApi(view: ScoreView, transport: Transport, editor: E
     pasteLyrics: (line, text) => view.edit(EditCode.PasteLyrics, performance.now(), { a: line, text }),
     drumGrid: (request) => transport.drumGrid(request),
     async setDrumHit(change) {
-      await view.settled();
-      view.applyExternal(await transport.drumGridSet(change));
+      await view.queued(async () => view.applyExternal(await transport.drumGridSet(change)));
     },
     async writeDrumHits(change) {
-      await view.settled();
-      view.applyExternal(await transport.drumGridWrite(change));
+      await view.queued(async () => view.applyExternal(await transport.drumGridWrite(change)));
     },
     async setAutomation(request) {
-      await view.settled();
-      view.applyExternal(await transport.automationSet(request));
+      await view.queued(async () => view.applyExternal(await transport.automationSet(request)));
     },
     async setAtBar(barId, changes) {
       const staff = view.system?.modelStaves[0];
       if (!staff) return;
-      await view.settled();
       const target: Target = { cursor: { staff: idText(staff.id), bar: barId, voice: 0, beat: null, string: 255 } };
-      view.applyExternal(await transport.inspectSet({ target, set: changes }));
+      await view.queued(async () => view.applyExternal(await transport.inspectSet({ target, set: changes })));
     },
   };
 }
