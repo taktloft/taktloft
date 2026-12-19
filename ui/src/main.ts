@@ -321,6 +321,11 @@ pageViewButton.addEventListener("click", () => {
 
 // ---- Songs (main/songs.ts) ----------------------------------------------------------------
 
+/** Settles when the first page is there (`harness.ready`): what changes the song in front waits
+ * for it. */
+let firstPageShown!: () => void;
+const firstPage = new Promise<void>((done) => (firstPageShown = done));
+
 const songs = installSongs({
   transport,
   view,
@@ -336,7 +341,7 @@ const songs = installSongs({
   refreshInserts,
   showZoom,
   setDefaultZoom: (zoom) => (defaultZoom = zoom),
-  isReady: () => harness.ready,
+  ready: firstPage,
 });
 const { songTabs, setTabsKnown, startShown, frontSong, memory, showDirty, retitle, saved, showTitle } = songs;
 const { refreshTabs, ensureCursor, chooseSong, newSong, closeSong, switchStep, confirmAll } = songs;
@@ -516,6 +521,7 @@ async function start(): Promise<void> {
   await nextFrame();
   harness.firstPage = performance.now();
   harness.ready = true;
+  firstPageShown();
   status.textContent = m.firstPage({ ms: harness.firstPage.toFixed(0) });
   const startFile = await transport.startFile();
   await refreshTabs();

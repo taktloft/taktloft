@@ -16,7 +16,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, copyFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { devserverBinary, launchBrowser } from "./browser.mjs";
+import { devserverBinary, fileChoosers, launchBrowser } from "./browser.mjs";
 
 const port = Number(process.argv.find((a) => /^\d+$/.test(a)) ?? 8436);
 const root = resolve(import.meta.dirname, "../..");
@@ -65,6 +65,7 @@ const browser = await launchBrowser({
 });
 const context = await browser.newContext({ viewport: { width: 1500, height: 950 }, acceptDownloads: true });
 const page = await context.newPage();
+const choosers = fileChoosers(page);
 page.on("pageerror", (e) => console.log("page error:", e.message));
 
 /** Loads the page: with the demo song at first (`?demo`; a reload keeps the open songs), or
@@ -190,7 +191,7 @@ check("saving a restored song clears the mark", !(await dirty()));
 // ---- Opening another song opens a tab of its own; the first keeps its changes -----------------
 await typeFret((afterEdit + 1) % 10);
 await waitDirty(true);
-const chooser = page.waitForEvent("filechooser");
+const chooser = choosers.next();
 await page.keyboard.press("Control+o");
 await (await chooser).setFiles(fixture);
 await page.waitForFunction(() => document.querySelectorAll("#song-tabs [role=tab]").length === 2, null, { timeout: 10000 });
@@ -237,10 +238,13 @@ const frontFile = async () => {
   return info.file ?? info.imported;
 };
 const showTab = async (index) => {
+  // The view still shows the song before until the new one has arrived: wait for another
+  // system, not for notes (a drum song has no fretted notes, and the song before has them).
+  const before = await page.evaluateHandle(() => window.taktloft.view.system);
   await page.locator("#song-tabs [role=tab]").nth(index).click();
   await page.waitForFunction((i) => document.querySelectorAll("#song-tabs [role=tab]")[i].getAttribute("aria-selected") === "true", index, { timeout: 5000 });
-  // The view still shows the song before until the new one has arrived.
-  await page.waitForFunction(() => window.taktloft.view.allColumnsAt > 0 && window.taktloft.view.system !== null && window.taktloft.view.beatsWithNotes().length > 0, null, { timeout: 15000 });
+  await page.waitForFunction((old) => window.taktloft.view.system !== null && window.taktloft.view.system !== old && window.taktloft.view.allColumnsAt > 0, before, { timeout: 15000 });
+  await before.dispose();
   await page.waitForTimeout(1000);
 };
 // Both songs have unsaved changes, the second is in front.

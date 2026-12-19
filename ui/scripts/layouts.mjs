@@ -17,7 +17,7 @@
 // On Windows, CHROMIUM can name Edge (msedge.exe), the engine of WebView2.
 
 import { resolve } from "node:path";
-import { launchBrowser } from "./browser.mjs";
+import { fileChoosers, launchBrowser } from "./browser.mjs";
 
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
 const fixture = resolve(import.meta.dirname, "../../crates/io-gp/tests/alphatab/gp/drum-tabs.gp");
@@ -229,6 +229,7 @@ async function viewMenu(page, action) {
   }, [all[0].id, all.slice(1).map((t) => t.id)]);
   await setup.context().close();
   const page = await open();
+  const choosers = fileChoosers(page);
   check((await tabs(page)).length === 1, "(one song is open)", await tabs(page));
   const demo = (await tabs(page))[0].id;
   // An untouched demo would give its tab to the file: change something in it.
@@ -241,7 +242,7 @@ async function viewMenu(page, action) {
   await page.waitForFunction(() => window.taktloft.view.dirty, null, { timeout: 5000 });
   await page.waitForTimeout(300);
   await focusScore(page);
-  const chooser = page.waitForEvent("filechooser");
+  const chooser = choosers.next();
   await page.keyboard.press("Control+o");
   await (await chooser).setFiles(fixture);
   await waitTabs(page, 2);
@@ -274,7 +275,7 @@ async function viewMenu(page, action) {
   await inFront(page, demo);
   check((await tabs(page)).length === 1 && (await place(page, "inspector")) === "left", "closing the tab leaves the other song in its layout");
   await focusScore(page);
-  const again = page.waitForEvent("filechooser");
+  const again = choosers.next();
   await page.keyboard.press("Control+o");
   await (await again).setFiles(fixture);
   await waitTabs(page, 2);

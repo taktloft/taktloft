@@ -260,7 +260,10 @@ function OverviewPanel(props: PanelProps) {
 
   let stopDrag: (() => void) | undefined;
   onCleanup(() => stopDrag?.());
-  /** The cursor move the last press started: a double-click selects once it has landed. */
+  /** The cursor move the last press started: a double-click selects once it has landed. Each
+   * press's move waits for the one before it (#651): the two presses of a double-click on a
+   * hidden track would otherwise both show the track, and the first could land after the
+   * double-click's selection and clear it. */
   let placing: Promise<boolean> = Promise.resolve(false);
 
   /** The cursor's cell, unless there is no cursor or its track is hidden in the score. */
@@ -295,8 +298,9 @@ function OverviewPanel(props: PanelProps) {
       else void goToTrack(app, from.track, from.bar).then(() => app.actions.focusScore());
       return;
     }
-    const going = goToTrack(app, from.track, from.bar);
-    placing = going;
+    const go = () => goToTrack(app, from.track, from.bar);
+    const going = placing.then(go, go);
+    placing = going.catch(() => false);
     let dragged = false;
     const move = (e: PointerEvent) => {
       const at = cellAt(e.clientX, e.clientY);
