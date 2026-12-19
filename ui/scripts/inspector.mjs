@@ -208,7 +208,7 @@ await key("Control+z");
   await syllable.fill("Hi-");
   await syllable.press("Enter");
   await poll(() => page.evaluate(() => window.taktloft.editorApi.inspect(true).then((i) => i.beats.lyrics[0] === "Hi-")), { timeout: 5000 });
-  check("typing in the inspector sets the syllable", (await lyricsOf())[0] === "Hi-");
+  check("typing in the inspector sets the syllable", (await lyricsOf())[0] === "Hi-", { lyrics: await lyricsOf(), field: await syllable.inputValue(), disabled: await syllable.isDisabled() });
   await beatsSection.locator(".lyric-text").fill("lo there");
   await beatsSection.locator(".lyrics-spread").click();
   await settle();
@@ -358,7 +358,8 @@ await set({ tuning: { staff: (await inspect()).track.staves[0].id, strings: (awa
 check("a new tuning that keeps the pitches", (await inspect()).track.staves[0].tuning[0] === 38);
 await key("Control+z");
 
-// The drum grid.
+// The drum grid. The tuning and its undo made the view anew: wait until its columns are back.
+await page.waitForFunction(() => window.taktloft.view.allColumnsAt > 0 && window.taktloft.view.columns.get(0), null, { timeout: 30000 });
 const staff = await page.evaluate(() => window.taktloft.view.system.modelStaves.findIndex((s) => s.instrument === 1));
 await page.evaluate((staff) => {
   const v = window.taktloft.view;
