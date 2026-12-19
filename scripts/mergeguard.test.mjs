@@ -8,7 +8,17 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { APPROVAL_LABEL, SIZE_CAP, assess, excludedFromSize, ownerPath, parseNumstat, unsafeAdditions } from "./mergeguard.mjs";
+import {
+  APPROVAL_LABEL,
+  SIZE_CAP,
+  assess,
+  closedIssues,
+  excludedFromSize,
+  ownerPath,
+  parseNumstat,
+  signoffProblems,
+  unsafeAdditions,
+} from "./mergeguard.mjs";
 
 const small = [{ path: "ui/src/main.ts", added: 10, deleted: 2 }];
 const ok = { files: small, body: "Closes #12", labels: [], upToDate: true };
@@ -122,4 +132,50 @@ test("the command line reads such paths from git unquoted (#657)", () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("each closed issue says when it is done (#634)", () => {
+  assert.deepEqual(closedIssues("Closes #3, fixes #4 and refs #5"), [3, 4]);
+  const done = { number: 12, text: "**Done when:** it works" };
+  assert.equal(assess({ ...ok, issues: [done] }).ok, true);
+  assert.equal(assess({ ...ok, issues: [{ number: 12, text: "x\n### When is it done?\nsoon" }] }).ok, true);
+  const v = assess({ ...ok, issues: [{ number: 12, text: "Just a wish" }] });
+  assert.equal(v.ok, false);
+  assert.match(v.blocking.join(), /#12 doesn't say when it is done/);
+  // The owner's label doesn't replace it, and an unreadable issue blocks too.
+  assert.equal(assess({ ...ok, labels: [APPROVAL_LABEL], issues: [{ number: 12, text: "" }] }).ok, false);
+  assert.equal(assess({ ...ok, issues: [{ number: 12, error: "is not an issue of this repository." }] }).ok, false);
+  // Not fetched (no token): a note, not a failure.
+  assert.match(assess(ok).notes.join(), /wasn't checked/);
+});
+
+test("every commit is signed off by its author, a person (#634)", () => {
+  const me = "Ann Example <1+ann@users.noreply.github.com>";
+  const commit = { sha: "abcdef1234567", name: "Ann Example", email: "1+ann@users.noreply.github.com", signoffs: [me] };
+  assert.deepEqual(signoffProblems([commit]), []);
+  assert.equal(assess({ ...ok, commits: [commit] }).ok, true);
+  // The login instead of the name, as on 1e2e20c.
+  assert.deepEqual(signoffProblems([{ ...commit, signoffs: ["ann <1+ann@users.noreply.github.com>"] }]), []);
+  // Merging main in (also GitHub's "Update branch") needs no sign-off.
+  assert.deepEqual(signoffProblems([{ ...commit, name: "GitHub", email: "noreply@github.com", parents: 2, signoffs: [] }]), []);
+  const bad = [
+    { ...commit, signoffs: [] },
+    { ...commit, signoffs: ["Claude <noreply@anthropic.com>"] },
+    { ...commit, name: "Claude", email: "noreply@anthropic.com", signoffs: ["Claude <noreply@anthropic.com>"] },
+    { ...commit, email: "noreply@anthropic.com", signoffs: ["Ann Example <noreply@anthropic.com>"] },
+  ];
+  for (const c of bad) {
+    assert.equal(signoffProblems([c]).length, 1, JSON.stringify(c));
+    assert.equal(assess({ ...ok, labels: [APPROVAL_LABEL], commits: [c] }).ok, false);
+  }
+});
+
+test("German handbook pages change only in the translation batch (#634, #407)", () => {
+  const de = { path: "handbook/src/content/docs/de/how-to/enter-tab.md", added: 3, deleted: 1 };
+  const v = assess({ ...ok, files: [...small, de] });
+  assert.equal(v.ok, false);
+  assert.match(v.blocking.join(), /German handbook pages/);
+  assert.equal(assess({ ...ok, files: [de], body: "Closes #700, part of the translation batch #255" }).ok, true);
+  // Generated pages follow the code, with any feature.
+  assert.equal(assess({ ...ok, files: [{ ...de, path: "handbook/src/content/docs/de/reference/keyboard-shortcuts.md", generated: true }] }).ok, true);
 });

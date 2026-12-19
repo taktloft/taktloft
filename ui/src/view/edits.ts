@@ -26,6 +26,21 @@ export abstract class ViewEdits extends ViewDraw {
   }
 
   /**
+   * Runs `work`, a write that isn't an edit command (the inspector, the drum grid, automation),
+   * in the queue of the edits: after those in flight and before those that follow, so each sees
+   * what the one before left, and `settled()` waits for it too. Its result (or error) is the
+   * caller's.
+   */
+  queued<T>(work: () => Promise<T>): Promise<T> {
+    const result = this.edits.then(work);
+    this.edits = result.then(
+      () => undefined,
+      () => undefined,
+    );
+    return result;
+  }
+
+  /**
    * Queues an edit. Edits run one after another, each on the state the previous one left,
    * so fast typing never drops or reorders keys (plan §5.1). `eventTime` is the key event's
    * timestamp, for the latency log. `after` runs once the engine's answer is applied.
