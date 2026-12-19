@@ -325,6 +325,8 @@ impl MainLoop {
                 }
             }
         }
+        // A plugin may register a bad descriptor; -1 must never become a `BorrowedFd` (#631).
+        watched.retain(|(fd, ..)| *fd >= 0);
         // SAFETY: the descriptors are open for the duration of this call: the X connection
         // is ours, and plugins unregister descriptors before closing them (CLAP posix-fd
         // and VST3 IRunLoop contracts). Nothing runs between building and polling.

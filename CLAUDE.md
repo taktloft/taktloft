@@ -118,10 +118,19 @@ facts (`knowledge/`); the user handbook (`handbook/`); build and contributor ins
   helper or tool; a new script goes into that list, and a new test runs on every pull request.
   A test that fails on `main` and can't be fixed at once goes into `ui/scripts/quarantine.txt`
   with its issue; that list may only shrink (CI fails when a pull request adds a line).
+- **Mutation testing** (#630): the CI job `mutants` (`scripts/mutants.mjs`, runs locally too)
+  mutates the code a pull request changes in `model`, `timing`, `playback`, `io-gp` and
+  `document` and lists the survivors (mutants the tests still pass) in its job summary. A
+  survivor fails the job: fix it with a test that fails on it, or, if the mutant makes no
+  observable difference, exclude it in `.cargo/mutants.toml` with the reason and explain it in
+  the pull request (an exclusion needs the owner: the merge guard routes that file).
 - `build.sh` prints one line per step; each step's full output is in `target/check/<step>.log`.
   When a step fails it prints the lines that matter (errors, failed tests, the failing browser
   test) and the log's path: read that summary, then the log if you need more (`grep`, `tail`);
   don't re-run the check or add `--verbose` just to see more output (#406).
+- New `unsafe` code (plan §8) gets tool coverage in the same pull request (#631): tests the
+  sanitizer or Miri job of `.github/workflows/unsafe.yml` runs, and for pure index, length or
+  pointer arithmetic behind it a small Kani harness (`#[cfg(kani)] mod proofs`).
 - File size limits (a session re-reads every file it has read): `size-limits.toml` holds the
   limits and the baseline of files that are over them; `build.sh check` runs the check
   (`tools/sizecheck`) and a hook warns after each edit (#404). Split a file, don't raise a cap.
@@ -152,7 +161,7 @@ pushes from the owner's.
   - The **merge guard** passed (`merge-guard.yml`, `scripts/mergeguard.mjs`): the description
     closes an issue, the branch contains the latest `main`, and the pull request is low-risk.
     It routes to the owner a pull request that touches CI, build or release scripts, `deny.toml`,
-    `size-limits.toml`, licensing, `CLAUDE.md` or `.claude/`, the file formats (`io-native`,
+    `size-limits.toml`, `.cargo/mutants.toml`, licensing, `CLAUDE.md` or `.claude/`, the file formats (`io-native`,
     `io-gp`) or the audio thread (`crates/audio`), adds `unsafe` code, or changes more than 800
     lines (without generated files, lockfiles, tests and change notes). Those wait for the
     owner's label `owner-approved`. **Never set, or ask a tool to set, that label yourself**:
