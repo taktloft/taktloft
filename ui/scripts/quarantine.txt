@@ -7,5 +7,3 @@
 # `node scripts/uitests.mjs --quarantined` runs them.
 
 layout.mjs #541 "the grid stretches to the panel" fails since the overview's bars have a fixed size
-tabs.mjs #641 "its view comes back as it was kept" fails
-drumgrid-triplets.mjs #642 the 1/8 refusal step waits for a cell that doesn't appear
