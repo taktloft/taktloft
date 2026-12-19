@@ -64,6 +64,7 @@ import { registerPanel, registerSection } from "./shell/registry";
 import { FocusTools, installLayoutMode, LayoutSwitch } from "./focus";
 import { installTrackHeaders } from "./trackheaders";
 import { Rail } from "./shell/rail";
+import { installCompactLayout } from "./shell/compact";
 import { Lcd } from "./lcd";
 import { contrastChecks, oklchHex, tokens as themeTokens } from "./theme";
 import { connect, viewZoom } from "./bridge/transport";
@@ -412,6 +413,12 @@ setEditorApi(createEditorApi(view, transport, editor));
 
 installGhostRest(view);
 render(() => createComponent(Lcd, { app }), document.getElementById("lcd-holder")!);
+installCompactLayout(dock, {
+  resize: () => view.resize(),
+  focusScore: () => app.actions.focusScore(),
+  // A second display, in the top bar, while the compact layout is on (the first is in ⋯).
+  showLcd: (holder) => render(() => createComponent(Lcd, { app }), holder),
+});
 render(() => createComponent(FocusTools, { app, layout }), document.getElementById("focus-holder")!);
 
 installCursorFollow(view, app, actions, dock);

@@ -38,10 +38,13 @@ buttons on the **rail** along the left edge (lit while their panel is shown) do 
 - **The transport:** open and save, undo and redo, **Play**, a display with the bar, the time in
   the song and its length, and the tempo, time signature and key at the cursor, **Loop**,
   **Metronome**, **Count-in** and the speed, and on the right the **View** menu, **Page view**
-  and the zoom. In a window narrower than 1400 pixels, **Page view** shows only its icon (its
-  name appears when you hover it) to keep the transport on one row.
-- **The rail** along the left edge, with a button for each panel. In a narrow window it makes
-  room for the score; the View menu and the keys still reach every panel.
+  and the zoom. In a window narrower than 1400 pixels (at an
+  [interface size](/getting-started/settings/#interface-size) of 100 %; 700 at 200 %),
+  **Page view** shows only its icon (its name appears when you hover it) to keep the transport
+  on one row.
+- **The rail** along the left edge, with a button for each panel. In a window narrower than 900
+  pixels (at 100 %) it makes room for the score; the View menu and the keys still reach every
+  panel.
 - **The panels:** by default the Edit panel on the left, the track overview along the bottom
   with the mixer as its second tab. The drum grid and the automation panel join the mixer's tabs
   when you open them.
@@ -60,6 +63,29 @@ stay beside the score. Two small bars float over it:
   the score; <kbd>Esc</kbd> closes it.
 
 <kbd>F7</kbd> or **Desk** brings the panels back; so does showing any panel with its key.
+
+## The compact layout
+
+In a window too small for the [interface size](/getting-started/settings/#interface-size),
+narrower than 720 or lower than 540 pixels at 100 % (1440 × 1080 at 200 %), Taktloft switches to
+a compact layout, with the score over the whole window and one panel at a time. Make the window
+larger and the Desk is back as you left it.
+
+- **The top bar:** the logo, the song's name (the [search](/getting-started/search/)), **Play**
+  and **Stop**, the bar and the time, **⋯** and the settings (gear). **⋯** holds the rest of the
+  title bar and the transport: the song tabs, open and save, undo and redo, back to the start,
+  the tempo, time signature and key, **Loop**, **Metronome**, **Count-in**, the speed, **View**,
+  **Page view**, the zoom and the theme. <kbd>Esc</kbd> or a click on the score closes it.
+- **The bar at the bottom** has a button for each panel: **Edit**, **Tracks** (the track
+  overview), **Mixer**, **Drums** (the drum grid) and **Automation**. A tap opens the panel as a
+  sheet over the lower part of the score; another button swaps it. Its own button again, the
+  **×** on the sheet or <kbd>Esc</kbd> in it closes the sheet.
+- **The sheet** scrolls. Drag its top edge to make it higher or lower, or focus the edge and
+  press <kbd>↑</kbd> <kbd>↓</kbd>; Taktloft remembers the height.
+
+The panels' keys work as in the Desk: they open and close the panel's sheet, and the settings
+open in it too. To see two panels beside each other, make the window larger or choose a smaller
+interface size.
 
 ## The track overview
 

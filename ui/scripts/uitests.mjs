@@ -42,6 +42,7 @@ const TESTS = {
   "bend.mjs": { args: ["--demo"], seconds: 15 },
   "blankscore.mjs": { args: [], seconds: 30 },
   "changeinstrument.mjs": { args: ["--demo"], seconds: 20 },
+  "compact.mjs": { args: ["--demo"], seconds: 15 },
   "docking.mjs": { args: ["--demo"], seconds: 30 },
   "downloads.mjs": { args: ["--demo", "--fake-downloads"], seconds: 20 },
   "drumgrid-addlane.mjs": { args: ["--demo"], seconds: 10 },

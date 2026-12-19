@@ -59,6 +59,7 @@ export function Rail(props: { dock: Dock; app: AppStore }) {
           }}
         >
           <Icon name={ICONS[def.id] ?? "layout-grid"} />
+          <span class="rail-label">{(def.shortTitle ?? def.title)()}</span>
         </button>
       )}
     </For>

@@ -35,6 +35,9 @@ export interface PanelDefinition {
   id: string;
   /** A message function (Paraglide), e.g. m.panelMixer. */
   title: () => string;
+  /** A shorter name for the label under its button in the compact layout's bottom bar
+   *  ("Tracks"); the title when there is none. */
+  shortTitle?: () => string;
   defaultEdge: DockEdge;
   /** Panels that share an edge are tabbed in this order. */
   order: number;

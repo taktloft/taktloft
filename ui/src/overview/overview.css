@@ -12,6 +12,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
   /* The width of the head column: set by the panel (the user drags it, #529). */
   --head: 380px;
   --row: 34px;
+  /* 100cqw in --head is the panel's width. */
+  container-type: inline-size;
   height: 100%;
   overflow: auto;
   font-size: 12px;
