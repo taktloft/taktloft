@@ -11,7 +11,7 @@ import { startDrumGrid } from "./drumgrid-common.mjs";
 
 const {
   page, check, drum, laneNames, standard, scroller, savedLanes, picker2, openPicker, head,
-  cellOf, undoInScore, finish,
+  cellOf, undoInScore, until, box, finish,
 } = await startDrumGrid();
 
 // ---- Groups (issue #338, point 4) ----
@@ -69,7 +69,7 @@ check("the collapsed state is saved in the song", (await savedSetup()).collapsed
   await page.keyboard.press("Escape");
 }
 await undoInScore();
-check("undo expands it again (one step)", (await expanded("hiHat")) && (await savedSetup()).collapsed.length === 0);
+check("undo expands it again (one step)", await until(async () => (await expanded("hiHat")) && (await savedSetup()).collapsed.length === 0), await savedSetup());
 // The keyboard on the focused header: Enter toggles, Left collapses, Right expands. (Space plays
 // everywhere, #112.)
 await toggle("snare").focus();
@@ -93,11 +93,10 @@ await page.keyboard.press("ArrowRight");
 check("Right on an expanded header goes to its first lane", await page.evaluate(() => document.activeElement?.closest(".drumgrid-head")?.closest(".drumgrid-group")?.dataset.group === "snare"));
 // Collapse all and expand all.
 await page.locator(".drumgrid-tool").first().click();
-await page.waitForFunction(() => document.querySelectorAll(".drumgrid-head").length === 0, null, { timeout: 5000 }).catch(() => {});
-check("Collapse all collapses every group", (await page.locator(".drumgrid-head").count()) === 0 && (await savedSetup()).collapsed.length === 6, await savedSetup());
+// The grid shows it once it has the engine's answer: wait for both, the song and the lanes.
+check("Collapse all collapses every group", await until(async () => (await savedSetup()).collapsed.length === 6 && (await page.locator(".drumgrid-head").count()) === 0), { saved: await savedSetup(), lanes: await page.locator(".drumgrid-head").count() });
 await page.locator(".drumgrid-tool").nth(1).click();
-await page.waitForFunction(() => document.querySelectorAll(".drumgrid-head").length > 0, null, { timeout: 5000 }).catch(() => {});
-check("Expand all expands them again", (await page.locator(".drumgrid-head").count()) === standard.length);
+check("Expand all expands them again", await until(async () => (await page.locator(".drumgrid-head").count()) === standard.length), await page.locator(".drumgrid-head").count());
 // "Add lane" into a collapsed group: it shows the group.
 await toggle("toms").click();
 await page.waitForFunction(() => document.querySelector('.drumgrid-group[data-group="toms"] .drumgrid-group-toggle')?.getAttribute("aria-expanded") === "false", null, { timeout: 5000 }).catch(() => {});
@@ -111,16 +110,16 @@ await page.waitForFunction(() => [...document.querySelectorAll('.drumgrid-group[
   check("a sound added into a collapsed group expands it and stands in it", (await expanded("toms")) && tomNumbers.includes("45"), tomNumbers);
 }
 await undoInScore();
-check("undo takes the lane away and collapses the group again", !(await expanded("toms")));
+check("undo takes the lane away and collapses the group again", await until(async () => !(await expanded("toms"))));
 await undoInScore();
-check("and one more undo expands it", await expanded("toms"));
+check("and one more undo expands it", await until(() => expanded("toms")));
 // Reordering groups: drag the Kick header above the Snare header; saved in the song (one undo step).
 const groupHead = (g) => page.locator(`.drumgrid-group[data-group="${g}"] .drumgrid-group-head`);
 {
   await scroller.evaluate((e) => (e.scrollTop = e.scrollHeight));
   await page.waitForTimeout(150);
-  const kick = await groupHead("kick").boundingBox();
-  const snare = await groupHead("snare").boundingBox();
+  const kick = await box(groupHead("kick"));
+  const snare = await box(groupHead("snare"));
   await page.mouse.move(kick.x + 40, kick.y + kick.height / 2);
   await page.mouse.down();
   await page.mouse.move(kick.x + 40, snare.y + 4, { steps: 5 });
@@ -138,16 +137,16 @@ await page.keyboard.press("Alt+ArrowDown");
 await page.waitForFunction(() => [...document.querySelectorAll(".drumgrid-group")].slice(-2).map((e) => e.dataset.group).join() === "snare,kick", null, { timeout: 5000 }).catch(() => {});
 check("Alt+Down on the focused header moves the group back down", (await groupIds()).slice(-2).join() === "snare,kick", await groupIds());
 await undoInScore();
-check("undo takes that move back", (await groupIds()).slice(-2).join() === "kick,snare", await groupIds());
+check("undo takes that move back", await until(async () => (await groupIds()).slice(-2).join() === "kick,snare"), await groupIds());
 await undoInScore();
-check("and one more the drag", (await groupIds()).slice(-2).join() === "snare,kick", await groupIds());
+check("and one more the drag", await until(async () => (await groupIds()).slice(-2).join() === "snare,kick"), await groupIds());
 // Lanes move only within their group.
 {
   const crashNames = () => page.locator('.drumgrid-group[data-group="crash"] .drumgrid-lane-name').allTextContents();
   await scroller.evaluate((e) => (e.scrollTop = 0));
   await page.waitForTimeout(150);
-  const c1 = await head("Crash 1").boundingBox();
-  const ride = await head("Ride").boundingBox();
+  const c1 = await box(head("Crash 1"));
+  const ride = await box(head("Ride"));
   await page.mouse.move(c1.x + 40, c1.y + c1.height / 2);
   await page.mouse.down();
   await page.mouse.move(c1.x + 40, ride.y + ride.height / 2, { steps: 6 });
@@ -155,7 +154,7 @@ check("and one more the drag", (await groupIds()).slice(-2).join() === "snare,ki
   await page.mouse.up();
   await page.waitForTimeout(400);
   check("and stays in its group", (await crashNames()).join() === "Crash 1,Crash 2", await crashNames());
-  const c2 = await head("Crash 2").boundingBox();
+  const c2 = await box(head("Crash 2"));
   await page.mouse.move(c2.x + 40, c2.y + c2.height / 2);
   await page.mouse.down();
   await page.mouse.move(c2.x + 40, c1.y + 3, { steps: 6 });
@@ -175,7 +174,7 @@ check("and one more the drag", (await groupIds()).slice(-2).join() === "snare,ki
   await page.waitForFunction(() => [...document.querySelectorAll('.drumgrid-group[data-group="crash"] .drumgrid-lane-name')].map((e) => e.textContent).join() === "Crash 1,Crash 2", null, { timeout: 5000 }).catch(() => {});
   check("Alt+Up moves a lane up within its group", (await crashNames()).join() === "Crash 1,Crash 2", await crashNames());
   await undoInScore();
-  check("one undo step per move", (await crashNames()).join() === "Crash 2,Crash 1", await crashNames());
+  check("one undo step per move", await until(async () => (await crashNames()).join() === "Crash 2,Crash 1"), await crashNames());
 }
 // Any lane without hits can be hidden now; Undo brings it back.
 await head("Ride bell").hover();

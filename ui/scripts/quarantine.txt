@@ -9,10 +9,3 @@
 layout.mjs #541 "the grid stretches to the panel" fails since the overview's bars have a fixed size
 tabs.mjs #641 "its view comes back as it was kept" fails
 drumgrid-triplets.mjs #642 the 1/8 refusal step waits for a cell that doesn't appear
-
-drumgrid-groups.mjs #652 [windows] undo after expanding a group or moving a lane
-editing.mjs #652 [windows] keystroke to engine answer over 25 ms (debug build)
-inspector.mjs #652 [windows] the swing of 58 % is stored as 667 per mille
-mixer.mjs #652 [windows] no amp insert: the Windows job has no SoundFont
-selection.mjs #652 [windows] a drag selection reaches one bar too far
-uisize.mjs #652 [windows] Page view doesn't switch at 175 % and 200 %

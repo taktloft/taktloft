@@ -577,8 +577,14 @@ console.log("latency (ms): frame", JSON.stringify(latency.frame), "response", JS
 // The frame time of a software renderer in a VM is one 60 Hz tick or more: only the
 // engine round trip is a check; the frame numbers are printed for the record.
 if (latency.response.p99 >= 8) console.log("WARN keystroke to engine answer p99 is", latency.response.p99, "ms (budget 8 ms; a busy VM may exceed it)");
-// Only the median is a check: the tail depends on what else the machine does.
-check("keystroke to engine answer median under 25 ms", latency.response.p50 < 25, latency.response);
+// Only the median is a check: the tail depends on what else the machine does. A shared CI
+// runner (the Windows job runs a debug build) is no measure of speed: with UITEST_TIMING=lenient
+// a slower median is a skip line, not a failure (#652).
+if (latency.response.p50 >= 25 && process.env.UITEST_TIMING === "lenient") {
+  console.log(`skip the time limit of "keystroke to engine answer median under 25 ms": ${latency.response.p50} ms on this machine (UITEST_TIMING=lenient)`);
+} else {
+  check("keystroke to engine answer median under 25 ms", latency.response.p50 < 25, latency.response);
+}
 
 const failed = results.filter((r) => !r.ok).length;
 console.log(`${results.length - failed} of ${results.length} passed`);
