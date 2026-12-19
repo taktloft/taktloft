@@ -301,9 +301,8 @@ impl IAttributeListTrait for HostAttributeList {
         if string.is_null() || capacity == 0 {
             return kInvalidArgument;
         }
-        // SAFETY: the plugin provides `size_in_bytes` writable bytes at `string`, a TChar
-        // array (aligned), which nothing else references during the call.
-        let dst = unsafe { std::slice::from_raw_parts_mut(string, capacity) };
+        // SAFETY: `size_in_bytes` aligned bytes from the plugin, maybe uninit: written only.
+        let dst = unsafe { std::slice::from_raw_parts_mut(string.cast::<Uninit>(), capacity) };
         copy_terminated(chars, dst);
         kResultTrue
     }
@@ -346,13 +345,16 @@ impl IAttributeListTrait for HostAttributeList {
     }
 }
 
-/// Copies the NUL-terminated `src` into `dst`, cut to its length and still NUL-terminated
-/// (`kani_copy_terminated_stays_in_bounds`, #631).
-fn copy_terminated(src: &[TChar], dst: &mut [TChar]) {
+type Uninit = std::mem::MaybeUninit<TChar>;
+
+/// Copies `src` into `dst`, cut to fit, NUL-terminated (`kani_copy_terminated_stays_in_bounds`).
+fn copy_terminated(src: &[TChar], dst: &mut [Uninit]) {
     let n = src.len().min(dst.len());
-    dst[..n].copy_from_slice(&src[..n]);
+    for (to, &from) in dst.iter_mut().zip(src) {
+        to.write(from);
+    }
     if let Some(last) = dst.get_mut(n.saturating_sub(1)) {
-        *last = 0;
+        last.write(0);
     }
 }
 
@@ -1067,12 +1069,13 @@ mod proofs {
     fn kani_copy_terminated_stays_in_bounds() {
         let src: [TChar; 4] = kani::any();
         let src_len: usize = kani::any_where(|&l| l <= 4);
-        let mut dst: [TChar; 4] = kani::any();
+        let mut dst = kani::any::<[TChar; 4]>().map(Uninit::new);
         let dst_len: usize = kani::any_where(|&l| l <= 4);
         copy_terminated(&src[..src_len], &mut dst[..dst_len]);
         let n = src_len.min(dst_len);
         if dst_len > 0 {
-            assert_eq!(dst[n.max(1) - 1], 0);
+            // SAFETY: all initialised.
+            assert_eq!(unsafe { dst[n.max(1) - 1].assume_init() }, 0);
         }
     }
 
