@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-17
+updated: 2026-12-19
 area: tooling
 ---
 
@@ -17,7 +17,7 @@ only nightly on `main`, and only if `main` changed (#359); November's allowance 
 2026-11-17 (`ci.yml` ran the Linux job on every commit of a pull request and again on every push
 to `main`). We use `actions/upload-artifact` v7.
 
-**Related:** [documentation-tooling](documentation-tooling.md) (GitHub Pages, also GitHub-hosted), [ai-code-trust](ai-code-trust.md) (CI as the merge gate for AI-written code)
+**Related:** [documentation-tooling](documentation-tooling.md) (GitHub Pages, also GitHub-hosted), [ai-code-trust](ai-code-trust.md) (CI as the merge gate for AI-written code), [rust-verification-tools](rust-verification-tools.md) (the mutants, ASan, Miri and Kani jobs)
 
 ## Findings
 
@@ -279,3 +279,4 @@ to `main`). We use `actions/upload-artifact` v7.
   dead end corrected (v5 is in use), the summary says how pull requests run the browser tests.
 - 2026-12-17: `pull_request_target` is blocked by default in public repositories (#657); why;
   a duplicate `guard` check doesn't satisfy the ruleset.
+- 2026-12-19: linked [rust-verification-tools](rust-verification-tools.md)
