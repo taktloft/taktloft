@@ -14,13 +14,13 @@ Highest layer first. A crate's normal and build dependencies on our own crates m
 | Layer | May use | Crates |
 |---|---|---|
 | host | composition, infrastructure, foundation | `devserver`, `taktloft-desktop` |
-| tool | composition, core, score, sound, infrastructure, foundation | `audiocheck`, `docbench`, `docgen`, `gpstat`, `kitbuild`, `layoutbench`, `sizecheck`, `testplugin`, `tonecheck` |
+| tool | composition, core, score, sound, infrastructure, foundation | `audiocheck`, `docbench`, `docgen`, `gpstat`, `kitbuild`, `layoutbench`, `lintcheck`, `sizecheck`, `testplugin`, `tonecheck` |
 | composition | core, infrastructure, foundation | `workspace` |
 | core | score, sound, infrastructure, foundation | `engine`, `player` |
 | sound | infrastructure, foundation | `amp`, `guitar`, `plugins`, `sampler`, `synth` |
 | infrastructure | foundation | `audio`, `downloads`, `io-audio` |
 | score | foundation (and itself) | `document`, `io-gp`, `io-native`, `layout`, `playback` |
-| foundation | nothing (and itself) | `model`, `technique`, `timing` |
+| foundation | nothing (and itself) | `model`, `technique`, `testgen`, `timing` |
 
 Narrower rules, for single crates:
 
@@ -47,6 +47,7 @@ Every crate with the crates of ours that it uses.
 | [`gpstat`](../tools/gpstat) | Statistics, import timing and the monster benchmark generator for Guitar Pro files | `io-gp`, `model`, `timing` |
 | [`kitbuild`](../tools/kitbuild) | Builds the Taktloft Rock Kit (SFZ + FLAC in a zip) from MuldjordKit3 (ADR 0006) | – |
 | [`layoutbench`](../tools/layoutbench) | Times layout and the engine on Guitar Pro files: first view, full layout, edits (spike S2) | `engine`, `layout`, `model` |
+| [`lintcheck`](../tools/lintcheck) | Runs clippy; the stricter lints of #633 have a baseline that only shrinks (lint-baseline.json) | – |
 | [`sizecheck`](../tools/sizecheck) | Checks the file size limits in size-limits.toml, with a baseline that only shrinks (#404) | – |
 | [`testplugin`](../tools/testplugin) | A CLAP gain effect for tests: the browser and player tests need a plugin to insert | – |
 | [`tonecheck`](../tools/tonecheck) | Guitar sound checks: renders, amp models, CPU and the blind listening test (spike S4) | `amp`, `audio`, `guitar`, `io-gp`, `model`, `player` |
@@ -98,6 +99,7 @@ Every crate with the crates of ours that it uses.
 |---|---|---|
 | [`model`](../crates/model) | Domain types of a score: master bars, tracks, staves, bars, voices, beats, notes | `timing` |
 | [`technique`](../crates/technique) | Pure helpers of guitar techniques: trill and tremolo slices, note curves, harmonic partials | `timing` |
+| [`testgen`](../crates/testgen) | Generated scores for property tests (tests only) | `model`, `timing` |
 | [`timing`](../crates/timing) | Exact musical time: rationals and time signatures | – |
 
 ## UI folders

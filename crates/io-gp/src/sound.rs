@@ -14,6 +14,10 @@
 
 use model::{GpSound, Pickup};
 
+/// The highest pickup setting (the bridge pickup of a five-way switch). Higher numbers are no
+/// setting; the document couldn't store 255 either (#636).
+pub const MAX_SETTING: u8 = 4;
+
 /// Guitar Pro 6's pickups (indices counted from the neck, one or two of them) as the pickup
 /// setting of Guitar Pro 7: one pickup `p` is setting `2p`, two neighbours `p` and `q` are
 /// `p + q`. On a guitar with three pickups that gives 0 neck, 1 neck + middle, 2 middle, 3
@@ -25,7 +29,7 @@ pub fn setting_from_gp6(pickups: &[i64]) -> Option<u8> {
         [p, q] => p + q,
         _ => return None,
     };
-    u8::try_from(setting).ok()
+    u8::try_from(setting).ok().filter(|&s| s <= MAX_SETTING)
 }
 
 /// The pickup of the built-in guitar engine for a track's Guitar Pro sound, or `None` to
@@ -125,5 +129,6 @@ mod tests {
         assert_eq!(setting_from_gp6(&[1, 2]), Some(3));
         assert_eq!(setting_from_gp6(&[2, -1]), Some(4));
         assert_eq!(setting_from_gp6(&[-1, -1]), None);
+        assert_eq!(setting_from_gp6(&[3, -1]), None);
     }
 }

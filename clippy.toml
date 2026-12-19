@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Taktloft contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Tests may panic: the stricter lints of #633 (Cargo.toml) apply outside them.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-indexing-slicing-in-tests = true
