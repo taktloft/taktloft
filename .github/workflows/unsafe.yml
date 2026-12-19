@@ -72,9 +72,13 @@ jobs:
             apps/desktop/src/main.rs .github/workflows/unsafe.yml)
           # A line with `unsafe` added or removed anywhere in Rust code.
           lines=$(git diff -U0 "$BASE...HEAD" -- '*.rs' | grep -E '^[+-][^+-].*\bunsafe\b' || true)
-          if [ -n "$files$lines" ]; then
+          # Any changed Rust file that holds `unsafe` at all: an edit inside an unsafe block
+          # need not contain the word on its own line (#683 review).
+          held=$(git diff --name-only --diff-filter=AMR "$BASE...HEAD" -- '*.rs' |
+            while read -r f; do grep -lw unsafe -- "$f" || true; done)
+          if [ -n "$files$lines$held" ]; then
             echo "Touches unsafe code:"
-            printf '%s\n' "$files" "$lines" | head -n 40
+            printf '%s\n' "$files" "$lines" "$held" | head -n 40
             echo unsafe=true >> "$GITHUB_OUTPUT"
           else
             echo "No unsafe code touched: nothing to check."
