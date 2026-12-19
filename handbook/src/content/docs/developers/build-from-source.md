@@ -89,3 +89,8 @@ some, the check asks you to lower the count: `cargo run -q -p lintcheck -- --upd
 or `node scripts/typecheck.mjs --update-baseline` in `ui/`. Where a panic is right, say why:
 `#[expect(clippy::unwrap_used, reason = "...")]`. Unit tests of the interface's logic are
 `ui/src/**/*.test.ts` (Vitest, `npm run unit` in `ui/`).
+
+CI also runs mutation testing on the code a pull request changes in `model`, `timing`,
+`playback`, `io-gp` and `document`: it changes that code one small bug at a time and fails
+when the tests still pass. `node scripts/mutants.mjs` runs it locally (it needs
+`cargo-mutants`); `CONTRIBUTING.md` says what to do with a survivor.

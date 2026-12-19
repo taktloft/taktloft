@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Taktloft contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# cargo-mutants' settings (#630; scripts/mutants.mjs runs it on the changed code of every pull
+# request). A mutant the tests can't catch because it makes no observable difference (an
+# equivalent mutant) is excluded here: a regex matched against the name `cargo mutants --list`
+# shows, with the reason in a comment above it. Anything else that survives gets a test.
+# Explain each new entry in the pull request that adds it.
+exclude_re = [
+]
