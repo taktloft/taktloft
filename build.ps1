@@ -26,7 +26,8 @@ function Show-Usage {
 Usage: .\build.ps1 [OPTIONS] TARGET...
 
 Targets (each builds what it needs first):
-  ui          npm dependencies, type check, import rules and build of ui\ (ui\dist)
+  ui          npm dependencies, type check and linter (their errors may only shrink:
+              ui\lint-baseline.json), import rules, unit tests and build of ui\ (ui\dist)
   handbook    the user handbook (handbook\dist), with every link checked
   sounds      download the SoundFont and drum kit into apps\desktop\sounds when missing
               (checked against their SHA-256; needs Git Bash, the kit needs gh), and
@@ -36,7 +37,8 @@ Targets (each builds what it needs first):
               drum kit inside                                               needs: ui, sounds
   tools       the developer tools in tools\ (gpstat, devserver, ...)
   fmt         cargo fmt (with --ci: only check)
-  clippy      cargo clippy on the workspace, warnings are errors            needs: ui
+  clippy      cargo clippy on the workspace, warnings are errors, but the stricter
+              lints of lint-baseline.json may only shrink (tools\lintcheck)  needs: ui
   test        cargo test on the workspace (imports bench\corpus too)        needs: ui
   docgen      the handbook's generated pages are current, and app changes
               since --base come with handbook changes or a Docs: trailer
@@ -299,7 +301,8 @@ function Invoke-Target([string]$t) {
             if ($ci) { Invoke-Native 'cargo' @('fmt', '--all', '--check') }
             else { Invoke-Native 'cargo' @('fmt', '--all') }
         }
-        'clippy' { Invoke-Native 'cargo' @('clippy', '--workspace', '--all-targets', '--', '-D', 'warnings') }
+        # Fails on every warning, but counts the stricter lints of #633 against lint-baseline.json.
+        'clippy' { Invoke-Native 'cargo' @('run', '-q', '-p', 'lintcheck') }
         # --no-fail-fast: one run lists every failing test, not just those of the first binary.
         'test' { Invoke-Native 'cargo' @('test', '--workspace', '--no-fail-fast') }
         'docgen' {
@@ -343,6 +346,9 @@ function Remove-Backtraces([string[]]$lines) {
     }
 }
 
+# Cargo's progress lines, left out of the clippy step's excerpt.
+$cargoProgress = '^ +(Blocking|Checking|Compiling|Finished|Fresh|Running|Downloaded|Downloading|Locking|Updating|Adding) '
+
 # Compiler, clippy and cargo-deny errors (each up to its blank line) and cargo test's
 # failures section (each failed test's output, then the list).
 function Get-CargoExcerpt([string[]]$lines) {
@@ -368,7 +374,7 @@ function Get-CargoExcerpt([string[]]$lines) {
 function Show-Excerpt([string]$t, [string]$log) {
     $all = @(Get-Content $log -Encoding UTF8)
     $lines = @()
-    $cargo = @('clippy', 'test', 'deny', 'desktop', 'tools') -contains $t
+    $cargo = @('test', 'deny', 'desktop', 'tools') -contains $t
     if ($t -eq 'uitest') {
         # The failing browser tests, which uitests.mjs repeats at the end, without their
         # passed checks and the devserver's start-up chatter; then its summary.
@@ -385,6 +391,8 @@ function Show-Excerpt([string]$t, [string]$log) {
     if ($cargo) { $lines = @(Get-CargoExcerpt $all) }
     # sizecheck's output is the message: file, size, limit, what to do.
     if ($t -eq 'sizecheck') { $lines = @($all) }
+    # lintcheck's too (clippy's messages, then the counts over the baseline), without cargo's progress.
+    if ($t -eq 'clippy') { $lines = @(Remove-Backtraces $all | Where-Object { $_ -notmatch $cargoProgress }) }
     if ($lines.Count -eq 0) { $lines = @(Remove-Backtraces $all | Select-Object -Last 40) }
     $lines | Select-Object -First 80 | ForEach-Object { Write-Host $_ }
     if ($lines.Count -gt 80) { Write-Host "... $($lines.Count - 80) more lines" }
