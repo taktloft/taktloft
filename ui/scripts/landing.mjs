@@ -14,7 +14,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { devserverBinary, launchBrowser, poll } from "./browser.mjs";
+import { devserverBinary, fileChoosers, launchBrowser, poll } from "./browser.mjs";
 
 const port = Number(process.argv.find((a) => /^\d+$/.test(a)) ?? 8438);
 const root = resolve(import.meta.dirname, "../..");
@@ -63,6 +63,7 @@ const browser = await launchBrowser({
 });
 const context = await browser.newContext({ viewport: { width: 1400, height: 900 }, acceptDownloads: true });
 const page = await context.newPage();
+const choosers = fileChoosers(page);
 page.on("pageerror", (e) => console.log("page error:", e.message));
 
 const tabCount = () => page.evaluate(() => document.querySelectorAll("#song-tabs [role=tab]").length);
@@ -162,13 +163,13 @@ check("a saved song is a recent song", list.length === 1 && list[0].name === "la
 check("the recent song says when", await page.evaluate(() => document.querySelector("#landing .recent-when").textContent.length > 0));
 
 // ---- Open file… (the file chooser): the button, then Ctrl+O --------------------------------------
-const cancelled = page.waitForEvent("filechooser");
+const cancelled = choosers.next();
 await page.locator("#landing-open").click();
 await (await cancelled).setFiles([]);
 await page.waitForTimeout(300);
 check("Open file… shows the file chooser; nothing chosen, nothing opens", (await tabCount()) === 0 && (await landingShown()));
 await page.locator("#landing-new").focus();
-const chooser = page.waitForEvent("filechooser");
+const chooser = choosers.next();
 await page.keyboard.press("Control+o");
 await (await chooser).setFiles(fixture);
 await waitSong();

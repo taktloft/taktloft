@@ -38,6 +38,17 @@ function check(name, ok, detail) {
 const headWidth = () => page.evaluate(() => document.querySelector(".ov-track .ov-head").offsetWidth);
 const pan = (track) => page.evaluate((t) => window.taktloft.app.state.mixer.tracks[t].pan, track);
 const handle = () => page.locator(".ov-resize");
+/** The element's box once it stays put for a frame (a raw mouse drag doesn't wait for that). */
+async function steadyBox(locator) {
+  let last = await locator.boundingBox();
+  for (let i = 0; i < 50; i++) {
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const now = await locator.boundingBox();
+    if (now && last && now.x === last.x && now.y === last.y && now.width === last.width && now.height === last.height) return now;
+    last = now;
+  }
+  throw new Error("the element kept moving");
+}
 /** Drags the handle so the width changes by dx CSS px (more than allowed: to the limit). */
 async function drag(dx) {
   // dx in CSS px of the width: the pointer moves in screen px.
@@ -96,9 +107,12 @@ check("the arrow keys pan the track", Math.abs((await pan(1)) - 0.1) < 0.001, aw
 check("the knob says it in words", (await knob.getAttribute("aria-valuetext")) === "10 right", await knob.getAttribute("aria-valuetext"));
 await knob.dblclick();
 check("a double-click centres it", (await pan(1)) === 0, await pan(1));
-await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+// Where the knob is now, not where it was when `box` was read: the dock may still have been
+// laying out after the window size changed, and a drag that starts beside the knob turns nothing.
+const knobBox = await steadyBox(knob);
+await page.mouse.move(knobBox.x + knobBox.width / 2, knobBox.y + knobBox.height / 2);
 await page.mouse.down();
-await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - 30, { steps: 5 });
+await page.mouse.move(knobBox.x + knobBox.width / 2, knobBox.y + knobBox.height / 2 - 30, { steps: 5 });
 await page.mouse.up();
 check("dragging the knob up pans to the right", (await pan(1)) > 0.2, await pan(1));
 await page.locator('.dv-tab', { hasText: "Mixer" }).click();

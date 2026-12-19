@@ -14,7 +14,7 @@ import { spawn } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { devserverBinary, launchBrowser } from "./browser.mjs";
+import { devserverBinary, fileChoosers, launchBrowser } from "./browser.mjs";
 
 const port = Number(process.argv.find((a) => /^\d+$/.test(a)) ?? 8437);
 const root = resolve(import.meta.dirname, "../..");
@@ -63,6 +63,7 @@ const browser = await launchBrowser({
 const context = await browser.newContext({ viewport: { width: 1500, height: 950 } });
 await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: url });
 const page = await context.newPage();
+const choosers = fileChoosers(page);
 page.on("pageerror", (e) => console.log("page error:", e.message));
 
 /** Loads the page with the demo song (`?demo`), or with `restore` from the start page's
@@ -209,7 +210,7 @@ const pasted = await frets(1);
 check("what was copied in one song pastes into another", pasted.length > 0 && pasted.join() === source.join(), { pasted, source });
 
 // ---- Opening a file opens one more tab; the same file again just comes to the front --------------
-const chooser = page.waitForEvent("filechooser");
+const chooser = choosers.next();
 await page.keyboard.press("Control+o");
 await (await chooser).setFiles(fixture);
 await page.waitForFunction(() => document.querySelectorAll("#song-tabs [role=tab]").length === 3, null, { timeout: 10000 });
@@ -224,7 +225,7 @@ const openedSong = await (await fetch(`${url}api/song`)).json();
 check("an opened file that was not touched has no unsaved mark", !(await active()).dirty && openedSong.dirty === false, { tab: await active(), dirty: openedSong.dirty });
 await page.keyboard.press("Control+PageUp");
 await inFront(blank);
-const again = page.waitForEvent("filechooser");
+const again = choosers.next();
 await page.keyboard.press("Control+o");
 await (await again).setFiles(fixture);
 await inFront(imported);

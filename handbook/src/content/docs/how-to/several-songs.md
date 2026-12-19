@@ -34,6 +34,10 @@ for the next tab and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Tab</kbd> (or
 <kbd>Ctrl</kbd>+<kbd>Page up</kbd>) for the previous one. When a tab has the focus, the arrow
 keys move to its neighbours.
 
+While a song is still coming to the front (opening, switching, restoring the last session), what
+you ask for next (another tab, <kbd>Ctrl</kbd>+<kbd>N</kbd>, a file to open) waits its turn and
+then happens, in the order you asked.
+
 Switching stops playback. Each song keeps its own view (page or horizontal view, zoom, scroll
 position, cursor, shown tracks), its own panel layout ([a layout for each
 song](/getting-started/panels/#your-default-and-a-layout-for-each-song)), its undo history, its mixer, plugins and sounds. Plugins of

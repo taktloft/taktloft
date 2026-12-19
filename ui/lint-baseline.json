@@ -94,8 +94,7 @@
     "TS2322": 2
   },
   "src/main/songs.ts": {
-    "TS2322": 1,
-    "TS2532": 1
+    "TS2322": 1
   },
   "src/main/theme.ts": {
     "TS2322": 1

@@ -103,3 +103,44 @@ export async function wheelMoves(page, selector, scroller, init) {
     [selector, scroller, init],
   );
 }
+
+/** The file choosers `page` opens, from now on (#684). Call it once, right after the page is
+ * made, and take each chooser with `next()`:
+ *
+ *   const choosers = fileChoosers(page);
+ *   …
+ *   const chooser = choosers.next();
+ *   await page.keyboard.press("Control+o");
+ *   await (await chooser).setFiles(file);
+ *
+ * Not `page.waitForEvent("filechooser")` just before the action: Playwright switches the
+ * page's file chooser interception on when the first listener is added, without waiting for
+ * it, so on a slow page the action can open the chooser before the interception is on, and the
+ * event never comes. */
+export function fileChoosers(page) {
+  const opened = [];
+  const waiting = [];
+  page.on("filechooser", (chooser) => {
+    const next = waiting.shift();
+    if (next) next(chooser);
+    else opened.push(chooser);
+  });
+  return {
+    /** The next chooser that opens (or one that opened since the last `next()`). */
+    next(timeout = 30000) {
+      const ready = opened.shift();
+      if (ready) return Promise.resolve(ready);
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          waiting.splice(waiting.indexOf(take), 1);
+          reject(new Error(`no file chooser opened in ${timeout} ms`));
+        }, timeout);
+        const take = (chooser) => {
+          clearTimeout(timer);
+          resolve(chooser);
+        };
+        waiting.push(take);
+      });
+    },
+  };
+}

@@ -31,6 +31,7 @@ import { SongTabStrip } from "../songtabs";
 import type { ScoreView } from "../view";
 import { canvas, dropOverlay, loopButton, pageViewButton, status, titleElement } from "./elements";
 import { problemText } from "./messages";
+import { createSerial } from "./serial";
 
 /** What the songs need from the rest of the window. */
 export interface SongDeps {
@@ -50,8 +51,8 @@ export interface SongDeps {
   showZoom(): void;
   /** The zoom that Ctrl+0 goes back to. */
   setDefaultZoom(zoom: number): void;
-  /** The first page is there. */
-  isReady(): boolean;
+  /** Settles when the first page is there. */
+  ready: Promise<void>;
 }
 
 export function installSongs(deps: SongDeps) {
@@ -70,7 +71,7 @@ export function installSongs(deps: SongDeps) {
     refreshInserts,
     showZoom,
     setDefaultZoom,
-    isReady,
+    ready,
   } = deps;
 
   /** Whether the title shows the mark for unsaved changes. */
@@ -198,11 +199,18 @@ export function installSongs(deps: SongDeps) {
   window.addEventListener("pagehide", () => memory.flush(true));
   render(() => createComponent(ViewMenu, { dock, app, layout, memory }), document.getElementById("view-controls")!);
 
+  /** The changes of the song in front, one after the other, from the first page on (#684). */
+  const frontChanges = createSerial(ready);
+
   /** Runs `change` (which may bring another song to the front) and shows the song in front
    * afterwards: the view the song was left in (mode, zoom, scroll position, cursor), its mixer
-   * and inserts. Playback stops. False if another change is under way. */
-  async function frontChange(change: () => Promise<SongTabs | void>): Promise<boolean> {
-    if (switching || !isReady()) return false;
+   * and inserts. Playback stops. A change asked for while another runs, or before the first
+   * page is there, waits for its turn (#684). */
+  function frontChange(change: () => Promise<SongTabs | void>): Promise<void> {
+    return frontChanges.run(() => changeFront(change));
+  }
+
+  async function changeFront(change: () => Promise<SongTabs | void>): Promise<void> {
     // The layout the song in front has now is written before another one takes its place.
     memory.flush(true);
     switching = true;
@@ -216,7 +224,6 @@ export function installSongs(deps: SongDeps) {
       // Whatever changed (a song opened, a tab clicked), the songs are back in front.
       setStartAsked(false);
       if (songTabs().active !== before) await showFront(before);
-      return true;
     } finally {
       session.hold(false);
       switching = false;
@@ -263,13 +270,9 @@ export function installSongs(deps: SongDeps) {
     showTitle();
   }
 
-  let opening = false;
-
   /** Opens a song in a new tab (or brings its tab to the front, if it is open); playback stops.
    * On error the song in front stays. */
   async function openSong(source: SongSource): Promise<void> {
-    if (opening || !isReady()) return;
-    opening = true;
     const name = sourceName(source);
     const before = status.textContent;
     status.textContent = m.opening({ name });
@@ -280,7 +283,6 @@ export function installSongs(deps: SongDeps) {
       status.textContent = before;
       showMessage(error instanceof OpenFailure ? problemText(error.problem) : m.error({ message: String(error) }));
     } finally {
-      opening = false;
       focusMain();
     }
   }
@@ -288,7 +290,7 @@ export function installSongs(deps: SongDeps) {
   /** A new, empty song in a new tab, with the cursor in its first bar. */
   async function newSong(): Promise<void> {
     try {
-      if (!(await frontChange(() => transport.newSong(m.newSongTrack(), defaultStylesheetJson())))) return;
+      await frontChange(() => transport.newSong(m.newSongTrack(), defaultStylesheetJson()));
       // On the top string, as after a click there.
       const first = view.columns.get(0);
       const strings = view.system?.modelStaves[0]?.strings ?? 1;
@@ -308,25 +310,32 @@ export function installSongs(deps: SongDeps) {
     }
   }
 
-  /** The songs of the last session come back in their tabs, with their unsaved changes. */
+  /** A restore of the last session is asked for and not done yet. */
+  let restoring = false;
+
+  /** The songs of the last session come back in their tabs, with their unsaved changes. Asked
+   * for again while it runs (a double click), it is the same request: once is enough. */
   async function restoreSession(): Promise<void> {
+    if (restoring) return;
+    restoring = true;
     const unsaved = lastSession()
       .filter((s) => s.unsaved)
       .map((s) => s.name || m.untitledSong());
     let missing: string[] = [];
     try {
-      const done = await frontChange(async () => {
+      await frontChange(async () => {
         const tabs = await transport.restoreSession();
         missing = tabs.missing ?? [];
         return tabs;
       });
-      if (!done) return;
       if (missing.length > 0) showMessage(m.restoreMissing({ name: missing.join(", ") }));
       else if (unsaved.length > 1) showMessage(m.restoredSeveral({ names: unsaved.join(", ") }));
       else if (unsaved.length === 1) showMessage(m.restored({ name: unsaved[0] }));
       else status.textContent = m.sessionRestored();
     } catch (error) {
       showMessage(m.error({ message: String(error) }));
+    } finally {
+      restoring = false;
     }
     void refreshLanding();
   }
@@ -349,26 +358,39 @@ export function installSongs(deps: SongDeps) {
     }
   }
 
-  /** Brings the song `id` to the front. */
+  /** Brings the song `id` to the front (if it is still open when its turn comes). */
   async function switchSong(id: string): Promise<void> {
     if (id === songTabs().active) {
       setStartAsked(false);
       focusMain();
       return;
     }
+    await switchTo(() => id);
+  }
+
+  /** Brings the song that `target` names when the change's turn comes to the front. */
+  async function switchTo(target: () => string | null): Promise<void> {
     try {
-      await frontChange(() => transport.switchSong(id));
+      await frontChange(async () => {
+        const id = target();
+        if (id === null || id === songTabs().active || !songTabs().songs.some((s) => s.id === id)) return;
+        return transport.switchSong(id);
+      });
     } catch (error) {
       showMessage(m.error({ message: String(error) }));
     }
   }
 
-  /** The next (1) or previous (-1) tab. */
+  /** The next (1) or previous (-1) tab, counted from the song in front when it is this step's
+   * turn: two quick presses go two tabs on. */
   function switchStep(step: number): void {
-    const { songs, active } = songTabs();
-    if (songs.length < 2) return;
-    const at = songs.findIndex((s) => s.id === active);
-    void switchSong(songs[(at + step + songs.length) % songs.length].id);
+    if (songTabs().songs.length < 2) return;
+    void switchTo(() => {
+      const { songs, active } = songTabs();
+      if (songs.length < 2) return null;
+      const at = songs.findIndex((s) => s.id === active);
+      return songs[(at + step + songs.length) % songs.length]?.id ?? null;
+    });
   }
 
   let closing = false;
