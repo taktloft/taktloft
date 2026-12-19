@@ -28,6 +28,11 @@ SPDX-License-Identifier: GPL-3.0-or-later
         </button>
         <span id="layout-switch" class="group"></span>
         <button id="theme"></button>
+        <!-- The compact layout (src/shell/compact.ts, #647): play and stop, bar and time, and
+             the button of the menu that takes the rest of the toolbar. -->
+        <span id="compact-play" class="group"></span>
+        <span id="compact-lcd"></span>
+        <button id="more" type="button"></button>
         <span id="settings-controls" class="group"></span>
       </div>
       <div id="transport">
@@ -67,6 +72,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
           <button id="zoom-in"></button>
         </span>
       </div>
+      <div id="more-menu" role="group" hidden></div>
     </header>
     <div id="message" role="alert" hidden>
       <span id="message-text"></span>

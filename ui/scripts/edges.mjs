@@ -11,6 +11,8 @@
 // Browser zoom is a smaller viewport in CSS px: Z % zoom of a W×H window is W/Z × H/Z. The
 // smallest case is the WCAG reflow case, 1280×1024 at 400 % = 320×256, a stress test for a
 // desktop app: there only reachability and overlap count, not the page's own scrolling.
+// Windows too small for the interface size show the compact layout (#647): its panels open as
+// the sheet over the score, and its ⋯ menu is checked like a dialog.
 // Known problems are listed in KNOWN with their issue; anything else fails. Needs
 // `tools/devserver --demo --fake-updates` (without the flag the update panel is skipped).
 //
@@ -41,7 +43,6 @@ const PANELS = ["overview", "mixer", "automation", "inspector", "drumgrid", "set
 // that no longer happens is reported too, so the entry can go.
 // A whole case is listed while its layout is broken throughout; narrow the entry as it gets fixed.
 const KNOWN = [
-  { where: /^(640x480|800x600|1024x614)@200 /, what: /./, issue: "#647" },
   { where: /^320x256@/, what: /./, issue: "#648" },
 ];
 
@@ -111,12 +112,16 @@ function inspect(rootSelector) {
     if (fold && !el.closest("summary")) return false;
     return true;
   };
-  // Floating panels lie over the dock by design (they can be moved): what they cover counts as
+  // Floating panels lie over the dock by design (they can be moved), and so does the compact
+  // layout's sheet (it can be dragged lower or closed, #647): what they cover counts as
   // reachable. The track names beside the score and the drum grid move with their own camera
   // (a transform, no DOM scroll): they count as boxes that scroll.
   const floating = window.taktloft.dock.api.groups
     .filter((g) => g.api.location.type === "floating")
-    .map((g) => g.element.parentElement ?? g.element);
+    // The whole floating box, with its resize handles (they lie a few pixels over its edges).
+    .map((g) => g.element.closest(".dv-resize-container") ?? g.element.parentElement ?? g.element);
+  const sheet = document.getElementById("panel-sheet");
+  if (sheet && !sheet.hidden) floating.push(sheet);
   const SCROLLS_WITH_SCORE = ".track-headers, .drumgrid";
   const problems = [];
   let controls = 0;
@@ -328,6 +333,10 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
       await page.keyboard.press("Shift+F4");
       await page.locator("#add-track-open").click({ timeout: 3000 });
     });
+    // The compact layout's ⋯ menu (#647): the rest of the toolbar, every control reachable.
+    if (await page.evaluate(() => document.body.dataset.compact === "true")) {
+      await checkDialog(page, `${label} compact menu`, "#more-menu", () => page.click("#more", { timeout: 3000 }));
+    }
     // The title bar's update panel with a downloaded update, listing a song with unsaved
     // changes (#661): its restart and save buttons have to be reachable.
     if (await prepareUpdate(page)) {

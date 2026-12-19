@@ -23,7 +23,8 @@
   flex: 1;
   min-width: 0;
   overflow-x: auto;
-  overflow-y: hidden;
+  /* A panel too low for a whole strip scrolls down to its foot (#647). */
+  overflow-y: auto;
 }
 
 .channel-strip {
@@ -41,15 +42,13 @@
 }
 
 /* Everything above the level field: it gives up height when the panel is short (the fader
-   first, then it is cut at its foot), so the level field and the scribble strip always show. */
+   down to its least), then the strips scroll (#647), so every control can be reached. */
 .strip-body {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  flex: 1;
-  min-height: 0;
+  flex: 1 1 0;
   gap: 5px;
-  overflow: hidden;
 }
 
 .strip-body > :not(.fader-row),
@@ -183,7 +182,7 @@
 .fader-row {
   display: flex;
   flex: 1;
-  min-height: 0;
+  min-height: 72px;
   justify-content: center;
   gap: 4px;
 }

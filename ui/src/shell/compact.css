@@ -1,0 +1,249 @@
+/* SPDX-FileCopyrightText: 2026 Taktloft contributors */
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+
+/* The compact layout (compact.ts, sheet.ts, #647): body[data-compact] while the window is too
+   small for the interface size. Everything here is in layout px (inside the zoomed parts). */
+
+#compact-play,
+#compact-lcd,
+#more,
+.rail-label,
+#more-menu[hidden],
+#panel-sheet[hidden] {
+  display: none;
+}
+
+/* ---- The top bar: logo, song name, play and stop, bar and time, ⋯, gear ------------------ */
+
+body[data-compact] #statusbar,
+body[data-compact] #layout-switch,
+body[data-compact] #focus-holder,
+body[data-compact] #search-hint,
+body[data-compact] #search-key,
+body[data-compact] #search-icon,
+body[data-compact][data-landing="true"] #compact-play,
+body[data-compact][data-landing="true"] #compact-lcd {
+  display: none;
+}
+
+body[data-compact] #toolbar {
+  position: relative;
+  z-index: 30;
+}
+
+body[data-compact] #titlebar {
+  height: 40px;
+  gap: 4px;
+  padding: 0 4px 0 8px;
+}
+
+body[data-compact] #search-open {
+  flex: 1 1 auto;
+  min-width: 2em;
+  margin: 0;
+  padding: 0 4px;
+  border-color: transparent;
+  background: transparent;
+}
+
+body[data-compact] #search-open #title {
+  flex: 0 1 auto;
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* The update button keeps its icon (its name is the tooltip). */
+body[data-compact] #update-button > span {
+  display: none;
+}
+
+body[data-compact] #compact-play,
+body[data-compact] #compact-lcd,
+body[data-compact] #more {
+  display: inline-flex;
+  flex: none;
+}
+
+body[data-compact] #compact-lcd .lcd {
+  height: 32px;
+}
+
+body[data-compact] #compact-lcd :is(.lcd-tempo, .lcd-meter, .lcd-key, .lcd-of) {
+  display: none;
+}
+
+body[data-compact] #compact-lcd .lcd > div {
+  min-width: 0;
+  padding: 0 6px;
+}
+
+/* ---- ⋯: the rest of the toolbar (song tabs, transport row, theme) as a menu -------------- */
+
+#more-menu {
+  position: absolute;
+  top: 100%;
+  right: 4px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  width: 360px;
+  max-width: calc(100vw / var(--ui-zoom) - 8px);
+  max-height: calc(100vh / var(--ui-zoom) - 48px);
+  overflow: auto;
+  padding: 8px;
+  background: var(--bg1);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
+}
+
+#more-menu #transport {
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 0;
+  padding: 0;
+}
+
+#more-menu > *,
+#more-menu #transport > .group {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+#more-menu #transport :is(.spacer, .separator) {
+  display: none;
+}
+
+/* What the Desk's narrow and focus rules hide has room in the menu. */
+body[data-compact] #more-menu #metronome-volume {
+  display: inline-block;
+}
+
+body[data-compact] #more-menu #transport .file-group {
+  display: inline-flex;
+}
+
+/* ---- The rail as a bar with labels at the bottom ----------------------------------------- */
+
+body[data-compact] #workspace {
+  flex-direction: column;
+}
+
+html body[data-compact] #rail {
+  display: flex;
+  order: 2;
+  flex-direction: row;
+  justify-content: space-around;
+  gap: 2px;
+  width: auto;
+  height: 48px;
+  padding: 0 4px;
+  border-right: 0;
+  border-top: 1px solid var(--line);
+}
+
+body[data-compact] #rail button {
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 1px;
+  width: auto;
+  min-width: 0;
+  max-width: 120px;
+  height: 44px;
+  padding: 0 2px;
+}
+
+body[data-compact] #rail button[aria-pressed="true"]::before {
+  display: none;
+}
+
+body[data-compact] .rail-label {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 10.5px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Floating panels step aside too: a panel opens in the sheet. */
+body[data-compact] #dock .dv-resize-container {
+  display: none;
+}
+
+/* ---- The sheet: one panel over the lower part of the score -------------------------------- */
+
+#panel-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+  border-radius: 12px 12px 0 0;
+  box-shadow: 0 -6px 24px rgb(0 0 0 / 0.18);
+}
+
+.sheet-head {
+  zoom: var(--ui-zoom);
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 22px;
+}
+
+.sheet-edge {
+  position: relative;
+  flex: 1;
+  align-self: stretch;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.sheet-edge::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44px;
+  height: 5px;
+  margin: -2.5px 0 0 -22px;
+  border-radius: 3px;
+  background: var(--border-strong);
+}
+
+.sheet-edge:focus-visible {
+  outline: 2px solid var(--primary-text);
+  outline-offset: -2px;
+}
+
+#panel-sheet .sheet-close {
+  flex: none;
+  width: 22px;
+  min-width: 0;
+  height: 22px;
+  margin-right: 6px;
+  padding: 0;
+  background: transparent;
+  color: var(--muted);
+}
+
+.sheet-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sheet-body > .tl-panel {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}

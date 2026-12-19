@@ -325,7 +325,8 @@ function OverviewPanel(props: PanelProps) {
   return (
     <div
       class="overview"
-      style={{ "--head": `${headWidth()}px` }}
+      // Never wider than the panel leaves room for (a narrow sheet, #647): its end must show.
+      style={{ "--head": `min(${headWidth()}px, 100cqw - 32px)` }}
       // Over the bars sideways, over the track heads up and down, Shift inverts it (#604);
       // Ctrl+wheel is the app's zoom.
       onWheel={(event) => {
@@ -438,6 +439,7 @@ function OverviewPanel(props: PanelProps) {
 export const overviewPanel: PanelDefinition = {
   id: "overview",
   title: () => m.panelOverview(),
+  shortTitle: () => m.panelOverviewShort(),
   defaultEdge: "bottom",
   // The first tab at the bottom; the mixer is tabbed after it (#350).
   order: 10,

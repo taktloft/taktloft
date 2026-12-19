@@ -56,4 +56,8 @@ export interface Dock {
   /** Called before a panel is shown or the layout reset while the focus layout is on: the
    *  focus layout ends first. Returns the function that stops it. */
   onLeaveFocus(fn: () => void): () => void;
+  /** The compact layout (compact.ts, #647): the docked panels step aside as in the focus
+   *  layout, and a panel that is shown opens as the sheet over the score, one at a time. Off,
+   *  the sheet closes and the Desk is back as it was. */
+  setCompact(on: boolean): void;
 }
