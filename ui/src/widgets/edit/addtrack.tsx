@@ -343,7 +343,12 @@ function AddTrackDialog(props: { app: AppStore; close: () => void; change?: Chan
     app.actions.focusScore();
   }
 
-  const submit = (): Promise<void> => (change ? changeInstrument(change) : add());
+  async function submit(): Promise<void> {
+    // Enter before the catalogue has come (#651): it adds once the list is there, instead of
+    // doing nothing.
+    if (entries().length === 0) await catalogue(app).catch(() => undefined);
+    return change ? changeInstrument(change) : add();
+  }
 
   function keydown(event: KeyboardEvent): void {
     // Nothing typed here is a shortcut of the score or the window.
