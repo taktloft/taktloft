@@ -62,6 +62,9 @@ test("the size cap counts code, not generated files, lockfiles, tests or change 
   const excluded = [
     "Cargo.lock",
     "ui/package-lock.json",
+    "lint-baseline.json",
+    "ui/lint-baseline.json",
+    "handbook/src/content/docs/developers/architecture.svg",
     "ui/src/bridge/api.gen.ts",
     "handbook/changes/12-thing.md",
     "handbook/src/content/docs/reference/keyboard-shortcuts.md",

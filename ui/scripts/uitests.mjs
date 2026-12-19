@@ -93,6 +93,7 @@ const NOT_TESTS = {
   "uitests.mjs": "this runner",
   "importrules.mjs": "the import rules, checked by `npm run build`",
   "import-layers.mjs": "helper of importrules.mjs",
+  "typecheck.mjs": "the type check and linter with their baseline, run by `npm run build`",
   "measure.mjs": "tool: measures key-to-frame times (benchmark, no pass or fail)",
   "frames.mjs": "tool: measures frame times while scrolling (benchmark)",
   "screenshots.mjs": "tool: screenshots of the demo song for the handbook",

@@ -94,12 +94,20 @@ facts (`knowledge/`); the user handbook (`handbook/`); build and contributor ins
   of them locally before pushing: build and test what you change while you work, push, and let
   CI run the rest. `./build.sh check` (Windows: `.\build.ps1 check`) is the same set, to
   reproduce a CI failure or when you want the answer sooner. It builds
-  and type-checks the UI first (the desktop app embeds it) and checks its import rules
-  (`ui/scripts/importrules.mjs`), then runs `cargo fmt --all`,
-  `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` (also
+  and type-checks and lints the UI first (the desktop app embeds it), checks its import rules
+  (`ui/scripts/importrules.mjs`) and runs its unit tests, then runs `cargo fmt --all`,
+  clippy (`tools/lintcheck`: every warning fails), `cargo test --workspace` (also
   imports every file in `bench/corpus/`), the docgen checks (also the crate layer rules of
   ADR 0009), `cargo deny check` and the browser tests against `tools/devserver` (ADR 0004).
   CI runs the same through the same scripts; keep `build.sh` and `build.ps1` in step.
+- **Stricter lints, with a baseline that only shrinks** (#633): clippy's `unwrap_used`,
+  `expect_used`, `dbg_macro`, `todo` (outside tests and `tools/`) and `indexing_slicing` (in
+  `crates/io-*`); in `ui/`, `noUncheckedIndexedAccess` and oxlint against unhandled promises.
+  The older uses are counted per file in `lint-baseline.json` and `ui/lint-baseline.json`:
+  never raise a count or add a file; when you remove uses, lower it (`--update-baseline`, see
+  the handbook's build page). Where a panic is right, say why:
+  `#[expect(clippy::unwrap_used, reason = "...")]`. Pure logic in `ui/src` gets Vitest tests
+  next to it (`*.test.ts`, run by the `ui` step).
 - **Property tests** (#636, `proptest`; generated scores in `crates/testgen`): the native
   format's round trip, Guitar Pro → native, edits and undo on the document, and the tempo
   map's conversions. A change that touches one of these invariants adds or extends a

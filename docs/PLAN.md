@@ -167,7 +167,7 @@ display lists and state over IPC (desktop) or postMessage (web, M10: engine as W
 - `unsafe` only in the plugin and audio-device crates, the NAM bridge of `crates/amp`
   (`src/nam_core.rs`) and the desktop app's WebView2 settings call (`app_not_browser` in
   `apps/desktop/src/main.rs`), each block with a comment explaining why it is sound.
-- `cargo fmt` and `cargo clippy -- -D warnings` on every change; tests next to the code.
+- `cargo fmt` and `./build.sh clippy` (#633) on every change; tests next to the code.
 - Errors: `thiserror` in libraries, `anyhow` in binaries.
 - Every new source file starts with SPDX lines (§4.2).
 
