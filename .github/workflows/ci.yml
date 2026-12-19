@@ -280,6 +280,53 @@ jobs:
           CHROMIUM="$(command -v google-chrome || command -v chromium)" \
             node scripts/uitests.mjs --shard ${{ matrix.shard }}/4 --retries 2
 
+  # Mutation testing of the changed code (#630, scripts/mutants.mjs): in the crates with clear
+  # oracles, every mutant of the code a pull request changes is caught by the tests, or excluded
+  # with its reason in .cargo/mutants.toml. Survivors are listed in the job summary. Only the
+  # diff is mutated, in four shards (about 9 s a mutant with a warm cache, 2026-12-18); a shard
+  # whose pull request changes none of that code stops after the first step. The nightly run
+  # only builds the tests, to save the build cache the pull requests restore.
+  mutants:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.changed != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(github.event_name == 'pull_request' && '[1, 2, 3, 4]' || '[1]') }}
+    name: mutants (${{ matrix.shard }}/4)
+    env:
+      BASE: ${{ needs.changes.outputs.base }}
+      PULL_REQUEST: ${{ github.event_name == 'pull_request' }}
+      # Not -D warnings: a mutant that leaves an argument unused would not build and so would
+      # not count. The same flags in the nightly run, or the cache it saves would not fit.
+      RUSTFLAGS: --cap-lints=warn
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # The diff against the merge base with the pull request's base.
+          fetch-depth: 0
+      - id: plan
+        run: node scripts/mutants.mjs --base "$BASE" --plan
+      - if: ${{ steps.plan.outputs.packages != '' || env.PULL_REQUEST != 'true' }}
+        uses: dtolnay/rust-toolchain@stable
+      - if: ${{ steps.plan.outputs.packages != '' || env.PULL_REQUEST != 'true' }}
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: mutants
+          save-if: ${{ github.event_name != 'pull_request' }}
+      - if: ${{ steps.plan.outputs.packages != '' && env.PULL_REQUEST == 'true' }}
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-mutants@27.1.0
+      - name: Mutants of the changed code
+        if: ${{ steps.plan.outputs.packages != '' && env.PULL_REQUEST == 'true' }}
+        run: node scripts/mutants.mjs --base "$BASE" --shard ${{ matrix.shard }}/4
+      - name: Build the tests (for the cache)
+        if: ${{ env.PULL_REQUEST != 'true' }}
+        run: node scripts/mutants.mjs --build-tests
+
   # The tests on Windows, where the code differs most: the audio drivers, the C++ build of
   # crates/amp, paths. What doesn't depend on the system (formatting, file sizes, the handbook,
   # licences, the browser tests) is checked once, on Linux.

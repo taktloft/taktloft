@@ -169,6 +169,8 @@ engine = ["score", "foundation"]
 [workspace.lints.rust]
 # Plan §8: `unsafe` only in the plugin and audio-device crates, which allow it themselves.
 unsafe_code = "deny"
+# Kani proof harnesses (#631) are `#[cfg(kani)]`.
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)"] }
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
