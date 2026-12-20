@@ -300,6 +300,47 @@ async function viewMenu(page, action) {
   await page.context().close();
 }
 
+// ---- The panel titles follow the language, not the layout that was saved (#694) ------------------------
+
+{
+  const page = await open({ language: "en" });
+  // The panels' titles by id, sorted (a restored layout lists the panels in its own order).
+  const titles = (page) =>
+    page.evaluate(() => Object.fromEntries(window.taktloft.dock.api.panels.map((p) => [p.id, p.title]).sort(([a], [b]) => a.localeCompare(b))));
+  /** Writes `title` over every panel title of a serialized layout. */
+  const retitled = (dock, title) => ({ ...dock, panels: Object.fromEntries(Object.entries(dock.panels).map(([id, p]) => [id, { ...p, title }])) });
+  const english = await titles(page);
+  check(english.inspector === "Edit" && english.overview === "Track overview", "the panels are in English", english);
+
+  // A window layout saved while the interface was German, started in English.
+  const saved = JSON.parse(await stored(page, "layout"));
+  saved.dock = retitled(saved.dock, "Bearbeiten");
+  await page.evaluate((text) => localStorage.setItem("layout", text), JSON.stringify(saved));
+  await page.reload();
+  await ready(page);
+  const restored = await titles(page);
+  check(JSON.stringify(restored) === JSON.stringify(english), "a saved window layout with German titles shows the English ones", restored);
+  const tab = await page.locator(".dv-tab", { hasText: "Track overview" }).count();
+  check(tab > 0, "and the tabs show them", tab);
+
+  // A layout applied later (a personal default, a song's): same.
+  await page.evaluate((dock) => window.taktloft.dock.applyLayout(dock), retitled(await page.evaluate(() => window.taktloft.dock.layout()), "Spurübersicht"));
+  await page.waitForTimeout(300);
+  const applied = await titles(page);
+  check(JSON.stringify(applied) === JSON.stringify(english), "a layout applied with German titles shows the English ones", applied);
+
+  // And the other way round: German.
+  await page.evaluate(() => localStorage.setItem("language", "de"));
+  const german = JSON.parse(await stored(page, "layout"));
+  german.dock = retitled(german.dock, "Overview");
+  await page.evaluate((text) => localStorage.setItem("layout", text), JSON.stringify(german));
+  await page.reload();
+  await ready(page);
+  const inGerman = await titles(page);
+  check(inGerman.inspector === "Bearbeiten" && inGerman.overview === "Spurübersicht", "in German the titles are German", inGerman);
+  await page.context().close();
+}
+
 check(errors.length === 0, "no script errors", errors);
 console.log(failed === 0 ? "all checks passed" : `${failed} check(s) failed`);
 await browser.close();

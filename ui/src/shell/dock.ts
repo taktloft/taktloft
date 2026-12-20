@@ -74,6 +74,8 @@ const SCORE_SHARE = 0.4;
 
 /** Panels the app has, the score included; a saved layout may hold others (older, newer). */
 const knownPanel = (id: string) => panelDefinition(id) !== undefined || id === SCORE_ID;
+/** A panel's title in the current language (a restored layout carries the saved one). */
+const panelTitle = (id: string) => (id === SCORE_ID ? m.panelScore() : panelDefinition(id)?.title());
 
 function uiZoom(): number {
   return Number(getComputedStyle(document.documentElement).getPropertyValue("--ui-zoom")) || 1;
@@ -676,7 +678,7 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     applyLayout(layout, endFocus = false) {
       if (endFocus) endFocusLayout();
       const wasFocus = focusLayout;
-      if (!restoreFrom(api, layout, knownPanel, unavailable)) {
+      if (!restoreFrom(api, layout, knownPanel, unavailable, panelTitle)) {
         defaultLayout();
       } else {
         order = normalizeOrder(layout.areas);
@@ -801,7 +803,7 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
   // ---- Start: the saved layout, or the default one -----------------------------------------
 
   const outdated = savedLayoutOutdated();
-  const restored = restoreLayout(api, knownPanel, unavailable);
+  const restored = restoreLayout(api, knownPanel, unavailable, panelTitle);
   if (restored) {
     order = normalizeOrder(restored.areas);
   } else {
