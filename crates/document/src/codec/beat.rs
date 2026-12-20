@@ -142,7 +142,12 @@ fn encode_marks(w: &mut Writer, marks: &BeatMarks) {
     };
     let whammy = u8::from(marks.whammy.is_some());
     let ring_break = u8::from(marks.ring_break);
-    w.u8(marks.tremolo_picking.min(3) | fade << 2 | slap << 4 | whammy << 6 | ring_break << 7);
+    // The fields don't overlap, so they add up (a sum has no mutants that change nothing).
+    w.u8(marks.tremolo_picking.min(3)
+        + (fade << 2)
+        + (slap << 4)
+        + (whammy << 6)
+        + (ring_break << 7));
     if let Some(bend) = &marks.whammy {
         encode_bend(w, bend);
     }
