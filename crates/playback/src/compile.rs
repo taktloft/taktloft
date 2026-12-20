@@ -407,6 +407,8 @@ fn compile_track(
     let mut spans: Vec<Span> = Vec::new();
     // The span a tie on (staff, key) would continue.
     let mut sounding: HashMap<(usize, u8), usize> = HashMap::new();
+    // Where the staves have a ring break (#697): (staff, start), whatever the beat holds.
+    let mut ring_breaks: Vec<(usize, Rational)> = Vec::new();
     let mut times = Vec::new();
     let staves: Vec<StaffBars> = track
         .staves
@@ -436,6 +438,9 @@ fn compile_track(
                 } in &times
                 {
                     let beat = &voice.beats[beat];
+                    if beat.marks.ring_break {
+                        ring_breaks.push((s, start));
+                    }
                     for note in &beat.notes {
                         let fx = &note.effects;
                         // The key, the key a trill alternates with, and the string.
@@ -582,7 +587,7 @@ fn compile_track(
             }
         }
     }
-    let_ring(&mut spans);
+    let_ring(&mut spans, &ring_breaks);
     link_slides(&mut spans);
     let mut curves: Vec<NoteCurve> = Vec::new();
     let mut notes: Vec<PlayedNote> = Vec::with_capacity(spans.len());
@@ -750,11 +755,19 @@ fn note_curve(span: &Span, tempo: &TempoMap) -> Option<NoteCurve> {
     Some(curve.shifted(tempo.seconds(span.start) - zero))
 }
 
-/// A let-ring note sounds until the next note on its string (or key, without strings), at
-/// most [`let_ring_tail`] past its written end.
-fn let_ring(spans: &mut [Span]) {
+/// A let-ring note sounds until the next note on its string (or key, without strings) or
+/// the next ring break of its staff, at most [`let_ring_tail`] past its written end.
+fn let_ring(spans: &mut [Span], ring_breaks: &[(usize, Rational)]) {
     if !spans.iter().any(|s| s.let_ring) {
         return;
+    }
+    // Each staff's breaks in time order.
+    let mut breaks: HashMap<usize, Vec<Rational>> = HashMap::new();
+    for &(staff, at) in ring_breaks {
+        breaks.entry(staff).or_default().push(at);
+    }
+    for times in breaks.values_mut() {
+        times.sort();
     }
     let mut order: Vec<usize> = (0..spans.len()).collect();
     order.sort_by_key(|&i| spans[i].start);
@@ -770,7 +783,13 @@ fn let_ring(spans: &mut [Span]) {
         );
         if ring {
             let limit = end + let_ring_tail();
-            let stop = next.get(&lane).copied().unwrap_or(limit).min(limit);
+            let mut stop = next.get(&lane).copied().unwrap_or(limit).min(limit);
+            // The first break after the note's own beat stops it.
+            if let Some(times) = breaks.get(&span.staff)
+                && let Some(&at) = times.get(times.partition_point(|&t| t <= start))
+            {
+                stop = stop.min(at);
+            }
             spans[i].end = end.max(stop);
         }
         next.insert(lane, start);

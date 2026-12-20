@@ -84,6 +84,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Strg</kbd>+<kbd>4</kbd> | Stimme 4 bearbeiten ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>P</kbd> | Palm Mute ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>I</kbd> | Ausklingen lassen ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>Umschalt</kbd>+<kbd>I</kbd> | Ausklingen beenden ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>X</kbd> | Dead Note (gedämpfte Note) ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>G</kbd> | Ghost Note ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>W</kbd> | Vibrato ([Mehr](/de/how-to/enter-tab/)) |

@@ -68,6 +68,7 @@ const TESTS = {
   "overviewhead.mjs": { args: ["--demo"], seconds: 20 },
   "pageview.mjs": { args: [], seconds: 20 },
   "panels.mjs": { args: ["--demo"], seconds: 40 },
+  "ringbreak.mjs": { args: ["--demo"], seconds: 20 },
   "playback.mjs": { args: ["--demo"], seconds: 20 },
   "pluginwindows.mjs": { args: ["--demo"], seconds: 10 },
   "scroll.mjs": { args: ["--demo"], seconds: 25 },

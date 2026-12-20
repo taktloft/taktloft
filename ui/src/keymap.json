@@ -71,6 +71,7 @@
   {"id": "voice4", "context": "score", "keys": ["Ctrl+Digit4"], "show": ["Ctrl+4"], "action": {"kind": "voice", "voice": 3}, "docs": "/how-to/enter-tab/#voices"},
   {"id": "palmMute", "context": "score", "keys": ["P"], "action": {"kind": "edit", "code": "ToggleNoteEffect", "a": 1}, "docs": "/how-to/enter-tab/#effects"},
   {"id": "letRing", "context": "score", "keys": ["I"], "action": {"kind": "edit", "code": "ToggleNoteEffect", "a": 2}, "docs": "/how-to/enter-tab/#effects"},
+  {"id": "ringBreak", "context": "score", "keys": ["Shift+I"], "action": {"kind": "edit", "code": "ToggleBeatEffect", "a": 14}, "docs": "/how-to/enter-tab/#effects"},
   {"id": "deadNote", "context": "score", "keys": ["X"], "action": {"kind": "edit", "code": "ToggleNoteEffect", "a": 3}, "docs": "/how-to/enter-tab/#effects"},
   {"id": "ghostNote", "context": "score", "keys": ["G"], "action": {"kind": "edit", "code": "ToggleNoteEffect", "a": 4}, "docs": "/how-to/enter-tab/#effects"},
   {"id": "vibrato", "context": "score", "keys": ["W"], "action": {"kind": "edit", "code": "ToggleNoteEffect", "a": 5}, "docs": "/how-to/enter-tab/#effects"},

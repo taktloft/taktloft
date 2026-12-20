@@ -330,3 +330,40 @@ fn hairpins_are_set_read_and_taken_away() {
     assert_eq!(inspect(&engine, target)["beats"]["hairpin"], Value::Null);
     assert!(beats(&engine).iter().all(Option::is_none));
 }
+
+#[test]
+fn a_ring_break_is_set_and_read_on_the_beat() {
+    let mut engine = Engine::demo();
+    let target = bars_selection(&engine, 0, 0);
+    assert_eq!(
+        inspect(&engine, target.clone())["beats"]["ringBreak"],
+        false
+    );
+    set(
+        &mut engine,
+        target.clone(),
+        json!({"beatEffects": {"ringBreak": true}}),
+    )
+    .unwrap();
+    // A selection of beats gets one break, on its first beat.
+    let marked = |engine: &Engine| {
+        engine.document().score().tracks[0].staves[0].bars[0].voices[0]
+            .beats
+            .iter()
+            .map(|b| b.marks.ring_break)
+            .collect::<Vec<_>>()
+    };
+    let flags = marked(&engine);
+    assert!(flags.len() > 1 && flags[0] && flags[1..].iter().all(|&f| !f));
+    assert_eq!(
+        inspect(&engine, target.clone())["beats"]["ringBreak"],
+        "mixed"
+    );
+    set(
+        &mut engine,
+        target.clone(),
+        json!({"beatEffects": {"ringBreak": false}}),
+    )
+    .unwrap();
+    assert_eq!(inspect(&engine, target)["beats"]["ringBreak"], false);
+}

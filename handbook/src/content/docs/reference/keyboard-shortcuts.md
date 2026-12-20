@@ -84,6 +84,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Ctrl</kbd>+<kbd>4</kbd> | Edit voice 4 ([More](/how-to/enter-tab/#voices)) |
 | <kbd>P</kbd> | Palm mute ([More](/how-to/enter-tab/#effects)) |
 | <kbd>I</kbd> | Let ring ([More](/how-to/enter-tab/#effects)) |
+| <kbd>Shift</kbd>+<kbd>I</kbd> | Ring break ([More](/how-to/enter-tab/#effects)) |
 | <kbd>X</kbd> | Dead (muted) note ([More](/how-to/enter-tab/#effects)) |
 | <kbd>G</kbd> | Ghost note ([More](/how-to/enter-tab/#effects)) |
 | <kbd>W</kbd> | Vibrato ([More](/how-to/enter-tab/#effects)) |

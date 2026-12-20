@@ -98,6 +98,25 @@ fn pasting_over_two_bars_copies_the_content() {
     assert_ne!(score(&engine), &before_paste);
 }
 
+/// A ring break (#697) is part of the beat and comes along with a copy.
+#[test]
+fn a_ring_break_is_copied_with_its_beat() {
+    let mut engine = engine();
+    let on = cursor(&engine, 0, 0, 0, Some(0), 1);
+    let toggle = EditCommand {
+        a: 14,
+        ..EditCommand::new(EditCode::ToggleBeatEffect, on)
+    };
+    run(&mut engine, &toggle);
+    assert!(beats(&engine, 0, 0, 0)[0].marks.ring_break);
+    let wanted = selection(&engine, &[0], 0, 0, 1);
+    copy(&mut engine, &wanted);
+    let at = cursor(&engine, 0, 4, 0, Some(0), 0);
+    run(&mut engine, &EditCommand::new(EditCode::Paste, at));
+    assert!(beats(&engine, 0, 4, 0)[0].marks.ring_break);
+    assert!(!beats(&engine, 0, 4, 0)[1].marks.ring_break);
+}
+
 #[test]
 fn pasting_part_of_a_bar_overwrites_from_the_cursor() {
     let mut engine = engine();

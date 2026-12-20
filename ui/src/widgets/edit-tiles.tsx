@@ -215,6 +215,11 @@ const fx = (id: string, label: () => string, text: () => string, more?: Partial<
 const effects: Item[] = [
   fx("palmMute", () => m.cmdPalmMute(), () => m.paletteShortPalmMute(), flag("palmMute")),
   fx("letRing", () => m.cmdLetRing(), () => m.paletteShortLetRing(), flag("letRing")),
+  // A ring break (#697) stops everything still ringing where the beat starts.
+  fx("ringBreak", () => m.cmdRingBreak(), () => m.paletteShortRingBreak(), {
+    state: (d) => tri(beats(d)?.ringBreak, (v) => v),
+    set: (on) => ({ beatEffects: { ringBreak: on } }),
+  }),
   fx("deadNote", () => m.cmdDeadNote(), () => m.paletteShortDead(), flag("dead")),
   fx("ghostNote", () => m.cmdGhostNote(), () => m.paletteShortGhost(), flag("ghost")),
   fx("hammerPull", () => m.cmdHammerPull(), () => "H / P", flag("hammerPull")),

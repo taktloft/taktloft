@@ -92,10 +92,11 @@ impl<'a> Builder<'a, '_> {
                 continue;
             }
             if let Some(y) = lanes.let_ring {
-                self.lane_line(&moments, |n| n.effects.let_ring, "let ring", y, width);
+                // A ring break (#697) ends the line before its beat and starts a new one there.
+                self.lane_line(&moments, |n| n.effects.let_ring, true, "let ring", y, width);
             }
             if let Some(y) = lanes.palm_mute {
-                self.lane_line(&moments, |n| n.effects.palm_mute, "P.M.", y, width);
+                self.lane_line(&moments, |n| n.effects.palm_mute, false, "P.M.", y, width);
             }
             if let Some(y) = lanes.harmonic {
                 let labels: Vec<(f32, &str)> = moments
@@ -183,11 +184,14 @@ impl<'a> Builder<'a, '_> {
         &mut self,
         moments: &[Moment],
         has: impl Fn(&Note) -> bool + Copy,
+        split_at_ring_breaks: bool,
         label: &str,
         baseline: f32,
         width: f32,
     ) {
         let flagged: Vec<bool> = moments.iter().map(|m| any_note(&m.beats, has)).collect();
+        let broken =
+            |beats: &[&Beat]| split_at_ring_breaks && beats.iter().any(|b| b.marks.ring_break);
         let line_y = baseline - LINE_ABOVE_BASELINE;
         let mut k = 0;
         while k < moments.len() {
@@ -196,21 +200,17 @@ impl<'a> Builder<'a, '_> {
                 continue;
             }
             let a = k;
-            while k + 1 < moments.len() && flagged[k + 1] {
+            while k + 1 < moments.len() && flagged[k + 1] && !broken(&moments[k + 1].beats) {
                 k += 1;
             }
             let b = k;
             k += 1;
-            let from_edge = a == 0 && any_note(&moments[a].previous, has);
-            let to_edge = b + 1 == moments.len() && any_note(&moments[b].next, has);
-            let mut line_start = 0.0;
-            if !from_edge {
-                let start = moments[a].left;
-                let w = self
-                    .display
-                    .text(label, start, baseline, LANE_TEXT, color::INK);
-                line_start = start + w + 0.3;
-            }
+            // The line carries on from, or into, the next system unless a ring break is there.
+            let from_edge =
+                a == 0 && any_note(&moments[a].previous, has) && !broken(&moments[a].beats);
+            let to_edge = b + 1 == moments.len()
+                && any_note(&moments[b].next, has)
+                && !broken(&moments[b].next);
             // To the end of the last beat: where the next one starts.
             let end = if to_edge {
                 width
@@ -220,6 +220,21 @@ impl<'a> Builder<'a, '_> {
                     .map_or(width - 0.6, |m| m.left - 0.3)
                     .max(moments[b].right + 0.3)
             };
+            let mut line_start = 0.0;
+            if !from_edge {
+                let start = moments[a].left;
+                // A run cut short by a ring break may be too short for its label: only the
+                // line and its end are drawn, so the label doesn't run into the next one.
+                let cut_short = b + 1 < moments.len() && broken(&moments[b + 1].beats);
+                if cut_short && start + text_width(label) * LANE_TEXT + 0.6 > end {
+                    line_start = start;
+                } else {
+                    let w = self
+                        .display
+                        .text(label, start, baseline, LANE_TEXT, color::INK);
+                    line_start = start + w + 0.3;
+                }
+            }
             if end > line_start + 0.3 {
                 dashed(
                     &mut self.display,

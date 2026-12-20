@@ -324,6 +324,34 @@ fn effects_toggle_on_the_cursor_note_or_the_selection() {
     assert_eq!(beats(&engine, 0, 0, 0)[0].dynamic, model::Dynamic::PPP);
 }
 
+/// A ring break (#697) toggles on the cursor beat, and a selection of beats gets one, on its
+/// first beat.
+#[test]
+fn a_ring_break_toggles_on_the_cursor_beat_and_once_on_a_selection() {
+    let mut engine = engine();
+    let on = cursor(&engine, 0, 0, 0, Some(0), 1);
+    let toggle = EditCommand {
+        a: 14,
+        ..EditCommand::new(EditCode::ToggleBeatEffect, on)
+    };
+    run(&mut engine, &toggle);
+    assert!(beats(&engine, 0, 0, 0)[0].marks.ring_break);
+    assert!(!beats(&engine, 0, 0, 0)[1].marks.ring_break);
+    run(&mut engine, &toggle);
+    assert!(!beats(&engine, 0, 0, 0)[0].marks.ring_break);
+
+    let mut command = toggle.clone();
+    command.selection = Some(selection(&engine, &[0], 0, 0, 1));
+    run(&mut engine, &command);
+    let marked = beats(&engine, 0, 0, 0)
+        .iter()
+        .filter(|b| b.marks.ring_break)
+        .count();
+    assert_eq!(marked, 1, "one break for the whole selection");
+    run(&mut engine, &command);
+    assert!(beats(&engine, 0, 0, 0).iter().all(|b| !b.marks.ring_break));
+}
+
 #[test]
 fn a_rest_goes_before_or_after_the_cursor_beat() {
     let mut engine = engine();
@@ -563,6 +591,10 @@ fn every_command_undoes_in_one_step() {
         },
         EditCommand {
             a: 12,
+            ..EditCommand::new(EditCode::ToggleBeatEffect, on)
+        },
+        EditCommand {
+            a: 14,
             ..EditCommand::new(EditCode::ToggleBeatEffect, on)
         },
         EditCommand {

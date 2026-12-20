@@ -18,9 +18,20 @@ use crate::{Error, MAX_FRET, techniques};
 use super::read::track_of;
 use super::{rejected, upper_first};
 
-pub(super) fn apply_beat_fx(p: &mut BeatProperties, fx: &PartialBeatFx) -> Result<(), Error> {
+/// `first`: the beat is the first of those the change applies to; a ring break is set on that
+/// one only (a selection gets one break), and cleared on all.
+pub(super) fn apply_beat_fx(
+    p: &mut BeatProperties,
+    fx: &PartialBeatFx,
+    first: bool,
+) -> Result<(), Error> {
     if let Some(n) = fx.tremolo_picking {
         p.marks.tremolo_picking = n.min(3);
+    }
+    if let Some(on) = fx.ring_break
+        && (first || !on)
+    {
+        p.marks.ring_break = on;
     }
     if let Some(stroke) = &fx.stroke {
         p.stroke = match stroke.as_deref() {

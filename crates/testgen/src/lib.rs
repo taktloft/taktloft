@@ -287,14 +287,18 @@ fn beat_marks() -> impl Strategy<Value = BeatMarks> {
         option::of(select(vec![Slap::Tap, Slap::Slap, Slap::Pop])),
         option::weighted(0.2, bend()),
         option::of(select(vec![Hairpin::Crescendo, Hairpin::Decrescendo])),
+        any::<bool>(),
     )
-        .prop_map(|(tremolo_picking, fade, slap, whammy, hairpin)| BeatMarks {
-            tremolo_picking,
-            fade,
-            slap,
-            whammy,
-            hairpin,
-        })
+        .prop_map(
+            |(tremolo_picking, fade, slap, whammy, hairpin, ring_break)| BeatMarks {
+                tremolo_picking,
+                fade,
+                slap,
+                whammy,
+                hairpin,
+                ring_break,
+            },
+        )
 }
 
 fn stroke() -> impl Strategy<Value = Stroke> {

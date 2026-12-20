@@ -520,3 +520,79 @@ fn a_hairpin_goes_on_over_bar_lines_and_without_a_target_goes_one_step() {
         [0.65, 0.65, 0.65, 0.625, 0.6, 0.575, 0.65, 0.65]
     );
 }
+
+/// Let ring effects.
+fn ringing() -> NoteEffects {
+    NoteEffects {
+        let_ring: true,
+        ..NoteEffects::default()
+    }
+}
+
+fn breaking() -> BeatMarks {
+    BeatMarks {
+        ring_break: true,
+        ..BeatMarks::default()
+    }
+}
+
+/// When the note on `string` ends, in seconds.
+fn ends_at(part: &Part, key: u8) -> f64 {
+    let n = part.notes.iter().find(|n| n.key == key).unwrap();
+    n.start + n.length
+}
+
+/// A chord of three open strings with let ring, then a quarter on string 4 (key 59).
+fn chord_then(marks: BeatMarks, next: Vec<Note>, ids: &mut IdGen) -> Part {
+    let chord: Vec<Note> = (0..3).map(|s| note(ids, s, 0, ringing())).collect();
+    let first = beat(ids, NoteValue::Quarter, BeatMarks::default(), chord);
+    let second = beat(ids, NoteValue::Quarter, marks, next);
+    compile(vec![first, second])
+}
+
+#[test]
+fn a_ring_break_stops_every_note_still_ringing_where_it_starts() {
+    let mut ids = IdGen::default();
+    // Strings 0 to 2 are keys 40, 45, 50; the next chord only plays string 4 (key 59).
+    let plain = {
+        let n = note(&mut ids, 4, 0, ringing());
+        chord_then(BeatMarks::default(), vec![n], &mut ids)
+    };
+    // Without a break the strings the new chord doesn't use ring on (the rule of old).
+    for key in [40, 45, 50] {
+        assert!(ends_at(&plain, key) > 1.0, "key {key} rings on");
+    }
+    let n = note(&mut ids, 4, 0, ringing());
+    let split = chord_then(breaking(), vec![n], &mut ids);
+    for key in [40, 45, 50] {
+        assert!((ends_at(&split, key) - 0.5).abs() < 1e-9, "key {key} stops");
+    }
+    // The note on the break beat is not cut by its own break and rings on.
+    assert!(ends_at(&split, 59) > 1.0);
+}
+
+#[test]
+fn a_ring_break_works_on_a_rest_and_on_a_note_without_let_ring() {
+    let mut ids = IdGen::default();
+    let split = chord_then(breaking(), Vec::new(), &mut ids);
+    assert!((ends_at(&split, 40) - 0.5).abs() < 1e-9);
+    let n = note(&mut ids, 4, 0, NoteEffects::default());
+    let split = chord_then(breaking(), vec![n], &mut ids);
+    assert!((ends_at(&split, 45) - 0.5).abs() < 1e-9);
+}
+
+#[test]
+fn a_ring_break_only_cuts_what_started_before_it() {
+    let mut ids = IdGen::default();
+    // The break is on the first beat: nothing rings from before, and the chord rings as ever.
+    let chord: Vec<Note> = (0..3).map(|s| note(&mut ids, s, 0, ringing())).collect();
+    let first = beat(&mut ids, NoteValue::Quarter, breaking(), chord);
+    let rest = beat(
+        &mut ids,
+        NoteValue::Quarter,
+        BeatMarks::default(),
+        Vec::new(),
+    );
+    let part = compile(vec![first, rest]);
+    assert!(ends_at(&part, 40) > 1.0);
+}

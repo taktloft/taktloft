@@ -91,6 +91,20 @@ it removes it from all):
 For the whole beat: <kbd>K</kbd> tremolo picking, <kbd>D</kbd> down-stroke, <kbd>U</kbd>
 up-stroke. The rarer techniques are under **More…** in the Note tab.
 
+### Stop a let ring: ring break
+
+A let ring note sounds until the next note on its string, so the strings a new chord doesn't
+use keep ringing. To stop everything at a chord change, select the first beat of the new chord
+and press <kbd>Shift</kbd>+<kbd>I</kbd> (or click **Ring break** in the Note tab). Every note of
+that staff that is still ringing on from a let ring stops where the beat starts; a note keeps at
+least its written length. The dashed let ring line ends before the beat and a new one starts on
+it, with its own "let ring" label.
+
+- The beat can be a rest, or have notes without let ring: the break stops what rang before it.
+  Notes on the break beat itself ring as usual.
+- With several beats selected, the break goes on the first of them. Press the key again, or
+  click the pressed tile, to remove it.
+
 ## Strokes
 
 Set in the Note tab's **Strum** group, or <kbd>D</kbd> and <kbd>U</kbd> for a pick stroke. A

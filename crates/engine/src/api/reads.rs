@@ -218,6 +218,8 @@ pub struct BeatsJson {
     pub dynamic: Tri<&'static str>,
     pub rest: Tri<bool>,
     pub tremolo_picking: Tri<u8>,
+    /// A ring break on the beat (#697).
+    pub ring_break: Tri<bool>,
     pub stroke: Tri<Option<&'static str>>,
     pub fade: Tri<Option<&'static str>>,
     /// "crescendo" or "decrescendo" (issue #136).

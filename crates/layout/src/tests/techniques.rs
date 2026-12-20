@@ -117,3 +117,43 @@ fn trills_slaps_fades_and_the_whammy_bar_get_their_lanes() {
             .any(|g| g.glyph == text_glyph('f') && g.y > whammy)
     );
 }
+
+#[test]
+fn a_ring_break_splits_the_let_ring_line_and_starts_a_new_label() {
+    let mut score = guitar_score(1);
+    let beats = &mut score.tracks[0].staves[0].bars[0].voices[0].beats;
+    for beat in beats.iter_mut() {
+        beat.notes[0].effects.let_ring = true;
+    }
+    // "let ring" has one g: one label for one line.
+    let label = |score: &Score| {
+        let layout = all_columns(score);
+        glyph_count(layout.column(0).unwrap(), text_glyph('g'))
+    };
+    assert_eq!(label(&score), 1);
+    score.tracks[0].staves[0].bars[0].voices[0].beats[2]
+        .marks
+        .ring_break = true;
+    assert_eq!(label(&score), 2);
+    // A break on a beat that doesn't ring ends the line there without a second label.
+    let beats = &mut score.tracks[0].staves[0].bars[0].voices[0].beats;
+    beats[2].marks.ring_break = false;
+    beats[2].notes[0].effects.let_ring = false;
+    beats[3].notes[0].effects.let_ring = false;
+    beats[2].marks.ring_break = true;
+    assert_eq!(label(&score), 1);
+}
+
+#[test]
+fn a_let_ring_run_too_short_for_its_label_is_drawn_without_it() {
+    let mut score = guitar_score(1);
+    let beats = &mut score.tracks[0].staves[0].bars[0].voices[0].beats;
+    for beat in beats.iter_mut() {
+        beat.duration.value = NoteValue::ThirtySecond;
+        beat.notes[0].effects.let_ring = true;
+    }
+    beats[1].marks.ring_break = true;
+    let layout = all_columns(&score);
+    // The first run is one narrow beat: its label would run into the second one's.
+    assert_eq!(glyph_count(layout.column(0).unwrap(), text_glyph('g')), 1);
+}
