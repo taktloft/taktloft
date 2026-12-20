@@ -157,3 +157,29 @@ fn a_let_ring_run_too_short_for_its_label_is_drawn_without_it() {
     // The first run is one narrow beat: its label would run into the second one's.
     assert_eq!(glyph_count(layout.column(0).unwrap(), text_glyph('g')), 1);
 }
+
+#[test]
+fn tremolo_picking_is_drawn_on_a_whole_note_without_a_stem() {
+    let mut ids = IdGen::default();
+    let master = vec![master_bar(&mut ids, ts(4, 4))];
+    let mut beats = vec![beat(&mut ids, NoteValue::Whole, &[fretted(3, 5)])];
+    beats[0].marks.tremolo_picking = 3;
+    let score = Score {
+        master_bars: master,
+        tracks: vec![track(&mut ids, InstrumentKind::Fretted, vec![bar(beats)])],
+        ..Score::default()
+    };
+    let layout = all_columns(&score);
+    let column = layout.column(0).unwrap();
+    // One set of slashes beside the notehead in standard notation, one under the tab.
+    assert_eq!(glyph_count(column, Smufl::Tremolo3), 2);
+    let (standard, tab) = (layout.staves()[0], layout.staves()[1]);
+    let slashes: Vec<_> = column
+        .display
+        .glyphs
+        .iter()
+        .filter(|g| g.glyph == crate::glyphs::GlyphId::from(Smufl::Tremolo3))
+        .collect();
+    assert!(slashes[0].y > standard.top - 4.0 && slashes[0].y < standard.bottom() + 4.0);
+    assert!(slashes[1].y > tab.bottom() && slashes[1].y < tab.bottom() + 4.5);
+}

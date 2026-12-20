@@ -71,6 +71,24 @@ pub struct NoteEffects {
     pub dynamic: Option<Dynamic>,
 }
 
+impl NoteEffects {
+    /// The effects of a tied note `own` that continues a note with these effects, for the
+    /// sound: what the tied note sets itself stays, the rest of what carries over a tie
+    /// (palm mute, let ring, dead, vibrato, harmonic, the hit's dynamic) comes from the note
+    /// before. Slides, hammer-ons, bends, accents and trills belong to one attack and don't.
+    pub fn continued_by(&self, own: &NoteEffects) -> NoteEffects {
+        NoteEffects {
+            palm_mute: own.palm_mute || self.palm_mute,
+            let_ring: own.let_ring || self.let_ring,
+            dead: own.dead || self.dead,
+            vibrato: own.vibrato || self.vibrato,
+            harmonic: own.harmonic.clone().or_else(|| self.harmonic.clone()),
+            dynamic: own.dynamic.or(self.dynamic),
+            ..own.clone()
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Harmonic {
     /// Guitar Pro's harmonic type name, e.g. "Natural", "Artificial", "Pinch".

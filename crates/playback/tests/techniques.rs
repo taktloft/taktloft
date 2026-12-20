@@ -596,3 +596,64 @@ fn a_ring_break_only_cuts_what_started_before_it() {
     let part = compile(vec![first, rest]);
     assert!(ends_at(&part, 40) > 1.0);
 }
+
+/// A whole note on string 1, fret 3 (key 48), tied or not, with `slashes` of tremolo picking.
+fn whole(ids: &mut IdGen, slashes: u8, tied: bool, effects: NoteEffects) -> Beat {
+    let mut n = note(ids, 1, 3, effects);
+    n.tied = tied;
+    let marks = BeatMarks {
+        tremolo_picking: slashes,
+        ..BeatMarks::default()
+    };
+    beat(ids, NoteValue::Whole, marks, vec![n])
+}
+
+#[test]
+fn a_tied_note_keeps_the_tremolo_picking_of_the_note_before() {
+    let mut ids = IdGen::default();
+    // Two whole notes in two bars, only the first with tremolo picking (2 slashes: sixteenths).
+    let first = whole(&mut ids, 2, false, fx());
+    let second = whole(&mut ids, 0, true, fx());
+    let part = compile_bars(vec![vec![first], vec![second]]);
+    assert_eq!(part.notes.len(), 32);
+    assert!(part.notes.iter().all(|n| n.key == 48));
+    for (i, n) in part.notes.iter().enumerate() {
+        assert!((n.start - 0.125 * i as f64).abs() < 1e-9, "pick {i}");
+    }
+}
+
+#[test]
+fn a_tied_note_with_its_own_tremolo_picking_uses_it() {
+    let mut ids = IdGen::default();
+    let first = whole(&mut ids, 1, false, fx());
+    let second = whole(&mut ids, 2, true, fx());
+    let part = compile_bars(vec![vec![first], vec![second]]);
+    // 8 eighths, then 16 sixteenths with no pause at the tie.
+    assert_eq!(part.notes.len(), 8 + 16);
+    assert!((part.notes[8].start - 2.0).abs() < 1e-9);
+}
+
+#[test]
+fn a_tied_note_after_a_plain_note_is_still_one_note() {
+    let mut ids = IdGen::default();
+    let first = whole(&mut ids, 0, false, fx());
+    let second = whole(&mut ids, 0, true, fx());
+    let part = compile_bars(vec![vec![first], vec![second]]);
+    assert_eq!(part.notes.len(), 1);
+    assert!((part.notes[0].length - 4.0).abs() < 1e-9);
+}
+
+#[test]
+fn a_tied_note_keeps_the_hit_dynamic_of_the_note_before_while_it_picks() {
+    let mut ids = IdGen::default();
+    let loud = NoteEffects {
+        dynamic: Some(Dynamic::FF),
+        ..fx()
+    };
+    let first = whole(&mut ids, 1, false, loud);
+    let second = whole(&mut ids, 0, true, fx());
+    let part = compile_bars(vec![vec![first], vec![second]]);
+    assert_eq!(part.notes.len(), 16);
+    let v = part.notes[0].velocity;
+    assert!(part.notes.iter().all(|n| (n.velocity - v).abs() < 1e-6));
+}

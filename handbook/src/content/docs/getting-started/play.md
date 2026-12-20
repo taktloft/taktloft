@@ -106,7 +106,11 @@ Taktloft plays the techniques written in the song, on guitars and basses with
 - **Vibrato** sets in a moment after the note starts, about a quarter of a semitone either way.
 - **Trills** alternate with the trill's fret in sixteenths (thirty-seconds on notes shorter than
   a quarter). **Tremolo picking** strikes the note again in eighths, sixteenths or
-  thirty-seconds, as many as the slashes on the stem.
+  thirty-seconds, as many as the slashes on the stem (on a whole note, above or below the
+  notehead).
+- **Ties** continue the note before. A tied note keeps its own marks and takes the rest from the
+  note it follows: tremolo picking, vibrato, palm mute, let ring and a dead or harmonic note, so
+  tremolo picking goes on through the tie.
 - **Harmonics** sound their overtone: a natural harmonic at the 12th fret an octave above the
   open string, at the 7th or 19th an octave and a fifth, at the 5th or 24th two octaves, at the
   4th or 9th two octaves and a major third; an artificial or tapped harmonic an octave above the
