@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: Work on several songs
-description: Open songs side by side in tabs, start a new song, switch, move and close tabs.
+description: Open songs side by side in tabs, start a new song, switch, move, close and reopen tabs.
 ---
 
 Every song you open gets a tab of its own, in the row of tabs above the score. The song whose tab
@@ -10,7 +10,7 @@ is in front is the one you see, edit, play and mix; the others wait as you left 
 
 ## Start a new song
 
-Press <kbd>Ctrl</kbd>+<kbd>N</kbd>, click **New** (the button with the page and the plus at the
+Press <kbd>Ctrl</kbd>+<kbd>N</kbd> (or <kbd>Ctrl</kbd>+<kbd>T</kbd>), click **New** (the button with the page and the plus at the
 left of the transport, next to the folder button), **New song** on the start page or **+** at
 the end of the tabs: all four do the same. The new song has one
 guitar track in standard tuning, 16 empty bars of 4/4 at 120 beats per minute and no title; its
@@ -62,6 +62,17 @@ to its left. When you close the last song, the [start page](/getting-started/fir
 comes back.
 
 The dot after a song's name on its tab shows unsaved changes, as in the title bar.
+
+## Reopen a closed tab
+
+Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd> to bring back the song you closed last, in
+the place its tab had. Press it again for the one closed before, and so on, newest first. It
+works from the start page too.
+
+A song comes back from its file as last saved, so a song that was never saved isn't offered, and
+changes you discarded when closing are gone. If the file has moved or can't be read, Taktloft
+says so and the next press tries the song before it. A song that is open again just comes to
+the front. Taktloft remembers the last 20 closed songs until you quit.
 
 ## When you close Taktloft
 

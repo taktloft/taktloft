@@ -53,6 +53,7 @@ export type Action =
   | { kind: "saveAs" }
   | { kind: "newSong" }
   | { kind: "closeSong" }
+  | { kind: "reopenSong" }
   | { kind: "switchSong"; step: number }
   | { kind: "edit"; code: string; a?: number; b?: number; c?: number; flags?: number }
   | { kind: "voice"; voice: number }
