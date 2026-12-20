@@ -444,8 +444,10 @@ export function installSongs(deps: SongDeps) {
         if (songTabs().active !== id) return;
       }
       if ((await session.confirmUnsaved()) === "cancel") return;
+      // Saving from the prompt may have given the song a file: remember that one.
+      const saved = (await transport.songs().catch(() => songTabs())).songs.find((s) => s.id === id) ?? song;
       await frontChange(() => transport.closeSong(id, true, m.newSongTrack()));
-      rememberClosed(song, index);
+      rememberClosed(saved, index);
     } catch (error) {
       showMessage(m.error({ message: String(error) }));
     } finally {
