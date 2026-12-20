@@ -71,6 +71,24 @@ pub struct NoteEffects {
     pub dynamic: Option<Dynamic>,
 }
 
+impl NoteEffects {
+    /// The effects of a tied note `own` that continues a note with these effects, for the
+    /// sound: what the tied note sets itself stays, the rest of what carries over a tie
+    /// (palm mute, let ring, dead, vibrato, harmonic, the hit's dynamic) comes from the note
+    /// before. Slides, hammer-ons, bends, accents and trills belong to one attack and don't.
+    pub fn continued_by(&self, own: &NoteEffects) -> NoteEffects {
+        NoteEffects {
+            palm_mute: own.palm_mute || self.palm_mute,
+            let_ring: own.let_ring || self.let_ring,
+            dead: own.dead || self.dead,
+            vibrato: own.vibrato || self.vibrato,
+            harmonic: own.harmonic.clone().or_else(|| self.harmonic.clone()),
+            dynamic: own.dynamic.or(self.dynamic),
+            ..own.clone()
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Harmonic {
     /// Guitar Pro's harmonic type name, e.g. "Natural", "Artificial", "Pinch".
@@ -226,5 +244,77 @@ pub mod drums {
     /// The index in [`gm_kit`] of the first piece that plays `midi`.
     pub fn gm_piece_for(midi: u8) -> Option<usize> {
         KIT.iter().position(|&(_, _, note)| note == midi)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn harmonic(fret: f32) -> Harmonic {
+        Harmonic {
+            kind: "Natural".to_string(),
+            fret,
+        }
+    }
+
+    #[test]
+    fn a_tie_takes_what_the_note_before_has_and_keeps_its_own() {
+        let before = NoteEffects {
+            palm_mute: true,
+            let_ring: true,
+            dead: true,
+            vibrato: true,
+            ghost: true,
+            accent_flags: 1,
+            hammer_pull: true,
+            tapped: true,
+            slide_flags: 2,
+            trill: Some(3),
+            harmonic: Some(harmonic(12.0)),
+            dynamic: Some(Dynamic::FF),
+            ..NoteEffects::default()
+        };
+        // Nothing of its own: the carried effects, and nothing that belongs to one attack.
+        let plain = before.continued_by(&NoteEffects::default());
+        assert!(plain.palm_mute && plain.let_ring && plain.dead && plain.vibrato);
+        assert_eq!(plain.harmonic, Some(harmonic(12.0)));
+        assert_eq!(plain.dynamic, Some(Dynamic::FF));
+        assert!(!plain.ghost && !plain.hammer_pull && !plain.tapped);
+        assert_eq!(
+            (plain.accent_flags, plain.slide_flags, plain.trill),
+            (0, 0, None)
+        );
+        // Its own settings win.
+        let own = NoteEffects {
+            harmonic: Some(harmonic(7.0)),
+            dynamic: Some(Dynamic::PP),
+            ..NoteEffects::default()
+        };
+        let mixed = before.continued_by(&own);
+        assert_eq!(mixed.harmonic, Some(harmonic(7.0)));
+        assert_eq!(mixed.dynamic, Some(Dynamic::PP));
+        // Each flag comes from either note.
+        for pick in 0..4 {
+            let flags = |on: bool, i: usize| on && pick == i;
+            let a = NoteEffects {
+                palm_mute: flags(true, 0),
+                let_ring: flags(true, 1),
+                dead: flags(true, 2),
+                vibrato: flags(true, 3),
+                ..NoteEffects::default()
+            };
+            let b = a.continued_by(&NoteEffects::default());
+            assert_eq!(b, a.continued_by(&NoteEffects::default()));
+            assert_eq!(
+                (b.palm_mute, b.let_ring, b.dead, b.vibrato),
+                (a.palm_mute, a.let_ring, a.dead, a.vibrato)
+            );
+            let c = NoteEffects::default().continued_by(&a);
+            assert_eq!(
+                (c.palm_mute, c.let_ring, c.dead, c.vibrato),
+                (a.palm_mute, a.let_ring, a.dead, a.vibrato)
+            );
+        }
     }
 }

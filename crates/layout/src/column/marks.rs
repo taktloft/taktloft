@@ -9,8 +9,8 @@ use model::{Beat, Fade, Note, Slap};
 
 use super::strokes::{PICK_SIZE, pick_glyph};
 use super::techniques::Moment;
-use super::{Builder, MUSIC};
-use crate::display::color;
+use super::{Bare, Builder, MUSIC};
+use crate::display::{DisplayList, color};
 use crate::glyphs::{GlyphId, Smufl, text_width};
 use crate::notation::bend_label;
 
@@ -28,6 +28,8 @@ const WHAMMY_DOWN: f32 = 1.9;
 const TAB_SLASH_SIZE: f32 = 0.8;
 /// Distance between the stem's tip and the nearest slash, and what a flag takes of the stem.
 const SLASH_FROM_TIP: f32 = 0.5;
+/// Space between a stemless note's edge and its tremolo slashes.
+const BARE_SLASH_GAP: f32 = 0.9;
 const FLAG_REACH: f32 = 1.3;
 const FLAG_STEP: f32 = 0.8;
 const TRILL_SIZE: f32 = MUSIC * 0.8;
@@ -198,12 +200,15 @@ impl Builder<'_, '_> {
         for shape in &self.shapes {
             let slot = &self.slots[shape.slot];
             let slashes = slot.beat.marks.tremolo_picking.min(3);
-            let Some(stem) = shape.stem else {
-                continue;
-            };
             if slashes == 0 || slot.beat.is_rest() {
                 continue;
             }
+            let Some(stem) = shape.stem else {
+                if let Some(bare) = shape.bare {
+                    draw_bare_tremolo(&mut self.display, x[slot.event], slashes, bare);
+                }
+                continue;
+            };
             let glyph = GlyphId::from(match slashes {
                 1 => Smufl::Tremolo1,
                 2 => Smufl::Tremolo2,
@@ -244,4 +249,35 @@ impl Builder<'_, '_> {
             self.display.glyph(glyph, left, baseline, size, role);
         }
     }
+}
+
+/// Tremolo picking on a note without a stem (a whole note): the slashes centred on the
+/// beat, on the side a stem would be, clear of the notes.
+fn draw_bare_tremolo(display: &mut DisplayList, x: f32, slashes: u8, bare: Bare) {
+    let glyph = GlyphId::from(match slashes {
+        1 => Smufl::Tremolo1,
+        2 => Smufl::Tremolo2,
+        _ => Smufl::Tremolo3,
+    });
+    let size = if bare.tab {
+        MUSIC * TAB_SLASH_SIZE
+    } else {
+        MUSIC
+    };
+    let bbox = glyph.metrics().bbox;
+    let height = (bbox[3] - bbox[1]) * size;
+    let from_edge = BARE_SLASH_GAP + height / 2.0;
+    let centre = if bare.up {
+        bare.edge - from_edge
+    } else {
+        bare.edge + from_edge
+    };
+    let baseline = centre + (bbox[1] + bbox[3]) / 2.0 * size;
+    let left = x - (bbox[0] + bbox[2]) / 2.0 * size;
+    let role = if bare.tab {
+        color::TAB_RHYTHM
+    } else {
+        color::INK
+    };
+    display.glyph(glyph, left, baseline, size, role);
 }
