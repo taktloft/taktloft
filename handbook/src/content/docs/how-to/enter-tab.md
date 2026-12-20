@@ -96,8 +96,9 @@ up-stroke. The rarer techniques are under **More…** in the Note tab.
 A let ring note sounds until the next note on its string, so the strings a new chord doesn't
 use keep ringing. To stop everything at a chord change, select the first beat of the new chord
 and press <kbd>Shift</kbd>+<kbd>I</kbd> (or click **Ring break** in the Note tab). Every note of
-that staff still ringing from earlier beats stops where the beat starts. The dashed let ring
-line ends before the beat and a new one starts on it, with its own "let ring" label.
+that staff that is still ringing on from a let ring stops where the beat starts; a note keeps at
+least its written length. The dashed let ring line ends before the beat and a new one starts on
+it, with its own "let ring" label.
 
 - The beat can be a rest, or have notes without let ring: the break stops what rang before it.
   Notes on the break beat itself ring as usual.

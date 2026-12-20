@@ -13,11 +13,15 @@ use model::{
 /// Format version of beats: version 2 added the stroke mark (version 1 beats have none),
 /// version 3 the beat marks (tremolo picking, fade, slap, whammy bar) and the trill, version
 /// 4 the per-note dynamic (`HAS_DYNAMIC`), version 5 the chord reference, version 6 the lyrics,
-/// version 7 the hairpin. Only a beat that has a chord is written as version 5 (the reference
-/// follows the marks), only one with lyrics as version 6 (a flags byte, the chord reference if
-/// flagged, then the lyric lines), only one with a hairpin as version 7 (as version 6, with the
-/// hairpin's byte after the marks); the others stay version 4.
-const BEAT_VERSION: u8 = 7;
+/// version 7 the hairpin, version 8 the ring break. Only a beat that has a chord is written as
+/// version 5 (the reference follows the marks), only one with lyrics as version 6 (a flags
+/// byte, the chord reference if flagged, then the lyric lines), only one with a hairpin as
+/// version 7 (as version 6, with the hairpin's byte after the marks), only one with a ring
+/// break as version 8 (as version 7, and bit 7 of the marks byte); the others stay version 4.
+/// Builds of version 7 read bit 7 as damage, so a break needs a version of its own.
+const BEAT_VERSION: u8 = 8;
+/// The version of a beat with a hairpin and no ring break.
+const BEAT_VERSION_HAIRPIN: u8 = 7;
 /// The version of a beat with lyrics and no hairpin.
 const BEAT_VERSION_LYRICS: u8 = 6;
 /// The newest version a beat without a chord or lyrics is written as.
@@ -45,8 +49,10 @@ const HAS_DYNAMIC: u16 = 1 << 11;
 const V3_FLAGS: u16 = (1 << 11) - 1;
 
 pub fn encode_beat(beat: &Beat) -> Vec<u8> {
-    let version = if beat.marks.hairpin.is_some() || beat.marks.ring_break {
+    let version = if beat.marks.ring_break {
         BEAT_VERSION
+    } else if beat.marks.hairpin.is_some() {
+        BEAT_VERSION_HAIRPIN
     } else if !beat.lyrics.is_empty() {
         BEAT_VERSION_LYRICS
     } else if beat.chord.is_some() {
@@ -72,7 +78,7 @@ pub fn encode_beat(beat: &Beat) -> Vec<u8> {
     w.u8(beat.dynamic as u8);
     encode_stroke(&mut w, beat.stroke);
     encode_marks(&mut w, &beat.marks);
-    if version >= BEAT_VERSION {
+    if version >= BEAT_VERSION_HAIRPIN {
         w.u8(match beat.marks.hairpin {
             None => 0,
             Some(Hairpin::Crescendo) => 1,
@@ -153,8 +159,12 @@ fn encode_marks(w: &mut Writer, marks: &BeatMarks) {
     }
 }
 
-fn decode_marks(r: &mut Reader) -> Result<BeatMarks> {
+/// `ring_break_allowed`: the beat is version 8 or newer; before, bit 7 was never written.
+fn decode_marks(r: &mut Reader, ring_break_allowed: bool) -> Result<BeatMarks> {
     let code = r.u8()?;
+    if code & 0x80 != 0 && !ring_break_allowed {
+        return Err(r.damaged());
+    }
     Ok(BeatMarks {
         tremolo_picking: code & 3,
         fade: match code >> 2 & 3 {
@@ -312,11 +322,11 @@ pub fn decode_beat(bytes: &[u8]) -> Result<Beat> {
         None
     };
     let mut marks = if version >= 3 {
-        decode_marks(&mut r)?
+        decode_marks(&mut r, version >= BEAT_VERSION)?
     } else {
         BeatMarks::default()
     };
-    if version >= 7 {
+    if version >= BEAT_VERSION_HAIRPIN {
         marks.hairpin = match r.u8()? {
             0 => None,
             1 => Some(Hairpin::Crescendo),
@@ -721,19 +731,29 @@ mod tests {
         );
     }
 
-    /// A ring break (#697) is bit 7 of the marks byte and makes the beat version 7, so an older
-    /// build says "newer version" instead of "damaged"; beats without one are unchanged.
+    /// A ring break (#697) is bit 7 of the marks byte and makes the beat version 8: version 7
+    /// builds (with hairpins) read bit 7 as damage, so it needs a version of its own. Beats
+    /// without a break are unchanged, and bit 7 in an older version is damage.
     #[test]
-    fn ring_breaks_need_version_7_and_round_trip() {
+    fn ring_breaks_need_version_8_and_round_trip() {
         let mut beat = full_beat();
         let plain = encode_beat(&beat);
         assert_eq!(plain[0], BEAT_VERSION_LYRICS);
         beat.marks.ring_break = true;
         let bytes = encode_beat(&beat);
-        assert_eq!(bytes[0], 7);
+        assert_eq!(bytes[0], 8);
         assert_eq!(decode_beat(&bytes), Ok(beat.clone()));
         beat.marks.hairpin = Some(Hairpin::Crescendo);
-        assert_eq!(decode_beat(&encode_beat(&beat)), Ok(beat));
+        let with_hairpin = encode_beat(&beat);
+        assert_eq!(with_hairpin[0], 8);
+        assert_eq!(decode_beat(&with_hairpin), Ok(beat));
+        // Bit 7 under version 7 (a hairpin beat's version) is damage, as in builds that have it.
+        let mut older = bytes;
+        older[0] = BEAT_VERSION_HAIRPIN;
+        assert_eq!(
+            decode_beat(&older),
+            Err(DecodeError::Damaged { what: "beat" })
+        );
     }
 
     #[test]
