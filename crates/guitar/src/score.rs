@@ -182,6 +182,16 @@ struct Played {
     whole: (f64, f64),
 }
 
+/// The first ring break after the beat that starts at `beat` (seconds); the beat's own break
+/// splits the line before it, so it doesn't stop its own notes.
+fn ring_break_after(breaks: &[f64], beat: f64) -> Option<f64> {
+    breaks
+        .iter()
+        .copied()
+        .filter(|&at| at > beat + 1e-9)
+        .min_by(f64::total_cmp)
+}
+
 fn velocity(dynamic: Dynamic) -> f32 {
     match dynamic {
         Dynamic::PPP => 0.25,
@@ -371,6 +381,9 @@ pub fn compile_slots(
     let mut hand = Hand::new(options.humanize, options.seed);
 
     let mut played: Vec<Played> = Vec::new();
+    // Where the staff has a ring break (#697, #708), in seconds: every string still ringing
+    // from an earlier beat stops there.
+    let mut ring_breaks: Vec<f64> = Vec::new();
     // The picking grid of the voice the last slot belongs to (a voice's slots are together).
     let mut grid_of: Option<(*const model::Voice, Rational)> = None;
     for slot in bars.iter().flat_map(|b| &b.slots) {
@@ -389,6 +402,10 @@ pub fn compile_slots(
         let at = slot.start;
         let in_bar = slot.offset;
         let (start, end) = (seconds(slot.start), seconds(slot.end));
+        // A break counts on a rest too, so it is noted before the beat's notes are looked at.
+        if beat.marks.ring_break {
+            ring_breaks.push(start);
+        }
         let mut notes: Vec<(u8, u8, &model::Note)> = beat
             .notes
             .iter()
@@ -814,8 +831,16 @@ pub fn compile_slots(
                     },
                 );
             }
-            if !flows_on && !fx.let_ring {
-                push(stop, string, Action::Release);
+            if !flows_on {
+                if !fx.let_ring {
+                    push(stop, string, Action::Release);
+                } else if let Some(at) = ring_break_after(&ring_breaks, note.whole.0)
+                    && next.is_none_or(|n| n.start > at)
+                {
+                    // A let-ring string rings on until a ring break, unless the string is
+                    // plucked again before it (that pluck ends the note itself).
+                    push(at, string, Action::Release);
+                }
             }
         }
     }
