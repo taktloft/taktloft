@@ -8,7 +8,7 @@
 
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
-import { variants } from "./variants.mjs";
+import { variants, drawFlow } from "./variants.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const out = process.argv[2];
@@ -66,6 +66,7 @@ for (const v of only.length ? only : ["full", "compact"]) {
       );
     }
     await page.waitForTimeout(300);
+    if (v === "compact") await page.evaluate(`(${drawFlow})()`);
     await page.screenshot({ path: `${out}/${names[v]}-${label}.png` });
     await context.close();
   }
