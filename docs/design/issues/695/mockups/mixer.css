@@ -1,0 +1,846 @@
+/* SPDX-FileCopyrightText: 2026 Taktloft contributors */
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+
+/* The mock-ups of #695. Only the app's tokens (theme.ts, style.css): no colour of its own, so
+   both themes and every accent colour work. Shared parts first, then A, B and C. */
+
+.mx {
+  container-type: size;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 12px;
+}
+.mx .icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.mx h2,
+.mx h3 {
+  margin: 0;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.mx .num,
+.mx .db,
+.mx .track-pan span {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The toolbar: quiet buttons as in the app's toolbar; the sections as toggles. */
+.mx-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.mx-bar button {
+  height: 24px;
+  padding: 0 8px;
+  background: transparent;
+  color: var(--muted);
+}
+.mx-bar button[aria-pressed="true"] {
+  background: var(--primary-soft);
+  color: var(--primary-text);
+}
+.mx-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--border);
+  margin: 0 4px;
+}
+.mx-grow {
+  flex: 1;
+}
+
+/* A channel's name: the track icon in its colour, as in the track overview. */
+.ch-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 500;
+}
+.ch-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ch-icon {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--track-color);
+}
+
+/* Inserts: rows on the app's button surface, a dot for on (accent) or bypassed (hollow). */
+.slot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: var(--bg2);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.slot:hover {
+  background: var(--bg3);
+}
+.slot .slot-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--success);
+}
+.off .dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--faint);
+}
+.slot.off,
+.chip.off {
+  color: var(--faint);
+}
+.slot.add {
+  width: 100%;
+  justify-content: flex-start;
+  min-width: 0;
+  background: transparent;
+  border: 1px dashed var(--border);
+  color: var(--faint);
+}
+.slot.add .icon {
+  width: 12px;
+  height: 12px;
+}
+
+/* The output: the app's select look. */
+.route {
+  justify-content: flex-start;
+  gap: 4px;
+  height: 24px;
+  min-width: 0;
+  padding: 0 6px;
+  font-size: 11.5px;
+}
+.route span {
+  flex: 1;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.route .icon {
+  width: 12px;
+  height: 12px;
+  color: var(--muted);
+}
+
+.ms {
+  display: flex;
+  gap: 4px;
+  justify-content: center;
+}
+.mx .track-pan {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.mx .knob {
+  width: 26px;
+  height: 26px;
+}
+
+/* The vertical fader: the track overview's slider stood up (thin track, accent fill, round
+   thumb), with a quiet scale and a stereo meter in the app's meter colours. */
+.vf {
+  position: relative;
+  flex: 1 1 140px;
+  min-height: 96px;
+  display: grid;
+  grid-template-columns: 24px 18px 14px;
+  justify-content: center;
+  gap: 4px;
+  padding: 7px 0;
+}
+.vf.no-scale {
+  grid-template-columns: 18px 12px;
+}
+.vf-scale {
+  position: relative;
+  font-size: 9.5px;
+  color: var(--faint);
+}
+.vf-scale span {
+  position: absolute;
+  right: 0;
+  transform: translateY(50%);
+  line-height: 1;
+}
+.vf-track {
+  position: relative;
+  justify-self: center;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--bg3);
+  cursor: pointer;
+}
+.vf-fill {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--v);
+  border-radius: 2px;
+  background: var(--primary);
+}
+.vf-thumb {
+  position: absolute;
+  left: 50%;
+  bottom: var(--v);
+  width: 18px;
+  height: 11px;
+  transform: translate(-50%, 50%);
+  border-radius: 6px;
+  background: var(--text);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+}
+.vf-thumb::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  top: 5px;
+  height: 1px;
+  background: var(--bg3);
+}
+.vm {
+  display: flex;
+  gap: 2px;
+}
+.vm i {
+  position: relative;
+  flex: 1;
+  border-radius: 2px;
+  background: var(--bg0);
+  overflow: hidden;
+}
+.vm i::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, var(--meter-green) 0 60%, var(--meter-yellow) 60% 85%, var(--meter-red) 85%);
+  clip-path: inset(calc(100% - var(--l)) 0 0);
+}
+.vm i::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--p);
+  height: 2px;
+  background: var(--text);
+  opacity: 0.7;
+}
+
+/* The level: the app's input field. */
+.db {
+  flex: none;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg0);
+  font-size: 11.5px;
+}
+
+/* ---- A: the same desk, made of Taktloft parts ------------------------------------------- */
+
+.mA {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.mA-row {
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+}
+/* A very low panel: the strips keep a usable height and the row scrolls down. */
+.mA-row > * {
+  min-height: 300px;
+}
+.mA-strips {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+/* Every strip has the same rows, so the faders line up; the sections scroll above them. */
+.sA {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1.1fr) auto minmax(96px, 1fr) auto;
+  flex: none;
+  width: 112px;
+  min-height: 0;
+  gap: 6px;
+  padding: 8px 8px 8px;
+  border-right: 1px solid var(--line);
+  box-shadow: inset 0 2px 0 var(--track-color);
+}
+.sA.selected {
+  background: var(--bg2);
+}
+.sA.selected .slot:not(.add) {
+  background: var(--bg3);
+}
+.sA.master {
+  border-right: none;
+  border-left: 1px solid var(--border);
+}
+.sA-body {
+  align-content: start;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.sA .sec {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.sA .sec.input {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 11px;
+}
+.sA .sec.input b {
+  color: var(--text);
+  font-weight: 500;
+}
+.sA .phase {
+  min-width: 0;
+  width: 22px;
+  height: 20px;
+  padding: 0;
+  background: transparent;
+  color: var(--muted);
+}
+.sendA {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 2px 4px;
+  padding: 3px 6px 4px;
+  border-radius: 5px;
+  background: var(--bg2);
+  font-size: 11px;
+}
+.sA.selected .sendA {
+  background: var(--bg3);
+}
+.send-name {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.send-name .icon {
+  width: 11px;
+  height: 11px;
+  color: var(--muted);
+}
+.send-db {
+  color: var(--muted);
+}
+.send-bar {
+  grid-column: 1 / -1;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--primary) var(--f), var(--bg0) var(--f));
+}
+.pan-ms {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ghost-strip {
+  flex: none;
+  align-self: stretch;
+  width: 56px;
+  margin: 8px;
+  flex-direction: column;
+  background: transparent;
+  border: 1px dashed var(--border);
+  color: var(--faint);
+  font-size: 11px;
+}
+
+/* ---- B: slim strips, the selected channel in full beside them --------------------------- */
+
+.mB {
+  display: grid;
+  grid-template-columns: minmax(200px, 248px) minmax(0, 1fr);
+}
+.dB {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  padding: 8px 10px 10px;
+  overflow-y: auto;
+  border-right: 1px solid var(--line);
+  box-shadow: inset 3px 0 0 var(--track-color);
+}
+.dB h2 {
+  margin: 10px 0 2px;
+}
+.dB-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dB-head div {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.dB-head b {
+  font-size: 13px;
+  font-weight: 600;
+}
+.dB-head small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.mx .quiet {
+  min-width: 0;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: transparent;
+  color: var(--muted);
+}
+.row-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 4px;
+  border-radius: 5px;
+}
+.row-item:hover {
+  background: var(--bg2);
+}
+.row-item .ri-label {
+  width: 48px;
+  flex: none;
+  color: var(--muted);
+}
+.row-item .ri-label.right {
+  width: auto;
+  margin-left: auto;
+}
+.row-item .ri-name {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.row-item.sendB .ri-name {
+  flex: 0 1 64px;
+}
+.row-item .ri-name .icon {
+  width: 12px;
+  height: 12px;
+  color: var(--muted);
+}
+.row-item .num {
+  min-width: 46px;
+  text-align: right;
+  color: var(--muted);
+  font-size: 11px;
+}
+.row-item button:not(.quiet) {
+  height: 24px;
+  padding: 0 8px;
+  font-size: 11.5px;
+}
+.row-item.off .ri-name {
+  color: var(--faint);
+}
+.grip {
+  width: 12px;
+  height: 12px;
+  color: var(--faint);
+  cursor: grab;
+}
+.mx .pwr {
+  min-width: 0;
+  width: 22px;
+  padding: 0 !important;
+  color: var(--faint);
+}
+.mx .pwr[aria-pressed="true"] {
+  color: var(--success);
+  background: var(--bg2);
+  border-color: transparent;
+}
+.chip-btn {
+  min-width: 0;
+}
+.seg {
+  display: inline-flex;
+  gap: 2px;
+}
+.seg button {
+  min-width: 0;
+  height: 24px;
+  padding: 0 7px;
+  font-size: 11px;
+}
+.add-row {
+  justify-content: flex-start;
+  height: 26px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.route.wide {
+  width: 100%;
+  height: 28px;
+}
+.mB-main {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+.mB-open {
+  display: none;
+}
+.mB-row {
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+}
+/* A very low panel: the strips keep a usable height and the row scrolls down. */
+.mB-row > * {
+  min-height: 300px;
+}
+.mB-strips {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.sB {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex: none;
+  width: 80px;
+  min-height: 0;
+  gap: 6px;
+  padding: 8px 6px;
+  border-right: 1px solid var(--line);
+  border-radius: 0;
+  cursor: pointer;
+}
+.sB.selected {
+  background: var(--primary-soft);
+  box-shadow: inset 0 0 0 1px var(--primary-line);
+  border-radius: 6px;
+}
+.sB.master {
+  border-right: none;
+  border-left: 1px solid var(--border);
+}
+.sB .ch-name {
+  font-size: 11.5px;
+}
+.sB .track-pan {
+  justify-content: center;
+}
+.badges {
+  display: flex;
+  gap: 3px;
+  justify-content: center;
+  min-height: 16px;
+}
+.badge {
+  padding: 0 5px;
+  border-radius: 8px;
+  background: var(--bg2);
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.badge.none {
+  background: transparent;
+  color: var(--faint);
+}
+/* A narrow panel: the channel column folds away; its button opens it over the strips. */
+@container (max-width: 520px) {
+  .mB {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dB {
+    display: none;
+  }
+  .mB-open {
+    display: inline-flex;
+  }
+}
+
+/* ---- C: the track overview is the mixer ------------------------------------------------- */
+
+.mC {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.mC-table {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+}
+.rC {
+  display: grid;
+  grid-template-columns:
+    minmax(110px, 160px) 50px minmax(110px, 1.2fr) 40px 64px minmax(120px, 1.2fr)
+    minmax(110px, 1fr) minmax(90px, 120px) 0;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  min-height: 34px;
+  padding: 0 10px 0 6px;
+  border-bottom: 1px solid var(--line);
+  box-shadow: inset 3px 0 0 var(--track-color);
+}
+.rC.head {
+  min-height: 26px;
+  box-shadow: none;
+  color: var(--faint);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.rC.selected {
+  background: var(--bg2);
+}
+.rC.target {
+  background: var(--primary-soft);
+  outline: 1px dashed var(--primary-line);
+  outline-offset: -2px;
+}
+.rC-name {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.disclose,
+.disclose-gap {
+  width: 18px !important;
+  height: 18px !important;
+  flex: none;
+}
+.rC-level {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+}
+.rC-level .track-volume {
+  width: 100%;
+  flex: none;
+}
+.hmeter {
+  position: relative;
+  height: 3px;
+  margin: 0 7px;
+  border-radius: 2px;
+  background: var(--bg0);
+  overflow: hidden;
+}
+.hmeter::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to right, var(--meter-green) 0 60%, var(--meter-yellow) 60% 85%, var(--meter-red) 85%);
+  clip-path: inset(0 calc(100% - var(--l)) 0 0);
+}
+.rC .num {
+  text-align: right;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.rC-chips {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+.chip {
+  flex: none;
+  min-width: 0;
+  height: 22px;
+  padding: 0 8px;
+  gap: 5px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--bg2);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.chip b {
+  font-weight: 500;
+  color: var(--muted);
+}
+.chip .icon {
+  width: 11px;
+  height: 11px;
+  color: var(--muted);
+}
+.chip.add {
+  width: 22px;
+  padding: 0;
+  background: transparent;
+  border-style: dashed;
+  color: var(--faint);
+}
+.rC-out .route {
+  width: 100%;
+}
+.rC-more {
+  display: none;
+}
+.rC-open {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  flex: none;
+  padding: 6px 10px 8px 34px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg2);
+  box-shadow: inset 3px 0 0 var(--track-color);
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.rC-open b {
+  color: var(--text);
+  font-weight: 500;
+}
+.rC-open > button {
+  height: 24px;
+  padding: 0 8px;
+  font-size: 11.5px;
+}
+.rC-open .hint {
+  color: var(--faint);
+  font-size: 11px;
+}
+.rC-group {
+  flex: none;
+  padding: 10px 10px 4px 12px;
+  color: var(--faint);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.rC-foot {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+}
+.rC.master {
+  border-bottom: none;
+}
+.drag-ghost {
+  position: absolute;
+  left: 52%;
+  top: 214px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 12px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 11px;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.35);
+  pointer-events: none;
+}
+.drag-ghost .icon {
+  width: 11px;
+  height: 11px;
+}
+/* A narrow panel: inserts, sends and output fold into a count; the row opens to show them. */
+@container (max-width: 860px) {
+  .rC {
+    grid-template-columns: minmax(90px, 1fr) 50px minmax(80px, 1.4fr) 40px 56px 28px;
+    gap: 8px;
+  }
+  .rC-chips,
+  .rC-out,
+  .drag-ghost {
+    display: none;
+  }
+  .rC-more {
+    display: inline-flex;
+    width: 28px;
+    padding: 0;
+  }
+}
+@container (max-width: 420px) {
+  .rC {
+    grid-template-columns: minmax(70px, 1fr) 50px minmax(60px, 1fr) 28px;
+  }
+  .rC .num,
+  .rC .track-pan {
+    display: none;
+  }
+  .rC-open .hint {
+    display: none;
+  }
+}
