@@ -236,6 +236,16 @@ struct Stem {
     tab: bool,
 }
 
+/// Where the slashes of tremolo picking go on a note without a stem (whole notes and
+/// longer): centred on the beat, on the side a stem would be.
+#[derive(Clone, Copy)]
+struct Bare {
+    up: bool,
+    /// y of the notes' edge on that side (a tab staff: where its rhythm stems would start).
+    edge: f32,
+    tab: bool,
+}
+
 /// What one beat looks like on one drawn staff, before it is moved to its x.
 struct Shape {
     staff: usize,
@@ -245,6 +255,7 @@ struct Shape {
     left: f32,
     right: f32,
     stem: Option<Stem>,
+    bare: Option<Bare>,
     heads: Range<usize>,
     frets: Range<usize>,
     /// Is the stem drawn by the beam group (phase 3)?

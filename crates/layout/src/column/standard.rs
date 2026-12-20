@@ -26,6 +26,7 @@ impl<'a> Builder<'a, '_> {
         let mut left = 0.0f32;
         let mut right = 0.0f32;
         let mut stem = None;
+        let mut bare = None;
         let (mut reach_top, mut reach_bottom);
         // Where a brush or arpeggio arrow goes: from the highest note to the lowest.
         let mut arrow_span = None;
@@ -251,6 +252,12 @@ impl<'a> Builder<'a, '_> {
                     beams,
                     tab: false,
                 });
+            } else {
+                bare = Some(Bare {
+                    up,
+                    edge: if up { y_of(highest) } else { y_of(lowest) },
+                    tab: false,
+                });
             }
 
             // Articulations on the side away from the stem, staccato nearest the notes.
@@ -310,6 +317,7 @@ impl<'a> Builder<'a, '_> {
             left,
             right,
             stem,
+            bare,
             heads,
             frets: 0..0,
             grouped,

@@ -25,6 +25,7 @@ impl<'a> Builder<'a, '_> {
         let mut left = 0.0f32;
         let mut right = 0.0f32;
         let mut stem = None;
+        let mut bare = None;
         // Tied notes: shown in parentheses at the start of a bar, otherwise left out (Guitar
         // Pro's convention; the tie is in the standard notation above). Without standard
         // notation they are always shown.
@@ -155,6 +156,12 @@ impl<'a> Builder<'a, '_> {
                     beams,
                     tab: true,
                 });
+            } else if rhythm && slot.voice_index == 0 && !beat.is_rest() {
+                bare = Some(Bare {
+                    up: false,
+                    edge: staff.bottom() + TAB_STEM_START,
+                    tab: true,
+                });
             }
             if rhythm && slot.voice_index == 0 {
                 for dot in 0..beat.duration.dots {
@@ -233,6 +240,7 @@ impl<'a> Builder<'a, '_> {
             left,
             right,
             stem,
+            bare,
             heads: 0..0,
             frets: frets_start..self.frets.len(),
             grouped,

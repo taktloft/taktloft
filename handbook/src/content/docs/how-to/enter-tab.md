@@ -20,7 +20,7 @@ command, and every key is in the [shortcut reference](/reference/keyboard-shortc
 | <kbd>+</kbd> <kbd>-</kbd> | Shorter or longer note value |
 | <kbd>.</kbd> | Dot |
 | <kbd>R</kbd> | Rest |
-| <kbd>T</kbd> | Tie to the note before |
+| <kbd>T</kbd> | Tie to the note before; a new tied note takes its pitch and effects |
 | <kbd>Delete</kbd> | Remove the note (on a rest: the beat) |
 | <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> | Undo / redo; every command is one step |
 

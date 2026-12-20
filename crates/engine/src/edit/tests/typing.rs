@@ -687,3 +687,33 @@ fn a_blank_song_takes_typing_in_its_first_bar() {
     );
     assert!(engine.is_dirty());
 }
+
+#[test]
+fn a_new_tied_note_takes_the_effects_of_the_note_before() {
+    let mut engine = engine();
+    let new_bar = with_empty_bar(&mut engine);
+    let at = cursor(&engine, 0, new_bar, 0, None, 4);
+    let typed = run(&mut engine, &fret_command(at, 6));
+    let first = typed.cursor.unwrap();
+    // Palm mute (1) and vibrato (5) on the first note.
+    for effect in [1, 5] {
+        run(
+            &mut engine,
+            &EditCommand {
+                a: effect,
+                ..EditCommand::new(EditCode::ToggleNoteEffect, first)
+            },
+        );
+    }
+    let tie_at = CursorRef {
+        beat: None,
+        ..first
+    };
+    run(&mut engine, &EditCommand::new(EditCode::ToggleTie, tie_at));
+    let list = beats(&engine, 0, new_bar, 0);
+    assert_eq!(list.len(), 2);
+    let (before, tied) = (&list[0].notes[0], &list[1].notes[0]);
+    assert!(before.effects.palm_mute && before.effects.vibrato);
+    assert!(tied.tied);
+    assert_eq!(tied.effects, before.effects);
+}

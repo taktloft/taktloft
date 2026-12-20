@@ -422,6 +422,11 @@ pub(super) fn toggle_tie(
                     note: NoteRef { beat: target, note },
                     tied: true,
                 })?;
+                // A tie continues the note before: what that note has, it has (#704).
+                doc.apply(Op::SetNoteEffects {
+                    note: NoteRef { beat: target, note },
+                    effects: previous.effects,
+                })?;
             }
             Ok(Outcome::at(cursor))
         }
@@ -433,7 +438,13 @@ pub(super) fn toggle_tie(
             doc.apply(Op::InsertBeats {
                 voice: voice_ref(&cursor),
                 before: None,
-                beats: vec![new_beat(duration, vec![new_note(previous.pitch, true)])],
+                beats: vec![new_beat(
+                    duration,
+                    vec![model::Note {
+                        effects: previous.effects,
+                        ..new_note(previous.pitch, true)
+                    }],
+                )],
             })?;
             entry.pending = None;
             let created = doc.created()[0];

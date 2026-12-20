@@ -6,7 +6,8 @@
 use std::collections::HashMap;
 
 use model::{
-    Bend, Dynamic, Fade, Grace, Id, InstrumentKind, NotePitch, Score, Track, Voice, slide,
+    Bend, Dynamic, Fade, Grace, Id, InstrumentKind, NoteEffects, NotePitch, Score, Track, Voice,
+    slide,
 };
 use timing::Rational;
 
@@ -396,6 +397,16 @@ impl Performance {
     }
 }
 
+/// The note a tie on one string or key continues, as far as the sound goes.
+struct Carried {
+    /// Where it ends: a tie must start there.
+    end: Rational,
+    tremolo: u8,
+    effects: NoteEffects,
+    /// Its loudness before the master gain (see `written`).
+    velocity: f32,
+}
+
 fn compile_track(
     score: &Score,
     index: usize,
@@ -407,6 +418,8 @@ fn compile_track(
     let mut spans: Vec<Span> = Vec::new();
     // The span a tie on (staff, key) would continue.
     let mut sounding: HashMap<(usize, u8), usize> = HashMap::new();
+    // What a tie on (staff, key) continues: the note it follows (#704).
+    let mut carried: HashMap<(usize, u8), Carried> = HashMap::new();
     // Where the staves have a ring break (#697): (staff, start), whatever the beat holds.
     let mut ring_breaks: Vec<(usize, Rational)> = Vec::new();
     let mut times = Vec::new();
@@ -470,6 +483,26 @@ fn compile_track(
                         let Some(key) = key.filter(|&k| k < 128) else {
                             continue;
                         };
+                        // A tied note continues the note it follows: what it doesn't set
+                        // itself (tremolo picking, the hit's dynamic, vibrato, palm mute, let
+                        // ring, dead, harmonic) comes from that note (#704).
+                        let before = if note.tied {
+                            carried.get(&(s, key)).filter(|c| c.end == start)
+                        } else {
+                            None
+                        };
+                        let inherited;
+                        let fx = match before {
+                            Some(c) => {
+                                inherited = c.effects.continued_by(fx);
+                                &inherited
+                            }
+                            None => fx,
+                        };
+                        let tremolo = match before {
+                            Some(c) if beat.marks.tremolo_picking == 0 => c.tremolo,
+                            _ => beat.marks.tremolo_picking,
+                        };
                         let seg = Seg {
                             start,
                             end,
@@ -480,6 +513,7 @@ fn compile_track(
                             slide: if fx.dead { 0 } else { fx.slide_flags },
                         };
                         if note.tied
+                            && (tremolo == 0 || drums || fx.dead)
                             && let Some(&i) = sounding.get(&(s, key))
                             && spans[i].end == start
                         {
@@ -502,16 +536,33 @@ fn compile_track(
                                 }
                                 span.segs.push(seg);
                             }
+                            if let Some(c) = carried.get_mut(&(s, key)) {
+                                c.end = end;
+                                c.effects = fx.clone();
+                            }
                             continue;
                         }
-                        // A hit's own dynamic, else the hairpin's ramp, else the beat's dynamic.
-                        let written = match note.effects.dynamic {
-                            Some(dynamic) => velocity(dynamic),
-                            None => hairpins[s]
-                                .get(&beat.id)
-                                .copied()
-                                .unwrap_or_else(|| velocity(beat.dynamic)),
-                        };
+                        // A hit's own dynamic, else the hairpin's ramp, else the dynamic of
+                        // the note a tie continues, else the beat's dynamic.
+                        let written =
+                            match fx.dynamic {
+                                Some(dynamic) => velocity(dynamic),
+                                None => hairpins[s].get(&beat.id).copied().unwrap_or_else(|| {
+                                    match before {
+                                        Some(c) => c.velocity,
+                                        None => velocity(beat.dynamic),
+                                    }
+                                }),
+                            };
+                        carried.insert(
+                            (s, key),
+                            Carried {
+                                end,
+                                tremolo,
+                                effects: fx.clone(),
+                                velocity: written,
+                            },
+                        );
                         let mut velocity = written * f32::from(gain) / 100.0;
                         let mut end = end;
                         let length = end - start;
@@ -542,11 +593,7 @@ fn compile_track(
                         let slices = if fx.dead || drums {
                             repeat::slices(end - start, false, 0)
                         } else {
-                            repeat::slices(
-                                end - start,
-                                trill_key.is_some(),
-                                beat.marks.tremolo_picking,
-                            )
+                            repeat::slices(end - start, trill_key.is_some(), tremolo)
                         };
                         let whole = slices.len() == 1;
                         for (n, slice) in slices.iter().enumerate() {
