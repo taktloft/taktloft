@@ -49,6 +49,11 @@ fn compile(beats: Vec<Beat>) -> Part {
 
 /// Like [`compile`], one 4/4 bar per entry of `bars`.
 fn compile_bars(bars: Vec<Vec<Beat>>) -> Part {
+    compile_on(InstrumentKind::Fretted, Vec::new(), bars)
+}
+
+/// Like [`compile_bars`], on an instrument of `kind` with these drum pieces.
+fn compile_on(kind: InstrumentKind, pieces: Vec<model::DrumPiece>, bars: Vec<Vec<Beat>>) -> Part {
     let mut ids = IdGen::default();
     let score = Score {
         master_bars: (0..bars.len())
@@ -78,11 +83,11 @@ fn compile_bars(bars: Vec<Vec<Beat>>) -> Part {
             short_name: String::new(),
             color: [0; 3],
             instrument: Instrument {
-                kind: InstrumentKind::Fretted,
+                kind,
                 gp_type: String::new(),
                 midi_program: 29,
                 midi_bank: 0,
-                drum_pieces: Vec::new(),
+                drum_pieces: pieces,
                 pickup: None,
                 gp_sound: model::GpSound::default(),
             },
@@ -656,4 +661,81 @@ fn a_tied_note_keeps_the_hit_dynamic_of_the_note_before_while_it_picks() {
     assert_eq!(part.notes.len(), 16);
     let v = part.notes[0].velocity;
     assert!(part.notes.iter().all(|n| (n.velocity - v).abs() < 1e-6));
+}
+
+#[test]
+fn a_tied_drum_hit_after_a_tremolo_mark_stays_one_hit() {
+    let mut ids = IdGen::default();
+    let hit = |ids: &mut IdGen, slashes: u8, tied: bool| {
+        let n = Note {
+            id: ids.next_id(),
+            pitch: NotePitch::Drum { piece: 0 },
+            tied,
+            effects: fx(),
+        };
+        let marks = BeatMarks {
+            tremolo_picking: slashes,
+            ..BeatMarks::default()
+        };
+        beat(ids, NoteValue::Whole, marks, vec![n])
+    };
+    let (first, second) = (hit(&mut ids, 2, false), hit(&mut ids, 0, true));
+    let snare = model::DrumPiece {
+        name: "Snare".to_string(),
+        staff_line: 3,
+        midi_note: 38,
+    };
+    let part = compile_on(
+        InstrumentKind::Drums,
+        vec![snare],
+        vec![vec![first], vec![second]],
+    );
+    assert_eq!(part.notes.len(), 1);
+    assert!((part.notes[0].length - 4.0).abs() < 1e-9);
+}
+
+mod ties {
+    use super::*;
+    use proptest::prelude::*;
+
+    proptest! {
+        /// A chain of tied whole notes with tremolo picking on the first only picks all the
+        /// way through at one speed; without it the chain is one note.
+        #[test]
+        fn a_tie_chain_picks_through_or_is_one_note(slashes in 0u8..=3, tied in 1usize..=4) {
+            let mut ids = IdGen::default();
+            let mut bars = vec![vec![whole(&mut ids, slashes, false, fx())]];
+            for _ in 0..tied {
+                bars.push(vec![whole(&mut ids, 0, true, fx())]);
+            }
+            let part = compile_bars(bars);
+            let length = 4.0 * (tied + 1) as f64 * 0.5;
+            if slashes == 0 {
+                prop_assert_eq!(part.notes.len(), 1);
+                prop_assert!((part.notes[0].length - length).abs() < 1e-9);
+            } else {
+                let step = 0.5 / f64::from(1u32 << slashes);
+                let picks = (length / step).round() as usize;
+                prop_assert_eq!(part.notes.len(), picks);
+                for (i, n) in part.notes.iter().enumerate() {
+                    prop_assert!((n.start - step * i as f64).abs() < 1e-9);
+                    prop_assert_eq!(n.key, 48);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn the_picks_of_a_tied_note_have_the_vibrato_of_the_note_before() {
+    let mut ids = IdGen::default();
+    let vibrato = NoteEffects {
+        vibrato: true,
+        ..fx()
+    };
+    let first = whole(&mut ids, 1, false, vibrato);
+    let second = whole(&mut ids, 0, true, fx());
+    let part = compile_bars(vec![vec![first], vec![second]]);
+    assert_eq!(part.notes.len(), 16);
+    assert!(part.notes.iter().all(|n| n.curve.is_some()));
 }

@@ -109,8 +109,9 @@ Taktloft plays the techniques written in the song, on guitars and basses with
   thirty-seconds, as many as the slashes on the stem (on a whole note, above or below the
   notehead).
 - **Ties** continue the note before. A tied note keeps its own marks and takes the rest from the
-  note it follows: tremolo picking, vibrato, palm mute, let ring and a dead or harmonic note, so
-  tremolo picking goes on through the tie.
+  note it follows: tremolo picking, the note's own dynamic, vibrato, palm mute, let ring and a
+  dead or harmonic note, so tremolo picking goes on through the tie. While it picks, a tie keeps
+  the loudness of the note before.
 - **Harmonics** sound their overtone: a natural harmonic at the 12th fret an octave above the
   open string, at the 7th or 19th an octave and a fifth, at the 5th or 24th two octaves, at the
   4th or 9th two octaves and a major third; an artificial or tapped harmonic an octave above the

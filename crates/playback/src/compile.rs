@@ -513,7 +513,7 @@ fn compile_track(
                             slide: if fx.dead { 0 } else { fx.slide_flags },
                         };
                         if note.tied
-                            && tremolo == 0
+                            && (tremolo == 0 || drums || fx.dead)
                             && let Some(&i) = sounding.get(&(s, key))
                             && spans[i].end == start
                         {
