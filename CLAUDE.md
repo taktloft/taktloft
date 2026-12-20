@@ -162,7 +162,7 @@ pushes from the owner's.
     closes an issue, the branch contains the latest `main`, and the pull request is low-risk.
     It routes to the owner a pull request that touches CI, build or release scripts, `deny.toml`,
     `size-limits.toml`, `.cargo/mutants.toml`, licensing, `CLAUDE.md` or `.claude/`, the file formats (`io-native`,
-    `io-gp`) or the audio thread (`crates/audio`), adds `unsafe` code, or changes more than 800
+    `io-gp`, and the score encoding in `crates/document/src/codec/`) or the audio thread (`crates/audio`), adds `unsafe` code, or changes more than 800
     lines (without generated files, lockfiles, tests and change notes). Those wait for the
     owner's label `owner-approved`. **Never set, or ask a tool to set, that label yourself**:
     you push with the owner's token, so GitHub can't tell your label from theirs; that is why

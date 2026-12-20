@@ -43,6 +43,7 @@ export const OWNER_PATHS = [
   ["CLAUDE.md", "the rules for agents"],
   [".claude/", "the agents' settings, hooks and skills"],
   ["crates/io-native/", "the Taktloft file format"],
+  ["crates/document/src/codec/", "the Taktloft file format (score encoding)"],
   ["crates/io-gp/", "the Guitar Pro import"],
   ["crates/audio/", "the audio thread"],
 ];
