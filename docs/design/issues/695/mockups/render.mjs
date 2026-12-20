@@ -4,7 +4,7 @@
 // Renders the mock-ups of #695 into the real app: needs `tools/devserver --demo` (the demo song
 // only, never a corpus song) on port 8317, built from #680's branch.
 //
-//   node render.mjs OUTPUT_DIRECTORY [a b c now]
+//   node render.mjs OUTPUT_DIRECTORY [full compact now]
 
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
@@ -14,19 +14,20 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 const out = process.argv[2];
 const only = process.argv.slice(3);
 const css = readFileSync(new URL("./mixer.css", import.meta.url), "utf8");
-const names = { a: "a-taktloft-desk", b: "b-slim-strips", c: "c-rows", now: "now" };
+const names = { full: "chosen-full", compact: "chosen-compact", now: "now" };
 
 // [name, window width, height, interface size, theme, maximise the mixer]
 const cases = [
   ["normal", 1280, 800, 100, "dark", false],
   ["light", 1280, 800, 100, "light", false],
+  ["maximised", 1280, 800, 100, "dark", true],
   ["large", 960, 640, 200, "dark", true],
   ["small", 560, 420, 80, "dark", true],
   ["tiny", 320, 256, 100, "dark", true],
 ];
 
 const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
-for (const v of only.length ? only : ["now", "a", "b", "c"]) {
+for (const v of only.length ? only : ["full", "compact"]) {
   for (const [label, width, height, size, theme, maximise] of cases) {
     if (v === "now" && label !== "normal" && label !== "light") continue;
     const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2 });
