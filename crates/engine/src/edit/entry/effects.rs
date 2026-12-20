@@ -231,6 +231,8 @@ mod beat_fx {
     pub const POP: u8 = 11;
     pub const GRACE_BEFORE: u8 = 12;
     pub const GRACE_ON: u8 = 13;
+    /// A ring break (#697): stops everything still ringing where the beat starts.
+    pub const RING_BREAK: u8 = 14;
 }
 
 fn beat_fx_stroke(fx: u8) -> Option<Stroke> {
@@ -255,6 +257,7 @@ fn has_beat_fx(beat: &Beat, fx: u8) -> bool {
         beat_fx::POP => beat.marks.slap == Some(Slap::Pop),
         beat_fx::GRACE_BEFORE => beat.grace == Some(Grace::BeforeBeat),
         beat_fx::GRACE_ON => beat.grace == Some(Grace::OnBeat),
+        beat_fx::RING_BREAK => beat.marks.ring_break,
         _ => beat_fx_stroke(fx).is_some_and(|s| {
             beat.stroke
                 .map(|b| (b.direction, discriminant_kind(b.kind)))
@@ -277,13 +280,17 @@ pub(super) fn toggle_beat_effect(
     command: &EditCommand,
 ) -> Result<Outcome, Error> {
     let fx = command.a;
-    let beats = targets(doc.score(), command);
+    let mut beats = targets(doc.score(), command);
     if beats.is_empty() {
         return Ok(if command.selection.is_some() {
             nothing_selected(command)
         } else {
             Outcome::at(command.cursor)
         });
+    }
+    if fx == beat_fx::RING_BREAK {
+        // A selection of several beats gets one break, on its first beat.
+        beats.truncate(1);
     }
     let all_have = beats.iter().all(|(_, b)| has_beat_fx(b, fx));
     for (target, beat) in beats {
@@ -306,6 +313,7 @@ pub(super) fn toggle_beat_effect(
                     _ => Slap::Pop,
                 });
             }
+            beat_fx::RING_BREAK => p.marks.ring_break = on,
             beat_fx::GRACE_BEFORE => p.grace = on.then_some(Grace::BeforeBeat),
             beat_fx::GRACE_ON => p.grace = on.then_some(Grace::OnBeat),
             _ => p.stroke = if on { beat_fx_stroke(fx) } else { None },

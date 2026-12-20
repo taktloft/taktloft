@@ -92,10 +92,11 @@ impl<'a> Builder<'a, '_> {
                 continue;
             }
             if let Some(y) = lanes.let_ring {
-                self.lane_line(&moments, |n| n.effects.let_ring, "let ring", y, width);
+                // A ring break (#697) ends the line before its beat and starts a new one there.
+                self.lane_line(&moments, |n| n.effects.let_ring, true, "let ring", y, width);
             }
             if let Some(y) = lanes.palm_mute {
-                self.lane_line(&moments, |n| n.effects.palm_mute, "P.M.", y, width);
+                self.lane_line(&moments, |n| n.effects.palm_mute, false, "P.M.", y, width);
             }
             if let Some(y) = lanes.harmonic {
                 let labels: Vec<(f32, &str)> = moments
@@ -183,11 +184,14 @@ impl<'a> Builder<'a, '_> {
         &mut self,
         moments: &[Moment],
         has: impl Fn(&Note) -> bool + Copy,
+        split_at_ring_breaks: bool,
         label: &str,
         baseline: f32,
         width: f32,
     ) {
         let flagged: Vec<bool> = moments.iter().map(|m| any_note(&m.beats, has)).collect();
+        let broken =
+            |beats: &[&Beat]| split_at_ring_breaks && beats.iter().any(|b| b.marks.ring_break);
         let line_y = baseline - LINE_ABOVE_BASELINE;
         let mut k = 0;
         while k < moments.len() {
@@ -196,13 +200,17 @@ impl<'a> Builder<'a, '_> {
                 continue;
             }
             let a = k;
-            while k + 1 < moments.len() && flagged[k + 1] {
+            while k + 1 < moments.len() && flagged[k + 1] && !broken(&moments[k + 1].beats) {
                 k += 1;
             }
             let b = k;
             k += 1;
-            let from_edge = a == 0 && any_note(&moments[a].previous, has);
-            let to_edge = b + 1 == moments.len() && any_note(&moments[b].next, has);
+            // The line carries on from, or into, the next system unless a ring break is there.
+            let from_edge =
+                a == 0 && any_note(&moments[a].previous, has) && !broken(&moments[a].beats);
+            let to_edge = b + 1 == moments.len()
+                && any_note(&moments[b].next, has)
+                && !broken(&moments[b].next);
             let mut line_start = 0.0;
             if !from_edge {
                 let start = moments[a].left;

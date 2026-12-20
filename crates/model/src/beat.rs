@@ -96,6 +96,9 @@ pub struct BeatMarks {
     /// A crescendo or decrescendo hairpin over the beat. Consecutive beats of a voice with the
     /// same hairpin form one, which leads to the dynamic of the beat after them.
     pub hairpin: Option<Hairpin>,
+    /// A ring break (#697): every note of the staff still ringing from an earlier beat stops
+    /// where this beat starts, and a let ring line ends before it and begins again on it.
+    pub ring_break: bool,
 }
 
 impl BeatMarks {

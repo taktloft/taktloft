@@ -194,6 +194,7 @@ pub(super) fn beats_json(beats: &[Beat]) -> BeatsJson {
         dynamic: tri(beats.iter().map(|b| dynamic_name(b.dynamic))),
         rest: tri(beats.iter().map(Beat::is_rest)),
         tremolo_picking: tri(beats.iter().map(|b| b.marks.tremolo_picking)),
+        ring_break: tri(beats.iter().map(|b| b.marks.ring_break)),
         stroke: tri(beats.iter().map(|b| stroke_name(b.stroke))),
         fade: tri(beats.iter().map(|b| {
             b.marks.fade.map(|f| match f {

@@ -45,7 +45,7 @@ const HAS_DYNAMIC: u16 = 1 << 11;
 const V3_FLAGS: u16 = (1 << 11) - 1;
 
 pub fn encode_beat(beat: &Beat) -> Vec<u8> {
-    let version = if beat.marks.hairpin.is_some() {
+    let version = if beat.marks.hairpin.is_some() || beat.marks.ring_break {
         BEAT_VERSION
     } else if !beat.lyrics.is_empty() {
         BEAT_VERSION_LYRICS
@@ -126,7 +126,7 @@ fn encode_stroke(w: &mut Writer, stroke: Option<Stroke>) {
 
 /// The marks as one byte: tremolo picking in bits 0–1, the fade in bits 2–3 (0 none, then in,
 /// out, swell), slap in bits 4–5 (0 none, then tap, slap, pop), bit 6 set when a whammy bar
-/// curve follows (four points).
+/// curve follows (four points), bit 7 set for a ring break.
 fn encode_marks(w: &mut Writer, marks: &BeatMarks) {
     let fade = match marks.fade {
         None => 0,
@@ -141,7 +141,8 @@ fn encode_marks(w: &mut Writer, marks: &BeatMarks) {
         Some(Slap::Pop) => 3,
     };
     let whammy = u8::from(marks.whammy.is_some());
-    w.u8(marks.tremolo_picking.min(3) | fade << 2 | slap << 4 | whammy << 6);
+    let ring_break = u8::from(marks.ring_break);
+    w.u8(marks.tremolo_picking.min(3) | fade << 2 | slap << 4 | whammy << 6 | ring_break << 7);
     if let Some(bend) = &marks.whammy {
         encode_bend(w, bend);
     }
@@ -149,9 +150,6 @@ fn encode_marks(w: &mut Writer, marks: &BeatMarks) {
 
 fn decode_marks(r: &mut Reader) -> Result<BeatMarks> {
     let code = r.u8()?;
-    if code & 0x80 != 0 {
-        return Err(r.damaged());
-    }
     Ok(BeatMarks {
         tremolo_picking: code & 3,
         fade: match code >> 2 & 3 {
@@ -172,6 +170,7 @@ fn decode_marks(r: &mut Reader) -> Result<BeatMarks> {
             None
         },
         hairpin: None,
+        ring_break: code & 0x80 != 0,
     })
 }
 
@@ -463,6 +462,7 @@ mod tests {
                     destination: (100.0, 0.0),
                 }),
                 hairpin: None,
+                ring_break: false,
             },
             chord: Some(id(77)),
             lyrics: vec!["Hel-".to_string(), String::new(), "lö_".to_string()],
@@ -714,6 +714,21 @@ mod tests {
             decode_beat(&damaged),
             Err(DecodeError::Damaged { what: "beat" })
         );
+    }
+
+    /// A ring break (#697) is bit 7 of the marks byte and makes the beat version 7, so an older
+    /// build says "newer version" instead of "damaged"; beats without one are unchanged.
+    #[test]
+    fn ring_breaks_need_version_7_and_round_trip() {
+        let mut beat = full_beat();
+        let plain = encode_beat(&beat);
+        assert_eq!(plain[0], BEAT_VERSION_LYRICS);
+        beat.marks.ring_break = true;
+        let bytes = encode_beat(&beat);
+        assert_eq!(bytes[0], 7);
+        assert_eq!(decode_beat(&bytes), Ok(beat.clone()));
+        beat.marks.hairpin = Some(Hairpin::Crescendo);
+        assert_eq!(decode_beat(&encode_beat(&beat)), Ok(beat));
     }
 
     #[test]

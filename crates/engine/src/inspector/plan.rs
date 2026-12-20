@@ -132,7 +132,7 @@ pub(super) fn plan(
             .map(|d: &DurationJson| parse_duration(d))
             .transpose()?;
         let dynamic = ch.dynamic.as_deref().map(parse_dynamic).transpose()?;
-        for (target, beat) in beats {
+        for (n, (target, beat)) in beats.into_iter().enumerate() {
             let mut p = beat.properties();
             if let Some(d) = duration {
                 p.duration = d;
@@ -141,7 +141,7 @@ pub(super) fn plan(
                 p.dynamic = d;
             }
             if let Some(fx) = &ch.beat_effects {
-                apply_beat_fx(&mut p, fx)?;
+                apply_beat_fx(&mut p, fx, n == 0)?;
             }
             if p != beat.properties() {
                 ops.push(Op::SetBeatProperties {

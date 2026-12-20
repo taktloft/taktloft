@@ -211,6 +211,8 @@ export type PartialNoteFx = {
 
 export type PartialBeatFx = {
   tremoloPicking?: number | null;
+  /** A ring break on the beat (#697). */
+  ringBreak?: boolean | null;
   stroke?: string | null;
   fade?: string | null;
   /** "crescendo" or "decrescendo", `null` for none. */
@@ -682,6 +684,8 @@ export type BeatsJson = {
   dynamic: Tri<DynamicName>;
   rest: Tri<boolean>;
   tremoloPicking: Tri<number>;
+  /** A ring break on the beat (#697). */
+  ringBreak: Tri<boolean>;
   stroke: Tri<string | null>;
   fade: Tri<string | null>;
   /** "crescendo" or "decrescendo" (issue #136). */

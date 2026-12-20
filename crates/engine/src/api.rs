@@ -284,6 +284,8 @@ pub struct PartialNoteFx {
 #[ts(optional_fields = nullable)]
 pub struct PartialBeatFx {
     pub tremolo_picking: Option<u8>,
+    /// A ring break on the beat (#697).
+    pub ring_break: Option<bool>,
     #[serde(default, deserialize_with = "double_option")]
     pub stroke: Option<Option<String>>,
     #[serde(default, deserialize_with = "double_option")]
