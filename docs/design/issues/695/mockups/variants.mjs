@@ -1,67 +1,77 @@
 // SPDX-FileCopyrightText: 2026 Taktloft contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The three mock-ups of #695 as markup for the mixer panel. render.mjs puts one into the real
-// app in place of the console, with mixer.css, so the panel chrome, the theme tokens and the
-// app's own widgets (buttons, knob, mute and solo) are the real ones.
+// The mixer of #695 as the owner chose it (2026-12-20): one toggle switches between full
+// strips (mock-up A) and compact strips with the selected channel in a detail column (mock-up B).
+// render.mjs puts the markup into the real app in place of the console, with mixer.css, so the
+// panel chrome, the theme tokens and the app's own widgets are the real ones.
 
 import { channels, master, icon, knob, muteSolo, vfader } from "./data.mjs";
+
+const all = [...channels, master];
 
 const name = (c) =>
   `<div class="ch-name" style="--track-color:${c.color}" title="${c.name}">${icon(c.icon, "ch-icon")}<span>${c.name}</span></div>`;
 
-const insertRow = (i) =>
-  `<div class="slot${i.on ? "" : " off"}" role="button" tabindex="0" title="${i.name}${i.on ? "" : " (bypassed)"}"><span class="dot"></span><span class="slot-name">${i.name}</span></div>`;
-
-const addSlot = (label) => `<button type="button" class="slot add">${icon("plus")}<span>${label}</span></button>`;
-
-const toolbar = (extra = "") => `<div class="mx-bar" role="toolbar" aria-label="Mixer">
-  <button type="button" aria-pressed="false">${icon("sliders")}<span>Faders only</span></button>
-  <span class="mx-sep"></span>
-  <button type="button" class="mx-chip" aria-pressed="true">Input</button>
-  <button type="button" class="mx-chip" aria-pressed="true">Inserts</button>
-  <button type="button" class="mx-chip" aria-pressed="true">Sends</button>
-  <button type="button" class="mx-chip" aria-pressed="true">Output</button>
+/** The toolbar: one toggle between the two views replaces #680's section buttons. */
+const toolbar = (full, extra = "") => `<div class="mx-bar" role="toolbar" aria-label="Mixer">
+  <button type="button" class="view-toggle" aria-pressed="${full}" title="Full strips: inserts, sends and output on every strip (Ctrl+Shift+M)">${icon(full ? "rows" : "columns")}<span>Full strips</span></button>
   ${extra}
   <span class="mx-grow"></span>
   <button type="button">${icon("plus")}<span>Bus</span></button>
 </div>`;
 
-// ---- A: the same desk, made of Taktloft parts ------------------------------------------------
+// ---- Full strips (A): every section in its own block, the blocks lined up across strips ----
 
-function stripA(c, master = false) {
-  const sends = c.sends.map(
-    (s) =>
-      `<div class="sendA" title="Send to ${s.to}: ${s.db} dB"><span class="send-name">${icon("arrow")}${s.to}</span><span class="send-db">${s.db}</span><span class="send-bar" style="--f:${s.fill}%"></span></div>`,
-  );
-  return `<section class="sA${c.selected ? " selected" : ""}${master ? " master" : ""}" style="--track-color:${c.color}" aria-label="${c.name}">
-  ${name(c)}
-  <div class="sA-body">
-    <div class="sec input"><span class="trim" title="Trim">Trim <b>${c.trim}</b></span><button type="button" class="phase" aria-pressed="false" title="Invert phase">${icon("phase")}</button></div>
-    <div class="sec"><h3>Inserts</h3>${c.inserts.map(insertRow).join("")}${addSlot("Insert")}</div>
-    ${master ? "" : `<div class="sec"><h3>Sends</h3>${sends.join("")}${addSlot("Send")}</div>`}
-    <button type="button" class="route" title="Output">${icon("arrow")}<span>${c.out}</span>${icon("chevron")}</button>
+const slot = (i) =>
+  `<div class="slot${i.on ? "" : " off"}" role="button" tabindex="0" title="${i.name}${i.on ? "" : " (bypassed)"}"><span class="dot"></span><span class="slot-name">${i.name}</span></div>`;
+const sendSlot = (s) =>
+  `<div class="slot mx-send" role="button" tabindex="0" title="Send to ${s.to}: ${s.db} dB"><span class="slot-name">${s.to}</span><span class="slot-db">${s.db}</span><span class="slot-bar" style="--f:${s.fill}%"></span></div>`;
+const addSlot = (label) => `<button type="button" class="slot add">${icon("plus")}<span>${label}</span></button>`;
+const blank = '<div class="slot blank" aria-hidden="true"></div>';
+
+/** A list block: its rows, one "+" row, then blank rows so every strip has `rows` rows. */
+function listBlock(title, items, render, add, rows) {
+  const body = [...items.map(render), add ? addSlot(add) : ""].filter(Boolean);
+  while (body.length < rows) body.push(blank);
+  return `<div class="blk list"><h3>${title}</h3>${body.join("")}</div>`;
+}
+
+function fullStrip(c, rows, isMaster = false) {
+  return `<section class="sF${c.selected ? " selected" : ""}${isMaster ? " master" : ""}" style="--track-color:${c.color}" aria-label="${c.name}">
+  <div class="sF-name">${name(c)}</div>
+  <div class="sF-sections">
+    <div class="blk input"><h3>Input</h3><div class="input-row"><span>Trim <b>${c.trim}</b></span><button type="button" class="phase" aria-pressed="false" title="Invert the phase">${icon("phase")}</button></div></div>
+    ${listBlock("Inserts", c.inserts, slot, "Insert", rows.inserts)}
+    ${isMaster ? `<div class="blk list empty"><h3>Sends</h3>${Array(rows.sends).fill(blank).join("")}</div>` : listBlock("Sends", c.sends, sendSlot, "Send", rows.sends)}
+    <div class="blk"><h3>Output</h3><button type="button" class="route">${icon("arrow")}<span>${c.out}</span>${icon("chevron")}</button></div>
   </div>
-  <div class="pan-ms">${knob(c.pan, c.panText)}<div class="ms">${muteSolo(c)}</div></div>
-  ${vfader(c)}
-  <div class="db" role="textbox" tabindex="0" aria-label="Level">${c.db} dB</div>
+  <div class="blk fader-blk">
+    <div class="pan-ms">${knob(c.pan, c.panText)}<div class="ms">${muteSolo(c)}</div></div>
+    ${vfader(c)}
+    <div class="db" role="textbox" tabindex="0" aria-label="Level">${c.db} dB</div>
+  </div>
 </section>`;
 }
 
-export function mockA() {
-  return `<div class="mx mA track-mix">${toolbar()}
-  <div class="mA-row">
-    <div class="mA-strips">${channels.map((c) => stripA(c)).join("")}
+export function full() {
+  const rows = {
+    inserts: Math.max(...all.map((c) => c.inserts.length)) + 1,
+    sends: Math.max(...channels.map((c) => c.sends.length)) + 1,
+  };
+  return `<div class="mx mF track-mix">${toolbar(true)}
+  <div class="mF-row">
+    <div class="mF-strips">${channels.map((c) => fullStrip(c, rows)).join("")}
       <button type="button" class="ghost-strip" title="Add a bus">${icon("plus")}<span>Bus</span></button>
     </div>
-    ${stripA(master, true)}
+    ${fullStrip(master, rows, true)}
   </div>
 </div>`;
 }
 
-// ---- B: slim strips, the selected channel in full beside them ------------------------------
+// ---- Compact strips (B): slim strips, the selected channel in full in a column -------------
 
-function slimB(c, master = false) {
+function slim(c, isMaster = false) {
   const badges = [
     c.inserts.length ? `${c.inserts.length} FX` : "",
     c.sends.length ? `${c.sends.length} send${c.sends.length > 1 ? "s" : ""}` : "",
@@ -69,96 +79,53 @@ function slimB(c, master = false) {
     .filter(Boolean)
     .map((b) => `<span class="badge">${b}</span>`)
     .join("");
-  return `<section class="sB${c.selected ? " selected" : ""}${master ? " master" : ""}" style="--track-color:${c.color}" aria-label="${c.name}">
-  ${name(c)}
+  return `<section class="sB${c.selected ? " selected" : ""}${isMaster ? " master" : ""}" style="--track-color:${c.color}" aria-label="${c.name}">
+  <div class="sB-name">${name(c)}</div>
   <div class="badges">${badges || '<span class="badge none">—</span>'}</div>
-  ${knob(c.pan, c.panText)}
-  <div class="ms">${muteSolo(c)}</div>
-  ${vfader(c, { scale: false })}
-  <div class="db" role="textbox" tabindex="0" aria-label="Level">${c.db}</div>
+  <div class="blk fader-blk">
+    <div class="sB-pan">${knob(c.pan, c.panText)}</div>
+    <div class="ms">${muteSolo(c)}</div>
+    ${vfader(c, { scale: false })}
+    <div class="db" role="textbox" tabindex="0" aria-label="Level">${c.db}</div>
+  </div>
 </section>`;
 }
 
-function detailB(c) {
+function detail(c) {
   const inserts = c.inserts
     .map(
       (i) =>
-        `<div class="row-item${i.on ? "" : " off"}">${icon("grip", "grip")}<button type="button" class="pwr" aria-pressed="${i.on}" title="${i.on ? "On" : "Bypassed"}">${icon("power")}</button><span class="ri-name">${i.name}</span><button type="button" class="quiet" title="Open">${icon("right")}</button></div>`,
+        `<div class="d-row d-insert${i.on ? "" : " off"}">${icon("grip", "grip")}<button type="button" class="pwr" aria-pressed="${i.on}" title="${i.on ? "On: click to bypass" : "Bypassed: click to turn on"}">${icon("power")}</button><span class="d-name">${i.name}</span><button type="button" class="quiet" title="Open the plug-in">${icon("right")}</button></div>`,
     )
     .join("");
   const sends = c.sends
     .map(
       (s) =>
-        `<div class="row-item sendB"><span class="ri-name">${icon("arrow")}${s.to}</span><input type="range" class="track-volume" min="0" max="100" value="${s.fill}" style="--fill:${s.fill}%" aria-label="Send level"><span class="num">${s.db}</span><button type="button" class="chip-btn" title="Post-fader">Post</button></div>`,
+        `<div class="d-send"><span class="d-name">${icon("arrow")}${s.to}</span><span class="d-value">${s.db} dB</span><input type="range" class="track-volume" min="0" max="100" value="${s.fill}" style="--fill:${s.fill}%" aria-label="Send level to ${s.to}"><span class="seg" role="group" aria-label="Where the send takes the signal"><button type="button" aria-pressed="true">Pre</button><button type="button" aria-pressed="false">Post</button></span></div>`,
     )
     .join("");
   return `<aside class="dB" style="--track-color:${c.color}" aria-label="Channel ${c.name}">
-  <header class="dB-head">${icon(c.icon, "ch-icon")}<div><b>${c.name}</b><small>${c.sub}</small></div><button type="button" class="quiet" title="Hide the channel column">${icon("panel")}</button></header>
-  <h2>Input</h2>
-  <div class="row-item"><span class="ri-label">Trim</span><input type="range" class="track-volume" min="0" max="100" value="50" style="--fill:50%" aria-label="Trim"><span class="num">${c.trim} dB</span></div>
-  <div class="row-item"><span class="ri-label">Phase</span><button type="button" aria-pressed="false">${icon("phase")}<span>Normal</span></button></div>
-  <div class="row-item"><span class="ri-label">Stereo</span><span class="seg"><button type="button" aria-pressed="true">L/R</button><button type="button" aria-pressed="false">M/S</button></span></div>
-  <h2>Inserts</h2>${inserts}<button type="button" class="add-row">${icon("plus")}<span>Add insert</span></button>
-  <h2>Sends</h2>${sends}<button type="button" class="add-row">${icon("plus")}<span>Add send</span></button>
-  <h2>Output</h2>
-  <button type="button" class="route wide">${icon("arrow")}<span>${c.out}</span>${icon("chevron")}</button>
+  <header class="dB-head">${icon(c.icon, "ch-icon")}<div><b>${c.name}</b><small>${c.sub}</small></div></header>
+  <div class="blk"><h3>Input</h3>
+    <div class="d-grid">
+      <span class="d-label">Trim</span><input type="range" class="track-volume" min="0" max="100" value="50" style="--fill:50%" aria-label="Trim"><span class="d-value">${c.trim} dB</span>
+      <span class="d-label">Phase</span><button type="button" class="d-phase" aria-pressed="false">${icon("phase")}<span>Invert</span></button><span></span>
+    </div>
+  </div>
+  <div class="blk"><h3>Inserts</h3>${inserts}<button type="button" class="add-row">${icon("plus")}<span>Add insert</span></button></div>
+  <div class="blk"><h3>Sends</h3>${sends}<button type="button" class="add-row">${icon("plus")}<span>Add send</span></button></div>
+  <div class="blk"><h3>Output</h3><button type="button" class="route wide">${icon("arrow")}<span>${c.out}</span>${icon("chevron")}</button></div>
 </aside>`;
 }
 
-export function mockB() {
+export function compact() {
   const sel = channels.find((c) => c.selected);
-  return `<div class="mx mB track-mix">
-  ${detailB(sel)}
-  <div class="mB-main">
-    <div class="mx-bar" role="toolbar" aria-label="Mixer"><button type="button" class="mB-open" aria-pressed="true">${icon("panel")}<span>${sel.name}</span></button><span class="mx-grow"></span><button type="button">${icon("plus")}<span>Bus</span></button></div>
-    <div class="mB-row"><div class="mB-strips">${channels.map((c) => slimB(c)).join("")}</div>${slimB(master, true)}</div>
+  return `<div class="mx mB track-mix">${toolbar(false, `<button type="button" class="mB-open" title="Show ${sel.name}'s inserts, sends and output">${icon("panel")}<span>${sel.name}</span></button>`)}
+  <div class="mB-body">
+    ${detail(sel)}
+    <div class="mB-row"><div class="mB-strips">${channels.map((c) => slim(c)).join("")}</div>${slim(master, true)}</div>
   </div>
 </div>`;
 }
 
-// ---- C: outside the box — the track overview is the mixer -----------------------------------
-
-function rowC(c, { open = false, target = false, master = false } = {}) {
-  const chips = (list) => list.join("");
-  const ins = chips(
-    c.inserts.map(
-      (i) => `<button type="button" class="chip${i.on ? "" : " off"}" title="${i.name}"><span class="dot"></span>${i.name}</button>`,
-    ),
-  );
-  const snd = chips(
-    c.sends.map((s) => `<button type="button" class="chip sendC" title="Send to ${s.to}">${icon("arrow")}${s.to} <b>${s.db}</b></button>`),
-  );
-  const meter = Math.max(...c.level);
-  return `<div class="rC${c.selected ? " selected" : ""}${target ? " target" : ""}${master ? " master" : ""}" style="--track-color:${c.color}" role="row" aria-label="${c.name}">
-  <div class="rC-name">${c.bus && c.icon === "drums" ? `<button type="button" class="quiet disclose" title="Show the kit outputs">${icon("right")}</button>` : '<span class="disclose-gap"></span>'}${name(c)}</div>
-  <div class="ms">${muteSolo(c)}</div>
-  <div class="rC-level"><input type="range" class="track-volume" min="0" max="100" value="${c.fader}" style="--fill:${c.fader}%" aria-label="Volume"><span class="hmeter" style="--l:${meter}%"></span></div>
-  <span class="num">${c.db}</span>
-  ${knob(c.pan, c.panText)}
-  <div class="rC-chips ins">${ins}<button type="button" class="chip add" title="Add an insert">${icon("plus")}</button></div>
-  <div class="rC-chips snd">${snd}${master ? "" : `<button type="button" class="chip add" title="Add a send">${icon("plus")}</button>`}</div>
-  <div class="rC-out"><button type="button" class="route">${icon("arrow")}<span>${c.out}</span>${icon("chevron")}</button></div>
-  <button type="button" class="rC-more chip" title="Inserts and sends">${c.inserts.length + c.sends.length || "+"}</button>
-</div>${
-    open
-      ? `<div class="rC-open" style="--track-color:${c.color}"><span>Trim <b>${c.trim} dB</b></span><button type="button" aria-pressed="false">${icon("phase")}<span>Phase</span></button><span class="seg"><button type="button" aria-pressed="true">L/R</button><button type="button" aria-pressed="false">M/S</button></span><span class="hint">Drag an insert to reorder it, or onto another track to copy it. Drag a send onto a bus to route it.</span></div>`
-      : ""
-  }`;
-}
-
-export function mockC() {
-  const tracks = channels.filter((c) => !c.bus || c.icon === "drums");
-  const buses = channels.filter((c) => c.bus && c.icon !== "drums");
-  return `<div class="mx mC track-mix">${toolbar('<button type="button" class="mx-chip" aria-pressed="false">Meters on the bars</button>')}
-  <div class="mC-table" role="table" aria-label="Mixer">
-    <div class="rC head" role="row"><div class="rC-name">Track</div><div class="ms"></div><div class="rC-level">Level</div><span class="num"></span><div class="track-pan">Pan</div><div class="rC-chips ins">Inserts</div><div class="rC-chips snd">Sends</div><div class="rC-out">Output</div><span class="rC-more"></span></div>
-    ${tracks.map((c, i) => rowC(c, { open: i === 0 })).join("")}
-    <div class="rC-group">Buses</div>
-    ${buses.map((c) => rowC(c, { target: true })).join("")}
-    <div class="drag-ghost" aria-hidden="true">${icon("arrow")}Send from Bass</div>
-    <div class="rC-foot">${rowC(master, { master: true })}</div>
-  </div>
-</div>`;
-}
-
-export const variants = { a: mockA, b: mockB, c: mockC };
+export const variants = { full, compact };
