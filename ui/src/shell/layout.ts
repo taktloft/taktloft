@@ -153,14 +153,17 @@ function loadSaved(): DockLayout | null {
 /**
  * Puts a serialized layout (the saved one, a personal default, a song's) into the dock.
  * Panels whose id is no longer known are removed (`known` says which are; unknown ones were
- * created as placeholders and are listed in `placeholders`). False when it can't be used (the
- * dock is empty then and the caller builds a layout).
+ * created as placeholders and are listed in `placeholders`). The serialized layout carries
+ * the titles of the language it was saved in: `titleOf` gives each panel's title in the
+ * current one (#694). False when it can't be used (the dock is empty then and the caller
+ * builds a layout).
  */
 export function restoreFrom(
   api: DockviewApi,
   dock: SerializedDockview,
   known: (id: string) => boolean,
   placeholders: Set<string>,
+  titleOf: (id: string) => string | undefined,
 ): boolean {
   if (!dock?.panels?.["score"]) return false;
   try {
@@ -170,6 +173,10 @@ export function restoreFrom(
   }
   for (const panel of [...api.panels]) {
     if (placeholders.has(panel.id) || !known(panel.id)) api.removePanel(panel);
+    else {
+      const title = titleOf(panel.id);
+      if (title !== undefined && panel.title !== title) panel.api.setTitle(title);
+    }
   }
   placeholders.clear();
   return api.getPanel("score") !== undefined;
@@ -183,10 +190,11 @@ export function restoreLayout(
   api: DockviewApi,
   known: (id: string) => boolean,
   placeholders: Set<string>,
+  titleOf: (id: string) => string | undefined,
 ): DockLayout | null {
   const saved = loadSaved();
   if (!saved) return null;
-  if (restoreFrom(api, saved, known, placeholders)) return saved;
+  if (restoreFrom(api, saved, known, placeholders, titleOf)) return saved;
   clearSavedLayout();
   return null;
 }
