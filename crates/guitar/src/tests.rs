@@ -988,3 +988,81 @@ fn a_section_groove_moves_and_accents_the_picked_notes() {
     }
     assert!((swung[0].1 - straight[0].1).abs() < 1e-6);
 }
+
+/// The frames of the releases on `string`.
+fn releases(perf: &Performance, string: u8) -> Vec<u64> {
+    perf.events
+        .iter()
+        .filter(|&&(_, s, a)| s == string && matches!(a, Action::Release))
+        .map(|&(frame, ..)| frame)
+        .collect()
+}
+
+/// A bar of four quarters: a let-ring note on string 0 on the first, the beat after it
+/// (`second`) with its notes and marks, then two rests.
+fn let_ring_bar(second: model::Beat) -> Performance {
+    let ring = model::NoteEffects {
+        let_ring: true,
+        ..Default::default()
+    };
+    bar_of(vec![
+        quarter(
+            model::BeatMarks::default(),
+            vec![fretted(0, 3, ring.clone())],
+        ),
+        second,
+        quarter(model::BeatMarks::default(), Vec::new()),
+        quarter(model::BeatMarks::default(), Vec::new()),
+    ])
+}
+
+#[test]
+fn a_ring_break_releases_the_let_ring_strings_where_it_starts() {
+    // 120 quarters per minute: the second beat starts half a second in.
+    let at = u64::from(FS) / 2;
+    let breaking = model::BeatMarks {
+        ring_break: true,
+        ..Default::default()
+    };
+    let ring = model::NoteEffects {
+        let_ring: true,
+        ..Default::default()
+    };
+
+    // On a rest, and on a beat with other strings (and its own let-ring note).
+    for notes in [Vec::new(), vec![fretted(1, 2, ring.clone())]] {
+        let own = !notes.is_empty();
+        let perf = let_ring_bar(quarter(breaking.clone(), notes));
+        let found = releases(&perf, 0);
+        assert!(
+            matches!(found.as_slice(), [f] if f.abs_diff(at) <= 1),
+            "the ringing string stops at the break: {found:?}"
+        );
+        // The break beat's own let-ring note goes on ringing.
+        assert!(!own || releases(&perf, 1).is_empty());
+    }
+
+    // Without a break the let-ring string is never released.
+    let perf = let_ring_bar(quarter(model::BeatMarks::default(), Vec::new()));
+    assert!(releases(&perf, 0).is_empty());
+}
+
+#[test]
+fn a_string_plucked_again_before_the_break_is_not_released_by_it() {
+    let breaking = model::BeatMarks {
+        ring_break: true,
+        ..Default::default()
+    };
+    // The same string again on the break beat: the new pluck ends the old note, and the
+    // break must not damp the new one.
+    let perf = let_ring_bar(quarter(
+        breaking,
+        vec![fretted(0, 5, model::NoteEffects::default())],
+    ));
+    let at = u64::from(FS) / 2;
+    let found = releases(&perf, 0);
+    assert!(
+        found.iter().all(|r| r.abs_diff(at) > 1),
+        "no release at the break: {found:?}"
+    );
+}
