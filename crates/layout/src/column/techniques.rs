@@ -211,14 +211,6 @@ impl<'a> Builder<'a, '_> {
             let to_edge = b + 1 == moments.len()
                 && any_note(&moments[b].next, has)
                 && !broken(&moments[b].next);
-            let mut line_start = 0.0;
-            if !from_edge {
-                let start = moments[a].left;
-                let w = self
-                    .display
-                    .text(label, start, baseline, LANE_TEXT, color::INK);
-                line_start = start + w + 0.3;
-            }
             // To the end of the last beat: where the next one starts.
             let end = if to_edge {
                 width
@@ -228,6 +220,21 @@ impl<'a> Builder<'a, '_> {
                     .map_or(width - 0.6, |m| m.left - 0.3)
                     .max(moments[b].right + 0.3)
             };
+            let mut line_start = 0.0;
+            if !from_edge {
+                let start = moments[a].left;
+                // A run cut short by a ring break may be too short for its label: only the
+                // line and its end are drawn, so the label doesn't run into the next one.
+                let cut_short = b + 1 < moments.len() && broken(&moments[b + 1].beats);
+                if cut_short && start + text_width(label) * LANE_TEXT + 0.6 > end {
+                    line_start = start;
+                } else {
+                    let w = self
+                        .display
+                        .text(label, start, baseline, LANE_TEXT, color::INK);
+                    line_start = start + w + 0.3;
+                }
+            }
             if end > line_start + 0.3 {
                 dashed(
                     &mut self.display,

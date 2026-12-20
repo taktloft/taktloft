@@ -143,3 +143,17 @@ fn a_ring_break_splits_the_let_ring_line_and_starts_a_new_label() {
     beats[2].marks.ring_break = true;
     assert_eq!(label(&score), 1);
 }
+
+#[test]
+fn a_let_ring_run_too_short_for_its_label_is_drawn_without_it() {
+    let mut score = guitar_score(1);
+    let beats = &mut score.tracks[0].staves[0].bars[0].voices[0].beats;
+    for beat in beats.iter_mut() {
+        beat.duration.value = NoteValue::ThirtySecond;
+        beat.notes[0].effects.let_ring = true;
+    }
+    beats[1].marks.ring_break = true;
+    let layout = all_columns(&score);
+    // The first run is one narrow beat: its label would run into the second one's.
+    assert_eq!(glyph_count(layout.column(0).unwrap(), text_glyph('g')), 1);
+}
