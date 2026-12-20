@@ -344,7 +344,7 @@ const songs = installSongs({
   ready: firstPage,
 });
 const { songTabs, setTabsKnown, startShown, frontSong, memory, showDirty, retitle, saved, showTitle } = songs;
-const { refreshTabs, ensureCursor, chooseSong, newSong, closeSong, switchStep, confirmAll } = songs;
+const { refreshTabs, ensureCursor, chooseSong, newSong, closeSong, reopenClosed, switchStep, confirmAll } = songs;
 
 // ---- Track list and mixer state ----------------------------------------------------------
 
@@ -383,6 +383,7 @@ const editor = installEditor(view, transport, {
   save: (asNew) => void session.save(asNew),
   newSong: () => void newSong(),
   closeSong: () => void closeSong(),
+  reopenSong: () => void reopenClosed(),
   switchSong: (step) => switchStep(step),
   zoom: (factor) => view.setZoom(factor === null ? defaultZoom : view.zoom * factor),
   showMessage: (text) => showMessage(text),

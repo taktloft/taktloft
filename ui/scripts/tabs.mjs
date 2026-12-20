@@ -272,6 +272,48 @@ await page.waitForFunction(() => document.querySelectorAll("#song-tabs [role=tab
 await inFront(demo);
 check("Ctrl+W closes an unchanged song without asking", !(await page.$("#unsaved")) && (await active()).id === demo);
 
+// ---- Ctrl+Shift+T reopens closed tabs, newest first; Ctrl+T is a second Ctrl+N (#705) ---------------
+// Closed so far: the imported file (a clean tab in the back, first in the row); the new songs
+// have no file and are not remembered.
+await page.keyboard.press("Control+Shift+T");
+await page.waitForFunction(() => document.querySelectorAll("#song-tabs [role=tab]").length === 2, null, { timeout: 10000 });
+// The tab goes back to its old place a moment after it opened.
+await page
+  .waitForFunction(() => document.querySelector("#song-tabs [role=tab] .song-tab-name")?.textContent === "drum-tabs.gp", null, { timeout: 5000 })
+  .catch(() => undefined);
+list = await tabs();
+await inFront(list.find((t) => t.active).id);
+check("Ctrl+Shift+T reopens the closed file in its old place, in front", list[0].name === "drum-tabs.gp" && list[0].active, list);
+await page.keyboard.press("Control+Shift+T");
+await page.waitForFunction(() => /No closed song|Kein geschlossener/.test(document.getElementById("status")?.textContent ?? ""), null, { timeout: 5000 }).catch(() => undefined);
+check("pressed again with nothing left, it does nothing", (await tabs()).length === 2);
+await page.keyboard.press("Control+t");
+await page.waitForFunction(() => document.querySelectorAll("#song-tabs [role=tab]").length === 3);
+await inFront((await active()).id);
+check("Ctrl+T starts a new song like Ctrl+N", (await trackCount()) === 1 && (await active()).name === "Untitled", await tabs());
+await page.keyboard.press("Control+w");
+await page.waitForFunction(() => document.querySelectorAll("#song-tabs [role=tab]").length === 2);
+await inFront((await active()).id);
+const fileTab = (await tabs()).find((t) => t.name === "drum-tabs.gp").id;
+await page.locator(`#song-tabs [data-song="${fileTab}"]`).click();
+await inFront(fileTab);
+await page.keyboard.press("Control+w");
+await page.waitForFunction(() => document.querySelectorAll("#song-tabs [role=tab]").length === 1);
+await inFront(demo);
+await page.keyboard.press("Control+Shift+T");
+await page.waitForFunction(() => document.querySelectorAll("#song-tabs [role=tab]").length === 2, null, { timeout: 10000 });
+await page
+  .waitForFunction(() => document.querySelector("#song-tabs [role=tab] .song-tab-name")?.textContent === "drum-tabs.gp", null, { timeout: 5000 })
+  .catch(() => undefined);
+check("the song with a file comes back", (await tabs())[0]?.name === "drum-tabs.gp", await tabs());
+await inFront((await active()).id);
+await page.keyboard.press("Control+Shift+T");
+await page.waitForTimeout(500);
+check("the new songs closed before it are not remembered", (await tabs()).length === 2, await tabs());
+await page.keyboard.press("Control+w");
+await page.waitForFunction(() => document.querySelectorAll("#song-tabs [role=tab]").length === 1);
+await inFront(demo);
+
 // ---- All tabs come back after a restart --------------------------------------------------------------
 await page.keyboard.press("Control+n");
 await page.waitForFunction(() => document.querySelectorAll("#song-tabs [role=tab]").length === 2);

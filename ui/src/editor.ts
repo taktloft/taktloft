@@ -31,6 +31,8 @@ export interface EditorHooks {
   newSong(): void;
   /** Closes the song in front (asks about unsaved changes). */
   closeSong(): void;
+  /** Reopens the song tab closed last (Ctrl+Shift+T); each press goes one further back. */
+  reopenSong(): void;
   /** Brings the next (1) or previous (-1) tab to the front. */
   switchSong(step: number): void;
   /** Zooms the score by a factor, or back to the default size (null). */
@@ -442,6 +444,9 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
       case "closeSong":
         hooks.closeSong();
         break;
+      case "reopenSong":
+        hooks.reopenSong();
+        break;
       case "switchSong":
         hooks.switchSong(action.step);
         break;
@@ -468,7 +473,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
     if (tag === "BUTTON" && event.key === "Enter") return;
     const action = resolve(event);
     if (!action) return;
-    if (hooks.startShown?.() && action.kind !== "newSong" && action.kind !== "open") return;
+    if (hooks.startShown?.() && action.kind !== "newSong" && action.kind !== "reopenSong" && action.kind !== "open") return;
     event.preventDefault();
     if (action.kind === "digit") typeDigit(digitOf(event), event.timeStamp);
     else perform(action, event.timeStamp, event.repeat);

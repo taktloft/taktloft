@@ -31,6 +31,7 @@ import { SongTabStrip } from "../songtabs";
 import type { ScoreView } from "../view";
 import { canvas, dropOverlay, loopButton, pageViewButton, status, titleElement } from "./elements";
 import { problemText } from "./messages";
+import { createClosedSongs, reopenPath } from "./closed";
 import { createSerial } from "./serial";
 
 /** What the songs need from the rest of the window. */
@@ -272,16 +273,18 @@ export function installSongs(deps: SongDeps) {
 
   /** Opens a song in a new tab (or brings its tab to the front, if it is open); playback stops.
    * On error the song in front stays. */
-  async function openSong(source: SongSource): Promise<void> {
+  async function openSong(source: SongSource): Promise<boolean> {
     const name = sourceName(source);
     const before = status.textContent;
     status.textContent = m.opening({ name });
     try {
       await frontChange(() => transport.open(source));
       status.textContent = m.opened({ name });
+      return true;
     } catch (error) {
       status.textContent = before;
       showMessage(error instanceof OpenFailure ? problemText(error.problem) : m.error({ message: String(error) }));
+      return false;
     } finally {
       focusMain();
     }
@@ -393,6 +396,33 @@ export function installSongs(deps: SongDeps) {
     });
   }
 
+  /** The tabs closed lately, for Ctrl+Shift+T (#705). */
+  const closedSongs = createClosedSongs();
+
+  /** Remembers a closed song if it is gone from the tabs and a file can bring it back. */
+  function rememberClosed(song: SongTabs["songs"][number], index: number): void {
+    if (songTabs().songs.some((s) => s.id === song.id)) return;
+    const path = reopenPath(song);
+    if (path !== null) closedSongs.remember(path, index);
+  }
+
+  /** Reopens the song closed last, in the place its tab had; each call goes one further back.
+   * A file that can't be opened is passed over with a message (the next call tries the one
+   * before). A song that is open again just comes to the front. */
+  async function reopenClosed(): Promise<void> {
+    const closed = closedSongs.take();
+    if (!closed) {
+      status.textContent = m.nothingToReopen();
+      return;
+    }
+    const before = new Set(songTabs().songs.map((s) => s.id));
+    if (!(await openSong({ path: closed.path }))) return;
+    const { songs, active } = songTabs();
+    // Only a tab that is new goes back to its old place.
+    if (before.has(active) || songs.length < 2) return;
+    await moveSong(active, Math.min(closed.index, songs.length - 1));
+  }
+
   let closing = false;
 
   /** Closes the song `id` (the one in front by default). A song with unsaved changes comes to
@@ -403,9 +433,11 @@ export function installSongs(deps: SongDeps) {
     try {
       const song = songTabs().songs.find((s) => s.id === id);
       if (!song) return;
+      const index = songTabs().songs.indexOf(song);
       if (id !== songTabs().active) {
         if (!song.dirty) {
           applyTabs(await transport.closeSong(id, false, m.newSongTrack()));
+          rememberClosed(song, index);
           return;
         }
         await switchSong(id);
@@ -413,6 +445,7 @@ export function installSongs(deps: SongDeps) {
       }
       if ((await session.confirmUnsaved()) === "cancel") return;
       await frontChange(() => transport.closeSong(id, true, m.newSongTrack()));
+      rememberClosed(song, index);
     } catch (error) {
       showMessage(m.error({ message: String(error) }));
     } finally {
@@ -546,6 +579,7 @@ export function installSongs(deps: SongDeps) {
     chooseSong,
     newSong,
     closeSong,
+    reopenClosed,
     switchStep,
     confirmAll,
     openSongs,
