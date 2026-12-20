@@ -246,3 +246,75 @@ pub mod drums {
         KIT.iter().position(|&(_, _, note)| note == midi)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn harmonic(fret: f32) -> Harmonic {
+        Harmonic {
+            kind: "Natural".to_string(),
+            fret,
+        }
+    }
+
+    #[test]
+    fn a_tie_takes_what_the_note_before_has_and_keeps_its_own() {
+        let before = NoteEffects {
+            palm_mute: true,
+            let_ring: true,
+            dead: true,
+            vibrato: true,
+            ghost: true,
+            accent_flags: 1,
+            hammer_pull: true,
+            tapped: true,
+            slide_flags: 2,
+            trill: Some(3),
+            harmonic: Some(harmonic(12.0)),
+            dynamic: Some(Dynamic::FF),
+            ..NoteEffects::default()
+        };
+        // Nothing of its own: the carried effects, and nothing that belongs to one attack.
+        let plain = before.continued_by(&NoteEffects::default());
+        assert!(plain.palm_mute && plain.let_ring && plain.dead && plain.vibrato);
+        assert_eq!(plain.harmonic, Some(harmonic(12.0)));
+        assert_eq!(plain.dynamic, Some(Dynamic::FF));
+        assert!(!plain.ghost && !plain.hammer_pull && !plain.tapped);
+        assert_eq!(
+            (plain.accent_flags, plain.slide_flags, plain.trill),
+            (0, 0, None)
+        );
+        // Its own settings win.
+        let own = NoteEffects {
+            harmonic: Some(harmonic(7.0)),
+            dynamic: Some(Dynamic::PP),
+            ..NoteEffects::default()
+        };
+        let mixed = before.continued_by(&own);
+        assert_eq!(mixed.harmonic, Some(harmonic(7.0)));
+        assert_eq!(mixed.dynamic, Some(Dynamic::PP));
+        // Each flag comes from either note.
+        for pick in 0..4 {
+            let flags = |on: bool, i: usize| on && pick == i;
+            let a = NoteEffects {
+                palm_mute: flags(true, 0),
+                let_ring: flags(true, 1),
+                dead: flags(true, 2),
+                vibrato: flags(true, 3),
+                ..NoteEffects::default()
+            };
+            let b = a.continued_by(&NoteEffects::default());
+            assert_eq!(b, a.continued_by(&NoteEffects::default()));
+            assert_eq!(
+                (b.palm_mute, b.let_ring, b.dead, b.vibrato),
+                (a.palm_mute, a.let_ring, a.dead, a.vibrato)
+            );
+            let c = NoteEffects::default().continued_by(&a);
+            assert_eq!(
+                (c.palm_mute, c.let_ring, c.dead, c.vibrato),
+                (a.palm_mute, a.let_ring, a.dead, a.vibrato)
+            );
+        }
+    }
+}
