@@ -101,20 +101,21 @@ function detail(c) {
   const sends = c.sends
     .map(
       (s) =>
-        `<div class="d-send"><span class="d-name">${icon("arrow")}${s.to}</span><span class="d-value">${s.db} dB</span><input type="range" class="track-volume" min="0" max="100" value="${s.fill}" style="--fill:${s.fill}%" aria-label="Send level to ${s.to}"><span class="seg" role="group" aria-label="Where the send takes the signal"><button type="button" aria-pressed="true">Pre</button><button type="button" aria-pressed="false">Post</button></span></div>`,
+        `<div class="d-send" data-tap="${s.pre ? "pre" : "post"}"><span class="d-name">${icon("arrow")}${s.to}</span><span class="d-value">${s.db} dB</span><input type="range" class="track-volume" min="0" max="100" value="${s.fill}" style="--fill:${s.fill}%" aria-label="Send level to ${s.to}"><span class="seg" role="group" aria-label="Where the send takes the signal"><button type="button" aria-pressed="${!!s.pre}">Pre</button><button type="button" aria-pressed="${!s.pre}">Post</button></span></div>`,
     )
     .join("");
-  return `<aside class="dB" style="--track-color:${c.color}" aria-label="Channel ${c.name}">
+  return `<aside class="dB" data-flow-root style="--track-color:${c.color}" aria-label="Channel ${c.name}">
   <header class="dB-head">${icon(c.icon, "ch-icon")}<div><b>${c.name}</b><small>${c.sub}</small></div></header>
-  <div class="blk"><h3>Input</h3>
+  <div class="blk" data-flow="input"><h3>Input</h3>
     <div class="d-grid">
       <span class="d-label">Trim</span><input type="range" class="track-volume" min="0" max="100" value="50" style="--fill:50%" aria-label="Trim"><span class="d-value">${c.trim} dB</span>
       <span class="d-label">Phase</span><button type="button" class="d-phase" aria-pressed="false">${icon("phase")}<span>Invert</span></button><span></span>
     </div>
   </div>
-  <div class="blk"><h3>Inserts</h3>${inserts}<button type="button" class="add-row">${icon("plus")}<span>Add insert</span></button></div>
-  <div class="blk"><h3>Sends</h3>${sends}<button type="button" class="add-row">${icon("plus")}<span>Add send</span></button></div>
-  <div class="blk"><h3>Output</h3><button type="button" class="route wide">${icon("arrow")}<span>${c.out}</span>${icon("chevron")}</button></div>
+  <div class="blk" data-flow="inserts"><h3>Inserts</h3>${inserts}<button type="button" class="add-row">${icon("plus")}<span>Add insert</span></button></div>
+  <div class="blk" data-flow="fader"><h3>Volume &amp; pan</h3><div class="d-vol">${knob(c.pan, c.panText)}<div class="ms">${muteSolo(c)}</div><span class="db" role="textbox" tabindex="0" aria-label="Level">${c.db} dB</span></div></div>
+  <div class="blk" data-flow="sends"><h3>Sends</h3>${sends}<button type="button" class="add-row">${icon("plus")}<span>Add send</span></button></div>
+  <div class="blk" data-flow="output"><h3>Output</h3><button type="button" class="route wide">${icon("arrow")}<span>${c.out}</span>${icon("chevron")}</button></div>
 </aside>`;
 }
 
@@ -126,6 +127,56 @@ export function compact() {
     <div class="mB-row"><div class="mB-strips">${channels.map((c) => slim(c)).join("")}</div>${slim(master, true)}</div>
   </div>
 </div>`;
+}
+
+/** Draws the signal flow in the detail column (runs in the page, after layout): a thin line
+ * through input, inserts, volume and pan and output, a dot at each block, an arrowhead
+ * halfway between two dots, and a dashed branch to each send from where it taps the signal: after the fader
+ * (post) or after the inserts, before the fader (pre). In the app this is the same drawing,
+ * redone when the column changes size. */
+export function drawFlow() {
+  for (const root of document.querySelectorAll("[data-flow-root]")) {
+    root.querySelector(":scope > svg.flow")?.remove();
+    const box = root.getBoundingClientRect();
+    const zoom = box.width / root.offsetWidth || 1;
+    const y = (r, f = 0.5) => (r.top + r.height * f - box.top) / zoom + root.scrollTop;
+    const X = 9; // the main line
+    const L = 3; // the lane of pre-fader sends
+    const block = (k) => root.querySelector(`[data-flow="${k}"]`);
+    const head = (k) => y(block(k).querySelector("h3").getBoundingClientRect());
+    const rect = (k) => block(k).getBoundingClientRect();
+    const parts = [];
+    const line = (d, cls = "") => parts.push(`<path class="${cls}" d="${d}"/>`);
+    const dot = (cy, cls = "") => parts.push(`<circle class="${cls}" cx="${X}" cy="${cy}" r="2.6"/>`);
+    const arrow = (cy) => parts.push(`<path class="head" d="M${X - 3} ${cy - 2}l3 3 3-3"/>`);
+    const main = ["input", "inserts", "fader", "output"];
+    const ys = main.map(head);
+    line(`M${X} ${ys[0]}V${y(rect("output"), 1) - 6}`, "main");
+    main.forEach((k, i) => dot(ys[i], "node"));
+    // An arrowhead halfway between two blocks' dots, pointing down the chain (the gaps
+    // between blocks are too narrow for one, and the pre-fader tap sits in one of them).
+    for (let i = 0; i < ys.length - 1; i++) arrow((ys[i] + ys[i + 1]) / 2);
+    const preTap = (y(rect("inserts"), 1) + y(rect("fader"), 0)) / 2 - 3;
+    let pre = false;
+    for (const s of root.querySelectorAll("[data-tap]")) {
+      const r = s.getBoundingClientRect();
+      const cy = y(r, 0.3);
+      const x2 = (r.left - box.left) / zoom;
+      if (s.dataset.tap === "pre") {
+        pre = true;
+        line(`M${X} ${preTap}H${L}V${cy}H${x2}`, "branch");
+      } else {
+        line(`M${X} ${cy}H${x2}`, "branch");
+        dot(cy, "tap");
+      }
+    }
+    if (pre) dot(preTap, "tap");
+    const h = root.scrollHeight;
+    root.insertAdjacentHTML(
+      "afterbegin",
+      `<svg class="flow" aria-hidden="true" width="100%" height="${h}" style="height:${h}px">${parts.join("")}</svg>`,
+    );
+  }
 }
 
 export const variants = { full, compact };
