@@ -116,9 +116,15 @@ impl RecentFiles {
         Ok(true)
     }
 
-    /// Whether `path` is in the list (exactly as listed).
+    /// Whether `path` is in the list. Paths are compared canonicalized, as `remember` stores
+    /// them, so another spelling of a listed file counts too: on Windows the list holds the
+    /// `\\?\` form while a song knows its file as it was opened (#711).
     pub fn contains(&self, path: &Path) -> bool {
-        self.list().iter().any(|f| f.path == path)
+        let canonical = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+        let wanted = canonical(path);
+        self.list()
+            .iter()
+            .any(|f| f.path == path || canonical(&f.path) == wanted)
     }
 
     /// The list for the UI, the last opened first.
@@ -231,6 +237,22 @@ mod tests {
         assert!(!recent.forget(&gone).unwrap());
         assert!(!recent.contains(&gone));
         assert_eq!(recent.list().len(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn another_spelling_of_a_listed_file_is_in_the_list() {
+        // The list holds canonical paths; a song knows its file as it was opened (#711).
+        let dir = temp("spelling");
+        let recent = RecentFiles::new(dir.join("recent.json"));
+        std::fs::create_dir_all(dir.join("uploads")).unwrap();
+        let file = dir.join("uploads/song.gp");
+        std::fs::write(&file, b"s").unwrap();
+        let other = dir.join("uploads/../uploads/song.gp");
+        recent.remember(&other).unwrap();
+        assert!(recent.contains(&other));
+        assert!(recent.contains(&file));
+        assert!(!recent.contains(&dir.join("uploads/other.gp")));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
