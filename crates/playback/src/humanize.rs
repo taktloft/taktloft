@@ -220,7 +220,7 @@ impl Variation {
 /// The player of one track.
 #[derive(Clone, Copy, Debug)]
 pub struct Humanizer {
-    /// 0 (exact, then there is no humanizer) to 1.
+    /// 0 (exact, then there is no humanizer) to 1, in Adrian mode to 3.
     amount: f64,
     seed: u32,
     profile: Profile,

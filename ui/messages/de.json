@@ -171,6 +171,8 @@
   "inspectorSongCopyright": "Copyright",
   "inspectorSongSubtitle": "Untertitel",
   "inspectorSongTabber": "Tabulatur von",
+  "adrianModeOn": "Adrian-Modus aktiviert",
+  "adrianModeOff": "Adrian-Modus deaktiviert",
   "inspectorTrackHumanize": "Humanisieren (%)",
   "inspectorTrackHumanizeSlider": "Humanisieren, Regler",
   "inspectorTrackHumanizeHint": "Wie stark der Spieler dieser Spur von den Noten abweicht: Timing und Anschlagstärke, und wo er zum Schlag sitzt; bei Zupf- und Tasteninstrumenten auch die Verzögerung zwischen den Tönen eines Akkords, bei Gitarre und Bass auf Taktloft Guitar oder Taktloft Bass auch die Anschlagsart. 0 % ist exakt.",

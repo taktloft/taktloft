@@ -396,18 +396,25 @@ pub(super) fn plan(
                 }),
             });
         }
-        if let Some(percent) = track.humanize {
-            if percent > 100 {
-                return Err(Error::Request(format!(
-                    "humanize is a percent, 0 to 100, not {percent}"
-                )));
-            }
+        if track.humanize.is_some() || track.adrian_mode.is_some() {
             let current = score
                 .tracks
                 .iter()
                 .find(|t| t.id == id)
                 .ok_or(crate::not_found("track", id))?;
-            let humanize = model::Humanize::new(percent);
+            let mut humanize = current.humanize;
+            if let Some(on) = track.adrian_mode {
+                humanize = humanize.with_adrian(on);
+            }
+            if let Some(percent) = track.humanize {
+                if percent > humanize.max() {
+                    return Err(Error::Request(format!(
+                        "humanize is a percent, 0 to {}, not {percent}",
+                        humanize.max()
+                    )));
+                }
+                humanize = humanize.with_percent(percent);
+            }
             if humanize != current.humanize {
                 ops.push(Op::SetTrackProperty {
                     track: id,

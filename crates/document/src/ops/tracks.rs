@@ -108,7 +108,12 @@ impl Document {
                         TrackProperty::Notation(old.notation)
                     }
                     TrackProperty::Humanize(humanize) => {
-                        if humanize == Humanize::DEFAULT {
+                        if humanize.is_adrian() {
+                            map.insert(schema::ADRIAN_KEY, true)?;
+                        } else if map.get(schema::ADRIAN_KEY).is_some() {
+                            map.delete(schema::ADRIAN_KEY)?;
+                        }
+                        if humanize.percent() == Humanize::DEFAULT.percent() {
                             if map.get(schema::HUMANIZE_KEY).is_some() {
                                 map.delete(schema::HUMANIZE_KEY)?;
                             }

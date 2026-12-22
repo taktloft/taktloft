@@ -487,10 +487,17 @@ pub fn track() -> impl Strategy<Value = Track> {
         vec(staff(), 1..=2),
         option::weighted(0.2, drum_lanes()),
         (any::<bool>(), any::<bool>()),
-        0u8..=100,
+        (0u16..=Humanize::ADRIAN_MAX, any::<bool>()),
     )
         .prop_map(
-            |((name, short_name, color), instrument, staves, drum_lanes, (standard, tab), h)| {
+            |(
+                (name, short_name, color),
+                instrument,
+                staves,
+                drum_lanes,
+                (standard, tab),
+                (h, a),
+            )| {
                 Track {
                     id: PLACEHOLDER,
                     name,
@@ -500,7 +507,7 @@ pub fn track() -> impl Strategy<Value = Track> {
                     staves,
                     drum_lanes,
                     notation: Notation { standard, tab },
-                    humanize: Humanize::new(h),
+                    humanize: Humanize::DEFAULT.with_adrian(a).with_percent(h),
                 }
             },
         )

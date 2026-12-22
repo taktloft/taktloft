@@ -198,3 +198,26 @@ fn a_repeat_makes_the_song_longer_by_the_repeated_bars() {
         "{before} -> {after}, bar {bar_one}"
     );
 }
+
+/// #713: in Adrian mode a track goes up to 300 %; switching it off brings it back to 100 %,
+/// each in one undo step.
+#[test]
+fn adrian_mode_of_a_track() {
+    let mut engine = Engine::demo();
+    let target = cursor_on(&engine, 0);
+    let read = |engine: &Engine| {
+        let track = inspect(engine, target.clone())["track"].clone();
+        (track["adrianMode"].clone(), track["humanize"].clone())
+    };
+    let to =
+        |engine: &mut Engine, track: Value| set(engine, target.clone(), json!({ "track": track }));
+    assert_eq!(read(&engine), (json!(false), json!(50)));
+    to(&mut engine, json!({"adrianMode": true})).unwrap();
+    to(&mut engine, json!({"humanize": 300})).unwrap();
+    assert!(to(&mut engine, json!({"humanize": 301})).is_err());
+    assert_eq!(read(&engine), (json!(true), json!(300)));
+    to(&mut engine, json!({"adrianMode": false})).unwrap();
+    assert_eq!(read(&engine), (json!(false), json!(100)));
+    undo(&mut engine);
+    assert_eq!(read(&engine), (json!(true), json!(300)));
+}

@@ -379,7 +379,9 @@ pub struct PartialTrackJson {
     pub notation: Option<NotationJson>,
     /// How much the track's player varies timing, strength and touch, in percent, 0 (exact)
     /// to 100; a new track starts at 50 (#606).
-    pub humanize: Option<u8>,
+    pub humanize: Option<u16>,
+    /// Adrian mode (#713): `humanize` goes up to 300. Off, an amount above 100 becomes 100.
+    pub adrian_mode: Option<bool>,
     /// `true`: a grand staff (a second staff is added), `false`: a single staff (the notes of
     /// the other staves move onto the first). Issue #141.
     pub grand_staff: Option<bool>,

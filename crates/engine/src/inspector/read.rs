@@ -48,6 +48,7 @@ pub(super) fn track_json(index: usize, track: &Track) -> TrackJson {
             tab: track.notation.tab,
         },
         humanize: track.humanize.percent(),
+        adrian_mode: track.humanize.is_adrian(),
         staves: track
             .staves
             .iter()

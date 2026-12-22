@@ -37,6 +37,7 @@ const here = import.meta.dirname;
 const TESTS = {
   "addtrack.mjs": { args: ["--demo"], seconds: 20 },
   "areas.mjs": { args: ["--demo"], seconds: 30 },
+  "adrian.mjs": { args: ["--demo"], seconds: 10 },
   "audioexport.mjs": { args: ["--demo"], seconds: 10 },
   "automation.mjs": { args: ["--demo"], seconds: 25 },
   "bend.mjs": { args: ["--demo"], seconds: 15 },
