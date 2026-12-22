@@ -6,10 +6,16 @@
 import { createEffect, createRenderEffect, createSignal, For, type JSX, Show } from "solid-js";
 import { m } from "../../i18n";
 
-export function Row(props: { label: string; children: JSX.Element }) {
+export function Row(props: { label: string; children: JSX.Element; onLabelTripleClick?: (label: HTMLElement) => void }) {
   return (
     <label class="edit-row">
-      <span>{props.label}</span>
+      <span
+        // A third click in a row would select the label's text.
+        onMouseDown={(event) => props.onLabelTripleClick && event.detail > 1 && event.preventDefault()}
+        onClick={(event) => event.detail === 3 && props.onLabelTripleClick?.(event.currentTarget)}
+      >
+        {props.label}
+      </span>
       {props.children}
     </label>
   );
@@ -63,6 +69,7 @@ export function SliderField(props: {
   value: number;
   disabled?: boolean;
   onCommit: (value: number) => void;
+  onLabelTripleClick?: (label: HTMLElement) => void;
 }) {
   const [shown, setShown] = createSignal<number | null>(null);
   const value = () => shown() ?? props.value;
@@ -73,7 +80,7 @@ export function SliderField(props: {
     props.onCommit(Math.round(clamped / props.step) * props.step);
   };
   return (
-    <Row label={props.label}>
+    <Row label={props.label} onLabelTripleClick={props.onLabelTripleClick}>
       <span class="edit-pair">
         <input
           type="range"

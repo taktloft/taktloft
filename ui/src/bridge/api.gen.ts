@@ -289,6 +289,8 @@ export type PartialTrackJson = {
    * to 100; a new track starts at 50 (#606).
    */
   humanize?: number | null;
+  /** Adrian mode (#713): `humanize` goes up to 300. Off, an amount above 100 becomes 100. */
+  adrianMode?: boolean | null;
   /**
    * `true`: a grand staff (a second staff is added), `false`: a single staff (the notes of
    * the other staves move onto the first). Issue #141.
@@ -605,6 +607,8 @@ export type TrackJson = {
    * (#606).
    */
   humanize: number;
+  /** Whether the track is in Adrian mode (#713), with `humanize` up to 300. */
+  adrianMode: boolean;
   staves: Array<StaffJson>;
   drumPieces: Array<PieceJson>;
 };

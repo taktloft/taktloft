@@ -26,27 +26,69 @@ pub struct Track {
 /// How much a track's player humanizes, in percent: 0 is machine-exact, 100 the loosest. A
 /// track that doesn't say gets [`Humanize::DEFAULT`], half. What it varies depends on the
 /// instrument (`guitar::hand` for the guitar engine, `playback::humanize` for the rest).
+///
+/// A track in Adrian mode (#713) goes up to [`Humanize::ADRIAN_MAX`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct Humanize(u8);
+pub struct Humanize {
+    percent: u16,
+    adrian: bool,
+}
 
 impl Humanize {
-    pub const FULL: Humanize = Humanize(100);
-    pub const NONE: Humanize = Humanize(0);
+    /// The most percent without Adrian mode.
+    pub const MAX: u16 = 100;
+    /// The most percent in Adrian mode.
+    pub const ADRIAN_MAX: u16 = 300;
+    pub const FULL: Humanize = Humanize::new(Humanize::MAX);
+    pub const NONE: Humanize = Humanize::new(0);
     /// What a track gets that doesn't say (#606).
-    pub const DEFAULT: Humanize = Humanize(50);
+    pub const DEFAULT: Humanize = Humanize::new(50);
 
-    /// The amount in percent; above 100 counts as 100.
-    pub fn new(percent: u8) -> Humanize {
-        Humanize(percent.min(100))
+    /// The amount in percent, not in Adrian mode; above [`Humanize::MAX`] counts as that.
+    pub const fn new(percent: u16) -> Humanize {
+        Humanize {
+            percent: if percent > Humanize::MAX {
+                Humanize::MAX
+            } else {
+                percent
+            },
+            adrian: false,
+        }
     }
 
-    pub fn percent(self) -> u8 {
-        self.0
+    /// The same amount with Adrian mode on or off; off, it is at most [`Humanize::MAX`].
+    pub fn with_adrian(self, adrian: bool) -> Humanize {
+        Humanize { adrian, ..self }.with_percent(self.percent)
     }
 
-    /// The amount from 0 to 1.
+    /// Another amount, at most what the mode allows.
+    pub fn with_percent(self, percent: u16) -> Humanize {
+        Humanize {
+            percent: percent.min(self.max()),
+            ..self
+        }
+    }
+
+    pub fn is_adrian(self) -> bool {
+        self.adrian
+    }
+
+    /// The most percent this track can have.
+    pub fn max(self) -> u16 {
+        if self.adrian {
+            Humanize::ADRIAN_MAX
+        } else {
+            Humanize::MAX
+        }
+    }
+
+    pub fn percent(self) -> u16 {
+        self.percent
+    }
+
+    /// The amount from 0 to 1, in Adrian mode up to 3.
     pub fn amount(self) -> f64 {
-        f64::from(self.0) / 100.0
+        f64::from(self.percent) / 100.0
     }
 }
 
@@ -343,6 +385,16 @@ mod tests {
         assert_eq!(Humanize::DEFAULT.percent(), 50);
         assert_eq!(Humanize::new(250).percent(), 100);
         assert_eq!(Humanize::new(40).amount(), 0.4);
+        let adrian = Humanize::new(100).with_adrian(true);
+        assert!(adrian.is_adrian() && !Humanize::DEFAULT.is_adrian());
+        assert_eq!(adrian.percent(), 100);
+        assert_eq!(adrian.with_percent(300).amount(), 3.0);
+        assert_eq!(adrian.with_percent(400).percent(), 300);
+        assert_eq!(adrian.with_percent(250).with_adrian(false), Humanize::FULL);
+        assert_eq!(
+            adrian.with_percent(40).with_adrian(false),
+            Humanize::new(40)
+        );
     }
 
     #[test]

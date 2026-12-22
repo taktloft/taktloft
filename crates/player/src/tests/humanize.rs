@@ -10,7 +10,7 @@ use super::*;
 fn humanized(amount: u8) -> Score {
     let mut score = score("gp5/repeat-close.gp5");
     for track in &mut score.tracks {
-        track.humanize = model::Humanize::new(amount);
+        track.humanize = model::Humanize::new(amount.into());
     }
     score
 }

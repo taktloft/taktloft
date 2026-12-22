@@ -171,6 +171,8 @@
   "inspectorSongCopyright": "Copyright",
   "inspectorSongSubtitle": "Subtitle",
   "inspectorSongTabber": "Tabbed by",
+  "adrianModeOn": "Adrian mode activated",
+  "adrianModeOff": "Adrian mode deactivated",
   "inspectorTrackHumanize": "Humanize (%)",
   "inspectorTrackHumanizeSlider": "Humanize, slider",
   "inspectorTrackHumanizeHint": "How much this track's player varies what is written: timing and strength, and where they sit against the beat; for plucked and keyboard instruments also the delay between the notes of a chord, for guitar and bass on Taktloft Guitar or Taktloft Bass also touch. 0 % is exact.",

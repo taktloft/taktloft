@@ -9,6 +9,7 @@ import { Show } from "solid-js";
 import type { AppStore } from "../../app/store";
 import { m } from "../../i18n";
 import { openAddTrack, openChangeInstrument } from "./addtrack";
+import { showPopup } from "../../popup";
 import { Check, Row, SelectField, SliderField, TextField } from "./fields";
 import { change, useInspection } from "./inspection";
 
@@ -42,6 +43,14 @@ export function AddTrack(props: { app: AppStore }) {
   );
 }
 
+/** Switches a track's Adrian mode (#713) and says so in `page`, the window the panel is in. */
+async function toggleAdrianMode(app: AppStore, track: { id: string; adrianMode: boolean }, page: Document) {
+  const adrianMode = !track.adrianMode;
+  if (await change(app, { track: { track: track.id, adrianMode } }, true)) {
+    showPopup(page, adrianMode ? m.adrianModeOn() : m.adrianModeOff());
+  }
+}
+
 export function TrackFields(props: { app: AppStore }) {
   const data = useInspection(true);
   const track = () => data()?.track ?? null;
@@ -63,10 +72,11 @@ export function TrackFields(props: { app: AppStore }) {
             label={m.inspectorTrackHumanize()}
             sliderLabel={m.inspectorTrackHumanizeSlider()}
             min={0}
-            max={100}
+            max={t().adrianMode ? 300 : 100}
             step={1}
             value={t().humanize}
             onCommit={(humanize) => void change(props.app, { track: { track: t().id, humanize } }, true)}
+            onLabelTripleClick={(label) => void toggleAdrianMode(props.app, t(), label.ownerDocument)}
           />
           <p class="pending">{m.inspectorTrackHumanizeHint()}</p>
           <button type="button" id="change-instrument-open" onClick={() => void openChangeInstrument(props.app)} title={m.inspectorChangeInstrumentTooltip()}>

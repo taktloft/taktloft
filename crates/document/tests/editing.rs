@@ -459,6 +459,25 @@ fn humanize_amount_of_a_track() {
     assert_eq!(d.score().tracks[0].humanize, Humanize::DEFAULT);
 }
 
+/// #713: Adrian mode and an amount above 100 % are saved with the track.
+#[test]
+fn adrian_mode_is_saved_with_the_track() {
+    let mut d = document();
+    let track = d.score().tracks[0].id;
+    let adrian = Humanize::DEFAULT.with_adrian(true).with_percent(300);
+    let set = |humanize| Op::SetTrackProperty {
+        track,
+        property: TrackProperty::Humanize(humanize),
+    };
+    let (_, score) = round_trip(&mut d, set(adrian));
+    assert_eq!(score.tracks[0].humanize, adrian);
+    let opened = Document::open(&d.snapshot().unwrap()).unwrap();
+    assert_eq!(opened.score().tracks[0].humanize, adrian);
+    round_trip(&mut d, set(adrian.with_adrian(false)));
+    let opened = Document::open(&d.snapshot().unwrap()).unwrap();
+    assert_eq!(opened.score().tracks[0].humanize, Humanize::FULL);
+}
+
 #[test]
 fn stylesheet_settings() {
     let mut d = document();

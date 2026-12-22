@@ -57,6 +57,9 @@ impl Stroke {
     };
 }
 
+/// The largest amount a hand takes: a track in Adrian mode (#713).
+pub(crate) const MOST: f64 = 3.0;
+
 /// The most a fretting finger sharpens a note, in cents.
 const PRESSURE_CENTS: f64 = 4.0;
 
@@ -82,19 +85,19 @@ enum Drift {
 }
 
 pub struct Hand {
-    /// How much the hand varies: 0 (exact) to 1 (the most).
+    /// How much the hand varies: 0 (exact) to 1, in Adrian mode to [`MOST`].
     amount: f64,
     seed: u32,
     rng: Rng,
 }
 
 impl Hand {
-    /// `amount` scales every variation, from 0 to 1 (the most); at 0 every stroke is
+    /// `amount` scales every variation, from 0 to 1 (up to [`MOST`]); at 0 every stroke is
     /// [`Stroke::EXACT`] (apart from depth, which follows the velocity). The same `seed`
     /// draws the same performance at every amount, only larger or smaller.
     pub fn new(amount: f64, seed: u32) -> Hand {
         Hand {
-            amount: amount.clamp(0.0, 1.0),
+            amount: amount.clamp(0.0, MOST),
             seed,
             rng: Rng::new(seed ^ 0x5EED_4A2D),
         }
@@ -224,6 +227,14 @@ impl Hand {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #713: in Adrian mode a hand takes up to three times the full amount.
+    #[test]
+    fn a_hand_goes_up_to_three_times_the_full_amount() {
+        let late = |amount| Hand::new(amount, 7).stroke(1.0, 0.65).timing;
+        assert!((late(3.0) - 3.0 * late(1.0)).abs() < 1e-9);
+        assert_eq!(late(4.0), late(3.0));
+    }
 
     #[test]
     fn drift_is_smooth_and_bounded() {

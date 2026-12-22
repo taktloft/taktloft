@@ -104,7 +104,9 @@ pub struct TrackJson {
     pub notation: NotationJson,
     /// How much the track's player varies timing, strength and touch, in percent, 0 to 100
     /// (#606).
-    pub humanize: u8,
+    pub humanize: u16,
+    /// Whether the track is in Adrian mode (#713), with `humanize` up to 300.
+    pub adrian_mode: bool,
     pub staves: Vec<StaffJson>,
     pub drum_pieces: Vec<PieceJson>,
 }

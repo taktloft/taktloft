@@ -14,6 +14,7 @@
 //! "track:<id>"                 map    name, short_name, color, instrument, staves (IDs),
 //!                                     notation (absent: standard notation and tab),
 //!                                     humanize (i64 percent, absent: 50)
+//!                                     adrian (bool, absent: false)
 //! "staff:<id>"                 map    tuning, capo,
 //!                                     clef             the clef of bars without a b:<bar> entry
 //!                                     b:<bar>          what the staff stores per bar (clef)
@@ -101,15 +102,21 @@ pub(crate) const DRUM_COLLAPSED_KEY: &str = "drum_collapsed";
 /// both (the default, and what a reader from before it shows).
 pub(crate) const NOTATION_KEY: &str = "notation";
 
-/// How much a track's player humanizes (#606): a whole percent, 0 to 100; absent means 50.
-/// Older versions don't read it and leave it alone.
+/// How much a track's player humanizes (#606): a whole percent, 0 to 100 (in Adrian mode to
+/// 300); absent means 50. Older versions don't read it and leave it alone.
 pub(crate) const HUMANIZE_KEY: &str = "humanize";
+/// Whether the track is in Adrian mode (#713); absent: not. Without it a reader takes at most
+/// 100 %.
+pub(crate) const ADRIAN_KEY: &str = "adrian";
 
 /// A stored humanize amount.
-fn decode_humanize(value: &ValueOrContainer) -> Result<model::Humanize, Error> {
+fn decode_humanize(
+    value: &ValueOrContainer,
+    mode: model::Humanize,
+) -> Result<model::Humanize, Error> {
     match value {
         ValueOrContainer::Value(LoroValue::I64(percent)) => {
-            Ok(model::Humanize::new((*percent).clamp(0, 100) as u8))
+            Ok(mode.with_percent((*percent).clamp(0, i64::from(u16::MAX)) as u16))
         }
         _ => Err(damaged("humanize amount")),
     }
@@ -589,8 +596,14 @@ pub(crate) fn read_track_properties(doc: &LoroDoc, id: Id) -> Result<(Track, Vec
     if let Some(value) = map.get(NOTATION_KEY) {
         track.notation = decode_notation(&value)?;
     }
+    if let Some(value) = map.get(ADRIAN_KEY) {
+        let ValueOrContainer::Value(LoroValue::Bool(adrian)) = value else {
+            return Err(damaged("humanize mode"));
+        };
+        track.humanize = track.humanize.with_adrian(adrian);
+    }
     if let Some(value) = map.get(HUMANIZE_KEY) {
-        track.humanize = decode_humanize(&value)?;
+        track.humanize = decode_humanize(&value, track.humanize)?;
     }
     let staves = match map.get("staves") {
         Some(value) => codec::decode_ids(binary(&value, "staff list")?)?,
@@ -980,8 +993,11 @@ fn write_track(doc: &LoroDoc, track: &Track, master_bars: &[MasterBar]) -> Resul
     if track.notation != model::Notation::default() {
         map.insert(NOTATION_KEY, encode_notation(track.notation))?;
     }
-    if track.humanize != model::Humanize::DEFAULT {
+    if track.humanize.percent() != model::Humanize::DEFAULT.percent() {
         map.insert(HUMANIZE_KEY, i64::from(track.humanize.percent()))?;
+    }
+    if track.humanize.is_adrian() {
+        map.insert(ADRIAN_KEY, true)?;
     }
     let staff_ids: Vec<Id> = track.staves.iter().map(|staff| staff.id).collect();
     map.insert("staves", codec::encode_ids(&staff_ids))?;

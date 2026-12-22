@@ -5,7 +5,7 @@ use model::{GpSound, Humanize, Id, Instrument, Notation};
 
 use super::*;
 
-fn track(kind: InstrumentKind, program: u8, humanize: u8, counter: u32) -> Track {
+fn track(kind: InstrumentKind, program: u8, humanize: u16, counter: u32) -> Track {
     Track {
         id: Id { origin: 7, counter },
         name: String::new(),
@@ -23,7 +23,9 @@ fn track(kind: InstrumentKind, program: u8, humanize: u8, counter: u32) -> Track
         staves: Vec::new(),
         drum_lanes: None,
         notation: Notation::default(),
-        humanize: Humanize::new(humanize),
+        humanize: Humanize::DEFAULT
+            .with_adrian(humanize > 100)
+            .with_percent(humanize),
     }
 }
 
@@ -62,7 +64,7 @@ fn phrase() -> Vec<PlayedNote> {
     notes
 }
 
-fn piano(amount: u8) -> Option<Humanizer> {
+fn piano(amount: u16) -> Option<Humanizer> {
     Humanizer::new(&track(InstrumentKind::Pitched, 0, amount, 1))
 }
 
@@ -208,4 +210,18 @@ fn an_organ_ignores_strength_and_a_sound_effect_is_left_alone() {
     let organ = Profile::of(&track(InstrumentKind::Pitched, 16, 100, 1)).unwrap();
     assert!(organ.dynamics < 0.5);
     assert!(Profile::of(&track(InstrumentKind::Pitched, 120, 100, 1)).is_none());
+}
+
+/// #713: in Adrian mode, 300 % varies three times as much as 100 %.
+#[test]
+fn adrian_mode_varies_three_times_as_much() {
+    let spread = |amount| {
+        let notes = phrase();
+        let humanizer = piano(amount).unwrap();
+        let v = humanizer.variations(&notes);
+        v.iter()
+            .map(|v| f64::from(v.velocity - 1.0).abs())
+            .sum::<f64>()
+    };
+    assert!((spread(300) / spread(100) - 3.0).abs() < 0.01);
 }

@@ -439,7 +439,7 @@ pub fn compile_slots(
         } else {
             -0.04
         };
-        let accent = 1.0 + lean * options.humanize.clamp(0.0, 1.0) as f32;
+        let accent = 1.0 + lean * options.humanize.clamp(0.0, crate::hand::MOST) as f32;
         let written = velocity(beat.dynamic) * accent * f32::from(slot.gain) / 100.0;
         let mut stroke = hand.stroke(start, written);
         // Nothing can be played before the performance starts.
