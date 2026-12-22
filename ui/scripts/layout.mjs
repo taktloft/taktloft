@@ -167,6 +167,30 @@ await page.evaluate(() => {
 });
 check((await page.locator(".ov-playing").count()) === 1, "a line marks the bar that plays");
 check((await page.locator(".ov-head .track-meter").first().getAttribute("style")).includes("--level"), "each track has a level meter");
+// A poll that falls between two audio blocks reads silence: the small meters of the overview
+// and the track headers fall from the last peak then, they don't empty (#720).
+const meterFills = await page.evaluate(() => {
+  const read = () => [...document.querySelectorAll(".track-mix .track-meter")].map((el) => parseFloat(el.style.getPropertyValue("--level")));
+  const feed = (peak) => window.taktloft.app.set("meters", { tracks: [peak, peak, peak, peak], master: [peak, peak] });
+  feed(0.9);
+  const lit = read();
+  feed(0);
+  const gap = read();
+  feed(1);
+  return { lit, gap, louder: read() };
+});
+check(meterFills.lit.length > 4, `the overview and the track headers have small meters (${meterFills.lit.length})`);
+check(
+  meterFills.gap.every((fill, i) => fill > meterFills.lit[i] - 5),
+  `a reading of silence between two peaks doesn't empty them (${meterFills.lit[0]} -> ${meterFills.gap[0]} %)`,
+);
+check(meterFills.louder.every((fill, i) => fill > meterFills.gap[i]), "a louder peak shows at once");
+await page.evaluate(() => window.taktloft.app.set("meters", { tracks: [0, 0, 0, 0], master: [0, 0] }));
+const fell = await page
+  .waitForFunction(() => [...document.querySelectorAll(".track-mix .track-meter")].every((el) => parseFloat(el.style.getPropertyValue("--level")) === 0), null, { timeout: 8000 })
+  .then(() => true)
+  .catch(() => false);
+check(fell, "and in silence they fall to empty");
 await page.evaluate(() => {
   window.taktloft.app.set("playback", "status", { state: "stopped" });
   window.taktloft.app.set("meters", null);
