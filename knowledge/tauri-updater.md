@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-14
+updated: 2026-12-22
 area: tooling
 ---
 
@@ -67,12 +67,28 @@ the update signature works without it), [tauri-webview](tauri-webview.md) (the s
   counts digits as numbers (`apps/desktop/src/releases.rs`, the same as the handbook's
   `compareVersions`). **verified**: [semver.org §11](https://semver.org/#spec-item-11) and the
   crate's behaviour in the unit tests, 2026-12-14
+- The NSIS installer's "Failed to kill Taktloft" comes from Tauri's `CheckIfAppIsRunning`
+  (bundler 2.10.4, `utils.nsh`), run in the Install section after `NSIS_HOOK_PREINSTALL`:
+  Restart Manager lists the processes using the installed exe (`taktloft-desktop.exe`) and
+  `RmShutdown(RmForceShutdown)` returns an error. It is not a look-up by process name, and a
+  passive update asks nothing first. **verified**: [crate source](https://static.crates.io/crates/tauri-bundler/tauri-bundler-2.10.4.crate), 2026-12-22
+- The plugin starts the installer (`ShellExecuteW`) and only then calls `std::process::exit(0)`,
+  so the old app is still ending while the installer runs. **verified**: crate source
+  `updater.rs` (2.14.1), 2026-12-22
+- One report of this message on an update from `v0.1.0-pre6` to `pre7`: no Taktloft visible in
+  Task Manager, gone after a Windows restart. **reported**: a user's screenshot, 2026-12-22.
+  Likely cause, **unverified**: the old process hung while ending and kept the exe in use.
+- Bundler 2.10.5 (2026-11-16) adds its own message for an app the installer may not close (e.g.
+  run as administrator); CLI 2.12.4 bundles 2.10.4. **reported**:
+  [release notes](https://v2.tauri.app/release/tauri-bundler/v2.10.5/), read 2026-12-22
 
 ## Dead ends
 
 - `createUpdaterArtifacts` in the bundle config: it makes `tauri build` need the private key,
   so every local installer build would fail without it. Signing the finished installers in a
   separate job is simpler and keeps the key out of the build (2026-12-14).
+- A web search for the "Failed to kill" message found no Tauri report of a process that isn't
+  visible (2026-12-22).
 
 ## Open questions
 
@@ -88,3 +104,4 @@ the update signature works without it), [tauri-webview](tauri-webview.md) (the s
 - 2026-12-14: added what the signature does and doesn't cover (signed version).
 - 2026-12-14: we now sign with the version and require it (#612); added the installer left in
   the temp folder (#610).
+- 2026-12-22: added the installer's running-app check and the hand-over from app to installer.
