@@ -15,9 +15,8 @@
 import { createEffect, createSignal, onCleanup, onMount } from "solid-js";
 import { m } from "../i18n";
 import { dbToPos, posToDb } from "../widgets/fader";
+import { FALL_DB_PER_SECOND, FLOOR_DB as FLOOR, toDb } from "../widgets/falling";
 
-const FLOOR = -60;
-const FALL_DB_PER_SECOND = 24;
 const HOLD_MS = 1500;
 const BAR_WIDTH = 6;
 const GAP = 2;
@@ -27,8 +26,6 @@ export interface MeterProps {
   /** Linear peaks since the last reading: one number, or left and right. */
   level: () => number | [number, number];
 }
-
-const toDb = (peak: number) => (peak > 0.000001 ? Math.max(FLOOR, 20 * Math.log10(peak)) : FLOOR);
 
 export function Meter(props: MeterProps) {
   let canvas!: HTMLCanvasElement;

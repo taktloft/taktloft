@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-28
+updated: 2026-12-22
 area: audio, platforms
 ---
 
@@ -75,6 +75,12 @@ engine asks rtkit instead and opens ALSA at 1024 frames, which cut xruns on the 
   `pactl info`, "Server String"), and `parec -d <sink>.monitor --file-format=wav` records what
   it plays (the monitor runs at 44.1 kHz). The debug build reaches 53 % average load with
   some overruns there (no real-time priority). **verified**: own test, 2026-11-20
+
+- **Long blocks on the null sink:** starting the playing program with `PULSE_LATENCY_MSEC=170`
+  makes ALSA's pulse plugin deliver audio in blocks far longer than a screen frame, to
+  reproduce what large buffers do to anything that polls once a frame. With `tools/devserver`
+  and the demo song, 18 of 240 peak polls then fell between two blocks and read silence on every
+  track (#720). **verified**: own measurement, 2026-12-22
 
 ### PipeWire on the development VM
 
@@ -152,6 +158,7 @@ engine asks rtkit instead and opens ALSA at 1024 frames, which cut xruns on the 
   period marked verified (measured 2026-11-13)
 - 2026-11-16: output latency from cpal timestamps; testing in the container (ALSA discard
   device too fast, PulseAudio null sink in real time)
+- 2026-12-22: `PULSE_LATENCY_MSEC` for long blocks on the null sink (#720)
 - 2026-11-28: the installed app on the VM: default 512-frame buffer, no real-time priority on
   a stock desktop, rtkit unused (owner check #248); the fix measured, rtkit facts and its
   watchdog, `pw-top` ERR is no xrun count, the AC'97 card plays slow (#321)

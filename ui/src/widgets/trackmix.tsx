@@ -8,20 +8,42 @@
 // an exact value.
 
 import "./trackmix.css";
+import { createEffect, onCleanup } from "solid-js";
 import type { AppStore } from "../app/store";
 import { m } from "../i18n";
 import { dbText, panText } from "../tracks";
+import { FallingLevel, FLOOR_DB } from "./falling";
 import { Knob } from "./knob";
 import { createMixEditor } from "./mixeditor";
 
 const MIN_DB = -60;
 const MAX_DB = 6;
 
-/** The level meter's fill: the peak since the last poll, as a fraction of −60…+6 dB. */
-export function meterLevel(peak: number): number {
-  if (peak <= 0) return 0;
-  const db = 20 * Math.log10(peak);
-  return Math.max(0, Math.min(1, (db - MIN_DB) / (MAX_DB - MIN_DB)));
+/** The little level meter beside a track's volume: lit up to the level on −60…+6 dB, falling
+ *  like the mixer's meters. */
+function TrackMeter(props: { peak: () => number }) {
+  let bar!: HTMLSpanElement;
+  const level = new FallingLevel();
+  let pending: { view: Window; frame: number } | undefined;
+  const cancel = () => {
+    pending?.view.cancelAnimationFrame(pending.frame);
+    pending = undefined;
+  };
+  // This window's clock, not the frame's timestamp (issue #248).
+  function show(): void {
+    cancel();
+    const db = level.at(performance.now());
+    bar.style.setProperty("--level", `${Math.min(1, (db - FLOOR_DB) / (MAX_DB - FLOOR_DB)) * 100}%`);
+    // The frames of the window the meter is in (a pop-out window has its own).
+    const view = bar.ownerDocument.defaultView;
+    if (db > FLOOR_DB && view) pending = { view, frame: view.requestAnimationFrame(show) };
+  }
+  createEffect(() => {
+    level.feed(props.peak(), performance.now());
+    show();
+  });
+  onCleanup(cancel);
+  return <span ref={bar} class="track-meter" aria-hidden="true" />;
 }
 
 /** The controls of track `track`, as siblings: the parent lays them out (a flex row). */
@@ -97,11 +119,7 @@ export function TrackMix(props: { app: AppStore; track: number }) {
         onContextMenu={editor.open("pan")}
       />
       {editor.view()}
-      <span
-        class="track-meter"
-        aria-hidden="true"
-        style={{ "--level": `${meterLevel(app.state.meters?.tracks[props.track] ?? 0) * 100}%` }}
-      />
+      <TrackMeter peak={() => app.state.meters?.tracks[props.track] ?? 0} />
     </>
   );
 }

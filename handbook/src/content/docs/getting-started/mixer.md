@@ -60,8 +60,11 @@ you change.
 While the song plays, each strip shows a level meter beside its fader: green up to −18 dB,
 yellow up to −3 dB, red above. A thin mark holds the highest peak for a moment, and the light
 above the meter turns red when the signal reached full scale (it may have distorted); click it
-to clear it. The Master strip has a meter for left and right. The meters show peaks, not
-loudness.
+to clear it. The Master strip has a meter for left and right.
+
+The meters show peaks, not loudness: they jump up with each peak and fall back gradually. So do
+the small meters beside each track's volume in the [track names](/getting-started/views/#track-names)
+and the [track overview](/getting-started/panels/#the-track-overview).
 
 ## Add effect plugins
 
