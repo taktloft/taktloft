@@ -19,7 +19,8 @@ and press <kbd>Enter</kbd>. The search finds:
 - **Settings of the Edit panel,** with where they are (*Edit › Bar*): <kbd>Enter</kbd> opens the
   tab and highlights the setting.
 - **Preferences** from the [settings](/getting-started/settings/).
-- **Panels and tracks:** <kbd>Enter</kbd> shows the panel or goes to the track.
+- **Panels and tracks:** <kbd>Enter</kbd> shows the panel or goes to the track (while the song
+  plays: to where the [music is](/getting-started/play/#switch-track-while-it-plays)).
 
 Other words for a setting work too, in English and German: `swing` finds **Groove**, `bpm`
 **Tempo**, `volta` the endings.

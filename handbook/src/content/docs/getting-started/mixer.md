@@ -24,7 +24,8 @@ From top to bottom:
 - **The fader:** the track's volume from −∞ to +6 dB, with most of its travel between −20 and
   +6 dB, as on a real desk.
 - **The level** as a number: click it and type a value in decibels.
-- **The name tape:** click it to go to the track; the Edit panel shows its
+- **The name tape:** click it to go to the track (while the song plays, to where the
+  [music is](/getting-started/play/#switch-track-while-it-plays)); the Edit panel shows its
   [Track tab](/getting-started/inspector/#the-track-tab).
 
 The **Master** strip has a fader for everything together and inserts for plugins on the master;

@@ -75,6 +75,7 @@ const TESTS = {
   "pluginwindows.mjs": { args: ["--demo"], seconds: 10 },
   "scroll.mjs": { args: ["--demo"], seconds: 25 },
   "search.mjs": { args: ["--demo"], seconds: 15 },
+  "trackswitchplay.mjs": { args: ["--demo"], seconds: 30 },
   "selection-edges.mjs": { args: ["--demo"], seconds: 15 },
   "selection.mjs": { args: ["--demo"], seconds: 30 },
   "session.mjs": { own: true, seconds: 60 },

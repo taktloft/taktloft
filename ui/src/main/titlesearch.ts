@@ -4,6 +4,7 @@
 // What the search in the title bar can do: run commands, show panels and settings, go to bars.
 
 import { type EditTab, showEditTab } from "../app/edit-tab";
+import { goToTrack } from "../app/go-to-track";
 import { focusSetting } from "../app/settings";
 import type { AppStore } from "../app/store";
 import type { Transport } from "../bridge/transport";
@@ -63,6 +64,10 @@ export function installTitleSearch(
       if (!editorApi().goTo(track, bar)) {
         void app.actions.showTracks(null).then(() => editorApi().goTo(track, bar));
       }
+      canvas.focus();
+    },
+    goToTrack: (track) => {
+      void goToTrack(app, track);
       canvas.focus();
     },
     cursorAt: () => editorApi().cursorAt(),
