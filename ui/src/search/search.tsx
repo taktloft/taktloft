@@ -65,6 +65,9 @@ export interface SearchHooks {
   focusPreference(id: string): void;
   /** Puts the cursor on a track's first beat in a bar (0-based) and scrolls there. */
   goTo(track: number, bar: number): void;
+  /** Puts the cursor on a track (a hidden one is shown): in the bar it is in, while playing
+   * where the music is, without interrupting it (#716). */
+  goToTrack(track: number): void;
   /** The track and bar of the cursor (0-based), or null. */
   cursorAt(): { track: number; bar: number } | null;
   /** The song's bars and sections. */
@@ -258,8 +261,7 @@ function trackResults(hooks: SearchHooks): SearchResult[] {
       detail: m.searchTrackDetail({ n: index + 1 }),
       terms: lower(`${name} ${m.editTabTrack()}`),
       run: () => {
-        hooks.app.actions.selectTrack(index);
-        hooks.goTo(index, hooks.cursorAt()?.bar ?? 0);
+        hooks.goToTrack(index);
       },
     };
   });

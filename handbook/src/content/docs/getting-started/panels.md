@@ -96,7 +96,8 @@ tile to see its bar number.
 
 - **Click a bar** to put the cursor there; the score scrolls to it. While the song plays, the
   music goes on from there.
-- **Click a track's name** to go to that track in the cursor's bar and show its
+- **Click a track's name** to go to that track in the cursor's bar (while the song plays: where
+  the [music is](/getting-started/play/#switch-track-while-it-plays)) and show its
   [Track tab](/getting-started/inspector/#the-track-tab).
 - **Select bars:** double-click a bar, drag over bars (across tracks too), or click and
   <kbd>Shift</kbd>+click. It is the score's selection: <kbd>L</kbd> loops it,
