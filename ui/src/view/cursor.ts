@@ -356,6 +356,29 @@ export abstract class ViewCursor extends ViewSelectionEdges {
     this.requestDraw();
   }
 
+  /** Puts the cursor on beat `beat` of voice 0 of staff `staff` in column `index` (else the
+   * voice's first beat, or its end slot), on the top string, without scrolling: where playback
+   * is when the user switches track, so the music and the view stay as they are (#716). The
+   * selection goes, except the loop that plays, which holds the column. False if the column
+   * isn't loaded or has no such place. */
+  placeCursorOnStaff(staff: number, index: number, beat: Id | null): boolean {
+    const column = this.columns.get(index);
+    const model = this.system?.modelStaves[staff];
+    if (!column || !model) return false;
+    const string = Math.max(model.strings - 1, 0);
+    const found = beat ? column.beats.find((b) => b.staff === staff && b.voice === 0 && sameId(b.id, beat)) : undefined;
+    const target = found ?? this.voiceBeats(column, staff, 0)[0]?.beat;
+    const next = target ? this.cursorOn(column, target, string) : this.endSlot(column, staff, 0, string);
+    if (!next) return false;
+    const loop = this.looping && this.selection ? this.loopSpan() : null;
+    if (!loop || index < loop.from.bar || index > loop.to.bar) this.selection = null;
+    this.cursor = next;
+    this.lastDigit = null;
+    this.notifyTarget();
+    this.requestDraw();
+    return true;
+  }
+
   /** Puts back a cursor and a selection taken earlier (where a play started). */
   restorePlace(cursor: Cursor | null, selection: SelectionState | null): void {
     this.cursor = cursor ? this.refind(cursor) : null;

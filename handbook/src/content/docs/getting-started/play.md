@@ -45,6 +45,14 @@ and **Stop** takes the cursor back to that place. Dragging to select doesn't jum
 <kbd>Ctrl</kbd>+<kbd>→</kbd> jumps to the next bar, <kbd>Ctrl</kbd>+<kbd>←</kbd> to the start
 of the bar (pressed again, to the previous bar).
 
+## Switch track while it plays
+
+Click a track's name (in the mixer, beside the score or in the track overview) or choose a
+track in the [search](/getting-started/search/), and the cursor goes to that track where the
+music is now, on the beat that plays. The music doesn't stop or jump, and the score doesn't
+scroll to the cursor if you scrolled away: only the Edit panel and the cursor follow, so you
+can change the track's sound or settings while you listen. A loop that plays keeps playing.
+
 ## Scroll while it plays
 
 You can scroll anywhere while the song plays. The view keeps following the music as long as the

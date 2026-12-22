@@ -28,6 +28,11 @@ export interface EditorApi {
   /** Puts the cursor on track `track`'s first beat in bar `bar` (both 0-based) and scrolls
    * there. False if the track isn't shown. */
   goTo(track: number, bar: number): boolean;
+  /** Puts the cursor on track `track` at the beat that plays `offset` whole notes into master
+   * bar `bar`, as the playhead is there (#716): for switching track while the music plays. The
+   * view only scrolls to show the track's staff, and only if the playhead is in view; nothing
+   * touches the playback. False if the track isn't shown (nothing changed). */
+  goToPlayhead(track: number, bar: number, offset: number): Promise<boolean>;
   /** Selects whole bars `firstBar`..`lastBar` of tracks `firstTrack`..`lastTrack` (all 0-based,
    * inclusive), the same selection a drag in the score makes. False if no such track is shown. */
   selectTrackBars(firstBar: number, lastBar: number, firstTrack: number, lastTrack: number): boolean;
@@ -141,6 +146,19 @@ export function createEditorApi(view: ScoreView, transport: Transport, editor: E
       view.requestDraw();
       return true;
     },
+    async goToPlayhead(track, bar, offset) {
+      const system = view.system;
+      const staff = system ? system.modelStaves.findIndex((s) => s.track === track) : -1;
+      const model = system?.modelStaves[staff];
+      if (!system || !model || bar < 0 || bar >= system.masterBars.length) return false;
+      // The beat that plays there, as Pause finds it.
+      const beat = await transport.beatAt(bar, offset, model.id, 0).catch(() => null);
+      await view.ensureColumn(bar);
+      if (!view.placeCursorOnStaff(staff, bar, beat)) return false;
+      if (view.playheadInView()) view.scrollToStaff(staff);
+      view.fetchMissing();
+      return true;
+    },
     selectTrackBars: (firstBar, lastBar, firstTrack, lastTrack) => view.selectTrackBars(firstBar, lastBar, firstTrack, lastTrack),
     selectedTrackBars: () => view.selectedTrackBars(),
     cursorAt() {
@@ -231,6 +249,7 @@ export function editorApi(): EditorApi {
     run: (id) => current?.run(id),
     selectBars: (first, last) => current?.selectBars(first, last),
     goTo: (track, bar) => current?.goTo(track, bar) ?? false,
+    goToPlayhead: async (track, bar, offset) => (await current?.goToPlayhead(track, bar, offset)) ?? false,
     selectTrackBars: (firstBar, lastBar, firstTrack, lastTrack) =>
       current?.selectTrackBars(firstBar, lastBar, firstTrack, lastTrack) ?? false,
     selectedTrackBars: () => current?.selectedTrackBars() ?? null,
