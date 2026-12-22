@@ -1066,3 +1066,34 @@ fn a_string_plucked_again_before_the_break_is_not_released_by_it() {
         "no release at the break: {found:?}"
     );
 }
+
+#[test]
+fn a_loose_player_keeps_ties_hammer_ons_and_slides() {
+    // #713: at three times the full amount a stroke moves by up to about 60 ms. That must not
+    // turn a tied, hammered or slid note into a picked one.
+    let score = etude::score();
+    for phrase in etude::phrases() {
+        let picked_and_not = |humanize, seed| {
+            let options = Options {
+                humanize,
+                seed,
+                ..Options::default()
+            };
+            let perf = compile(&score, phrase.track, phrase.bars.clone(), FS, &options).unwrap();
+            let count = |f: fn(&Action) -> bool| perf.events.iter().filter(|e| f(&e.2)).count();
+            (
+                count(|a| matches!(a, Action::Pluck { .. })),
+                count(|a| matches!(a, Action::Legato { .. })),
+            )
+        };
+        let written = picked_and_not(0.0, 1);
+        for seed in 1..=200 {
+            assert_eq!(
+                picked_and_not(3.0, seed),
+                written,
+                "{} seed {seed}",
+                phrase.name
+            );
+        }
+    }
+}

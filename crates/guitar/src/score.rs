@@ -180,6 +180,10 @@ struct Played {
     /// Start and end of the written note in seconds, which bends and the whammy bar are
     /// timed on (a trill or tremolo picking splits the note into several of these).
     whole: (f64, f64),
+    /// Start and end of this note as written (a strum's spread included), without the
+    /// player's timing: whether two notes join is decided on these, or a loose player
+    /// would pick a tied or hammered note anew (#713).
+    written: (f64, f64),
 }
 
 /// The first ring break after the beat that starts at `beat` (seconds); the beat's own break
@@ -576,7 +580,9 @@ pub fn compile_slots(
                         effects.vibrato = false;
                     }
                 }
-                let note_start = s0 + draw.timing + if n == 0 { offset } else { 0.0 };
+                let strummed = if n == 0 { offset } else { 0.0 };
+                let written = (s0 + strummed, s1);
+                let note_start = s0 + draw.timing + strummed;
                 // The fretting hand lets go a little early or late.
                 let s1 = s1 + hand.jitter((0.1 * (s1 - s0)).min(0.008));
                 played.push(Played {
@@ -600,6 +606,7 @@ pub fn compile_slots(
                     effects,
                     open_pitch: open,
                     whole: (start, end),
+                    written,
                 });
             }
         }
@@ -632,7 +639,7 @@ pub fn compile_slots(
             let prev = i.checked_sub(1).map(|j| on_string[j]);
             let next = on_string.get(i + 1).copied();
             let fx = &note.effects;
-            let joined = |a: &Played, b: &Played| (b.start - a.end).abs() < 0.03;
+            let joined = |a: &Played, b: &Played| (b.written.0 - a.written.1).abs() < 0.03;
             let pitch = note.pitch as f32;
 
             // How the note starts.
