@@ -21,6 +21,8 @@ export interface MessageOptions {
 
 /** The options of the usual kinds, so a call site reads `showMessage(text, asError)`. */
 export const asDone: MessageOptions = { kind: "ok" };
+/** A confirmation that is short whatever its text (layout saved or reset). */
+export const asQuick: MessageOptions = { kind: "ok", ms: 4000 };
 export const asWarning: MessageOptions = { kind: "warn" };
 export const asError: MessageOptions = { kind: "error" };
 
@@ -126,6 +128,15 @@ export class MessageStack {
     message.left = message.ms;
     message.action = options.action;
     message.copied = false;
+    // The same message is already there (a second save): one message, counted up.
+    const same = message.busy ? undefined : this.items.find((m) => m !== message && !m.busy && m.text === text && m.kind === kind);
+    if (same) {
+      this.items = this.items.filter((m) => m !== same);
+      message.count += same.count;
+      message.stopped ||= same.stopped;
+    }
+    this.items = this.items.filter((m) => m !== message);
+    this.items.unshift(message);
     this.changed();
     return message.id;
   }
@@ -136,9 +147,12 @@ export class MessageStack {
     if (this.items.length !== before) this.changed();
   }
 
-  clear(): void {
-    if (this.items.length === 0) return;
-    this.items = [];
+  /** Closes the messages that go by themselves; with `keepStaying` those that stay (errors,
+   * messages with an action, work in progress) and those the user is reading remain. */
+  clear(keepStaying = false): void {
+    const left = keepStaying ? this.items.filter((m) => this.holds(m)) : [];
+    if (left.length === this.items.length) return;
+    this.items = left;
     this.changed();
   }
 
@@ -179,7 +193,7 @@ export class MessageStack {
   }
 
   /** Over the limit, the oldest message that may go does: not the newest, and not one that
-   * stays or that the user is reading, unless all are such. */
+   * stays or that the user is reading or pointing at, unless all are such. */
   private trim(): void {
     while (this.items.length > this.limit) {
       let at = this.items.length - 1;
@@ -189,6 +203,6 @@ export class MessageStack {
   }
 
   private holds(message: StackMessage | undefined): boolean {
-    return message !== undefined && (message.sticky || message.stopped || message.busy);
+    return message !== undefined && (message.sticky || message.stopped || message.busy || message.hover);
   }
 }

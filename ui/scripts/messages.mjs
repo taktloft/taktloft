@@ -53,7 +53,8 @@ check(
   "the stack sits in the score's top right corner",
   [stack, before],
 );
-check((await page.locator(".message-stack").getAttribute("aria-live")) === "polite", "it is a polite live region");
+check((await page.locator(".message-announcer").getAttribute("aria-live")) === "polite", "messages are announced through a live region that is on the page all the time");
+check(await poll(async () => /4 bars copied/.test((await page.locator(".message-announcer").textContent()) ?? ""), { timeout: 2000 }), "and it says the message");
 await closeAll();
 check((await rows().count()) === 0, "the close button closes a message");
 
@@ -136,6 +137,36 @@ check((await rows().count()) === 1, "an error stays");
 check(/Stays until you close it/.test(await page.locator(".message-stack .msg-footer").first().innerText()), "and says it stays");
 await page.locator(".message-stack .msg-close").first().click();
 check((await rows().count()) === 0, "until it is closed");
+
+// ---- Work in progress turns into its result; a second one counts up ----
+await page.evaluate(() => {
+  const say = window.taktloft.app.actions.showMessage;
+  for (let i = 0; i < 2; i++) {
+    const saving = say("Saving Demo…", { busy: true });
+    saving.update("Saved Demo", { kind: "ok", ms: 60000 });
+  }
+});
+check(JSON.stringify(await texts()) === JSON.stringify(["Saved Demo×2"]), "saving turns into saved, and a second save counts up instead of standing twice", await texts());
+check(/×2/.test((await page.locator(".message-stack .msg-count").first().textContent()) ?? ""), "×2");
+await closeAll();
+
+// ---- An error said while a dialog is open is still there when the dialog is gone ----
+await page.evaluate(() => {
+  const dialog = document.createElement("dialog");
+  dialog.id = "test-dialog";
+  dialog.textContent = "A dialog that closes itself";
+  document.body.append(dialog);
+  dialog.showModal();
+  window.taktloft.app.actions.showMessage("Can't change the instrument: it failed", { kind: "error" });
+});
+await page.waitForTimeout(200);
+check(await page.evaluate(() => !!document.querySelector("#test-dialog .message-stack")), "the stack moves into an open modal dialog");
+await page.evaluate(() => document.getElementById("test-dialog").remove());
+check(
+  await poll(async () => (await page.locator(".message-stack .msg-text").count()) === 1 && (await page.locator(".message-stack .msg-text").isVisible()), { timeout: 2000 }),
+  "an error said in a dialog that then goes away is still shown",
+);
+await closeAll();
 
 check(errors.length === 0, `no errors on the page${errors.length ? `: ${errors.join("; ")}` : ""}`);
 await browser.close();

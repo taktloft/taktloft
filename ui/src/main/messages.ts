@@ -23,8 +23,9 @@ export function installMessages() {
   const showMessage: ShowMessage = (text, options) =>
     (options?.page ? messagesOf(options.page) : messagesInFront(document)).show(text, options);
 
+  /** Closes the messages that go by themselves (a song came to the front); errors stay. */
   function hideMessage(): void {
-    messages.clear();
+    messages.clear(true);
   }
 
   return { showMessage, hideMessage };

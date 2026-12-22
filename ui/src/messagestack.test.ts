@@ -155,7 +155,51 @@ describe("the timer", () => {
   });
 });
 
+describe("a message that comes again after work in progress", () => {
+  it("counts up with the equal message instead of standing twice", () => {
+    const { s, texts } = stack();
+    const first = s.show("Saving Demo…", { busy: true });
+    s.update(first, "Saved Demo", { kind: "ok" });
+    const second = s.show("Saving Demo…", { busy: true });
+    s.update(second, "Saved Demo", { kind: "ok" });
+    expect(texts()).toEqual(["Saved Demo"]);
+    expect(s.messages[0]?.count).toBe(2);
+  });
+
+  it("does the same for an error that stays", () => {
+    const { s, texts } = stack();
+    for (let i = 0; i < 3; i++) s.update(s.show("Saving Demo…", { busy: true }), "Can't save Demo", { kind: "error" });
+    expect(texts()).toEqual(["Can't save Demo"]);
+    expect(s.messages[0]?.count).toBe(3);
+  });
+});
+
+describe("pointing at a message while others come", () => {
+  it("spares it when the stack is full", () => {
+    const { s, texts } = stack();
+    const a = s.show("a");
+    s.show("b");
+    s.show("c");
+    s.hover(a, true);
+    s.show("d");
+    expect(texts()).toEqual(["d", "c", "a"]);
+  });
+});
+
 describe("close and clear", () => {
+  it("clear that keeps what stays closes the timed messages only", () => {
+    const { s, texts } = stack();
+    s.show("error", { kind: "error" });
+    s.show("timed");
+    const reading = s.show("read");
+    s.stop(reading);
+    s.show("busy", { busy: true });
+    s.clear(true);
+    expect(texts()).toEqual(["busy", "read", "error"]);
+    s.clear();
+    expect(texts()).toEqual([]);
+  });
+
   it("close removes one message; an unknown one changes nothing", () => {
     const { s, texts, changes } = stack();
     const a = s.show("a");

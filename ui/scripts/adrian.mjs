@@ -84,9 +84,13 @@ for (const [width, height, size] of [[320, 256, 100], [1440, 900, 200], [320, 25
   await label.click({ clickCount: 3 });
   await page.setViewportSize({ width, height });
   await popup.waitFor({ timeout: 5000 });
-  const box = await page.locator(".message-stack .msg").boundingBox();
-  const inside = !!box && box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height;
-  check(inside, `the popup fits ${width}×${height} at ${size} %`, box);
+  // The window is resized under the popup: it follows within a moment.
+  let box = null;
+  const fits = async () => {
+    box = await page.locator(".message-stack .msg").boundingBox();
+    return !!box && box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height;
+  };
+  check(await poll(fits, { timeout: 3000 }), `the popup fits ${width}×${height} at ${size} %`, box);
 }
 
 check(errors.length === 0, `no errors on the page${errors.length ? `: ${errors.join("; ")}` : ""}`);

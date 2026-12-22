@@ -85,7 +85,7 @@ the keyboard stays with the score.
 - **Point at a message** to hold its time. **Click into it** to stop the time for good: select
   its words and copy them with <kbd>Ctrl</kbd>+<kbd>C</kbd>, or press **Copy text**. <kbd>Esc</kbd>
   or the ✕ closes it and gives the keyboard back to the score.
-- Errors ("Can't save …", "Can't open …") and messages that list something missing stay until
+- Errors ("Can't save …", "Can't open …") and the message about a missing plugin stay until
   you close them. While Taktloft is saving, the message says so and turns into "Saved …".
 - The same message again counts up (×3) instead of piling up, and at most three are shown.
 - Time runs only while Taktloft is in front.

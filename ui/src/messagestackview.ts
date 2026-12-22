@@ -26,8 +26,8 @@ export interface MessageHandle {
 
 export interface Messages {
   show(text: string, options?: MessageOptions): MessageHandle;
-  /** Closes every message. */
-  clear(): void;
+  /** Closes every message; with `keepStaying`, not those that stay until they are closed. */
+  clear(keepStaying?: boolean): void;
 }
 
 /** The stack's width in CSS px at interface size 100 %, and its gap to the edges. */
@@ -87,9 +87,18 @@ function createStack(page: Document, host: StackHost): Messages {
   const win = page.defaultView as Window;
   const root = page.createElement("div");
   root.className = "message-stack";
-  root.setAttribute("aria-live", "polite");
-  root.setAttribute("aria-relevant", "additions text");
   root.setAttribute("popover", "manual");
+  // Screen readers announce a live region that is on the page before its text comes, and the
+  // stack is only on the page while it holds messages: this one stays (and goes into an open
+  // modal dialog with the stack, because the rest of the page is inert then).
+  const announcer = page.createElement("div");
+  announcer.className = "message-announcer";
+  announcer.setAttribute("role", "status");
+  announcer.setAttribute("aria-live", "polite");
+  announcer.setAttribute("aria-atomic", "true");
+  page.body?.append(announcer);
+  const announced = new Map<number, string>();
+  let announceTimer: number | undefined;
   const rows = new Map<number, Row>();
   let timer: number | undefined;
   let lastTick = 0;
@@ -168,8 +177,6 @@ function createStack(page: Document, host: StackHost): Messages {
       row.kind = message.kind;
       row.el.dataset.kind = message.kind;
       row.icon.innerHTML = iconSvg(ICONS[message.kind]);
-      if (message.kind === "error") row.el.setAttribute("role", "alert");
-      else row.el.setAttribute("role", "group");
     }
     // The text node only changes when it must: a selection in it stays.
     if (row.textNode.nodeValue !== message.text) row.textNode.nodeValue = message.text;
@@ -212,9 +219,23 @@ function createStack(page: Document, host: StackHost): Messages {
       }
       refresh(row, message);
       if (root.children[index] !== row.el) root.insertBefore(row.el, root.children[index] ?? null);
+      // What is new, or said again, or ended (saving → saved), is announced.
+      const heard = `${message.text}|${message.count}|${message.busy}`;
+      if (announced.get(message.id) !== heard) {
+        announced.set(message.id, heard);
+        announce(message.text);
+      }
     });
+    for (const id of announced.keys()) if (!list.some((x) => x.id === id)) announced.delete(id);
     place();
     start();
+  }
+
+  /** Says `text` through the live region (emptied first, so the same text is read again). */
+  function announce(text: string): void {
+    announcer.textContent = "";
+    win.clearTimeout(announceTimer);
+    announceTimer = win.setTimeout(() => (announcer.textContent = text), 60);
   }
 
   /** The modal dialog that is open, if any: the stack goes into it, because a modal dialog
@@ -230,6 +251,7 @@ function createStack(page: Document, host: StackHost): Messages {
       hide();
       to.append(root);
     }
+    if (announcer.parentElement !== to) to.append(announcer);
     if (typeof root.showPopover === "function" && !root.matches(":popover-open")) {
       try {
         root.showPopover();
@@ -244,7 +266,9 @@ function createStack(page: Document, host: StackHost): Messages {
           place();
         }
       });
+      // A dialog opening or closing, or leaving the page with the stack inside it.
       watching.observe(page.body, { subtree: true, attributes: true, attributeFilter: ["open"] });
+      watching.observe(page.body, { childList: true });
       observer = watching;
     }
   }
@@ -291,24 +315,35 @@ function createStack(page: Document, host: StackHost): Messages {
   function start(): void {
     if (timer !== undefined) return;
     lastTick = win.performance.now();
+    win.addEventListener("resize", follow);
     timer = win.setInterval(() => {
       const now = win.performance.now();
       const elapsed = Math.min(now - lastTick, 4 * TICK_MS);
       lastTick = now;
+      follow();
       // Time runs only while this window is in front.
       if (!page.hasFocus() || page.visibilityState !== "visible") return;
-      place();
       stack.tick(elapsed);
     }, TICK_MS);
+  }
+
+  /** Keeps the stack on the page and at the score's corner: the window or a panel changed size,
+   * or the dialog it was in is gone. */
+  function follow(): void {
+    if (stack.messages.length === 0) return;
+    if (!root.isConnected) attach();
+    place();
   }
 
   function stop(): void {
     if (timer !== undefined) win.clearInterval(timer);
     timer = undefined;
+    win.removeEventListener("resize", follow);
     observer?.disconnect();
     observer = undefined;
     hide();
     root.remove();
+    page.body?.append(announcer);
     placed = "";
   }
 
@@ -320,7 +355,7 @@ function createStack(page: Document, host: StackHost): Messages {
         close: () => stack.close(id),
       };
     },
-    clear: () => stack.clear(),
+    clear: (keepStaying) => stack.clear(keepStaying),
   };
 }
 

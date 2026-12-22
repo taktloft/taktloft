@@ -116,7 +116,7 @@ export function EditCurveButton(props: { app: AppStore; kind: CurveKind }) {
           void openCurveEditor({
             kind: props.kind,
             anchor: event.currentTarget,
-            showMessage: (text) => props.app.actions.showMessage(text),
+            showMessage: (text, options) => props.app.actions.showMessage(text, options),
           })
         }
       >

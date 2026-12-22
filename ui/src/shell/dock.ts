@@ -55,7 +55,7 @@ import {
   SCORE_ID,
 } from "./registry";
 
-import { asDone } from "../messagestack";
+import { asQuick } from "../messagestack";
 
 export { SCORE_ID };
 
@@ -662,7 +662,7 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
       endFocusLayout();
       clearSavedLayout();
       defaultLayout();
-      app.actions.showMessage(m.layoutResetDone(), asDone);
+      app.actions.showMessage(m.layoutResetDone(), asQuick);
     },
     areaWhole: (edge) => isWhole(order, edge),
     setAreaWhole(edge, whole) {
