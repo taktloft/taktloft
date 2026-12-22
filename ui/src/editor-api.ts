@@ -30,8 +30,10 @@ export interface EditorApi {
   goTo(track: number, bar: number): boolean;
   /** Puts the cursor on track `track` at the beat that plays `offset` whole notes into master
    * bar `bar`, as the playhead is there (#716): for switching track while the music plays. The
-   * view only scrolls to show the track's staff, and only if the playhead is in view; nothing
-   * touches the playback. False if the track isn't shown (nothing changed). */
+   * view only scrolls up or down to show the track's staff (in the page view only if the
+   * playhead is in view); nothing touches the playback. False if the track isn't shown (nothing changed). A later `goTo`,
+   * `goToBeat` or `goToPlayhead` that comes in before the beat is found wins: this one then
+   * does nothing and answers true (it isn't a failure to fall back from). */
   goToPlayhead(track: number, bar: number, offset: number): Promise<boolean>;
   /** Selects whole bars `firstBar`..`lastBar` of tracks `firstTrack`..`lastTrack` (all 0-based,
    * inclusive), the same selection a drag in the score makes. False if no such track is shown. */
@@ -67,6 +69,8 @@ export interface EditorApi {
 }
 
 export function createEditorApi(view: ScoreView, transport: Transport, editor: EditorHandle): EditorApi {
+  /** Counts the cursor placements made by go-to calls, so a slow one doesn't land after a later one. */
+  let placed = 0;
   const target = (cursorOnly = false): Target | null => {
     const selection = cursorOnly ? null : view.selectionRef();
     if (selection) {
@@ -124,6 +128,7 @@ export function createEditorApi(view: ScoreView, transport: Transport, editor: E
     run: (id) => editor.run(id),
     selectBars: (first, last) => editor.selectBars(first - 1, last - 1),
     goTo(track, bar) {
+      placed++;
       const system = view.system;
       if (!system || bar < 0 || bar >= system.masterBars.length) return false;
       const staff = system.modelStaves.findIndex((s) => s.track === track);
@@ -151,11 +156,15 @@ export function createEditorApi(view: ScoreView, transport: Transport, editor: E
       const staff = system ? system.modelStaves.findIndex((s) => s.track === track) : -1;
       const model = system?.modelStaves[staff];
       if (!system || !model || bar < 0 || bar >= system.masterBars.length) return false;
+      const mine = ++placed;
       // The beat that plays there, as Pause finds it.
       const beat = await transport.beatAt(bar, offset, model.id, 0).catch(() => null);
       await view.ensureColumn(bar);
+      if (mine !== placed) return true;
       if (!view.placeCursorOnStaff(staff, bar, beat)) return false;
-      if (view.playheadInView()) view.scrollToStaff(staff);
+      // Up or down to the staff (in the horizontal view that never leaves the playhead's place);
+      // in the page view the playing system, only if it is in view.
+      if (!view.isPage || view.playheadInView()) view.scrollToStaff(staff);
       view.fetchMissing();
       return true;
     },
@@ -179,6 +188,7 @@ export function createEditorApi(view: ScoreView, transport: Transport, editor: E
       };
     },
     goToBeat(track, column, bar, beat) {
+      placed++;
       const system = view.system;
       const barId = parseIdText(bar);
       const beatId = beat === null ? null : parseIdText(beat);

@@ -359,8 +359,9 @@ export abstract class ViewCursor extends ViewSelectionEdges {
   /** Puts the cursor on beat `beat` of voice 0 of staff `staff` in column `index` (else the
    * voice's first beat, or its end slot), on the top string, without scrolling: where playback
    * is when the user switches track, so the music and the view stay as they are (#716). The
-   * selection goes, except the loop that plays, which holds the column. False if the column
-   * isn't loaded or has no such place. */
+   * selection goes, except the loop that plays, if it holds the column and the staff: the
+   * cursor is never outside a selection, and edits go to the selection first, so a loop on
+   * other staves can't stay. False if the column isn't loaded or has no such place. */
   placeCursorOnStaff(staff: number, index: number, beat: Id | null): boolean {
     const column = this.columns.get(index);
     const model = this.system?.modelStaves[staff];
@@ -371,7 +372,8 @@ export abstract class ViewCursor extends ViewSelectionEdges {
     const next = target ? this.cursorOn(column, target, string) : this.endSlot(column, staff, 0, string);
     if (!next) return false;
     const loop = this.looping && this.selection ? this.loopSpan() : null;
-    if (!loop || index < loop.from.bar || index > loop.to.bar) this.selection = null;
+    const [first, last] = this.selection?.staves ?? [0, -1];
+    if (!loop || index < loop.from.bar || index > loop.to.bar || staff < first || staff > last) this.selection = null;
     this.cursor = next;
     this.lastDigit = null;
     this.notifyTarget();

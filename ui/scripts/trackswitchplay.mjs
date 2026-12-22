@@ -113,7 +113,7 @@ await page.evaluate(() => window.taktloft.dock.show("mixer"));
 // ---- Scrolled away: the view stays ---------------------------------------------------------
 
 // (A narrow window, so that the whole song doesn't fit and the playhead can be out of view.)
-await page.setViewportSize({ width: 700, height: 1000 });
+await page.setViewportSize({ width: 700, height: 420 });
 await sleep(300);
 before = await playTo(3);
 await page.evaluate(() => {
@@ -125,11 +125,32 @@ await sleep(200);
 const view = () => page.evaluate(() => ({ x: window.taktloft.view.x, following: window.taktloft.view.following }));
 const scrolled = await view();
 check(scrolled.following === false, "scrolled past the playhead, the view stops following", scrolled);
-await page.locator(".track-header[data-track='1'] .track-header-name").first().click();
+const last = 2; // (the bass: below the guitars, out of view in this small window)
+// (Through the search: the bass's name beside the score is out of view and not drawn.)
+await page.locator("#score").focus();
+await page.keyboard.press("Control+k");
+await page.locator("#search-input").waitFor({ timeout: 3000 });
+await page.keyboard.type("#bass");
+await sleep(250);
+await page.keyboard.press("Enter");
 await sleep(200);
 const kept = await view();
 check(Math.abs(kept.x - scrolled.x) < 0.01 && kept.following === false, "a switch doesn't scroll the view to the playhead", [scrolled, kept]);
-check((await cursor())?.track === 1 && (await cursor())?.bar >= 2, "but the cursor is on the track at the playhead", await cursor());
+check((await cursor())?.track === last && (await cursor())?.bar >= 2, "but the cursor is on the track at the playhead", await cursor());
+const shownStaff = await page.evaluate(() => {
+  const v = window.taktloft.view;
+  const model = v.system.modelStaves[v.cursor.staff];
+  let top = Infinity;
+  let bottom = -Infinity;
+  for (const i of [model.standard, model.tab]) {
+    const drawn = i >= 0 ? v.system.staves[i] : undefined;
+    if (!drawn) continue;
+    top = Math.min(top, drawn.top);
+    bottom = Math.max(bottom, drawn.top + (drawn.lines - 1) * drawn.lineSpacing);
+  }
+  return { top, bottom, y: v.y, visible: v.canvas.clientHeight / v.scale };
+});
+check(shownStaff.top >= shownStaff.y && shownStaff.bottom <= shownStaff.y + shownStaff.visible, "the new track's staff is scrolled into view, up or down", shownStaff);
 await stop();
 await page.setViewportSize({ width: 1500, height: 1000 });
 await sleep(300);
@@ -147,8 +168,35 @@ check(loop.looping && loop.bars?.[0] === 2 && loop.bars?.[1] === 3, "the loop is
 await stop();
 await page.locator("#loop").click();
 
+// A loop on one track can't stay when the cursor goes to another: edits would hit the loop's track.
+await page.evaluate(() => window.taktloft.editorApi.selectTrackBars(2, 3, 0, 0));
+await page.locator("#loop").click();
+await page.locator("#play").click();
+before = await waitForBar(2);
+await switched("loop on one track", 1, before, () => page.locator('.track-strip[data-track="1"] .scribble').click());
+check((await page.evaluate(() => window.taktloft.editorApi.selectedTrackBars())) === null, "the selection is gone: edits go where the cursor is");
+await stop();
+await page.locator("#loop").click();
+
+// ---- Two quick clicks: the last one wins ----------------------------------------------------
+
+// The engine answers the first click's question late (as a slow one can), the second one at once.
+await playTo(1);
+let asked = 0;
+await page.route("**/api/beat-at*", async (route) => {
+  if (asked++ === 0) await sleep(600);
+  await route.continue();
+});
+await page.locator('.track-strip[data-track="1"] .scribble').click();
+await page.locator('.track-strip[data-track="2"] .scribble').click();
+await sleep(1200);
+await page.unroute("**/api/beat-at*");
+check(asked === 2 && (await cursor())?.track === 2, "two clicks, the first answered late: the cursor ends on the second track", [asked, await cursor()]);
+await stop();
+
 // ---- Stopped: the cursor keeps its bar ------------------------------------------------------
 
+await sleep(500); // (Stop puts the cursor back a moment after the status says stopped)
 await page.evaluate(() => window.taktloft.editorApi.goTo(0, 5));
 await settle();
 await page.locator('.track-strip[data-track="1"] .scribble').click();
