@@ -33,6 +33,8 @@ import { canvas, dropOverlay, loopButton, pageViewButton, status, titleElement }
 import { problemText } from "./messages";
 import { createClosedSongs, reopenPath } from "./closed";
 import { createSerial } from "./serial";
+import { asError, asWarning } from "../messagestack";
+import type { ShowMessage } from "../messagestackview";
 
 /** What the songs need from the rest of the window. */
 export interface SongDeps {
@@ -42,7 +44,7 @@ export interface SongDeps {
   dock: ReturnType<typeof createDock>;
   layout: ReturnType<typeof installLayoutMode>;
   session: ReturnType<typeof installSession>;
-  showMessage(text: string): void;
+  showMessage: ShowMessage;
   hideMessage(): void;
   isPlaying(): boolean;
   /** The host stopped playback: the window shows it. */
@@ -283,7 +285,7 @@ export function installSongs(deps: SongDeps) {
       return true;
     } catch (error) {
       status.textContent = before;
-      showMessage(error instanceof OpenFailure ? problemText(error.problem) : m.error({ message: String(error) }));
+      showMessage(error instanceof OpenFailure ? problemText(error.problem) : m.error({ message: String(error) }), asError);
       return false;
     } finally {
       focusMain();
@@ -300,7 +302,7 @@ export function installSongs(deps: SongDeps) {
       const cursor = first ? view.endSlot(first, 0, 0, Math.max(strings - 1, 0)) : null;
       if (cursor) view.setCursor(cursor);
     } catch (error) {
-      showMessage(m.error({ message: String(error) }));
+      showMessage(m.error({ message: String(error) }), asError);
     }
   }
 
@@ -309,7 +311,7 @@ export function installSongs(deps: SongDeps) {
     try {
       await frontChange(() => transport.demoSong());
     } catch (error) {
-      showMessage(m.error({ message: String(error) }));
+      showMessage(m.error({ message: String(error) }), asError);
     }
   }
 
@@ -331,12 +333,12 @@ export function installSongs(deps: SongDeps) {
         missing = tabs.missing ?? [];
         return tabs;
       });
-      if (missing.length > 0) showMessage(m.restoreMissing({ name: missing.join(", ") }));
+      if (missing.length > 0) showMessage(m.restoreMissing({ name: missing.join(", ") }), asWarning);
       else if (unsaved.length > 1) showMessage(m.restoredSeveral({ names: unsaved.join(", ") }));
       else if (unsaved.length === 1) showMessage(m.restored({ name: unsaved[0] }));
       else status.textContent = m.sessionRestored();
     } catch (error) {
-      showMessage(m.error({ message: String(error) }));
+      showMessage(m.error({ message: String(error) }), asError);
     } finally {
       restoring = false;
     }
@@ -357,7 +359,7 @@ export function installSongs(deps: SongDeps) {
     try {
       setRecentFiles(await transport.forgetRecent(path));
     } catch (error) {
-      showMessage(m.error({ message: String(error) }));
+      showMessage(m.error({ message: String(error) }), asError);
     }
   }
 
@@ -380,7 +382,7 @@ export function installSongs(deps: SongDeps) {
         return transport.switchSong(id);
       });
     } catch (error) {
-      showMessage(m.error({ message: String(error) }));
+      showMessage(m.error({ message: String(error) }), asError);
     }
   }
 
@@ -449,7 +451,7 @@ export function installSongs(deps: SongDeps) {
       await frontChange(() => transport.closeSong(id, true, m.newSongTrack()));
       rememberClosed(saved, index);
     } catch (error) {
-      showMessage(m.error({ message: String(error) }));
+      showMessage(m.error({ message: String(error) }), asError);
     } finally {
       closing = false;
       focusMain();
@@ -497,7 +499,7 @@ export function installSongs(deps: SongDeps) {
     try {
       applyTabs(await transport.moveSong(id, to));
     } catch (error) {
-      showMessage(m.error({ message: String(error) }));
+      showMessage(m.error({ message: String(error) }), asError);
     }
   }
 

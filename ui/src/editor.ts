@@ -14,6 +14,8 @@ import { popoutCaptureHandlers, popoutKeyHandlers } from "./popoutkeys";
 import type { CopyResult, Transport } from "./bridge/transport";
 import { DIGIT_WINDOW_MS, type Pos, type ScoreView, type SelectedNote } from "./view";
 import { isTouchpadWheel, wheelDeltaY, wheelFromNames, wheelPixels, wheelScroll } from "./wheel";
+import { asDone, asWarning } from "./messagestack";
+import type { ShowMessage } from "./messagestackview";
 
 export interface EditorHooks {
   /** Space: plays from the cursor, or pauses (the cursor stays where the music was). */
@@ -37,7 +39,7 @@ export interface EditorHooks {
   switchSong(step: number): void;
   /** Zooms the score by a factor, or back to the default size (null). */
   zoom(factor: number | null): void;
-  showMessage(text: string): void;
+  showMessage: ShowMessage;
   /** Shows the drum grid and focuses it. */
   drumGrid(): void;
   /** Names a chord from the notes at the cursor and puts it on the beat. */
@@ -207,7 +209,7 @@ function moveHeld(event: MouseEvent): boolean {
 export function installEditor(view: ScoreView, transport: Transport, hooks: EditorHooks): EditorHandle {
   const canvas = view.canvas;
 
-  view.onProblem = (code, detail) => hooks.showMessage(problemText(code, detail));
+  view.onProblem = (code, detail) => hooks.showMessage(problemText(code, detail), asWarning);
   void transport
     .editorInfo()
     .then((info) => {
@@ -242,9 +244,9 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
         await navigator.clipboard.writeText(result.text);
       } catch {
         // The engine keeps the clip; pasting in this window works without the system clipboard.
-        hooks.showMessage(m.editClipboardDenied());
+        hooks.showMessage(m.editClipboardDenied(), asWarning);
       }
-      hooks.showMessage(m.editCopied({ bars: result.bars }));
+      hooks.showMessage(m.editCopied({ bars: result.bars }), asDone);
       return true;
     } catch {
       hooks.showMessage(m.problemNothingSelected());
@@ -467,8 +469,9 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
     // `tagName`, not instanceof: the target may belong to a pop-out window (another realm).
     const tag = (event.target as Element | null)?.tagName;
     if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
-    // A dialog (paste special) has its own keys.
-    if ((event.target as Element | null)?.closest?.("dialog")) return;
+    // A dialog (paste special) has its own keys; so has a message the user clicked into (Ctrl+C
+    // copies its words, not bars).
+    if ((event.target as Element | null)?.closest?.("dialog, .message-stack")) return;
     // Enter on a focused button presses that button, nothing else (Space plays: playbackKey).
     if (tag === "BUTTON" && event.key === "Enter") return;
     const action = resolve(event);
@@ -489,7 +492,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
   function playbackKey(event: KeyboardEvent): void {
     if (event.key !== " ") return;
     const target = event.target as HTMLElement | null;
-    if (typesText(target) || target?.closest?.('[role="menu"], dialog')) return;
+    if (typesText(target) || target?.closest?.('[role="menu"], dialog, .message-stack')) return;
     if (event.type === "keyup") {
       // The keyup of a Space taken on keydown must not press a focused button either.
       if (spaceTaken) {

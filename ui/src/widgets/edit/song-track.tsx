@@ -9,7 +9,6 @@ import { Show } from "solid-js";
 import type { AppStore } from "../../app/store";
 import { m } from "../../i18n";
 import { openAddTrack, openChangeInstrument } from "./addtrack";
-import { showPopup } from "../../popup";
 import { Check, Row, SelectField, SliderField, TextField } from "./fields";
 import { change, useInspection } from "./inspection";
 
@@ -47,7 +46,7 @@ export function AddTrack(props: { app: AppStore }) {
 async function toggleAdrianMode(app: AppStore, track: { id: string; adrianMode: boolean }, page: Document) {
   const adrianMode = !track.adrianMode;
   if (await change(app, { track: { track: track.id, adrianMode } }, true)) {
-    showPopup(page, adrianMode ? m.adrianModeOn() : m.adrianModeOff());
+    app.actions.showMessage(adrianMode ? m.adrianModeOn() : m.adrianModeOff(), { page });
   }
 }
 

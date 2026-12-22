@@ -19,6 +19,7 @@ import { menuPosition } from "../menuposition";
 import { shortcutLabel } from "../shortcuts";
 import { canPopout } from "./popout";
 import { type DockEdge, panelDefinition, panelDefinitions } from "./registry";
+import { asQuick } from "../messagestack";
 
 export interface ViewMenuProps {
   dock: Dock;
@@ -169,7 +170,7 @@ export function ViewMenu(props: ViewMenuProps) {
 
   function reset(): void {
     close(false);
-    if (props.memory.reset() === "personal") props.app.actions.showMessage(m.layoutResetPersonalDone());
+    if (props.memory.reset() === "personal") props.app.actions.showMessage(m.layoutResetPersonalDone(), asQuick);
     props.app.actions.focusScore();
   }
 
@@ -177,7 +178,7 @@ export function ViewMenu(props: ViewMenuProps) {
     close(false);
     props.memory.saveAsDefault();
     setTick((t) => t + 1);
-    props.app.actions.showMessage(m.layoutSaveDefaultDone());
+    props.app.actions.showMessage(m.layoutSaveDefaultDone(), asQuick);
     props.app.actions.focusScore();
   }
 
@@ -185,7 +186,7 @@ export function ViewMenu(props: ViewMenuProps) {
     close(false);
     props.memory.forgetDefault();
     setTick((t) => t + 1);
-    props.app.actions.showMessage(m.layoutForgetDefaultDone());
+    props.app.actions.showMessage(m.layoutForgetDefaultDone(), asQuick);
     props.app.actions.focusScore();
   }
 

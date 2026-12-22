@@ -11,12 +11,13 @@ import { m } from "../i18n";
 import type { createInsertsController } from "../inserts";
 import { dbText } from "../tracks";
 import { metronomeVolume } from "./elements";
+import type { ShowMessage } from "../messagestackview";
 
 export function installMixing(
   transport: Transport,
   app: AppStore,
   inserts: ReturnType<typeof createInsertsController>,
-  showMessage: (text: string) => void,
+  showMessage: ShowMessage,
 ) {
   /** The mixer's limits, as in `player::mix` (decibels). */
   const MIN_DB = -60;
@@ -77,7 +78,7 @@ export function installMixing(
   async function refreshInserts(): Promise<void> {
     await inserts.refresh();
     const missing = inserts.state().missing;
-    if (missing.length > 0) showMessage(m.insertsMissing({ names: missing.join(", ") }));
+    if (missing.length > 0) showMessage(m.insertsMissing({ names: missing.join(", ") }), { kind: "warn", sticky: true });
   }
 
   return { changeMix, refreshMixer, refreshInserts, installMetronomeVolume };

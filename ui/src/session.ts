@@ -8,14 +8,15 @@
 import { m } from "./i18n";
 import type { ScoreView } from "./view";
 import type { Transport } from "./bridge/transport";
+import { asDone, asError } from "./messagestack";
+import type { ShowMessage } from "./messagestackview";
 
 export interface SessionHooks {
   /** The song's name for the title changed or it became (un)modified: show it again. */
   refreshTitle(): void;
   /** The file name the title falls back to, after a save under another name. */
   setFileName(name: string): void;
-  showMessage(text: string): void;
-  setStatus(text: string): void;
+  showMessage: ShowMessage;
   /** Before the window closes: asks about the unsaved changes of every song (the one in
    * front is asked about by `confirmUnsaved`). True if the window may close. */
   confirmAll(): Promise<boolean>;
@@ -79,18 +80,22 @@ export function installSession(view: ScoreView, transport: Transport, hooks: Ses
   async function save(asNew: boolean): Promise<boolean> {
     if (saving) return false;
     saving = true;
-    hooks.setStatus(m.saving({ name: view.system?.title || "…" }));
+    // Says "Saving …" while it runs and how it ended after.
+    const progress = hooks.showMessage(m.saving({ name: view.system?.title || "…" }), { busy: true });
     try {
       const result = await transport.save(asNew);
-      if (result.status === "cancelled") return false;
+      if (result.status === "cancelled") {
+        progress.close();
+        return false;
+      }
       // Edits made while the file was written stay marked: the host knows.
       await refreshDirty();
       hooks.setFileName(result.name);
       hooks.refreshTitle();
-      hooks.setStatus(m.saved({ name: result.name }));
+      progress.update(m.saved({ name: result.name }), asDone);
       return true;
     } catch (error) {
-      hooks.showMessage(m.saveFailed({ name: view.system?.title || "", detail: error instanceof Error ? error.message : String(error) }));
+      progress.update(m.saveFailed({ name: view.system?.title || "", detail: error instanceof Error ? error.message : String(error) }), asError);
       return false;
     } finally {
       saving = false;

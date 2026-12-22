@@ -290,7 +290,7 @@ await settle(600);
   // At the left of the score (#350), at its default width (300 px at the interface size 100 % = 0.9).
   const zoom = Number(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--ui-zoom")));
   check(Math.abs(t.width - 300 * zoom) <= 3 && t.x + t.width <= s.x + 2, `Reset layout brings the default back (${t.width.toFixed(0)} px wide)`);
-  check((await page.locator("#message-text").textContent()).includes("default places"), "a message says the layout was reset");
+  check((await page.evaluate(() => [...document.querySelectorAll(".message-stack .msg-text")].map((e) => e.textContent).join(" | "))).includes("default places"), "a message says the layout was reset");
   check((await savedLayout()) !== null, "the layout key is written again");
 }
 

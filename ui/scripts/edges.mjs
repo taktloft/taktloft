@@ -171,6 +171,8 @@ function inspect(rootSelector) {
       }
       if (clipX) [left, right] = [Math.max(left, ar.left), Math.min(right, ar.right)];
       if (clipY) [top, bottom] = [Math.max(top, ar.top), Math.min(bottom, ar.bottom)];
+      // The message stack is in the browser's top layer: no ancestor above it clips it.
+      if (a.matches(".message-stack")) break;
     }
     // The window: the page itself may scroll (checked on its own below).
     const pageScrollsX = document.documentElement.scrollWidth > vw + 1;
@@ -179,7 +181,11 @@ function inspect(rootSelector) {
       reachable = false;
       cutBy ??= "the window";
     }
-    if ((y1 > vh + 1 || y0 < -1) && !pageScrollsY && !inCamera) {
+    // A message in the stack that scrolls (the stack is higher than the window) is brought in by
+    // scrolling the stack: the stack itself is checked to lie inside the window.
+    const stack = el.closest(".message-stack");
+    const inScrollingStack = !!stack && stack.scrollHeight > stack.clientHeight + 1;
+    if ((y1 > vh + 1 || y0 < -1) && !pageScrollsY && !inCamera && !inScrollingStack) {
       reachable = false;
       cutBy ??= "the window";
     }
@@ -350,6 +356,48 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
       await page.evaluate(() => document.getElementById("score").focus());
       await page.keyboard.press("Control+z");
       await page.waitForTimeout(300);
+    }
+    // The message pop-ups (#715): three messages (one long) in the score's corner must leave the
+    // score where it is and fit the window with every control reachable; then over a modal
+    // dialog, where they stay readable and closable.
+    {
+      const where = `${label} messages`;
+      const scoreBox = () =>
+        page.evaluate(() => {
+          const r = document.getElementById("score").getBoundingClientRect();
+          return [r.x, r.y, r.width, r.height].map(Math.round).join(",");
+        });
+      const before = await scoreBox();
+      await page.evaluate(() => {
+        const say = window.taktloft.app.actions.showMessage;
+        say("4 bars copied", { kind: "ok", sticky: true });
+        say("The system clipboard is not available. Paste works in this window only.", { kind: "warn", sticky: true });
+        say("Left out because they are no longer installed: Surge XT. The song keeps their settings for when they are back.", { kind: "warn", sticky: true });
+      });
+      await page.waitForFunction(() => document.querySelectorAll(".message-stack .msg").length === 3, null, { timeout: 3000 }).catch(() => undefined);
+      await page.waitForTimeout(150);
+      const inside = () =>
+        page.evaluate(() => {
+          const r = document.querySelector(".message-stack")?.getBoundingClientRect();
+          return !!r && r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1;
+        });
+      check((await scoreBox()) === before, where, "the score doesn't move or resize");
+      check(await inside(), where, "the stack is inside the window");
+      await checkPart(page, where, ".message-stack", true);
+      if (shots) await page.screenshot({ path: `${shots}/${label}-messages.png` });
+      await page.evaluate(() => document.getElementById("score").focus());
+      await page.keyboard.press("Control+Shift+E");
+      await page.locator("dialog.audio-export").waitFor({ state: "visible", timeout: 5000 }).catch(() => undefined);
+      await page.waitForTimeout(150);
+      const inDialog = await page.evaluate(() => !!document.querySelector("dialog.audio-export .message-stack"));
+      check(inDialog, `${where} over a dialog`, "the stack moves into the modal dialog");
+      check(await inside(), `${where} over a dialog`, "the stack is inside the window");
+      await checkPart(page, `${where} over a dialog`, ".message-stack", true);
+      await page.keyboard.press("Escape");
+      await page.locator("dialog.audio-export").waitFor({ state: "hidden", timeout: 3000 }).catch(() => undefined);
+      await page.waitForTimeout(150);
+      check(await page.evaluate(() => document.querySelector(".message-stack")?.parentElement === document.body), where, "and back into the page when the dialog closes");
+      await page.evaluate(() => document.querySelectorAll(".message-stack .msg-close").forEach((button) => button.click()));
     }
     // The start page and its settings dialog (#settings-dialog).
     await page.evaluate(() => {

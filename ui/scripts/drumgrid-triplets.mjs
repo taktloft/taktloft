@@ -76,9 +76,9 @@ const { page, check, settle, goTo, drum, undoInScore, finish } = await startDrum
   await page.locator(`.drumgrid-cell[data-lane="${snareLane}"][data-bar="3"][data-step="9"]`).focus();
   await page.keyboard.press("t");
   await page.waitForFunction(() => document.querySelector('.drumgrid-ruler[data-bar="3"] .drumgrid-tri-bracket') === null, null, { timeout: 5000 }).catch(() => {});
-  const note = page.locator(".drumgrid-note");
+  const note = page.locator(".message-stack .msg-text").first();
   check("T switches it back to straight", (await bracket.count()) === 0 && (await tiles('[data-triplet="true"]').count()) === 0);
-  check("a note says that hits moved", (await note.count()) === 1 && /Hits moved to the nearest straight step: 2\./.test(await note.textContent()), await note.allTextContents());
+  check("a note says that hits moved", (await note.count()) === 1 && /Hits moved to the nearest straight step: 2\./.test(await note.textContent()), await page.locator(".message-stack .msg-text").allTextContents());
   const g = await bar4();
   const snarePiece = Number(snareLane.slice(1));
   const snares = g.hits.filter((h) => h.piece === snarePiece && h.at[0] / h.at[1] >= 0.5 && h.at[0] / h.at[1] < 0.75).map((h) => h.at.join("/"));
@@ -103,7 +103,7 @@ const { page, check, settle, goTo, drum, undoInScore, finish } = await startDrum
   await page.locator(`.drumgrid-cell[data-lane="${snareLane}"][data-bar="3"][data-step="5"]`).focus();
   await page.keyboard.press("t");
   await page.waitForTimeout(600);
-  check("a switch that puts two hits on one tile is refused, with a note", (await bar4()).division[2] === 3 && /same step/.test((await note.textContent()) ?? ""), await note.allTextContents());
+  check("a switch that puts two hits on one tile is refused, with a note", (await bar4()).division[2] === 3 && /same step/.test((await note.textContent()) ?? ""), await page.locator(".message-stack .msg-text").allTextContents());
   // The menu: from the toolbar and as the context menu; 16th triplets.
   await page.locator(".drumgrid-triplet").click();
   const items = page.locator(".drumgrid-menu [role=menuitemradio]");

@@ -225,14 +225,6 @@
   height: 13px;
 }
 
-/* What switching a beat did (moved hits) or why it didn't: in the toolbar until the next edit. */
-.drumgrid-note {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 /* "Triplet": pressed while the focused tile or the selection is in a triplet beat. */
 .drumgrid-triplet {
   display: inline-flex;

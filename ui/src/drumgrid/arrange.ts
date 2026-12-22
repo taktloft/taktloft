@@ -11,6 +11,7 @@ import { type Group, RESET, groupRank } from "./model";
 import type { StatePart } from "./state";
 import type { LoadingPart } from "./loading";
 import type { LanesPart } from "./lanes";
+import { asWarning } from "../messagestack";
 
 export function createArrange(ctx: StatePart & LoadingPart & LanesPart) {
   const {
@@ -32,7 +33,7 @@ export function createArrange(ctx: StatePart & LoadingPart & LanesPart) {
         cancelLater();
         if (pendingSaves === 1) await reload();
       } catch (error) {
-        if (error instanceof ProblemError) props.app.actions.showMessage(problemText(error.problem, error.detail));
+        if (error instanceof ProblemError) props.app.actions.showMessage(problemText(error.problem, error.detail), asWarning);
       } finally {
         if (--pendingSaves === 0) setPendingCollapsed(null);
       }

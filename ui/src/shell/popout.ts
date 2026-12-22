@@ -20,6 +20,8 @@ import type { Transport } from "../bridge/transport";
 import type { Dock } from "./docktypes";
 import { popoutCaptureHandlers, popoutKeyHandlers } from "../popoutkeys";
 import { SCORE_ID } from "./registry";
+import { asError } from "../messagestack";
+import { messagesOf } from "../messagestackview";
 
 /** Whether this app can open panels in separate windows. */
 export function canPopout(_transport: Transport): boolean {
@@ -40,6 +42,7 @@ function closeNative(popup: Window): void {
 
 /** Gives a pop-out window the theme, size and listeners of the main window. */
 export function prepareWindow(popup: Window, panelTitle: string): void {
+  messagesOf(popup.document);
   installKeyFix(popup);
   installBrowserGuard(popup);
   refuseFileDrops(popup);
@@ -168,7 +171,7 @@ export async function popoutPanel(
     opened = false;
   }
   if (!opened && panel.api.location.type !== "popout") {
-    app.actions.showMessage(m.popoutFailed());
+    app.actions.showMessage(m.popoutFailed(), asError);
     dock.moveTo(id, "float");
   }
 }

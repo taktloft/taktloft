@@ -1,30 +1,32 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The message bar under the transport row, and why a song couldn't be opened.
+// The message pop-ups of the main window (#715), and why a song couldn't be opened.
 
 import type { OpenProblem } from "../bridge/transport";
 import { m } from "../i18n";
-import type { ScoreView } from "../view";
-import { canvas, message, messageClose, messageText } from "./elements";
+import { messagesInFront, messagesOf, type ShowMessage } from "../messagestackview";
+import { canvas } from "./elements";
 
-export function installMessages(view: ScoreView) {
-  function showMessage(text: string): void {
-    messageText.textContent = text;
-    message.hidden = false;
-    view.resize();
-  }
+/** Where the stack goes: the score's top right corner, or the window's while the start page
+ * covers the score. */
+function scoreArea(): DOMRect | null {
+  const landing = document.getElementById("landing");
+  if (landing && !landing.hidden) return null;
+  return canvas.getBoundingClientRect();
+}
 
+export function installMessages() {
+  const messages = messagesOf(document, { area: scoreArea, restoreFocus: () => canvas.focus() });
+
+  /** Says it in the window the user is in, or in `options.page`. */
+  const showMessage: ShowMessage = (text, options) =>
+    (options?.page ? messagesOf(options.page) : messagesInFront(document)).show(text, options);
+
+  /** Closes the messages that go by themselves (a song came to the front); errors stay. */
   function hideMessage(): void {
-    if (message.hidden) return;
-    message.hidden = true;
-    view.resize();
+    messages.clear(true);
   }
-
-  messageClose.addEventListener("click", () => {
-    hideMessage();
-    canvas.focus();
-  });
 
   return { showMessage, hideMessage };
 }

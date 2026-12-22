@@ -10,6 +10,7 @@ import { type Changes, type Inspection, ProblemError } from "../../bridge/api";
 import { problemText } from "../../editor";
 import { editorApi } from "../../editor-api";
 import { m } from "../../i18n";
+import { asError, asWarning } from "../../messagestack";
 
 /**
  * How long the inspector waits after the last edit or cursor move before it asks the engine
@@ -115,8 +116,8 @@ export async function change(app: AppStore, changes: Changes, cursorOnly = false
     await editorApi().set(changes, cursorOnly);
     return true;
   } catch (error) {
-    if (error instanceof ProblemError) app.actions.showMessage(problemText(error.problem, error.detail));
-    else app.actions.showMessage(m.error({ message: String(error) }));
+    if (error instanceof ProblemError) app.actions.showMessage(problemText(error.problem, error.detail), asWarning);
+    else app.actions.showMessage(m.error({ message: String(error) }), asError);
   }
   return false;
 }

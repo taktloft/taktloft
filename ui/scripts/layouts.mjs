@@ -93,7 +93,7 @@ async function waitTabs(page, count) {
   await page.waitForFunction((n) => document.querySelectorAll("#song-tabs [role=tab]").length === n, count, { timeout: 10000 }).catch(async (error) => {
     console.log("tabs:", JSON.stringify(await tabs(page)));
     console.log("status:", await page.locator("#status").textContent().catch(() => "?"));
-    console.log("message:", await page.locator("#message-text").textContent().catch(() => "?"));
+    console.log("message:", await page.evaluate(() => [...document.querySelectorAll(".message-stack .msg-text")].map((e) => e.textContent).join(" | ")).catch(() => "?"));
     throw error;
   });
 }

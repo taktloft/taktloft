@@ -39,7 +39,7 @@ async function key(combo) {
   await page.keyboard.press(combo);
   await settle();
 }
-/** The canvas moves when the message bar appears: ask again each time. */
+/** The canvas can move (panels, scrollbars): ask again each time. */
 const at = async (x, y) => {
   const box = await page.locator("#score").boundingBox();
   return [box.x + x, box.y + y];
@@ -195,7 +195,7 @@ const selection = await page.evaluate(() => {
 check("Shift+Right twice selects", selection?.staves?.length === 2, selection);
 const original = await beats(1);
 await key("Control+c");
-await page.waitForFunction(() => /copied/.test(document.getElementById("message-text")?.textContent ?? ""), null, { timeout: 10000 });
+await page.waitForFunction(() => /copied/.test([...document.querySelectorAll(".message-stack .msg-text")].map((e) => e.textContent).join(" | ")), null, { timeout: 10000 });
 const clip = await page.evaluate(() => navigator.clipboard.readText()).catch(() => "");
 check("Ctrl+C puts ASCII tab on the system clipboard", clip.includes("|") || clip.includes("-"), clip.slice(0, 40));
 await key("Control+ArrowRight");
@@ -203,7 +203,7 @@ await key("Home");
 await key("Control+v");
 await page.waitForTimeout(500);
 await settle();
-console.log("after paste message:", await page.locator("#message-text").textContent());
+console.log("after paste message:", await page.evaluate(() => [...document.querySelectorAll(".message-stack .msg-text")].map((e) => e.textContent).join(" | ")));
 const pasted = await beats(1);
 const source = await beats(0);
 check(
@@ -267,7 +267,7 @@ await page.mouse.up();
 await page.keyboard.up("Control");
 await settle();
 list = await beats(0);
-console.log("message:", await page.locator("#message-text").textContent());
+console.log("message:", await page.evaluate(() => [...document.querySelectorAll(".message-stack .msg-text")].map((e) => e.textContent).join(" | ")));
 check("Ctrl+dragging a note to another string moves it", list?.[3]?.notes.some((n) => n.string === other) && !list[3].notes.some((n) => n.string === note.string && n.fret === note.fret), { note, other, now: list?.[3] });
 await key("Control+z");
 await key("Control+z");
@@ -301,7 +301,7 @@ await key("Control+z");
 check("undo takes the copy away", (await bars()) === n);
 await page.evaluate(() => window.taktloft.view.selectBars(1, 1));
 await key("Control+Delete");
-check("Ctrl+Delete deletes the bar", (await bars()) === n - 1, await page.locator("#message-text").textContent());
+check("Ctrl+Delete deletes the bar", (await bars()) === n - 1, await page.evaluate(() => [...document.querySelectorAll(".message-stack .msg-text")].map((e) => e.textContent).join(" | ")));
 await key("Control+z");
 check("undo brings it back", (await bars()) === n);
 
@@ -385,10 +385,10 @@ check("undo brings it back", (await bars()) === n);
       api.selectBars(b + 1, b + 1);
       const view = window.taktloft.view;
       if (alone) view.selection.staves = [t, t];
-      document.getElementById("message-text").textContent = "";
+      document.querySelectorAll(".message-stack .msg-close").forEach((button) => button.click());
     }, [track, bar, alone]);
     await key("Control+c");
-    await page.waitForFunction(() => /copied/.test(document.getElementById("message-text")?.textContent ?? ""), null, { timeout: 10000 });
+    await page.waitForFunction(() => /copied/.test([...document.querySelectorAll(".message-stack .msg-text")].map((e) => e.textContent).join(" | ")), null, { timeout: 10000 });
   };
   const dialog = page.locator("dialog.paste-special[open]");
   const openDialog = async () => {

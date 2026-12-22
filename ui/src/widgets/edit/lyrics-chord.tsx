@@ -11,6 +11,7 @@ import { m } from "../../i18n";
 import { LYRIC_LINES, lyricLine, setLyricLine } from "../../lyrics";
 import { Check, keepTyped, Row, SelectField, TextField } from "./fields";
 import { change, useInspection } from "./inspection";
+import { asError } from "../../messagestack";
 
 // ---- The selection -----------------------------------------------------------------------------------
 
@@ -31,7 +32,7 @@ export function LyricsFields(props: { app: AppStore }) {
     try {
       await work();
     } catch (error) {
-      props.app.actions.showMessage(m.error({ message: String(error) }));
+      props.app.actions.showMessage(m.error({ message: String(error) }), asError);
     }
   };
   return (

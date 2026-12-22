@@ -17,6 +17,7 @@ import { m } from "../i18n";
 import { editorApi } from "../editor-api";
 import { registerSection } from "../shell/registry";
 import { change, Check, Row, SelectField, TextField, useInspection } from "../widgets/edit-sections";
+import { asDone } from "../messagestack";
 
 type SwitchKey = "hideTabRhythm" | "hideChordDiagrams" | "hideDynamics" | "hideTempo" | "barNumbers";
 
@@ -121,7 +122,7 @@ function StylesheetFields(props: { app: AppStore }) {
                   const current = (await editorApi().inspect())?.stylesheet ?? s();
                   saveDefault(current);
                   setSaved(true);
-                  props.app.actions.showMessage(m.stylesheetDefaultSaved());
+                  props.app.actions.showMessage(m.stylesheetDefaultSaved(), asDone);
                 })()
               }
             >

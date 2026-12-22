@@ -44,6 +44,7 @@ Needs Node ≥ 22.12 (Vite 8). The packages and their licences:
 | `src/input.ts` | Keyboard shortcuts that work on every layout (rules at the top of the file) |
 | `src/bridge/transport.ts` and its parts | Tauri IPC in the app, HTTP in a browser. `transport.ts` is what other files import; `contract.ts` has the `Transport` interface, `songs.ts` and `sound.ts` what it carries, `tauri.ts` and `http.ts` the two implementations |
 | `src/latency.ts` | Keystroke latency log |
+| `src/messagestack.ts`, `src/messagestackview.ts`, `src/messagestack.css` | The message pop-ups (#715): `messagestack.ts` holds the rules (what is stacked, the times, repeats, what stops a timer; unit-tested), `messagestackview.ts` draws one stack per window in the top right corner of the score (a popover in the top layer, moved into an open modal dialog), and `main/messages.ts` tells it where the score is |
 | `messages/en.json`, `messages/de.json` | The message catalog: English is the source, German follows. No user-visible text outside it (plan §18.1). Paraglide compiles it into `src/paraglide/` (generated, git-ignored) on every build; `npm run i18n` does it alone |
 | `src/i18n.ts` | `m.<message>(…)` for the UI code, and choosing the language from the browser's |
 

@@ -13,7 +13,6 @@ import {
   dropOverlay,
   exportAudioButton,
   loopButton,
-  messageClose,
   pageViewButton,
   playButton,
   redoButton,
@@ -53,9 +52,6 @@ export function labelControls(): void {
   countInBox.checked = settingValue<boolean>("countIn");
   setIconButton(loopButton, "repeat", m.loop(), m.loop());
   setIconButton(pageViewButton, "file-text", m.pageView(), m.pageView());
-  messageClose.textContent = "×";
-  messageClose.title = m.dismiss();
-  messageClose.setAttribute("aria-label", m.dismiss());
   dropOverlay.textContent = m.dropHint();
   setIconButton(saveButton, "save", m.save());
   setIconButton(saveAsButton, "save-all", m.saveAs());

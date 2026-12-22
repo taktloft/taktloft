@@ -179,7 +179,7 @@ check("after a restart the unsaved edit is back", (await firstFret()) === afterE
 check("after a restart the song is marked unsaved", await dirty());
 const restored = await viewState();
 check("after a restart the view is back", restored.mode === "page" && Math.abs(restored.zoom - wanted.zoom) < 1e-6, restored);
-check("the user is told", await page.evaluate(() => !document.getElementById("message").hidden && document.getElementById("message-text").textContent.length > 0));
+check("the user is told", await page.evaluate(() => document.querySelectorAll(".message-stack .msg-text").length > 0));
 
 // ---- Save into the same file, then it is clean -----------------------------------------------------
 const third = page.waitForEvent("download");
@@ -300,7 +300,7 @@ await page.waitForTimeout(500);
 check("after the update the songs are open without the start page's offer", (await page.locator("#landing-restore").count()) === 0 && (await page.evaluate(() => document.body.dataset.landing)) !== "true");
 const tabsAfter = await tabInfo();
 check("same tabs, same song in front, all with unsaved changes", JSON.stringify(tabsAfter) === JSON.stringify(tabsBefore), { tabsBefore, tabsAfter });
-check("the user is told what came back", await page.evaluate(() => !document.getElementById("message").hidden && document.getElementById("message-text").textContent.length > 0));
+check("the user is told what came back", await page.evaluate(() => document.querySelectorAll(".message-stack .msg-text").length > 0));
 check("the song in front has its edit", (await barsOfSecond()) === secondSong, { got: await barsOfSecond(), secondSong });
 await showTab(0);
 check("the other song has its edit", (await firstFret()) === firstSong, { got: await firstFret(), firstSong });

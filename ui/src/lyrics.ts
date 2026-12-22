@@ -10,6 +10,8 @@
 import { createSignal } from "solid-js";
 import { editorApi } from "./editor-api";
 import { m } from "./i18n";
+import { asError } from "./messagestack";
+import type { ShowMessage } from "./messagestackview";
 
 export const LYRIC_LINES = 5;
 
@@ -27,7 +29,7 @@ export interface LyricsEntry {
 }
 
 /** Makes the entry panel (hidden until opened). `canvas` gets the focus back when it closes. */
-export function installLyricsEntry(canvas: HTMLCanvasElement, showMessage: (text: string) => void): LyricsEntry {
+export function installLyricsEntry(canvas: HTMLCanvasElement, showMessage: ShowMessage): LyricsEntry {
   const panel = document.createElement("div");
   panel.className = "lyrics-entry";
   panel.setAttribute("role", "group");
@@ -99,7 +101,7 @@ export function installLyricsEntry(canvas: HTMLCanvasElement, showMessage: (text
     try {
       await editorApi().setLyric(line(), text, move);
     } catch (error) {
-      showMessage(m.error({ message: String(error) }));
+      showMessage(m.error({ message: String(error) }), asError);
     }
     if (move !== 0) await refresh();
   }
@@ -154,7 +156,7 @@ export function installLyricsEntry(canvas: HTMLCanvasElement, showMessage: (text
         paste.hidden = true;
         return refresh();
       })
-      .catch((error) => showMessage(m.error({ message: String(error) })));
+      .catch((error) => showMessage(m.error({ message: String(error) }), asError));
   });
   done.addEventListener("click", close);
   panel.addEventListener("keydown", (event) => {
