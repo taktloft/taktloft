@@ -311,7 +311,7 @@ const pasteAt = async (column) => {
   await page.waitForTimeout(400);
   await settle();
 };
-const copied = () => page.waitForFunction(() => /copied/.test(document.getElementById("message-text")?.textContent ?? ""), null, { timeout: 10000 });
+const copied = () => page.waitForFunction(() => /copied/.test([...document.querySelectorAll(".message-stack .msg-text")].map((e) => e.textContent).join(" | ")), null, { timeout: 10000 });
 
 // The target bars are cleared first, so that every track of the source differs from them.
 await page.evaluate(([a, b]) => window.taktloft.view.selectTrackBars(a, b, 0, 3), [dst, dst + 1]);
@@ -339,7 +339,7 @@ await shot("double-click-bar", { x: 0, y: 0, width: 1400, height: 520 });
 // Ctrl+Shift+C: all tracks, although only one is selected.
 await page.keyboard.press("Control+Shift+C");
 await copied();
-check("Ctrl+Shift+C says it copied the bar", /1 bar/.test(await page.locator("#message-text").textContent()), await page.locator("#message-text").textContent());
+check("Ctrl+Shift+C says it copied the bar", /1 bar/.test(await page.evaluate(() => [...document.querySelectorAll(".message-stack .msg-text")].map((e) => e.textContent).join(" | "))), await page.evaluate(() => [...document.querySelectorAll(".message-stack .msg-text")].map((e) => e.textContent).join(" | ")));
 await pasteAt(dst);
 let pasted = await barContent(dst);
 check("pasted at the first staff, the bar has every track's content", JSON.stringify(pasted) === JSON.stringify(sourceBar), { pasted, sourceBar });
@@ -376,7 +376,7 @@ await settle();
 // Several bars selected on two tracks: the bars of the selection, on all tracks.
 await page.evaluate(([a, b]) => window.taktloft.view.selectTrackBars(a, b, 0, 1), [src, src + 1]);
 await page.keyboard.press("Control+Shift+C");
-await page.waitForFunction(() => /2 bars copied/.test(document.getElementById("message-text")?.textContent ?? ""), null, { timeout: 10000 }).then(
+await page.waitForFunction(() => /2 bars copied/.test([...document.querySelectorAll(".message-stack .msg-text")].map((e) => e.textContent).join(" | ")), null, { timeout: 10000 }).then(
   () => check("two selected bars are copied as two bars", true),
   () => check("two selected bars are copied as two bars", false, "no '2 bars copied' message"),
 );

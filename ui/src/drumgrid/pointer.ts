@@ -14,11 +14,12 @@ import type { CursorPart } from "./cursor";
 import type { LoadingPart } from "./loading";
 import type { LanesPart } from "./lanes";
 import type { SelectionPart } from "./selection";
+import { asWarning } from "../messagestack";
 
 export function createPointer(ctx: StatePart & TilesPart & CursorPart & LoadingPart & LanesPart & SelectionPart) {
   const {
     dom, props, grid, active, setActive, track, beatKey, setSession, layouts, reload, tileAt, hitAt, lanes,
-    cursorTo, toAt, selection, setSelection, spotOf, setNote, cancelLater,
+    cursorTo, toAt, selection, setSelection, spotOf, cancelLater,
   } = ctx;
 
   /** Sets a hit on a tile (on its start, in its beat's division), or clears every note under
@@ -30,7 +31,6 @@ export function createPointer(ctx: StatePart & TilesPart & CursorPart & LoadingP
     const cell = layouts()[bar]?.cells[stepIndex];
     if (!api || !g || !t || !cell) return;
     if (lane.piece === null && hit === null) return;
-    setNote(null);
     try {
       await api.setDrumHit({
         track: t.id,
@@ -48,7 +48,7 @@ export function createPointer(ctx: StatePart & TilesPart & CursorPart & LoadingP
       await reload();
       cursorTo(bar, cell.start);
     } catch (error) {
-      if (error instanceof ProblemError) props.app.actions.showMessage(problemText(error.problem, error.detail));
+      if (error instanceof ProblemError) props.app.actions.showMessage(problemText(error.problem, error.detail), asWarning);
     }
   }
 

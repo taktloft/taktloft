@@ -1193,5 +1193,9 @@
   "tuningStringPitch": "Saite {n}, Tonhöhe",
   "tuningStayHint": "Die Noten bleiben auf ihren Saiten, wenn man eine Saite hinzufügt oder entfernt.",
   "tuningTyped": "Stimmung, tiefste Saite zuerst",
-  "tuningTypedError": "Das ist keine Stimmung. Schreibe die leeren Saiten von der tiefsten an, zum Beispiel B1 E2 A2 D3 G3 B3 E4."
+  "tuningTypedError": "Das ist keine Stimmung. Schreibe die leeren Saiten von der tiefsten an, zum Beispiel B1 E2 A2 D3 G3 B3 E4.",
+  "messageCopyText": "Text kopieren",
+  "messageCopied": "Kopiert",
+  "messageTimerStopped": "Zeit angehalten",
+  "messageStays": "Bleibt, bis du es schließt"
 }

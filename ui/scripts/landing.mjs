@@ -250,7 +250,7 @@ await waitSong();
 check("Restore brings the song back in its tab", (await tabNames()).join() === "Demo", await tabNames());
 check("with its unsaved changes", await page.evaluate(() => document.querySelector("#song-tabs [role=tab]").dataset.dirty === "true"));
 // The message follows the song a moment later.
-const told = await poll(() => page.evaluate(() => !document.getElementById("message").hidden && document.getElementById("message-text").textContent.length > 0), { timeout: 5000 });
+const told = await poll(() => page.evaluate(() => document.querySelectorAll(".message-stack .msg-text").length > 0), { timeout: 5000 });
 check("the user is told", told === true);
 await closeFront();
 await waitLanding();

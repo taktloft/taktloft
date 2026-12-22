@@ -11,6 +11,7 @@ import { editorApi } from "../../editor-api";
 import { m } from "../../i18n";
 import { Row } from "./fields";
 import { useInspection } from "./inspection";
+import { asError, asWarning } from "../../messagestack";
 
 /** "7/4" for a length in whole notes given as [numerator, denominator]. */
 const lengthText = (length: [number, number] | undefined): string => (length ? `${length[0]}/${length[1]}` : "");
@@ -33,8 +34,8 @@ export function MeterFields(props: { app: AppStore; meter: MeterInfo; scope: "ba
       await editorApi().set({ meter });
       editorApi().run("clearSelection");
     } catch (error) {
-      if (error instanceof ProblemError) props.app.actions.showMessage(problemText(error.problem, error.detail));
-      else props.app.actions.showMessage(m.error({ message: String(error) }));
+      if (error instanceof ProblemError) props.app.actions.showMessage(problemText(error.problem, error.detail), asWarning);
+      else props.app.actions.showMessage(m.error({ message: String(error) }), asError);
     }
   };
   const problemMessage = (p: NonNullable<MeterInfo["region"]>["problem"]): string => {

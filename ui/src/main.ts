@@ -95,6 +95,7 @@ import { installMixing } from "./main/mixing";
 import { installPlayback } from "./main/playback";
 import { installSongs } from "./main/songs";
 import { installTheme, loadTheme } from "./main/theme";
+import { asError, asWarning } from "./messagestack";
 
 // The language chosen in the settings, else the system's (#93).
 startLanguage();
@@ -144,7 +145,7 @@ const actions: AppActions = {
     window.focus();
     canvas.focus();
   },
-  showMessage: (text) => showMessage(text),
+  showMessage: (text, options) => showMessage(text, options),
   setSelection: (selection) => app.set("selection", selection),
   setInspector: (data) => app.set("inspector", data ? reconcile(data) : null),
 };
@@ -153,8 +154,8 @@ const app = createAppStore(transport, actions, inserts, {
   uiSize: loadUiSize(),
   scoreSize: loadScoreSize(),
 });
-const { changeMix, refreshMixer, refreshInserts, installMetronomeVolume } = installMixing(transport, app, inserts, (text) =>
-  showMessage(text),
+const { changeMix, refreshMixer, refreshInserts, installMetronomeVolume } = installMixing(transport, app, inserts, (text, options) =>
+  showMessage(text, options),
 );
 
 registerPanel(inspectorPanel);
@@ -186,7 +187,7 @@ installShortcuts(dock, app, {
 
 const renderer = scoreRenderer(canvas, transport);
 const view = new ScoreView(canvas, renderer, transport);
-const { showMessage, hideMessage } = installMessages(view);
+const { showMessage, hideMessage } = installMessages();
 // Scrollbars over the score and the "Follow playback" button.
 installScoreScrolling(view);
 
@@ -216,8 +217,7 @@ pageViewButton.setAttribute("aria-pressed", String(view.isPage));
 const session = installSession(view, transport, {
   refreshTitle: () => retitle(),
   setFileName: (name) => saved(name),
-  showMessage: (text) => showMessage(text),
-  setStatus: (text) => (status.textContent = text),
+  showMessage: (text, options) => showMessage(text, options),
   confirmAll: () => confirmAll(),
   tabName: () => songTabs().songs.find((s) => s.id === songTabs().active)?.name ?? "",
   anyDirty: () => songTabs().songs.some((s) => s.dirty),
@@ -372,7 +372,7 @@ void refreshInserts();
 const drumGridHooks = { show: (): void => dock.show("drumgrid", true) };
 
 /** The keys and the mouse of the score are in editor.ts (keymap.json lists the shortcuts). */
-const lyricsEntry = installLyricsEntry(canvas, (text) => showMessage(text));
+const lyricsEntry = installLyricsEntry(canvas, showMessage);
 const editor = installEditor(view, transport, {
   togglePlay: () => void togglePlay(),
   playOrStop: () => void playOrStop(),
@@ -386,7 +386,7 @@ const editor = installEditor(view, transport, {
   reopenSong: () => void reopenClosed(),
   switchSong: (step) => switchStep(step),
   zoom: (factor) => view.setZoom(factor === null ? defaultZoom : view.zoom * factor),
-  showMessage: (text) => showMessage(text),
+  showMessage: (text, options) => showMessage(text, options),
   drumGrid: () => drumGridHooks.show(),
   enterLyrics: () => lyricsEntry.open(),
   editBend: () => void openCurveEditor({ kind: "bend", showMessage }),
@@ -400,16 +400,16 @@ const editor = installEditor(view, transport, {
     editorApi()
       .set({ chordFromNotes: true }, true)
       .catch((error) => {
-        if (error instanceof ProblemError) showMessage(editProblemText(error.problem, error.detail));
-        else showMessage(m.error({ message: String(error) }));
+        if (error instanceof ProblemError) showMessage(editProblemText(error.problem, error.detail), asWarning);
+        else showMessage(m.error({ message: String(error) }), asError);
       });
   },
 });
 // The Edit panel's tiles run the editor's commands; a refused change shows why.
 registerEditPalette(editor, {
   message: (error) => {
-    if (error instanceof ProblemError) showMessage(editProblemText(error.problem, error.detail));
-    else showMessage(m.error({ message: String(error) }));
+    if (error instanceof ProblemError) showMessage(editProblemText(error.problem, error.detail), asWarning);
+    else showMessage(m.error({ message: String(error) }), asError);
   },
 });
 registerNoteTab();
@@ -535,7 +535,7 @@ async function start(): Promise<void> {
   memory.enable();
   showTitle();
   // A file given at start that can't be opened: the start page, and why.
-  if (startFile.error) showMessage(problemText(startFile.error));
+  if (startFile.error) showMessage(problemText(startFile.error), asError);
   await transport.report("first-page", {
     ms: harness.firstPage,
     marks,

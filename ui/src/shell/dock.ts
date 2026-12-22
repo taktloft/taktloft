@@ -55,6 +55,8 @@ import {
   SCORE_ID,
 } from "./registry";
 
+import { asDone } from "../messagestack";
+
 export { SCORE_ID };
 
 export type { Dock, Place } from "./docktypes";
@@ -660,7 +662,7 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
       endFocusLayout();
       clearSavedLayout();
       defaultLayout();
-      app.actions.showMessage(m.layoutResetDone());
+      app.actions.showMessage(m.layoutResetDone(), asDone);
     },
     areaWhole: (edge) => isWhole(order, edge),
     setAreaWhole(edge, whole) {
@@ -808,7 +810,7 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     order = normalizeOrder(restored.areas);
   } else {
     defaultLayout(options.initiallyHidden);
-    // Said once the app is up (the message bar needs the score view).
+    // Said once the app is up (the message pop-ups are placed at the score).
     if (outdated) setTimeout(() => app.actions.showMessage(m.layoutUpgraded()), 0);
   }
   configureScore();

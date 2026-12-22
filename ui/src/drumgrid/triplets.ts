@@ -8,6 +8,7 @@ import { createMemo } from "solid-js";
 import { ProblemError } from "../bridge/api";
 import { problemText } from "../editor";
 import { m } from "../i18n";
+import { asWarning } from "../messagestack";
 import { api } from "./api";
 import { QUARTER, TICKS, straightOf, tickOf } from "./model";
 import type { StatePart } from "./state";
@@ -17,7 +18,7 @@ import type { SelectionPart } from "./selection";
 export function createTriplets(ctx: StatePart & LoadingPart & SelectionPart) {
   const {
     grid, active, track, step, beatKey, setSession, layouts, reload, toAt, fromAt, selection, setSelection,
-    selected, currentBox, focusCell, setNote, cancelLater,
+    selected, currentBox, focusCell, say, cancelLater,
   } = ctx;
 
   /** The beats the triplet command acts on: the selection's, else the focused tile's (bars in
@@ -78,7 +79,6 @@ export function createTriplets(ctx: StatePart & LoadingPart & SelectionPart) {
         if (Math.abs(k * unit - offset) > 1e-9) moved++;
       }
     }
-    setNote(null);
     try {
       if (written.length > 0) {
         await api.writeDrumHits({
@@ -93,14 +93,14 @@ export function createTriplets(ctx: StatePart & LoadingPart & SelectionPart) {
       const first = all[0];
       const last = all[all.length - 1];
       if (sel) setSelection({ anchor: { row: sel.r0, at: toAt(first.bar, beatCells(first.bar, first.beat)[0]) }, head: { row: sel.r1, at: toAt(last.bar, beatCells(last.bar, last.beat)[1]) } });
-      if (moved > 0) setNote(division ? m.drumGridMovedToTriplet({ n: moved }) : m.drumGridMovedToStraight({ n: moved }));
+      if (moved > 0) say(division ? m.drumGridMovedToTriplet({ n: moved }) : m.drumGridMovedToStraight({ n: moved }));
       cancelLater();
       await reload();
       if (focused && focusedBeat !== undefined && list.some((b) => b.bar === focused.bar && b.beat === focusedBeat)) {
         focusCell(focused.lane, focused.bar, beatCells(focused.bar, focusedBeat)[0]);
       }
     } catch (error) {
-      if (error instanceof ProblemError) setNote(problemText(error.problem, error.detail));
+      if (error instanceof ProblemError) say(problemText(error.problem, error.detail), asWarning);
     }
   }
   /** The first and last tile of a beat of a bar. */

@@ -1468,5 +1468,9 @@
   "tuningStringPitch": "String {n}, pitch",
   "tuningStayHint": "Notes stay on their strings when you add or remove one.",
   "tuningTyped": "Tuning, lowest string first",
-  "tuningTypedError": "That isn't a tuning. Write the open strings from the lowest, for example B1 E2 A2 D3 G3 B3 E4."
+  "tuningTypedError": "That isn't a tuning. Write the open strings from the lowest, for example B1 E2 A2 D3 G3 B3 E4.",
+  "messageCopyText": "Copy text",
+  "messageCopied": "Copied",
+  "messageTimerStopped": "Timer stopped",
+  "messageStays": "Stays until you close it"
 }

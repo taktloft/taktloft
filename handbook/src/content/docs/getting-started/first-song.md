@@ -15,8 +15,8 @@ choose a Taktloft song (`.tlft`) or a Guitar Pro file (`.gp`, `.gpx`, `.gp5`;
 your recent songs with the **Recent** button next to the folder button.
 
 The song opens in a tab of its own, next to the songs you have open
-([Work on several songs](/how-to/several-songs/)). If a file can't be opened, a message says
-why. Taktloft never changes a Guitar Pro file: saving creates a Taktloft song next to it
+([Work on several songs](/how-to/several-songs/)). If a file can't be opened, a
+[message](#messages) says why. Taktloft never changes a Guitar Pro file: saving creates a Taktloft song next to it
 ([Save and restore](/how-to/save-and-restore/)).
 
 ## Change a note
@@ -73,3 +73,22 @@ taktloft-desktop "My song.gp"
 ```
 
 Next: [play the song](/getting-started/play/).
+
+## Messages
+
+Taktloft says what it did, or why it couldn't, in small pop-ups at the top right of the score:
+"4 bars copied", "Saved Demo", "Select something first". The score never moves for them, and
+the keyboard stays with the score.
+
+- A short message goes away after 4 seconds, a longer one after 6 to 12 seconds, by its length.
+  A thin line along its bottom edge shows the time left.
+- **Point at a message** to hold its time. **Click into it** to stop the time for good: select
+  its words and copy them with <kbd>Ctrl</kbd>+<kbd>C</kbd>, or press **Copy text**. <kbd>Esc</kbd>
+  or the ✕ closes it and gives the keyboard back to the score.
+- Errors ("Can't save …", "Can't open …") and messages that list something missing stay until
+  you close them. While Taktloft is saving, the message says so and turns into "Saved …".
+- The same message again counts up (×3) instead of piling up, and at most three are shown.
+- Time runs only while Taktloft is in front.
+- Beside a panel on the right or above the score, the stack sits at the score's corner. A panel
+  in a window of its own says its messages in that window, and with a dialog open they appear
+  above the dialog.

@@ -1,0 +1,227 @@
+/* SPDX-FileCopyrightText: 2026 Taktloft contributors
+   SPDX-License-Identifier: GPL-3.0-or-later */
+
+/* The message pop-ups (#715): a stack in the top right corner of the score. messagestackview.ts
+   sets top, right, width, --stack-room and --stack-pad (the gap to the edges); it lives in the
+   browser's top layer (popover), so it stays above panels and dialogs. */
+
+.message-stack {
+  position: fixed;
+  inset: auto;
+  z-index: 3000;
+  box-sizing: border-box;
+  margin: 0;
+  padding: var(--stack-pad, 14px);
+  border: 0;
+  /* Taller than the window: it scrolls (mouse wheel, or Tab into a message). */
+  max-height: var(--stack-room, 100vh);
+  overflow-x: clip;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  color: var(--text);
+  background: none;
+  zoom: var(--ui-zoom);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  /* The gaps between messages let clicks through to the score. */
+  pointer-events: none;
+}
+
+/* Inside a modal dialog it takes the dialog's interface size. */
+.message-stack.in-dialog {
+  zoom: 1;
+}
+
+.msg {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  pointer-events: auto;
+  color: var(--text);
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 20%);
+}
+
+.msg[data-kind="error"] {
+  border-color: var(--danger);
+}
+
+.msg-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 8px 11px 12px;
+}
+
+.msg-icon {
+  flex: none;
+  margin-top: 1px;
+  line-height: 0;
+}
+
+.msg-icon .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.msg[data-kind="ok"] .msg-icon {
+  color: var(--success);
+}
+
+.msg[data-kind="info"] .msg-icon {
+  color: var(--primary-text);
+}
+
+.msg[data-kind="warn"] .msg-icon {
+  color: var(--warning);
+}
+
+.msg[data-kind="error"] .msg-icon {
+  color: var(--danger);
+}
+
+/* A text too long for the room scrolls inside its message. */
+.msg-text {
+  flex: 1;
+  min-width: 0;
+  max-height: max(3em, calc(var(--stack-room, 400px) - 110px));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  user-select: text;
+  cursor: text;
+}
+
+.msg-count {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 9px;
+  color: var(--muted);
+  background: var(--bg3);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.msg-count[hidden],
+.msg-action[hidden],
+.msg-footer[hidden],
+.msg-bar[hidden],
+.msg-busy[hidden] {
+  display: none;
+}
+
+.msg-close {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-top: -3px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.msg-close:hover {
+  color: var(--text);
+  background: var(--bg3);
+}
+
+.msg-close .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.msg-action {
+  padding: 0 12px 10px 37px;
+}
+
+.msg-action-button {
+  height: 28px;
+  padding: 0 12px;
+}
+
+.msg-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 8px;
+  padding: 4px 8px 4px 37px;
+  color: var(--muted);
+  background: var(--bg1);
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+}
+
+.msg-copy {
+  height: 24px;
+  padding: 0 8px;
+  color: var(--primary-text);
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.msg-copy:hover {
+  background: var(--bg3);
+}
+
+/* The time left. */
+.msg-bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--primary);
+}
+
+/* Work in progress: no time, a bar that keeps moving. */
+.msg-busy {
+  position: relative;
+  height: 3px;
+  margin: 0 12px 10px 37px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.msg-busy::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  border-radius: 2px;
+  background: var(--primary);
+  animation: msg-busy 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes msg-busy {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(150%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .msg-busy::after {
+    width: 100%;
+    animation: none;
+  }
+}

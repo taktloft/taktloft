@@ -54,7 +54,6 @@ SPDX-License-Identifier: GPL-3.0-or-later
 /* The interface size setting scales everything around the score, not the canvas. */
 #toolbar,
 #statusbar,
-#message,
 #rail,
 #focus-holder {
   zoom: var(--ui-zoom);
@@ -680,23 +679,6 @@ input:focus-visible,
 .popup-menu .menu-heading {
   color: var(--muted);
   font-size: 11px;
-}
-
-#message {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  background: var(--primary-soft);
-  border-bottom: 1px solid var(--primary-line);
-}
-
-#message[hidden] {
-  display: none;
-}
-
-#message-text {
-  flex: 1;
 }
 
 #dock {

@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The panel's basic state: what is shown (track, step size, the grid from the engine), the
-// scroll position, the track choice, the session's triplet beats, and the short note in the
-// toolbar.
+// scroll position, the track choice and the session's triplet beats.
 
-import { createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
+import { createMemo, createSignal } from "solid-js";
 import type { DrumGrid as Grid, Inspection } from "../bridge/api";
+import type { ShowMessage } from "../messagestackview";
 import type { PanelProps } from "../shell/registry";
 import { api } from "./api";
 import { type BarLayout, STEPS, STEP_W, TICKS, layoutBar } from "./model";
@@ -77,21 +77,13 @@ export function createState(props: PanelProps) {
   /** How wide a quarter note is, in px. */
   const quarterW = () => (step()[1] / 4) * STEP_W;
 
-  /** A short note in the toolbar: what switching a beat did, or why it didn't. */
-  const [note, setNote] = createSignal<string | null>(null);
-  let noteTimer: ReturnType<typeof setTimeout> | undefined;
-  createEffect(
-    on(note, (text) => {
-      clearTimeout(noteTimer);
-      if (text) noteTimer = setTimeout(() => setNote(null), 12_000);
-    }),
-  );
-  onCleanup(() => clearTimeout(noteTimer));
+  /** What switching a beat did, or why it didn't, said in the message pop-ups (#715). */
+  const say: ShowMessage = (text, options) => props.app.actions.showMessage(text, options);
 
   return {
     dom, props, setInspection, stepId, setStepId, setGrid, grid, scrollX, setScrollX, scrollY, setScrollY,
     viewWidth, setViewWidth, setCursor, cursor, active, setActive, picking, setPicking, drumTracks, shown,
-    followCursor, choose, track, step, toTicks, beatKey, setSession, layouts, quarterW, setNote, note,
+    followCursor, choose, track, step, toTicks, beatKey, setSession, layouts, quarterW, say,
   };
 }
 

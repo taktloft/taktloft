@@ -15,7 +15,7 @@ import { TripletMenu } from "./tripletmenu";
 export function Toolbar(args: { ctx: Ctx }) {
   const {
     dom, stepId, setStepId, grid, picking, setPicking, drumTracks, shown, choose, step, layouts, groups,
-    offers, addLane, setCollapsed, tabStop, focusCell, targetDivision, tripletPressed, sessionOnly, note,
+    offers, addLane, setCollapsed, tabStop, focusCell, targetDivision, tripletPressed, sessionOnly,
     switchBeats, menuAt, setMenuAt,
   } = args.ctx;
   return (
@@ -142,12 +142,6 @@ export function Toolbar(args: { ctx: Ctx }) {
       <span class="drumgrid-hint" title={sessionOnly() ? m.drumGridSessionTriplet() : m.drumGridVelocity()}>
         {sessionOnly() ? m.drumGridSessionTriplet() : m.drumGridVelocity()}
       </span>
-      <Show when={note()}>
-        <span class="drumgrid-warning drumgrid-note" role="status">
-          <Icon name="triangle-alert" />
-          {note()}
-        </span>
-      </Show>
       <Show when={(grid()?.offGrid ?? 0) > 0}>
         <span class="drumgrid-warning">{m.drumGridOffGrid({ n: grid()!.offGrid })}</span>
       </Show>

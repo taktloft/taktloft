@@ -61,4 +61,7 @@ export const LUCIDE = {
   search: `<circle cx="11" cy="11" r="8" /> <path d="m21 21-4.3-4.3" />`,
   "panel-right": `<rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M15 3v18" />`,
   ellipsis: `<circle cx="12" cy="12" r="1" /> <circle cx="19" cy="12" r="1" /> <circle cx="5" cy="12" r="1" />`,
+  info: `<circle cx="12" cy="12" r="10" /> <path d="M12 16v-4" /> <path d="M12 8h.01" />`,
+  "circle-check": `<circle cx="12" cy="12" r="10" /> <path d="m9 12 2 2 4-4" />`,
+  "circle-x": `<circle cx="12" cy="12" r="10" /> <path d="m15 9-6 6" /> <path d="m9 9 6 6" />`,
 } as const;

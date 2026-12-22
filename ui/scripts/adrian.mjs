@@ -29,7 +29,7 @@ async function open(size) {
   number = page.locator('input[data-field="humanize"]');
   slider = page.locator('input[data-field="humanize-slider"]');
   label = page.locator('.edit-row:has(input[data-field="humanize"]) > span').first();
-  popup = page.locator("#popup");
+  popup = page.locator(".message-stack .msg-text");
   await page.goto(address.href);
   await page.waitForFunction(() => window.taktloft?.ready && window.taktloft.view.allColumnsAt > 0, null, { timeout: 60000 });
   await page.evaluate(() => window.taktloft.app.actions.showTracks(null));
@@ -48,7 +48,7 @@ function check(ok, what, detail) {
 
 const range = async () => [await slider.getAttribute("max"), await number.inputValue(), await slider.inputValue()];
 const shows = (max, value) => poll(async () => JSON.stringify(await range()) === JSON.stringify([max, value, value]), { timeout: 5000 });
-const says = (text) => poll(async () => (await popup.count()) === 1 && (await popup.textContent()) === text, { timeout: 5000 });
+const says = (text) => poll(async () => (await popup.count()) >= 1 && (await popup.first().textContent()) === text, { timeout: 5000 });
 
 check(await shows("100", "50"), "the slider goes to 100", await range());
 await label.click({ clickCount: 2 });
@@ -72,10 +72,10 @@ check(await shows("300", "300"), "the first one keeps its mode and amount", awai
 
 await page.waitForTimeout(700);
 await label.click({ clickCount: 3 });
-check(await says("Adrian mode deactivated"), "another triple-click switches it off, with a popup");
+check(await says("Adrian mode deactivated"), "another triple-click switches it off, with a popup on top");
 check(await shows("100", "100"), "and takes the amount back to 100", await range());
 
-check(await poll(async () => (await popup.count()) === 0, { timeout: 6000 }), "the popup goes away by itself");
+check(await poll(async () => (await popup.count()) === 0, { timeout: 8000 }), "the popup goes away by itself");
 
 // The popup in the smallest window and at the largest interface size.
 for (const [width, height, size] of [[320, 256, 100], [1440, 900, 200], [320, 256, 200]]) {
@@ -84,7 +84,7 @@ for (const [width, height, size] of [[320, 256, 100], [1440, 900, 200], [320, 25
   await label.click({ clickCount: 3 });
   await page.setViewportSize({ width, height });
   await popup.waitFor({ timeout: 5000 });
-  const box = await popup.boundingBox();
+  const box = await page.locator(".message-stack .msg").boundingBox();
   const inside = !!box && box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height;
   check(inside, `the popup fits ${width}×${height} at ${size} %`, box);
 }

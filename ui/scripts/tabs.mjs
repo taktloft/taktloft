@@ -192,7 +192,7 @@ await page.evaluate(() => {
 });
 const source = await frets(0);
 await page.keyboard.press("Control+c");
-await page.waitForFunction(() => /copied/.test(document.getElementById("message-text")?.textContent ?? ""), null, { timeout: 10000 });
+await page.waitForFunction(() => /copied/.test([...document.querySelectorAll(".message-stack .msg-text")].map((e) => e.textContent).join(" | ")), null, { timeout: 10000 });
 
 await page.keyboard.press("Control+PageDown");
 await inFront(blank);

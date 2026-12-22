@@ -62,6 +62,7 @@ const TESTS = {
   "landing.mjs": { own: true, seconds: 25 },
   "layout.mjs": { args: ["--demo"], seconds: 25 },
   "layouts.mjs": { args: ["--demo"], seconds: 25 },
+  "messages.mjs": { args: ["--demo"], seconds: 40 },
   "mixer.mjs": { own: true, seconds: 30 },
   "mixerplay.mjs": { args: ["--demo"], seconds: 20 },
   "nowebgl.mjs": { args: [], seconds: 5 },

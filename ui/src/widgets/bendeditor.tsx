@@ -15,6 +15,8 @@ import { type Changes, type CurvePoint, ProblemError } from "../bridge/api";
 import { problemText } from "../editor";
 import { editorApi } from "../editor-api";
 import { m } from "../i18n";
+import { asError, asWarning } from "../messagestack";
+import type { ShowMessage } from "../messagestackview";
 
 export type CurveKind = "bend" | "whammy";
 
@@ -95,7 +97,7 @@ export interface OpenCurveEditor {
   /** The control it opens from; the focus goes back there. Without one, the dialog is centred
    *  and the focus goes back to where it was. */
   anchor?: HTMLElement | null;
-  showMessage: (text: string) => void;
+  showMessage: ShowMessage;
 }
 
 /** Opens the editor for the cursor's note (or the selection's notes), or the beat's whammy bar. */
@@ -137,8 +139,8 @@ export async function openCurveEditor(options: OpenCurveEditor): Promise<void> {
             await editorApi().set(changes);
             close();
           } catch (error) {
-            if (error instanceof ProblemError) options.showMessage(problemText(error.problem, error.detail));
-            else options.showMessage(m.error({ message: String(error) }));
+            if (error instanceof ProblemError) options.showMessage(problemText(error.problem, error.detail), asWarning);
+            else options.showMessage(m.error({ message: String(error) }), asError);
           }
         }}
         onClose={close}

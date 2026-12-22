@@ -21,6 +21,7 @@ import type { AutomationPointSet, Overview } from "../bridge/transport";
 import { curvePath, type Grid, GRIDS, type Knot, SHAPES, snap, Timeline, toPlace, valueAt } from "../widgets/curve";
 import type { AutomationData, LaneTarget, Rat, Shape } from "../bridge/automation";
 import { wheelScrollPanel } from "../wheel";
+import { asError } from "../messagestack";
 
 const ROW_H = 76;
 const PAD = 9;
@@ -238,7 +239,7 @@ function AutomationPanel(props: PanelProps) {
     try {
       await work();
     } catch (error) {
-      app.actions.showMessage(error instanceof Error ? error.message : String(error));
+      app.actions.showMessage(error instanceof Error ? error.message : String(error), asError);
     }
     await reload();
   }

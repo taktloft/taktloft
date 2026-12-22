@@ -15,6 +15,7 @@ import type { TilesPart } from "./tiles";
 import type { CursorPart } from "./cursor";
 import type { LoadingPart } from "./loading";
 import type { LanesPart } from "./lanes";
+import { asDone, asWarning } from "../messagestack";
 
 /** What Ctrl+C / Ctrl+X in the grid copied: the sounds of the selected lanes (top to bottom),
  * the width in ticks, and the hits by row and offset in ticks (so a paste works on any step
@@ -30,7 +31,7 @@ let clip: Clip | null = null;
 export function createSelection(ctx: StatePart & TilesPart & CursorPart & LoadingPart & LanesPart) {
   const {
     dom, props, stepId, grid, active, setActive, shown, track, step, beatKey, setSession, layouts, reload,
-    visibleBars, tileAt, midiOf, lanes, laneTops, cellX, reveal, setNote, cancelLater,
+    visibleBars, tileAt, midiOf, lanes, laneTops, cellX, reveal, cancelLater,
   } = ctx;
 
   /** Where each bar of the grid starts, in tiles through the whole song and in ticks, and the
@@ -145,7 +146,7 @@ export function createSelection(ctx: StatePart & TilesPart & CursorPart & Loadin
     };
     // The kit's own name for the sound (a new sound's title is a sentence).
     clip.rows = clip.rows.map((r, k) => ({ ...r, name: list[k].piece !== null ? g.pieces[list[k].piece!].name : r.name }));
-    props.app.actions.showMessage(m.drumGridCopied({ n: hits.length }));
+    props.app.actions.showMessage(m.drumGridCopied({ n: hits.length }), asDone);
     return hits.length;
   }
 
@@ -154,7 +155,6 @@ export function createSelection(ctx: StatePart & TilesPart & CursorPart & Loadin
     const g = grid();
     const t = track();
     if (!api || !g || !t || hits.length === 0) return;
-    setNote(null);
     const triplets: Array<[string, number]> = [];
     try {
       await api.writeDrumHits({
@@ -182,7 +182,7 @@ export function createSelection(ctx: StatePart & TilesPart & CursorPart & Loadin
       cancelLater();
       await reload();
     } catch (error) {
-      if (error instanceof ProblemError) props.app.actions.showMessage(problemText(error.problem, error.detail));
+      if (error instanceof ProblemError) props.app.actions.showMessage(problemText(error.problem, error.detail), asWarning);
     }
   }
 

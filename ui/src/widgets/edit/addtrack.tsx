@@ -26,6 +26,7 @@ import type { AmpPreset, InstrumentEntry, SoundFontPreset, SoundKind } from "../
 import { problemText } from "../../editor";
 import { editorApi } from "../../editor-api";
 import { m } from "../../i18n";
+import { asError } from "../../messagestack";
 
 /** The catalog key of the built-in amp (`player::AMP_KEY`), what `addInsert` takes. */
 const AMP_KEY = "builtin:amp";
@@ -261,7 +262,7 @@ function AddTrackDialog(props: { app: AppStore; close: () => void; change?: Chan
       await editorApi().set(changes, true);
       return true;
     } catch (error) {
-      app.actions.showMessage(error instanceof ProblemError ? problemText(error.problem, error.detail) : m.error({ message: String(error) }));
+      app.actions.showMessage(error instanceof ProblemError ? problemText(error.problem, error.detail) : m.error({ message: String(error) }), asError);
       setBusy(false);
       return false;
     }
@@ -291,7 +292,7 @@ function AddTrackDialog(props: { app: AppStore; close: () => void; change?: Chan
       // The amp starts with the chosen preset: the track and its amp are one undo step.
       if (showAmp() && amp() !== "none") await app.inserts.add(index, AMP_KEY, m.ampTitle(), amp() as AmpPreset);
     } catch (error) {
-      app.actions.showMessage(m.addTrackFailed({ message: error instanceof Error ? error.message : String(error) }));
+      app.actions.showMessage(m.addTrackFailed({ message: error instanceof Error ? error.message : String(error) }), asError);
     }
     props.close();
     app.actions.focusScore();
@@ -336,7 +337,7 @@ function AddTrackDialog(props: { app: AppStore; close: () => void; change?: Chan
         }
       }
     } catch (error) {
-      app.actions.showMessage(m.changeInstrumentFailed({ message: error instanceof Error ? error.message : String(error) }));
+      app.actions.showMessage(m.changeInstrumentFailed({ message: error instanceof Error ? error.message : String(error) }), asError);
     }
     await app.transport.joinMixer(false).catch(() => undefined);
     props.close();

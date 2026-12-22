@@ -11,6 +11,7 @@ import type { InsertsController } from "../inserts";
 import type { ThemeName } from "../theme";
 import type { TrackInfo } from "../bridge/protocol";
 import type { MeterFrame, MixChange, MixState, PlaybackStatus, Transport } from "../bridge/transport";
+import type { ShowMessage } from "../messagestackview";
 
 export interface SongState {
   title: string;
@@ -55,7 +56,7 @@ export interface AppActions {
   playFromCursor(): Promise<void>;
   /** Moves the focus to the score (from a panel, also from a pop-out window). */
   focusScore(): void;
-  showMessage(text: string): void;
+  showMessage: ShowMessage;
   /** For the editor core. */
   setSelection(selection: Partial<SelectionState>): void;
   /** For the editor core. */
