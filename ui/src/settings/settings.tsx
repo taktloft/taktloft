@@ -28,6 +28,7 @@ import {
   setSetting,
   settingValue,
 } from "../app/settings";
+import { CURSOR_FIELDS, SELECTION_FIELDS, type StatusFieldDefinition } from "../app/statusbar";
 import { Icon } from "../icon";
 import { hasUpdates, UpdatePanel } from "../updates";
 import { m, runningLanguage, systemLanguage } from "../i18n";
@@ -223,6 +224,27 @@ function SettingRow(props: { def: SettingDefinition }): JSX.Element {
   );
 }
 
+/** The status bar (#723): the tips, then the overview's fields in two columns. */
+function StatusBarSettings(): JSX.Element {
+  const row = (id: string) => <SettingRow def={SETTINGS.find((s) => s.id === id)!} />;
+  const column = (title: string, fields: readonly StatusFieldDefinition[]) => (
+    <div class="setting-column" role="group" aria-label={title}>
+      <h3>{title}</h3>
+      <For each={fields}>{(field) => row(field.setting)}</For>
+    </div>
+  );
+  return (
+    <>
+      {row("statusTips")}
+      <p class="setting-subheading">{m.settingsStatusFields()}</p>
+      <div class="setting-columns">
+        {column(m.statusGroupCursor(), CURSOR_FIELDS)}
+        {column(m.statusGroupSelection(), SELECTION_FIELDS)}
+      </div>
+    </>
+  );
+}
+
 /** The settings, as the panel and the dialog show them. */
 export function SettingsView(): JSX.Element {
   let root!: HTMLDivElement;
@@ -238,6 +260,9 @@ export function SettingsView(): JSX.Element {
             <section class="settings-section" data-section={section.id} aria-labelledby={`settings-${section.id}`}>
               <h2 id={`settings-${section.id}`}>{section.title()}</h2>
               <Switch fallback={<For each={SETTINGS.filter((s) => s.section === section.id)}>{(def) => <SettingRow def={def} />}</For>}>
+                <Match when={section.id === "statusbar"}>
+                  <StatusBarSettings />
+                </Match>
                 <Match when={section.id === "shortcuts"}>
                   <ShortcutEditor />
                 </Match>

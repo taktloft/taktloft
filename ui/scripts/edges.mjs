@@ -339,6 +339,21 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
       await page.keyboard.press("Shift+F4");
       await page.locator("#add-track-open").click({ timeout: 3000 });
     });
+    // The status bar's list of all fields (#723), there where a long message leaves them no
+    // room. The compact layout has no status bar.
+    if (await page.isVisible("#statusbar")) {
+      await page.evaluate(() => (document.getElementById("status").textContent = "A message long enough to take its share of the status bar"));
+      await page.waitForTimeout(200);
+      if (await page.isVisible(".status-more")) {
+        // Text only, so not checkDialog: it has to fit the window, or scroll inside.
+        await page.click(".status-more", { timeout: 3000 });
+        const box = await page.locator(".status-all").boundingBox();
+        check(!!box && box.x >= -1 && box.y >= -1 && box.x + box.width <= width + 1 && box.y + box.height <= height + 1, `${label} status fields`, `the list is inside the window (${JSON.stringify(box)})`);
+        if (shots) await page.screenshot({ path: `${shots}/${label}-status-fields.png` });
+        await page.keyboard.press("Escape");
+      }
+      await page.evaluate(() => (document.getElementById("status").textContent = ""));
+    }
     // The compact layout's ⋯ menu (#647): the rest of the toolbar, every control reachable.
     if (await page.evaluate(() => document.body.dataset.compact === "true")) {
       await checkDialog(page, `${label} compact menu`, "#more-menu", () => page.click("#more", { timeout: 3000 }));

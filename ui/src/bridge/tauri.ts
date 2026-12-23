@@ -3,7 +3,7 @@
 
 // The transport of the desktop app: Tauri's IPC.
 
-import type { DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, Inspection, InspectorSet, LyricText, SectionList, Target } from "./api";
+import type { DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, Inspection, InspectorSet, LyricText, SectionList, StatusInfo, Target } from "./api";
 import { ProblemError } from "./api";
 import type { AutomationData } from "./automation";
 import type { AutomationSet, Config, CopyResult, EditorInfo, Overview, Transport } from "./contract";
@@ -343,6 +343,10 @@ export class TauriTransport implements Transport {
   async lyrics(): Promise<LyricText[]> {
     return JSON.parse((await this.call("lyrics_text", {})) as string) as LyricText[];
   }
+  async statusBar(target: Target): Promise<StatusInfo> {
+    return JSON.parse((await this.call("status_bar", { request: JSON.stringify(target) })) as string) as StatusInfo;
+  }
+
   async inspect(target: Target): Promise<Inspection> {
     return JSON.parse((await this.call("inspect", { request: JSON.stringify(target) })) as string) as Inspection;
   }

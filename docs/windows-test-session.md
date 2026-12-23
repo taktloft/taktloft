@@ -150,7 +150,7 @@ The demo song opens (4 tracks, 32 bars). Check and note anything that looks wron
 - **Editing:** click a fret number, type `5`; type `1` then `2` quickly for 12; Ctrl+Z
   undoes, Ctrl+Y redoes. Arrow keys move the blue box. Typing feels instant.
 
-The status bar at the bottom shows the keystroke times. Close the window.
+Close the window.
 
 ### 2.2 Keyboard test (3 minutes)
 

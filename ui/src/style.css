@@ -584,16 +584,9 @@ input:focus-visible,
   overflow: hidden;
 }
 
-#statusbar span + span:not([hidden]):not(:empty)::before {
+#statusbar > span + span:not([hidden]):not(:empty)::before {
   content: "·";
   margin-right: 8px;
-}
-
-#statusbar #hint {
-  flex: 1 1 0;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 #recent::after {

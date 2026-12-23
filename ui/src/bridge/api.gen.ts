@@ -565,6 +565,69 @@ export type Inspection = {
   timing: TimingJson;
 };
 
+/** What the status bar shows for the cursor or the selection. */
+export type StatusInfo = {
+  /** The cursor's track; null if its staff is gone. */
+  track: StatusTrack | null;
+  /** The master bar of the cursor (0-based). */
+  bar: number;
+  /** How many master bars the song has. */
+  bars: number;
+  /** Set without a selection. */
+  cursor: StatusCursor | null;
+  selection: StatusSelection | null;
+};
+
+export type StatusTrack = {
+  index: number;
+  /** Empty if the track has no name. */
+  name: string;
+  kind: "fretted" | "drums" | "pitched";
+};
+
+export type StatusCursor = {
+  /** 0 to 3. */
+  voice: number;
+  /** The beat in its voice and bar, counted from 1; null at the end slot. */
+  beat: number | null;
+  /** How many beats the voice has in this bar. */
+  beats: number;
+  /** The beat's note value; at the end slot, the one the next typed beat gets. */
+  duration: DurationJson;
+  rest: boolean;
+  /** Fretted tracks: the cursor's string, 1 being the highest. */
+  string: number | null;
+  /** The note under the cursor. */
+  note: StatusNote | null;
+  /** How much of the bar the voice fills, as `[count, unit]` of a whole note. */
+  filled: [number, number];
+  /** The bar's time signature on this staff. */
+  signature: [number, number];
+};
+
+export type StatusNote = {
+  fret: number | null;
+  /** The sounding pitch, such as `F#4`; null for drums and dead notes. */
+  pitch: string | null;
+  /** The drum piece's name. */
+  piece: string | null;
+  dead: boolean;
+};
+
+export type StatusSelection = {
+  /** The first and last master bar it touches (0-based). */
+  firstBar: number;
+  lastBar: number;
+  beats: number;
+  notes: number;
+  tracks: number;
+  /** The lowest and highest sounding pitch; null without a pitched note. */
+  lowest: string | null;
+  highest: string | null;
+  /** How long the selected music lasts, each bar once. */
+  seconds: number;
+};
+
 /**
  * Playing time in seconds, repeats and jumps unrolled and tempo changes included (the
  * count-in is not part of it).
