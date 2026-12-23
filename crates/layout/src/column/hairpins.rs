@@ -15,6 +15,7 @@ use timing::Rational;
 use super::dynamics::in_voice;
 use super::{Builder, Slot};
 use crate::display::color;
+use crate::rows::Row;
 
 /// Height of a hairpin where it is fully open, and its lines.
 const OPEN: f32 = 0.9;
@@ -88,6 +89,7 @@ impl Builder<'_, '_> {
             let Some(baseline) = self.cx.layout.lanes[drawn].dynamics else {
                 continue;
             };
+            self.row(drawn, Row::Dynamics);
             let slots: Vec<&Slot> = self.slots.iter().filter(|s| s.model == model).collect();
             let Some(voice) = slots
                 .iter()

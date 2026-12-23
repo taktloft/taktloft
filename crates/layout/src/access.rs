@@ -146,11 +146,4 @@ impl Layout {
             _ => staff.bottom(),
         }
     }
-
-    /// The drawn staff whose band contains `y`.
-    pub(crate) fn band_of(&self, y: f32) -> usize {
-        self.band_tops
-            .partition_point(|&top| top <= y)
-            .saturating_sub(1)
-    }
 }

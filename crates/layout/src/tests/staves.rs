@@ -146,7 +146,6 @@ fn a_grand_staff_has_a_brace_and_shared_bar_lines() {
     let systems = layout.systems().to_vec();
     assert!(systems.len() > 1);
     let firsts: Vec<usize> = systems.iter().skip(1).map(|s| s.first).collect();
-    layout.ensure_start(&score, systems[1].first);
     let start = layout.start_column(firsts[0]).unwrap();
     assert!(!brace(start).is_empty());
     let opening: Vec<(f32, f32)> = bar_lines(start);

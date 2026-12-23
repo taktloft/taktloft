@@ -28,6 +28,7 @@ use crate::notation::{
     harmonic_notehead, has_stem, key_alter, key_signature_positions, notehead_glyph, rest_glyph,
     spell,
 };
+use crate::rows::{self, Row, Run};
 use crate::{Column, Layout, StaffKind, StaffLayout, curves, timeline};
 
 mod bar_lines;
@@ -295,6 +296,7 @@ pub(crate) fn lay_out(cx: &Context, index: usize, stretch: f32) -> Column {
         shapes: Vec::new(),
         groups: Vec::new(),
         display: DisplayList::default(),
+        runs: Vec::new(),
     };
     builder.collect_bars();
     builder.collect_slots();
@@ -338,6 +340,8 @@ pub(super) struct Builder<'a, 'c> {
     shapes: Vec<Shape>,
     groups: Vec<Group>,
     display: DisplayList,
+    /// Which row of which staff the items belong to, in drawing order ([`Builder::row`]).
+    runs: Vec<Run>,
 }
 
 /// What is drawn after the bar line on each staff: clef, key signature, time signature.
@@ -351,29 +355,6 @@ struct Header {
     show_clef: bool,
     key: Option<KeySignature>,
     time: Option<TimeSignature>,
-}
-
-/// Where each band starts once items are sorted by band (`keys`: each item's band).
-fn band_starts(keys: &[usize], bands: usize) -> Vec<u32> {
-    let mut starts = vec![0u32; bands + 1];
-    for &band in keys {
-        starts[band + 1] += 1;
-    }
-    for k in 0..bands {
-        starts[k + 1] += starts[k];
-    }
-    starts
-}
-
-/// The items in band order, keeping their order within a band.
-fn sort_by_band<T: Copy>(items: &[T], keys: &[usize], starts: &[u32]) -> Vec<T> {
-    let mut next: Vec<usize> = starts.iter().map(|&s| s as usize).collect();
-    let mut sorted = items.to_vec();
-    for (item, &band) in items.iter().zip(keys) {
-        sorted[next[band]] = *item;
-        next[band] += 1;
-    }
-    sorted
 }
 
 /// A note's slide into it and out of it, each as "rising" (from below, upwards) or not.

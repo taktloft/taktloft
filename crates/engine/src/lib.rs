@@ -138,6 +138,11 @@ pub struct Engine {
     /// Per column: whether the UI has been sent it since the view started (page view: an edit
     /// sends only what the UI holds).
     sent: Vec<bool>,
+    /// Columns the UI holds that look different after the last update and that it has to drop:
+    /// it asks for them again when they come into view ([`Engine::nearest`]).
+    dropped: Vec<usize>,
+    /// The horizontal view: whether the line has made room for every column of the song.
+    line_fits: bool,
     /// Counts views: a new one starts when the layout is made from scratch. The numbers come
     /// from one counter for all songs ([`next_generation`]), so the UI can tell a view of the
     /// song in another tab from late answers about this one.

@@ -27,23 +27,33 @@ const TOLERANCE: f64 = 0.015;
 /// Empty space around the drawing, and between systems.
 const MARGIN: f32 = 2.0;
 
+#[path = "fixtures/collisions.rs"]
+mod collisions;
+
 /// One drawing: a few systems of a song in the page view.
 struct Case {
     /// Name of the file in `golden/`.
     name: &'static str,
-    /// A file in alphaTab's folder; `None`: the demo song.
-    file: Option<&'static str>,
+    song: Song,
     /// Width of a system in staff spaces.
     width: f32,
     /// The systems drawn, one below the other.
     systems: Range<usize>,
 }
 
+enum Song {
+    /// A file in alphaTab's folder.
+    File(&'static str),
+    Demo,
+    /// `fixtures/collisions.rs`.
+    Collisions,
+}
+
 /// The first system of a test file, 90 staff spaces wide: two to eight bars.
 const fn file(name: &'static str, file: &'static str) -> Case {
     Case {
         name,
-        file: Some(file),
+        song: Song::File(file),
         width: 90.0,
         systems: 0..1,
     }
@@ -52,7 +62,7 @@ const fn file(name: &'static str, file: &'static str) -> Case {
 const fn demo(name: &'static str, systems: Range<usize>) -> Case {
     Case {
         name,
-        file: None,
+        song: Song::Demo,
         width: 110.0,
         systems,
     }
@@ -65,6 +75,13 @@ const CASES: &[Case] = &[
     demo("demo", 0..1),
     // A staff with its own meter, and what a later system starts with.
     demo("demo-polymeter", 5..6),
+    // What is in each other's way above, below and between the staves, and a calm system.
+    Case {
+        name: "collisions",
+        song: Song::Collisions,
+        width: 130.0,
+        systems: 0..2,
+    },
     file("accents", "gp/accentuations.gp"),
     file("beams", "gp/beaming-mode.gp"),
     file("bends", "gp/bends.gp"),
@@ -89,8 +106,10 @@ const CASES: &[Case] = &[
 ];
 
 fn score(case: &Case) -> Score {
-    let Some(file) = case.file else {
-        return engine::demo::score();
+    let file = match case.song {
+        Song::File(file) => file,
+        Song::Demo => return engine::demo::score(),
+        Song::Collisions => return collisions::score(),
     };
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../io-gp/tests/alphatab")
@@ -109,7 +128,7 @@ fn draw(case: &Case) -> String {
     let mut y = MARGIN;
     for index in systems.clone() {
         layout.draw_system(&score, index, [MARGIN, y], &mut svg);
-        y += layout.height() + MARGIN;
+        y += layout.placement(index).unwrap().height() + MARGIN;
     }
     let width = layout.systems()[systems]
         .iter()

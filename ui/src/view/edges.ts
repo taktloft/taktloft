@@ -35,15 +35,15 @@ export abstract class ViewSelectionEdges extends ViewSelection {
   /** The two edges as drawn now; an edge outside the systems in view (page view) is null. */
   private edgePlaces(): Record<SelectionEdge, EdgePlace | null> | null {
     const s = this.edgeSelection();
-    const extent = s && this.stavesExtent(s.staves);
-    if (!s || !extent || this.offsets[Math.min(s.anchor.column, s.focus.column)] === undefined) return null;
+    if (!s || !this.stavesExtent(s.staves, 0) || this.offsets[Math.min(s.anchor.column, s.focus.column)] === undefined) return null;
     const segments = this.selectionSegments(s);
     if (segments.length === 0) return null;
     const [a, b] = this.selectionOrder(s);
     const first = segments[0];
     const last = segments[segments.length - 1];
     const place = (x: number, system: number): EdgePlace => {
-      const y = this.isPage ? this.systemTop(system) : 0;
+      const y = this.systemTop(system);
+      const extent = this.stavesExtent(s.staves, system) ?? [0, 0];
       return { x, top: y + extent[0], bottom: y + extent[1] };
     };
     return {
@@ -115,7 +115,7 @@ export abstract class ViewSelectionEdges extends ViewSelection {
     let column: number;
     if (this.isPage) {
       const y = this.y + cssY / this.scale;
-      const k = Math.max(0, Math.min(this.systems.length - 1, Math.floor((y - PAGE_MARGIN) / this.pitch)));
+      const k = this.systemNear(y);
       const info = this.systems[k];
       x -= PAGE_MARGIN;
       column = info.first;

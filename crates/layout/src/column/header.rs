@@ -68,7 +68,8 @@ impl<'a> Builder<'a, '_> {
     pub(super) fn draw_header(&mut self, header: &Header, width: f32) {
         let layout = self.cx.layout;
         let score = self.cx.score;
-        for staff in layout.staves.iter().copied() {
+        for (k, staff) in layout.staves.iter().copied().enumerate() {
+            self.row(k, Row::Notes);
             let model = usize::from(staff.model);
             self.draw_clef_and_key(staff, header);
             // A staff in a meter region shows its own time signatures.
@@ -99,6 +100,7 @@ impl<'a> Builder<'a, '_> {
         let lanes = layout.system_lanes();
         if !layout.staves.is_empty() {
             if layout.bar_numbers() {
+                self.row(0, Row::BarNumber);
                 let number = (self.index + 1).to_string();
                 self.display.text(
                     &number,
@@ -122,6 +124,7 @@ impl<'a> Builder<'a, '_> {
                 } else {
                     label
                 };
+                self.row(0, Row::Section);
                 self.display
                     .text(&label, 0.3, y, SECTION_SIZE, color::SECTION);
             }

@@ -8,6 +8,7 @@ use super::*;
 impl<'a> Builder<'a, '_> {
     /// Phase 2 for one drawn staff.
     pub(super) fn shapes_for_staff(&mut self, staff_index: usize) {
+        self.row(staff_index, Row::Notes);
         let staff = self.cx.layout.staves[staff_index];
         let model = usize::from(staff.model);
         let mut order: Vec<usize> = (0..self.slots.len())

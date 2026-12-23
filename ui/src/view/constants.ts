@@ -17,4 +17,4 @@ export const ZOOM_MAX = 6.25;
  * plan §11 step 5.)
  */
 export const PAGE_MARGIN = 2;
-export const SYSTEM_GAP = 6;
+export const SYSTEM_GAP = 4;

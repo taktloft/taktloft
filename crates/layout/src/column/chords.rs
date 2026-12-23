@@ -15,6 +15,7 @@ use super::Builder;
 use super::marks::spread;
 use crate::display::color;
 use crate::glyphs::{GlyphId, Smufl, text_width};
+use crate::rows::Row;
 
 const NAME_SIZE: f32 = 1.7;
 /// Distance between strings and between frets, in staff spaces.
@@ -137,6 +138,10 @@ impl Builder<'_, '_> {
         if found.is_empty() {
             return;
         }
+        let staff = &self.cx.layout.model_staves[model];
+        let Some(drawn) = staff.standard.or(staff.tab) else {
+            return;
+        };
         let centres: Vec<f32> = found.iter().map(|(x, _)| *x).collect();
         let diagrams = self.cx.layout.chord_diagrams();
         let widths: Vec<f32> = found
@@ -148,10 +153,14 @@ impl Builder<'_, '_> {
             let centre = left + width / 2.0;
             match (shows_diagram(chord, diagrams), diagram_lane, name_lane) {
                 (true, Some(top), _) => {
+                    self.row(drawn, Row::ChordDiagram);
                     self.draw_name(&chord.name, centre, top - 0.5);
                     self.draw_diagram(chord, centre, top);
                 }
-                (_, _, Some(baseline)) => self.draw_name(&chord.name, centre, baseline),
+                (_, _, Some(baseline)) => {
+                    self.row(drawn, Row::ChordName);
+                    self.draw_name(&chord.name, centre, baseline);
+                }
                 _ => {}
             }
         }

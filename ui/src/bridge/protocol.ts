@@ -126,6 +126,12 @@ export interface SystemInfo {
   startWidth: number;
   /** Width of the whole system. */
   width: number;
+  height: number;
+  /** The top line of each drawn staff, from the system's top. */
+  staffTops: number[];
+  /** World y of its top (`stackSystems`), and its staves there (`stavesIn`). */
+  top: number;
+  staves?: Staff[];
 }
 
 export interface Beat {
@@ -202,6 +208,10 @@ export interface Update {
   offsets: Float32Array | null;
   /** With the offsets: the systems of the page view, none in the horizontal view. */
   systems: SystemInfo[] | null;
+  /** With the offsets, in the horizontal view: its height and each drawn staff's top line. */
+  line: { height: number; staffTops: number[] } | null;
+  /** Columns that look different now and aren't in `columns`: to be fetched again when needed. */
+  dropped: number[];
   columns: ColumnData[];
   /** Version 4: after an editing command. */
   cursor: CursorUpdate | null;
@@ -324,17 +334,30 @@ export function decodeUpdate(buffer: ArrayBuffer): Update {
 
   let offsets: Float32Array | null = null;
   let systems: SystemInfo[] | null = null;
+  let line: Update["line"] = null;
+  const dropped: number[] = [];
   if (flags & FLAG_OFFSETS) {
     const count = r.u32();
     offsets = new Float32Array(buffer, r.offset, count + 1);
     r.offset += (count + 1) * 4;
     systems = [];
-    for (let n = r.u32(); n > 0; n--) {
+    const systemCount = r.u32();
+    const staffCount = r.u32();
+    const placement = () => {
+      const height = r.f32();
+      const staffTops: number[] = [];
+      for (let k = 0; k < staffCount; k++) staffTops.push(r.f32());
+      return { height, staffTops };
+    };
+    for (let k = 0; k < systemCount; k++) {
       const first = r.u32();
       const end = r.u32();
       const startWidth = r.f32();
-      systems.push({ first, end, startWidth, width: r.f32() });
+      const width = r.f32();
+      systems.push({ first, end, startWidth, width, top: 0, ...placement() });
     }
+    if (systemCount === 0) line = placement();
+    for (let n = r.u32(); n > 0; n--) dropped.push(r.u32());
   }
 
   const columns: ColumnData[] = [];
@@ -401,7 +424,7 @@ export function decodeUpdate(buffer: ArrayBuffer): Update {
     problem = { code, detail: r.string() };
   }
   const title = flags & FLAG_TITLE ? r.string() : null;
-  return { flags, generation, timings, system, offsets, systems, columns, cursor, selection, problem, title };
+  return { flags, generation, timings, system, offsets, systems, line, dropped, columns, cursor, selection, problem, title };
 }
 
 function decodeSelection(r: Reader): SelectionRef {

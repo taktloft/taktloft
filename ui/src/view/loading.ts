@@ -73,6 +73,11 @@ export abstract class ViewLoading extends ViewUpdates {
     }
     this.backgroundFetch = false;
     if (this.columns.size === count && this.allColumnsAt === 0) this.allColumnsAt = performance.now();
+    // The staves moved while the rest was loading: what was here before comes again.
+    if (this.droppedColumns) {
+      this.droppedColumns = false;
+      this.fetchMissing();
+    }
     this.requestDraw();
   }
 

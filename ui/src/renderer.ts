@@ -299,7 +299,7 @@ export type ParkedColumns = ReadonlyMap<number, ColumnBuffers>;
 /** What the score view needs from a renderer: `GlRenderer`, or `NoRenderer` without WebGL2. */
 export type Renderer = Pick<
   GlRenderer,
-  "theme" | "info" | "setAtlas" | "setColumn" | "clearColumns" | "takeColumns" | "restoreColumns" | "freeColumns" | "hasColumn" | "draw"
+  "theme" | "info" | "setAtlas" | "setColumn" | "clearColumns" | "dropColumn" | "takeColumns" | "restoreColumns" | "freeColumns" | "hasColumn" | "draw"
 >;
 
 /** Draws nothing: stands in for `GlRenderer` when there is no WebGL2, so the score view and
@@ -314,6 +314,9 @@ export class NoRenderer implements Renderer {
   }
   clearColumns(): void {
     this.columns.clear();
+  }
+  dropColumn(index: number): void {
+    this.columns.delete(index);
   }
   takeColumns(): ParkedColumns {
     const taken: ParkedColumns = new Map([...this.columns].map((index) => [index, null as unknown as ColumnBuffers]));
@@ -497,6 +500,14 @@ export class GlRenderer {
   clearColumns(): void {
     this.freeColumns(this.columns);
     this.columns.clear();
+  }
+
+  /** Forgets one column, if it is here. */
+  dropColumn(index: number): void {
+    const buffers = this.columns.get(index);
+    if (!buffers) return;
+    this.columns.delete(index);
+    this.freeColumns(new Map([[index, buffers]]));
   }
 
   /** Hands over the columns uploaded so far (they stay on the GPU) and starts with none: a

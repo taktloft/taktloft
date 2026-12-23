@@ -72,10 +72,12 @@ score before showing anything, or draws more than is visible. The design avoids 
    springs; a pure function of content and context.
 2. **Time-aligned spacing:** columns are onset times shared by all visible tracks, so meter
    regions line up by time.
-3. **System breaking:** incremental, re-break from the edited system until the breaks line up
-   again; manual breaks and "N bars per system" are fixed points (#147); better than greedy:
-   #168.
-4. **Vertical layout per system:** skylines (#167).
+3. **System breaking** (#168): total fit, the breaks with the least badness over the whole song,
+   not line by line; incremental: an edit goes on from the edited bar until the breaks line up
+   again; manual breaks and "N bars per system" are fixed points (`BreakRule`, #147).
+4. **Vertical layout per system** (#167): each staff's marks are in **rows** (chord names, volta,
+   dynamics, lyrics, …), stacked outwards from the staff by their skylines, then the staves by
+   theirs. New text above or below a staff is a new row (`crates/layout/src/rows.rs` says how).
 5. **Page breaking** (#143).
 6. **Display lists per system**, every item tagged with its element ID for hit-testing.
 
@@ -85,7 +87,7 @@ model → re-layout one column → re-break → changed display lists → draw, 
 visible ones drawn; colour roles, so themes switch without layout; binary messages, no JSON.
 
 **Built** ([ADR 0004](../adr/0004-layout-and-rendering.md)): horizontal view (one system cut into
-one column per master bar) and a continuous page view (greedy breaking, justified systems).
+one column per master bar) and a continuous page view (steps 3 and 4, justified systems).
 A column is laid out again in 0.06–0.23 ms, so no bar cache is needed yet.
 
 **Stylesheet** (#145): one per song, in the document's `style` map, one entry per setting (last

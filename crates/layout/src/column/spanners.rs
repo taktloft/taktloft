@@ -11,11 +11,12 @@
 use model::{Beat, Duration, Note, NotePitch};
 
 use crate::StaffKind;
-use crate::column::{Builder, Head};
+use crate::column::{Builder, Head, Shape};
 use crate::curves::{self, tie_height};
 use crate::display::color;
 use crate::glyphs::{GlyphId, text_width, tuplet_digit};
 use crate::notation::{SLIDE_LEGATO, SLIDE_SHIFT, tuplet_groups};
+use crate::rows::Row;
 
 const TUPLET_SIZE: f32 = 3.0;
 const TUPLET_LINE: f32 = 0.12;
@@ -167,6 +168,7 @@ impl Builder<'_, '_> {
     /// cross this column's edges.
     pub(super) fn draw_links(&mut self, x: &[f32], width: f32, runs: &[Vec<usize>]) {
         for run in runs {
+            self.row(self.shapes[run[0]].staff, Row::Notes);
             for (i, &s) in run.iter().enumerate() {
                 let slot = &self.slots[self.shapes[s].slot];
                 let (beat, at, previous, next) =
@@ -202,7 +204,7 @@ impl Builder<'_, '_> {
                     }
                     self.one_slur(s, &mut links);
                     for (_, link, from, to) in links {
-                        self.draw_link(s, link, from, to.ok_or(width));
+                        self.draw_link(s, x, link, from, to.ok_or(width));
                     }
                 }
                 // Arriving from the previous column.
@@ -269,9 +271,21 @@ impl Builder<'_, '_> {
         }
     }
 
+    /// The notes and rests of the other voices on the staff of `shape`, with their x.
+    fn others<'s>(&'s self, shape: usize, x: &'s [f32]) -> impl Iterator<Item = (f32, &'s Shape)> {
+        let own = &self.shapes[shape];
+        let slot = &self.slots[own.slot];
+        let crowded = self.bars[slot.bar].multi_voice;
+        self.shapes
+            .iter()
+            .take(if crowded { usize::MAX } else { 0 })
+            .filter(|s| s.staff == own.staff && self.slots[s.slot].voice != slot.voice)
+            .map(|s| (x[self.slots[s.slot].event], s))
+    }
+
     /// One link from a note to a note in this column (`Ok`), or up to the column's right
     /// edge (`Err(width)`).
-    fn draw_link(&mut self, shape: usize, link: Link, from: End, to: Result<End, f32>) {
+    fn draw_link(&mut self, shape: usize, x: &[f32], link: Link, from: End, to: Result<End, f32>) {
         let tab = self.cx.layout.staves[self.shapes[shape].staff].kind == StaffKind::Tab;
         let role = if tab { color::TAB_NUMBER } else { color::INK };
         // In tab, ties aren't drawn: the tied note is left out or in parentheses.
@@ -286,7 +300,17 @@ impl Builder<'_, '_> {
             match to {
                 Ok(to) => {
                     let end = (to.x + if tab { 0.15 } else { 0.0 }, to.y - lift);
-                    curves::tie(&mut self.display, start, end, from.up, role);
+                    // Over (or under) the other voice's notes in between.
+                    let height = if tab {
+                        tie_height(end.0 - start.0)
+                    } else {
+                        let others = self.others(shape, x).map(|(at, s)| {
+                            let y = if from.up { s.top } else { s.bottom };
+                            (at, y)
+                        });
+                        curves::height_over(start, end, from.up, others)
+                    };
+                    curves::tie(&mut self.display, start, end, height, from.up, role);
                     if let Some(rising) = link.hopo.filter(|_| tab) {
                         let middle = (start.0 + end.0) / 2.0;
                         let top = start.1.min(end.1) - tie_height(end.0 - start.0);
@@ -380,6 +404,7 @@ impl Builder<'_, '_> {
                     (duration.tuplet, written.length())
                 })
                 .collect();
+            self.row(first.staff, Row::Notes);
             for range in tuplet_groups(&beats) {
                 let members: Vec<usize> = run[range].to_vec();
                 let Some(tuplet) = beats
@@ -407,16 +432,17 @@ impl Builder<'_, '_> {
             .collect();
         let above =
             !tab && (stems.is_empty() || 2 * stems.iter().filter(|&&u| u).count() >= stems.len());
+        // Outside its own beats and what the other voices have between them.
+        let ends = (shape_x(members[0]), shape_x(members[members.len() - 1]));
+        let within = self
+            .others(members[0], x)
+            .filter(|(at, _)| !tab && !beamed && *at >= ends.0 && *at <= ends.1)
+            .map(|(_, shape)| shape);
+        let covered = members.iter().map(|&s| &self.shapes[s]).chain(within);
         let reach = if above {
-            members
-                .iter()
-                .map(|&s| self.shapes[s].top)
-                .fold(f32::MAX, f32::min)
+            covered.map(|s| s.top).fold(f32::MAX, f32::min)
         } else {
-            members
-                .iter()
-                .map(|&s| self.shapes[s].bottom)
-                .fold(f32::MIN, f32::max)
+            covered.map(|s| s.bottom).fold(f32::MIN, f32::max)
         };
         let digits: Vec<GlyphId> = actual
             .to_string()

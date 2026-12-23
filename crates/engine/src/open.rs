@@ -83,6 +83,8 @@ impl Engine {
             mode: ViewMode::Horizontal,
             page_width: 0.0,
             sent,
+            dropped: Vec::new(),
+            line_fits: false,
             generation: 0,
             open_timings: OpenTimings::default(),
             clipboard: None,
