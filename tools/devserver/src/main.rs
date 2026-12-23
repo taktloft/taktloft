@@ -33,14 +33,15 @@
 //! POST /api/recent/forget?path=P   takes P out of the list; answers with the list
 //! POST /api/open-recent?path=P     opens P, if it is in the list (404 otherwise; 422 as
 //!                                  /api/open)
-//! POST /api/open[?name=N&discard=1] a Taktloft or Guitar Pro file's bytes: opens it in place
+//! POST /api/open[?name=N&discard=1] a Taktloft or importable file's bytes: opens it in place
 //!                                  of the song and stops playback; 204, 409 with {"kind":
 //!                                  "unsaved"} if the song has unsaved changes and `discard`
 //!                                  isn't 1, or 422 with {"kind", "detail"} ("newer": made by a
 //!                                  newer version); with `--settings-dir`, the mix and plugins
 //!                                  saved for a Guitar Pro song of that name (and content)
 //!                                  come back (the one-time migration)
-//! GET  /api/song                   the open song: {"id","name","file","imported","dirty"}
+//! GET  /api/song                   the open song: {"id","name","file","imported","dirty",
+//!                                  "import_report"}
 //! POST /api/save[?name=N]          saves the song (the equivalent of the save dialog): to its
 //!                                  own file, else to `--save-dir`/N (the extension is made
 //!                                  `.tlft`; a Guitar Pro file is never written to). 409 with
@@ -172,7 +173,7 @@ use workspace::{RecentFiles, SessionDir};
 #[derive(Parser)]
 #[command(about = "Serves the UI and the engine over HTTP for browser tests")]
 struct Args {
-    /// A Taktloft or Guitar Pro 3–8 file (.tlft, .gp3, .gp4, .gp5, .gpx, .gp); without one, the start page
+    /// A Taktloft, Guitar Pro or TuxGuitar file (.tlft, .gp3, .gp4, .gp5, .gpx, .gp, .tg); without one, the start page
     /// (or the demo song with `--demo`).
     file: Option<PathBuf>,
     /// Without a file: start with the demo song open instead of the start page (tests,

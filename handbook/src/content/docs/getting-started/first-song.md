@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: Open a song and edit it
-description: Open a song or a Guitar Pro file, choose the tracks to show and change a note.
+description: Open a song, a Guitar Pro or a TuxGuitar file, choose the tracks to show and change a note.
 sidebar:
   order: 2
 ---
@@ -10,14 +10,18 @@ sidebar:
 ## Open a song
 
 Press <kbd>Ctrl</kbd>+<kbd>O</kbd> (or click the folder button at the left of the transport) and
-choose a Taktloft song (`.tlft`) or a Guitar Pro file (`.gp`, `.gpx`, `.gp5`, `.gp4`, `.gp3`;
-[all formats](/reference/file-formats/)). You can also drop a file on the window, or pick one of
+choose a Taktloft song (`.tlft`), a Guitar Pro file or a TuxGuitar file
+([all formats](/reference/file-formats/)). You can also drop a file on the window, or pick one of
 your recent songs with the **Recent** button next to the folder button.
 
 The song opens in a tab of its own, next to the songs you have open
 ([Work on several songs](/how-to/several-songs/)). If a file can't be opened, a
-[message](#messages) says why. Taktloft never changes a Guitar Pro file: saving creates a Taktloft song next to it
-([Save and restore](/how-to/save-and-restore/)).
+[message](#messages) says why. Taktloft never changes another program's file: saving creates a
+Taktloft song next to it ([Save and restore](/how-to/save-and-restore/)).
+
+When a file of another program holds something Taktloft can't take over, such as texts above the
+bars, or something it had to guess, a message lists it right after opening. No message means that
+Taktloft found nothing of the kind.
 
 ## Change a note
 

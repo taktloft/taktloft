@@ -14,7 +14,7 @@ of the app.
 ```sh
 cd ui && npm ci && npm run build && cd ..
 cargo run --release -p devserver                 # the demo song
-cargo run --release -p devserver -- song.gp      # a Guitar Pro 3–8 file (.gp, .gpx, .gp5, .gp4, .gp3)
+cargo run --release -p devserver -- song.gp      # a Guitar Pro 3–8 file (.gp, .gpx, .gp5, .gp4, .gp3); .tg (TuxGuitar) works too
 cargo run --release -p devserver -- --port 8400 --ui ui/dist
 ```
 

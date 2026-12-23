@@ -17,10 +17,96 @@ pub struct SongInfo {
     pub name: String,
     /// The Taktloft file it is saved in, if any.
     pub file: Option<String>,
-    /// The Guitar Pro file it was imported from, if it is an import.
+    /// The file of another program it was imported from, if it is an import.
     pub imported: Option<String>,
     /// It has changes no file has.
     pub dirty: bool,
+    /// What the import couldn't take over, for the message after opening it.
+    pub import_report: ImportReport,
+}
+
+/// What an import left out, and what it guessed: each kind once.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, TS)]
+pub struct ImportReport {
+    pub left_out: Vec<ImportIssue>,
+    pub guessed: Vec<ImportIssue>,
+}
+
+impl From<&model::ImportReport> for ImportReport {
+    fn from(report: &model::ImportReport) -> ImportReport {
+        let issues = report.iter().map(|(issue, _)| issue);
+        let (guessed, left_out): (Vec<_>, Vec<_>) = issues.partition(|issue| issue.is_guess());
+        ImportReport {
+            left_out: left_out.into_iter().map(Into::into).collect(),
+            guessed: guessed.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+/// A kind of content an import left out or guessed (`model::ImportIssue`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum ImportIssue {
+    Notes,
+    Lyrics,
+    Texts,
+    Fingering,
+    OctaveMarks,
+    Slurs,
+    BeatVibrato,
+    Rasgueado,
+    Wah,
+    Ornaments,
+    Fermatas,
+    SimileMarks,
+    PickupBar,
+    NavigationMarks,
+    SlashNotation,
+    SoundChanges,
+    EffectChanges,
+    PartialCapo,
+    Transposition,
+    AudioTracks,
+    GraceBends,
+    TrackKeys,
+    DrumSounds,
+    Rhythm,
+    Pitches,
+    Tempo,
+}
+
+impl From<model::ImportIssue> for ImportIssue {
+    fn from(issue: model::ImportIssue) -> ImportIssue {
+        use model::ImportIssue as Issue;
+        match issue {
+            Issue::Notes => ImportIssue::Notes,
+            Issue::Lyrics => ImportIssue::Lyrics,
+            Issue::Texts => ImportIssue::Texts,
+            Issue::Fingering => ImportIssue::Fingering,
+            Issue::OctaveMarks => ImportIssue::OctaveMarks,
+            Issue::Slurs => ImportIssue::Slurs,
+            Issue::BeatVibrato => ImportIssue::BeatVibrato,
+            Issue::Rasgueado => ImportIssue::Rasgueado,
+            Issue::Wah => ImportIssue::Wah,
+            Issue::Ornaments => ImportIssue::Ornaments,
+            Issue::Fermatas => ImportIssue::Fermatas,
+            Issue::SimileMarks => ImportIssue::SimileMarks,
+            Issue::PickupBar => ImportIssue::PickupBar,
+            Issue::NavigationMarks => ImportIssue::NavigationMarks,
+            Issue::SlashNotation => ImportIssue::SlashNotation,
+            Issue::SoundChanges => ImportIssue::SoundChanges,
+            Issue::EffectChanges => ImportIssue::EffectChanges,
+            Issue::PartialCapo => ImportIssue::PartialCapo,
+            Issue::Transposition => ImportIssue::Transposition,
+            Issue::AudioTracks => ImportIssue::AudioTracks,
+            Issue::GraceBends => ImportIssue::GraceBends,
+            Issue::TrackKeys => ImportIssue::TrackKeys,
+            Issue::DrumSounds => ImportIssue::DrumSounds,
+            Issue::Rhythm => ImportIssue::Rhythm,
+            Issue::Pitches => ImportIssue::Pitches,
+            Issue::Tempo => ImportIssue::Tempo,
+        }
+    }
 }
 
 /// The songs of the window, one per tab, in tab order.

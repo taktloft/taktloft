@@ -30,6 +30,7 @@ mod gp5;
 mod gpif;
 mod gpx;
 mod parts;
+mod report;
 mod sound;
 
 pub use container::SCORE_PATH;
