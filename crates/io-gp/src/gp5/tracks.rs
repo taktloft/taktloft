@@ -3,7 +3,6 @@
 
 //! Reading a track.
 
-use super::drums::default_drum_kit;
 use super::{Channel, Gp5, Result, TrackState};
 use model::{Clef, GpSound, Instrument, InstrumentKind, Notation, Staff, Track};
 
@@ -98,7 +97,7 @@ impl Gp5<'_> {
                 midi_program: program,
                 midi_bank: 0,
                 drum_pieces: if drums {
-                    default_drum_kit()
+                    model::drums::import_kit()
                 } else {
                     Vec::new()
                 },

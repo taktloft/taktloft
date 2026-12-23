@@ -190,3 +190,10 @@ path = [
 precedence = "closest"
 SPDX-FileCopyrightText = "Daniel Kuschny and alphaTab contributors"
 SPDX-License-Identifier = "MPL-2.0"
+
+# MuseScore's test file (crates/io-gp/tests/musescore/README.md): unchanged, GPL-3.0-only.
+[[annotations]]
+path = "crates/io-gp/tests/musescore/all-percussion.gpx"
+precedence = "closest"
+SPDX-FileCopyrightText = "MuseScore Limited and contributors"
+SPDX-License-Identifier = "GPL-3.0-only"

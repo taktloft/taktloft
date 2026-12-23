@@ -98,9 +98,9 @@ the same counts.
 - **Guitar Pro 6 (`.gpx`, M1, 2026-11-16):** `src/gpx.rs` unpacks the BCFZ/BCFS container and
   hands its `score.gpif` to the same GPIF importer; GP6's track fields (`Instrument`,
   `GeneralMidi`) are read. All 35 test files import, and for 31 features that exist in both
-  formats the music (bars, tunings, rhythms, pitches, ties) equals the GP7 file's. Drum parts
-  stay empty: GP6 numbers drum notes by element and variation instead of a kit, and there is
-  no test file with drums yet.
+  formats the music (bars, tunings, rhythms, pitches, ties) equals the GP7 file's. Drum
+  notes are numbered by element and variation instead of a kit; tables lead them to the pieces
+  of a kit of ours since #163.
 - **Guitar Pro 5 (`.gp5`, M1, 2026-11-16):** `src/gp5.rs` reads the binary format directly
   into the model, converting to GPIF's conventions (lowest string first, bend units, slide
   and accent bits). Drum tracks get Guitar Pro 7's default kit (one piece per General MIDI

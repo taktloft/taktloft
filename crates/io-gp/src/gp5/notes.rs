@@ -3,8 +3,9 @@
 
 //! Reading notes, their effects and bend points.
 
-use super::drums::{drum_piece, gs_drum};
 use super::{Gp5, MAX_POINTS, Result, TrackState};
+use crate::UNKNOWN_DRUM;
+use model::drums::import_piece;
 use model::{Bend, Dynamic, Grace, Harmonic, Note, NoteEffects, NotePitch, slide};
 
 pub(super) struct ReadNote {
@@ -95,10 +96,7 @@ impl Gp5<'_> {
         };
         let voice = usize::from(slot.min(1));
         let pitch = if state.drums {
-            let midi = gs_drum(u8::try_from(fret).unwrap_or(0));
-            NotePitch::Drum {
-                piece: drum_piece(midi),
-            }
+            self.drum(fret)
         } else {
             let fret = if fret < 0 {
                 effects.dead = true;
@@ -132,9 +130,7 @@ impl Gp5<'_> {
                         0
                     }),
                 },
-                NotePitch::Drum { .. } => NotePitch::Drum {
-                    piece: drum_piece(gs_drum(u8::try_from(fret).unwrap_or(0))),
-                },
+                NotePitch::Drum { .. } => self.drum(fret),
                 other => other,
             };
             let note = Note {
@@ -155,6 +151,15 @@ impl Gp5<'_> {
             dynamic,
             grace,
         }))
+    }
+
+    /// The piece of a drum note, whose fret is a General MIDI note.
+    fn drum(&mut self, fret: i8) -> NotePitch {
+        let (piece, known) = import_piece(u8::try_from(fret).unwrap_or(0));
+        if !known {
+            self.warn(UNKNOWN_DRUM);
+        }
+        NotePitch::Drum { piece }
     }
 
     /// Reads a note's effects; returns its grace note (fret, kind, effects), if it has one.

@@ -16,7 +16,6 @@
 
 mod beats;
 mod chords;
-mod drums;
 mod mix;
 mod notes;
 mod reader;

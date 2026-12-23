@@ -6,7 +6,7 @@ title: File formats
 description: Which files Taktloft opens and saves.
 ---
 
-Taktloft saves songs in its own format and opens it again with everything in it. It also opens the Guitar Pro formats marked **Opens** below, and never changes a Guitar Pro file: it saves the song as a Taktloft file next to it. Newer Guitar Pro versions can also save in the older formats, so the extension tells you the format, not the version that saved it.
+Taktloft saves songs in its own format and opens it again with everything in it. It also opens the other formats below, and never changes such a file: it saves the song as a Taktloft file next to it. Newer Guitar Pro versions can also save in the older formats, so the extension tells you the format, not the version that saved it.
 
 | Format | Extension | Taktloft |
 |---|---|---|
@@ -16,9 +16,3 @@ Taktloft saves songs in its own format and opens it again with everything in it.
 | Guitar Pro 5 | `.gp5` | **Opens** |
 | Guitar Pro 4 | `.gp4` | **Opens** |
 | Guitar Pro 3 | `.gp3` | **Opens** |
-
-## Not read yet
-
-These parts of a file are skipped; reading them is on the roadmap ([Guitar Pro parity](/coming-from-guitar-pro/parity/)):
-
-- Guitar Pro 6 (`.gpx`): drum parts stay empty.

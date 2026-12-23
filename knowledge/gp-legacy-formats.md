@@ -45,10 +45,27 @@ files with `gpx.rs`.
   ref="…"` (`s-gtr6`, `e-gtr6`, `a-bass4`) instead of `InstrumentSet`; `Track/GeneralMidi`
   holds `Program`, `Port`, `PrimaryChannel`, and `table="Percussion"` marks a drum track;
   `Track/PartSounding` holds the transposition (`TranspositionPitch` −12 for bass); the track
-  `RSE` differs too (see gp-rse-sound). **verified** for what the test files contain. Drum
-  tracks are **reported** (alphaTab): GP6 drum notes carry `Element` and `Variation`
-  properties, mapped to GP7 articulation IDs with a 17 × 3 table (element 15 = ride: middle 51,
-  edge 93, bell 127). None of alphaTab's `.gpx` files has a drum track.
+  `RSE` differs too (see gp-rse-sound). **verified** for what the test files contain.
+- **Drums (#163):** the file has no kit. A drum note has the properties `Element` (which part of
+  the instrument) and `Variation` (how it is played, 0 the plain hit), counted per instrument;
+  `Track/Instrument ref` names it: `drmkt` the drum kit, `cngKit` congas, `bngKit` bongos, `trngl`
+  triangle, … Single instruments (claves, triangle) also have `Midi`, the General MIDI note.
+  **verified**: MuseScore's `all-percussion.gpx` (commit `08a6ff74`, 21 percussion tracks,
+  revision 11686), read 2026-12-23. No alphaTab `.gpx` has drums.
+- **Which sound an element is** (all **reported**, read 2026-12-23; the table is in
+  `crates/io-gp/src/gpif/drums.rs`):
+  - Drum kit, 17 elements: alphaTab's `PercussionMapper.ts` and MuseScore's
+    `gpdrumsetresolver.cpp` agree (0 kick, 1 snare hit/rim shot/side stick, 2–4 cowbells, 5–9 toms
+    from very low to very high, 10 hi-hat closed/half/open, 11 pedal, 12 medium and 13 high crash,
+    14 splash, 15 ride, 16 china), except for the ride's bell (127 or 53: the same sound).
+  - The other instruments: only MuseScore has a table.
+  - **What speaks against it:** `all-percussion.gpx` was converted by Guitar Pro 6 from a GP5 file
+    with the General MIDI notes in order, and it turned 49 into element 12 (not 13), 41 43 45 47 48
+    50 into 5 6 7 8 9 9, and the high bongo, timbale and conga into the element that MuseScore
+    calls low. TuxGuitar's `.gpx` reader follows that numbering for toms and crashes. Opening the
+    file in Guitar Pro 8 and listening would settle it.
+- Guitar Pro 7 writes `<InstrumentArticulation>-1</…>` for a drum note it has no articulation for.
+  **verified**: MuseScore's `all-percussion.gp`, 2026-12-23
 
 ## Guitar Pro 5 (`.gp5`)
 
@@ -135,11 +152,12 @@ file too are equal; **reported** otherwise.
 
 ## Open questions
 
+- High or low element for GP6 bongos, congas, timbales; medium or high crash (see "Drums").
 - Unit of the mix-table duration (see above).
 - GP3's strum order and dive depth unit: from the readers above, not compared with Guitar Pro.
 - GP6 and GP5 mixer values of files other than the test files were not checked.
 
 ## Changelog
 
-- 2026-12-23: Guitar Pro 3 and 4 (#158).
+- 2026-12-23: Guitar Pro 3 and 4 (#158); GP6 drums from a real file (#163).
 - 2026-12-05: split out of gp-file-format (#405); GP5 mix-table and note-effect text condensed.

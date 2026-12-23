@@ -245,6 +245,31 @@ pub mod drums {
     pub fn gm_piece_for(midi: u8) -> Option<usize> {
         KIT.iter().position(|&(_, _, note)| note == midi)
     }
+
+    /// The kit importers give a drum track whose file has none: [`gm_kit`] and a last piece
+    /// for sounds the kit doesn't know, on the snare line.
+    pub fn import_kit() -> Vec<DrumPiece> {
+        let mut kit = gm_kit();
+        kit.push(DrumPiece {
+            name: "Other".to_string(),
+            staff_line: 3,
+            midi_note: 38,
+        });
+        kit
+    }
+
+    /// The piece of [`import_kit`] for a file's drum note `midi`, and whether the kit knows
+    /// it. Some Roland GS sounds below General MIDI's 35 to 81 are their nearest General MIDI
+    /// sound (as in alphaTab).
+    pub fn import_piece(midi: u8) -> (u16, bool) {
+        let midi = match midi {
+            27 => 42,
+            28 => 60,
+            other => other,
+        };
+        let known = gm_piece_for(midi);
+        (known.unwrap_or(KIT.len()) as u16, known.is_some())
+    }
 }
 
 #[cfg(test)]
@@ -256,6 +281,24 @@ mod tests {
             kind: "Natural".to_string(),
             fret,
         }
+    }
+
+    #[test]
+    fn the_import_kit_has_a_piece_for_every_note() {
+        let kit = drums::import_kit();
+        let of = |midi| {
+            let (index, known) = drums::import_piece(midi);
+            (&*kit[usize::from(index)].name, known)
+        };
+        assert_eq!(of(38), ("Snare (hit)", true));
+        assert_eq!(of(27), ("Hi-Hat (closed)", true));
+        assert_eq!(of(28), ("Bongo High (hit)", true));
+        assert_eq!(of(32), ("Other", false));
+        assert_eq!(of(100), ("Other", false));
+        // Key 51 is the ride's middle, not its edge (the kit tells them apart).
+        assert_eq!(of(51), ("Ride (middle)", true));
+        let other = kit.last().unwrap();
+        assert_eq!((other.staff_line, other.midi_note), (3, 38));
     }
 
     #[test]

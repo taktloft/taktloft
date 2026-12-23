@@ -35,7 +35,10 @@ mod sound;
 pub use container::SCORE_PATH;
 pub use gpif::import_gpif;
 
-/// A file format Guitar Pro writes, and how far Taktloft reads it. The handbook's file format
+/// The warning for a drum sound no piece of the kit plays.
+const UNKNOWN_DRUM: &str = "drum note with an unknown sound (put on the piece \"Other\")";
+
+/// A file format Guitar Pro writes; Taktloft opens all of them. The handbook's file format
 /// reference is generated from [`FORMATS`] (`tools/docgen`), so update this list together
 /// with the importer.
 #[derive(Clone, Copy, Debug)]
@@ -44,27 +47,6 @@ pub struct Format {
     pub extensions: &'static [&'static str],
     /// The Guitar Pro versions whose own format this is.
     pub versions: &'static [u8],
-    pub support: Support,
-    /// What Taktloft doesn't read yet from files it opens.
-    pub gaps: &'static [Gap],
-}
-
-/// Something a format can hold that Taktloft doesn't read yet.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Gap {
-    /// Drum parts are left empty.
-    DrumParts,
-}
-
-/// How far Taktloft reads a format.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Support {
-    /// Taktloft opens these files.
-    Opens,
-    /// Being worked on for the current milestone.
-    Planned,
-    /// Not before a later milestone.
-    Later,
 }
 
 /// Every Guitar Pro format, newest first.
@@ -72,32 +54,22 @@ pub const FORMATS: &[Format] = &[
     Format {
         extensions: &["gp"],
         versions: &[7, 8],
-        support: Support::Opens,
-        gaps: &[],
     },
     Format {
         extensions: &["gpx"],
         versions: &[6],
-        support: Support::Opens,
-        gaps: &[Gap::DrumParts],
     },
     Format {
         extensions: &["gp5"],
         versions: &[5],
-        support: Support::Opens,
-        gaps: &[],
     },
     Format {
         extensions: &["gp4"],
         versions: &[4],
-        support: Support::Opens,
-        gaps: &[],
     },
     Format {
         extensions: &["gp3"],
         versions: &[3],
-        support: Support::Opens,
-        gaps: &[],
     },
 ];
 

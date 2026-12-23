@@ -8,7 +8,7 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use anyhow::Result;
-use io_gp::{FORMATS, Gap, Support};
+use io_gp::FORMATS;
 
 pub struct Page {
     /// Relative to `handbook/src/content/docs/`.
@@ -53,8 +53,7 @@ fn file_formats(lang: Lang) -> Page {
             "File formats",
             "Which files Taktloft opens and saves.",
             "Taktloft saves songs in its own format and opens it again with everything in it. It \
-             also opens the Guitar Pro formats marked **Opens** below, and never changes a Guitar \
-             Pro file: it saves the song as a Taktloft file next to it. Newer Guitar Pro versions \
+             also opens the other formats below, and never changes such a file: it saves the song as a Taktloft file next to it. Newer Guitar Pro versions \
              can also save in the older formats, so the extension tells you the format, not the \
              version that saved it.",
             "| Format | Extension | Taktloft |\n|---|---|---|\n",
@@ -63,8 +62,8 @@ fn file_formats(lang: Lang) -> Page {
             "Dateiformate",
             "Welche Dateien Taktloft öffnet und speichert.",
             "Taktloft speichert Songs in einem eigenen Format und öffnet sie mit allem, was \
-             darin steckt, wieder. Außerdem öffnet es die unten mit **Öffnet** markierten \
-             Guitar-Pro-Formate und ändert eine Guitar-Pro-Datei nie: Es speichert den Song als \
+             darin steckt, wieder. Außerdem öffnet es die anderen Formate unten und \
+             ändert eine solche Datei nie: Es speichert den Song als \
              Taktloft-Datei daneben. Neuere Guitar-Pro-Versionen können auch in den älteren \
              Formaten speichern: Die Endung verrät das Format, nicht die Version, die gespeichert \
              hat.",
@@ -86,7 +85,6 @@ fn file_formats(lang: Lang) -> Page {
         Lang::De => ("Taktloft-Song", "**Öffnet und speichert**"),
     };
     writeln!(text, "| {name} | {} | {support} |", extensions.join(", ")).unwrap();
-    let mut gaps = Vec::new();
     for format in FORMATS {
         let mut versions: Vec<u8> = format.versions.to_vec();
         versions.sort_unstable();
@@ -102,36 +100,11 @@ fn file_formats(lang: Lang) -> Page {
             .iter()
             .map(|e| format!("`.{e}`"))
             .collect();
-        let support = match (format.support, lang) {
-            (Support::Opens, Lang::En) => "**Opens**",
-            (Support::Opens, Lang::De) => "**Öffnet**",
-            (Support::Planned, Lang::En) => {
-                "[On the roadmap](/coming-from-guitar-pro/parity/), soon"
-            }
-            (Support::Planned, Lang::De) => "Kommt bald",
-            (Support::Later, Lang::En) => "[On the roadmap](/coming-from-guitar-pro/parity/)",
-            (Support::Later, Lang::De) => "Später",
+        let support = match lang {
+            Lang::En => "**Opens**",
+            Lang::De => "**Öffnet**",
         };
         writeln!(text, "| {name} | {} | {support} |", extensions.join(", ")).unwrap();
-        for gap in format.gaps {
-            let gap = match (gap, lang) {
-                (Gap::DrumParts, Lang::En) => "drum parts stay empty",
-                (Gap::DrumParts, Lang::De) => "Schlagzeugspuren bleiben leer",
-            };
-            gaps.push(format!("- {name} ({}): {gap}.", extensions.join(", ")));
-        }
-    }
-    if !gaps.is_empty() {
-        let heading = match lang {
-            Lang::En => {
-                "## Not read yet\n\nThese parts of a file are skipped; reading them is on the roadmap \
-                 ([Guitar Pro parity](/coming-from-guitar-pro/parity/)):"
-            }
-            Lang::De => {
-                "## Noch nicht gelesen\n\nDiese Teile einer Datei werden vorerst übersprungen:"
-            }
-        };
-        write!(text, "\n{heading}\n\n{}\n", gaps.join("\n")).unwrap();
     }
     Page {
         path: format!("{}reference/file-formats.md", lang.prefix()),

@@ -6,7 +6,7 @@ title: Dateiformate
 description: Welche Dateien Taktloft öffnet und speichert.
 ---
 
-Taktloft speichert Songs in einem eigenen Format und öffnet sie mit allem, was darin steckt, wieder. Außerdem öffnet es die unten mit **Öffnet** markierten Guitar-Pro-Formate und ändert eine Guitar-Pro-Datei nie: Es speichert den Song als Taktloft-Datei daneben. Neuere Guitar-Pro-Versionen können auch in den älteren Formaten speichern: Die Endung verrät das Format, nicht die Version, die gespeichert hat.
+Taktloft speichert Songs in einem eigenen Format und öffnet sie mit allem, was darin steckt, wieder. Außerdem öffnet es die anderen Formate unten und ändert eine solche Datei nie: Es speichert den Song als Taktloft-Datei daneben. Neuere Guitar-Pro-Versionen können auch in den älteren Formaten speichern: Die Endung verrät das Format, nicht die Version, die gespeichert hat.
 
 | Format | Endung | Taktloft |
 |---|---|---|
@@ -16,9 +16,3 @@ Taktloft speichert Songs in einem eigenen Format und öffnet sie mit allem, was 
 | Guitar Pro 5 | `.gp5` | **Öffnet** |
 | Guitar Pro 4 | `.gp4` | **Öffnet** |
 | Guitar Pro 3 | `.gp3` | **Öffnet** |
-
-## Noch nicht gelesen
-
-Diese Teile einer Datei werden vorerst übersprungen:
-
-- Guitar Pro 6 (`.gpx`): Schlagzeugspuren bleiben leer.
