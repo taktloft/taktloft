@@ -68,9 +68,11 @@ impl Importer {
         let mut brush = None;
         let mut arpeggio = None;
         let mut brush_ticks = 0;
+        let mut brush_early = 0;
         let mut marks = BeatMarks::default();
         let mut chord = None;
         let mut lyrics = Vec::new();
+        let mut free_text = String::new();
         let mut bank = None;
         // Guitar Pro 6 keeps the whammy bar as beat properties.
         let mut gp6_whammy = Gp6Whammy::default();
@@ -117,6 +119,7 @@ impl Importer {
                         }
                     }
                 }
+                "FreeText" => free_text = model::one_line(text(child)),
                 "Dynamic" => match parse_dynamic(text(child)) {
                     Some(d) => dynamic = d,
                     None => self.skip(format!("Beat/Dynamic {}", text(child))),
@@ -185,6 +188,15 @@ impl Importer {
                                 .unwrap_or(0)
                                 .max(0);
                         }
+                        // Its position in Guitar Pro's window, 0 to 1. Which end means that
+                        // the last string is on the beat isn't documented anywhere: taken as 1.
+                        if property.attribute("id") == Some("687935490") {
+                            let position = child_named(property, "Float")
+                                .and_then(|f| text(f).trim().parse::<f64>().ok())
+                                .unwrap_or(0.0);
+                            let most = f64::from(model::MAX_STRUM_EARLY);
+                            brush_early = (position * most).round().clamp(0.0, most) as u16;
+                        }
                     }
                 }
                 // Stem directions and beaming: layout decisions, made by our own layout.
@@ -204,7 +216,7 @@ impl Importer {
                 direction,
                 kind: StrokeKind::Brush {
                     length: Rational::new(brush_ticks, 3840),
-                    early: 0,
+                    early: brush_early,
                 },
             })
         } else if let Some(direction) = arpeggio {
@@ -226,6 +238,7 @@ impl Importer {
             marks,
             chord,
             lyrics,
+            text: free_text,
             notes,
             bank,
         })

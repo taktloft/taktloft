@@ -10,7 +10,6 @@ import { m } from "../i18n";
 const NAMES: Record<ImportIssue, () => string> = {
   notes: m.importIssueNotes,
   lyrics: m.importIssueLyrics,
-  texts: m.importIssueTexts,
   fingering: m.importIssueFingering,
   octaveMarks: m.importIssueOctaveMarks,
   slurs: m.importIssueSlurs,

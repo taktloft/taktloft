@@ -641,7 +641,6 @@
   "importGuessed": "Please check, because it had to be guessed: {list}.",
   "importIssueNotes": "some notes",
   "importIssueLyrics": "lyrics",
-  "importIssueTexts": "texts above the bars",
   "importIssueFingering": "fingerings",
   "importIssueOctaveMarks": "octave marks (8va, 8vb)",
   "importIssueSlurs": "slurs",

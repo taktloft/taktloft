@@ -11,9 +11,9 @@ describe("importMessage", () => {
   });
 
   it("lists what is missing, then what was guessed", () => {
-    const message = importMessage({ left_out: ["texts", "slurs", "wah"], guessed: ["drumSounds"] }, "en");
+    const message = importMessage({ left_out: ["fingering", "slurs", "wah"], guessed: ["drumSounds"] }, "en");
     expect(message).toBe(
-      "Not in the song, because Taktloft can't take it over: texts above the bars, slurs, and wah marks. " +
+      "Not in the song, because Taktloft can't take it over: fingerings, slurs, and wah marks. " +
         "Please check, because it had to be guessed: drum sounds.",
     );
   });

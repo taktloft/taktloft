@@ -147,11 +147,13 @@ impl Gp5<'_> {
         }
 
         for bar_index in 0..bar_count {
+            let bar = score.master_bars.get(bar_index);
+            let length = bar.map_or(Rational::ONE, |b| b.time_signature.bar_length());
             for (track, state) in score.tracks.iter_mut().zip(&mut states) {
                 if self.version >= 500 {
                     self.data.skip(1)?; // separator
                 }
-                let bar = self.read_bar(state, bar_index, &mut score.tempo_changes)?;
+                let bar = self.read_bar(state, bar_index, length, &mut score.tempo_changes)?;
                 track.staves[0].bars.push(bar);
             }
         }

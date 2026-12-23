@@ -40,6 +40,7 @@ impl Gp5<'_> {
         &mut self,
         state: &mut TrackState,
         bar_index: usize,
+        length: Rational,
         tempo_changes: &mut Vec<TempoChange>,
     ) -> Result<Bar> {
         let mut voices = Vec::new();
@@ -58,7 +59,24 @@ impl Gp5<'_> {
                 beats.extend(grace);
                 beats.push(beat);
             }
-            // An empty voice is stored as a single empty beat.
+            // An empty voice is stored as a single empty beat. One with a text becomes rests.
+            if empty && let Some(k) = beats.iter().position(|b| !b.text.is_empty()) {
+                let written = beats.swap_remove(k);
+                let lengths = Duration::decompose(length, None).unwrap_or(vec![written.duration]);
+                beats = lengths
+                    .into_iter()
+                    .map(|duration| Beat {
+                        id: self.ids.next_id(),
+                        duration,
+                        text: String::new(),
+                        ..written.clone()
+                    })
+                    .collect();
+                if let Some(first) = beats.first_mut() {
+                    first.text = written.text;
+                    empty = false;
+                }
+            }
             if !empty {
                 voices.push(Voice { slot, beats });
             }
@@ -127,9 +145,9 @@ impl Gp5<'_> {
         } else {
             None
         };
+        let mut text = String::new();
         if flags & 0x04 != 0 {
-            self.data.string_sized()?;
-            self.skip("Beat/Text");
+            text = model::one_line(&self.data.string_sized()?);
         }
         let mut stroke = None;
         let mut marks = BeatMarks::default();
@@ -219,7 +237,7 @@ impl Gp5<'_> {
             },
             chord,
             lyrics: Vec::new(),
-            text: String::new(),
+            text,
             notes,
         };
         Ok((grace, beat, empty))

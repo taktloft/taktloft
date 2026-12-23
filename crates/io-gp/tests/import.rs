@@ -125,7 +125,8 @@ const FIXTURE: &str = r#"<?xml version="1.0" encoding="utf-8"?>
 <Properties><Property name="Brush"><Direction>Down</Direction></Property></Properties>
 <XProperties><XProperty id="687935489"><Int>216</Int></XProperty><XProperty id="687935490"><Float>0.77</Float></XProperty></XProperties></Beat>
 <Beat id="2"><Dynamic>MF</Dynamic><GraceNotes>BeforeBeat</GraceNotes><Rhythm ref="1" /><Notes>0</Notes></Beat>
-<Beat id="3"><Dynamic>MF</Dynamic><Rhythm ref="2" /><Notes>1</Notes><Properties><Property name="PickStroke"><Direction>Up</Direction></Property></Properties></Beat>
+<Beat id="3"><FreeText><![CDATA[ no
+fills ]]></FreeText><Dynamic>MF</Dynamic><Rhythm ref="2" /><Notes>1</Notes><Properties><Property name="PickStroke"><Direction>Up</Direction></Property></Properties></Beat>
 <Beat id="4"><Dynamic>MF</Dynamic><Rhythm ref="3" /></Beat>
 <Beat id="5"><Dynamic>PP</Dynamic><Hairpin>Decrescendo</Hairpin><Rhythm ref="4" /><Notes>1</Notes></Beat>
 <Beat id="6"><Dynamic>PP</Dynamic><Rhythm ref="0" /><Notes>2</Notes></Beat>
@@ -372,7 +373,7 @@ fn stroke_marks() {
         direction: StrokeDirection::Down,
         kind: StrokeKind::Brush {
             length: Rational::new(216, 3840),
-            early: 0,
+            early: 770,
         },
     });
     assert_eq!(strokes(0, 0), vec![None, None, brush, brush]);
@@ -382,6 +383,10 @@ fn stroke_marks() {
         kind: StrokeKind::Pick,
     });
     assert_eq!(strokes(0, 1), vec![None, up, up, up, None]);
+    // Beat 3 has a free text too, in two lines.
+    let texts = score.tracks[0].staves[0].bars[1].beats().map(|b| &*b.text);
+    let texts: Vec<_> = texts.collect();
+    assert_eq!(texts, ["", "no fills", "no fills", "no fills", ""]);
     let arpeggio = score
         .bars()
         .flat_map(|b| b.beats())
@@ -678,8 +683,10 @@ fn beat_lyrics_win_over_the_track_text() {
             r#"<Name><![CDATA[Guitar]]></Name><Lyrics dispatched="true"><Line><Text>ignored</Text><Offset>0</Offset></Line></Lyrics>"#,
         )
         .replace(
-            r#"<Beat id="3"><Dynamic>MF</Dynamic>"#,
-            r#"<Beat id="3"><Dynamic>MF</Dynamic><Lyrics><Line><![CDATA[la-]]></Line><Line><![CDATA[]]></Line><Line><![CDATA[third]]></Line></Lyrics>"#,
+            r#"<Beat id="3"><FreeText><![CDATA[ no
+fills ]]></FreeText><Dynamic>MF</Dynamic>"#,
+            r#"<Beat id="3"><FreeText><![CDATA[ no
+fills ]]></FreeText><Dynamic>MF</Dynamic><Lyrics><Line><![CDATA[la-]]></Line><Line><![CDATA[]]></Line><Line><![CDATA[third]]></Line></Lyrics>"#,
         );
     let bars = guitar_lyrics(&import_gpif(&xml).unwrap().score);
     assert!(bars[0].iter().all(|beat| beat.is_empty()));

@@ -354,7 +354,7 @@ impl Binary<'_> {
             });
         }
         if text {
-            beat.text = !r.short_text()?.trim().is_empty();
+            beat.text = r.short_text()?;
         }
         Ok(beat)
     }

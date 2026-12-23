@@ -19,8 +19,8 @@ The song opens in a tab of its own, next to the songs you have open
 [message](#messages) says why. Taktloft never changes another program's file: saving creates a
 Taktloft song next to it ([Save and restore](/how-to/save-and-restore/)).
 
-When a file of another program holds something Taktloft can't take over, such as texts above the
-bars, or something it had to guess, a message lists it right after opening. No message means that
+When a file of another program holds something Taktloft can't take over, such as fingerings, or
+something it had to guess, a message lists it right after opening. No message means that
 Taktloft found nothing of the kind.
 
 ## Change a note

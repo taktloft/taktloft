@@ -26,13 +26,10 @@ fn open(name: &str) -> (Vec<String>, Vec<ImportIssue>) {
 fn every_format_opens_and_says_what_is_missing() {
     let band = ["Guitar", "Bass", "Drums"].map(String::from).to_vec();
     for (name, issues) in [
-        ("import-tuxguitar.tg", vec![ImportIssue::Texts]),
-        ("import-tuxguitar-1.2.tg", vec![ImportIssue::Texts]),
-        ("import-guitar-pro-4.gp4", vec![ImportIssue::Texts]),
-        (
-            "import-guitar-pro-3.gp3",
-            vec![ImportIssue::Texts, ImportIssue::BeatVibrato],
-        ),
+        ("import-tuxguitar.tg", vec![]),
+        ("import-tuxguitar-1.2.tg", vec![]),
+        ("import-guitar-pro-4.gp4", vec![]),
+        ("import-guitar-pro-3.gp3", vec![ImportIssue::BeatVibrato]),
     ] {
         assert_eq!(open(name), (band.clone(), issues), "{name}");
     }
