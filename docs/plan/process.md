@@ -104,7 +104,7 @@ grooves, polymeter editing, copy/paste v2, automation; ADR 0008). Their owner ch
   public repository anyone's pull request could run code on it.
 - **Tests:** Rust unit and property tests; the corpus import test; Playwright suites through
   `tools/devserver` (keyboard layouts, editing, panels, page view, sounds, sessions, UI size);
-  `docbench`, `layoutbench`, `ui/scripts/measure.mjs` for budgets.
+  golden rendering tests (`crates/engine/tests/golden.rs`, #169).
 
 ### 18.1 Documentation (decided 2026-11-09)
 

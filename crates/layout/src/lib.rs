@@ -46,11 +46,13 @@ mod column;
 mod columns;
 mod curves;
 pub mod display;
+pub mod drawing;
 pub mod glyphs;
 mod lanes;
 mod new;
 pub mod notation;
 mod page;
+pub mod svg;
 
 pub use lanes::{Lanes, SystemLanes};
 

@@ -94,3 +94,19 @@ CI also runs mutation testing on the code a pull request changes in `model`, `ti
 `playback`, `io-gp` and `document`: it changes that code one small bug at a time and fails
 when the tests still pass. `node scripts/mutants.mjs` runs it locally (it needs
 `cargo-mutants`); `CONTRIBUTING.md` says what to do with a survivor.
+
+## Golden drawings
+
+A test draws the demo song and some small Guitar Pro files as SVG and compares them with the
+files in `crates/engine/tests/golden/`. When a change moves something in the score, the test
+fails and puts the new drawings into `target/golden/`: open both in a browser to compare. If
+the new ones are right, update the files and commit them with the change, so the review shows
+the difference:
+
+```sh
+TAKTLOFT_UPDATE_GOLDEN=1 cargo test -p engine --test golden                    # Linux
+$env:TAKTLOFT_UPDATE_GOLDEN=1; cargo test -p engine --test golden              # PowerShell
+```
+
+(In PowerShell, `Remove-Item Env:TAKTLOFT_UPDATE_GOLDEN` afterwards.) A new kind of notation
+gets a drawing of its own: a line in `CASES` in `crates/engine/tests/golden.rs`.
