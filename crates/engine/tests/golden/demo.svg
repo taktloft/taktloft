@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 114 124.3" width="1140" height="1243">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 114 96.48" width="1140" height="964.77">
 <style>.c0{fill:#1b1b1f}.c1{fill:#9a9aa2}.c2{fill:#55555c}.c3{fill:#1b1b1f}.c4{fill:#45454c}.c5{fill:#b4472f}.c6{fill:#1f5fae}.c7{fill:#ffffff}.c8{fill:#8a8a92}.c9{fill:#d0312d}.c10{fill:#7a5ab8}</style>
 <defs>
 <path id="noteheadHalf" d="M97 -125C262 -125 295 9 295 42C295 93 254 125 196 125C47 125 0 10 0 -42C0 -95 42 -125 97 -125ZM173 -46C128 -76 97 -87 75 -87C54 -87 42 -76 35 -64C32 -58 29 -51 29 -44C29 -22 51 5 120 45C170 74 201 84 221 84C240 84 251 75 258 63C261 57 264 51 264 44C264 24 243 0 173 -46Z"/>
@@ -41,811 +41,811 @@
 <path id="u0074" d="M291 91Q314 91 337 96Q359 100 378 106L378 12Q358 3 326 -4Q294 -10 259 -10Q213 -10 175 6Q137 21 115 59Q93 97 93 165L93 447L20 447L20 502L100 546L140 661L219 661L219 542L373 542L373 447L219 447L219 166Q219 128 239 110Q259 91 291 91Z"/>
 <path id="u0077" d="M465 233Q460 252 453 281Q446 309 439 340Q431 371 425 397Q419 423 416 437L412 437Q409 423 403 397Q397 371 390 340Q383 308 376 280Q368 251 363 232L300 0L162 0L10 543L137 543L204 284Q211 257 218 225Q224 192 229 162Q233 131 236 112L240 112Q242 130 248 161Q253 192 259 222Q265 251 269 266L347 543L485 543L560 266Q564 248 571 219Q577 190 582 161Q587 131 588 113L592 113Q594 129 599 159Q604 189 611 223Q618 257 626 284L694 543L819 543L665 0L525 0L465 233Z"/>
 </defs>
-<path class="c7" d="M0 0H114V124.3H0Z"/>
-<path class="c1" d="M2 18.43H112V18.57H2Z"/>
-<path class="c1" d="M2 19.43H112V19.57H2Z"/>
-<path class="c1" d="M2 20.43H112V20.57H2Z"/>
-<path class="c1" d="M2 21.43H112V21.57H2Z"/>
-<path class="c1" d="M2 22.43H112V22.57H2Z"/>
-<path class="c1" d="M2 32.63H112V32.76H2Z"/>
-<path class="c1" d="M2 34.13H112V34.26H2Z"/>
-<path class="c1" d="M2 35.63H112V35.76H2Z"/>
-<path class="c1" d="M2 37.13H112V37.26H2Z"/>
-<path class="c1" d="M2 38.63H112V38.76H2Z"/>
-<path class="c1" d="M2 40.13H112V40.26H2Z"/>
-<path class="c1" d="M2 50.13H112V50.26H2Z"/>
-<path class="c1" d="M2 51.13H112V51.26H2Z"/>
-<path class="c1" d="M2 52.13H112V52.26H2Z"/>
-<path class="c1" d="M2 53.13H112V53.26H2Z"/>
-<path class="c1" d="M2 54.13H112V54.26H2Z"/>
-<path class="c1" d="M2 62.43H112V62.56H2Z"/>
-<path class="c1" d="M2 63.93H112V64.06H2Z"/>
-<path class="c1" d="M2 65.43H112V65.57H2Z"/>
-<path class="c1" d="M2 66.93H112V67.07H2Z"/>
-<path class="c1" d="M2 68.43H112V68.57H2Z"/>
-<path class="c1" d="M2 69.93H112V70.07H2Z"/>
-<path class="c1" d="M2 79.93H112V80.07H2Z"/>
-<path class="c1" d="M2 80.93H112V81.07H2Z"/>
-<path class="c1" d="M2 81.93H112V82.07H2Z"/>
-<path class="c1" d="M2 82.93H112V83.07H2Z"/>
-<path class="c1" d="M2 83.93H112V84.07H2Z"/>
-<path class="c1" d="M2 92.24H112V92.37H2Z"/>
-<path class="c1" d="M2 93.74H112V93.87H2Z"/>
-<path class="c1" d="M2 95.24H112V95.37H2Z"/>
-<path class="c1" d="M2 96.74H112V96.87H2Z"/>
-<path class="c1" d="M2 109.24H112V109.37H2Z"/>
-<path class="c1" d="M2 110.24H112V110.37H2Z"/>
-<path class="c1" d="M2 111.24H112V111.37H2Z"/>
-<path class="c1" d="M2 112.24H112V112.37H2Z"/>
-<path class="c1" d="M2 113.24H112V113.37H2Z"/>
-<path class="c0" d="M13.23 23.42H15.21V23.58H13.23Z"/>
-<path class="c0" d="M13.23 24.42H15.21V24.58H13.23Z"/>
-<path class="c0" d="M13.23 25.42H15.21V25.58H13.23Z"/>
-<path class="c0" d="M18.76 23.42H20.74V23.58H18.76Z"/>
-<path class="c0" d="M18.76 24.42H20.74V24.58H18.76Z"/>
-<path class="c0" d="M18.76 25.42H20.74V25.58H18.76Z"/>
-<path class="c0" d="M22.5 23.42H24.48V23.58H22.5Z"/>
-<path class="c0" d="M22.5 24.42H24.48V24.58H22.5Z"/>
-<path class="c0" d="M22.5 25.42H24.48V25.58H22.5Z"/>
-<path class="c0" d="M26.24 23.42H28.22V23.58H26.24Z"/>
-<path class="c0" d="M26.24 24.42H28.22V24.58H26.24Z"/>
-<path class="c0" d="M26.24 25.42H28.22V25.58H26.24Z"/>
-<path class="c0" d="M29.98 23.42H31.96V23.58H29.98Z"/>
-<path class="c0" d="M29.98 24.42H31.96V24.58H29.98Z"/>
-<path class="c0" d="M29.98 25.42H31.96V25.58H29.98Z"/>
-<path class="c0" d="M33.72 23.42H35.7V23.58H33.72Z"/>
-<path class="c0" d="M33.72 24.42H35.7V24.58H33.72Z"/>
-<path class="c0" d="M33.72 25.42H35.7V25.58H33.72Z"/>
-<path class="c0" d="M37.46 23.42H39.44V23.58H37.46Z"/>
-<path class="c0" d="M37.46 24.42H39.44V24.58H37.46Z"/>
-<path class="c0" d="M37.46 25.42H39.44V25.58H37.46Z"/>
-<path class="c0" d="M41.2 23.42H43.18V23.58H41.2Z"/>
-<path class="c0" d="M41.2 24.42H43.18V24.58H41.2Z"/>
-<path class="c0" d="M41.2 25.42H43.18V25.58H41.2Z"/>
-<path class="c0" d="M14.69 25.83L14.69 19L14.81 19L14.81 25.83Z"/>
-<path class="c0" d="M20.22 25.83L20.22 19L20.34 19L20.34 25.83Z"/>
-<path class="c0" d="M14.69 19H20.34V19.5H14.69Z"/>
-<path class="c0" d="M23.96 25.83L23.96 19L24.08 19L24.08 25.83Z"/>
-<path class="c0" d="M27.7 25.83L27.7 19.93L27.82 19.93L27.82 25.83Z"/>
-<path class="c0" d="M23.96 18.99L27.82 19.95L27.82 20.45L23.96 19.49Z"/>
-<path class="c0" d="M31.44 25.83L31.44 19L31.56 19L31.56 25.83Z"/>
-<path class="c0" d="M35.18 25.83L35.18 19L35.3 19L35.3 25.83Z"/>
-<path class="c0" d="M31.44 19H35.3V19.5H31.44Z"/>
-<path class="c0" d="M38.92 25.83L38.92 19L39.04 19L39.04 25.83Z"/>
-<path class="c0" d="M42.66 25.83L42.66 19.93L42.78 19.93L42.78 25.83Z"/>
-<path class="c0" d="M38.92 18.99L42.78 19.95L42.78 20.45L38.92 19.49Z"/>
-<path class="c0" d="M12.22 10.75H16.22V11.05H12.22Z"/>
-<path class="c0" d="M12.22 11.8H16.22V11.9H12.22Z"/>
-<path class="c0" d="M12.22 12.75H16.22V12.85H12.22Z"/>
-<path class="c0" d="M12.22 13.7H16.22V13.8H12.22Z"/>
-<path class="c0" d="M12.22 14.65H16.22V14.75H12.22Z"/>
-<path class="c0" d="M12.22 15.6H16.22V15.7H12.22Z"/>
-<path class="c0" d="M12.27 10.9L12.27 15.65L12.17 15.65L12.17 10.9Z"/>
-<path class="c0" d="M13.07 10.9L13.07 15.65L12.97 15.65L12.97 10.9Z"/>
-<path class="c0" d="M13.87 10.9L13.87 15.65L13.77 15.65L13.77 10.9Z"/>
-<path class="c0" d="M14.67 10.9L14.67 15.65L14.57 15.65L14.57 10.9Z"/>
-<path class="c0" d="M15.47 10.9L15.47 15.65L15.37 15.65L15.37 10.9Z"/>
-<path class="c0" d="M16.27 10.9L16.27 15.65L16.17 15.65L16.17 10.9Z"/>
-<path class="c0" d="M13.02 11.98H13.82V12.68H13.02Z"/>
-<path class="c2" d="M2.16 18.5L2.16 22.5L2 22.5L2 18.5Z"/>
-<path class="c2" d="M45.93 18.5L45.93 22.5L45.77 22.5L45.77 18.5Z"/>
-<path class="c7" d="M13.71 39.58H14.73V40.82H13.71Z"/>
-<path class="c7" d="M13.71 38.08H14.73V39.32H13.71Z"/>
-<path class="c7" d="M13.71 36.58H14.73V37.82H13.71Z"/>
-<path class="c7" d="M19.23 39.58H20.26V40.82H19.23Z"/>
-<path class="c7" d="M19.23 38.08H20.26V39.32H19.23Z"/>
-<path class="c7" d="M19.23 36.58H20.26V37.82H19.23Z"/>
-<path class="c7" d="M22.97 39.58H24V40.82H22.97Z"/>
-<path class="c7" d="M22.97 38.08H24V39.32H22.97Z"/>
-<path class="c7" d="M22.97 36.58H24V37.82H22.97Z"/>
-<path class="c7" d="M26.71 39.58H27.74V40.82H26.71Z"/>
-<path class="c7" d="M30.45 39.58H31.48V40.82H30.45Z"/>
-<path class="c7" d="M30.45 38.08H31.48V39.32H30.45Z"/>
-<path class="c7" d="M30.45 36.58H31.48V37.82H30.45Z"/>
-<path class="c7" d="M34.19 39.58H35.22V40.82H34.19Z"/>
-<path class="c7" d="M34.19 38.08H35.22V39.32H34.19Z"/>
-<path class="c7" d="M34.19 36.58H35.22V37.82H34.19Z"/>
-<path class="c7" d="M37.93 39.58H38.96V40.82H37.93Z"/>
-<path class="c7" d="M37.93 38.08H38.96V39.32H37.93Z"/>
-<path class="c7" d="M37.93 36.58H38.96V37.82H37.93Z"/>
-<path class="c7" d="M41.67 39.58H42.7V40.82H41.67Z"/>
-<path class="c4" d="M14.28 41.2L14.28 43.8L14.16 43.8L14.16 41.2Z"/>
-<path class="c4" d="M19.81 41.2L19.81 43.8L19.69 43.8L19.69 41.2Z"/>
-<path class="c4" d="M14.16 43.4H19.81V43.8H14.16Z"/>
-<path class="c4" d="M23.55 41.2L23.55 43.8L23.43 43.8L23.43 41.2Z"/>
-<path class="c4" d="M27.29 41.2L27.29 43.8L27.17 43.8L27.17 41.2Z"/>
-<path class="c4" d="M23.43 43.4H27.29V43.8H23.43Z"/>
-<path class="c4" d="M31.03 41.2L31.03 43.8L30.91 43.8L30.91 41.2Z"/>
-<path class="c4" d="M34.77 41.2L34.77 43.8L34.65 43.8L34.65 41.2Z"/>
-<path class="c4" d="M30.91 43.4H34.77V43.8H30.91Z"/>
-<path class="c4" d="M38.51 41.2L38.51 43.8L38.39 43.8L38.39 41.2Z"/>
-<path class="c4" d="M42.25 41.2L42.25 43.8L42.13 43.8L42.13 41.2Z"/>
-<path class="c4" d="M38.39 43.4H42.25V43.8H38.39Z"/>
-<path class="c2" d="M2.16 32.7L2.16 40.2L2 40.2L2 32.7Z"/>
-<path class="c2" d="M45.93 32.7L45.93 40.2L45.77 40.2L45.77 32.7Z"/>
-<path class="c0" d="M14.69 54.03L14.69 48.2L14.81 48.2L14.81 54.03Z"/>
-<path class="c0" d="M31.44 54.03L31.44 48.2L31.56 48.2L31.56 54.03Z"/>
-<path class="c2" d="M2.16 50.2L2.16 54.2L2 54.2L2 50.2Z"/>
-<path class="c2" d="M45.93 50.2L45.93 54.2L45.77 54.2L45.77 50.2Z"/>
-<path class="c7" d="M13.71 66.38H14.73V67.62H13.71Z"/>
-<path class="c7" d="M13.71 64.88H14.73V66.12H13.71Z"/>
-<path class="c7" d="M13.71 63.38H14.73V64.62H13.71Z"/>
-<path class="c4" d="M14.28 72.2L14.28 73.6L14.16 73.6L14.16 72.2Z"/>
-<path class="c7" d="M30.45 66.38H31.48V67.62H30.45Z"/>
-<path class="c7" d="M30.45 64.88H31.48V66.12H30.45Z"/>
-<path class="c7" d="M30.45 63.38H31.48V64.62H30.45Z"/>
-<path class="c4" d="M31.03 71L31.03 73.6L30.91 73.6L30.91 71Z"/>
-<path class="c2" d="M2.16 62.5L2.16 70L2 70L2 62.5Z"/>
-<path class="c2" d="M45.93 62.5L45.93 70L45.77 70L45.77 62.5Z"/>
-<path class="c0" d="M13.23 84.92H15.21V85.08H13.23Z"/>
-<path class="c0" d="M18.76 84.92H20.74V85.08H18.76Z"/>
-<path class="c0" d="M22.5 84.92H24.48V85.08H22.5Z"/>
-<path class="c0" d="M26.24 84.92H28.22V85.08H26.24Z"/>
-<path class="c0" d="M29.98 84.92H31.96V85.08H29.98Z"/>
-<path class="c0" d="M33.72 84.92H35.7V85.08H33.72Z"/>
-<path class="c0" d="M37.46 84.92H39.44V85.08H37.46Z"/>
-<path class="c0" d="M14.69 84.83L14.69 81.5L14.81 81.5L14.81 84.83Z"/>
-<path class="c0" d="M20.22 84.83L20.22 81.5L20.34 81.5L20.34 84.83Z"/>
-<path class="c0" d="M14.69 81.5H20.34V82H14.69Z"/>
-<path class="c0" d="M23.96 84.83L23.96 81.5L24.08 81.5L24.08 84.83Z"/>
-<path class="c0" d="M27.7 84.83L27.7 81.5L27.82 81.5L27.82 84.83Z"/>
-<path class="c0" d="M23.96 81.5H27.82V82H23.96Z"/>
-<path class="c0" d="M31.44 84.83L31.44 81.5L31.56 81.5L31.56 84.83Z"/>
-<path class="c0" d="M35.18 84.83L35.18 81.5L35.3 81.5L35.3 84.83Z"/>
-<path class="c0" d="M31.44 81.5H35.3V82H31.44Z"/>
-<path class="c0" d="M38.92 84.83L38.92 81.5L39.04 81.5L39.04 84.83Z"/>
-<path class="c0" d="M42.66 84.33L42.66 81L42.78 81L42.78 84.33Z"/>
-<path class="c0" d="M38.92 81.51L42.78 80.99L42.78 81.49L38.92 82.01Z"/>
-<path class="c2" d="M2.16 80L2.16 84L2 84L2 80Z"/>
-<path class="c2" d="M45.93 80L45.93 84L45.77 84L45.77 80Z"/>
-<path class="c7" d="M13.71 96.18H14.73V97.42H13.71Z"/>
-<path class="c7" d="M19.23 96.18H20.26V97.42H19.23Z"/>
-<path class="c7" d="M22.97 96.18H24V97.42H22.97Z"/>
-<path class="c7" d="M26.71 96.18H27.74V97.42H26.71Z"/>
-<path class="c7" d="M30.45 96.18H31.48V97.42H30.45Z"/>
-<path class="c7" d="M34.19 96.18H35.22V97.42H34.19Z"/>
-<path class="c7" d="M37.93 96.18H38.96V97.42H37.93Z"/>
-<path class="c7" d="M41.67 96.18H42.7V97.42H41.67Z"/>
-<path class="c4" d="M14.28 97.8L14.28 100.4L14.16 100.4L14.16 97.8Z"/>
-<path class="c4" d="M19.81 97.8L19.81 100.4L19.69 100.4L19.69 97.8Z"/>
-<path class="c4" d="M14.16 100H19.81V100.4H14.16Z"/>
-<path class="c4" d="M23.55 97.8L23.55 100.4L23.43 100.4L23.43 97.8Z"/>
-<path class="c4" d="M27.29 97.8L27.29 100.4L27.17 100.4L27.17 97.8Z"/>
-<path class="c4" d="M23.43 100H27.29V100.4H23.43Z"/>
-<path class="c4" d="M31.03 97.8L31.03 100.4L30.91 100.4L30.91 97.8Z"/>
-<path class="c4" d="M34.77 97.8L34.77 100.4L34.65 100.4L34.65 97.8Z"/>
-<path class="c4" d="M30.91 100H34.77V100.4H30.91Z"/>
-<path class="c4" d="M38.51 97.8L38.51 100.4L38.39 100.4L38.39 97.8Z"/>
-<path class="c4" d="M42.25 97.8L42.25 100.4L42.13 100.4L42.13 97.8Z"/>
-<path class="c4" d="M38.39 100H42.25V100.4H38.39Z"/>
-<path class="c2" d="M2.16 92.3L2.16 96.8L2 96.8L2 92.3Z"/>
-<path class="c2" d="M45.93 92.3L45.93 96.8L45.77 96.8L45.77 92.3Z"/>
-<path class="c0" d="M13.24 108.22H15.2V108.38H13.24Z"/>
-<path class="c0" d="M13.75 113.47L13.75 116.8L13.63 116.8L13.63 113.47Z"/>
-<path class="c0" d="M14.68 108.13L14.68 104.8L14.8 104.8L14.8 108.13Z"/>
-<path class="c0" d="M20.21 108.63L20.21 105.3L20.33 105.3L20.33 108.63Z"/>
-<path class="c0" d="M14.68 104.79L20.33 105.31L20.33 105.81L14.68 105.29Z"/>
-<path class="c0" d="M23.95 110.63L23.95 105.3L24.07 105.3L24.07 110.63Z"/>
-<path class="c0" d="M27.69 108.63L27.69 105.3L27.81 105.3L27.81 108.63Z"/>
-<path class="c0" d="M23.95 105.3H27.81V105.8H23.95Z"/>
-<path class="c0" d="M31.43 108.63L31.43 105.3L31.55 105.3L31.55 108.63Z"/>
-<path class="c0" d="M35.17 108.63L35.17 105.3L35.29 105.3L35.29 108.63Z"/>
-<path class="c0" d="M31.43 105.3H35.29V105.8H31.43Z"/>
-<path class="c0" d="M38.91 110.63L38.91 105.3L39.03 105.3L39.03 110.63Z"/>
-<path class="c0" d="M42.65 108.63L42.65 105.3L42.77 105.3L42.77 108.63Z"/>
-<path class="c0" d="M38.91 105.3H42.77V105.8H38.91Z"/>
-<path class="c0" d="M30.5 113.47L30.5 116.8L30.38 116.8L30.38 113.47Z"/>
-<path class="c0" d="M34.24 113.47L34.24 116.8L34.12 116.8L34.12 113.47Z"/>
-<path class="c0" d="M30.38 116.3H34.24V116.8H30.38Z"/>
-<path class="c2" d="M2.16 109.3L2.16 113.3L2 113.3L2 109.3Z"/>
-<path class="c2" d="M45.93 109.3L45.93 113.3L45.77 113.3L45.77 109.3Z"/>
-<path class="c0" d="M47.22 23.42H49.2V23.58H47.22Z"/>
-<path class="c0" d="M47.22 24.42H49.2V24.58H47.22Z"/>
-<path class="c0" d="M47.22 25.42H49.2V25.58H47.22Z"/>
-<path class="c0" d="M50.96 23.42H52.94V23.58H50.96Z"/>
-<path class="c0" d="M50.96 24.42H52.94V24.58H50.96Z"/>
-<path class="c0" d="M50.96 25.42H52.94V25.58H50.96Z"/>
-<path class="c0" d="M54.7 23.42H56.68V23.58H54.7Z"/>
-<path class="c0" d="M54.7 24.42H56.68V24.58H54.7Z"/>
-<path class="c0" d="M54.7 25.42H56.68V25.58H54.7Z"/>
-<path class="c0" d="M58.44 23.42H60.42V23.58H58.44Z"/>
-<path class="c0" d="M58.44 24.42H60.42V24.58H58.44Z"/>
-<path class="c0" d="M58.44 25.42H60.42V25.58H58.44Z"/>
-<path class="c0" d="M62.18 23.42H64.16V23.58H62.18Z"/>
-<path class="c0" d="M62.18 24.42H64.16V24.58H62.18Z"/>
-<path class="c0" d="M62.18 25.42H64.16V25.58H62.18Z"/>
-<path class="c0" d="M65.92 23.42H67.9V23.58H65.92Z"/>
-<path class="c0" d="M65.92 24.42H67.9V24.58H65.92Z"/>
-<path class="c0" d="M65.92 25.42H67.9V25.58H65.92Z"/>
-<path class="c0" d="M69.66 23.42H71.64V23.58H69.66Z"/>
-<path class="c0" d="M69.66 24.42H71.64V24.58H69.66Z"/>
-<path class="c0" d="M69.66 25.42H71.64V25.58H69.66Z"/>
-<path class="c0" d="M73.4 23.42H75.38V23.58H73.4Z"/>
-<path class="c0" d="M73.4 24.42H75.38V24.58H73.4Z"/>
-<path class="c0" d="M73.4 25.42H75.38V25.58H73.4Z"/>
-<path class="c0" d="M48.68 25.83L48.68 19L48.8 19L48.8 25.83Z"/>
-<path class="c0" d="M52.42 25.83L52.42 19L52.54 19L52.54 25.83Z"/>
-<path class="c0" d="M48.68 19H52.54V19.5H48.68Z"/>
-<path class="c0" d="M56.16 25.83L56.16 19L56.28 19L56.28 25.83Z"/>
-<path class="c0" d="M59.9 25.83L59.9 19.93L60.02 19.93L60.02 25.83Z"/>
-<path class="c0" d="M56.16 18.99L60.02 19.95L60.02 20.45L56.16 19.49Z"/>
-<path class="c0" d="M63.64 25.83L63.64 19L63.76 19L63.76 25.83Z"/>
-<path class="c0" d="M67.38 25.83L67.38 19L67.5 19L67.5 25.83Z"/>
-<path class="c0" d="M63.64 19H67.5V19.5H63.64Z"/>
-<path class="c0" d="M71.12 25.83L71.12 19L71.24 19L71.24 25.83Z"/>
-<path class="c0" d="M74.86 25.83L74.86 19.93L74.98 19.93L74.98 25.83Z"/>
-<path class="c0" d="M71.12 18.99L74.98 19.95L74.98 20.45L71.12 19.49Z"/>
-<path class="c2" d="M78.13 18.5L78.13 22.5L77.97 22.5L77.97 18.5Z"/>
-<path class="c7" d="M47.7 39.58H48.73V40.82H47.7Z"/>
-<path class="c7" d="M47.7 38.08H48.73V39.32H47.7Z"/>
-<path class="c7" d="M47.7 36.58H48.73V37.82H47.7Z"/>
-<path class="c7" d="M51.44 39.58H52.47V40.82H51.44Z"/>
-<path class="c7" d="M51.44 38.08H52.47V39.32H51.44Z"/>
-<path class="c7" d="M51.44 36.58H52.47V37.82H51.44Z"/>
-<path class="c7" d="M55.18 39.58H56.21V40.82H55.18Z"/>
-<path class="c7" d="M55.18 38.08H56.21V39.32H55.18Z"/>
-<path class="c7" d="M55.18 36.58H56.21V37.82H55.18Z"/>
-<path class="c7" d="M58.92 39.58H59.95V40.82H58.92Z"/>
-<path class="c7" d="M62.66 39.58H63.68V40.82H62.66Z"/>
-<path class="c7" d="M62.66 38.08H63.68V39.32H62.66Z"/>
-<path class="c7" d="M62.66 36.58H63.68V37.82H62.66Z"/>
-<path class="c7" d="M66.39 39.58H67.42V40.82H66.39Z"/>
-<path class="c7" d="M66.39 38.08H67.42V39.32H66.39Z"/>
-<path class="c7" d="M66.39 36.58H67.42V37.82H66.39Z"/>
-<path class="c7" d="M70.13 39.58H71.16V40.82H70.13Z"/>
-<path class="c7" d="M70.13 38.08H71.16V39.32H70.13Z"/>
-<path class="c7" d="M70.13 36.58H71.16V37.82H70.13Z"/>
-<path class="c7" d="M73.87 39.58H74.9V40.82H73.87Z"/>
-<path class="c4" d="M48.27 41.2L48.27 43.8L48.15 43.8L48.15 41.2Z"/>
-<path class="c4" d="M52.01 41.2L52.01 43.8L51.89 43.8L51.89 41.2Z"/>
-<path class="c4" d="M48.15 43.4H52.01V43.8H48.15Z"/>
-<path class="c4" d="M55.75 41.2L55.75 43.8L55.63 43.8L55.63 41.2Z"/>
-<path class="c4" d="M59.49 41.2L59.49 43.8L59.37 43.8L59.37 41.2Z"/>
-<path class="c4" d="M55.63 43.4H59.49V43.8H55.63Z"/>
-<path class="c4" d="M63.23 41.2L63.23 43.8L63.11 43.8L63.11 41.2Z"/>
-<path class="c4" d="M66.97 41.2L66.97 43.8L66.85 43.8L66.85 41.2Z"/>
-<path class="c4" d="M63.11 43.4H66.97V43.8H63.11Z"/>
-<path class="c4" d="M70.71 41.2L70.71 43.8L70.59 43.8L70.59 41.2Z"/>
-<path class="c4" d="M74.45 41.2L74.45 43.8L74.33 43.8L74.33 41.2Z"/>
-<path class="c4" d="M70.59 43.4H74.45V43.8H70.59Z"/>
-<path class="c2" d="M78.13 32.7L78.13 40.2L77.97 40.2L77.97 32.7Z"/>
-<path class="c0" d="M48.68 54.03L48.68 48.2L48.8 48.2L48.8 54.03Z"/>
-<path class="c0" d="M63.64 54.03L63.64 48.2L63.76 48.2L63.76 54.03Z"/>
-<path class="c2" d="M78.13 50.2L78.13 54.2L77.97 54.2L77.97 50.2Z"/>
-<path class="c7" d="M47.7 66.38H48.73V67.62H47.7Z"/>
-<path class="c7" d="M47.7 64.88H48.73V66.12H47.7Z"/>
-<path class="c7" d="M47.7 63.38H48.73V64.62H47.7Z"/>
-<path class="c4" d="M48.27 72.2L48.27 73.6L48.15 73.6L48.15 72.2Z"/>
-<path class="c7" d="M62.66 66.38H63.68V67.62H62.66Z"/>
-<path class="c7" d="M62.66 64.88H63.68V66.12H62.66Z"/>
-<path class="c7" d="M62.66 63.38H63.68V64.62H62.66Z"/>
-<path class="c4" d="M63.23 71L63.23 73.6L63.11 73.6L63.11 71Z"/>
-<path class="c2" d="M78.13 62.5L78.13 70L77.97 70L77.97 62.5Z"/>
-<path class="c0" d="M47.22 84.92H49.2V85.08H47.22Z"/>
-<path class="c0" d="M50.96 84.92H52.94V85.08H50.96Z"/>
-<path class="c0" d="M54.7 84.92H56.68V85.08H54.7Z"/>
-<path class="c0" d="M58.44 84.92H60.42V85.08H58.44Z"/>
-<path class="c0" d="M62.18 84.92H64.16V85.08H62.18Z"/>
-<path class="c0" d="M65.92 84.92H67.9V85.08H65.92Z"/>
-<path class="c0" d="M69.66 84.92H71.64V85.08H69.66Z"/>
-<path class="c0" d="M48.68 84.83L48.68 81.5L48.8 81.5L48.8 84.83Z"/>
-<path class="c0" d="M52.42 84.83L52.42 81.5L52.54 81.5L52.54 84.83Z"/>
-<path class="c0" d="M48.68 81.5H52.54V82H48.68Z"/>
-<path class="c0" d="M56.16 84.83L56.16 81.5L56.28 81.5L56.28 84.83Z"/>
-<path class="c0" d="M59.9 84.83L59.9 81.5L60.02 81.5L60.02 84.83Z"/>
-<path class="c0" d="M56.16 81.5H60.02V82H56.16Z"/>
-<path class="c0" d="M63.64 84.83L63.64 81.5L63.76 81.5L63.76 84.83Z"/>
-<path class="c0" d="M67.38 84.83L67.38 81.5L67.5 81.5L67.5 84.83Z"/>
-<path class="c0" d="M63.64 81.5H67.5V82H63.64Z"/>
-<path class="c0" d="M71.12 84.83L71.12 81.5L71.24 81.5L71.24 84.83Z"/>
-<path class="c0" d="M74.86 84.33L74.86 81L74.98 81L74.98 84.33Z"/>
-<path class="c0" d="M71.12 81.51L74.98 80.99L74.98 81.49L71.12 82.01Z"/>
-<path class="c2" d="M78.13 80L78.13 84L77.97 84L77.97 80Z"/>
-<path class="c7" d="M47.7 96.18H48.73V97.42H47.7Z"/>
-<path class="c7" d="M51.44 96.18H52.47V97.42H51.44Z"/>
-<path class="c7" d="M55.18 96.18H56.21V97.42H55.18Z"/>
-<path class="c7" d="M58.92 96.18H59.95V97.42H58.92Z"/>
-<path class="c7" d="M62.66 96.18H63.68V97.42H62.66Z"/>
-<path class="c7" d="M66.39 96.18H67.42V97.42H66.39Z"/>
-<path class="c7" d="M70.13 96.18H71.16V97.42H70.13Z"/>
-<path class="c7" d="M73.87 96.18H74.9V97.42H73.87Z"/>
-<path class="c4" d="M48.27 97.8L48.27 100.4L48.15 100.4L48.15 97.8Z"/>
-<path class="c4" d="M52.01 97.8L52.01 100.4L51.89 100.4L51.89 97.8Z"/>
-<path class="c4" d="M48.15 100H52.01V100.4H48.15Z"/>
-<path class="c4" d="M55.75 97.8L55.75 100.4L55.63 100.4L55.63 97.8Z"/>
-<path class="c4" d="M59.49 97.8L59.49 100.4L59.37 100.4L59.37 97.8Z"/>
-<path class="c4" d="M55.63 100H59.49V100.4H55.63Z"/>
-<path class="c4" d="M63.23 97.8L63.23 100.4L63.11 100.4L63.11 97.8Z"/>
-<path class="c4" d="M66.97 97.8L66.97 100.4L66.85 100.4L66.85 97.8Z"/>
-<path class="c4" d="M63.11 100H66.97V100.4H63.11Z"/>
-<path class="c4" d="M70.71 97.8L70.71 100.4L70.59 100.4L70.59 97.8Z"/>
-<path class="c4" d="M74.45 97.8L74.45 100.4L74.33 100.4L74.33 97.8Z"/>
-<path class="c4" d="M70.59 100H74.45V100.4H70.59Z"/>
-<path class="c2" d="M78.13 92.3L78.13 96.8L77.97 96.8L77.97 92.3Z"/>
-<path class="c0" d="M47.74 113.47L47.74 116.8L47.62 116.8L47.62 113.47Z"/>
-<path class="c0" d="M48.67 108.63L48.67 105.3L48.79 105.3L48.79 108.63Z"/>
-<path class="c0" d="M52.41 108.63L52.41 105.3L52.53 105.3L52.53 108.63Z"/>
-<path class="c0" d="M48.67 105.3H52.53V105.8H48.67Z"/>
-<path class="c0" d="M56.15 110.63L56.15 105.3L56.27 105.3L56.27 110.63Z"/>
-<path class="c0" d="M59.89 108.63L59.89 105.3L60.01 105.3L60.01 108.63Z"/>
-<path class="c0" d="M56.15 105.3H60.01V105.8H56.15Z"/>
-<path class="c0" d="M63.63 108.63L63.63 105.3L63.75 105.3L63.75 108.63Z"/>
-<path class="c0" d="M67.37 108.63L67.37 105.3L67.49 105.3L67.49 108.63Z"/>
-<path class="c0" d="M63.63 105.3H67.49V105.8H63.63Z"/>
-<path class="c0" d="M71.11 110.63L71.11 105.3L71.23 105.3L71.23 110.63Z"/>
-<path class="c0" d="M74.85 108.63L74.85 105.3L74.97 105.3L74.97 108.63Z"/>
-<path class="c0" d="M71.11 105.3H74.97V105.8H71.11Z"/>
-<path class="c0" d="M62.7 113.47L62.7 116.8L62.58 116.8L62.58 113.47Z"/>
-<path class="c0" d="M66.44 113.47L66.44 116.8L66.32 116.8L66.32 113.47Z"/>
-<path class="c0" d="M62.58 116.3H66.44V116.8H62.58Z"/>
-<path class="c2" d="M78.13 109.3L78.13 113.3L77.97 113.3L77.97 109.3Z"/>
-<path class="c0" d="M79.42 23.42H81.4V23.58H79.42Z"/>
-<path class="c0" d="M79.42 24.42H81.4V24.58H79.42Z"/>
-<path class="c0" d="M79.42 25.42H81.4V25.58H79.42Z"/>
-<path class="c0" d="M83.16 23.42H85.14V23.58H83.16Z"/>
-<path class="c0" d="M83.16 24.42H85.14V24.58H83.16Z"/>
-<path class="c0" d="M83.16 25.42H85.14V25.58H83.16Z"/>
-<path class="c0" d="M87.88 23.42H89.86V23.58H87.88Z"/>
-<path class="c0" d="M87.88 24.42H89.86V24.58H87.88Z"/>
-<path class="c0" d="M87.88 25.42H89.86V25.58H87.88Z"/>
-<path class="c0" d="M92.3 23.42H94.28V23.58H92.3Z"/>
-<path class="c0" d="M92.3 24.42H94.28V24.58H92.3Z"/>
-<path class="c0" d="M92.3 25.42H94.28V25.58H92.3Z"/>
-<path class="c0" d="M96.04 23.42H98.02V23.58H96.04Z"/>
-<path class="c0" d="M96.04 24.42H98.02V24.58H96.04Z"/>
-<path class="c0" d="M96.04 25.42H98.02V25.58H96.04Z"/>
-<path class="c0" d="M99.79 23.42H101.77V23.58H99.79Z"/>
-<path class="c0" d="M99.79 24.42H101.77V24.58H99.79Z"/>
-<path class="c0" d="M99.79 25.42H101.77V25.58H99.79Z"/>
-<path class="c0" d="M103.53 23.42H105.51V23.58H103.53Z"/>
-<path class="c0" d="M103.53 24.42H105.51V24.58H103.53Z"/>
-<path class="c0" d="M103.53 25.42H105.51V25.58H103.53Z"/>
-<path class="c0" d="M107.27 23.42H109.25V23.58H107.27Z"/>
-<path class="c0" d="M107.27 24.42H109.25V24.58H107.27Z"/>
-<path class="c0" d="M107.27 25.42H109.25V25.58H107.27Z"/>
-<path class="c0" d="M80.88 25.83L80.88 19L81 19L81 25.83Z"/>
-<path class="c0" d="M84.62 25.83L84.62 19L84.74 19L84.74 25.83Z"/>
-<path class="c0" d="M80.88 19H84.74V19.5H80.88Z"/>
-<path class="c0" d="M89.34 25.83L89.34 19L89.46 19L89.46 25.83Z"/>
-<path class="c0" d="M93.76 25.83L93.76 20L93.88 20L93.88 25.83Z"/>
-<path class="c0" d="M89.34 18.99L93.88 20.01L93.88 20.51L89.34 19.49Z"/>
-<path class="c0" d="M97.5 25.83L97.5 19L97.62 19L97.62 25.83Z"/>
-<path class="c0" d="M101.25 25.83L101.25 19L101.37 19L101.37 25.83Z"/>
-<path class="c0" d="M97.5 19H101.37V19.5H97.5Z"/>
-<path class="c0" d="M104.99 25.83L104.99 19L105.11 19L105.11 25.83Z"/>
-<path class="c0" d="M108.73 25.83L108.73 19.93L108.85 19.93L108.85 25.83Z"/>
-<path class="c0" d="M104.99 18.99L108.85 19.95L108.85 20.45L104.99 19.49Z"/>
-<path class="c2" d="M112 18.5L112 22.5L111.84 22.5L111.84 18.5Z"/>
-<path class="c7" d="M79.9 39.58H80.93V40.82H79.9Z"/>
-<path class="c7" d="M79.9 38.08H80.93V39.32H79.9Z"/>
-<path class="c7" d="M79.9 36.58H80.93V37.82H79.9Z"/>
-<path class="c7" d="M83.64 39.58H84.67V40.82H83.64Z"/>
-<path class="c7" d="M83.64 38.08H84.67V39.32H83.64Z"/>
-<path class="c7" d="M83.64 36.58H84.67V37.82H83.64Z"/>
-<path class="c7" d="M88.35 39.58H89.38V40.82H88.35Z"/>
-<path class="c7" d="M88.35 38.08H89.38V39.32H88.35Z"/>
-<path class="c7" d="M88.35 36.58H89.38V37.82H88.35Z"/>
-<path class="c7" d="M92.77 39.58H93.8V40.82H92.77Z"/>
-<path class="c7" d="M96.51 39.58H97.54V40.82H96.51Z"/>
-<path class="c7" d="M96.51 38.08H97.54V39.32H96.51Z"/>
-<path class="c7" d="M96.51 36.58H97.54V37.82H96.51Z"/>
-<path class="c7" d="M100.27 39.58H101.3V40.82H100.27Z"/>
-<path class="c7" d="M100.27 38.08H101.3V39.32H100.27Z"/>
-<path class="c7" d="M100.27 36.58H101.3V37.82H100.27Z"/>
-<path class="c7" d="M104.01 39.58H105.04V40.82H104.01Z"/>
-<path class="c7" d="M104.01 38.08H105.04V39.32H104.01Z"/>
-<path class="c7" d="M104.01 36.58H105.04V37.82H104.01Z"/>
-<path class="c7" d="M107.75 39.58H108.78V40.82H107.75Z"/>
-<path class="c4" d="M80.47 41.2L80.47 43.8L80.35 43.8L80.35 41.2Z"/>
-<path class="c4" d="M84.21 41.2L84.21 43.8L84.09 43.8L84.09 41.2Z"/>
-<path class="c4" d="M80.35 43.4H84.21V43.8H80.35Z"/>
-<path class="c4" d="M88.93 41.2L88.93 43.8L88.81 43.8L88.81 41.2Z"/>
-<path class="c4" d="M93.35 41.2L93.35 43.8L93.23 43.8L93.23 41.2Z"/>
-<path class="c4" d="M88.81 43.4H93.35V43.8H88.81Z"/>
-<path class="c4" d="M97.09 41.2L97.09 43.8L96.97 43.8L96.97 41.2Z"/>
-<path class="c4" d="M100.84 41.2L100.84 43.8L100.72 43.8L100.72 41.2Z"/>
-<path class="c4" d="M96.97 43.4H100.84V43.8H96.97Z"/>
-<path class="c4" d="M104.58 41.2L104.58 43.8L104.46 43.8L104.46 41.2Z"/>
-<path class="c4" d="M108.32 41.2L108.32 43.8L108.2 43.8L108.2 41.2Z"/>
-<path class="c4" d="M104.46 43.4H108.32V43.8H104.46Z"/>
-<path class="c2" d="M112 32.7L112 40.2L111.84 40.2L111.84 32.7Z"/>
-<path class="c0" d="M80.88 54.03L80.88 48.2L81 48.2L81 54.03Z"/>
-<path class="c0" d="M97.5 54.03L97.5 48.2L97.62 48.2L97.62 54.03Z"/>
-<path class="c2" d="M112 50.2L112 54.2L111.84 54.2L111.84 50.2Z"/>
-<path class="c7" d="M79.9 66.38H80.93V67.62H79.9Z"/>
-<path class="c7" d="M79.9 64.88H80.93V66.12H79.9Z"/>
-<path class="c7" d="M79.9 63.38H80.93V64.62H79.9Z"/>
-<path class="c4" d="M80.47 72.2L80.47 73.6L80.35 73.6L80.35 72.2Z"/>
-<path class="c7" d="M96.51 66.38H97.54V67.62H96.51Z"/>
-<path class="c7" d="M96.51 64.88H97.54V66.12H96.51Z"/>
-<path class="c7" d="M96.51 63.38H97.54V64.62H96.51Z"/>
-<path class="c4" d="M97.09 71L97.09 73.6L96.97 73.6L96.97 71Z"/>
-<path class="c2" d="M112 62.5L112 70L111.84 70L111.84 62.5Z"/>
-<path class="c0" d="M79.42 84.92H81.4V85.08H79.42Z"/>
-<path class="c0" d="M83.16 84.92H85.14V85.08H83.16Z"/>
-<path class="c0" d="M87.88 84.92H89.86V85.08H87.88Z"/>
-<path class="c0" d="M92.3 84.92H94.28V85.08H92.3Z"/>
-<path class="c0" d="M96.04 84.92H98.02V85.08H96.04Z"/>
-<path class="c0" d="M99.79 84.92H101.77V85.08H99.79Z"/>
-<path class="c0" d="M103.53 84.92H105.51V85.08H103.53Z"/>
-<path class="c0" d="M80.88 84.83L80.88 81.5L81 81.5L81 84.83Z"/>
-<path class="c0" d="M84.62 84.83L84.62 81.5L84.74 81.5L84.74 84.83Z"/>
-<path class="c0" d="M80.88 81.5H84.74V82H80.88Z"/>
-<path class="c0" d="M89.34 84.83L89.34 81.5L89.46 81.5L89.46 84.83Z"/>
-<path class="c0" d="M93.76 84.83L93.76 81.5L93.88 81.5L93.88 84.83Z"/>
-<path class="c0" d="M89.34 81.5H93.88V82H89.34Z"/>
-<path class="c0" d="M97.5 84.83L97.5 81.5L97.62 81.5L97.62 84.83Z"/>
-<path class="c0" d="M101.25 84.83L101.25 81.5L101.37 81.5L101.37 84.83Z"/>
-<path class="c0" d="M97.5 81.5H101.37V82H97.5Z"/>
-<path class="c0" d="M104.99 84.83L104.99 81.5L105.11 81.5L105.11 84.83Z"/>
-<path class="c0" d="M108.73 84.33L108.73 81L108.85 81L108.85 84.33Z"/>
-<path class="c0" d="M104.99 81.51L108.85 80.99L108.85 81.49L104.99 82.01Z"/>
-<path class="c2" d="M112 80L112 84L111.84 84L111.84 80Z"/>
-<path class="c7" d="M79.9 96.18H80.93V97.42H79.9Z"/>
-<path class="c7" d="M83.64 96.18H84.67V97.42H83.64Z"/>
-<path class="c7" d="M88.35 96.18H89.38V97.42H88.35Z"/>
-<path class="c7" d="M92.77 96.18H93.8V97.42H92.77Z"/>
-<path class="c7" d="M96.51 96.18H97.54V97.42H96.51Z"/>
-<path class="c7" d="M100.27 96.18H101.3V97.42H100.27Z"/>
-<path class="c7" d="M104.01 96.18H105.04V97.42H104.01Z"/>
-<path class="c7" d="M107.75 96.18H108.78V97.42H107.75Z"/>
-<path class="c4" d="M80.47 97.8L80.47 100.4L80.35 100.4L80.35 97.8Z"/>
-<path class="c4" d="M84.21 97.8L84.21 100.4L84.09 100.4L84.09 97.8Z"/>
-<path class="c4" d="M80.35 100H84.21V100.4H80.35Z"/>
-<path class="c4" d="M88.93 97.8L88.93 100.4L88.81 100.4L88.81 97.8Z"/>
-<path class="c4" d="M93.35 97.8L93.35 100.4L93.23 100.4L93.23 97.8Z"/>
-<path class="c4" d="M88.81 100H93.35V100.4H88.81Z"/>
-<path class="c4" d="M97.09 97.8L97.09 100.4L96.97 100.4L96.97 97.8Z"/>
-<path class="c4" d="M100.84 97.8L100.84 100.4L100.72 100.4L100.72 97.8Z"/>
-<path class="c4" d="M96.97 100H100.84V100.4H96.97Z"/>
-<path class="c4" d="M104.58 97.8L104.58 100.4L104.46 100.4L104.46 97.8Z"/>
-<path class="c4" d="M108.32 97.8L108.32 100.4L108.2 100.4L108.2 97.8Z"/>
-<path class="c4" d="M104.46 100H108.32V100.4H104.46Z"/>
-<path class="c2" d="M112 92.3L112 96.8L111.84 96.8L111.84 92.3Z"/>
-<path class="c0" d="M79.94 113.47L79.94 116.8L79.82 116.8L79.82 113.47Z"/>
-<path class="c0" d="M80.87 108.63L80.87 105.3L80.99 105.3L80.99 108.63Z"/>
-<path class="c0" d="M84.61 108.63L84.61 105.3L84.73 105.3L84.73 108.63Z"/>
-<path class="c0" d="M80.87 105.3H84.73V105.8H80.87Z"/>
-<path class="c0" d="M89.33 110.63L89.33 105.3L89.45 105.3L89.45 110.63Z"/>
-<path class="c0" d="M93.75 108.63L93.75 105.3L93.87 105.3L93.87 108.63Z"/>
-<path class="c0" d="M89.33 105.3H93.87V105.8H89.33Z"/>
-<path class="c0" d="M97.49 108.63L97.49 105.3L97.61 105.3L97.61 108.63Z"/>
-<path class="c0" d="M101.24 108.63L101.24 105.3L101.36 105.3L101.36 108.63Z"/>
-<path class="c0" d="M97.49 105.3H101.36V105.8H97.49Z"/>
-<path class="c0" d="M104.98 110.63L104.98 105.3L105.1 105.3L105.1 110.63Z"/>
-<path class="c0" d="M108.72 108.63L108.72 105.3L108.84 105.3L108.84 108.63Z"/>
-<path class="c0" d="M104.98 105.3H108.84V105.8H104.98Z"/>
-<path class="c0" d="M96.56 113.47L96.56 116.8L96.44 116.8L96.44 113.47Z"/>
-<path class="c0" d="M100.31 113.47L100.31 116.8L100.19 116.8L100.19 113.47Z"/>
-<path class="c0" d="M96.44 116.3H100.31V116.8H96.44Z"/>
-<path class="c2" d="M112 109.3L112 113.3L111.84 113.3L111.84 109.3Z"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 13.63 22.5)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 13.63 24)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 13.63 26)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 19.16 22.5)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 19.16 24)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 19.16 26)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 22.9 22.5)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 22.9 24)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 22.9 26)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 26.64 26)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 30.38 22.5)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 30.38 24)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 30.38 26)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 34.12 22.5)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 34.12 24)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 34.12 26)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 37.86 22.5)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 37.86 24)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 37.86 26)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 41.6 26)"/>
-<use class="c0" href="#u0045" transform="matrix(0.00170 0 0 -0.00170 13.26 9.3)"/>
-<use class="c0" href="#u0035" transform="matrix(0.00170 0 0 -0.00170 14.21 9.3)"/>
-<use class="c0" href="#fretboardO" transform="matrix(0.00461 0 0 -0.00461 12.22 10.35)"/>
-<use class="c0" href="#fretboardFilledCircle" transform="matrix(0.00496 0 0 -0.00496 13.02 12.33)"/>
-<use class="c0" href="#fretboardFilledCircle" transform="matrix(0.00496 0 0 -0.00496 13.82 12.33)"/>
-<use class="c0" href="#fretboardX" transform="matrix(0.00436 0 0 -0.00436 14.62 10.35)"/>
-<use class="c0" href="#fretboardX" transform="matrix(0.00436 0 0 -0.00436 15.42 10.35)"/>
-<use class="c0" href="#fretboardX" transform="matrix(0.00436 0 0 -0.00436 16.22 10.35)"/>
-<use class="c0" href="#gClef8vb" transform="matrix(0.00400 0 0 -0.00400 2.8 21.5)"/>
-<use class="c0" href="#accidentalSharp" transform="matrix(0.00400 0 0 -0.00400 6.4 18.5)"/>
-<use class="c0" href="#timeSig4" transform="matrix(0.00400 0 0 -0.00400 8.1 19.5)"/>
-<use class="c0" href="#timeSig4" transform="matrix(0.00400 0 0 -0.00400 8.1 21.5)"/>
-<use class="c5" href="#u0031" transform="matrix(0.00110 0 0 -0.00110 2.3 16.9)"/>
-<use class="c6" href="#u0041" transform="matrix(0.00150 0 0 -0.00150 2.3 4.3)"/>
-<use class="c6" href="#u0049" transform="matrix(0.00150 0 0 -0.00150 3.7 4.3)"/>
-<use class="c6" href="#u006e" transform="matrix(0.00150 0 0 -0.00150 4.25 4.3)"/>
-<use class="c6" href="#u0074" transform="matrix(0.00150 0 0 -0.00150 5.21 4.3)"/>
-<use class="c6" href="#u0072" transform="matrix(0.00150 0 0 -0.00150 5.82 4.3)"/>
-<use class="c6" href="#u006f" transform="matrix(0.00150 0 0 -0.00150 6.47 4.3)"/>
-<use class="c0" href="#metNoteQuarterUp" transform="matrix(0.00260 0 0 -0.00260 13.82 7.1)"/>
-<use class="c0" href="#u003d" transform="matrix(0.00130 0 0 -0.00130 15.02 7.1)"/>
-<use class="c0" href="#u0031" transform="matrix(0.00130 0 0 -0.00130 16.1 7.1)"/>
-<use class="c0" href="#u0031" transform="matrix(0.00130 0 0 -0.00130 16.85 7.1)"/>
-<use class="c0" href="#u0032" transform="matrix(0.00130 0 0 -0.00130 17.59 7.1)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 13.81 40.73)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 13.81 39.23)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 13.81 37.73)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 19.33 40.73)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 19.33 39.23)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 19.33 37.73)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 23.07 40.73)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 23.07 39.23)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 23.07 37.73)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 26.81 40.73)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 30.55 40.73)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 30.55 39.23)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 30.55 37.73)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 34.29 40.73)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 34.29 39.23)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 34.29 37.73)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 38.03 40.73)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 38.03 39.23)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 38.03 37.73)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 41.77 40.73)"/>
-<use class="c0" href="#6stringTabClef" transform="matrix(0.00397 0 0 -0.00397 2.8 36.45)"/>
-<use class="c0" href="#timeSig4" transform="matrix(0.00500 0 0 -0.00500 7.89 35.2)"/>
-<use class="c0" href="#timeSig4" transform="matrix(0.00500 0 0 -0.00500 7.89 37.7)"/>
-<use class="c0" href="#accidentalSharp" transform="matrix(0.00400 0 0 -0.00400 12.43 51.7)"/>
-<use class="c0" href="#noteheadHalf" transform="matrix(0.00400 0 0 -0.00400 13.63 51.7)"/>
-<use class="c0" href="#noteheadHalf" transform="matrix(0.00400 0 0 -0.00400 13.63 52.7)"/>
-<use class="c0" href="#noteheadHalf" transform="matrix(0.00400 0 0 -0.00400 13.63 54.2)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 30.38 51.7)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 30.38 52.7)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 30.38 54.2)"/>
-<use class="c0" href="#restQuarter" transform="matrix(0.00400 0 0 -0.00400 37.91 52.2)"/>
-<use class="c0" href="#gClef8vb" transform="matrix(0.00400 0 0 -0.00400 2.8 53.2)"/>
-<use class="c0" href="#accidentalSharp" transform="matrix(0.00400 0 0 -0.00400 6.4 50.2)"/>
-<use class="c0" href="#timeSig4" transform="matrix(0.00400 0 0 -0.00400 8.1 51.2)"/>
-<use class="c0" href="#timeSig4" transform="matrix(0.00400 0 0 -0.00400 8.1 53.2)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 13.81 67.53)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 13.81 66.03)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 13.81 64.53)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 30.55 67.53)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 30.55 66.03)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 30.55 64.53)"/>
-<use class="c4" href="#restQuarter" transform="matrix(0.00360 0 0 -0.00360 37.96 66.25)"/>
-<use class="c0" href="#6stringTabClef" transform="matrix(0.00397 0 0 -0.00397 2.8 66.25)"/>
-<use class="c0" href="#timeSig4" transform="matrix(0.00500 0 0 -0.00500 7.89 65)"/>
-<use class="c0" href="#timeSig4" transform="matrix(0.00500 0 0 -0.00500 7.89 67.5)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 13.63 85)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 19.16 85)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 22.9 85)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 26.64 85)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 30.38 85)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 34.12 85)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 37.86 85)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 41.6 84.5)"/>
-<use class="c0" href="#fClef8vb" transform="matrix(0.00400 0 0 -0.00400 2.8 81)"/>
-<use class="c0" href="#accidentalSharp" transform="matrix(0.00400 0 0 -0.00400 6.4 81)"/>
-<use class="c0" href="#timeSig4" transform="matrix(0.00400 0 0 -0.00400 8.1 81)"/>
-<use class="c0" href="#timeSig4" transform="matrix(0.00400 0 0 -0.00400 8.1 83)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 13.81 97.33)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 19.33 97.33)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 23.07 97.33)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 26.81 97.33)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 30.55 97.33)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 34.29 97.33)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 38.03 97.33)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 41.77 97.33)"/>
-<use class="c0" href="#6stringTabClef" transform="matrix(0.00250 0 0 -0.00250 2.8 94.55)"/>
-<use class="c0" href="#timeSig4" transform="matrix(0.00300 0 0 -0.00300 8.32 93.8)"/>
-<use class="c0" href="#timeSig4" transform="matrix(0.00300 0 0 -0.00300 8.32 95.3)"/>
-<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 13.64 108.3)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 13.63 113.3)"/>
-<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 19.17 108.8)"/>
-<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 22.91 108.8)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 22.91 110.8)"/>
-<use class="c0" href="#restQuarter" transform="matrix(0.00400 0 0 -0.00400 22.95 113.3)"/>
-<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 26.65 108.8)"/>
-<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 30.39 108.8)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 30.38 113.3)"/>
-<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 34.13 108.8)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 34.12 113.3)"/>
-<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 37.87 108.8)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 37.87 110.8)"/>
-<use class="c0" href="#restQuarter" transform="matrix(0.00400 0 0 -0.00400 37.91 113.3)"/>
-<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 41.61 108.8)"/>
-<use class="c0" href="#unpitchedPercussionClef1" transform="matrix(0.00400 0 0 -0.00400 3.2 111.3)"/>
-<use class="c0" href="#timeSig4" transform="matrix(0.00400 0 0 -0.00400 8.1 110.3)"/>
-<use class="c0" href="#timeSig4" transform="matrix(0.00400 0 0 -0.00400 8.1 112.3)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 47.62 22.5)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 47.62 24)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 47.62 26)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 51.36 22.5)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 51.36 24)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 51.36 26)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 55.1 22.5)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 55.1 24)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 55.1 26)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 58.84 26)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 62.58 22.5)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 62.58 24)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 62.58 26)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 66.32 22.5)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 66.32 24)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 66.32 26)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 70.06 22.5)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 70.06 24)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 70.06 26)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 73.8 26)"/>
-<use class="c5" href="#u0032" transform="matrix(0.00110 0 0 -0.00110 46.23 16.9)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 47.8 40.73)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 47.8 39.23)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 47.8 37.73)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 51.54 40.73)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 51.54 39.23)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 51.54 37.73)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 55.28 40.73)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 55.28 39.23)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 55.28 37.73)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 59.02 40.73)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 62.76 40.73)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 62.76 39.23)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 62.76 37.73)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 66.49 40.73)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 66.49 39.23)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 66.49 37.73)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 70.23 40.73)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 70.23 39.23)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 70.23 37.73)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 73.97 40.73)"/>
-<use class="c0" href="#accidentalSharp" transform="matrix(0.00400 0 0 -0.00400 46.43 51.7)"/>
-<use class="c0" href="#noteheadHalf" transform="matrix(0.00400 0 0 -0.00400 47.62 51.7)"/>
-<use class="c0" href="#noteheadHalf" transform="matrix(0.00400 0 0 -0.00400 47.62 52.7)"/>
-<use class="c0" href="#noteheadHalf" transform="matrix(0.00400 0 0 -0.00400 47.62 54.2)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 62.58 51.7)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 62.58 52.7)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 62.58 54.2)"/>
-<use class="c0" href="#restQuarter" transform="matrix(0.00400 0 0 -0.00400 70.11 52.2)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 47.8 67.53)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 47.8 66.03)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 47.8 64.53)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 62.76 67.53)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 62.76 66.03)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 62.76 64.53)"/>
-<use class="c4" href="#restQuarter" transform="matrix(0.00360 0 0 -0.00360 70.16 66.25)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 47.62 85)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 51.36 85)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 55.1 85)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 58.84 85)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 62.58 85)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 66.32 85)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 70.06 85)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 73.8 84.5)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 47.8 97.33)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 51.54 97.33)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 55.28 97.33)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 59.02 97.33)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 62.76 97.33)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 66.49 97.33)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 70.23 97.33)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 73.97 97.33)"/>
-<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 47.63 108.8)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 47.62 113.3)"/>
-<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 51.37 108.8)"/>
-<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 55.11 108.8)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 55.11 110.8)"/>
-<use class="c0" href="#restQuarter" transform="matrix(0.00400 0 0 -0.00400 55.15 113.3)"/>
-<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 58.85 108.8)"/>
-<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 62.59 108.8)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 62.58 113.3)"/>
-<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 66.33 108.8)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 66.32 113.3)"/>
-<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 70.07 108.8)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 70.07 110.8)"/>
-<use class="c0" href="#restQuarter" transform="matrix(0.00400 0 0 -0.00400 70.11 113.3)"/>
-<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 73.81 108.8)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 79.82 22.5)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 79.82 24)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 79.82 26)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 83.56 22.5)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 83.56 24)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 83.56 26)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 88.28 22.5)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 88.28 24)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 88.28 26)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 92.7 26)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 96.44 22.5)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 96.44 24)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 96.44 26)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 100.19 22.5)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 100.19 24)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 100.19 26)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 103.93 22.5)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 103.93 24)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 103.93 26)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 107.67 26)"/>
-<use class="c0" href="#u0055" transform="matrix(0.00150 0 0 -0.00150 79.38 31.5)"/>
-<use class="c0" href="#u0070" transform="matrix(0.00150 0 0 -0.00150 80.5 31.5)"/>
-<use class="c0" href="#u0074" transform="matrix(0.00150 0 0 -0.00150 82.93 31.5)"/>
-<use class="c0" href="#u0068" transform="matrix(0.00150 0 0 -0.00150 83.54 31.5)"/>
-<use class="c0" href="#u0065" transform="matrix(0.00150 0 0 -0.00150 84.5 31.5)"/>
-<use class="c0" href="#u0073" transform="matrix(0.00150 0 0 -0.00150 86.85 31.5)"/>
-<use class="c0" href="#u0074" transform="matrix(0.00150 0 0 -0.00150 87.59 31.5)"/>
-<use class="c0" href="#u0061" transform="matrix(0.00150 0 0 -0.00150 88.2 31.5)"/>
-<use class="c0" href="#u0069" transform="matrix(0.00150 0 0 -0.00150 89.07 31.5)"/>
-<use class="c0" href="#u0072" transform="matrix(0.00150 0 0 -0.00150 89.5 31.5)"/>
-<use class="c0" href="#u0073" transform="matrix(0.00150 0 0 -0.00150 90.15 31.5)"/>
-<use class="c0" href="#u0074" transform="matrix(0.00150 0 0 -0.00150 92.52 31.5)"/>
-<use class="c0" href="#u006f" transform="matrix(0.00150 0 0 -0.00150 93.13 31.5)"/>
-<use class="c0" href="#u0074" transform="matrix(0.00150 0 0 -0.00150 95.81 31.5)"/>
-<use class="c0" href="#u0068" transform="matrix(0.00150 0 0 -0.00150 96.42 31.5)"/>
-<use class="c0" href="#u0065" transform="matrix(0.00150 0 0 -0.00150 97.37 31.5)"/>
-<use class="c0" href="#u006c" transform="matrix(0.00150 0 0 -0.00150 99.52 31.5)"/>
-<use class="c0" href="#u006f" transform="matrix(0.00150 0 0 -0.00150 99.95 31.5)"/>
-<use class="c0" href="#u0066" transform="matrix(0.00150 0 0 -0.00150 100.87 31.5)"/>
-<use class="c0" href="#u0074" transform="matrix(0.00150 0 0 -0.00150 101.43 31.5)"/>
-<use class="c0" href="#u0077" transform="matrix(0.00150 0 0 -0.00150 103.46 31.5)"/>
-<use class="c0" href="#u0065" transform="matrix(0.00150 0 0 -0.00150 104.7 31.5)"/>
-<use class="c0" href="#u0067" transform="matrix(0.00150 0 0 -0.00150 107.12 31.5)"/>
-<use class="c0" href="#u006f" transform="matrix(0.00150 0 0 -0.00150 108.06 31.5)"/>
-<use class="c0" href="#u002c" transform="matrix(0.00150 0 0 -0.00150 108.98 31.5)"/>
-<use class="c5" href="#u0033" transform="matrix(0.00110 0 0 -0.00110 78.43 16.9)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 80 40.73)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 80 39.23)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 80 37.73)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 83.74 40.73)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 83.74 39.23)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 83.74 37.73)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 88.45 40.73)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 88.45 39.23)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 88.45 37.73)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 92.87 40.73)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 96.61 40.73)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 96.61 39.23)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 96.61 37.73)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 100.37 40.73)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 100.37 39.23)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 100.37 37.73)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 104.11 40.73)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 104.11 39.23)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 104.11 37.73)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 107.85 40.73)"/>
-<use class="c0" href="#accidentalSharp" transform="matrix(0.00400 0 0 -0.00400 78.63 51.7)"/>
-<use class="c0" href="#noteheadHalf" transform="matrix(0.00400 0 0 -0.00400 79.82 51.7)"/>
-<use class="c0" href="#noteheadHalf" transform="matrix(0.00400 0 0 -0.00400 79.82 52.7)"/>
-<use class="c0" href="#noteheadHalf" transform="matrix(0.00400 0 0 -0.00400 79.82 54.2)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 96.44 51.7)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 96.44 52.7)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 96.44 54.2)"/>
-<use class="c0" href="#restQuarter" transform="matrix(0.00400 0 0 -0.00400 103.98 52.2)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 80 67.53)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 80 66.03)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 80 64.53)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 96.61 67.53)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 96.61 66.03)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 96.61 64.53)"/>
-<use class="c4" href="#restQuarter" transform="matrix(0.00360 0 0 -0.00360 104.04 66.25)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 79.82 85)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 83.56 85)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 88.28 85)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 92.7 85)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 96.44 85)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 100.19 85)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 103.93 85)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 107.67 84.5)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 80 97.33)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 83.74 97.33)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 88.45 97.33)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 92.87 97.33)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 96.61 97.33)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 100.37 97.33)"/>
-<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 104.11 97.33)"/>
-<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 107.85 97.33)"/>
-<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 79.83 108.8)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 79.82 113.3)"/>
-<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 83.57 108.8)"/>
-<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 88.29 108.8)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 88.29 110.8)"/>
-<use class="c0" href="#restQuarter" transform="matrix(0.00400 0 0 -0.00400 88.33 113.3)"/>
-<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 92.71 108.8)"/>
-<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 96.45 108.8)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 96.44 113.3)"/>
-<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 100.2 108.8)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 100.19 113.3)"/>
-<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 103.94 108.8)"/>
-<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 103.94 110.8)"/>
-<use class="c0" href="#restQuarter" transform="matrix(0.00400 0 0 -0.00400 103.98 113.3)"/>
-<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 107.68 108.8)"/>
+<path class="c7" d="M0 0H114V96.48H0Z"/>
+<path class="c1" d="M2 14.1H112V14.23H2Z"/>
+<path class="c1" d="M2 15.1H112V15.23H2Z"/>
+<path class="c1" d="M2 16.1H112V16.23H2Z"/>
+<path class="c1" d="M2 17.1H112V17.23H2Z"/>
+<path class="c1" d="M2 18.1H112V18.23H2Z"/>
+<path class="c1" d="M2 25.41H112V25.54H2Z"/>
+<path class="c1" d="M2 26.91H112V27.04H2Z"/>
+<path class="c1" d="M2 28.41H112V28.54H2Z"/>
+<path class="c1" d="M2 29.91H112V30.04H2Z"/>
+<path class="c1" d="M2 31.41H112V31.54H2Z"/>
+<path class="c1" d="M2 32.91H112V33.04H2Z"/>
+<path class="c1" d="M2 40.83H112V40.96H2Z"/>
+<path class="c1" d="M2 41.83H112V41.96H2Z"/>
+<path class="c1" d="M2 42.83H112V42.96H2Z"/>
+<path class="c1" d="M2 43.83H112V43.96H2Z"/>
+<path class="c1" d="M2 44.83H112V44.96H2Z"/>
+<path class="c1" d="M2 49.33H112V49.46H2Z"/>
+<path class="c1" d="M2 50.83H112V50.96H2Z"/>
+<path class="c1" d="M2 52.33H112V52.46H2Z"/>
+<path class="c1" d="M2 53.83H112V53.96H2Z"/>
+<path class="c1" d="M2 55.33H112V55.46H2Z"/>
+<path class="c1" d="M2 56.83H112V56.96H2Z"/>
+<path class="c1" d="M2 62.83H112V62.96H2Z"/>
+<path class="c1" d="M2 63.83H112V63.96H2Z"/>
+<path class="c1" d="M2 64.83H112V64.96H2Z"/>
+<path class="c1" d="M2 65.83H112V65.96H2Z"/>
+<path class="c1" d="M2 66.83H112V66.96H2Z"/>
+<path class="c1" d="M2 71.33H112V71.46H2Z"/>
+<path class="c1" d="M2 72.83H112V72.96H2Z"/>
+<path class="c1" d="M2 74.33H112V74.46H2Z"/>
+<path class="c1" d="M2 75.83H112V75.96H2Z"/>
+<path class="c1" d="M2 86.25H112V86.38H2Z"/>
+<path class="c1" d="M2 87.25H112V87.38H2Z"/>
+<path class="c1" d="M2 88.25H112V88.38H2Z"/>
+<path class="c1" d="M2 89.25H112V89.38H2Z"/>
+<path class="c1" d="M2 90.25H112V90.38H2Z"/>
+<path class="c0" d="M13.23 19.09H15.21V19.25H13.23Z"/>
+<path class="c0" d="M13.23 20.09H15.21V20.25H13.23Z"/>
+<path class="c0" d="M13.23 21.09H15.21V21.25H13.23Z"/>
+<path class="c0" d="M18.76 19.09H20.74V19.25H18.76Z"/>
+<path class="c0" d="M18.76 20.09H20.74V20.25H18.76Z"/>
+<path class="c0" d="M18.76 21.09H20.74V21.25H18.76Z"/>
+<path class="c0" d="M22.5 19.09H24.48V19.25H22.5Z"/>
+<path class="c0" d="M22.5 20.09H24.48V20.25H22.5Z"/>
+<path class="c0" d="M22.5 21.09H24.48V21.25H22.5Z"/>
+<path class="c0" d="M26.24 19.09H28.22V19.25H26.24Z"/>
+<path class="c0" d="M26.24 20.09H28.22V20.25H26.24Z"/>
+<path class="c0" d="M26.24 21.09H28.22V21.25H26.24Z"/>
+<path class="c0" d="M29.98 19.09H31.96V19.25H29.98Z"/>
+<path class="c0" d="M29.98 20.09H31.96V20.25H29.98Z"/>
+<path class="c0" d="M29.98 21.09H31.96V21.25H29.98Z"/>
+<path class="c0" d="M33.72 19.09H35.7V19.25H33.72Z"/>
+<path class="c0" d="M33.72 20.09H35.7V20.25H33.72Z"/>
+<path class="c0" d="M33.72 21.09H35.7V21.25H33.72Z"/>
+<path class="c0" d="M37.46 19.09H39.44V19.25H37.46Z"/>
+<path class="c0" d="M37.46 20.09H39.44V20.25H37.46Z"/>
+<path class="c0" d="M37.46 21.09H39.44V21.25H37.46Z"/>
+<path class="c0" d="M41.2 19.09H43.18V19.25H41.2Z"/>
+<path class="c0" d="M41.2 20.09H43.18V20.25H41.2Z"/>
+<path class="c0" d="M41.2 21.09H43.18V21.25H41.2Z"/>
+<path class="c0" d="M14.69 21.5L14.69 14.67L14.81 14.67L14.81 21.5Z"/>
+<path class="c0" d="M20.22 21.5L20.22 14.67L20.34 14.67L20.34 21.5Z"/>
+<path class="c0" d="M14.69 14.67H20.34V15.17H14.69Z"/>
+<path class="c0" d="M23.96 21.5L23.96 14.67L24.08 14.67L24.08 21.5Z"/>
+<path class="c0" d="M27.7 21.5L27.7 15.6L27.82 15.6L27.82 21.5Z"/>
+<path class="c0" d="M23.96 14.65L27.82 15.62L27.82 16.12L23.96 15.15Z"/>
+<path class="c0" d="M31.44 21.5L31.44 14.67L31.56 14.67L31.56 21.5Z"/>
+<path class="c0" d="M35.18 21.5L35.18 14.67L35.3 14.67L35.3 21.5Z"/>
+<path class="c0" d="M31.44 14.67H35.3V15.17H31.44Z"/>
+<path class="c0" d="M38.92 21.5L38.92 14.67L39.04 14.67L39.04 21.5Z"/>
+<path class="c0" d="M42.66 21.5L42.66 15.6L42.78 15.6L42.78 21.5Z"/>
+<path class="c0" d="M38.92 14.65L42.78 15.62L42.78 16.12L38.92 15.15Z"/>
+<path class="c2" d="M2.16 14.17L2.16 18.17L2 18.17L2 14.17Z"/>
+<path class="c2" d="M45.93 14.17L45.93 18.17L45.77 18.17L45.77 14.17Z"/>
+<path class="c0" d="M12.22 8.22H16.22V8.52H12.22Z"/>
+<path class="c0" d="M12.22 9.27H16.22V9.37H12.22Z"/>
+<path class="c0" d="M12.22 10.22H16.22V10.32H12.22Z"/>
+<path class="c0" d="M12.22 11.17H16.22V11.27H12.22Z"/>
+<path class="c0" d="M12.22 12.12H16.22V12.22H12.22Z"/>
+<path class="c0" d="M12.22 13.07H16.22V13.17H12.22Z"/>
+<path class="c0" d="M12.27 8.37L12.27 13.12L12.17 13.12L12.17 8.37Z"/>
+<path class="c0" d="M13.07 8.37L13.07 13.12L12.97 13.12L12.97 8.37Z"/>
+<path class="c0" d="M13.87 8.37L13.87 13.12L13.77 13.12L13.77 8.37Z"/>
+<path class="c0" d="M14.67 8.37L14.67 13.12L14.57 13.12L14.57 8.37Z"/>
+<path class="c0" d="M15.47 8.37L15.47 13.12L15.37 13.12L15.37 8.37Z"/>
+<path class="c0" d="M16.27 8.37L16.27 13.12L16.17 13.12L16.17 8.37Z"/>
+<path class="c0" d="M13.02 9.44H13.82V10.14H13.02Z"/>
+<path class="c7" d="M13.71 32.36H14.73V33.6H13.71Z"/>
+<path class="c7" d="M13.71 30.86H14.73V32.1H13.71Z"/>
+<path class="c7" d="M13.71 29.36H14.73V30.6H13.71Z"/>
+<path class="c7" d="M19.23 32.36H20.26V33.6H19.23Z"/>
+<path class="c7" d="M19.23 30.86H20.26V32.1H19.23Z"/>
+<path class="c7" d="M19.23 29.36H20.26V30.6H19.23Z"/>
+<path class="c7" d="M22.97 32.36H24V33.6H22.97Z"/>
+<path class="c7" d="M22.97 30.86H24V32.1H22.97Z"/>
+<path class="c7" d="M22.97 29.36H24V30.6H22.97Z"/>
+<path class="c7" d="M26.71 32.36H27.74V33.6H26.71Z"/>
+<path class="c7" d="M30.45 32.36H31.48V33.6H30.45Z"/>
+<path class="c7" d="M30.45 30.86H31.48V32.1H30.45Z"/>
+<path class="c7" d="M30.45 29.36H31.48V30.6H30.45Z"/>
+<path class="c7" d="M34.19 32.36H35.22V33.6H34.19Z"/>
+<path class="c7" d="M34.19 30.86H35.22V32.1H34.19Z"/>
+<path class="c7" d="M34.19 29.36H35.22V30.6H34.19Z"/>
+<path class="c7" d="M37.93 32.36H38.96V33.6H37.93Z"/>
+<path class="c7" d="M37.93 30.86H38.96V32.1H37.93Z"/>
+<path class="c7" d="M37.93 29.36H38.96V30.6H37.93Z"/>
+<path class="c7" d="M41.67 32.36H42.7V33.6H41.67Z"/>
+<path class="c4" d="M14.28 33.98L14.28 36.58L14.16 36.58L14.16 33.98Z"/>
+<path class="c4" d="M19.81 33.98L19.81 36.58L19.69 36.58L19.69 33.98Z"/>
+<path class="c4" d="M14.16 36.18H19.81V36.58H14.16Z"/>
+<path class="c4" d="M23.55 33.98L23.55 36.58L23.43 36.58L23.43 33.98Z"/>
+<path class="c4" d="M27.29 33.98L27.29 36.58L27.17 36.58L27.17 33.98Z"/>
+<path class="c4" d="M23.43 36.18H27.29V36.58H23.43Z"/>
+<path class="c4" d="M31.03 33.98L31.03 36.58L30.91 36.58L30.91 33.98Z"/>
+<path class="c4" d="M34.77 33.98L34.77 36.58L34.65 36.58L34.65 33.98Z"/>
+<path class="c4" d="M30.91 36.18H34.77V36.58H30.91Z"/>
+<path class="c4" d="M38.51 33.98L38.51 36.58L38.39 36.58L38.39 33.98Z"/>
+<path class="c4" d="M42.25 33.98L42.25 36.58L42.13 36.58L42.13 33.98Z"/>
+<path class="c4" d="M38.39 36.18H42.25V36.58H38.39Z"/>
+<path class="c2" d="M2.16 25.48L2.16 32.98L2 32.98L2 25.48Z"/>
+<path class="c2" d="M45.93 25.48L45.93 32.98L45.77 32.98L45.77 25.48Z"/>
+<path class="c0" d="M14.69 44.73L14.69 38.9L14.81 38.9L14.81 44.73Z"/>
+<path class="c0" d="M31.44 44.73L31.44 38.9L31.56 38.9L31.56 44.73Z"/>
+<path class="c2" d="M2.16 40.9L2.16 44.9L2 44.9L2 40.9Z"/>
+<path class="c2" d="M45.93 40.9L45.93 44.9L45.77 44.9L45.77 40.9Z"/>
+<path class="c7" d="M13.71 53.28H14.73V54.52H13.71Z"/>
+<path class="c7" d="M13.71 51.78H14.73V53.02H13.71Z"/>
+<path class="c7" d="M13.71 50.28H14.73V51.52H13.71Z"/>
+<path class="c4" d="M14.28 59.1L14.28 60.5L14.16 60.5L14.16 59.1Z"/>
+<path class="c7" d="M30.45 53.28H31.48V54.52H30.45Z"/>
+<path class="c7" d="M30.45 51.78H31.48V53.02H30.45Z"/>
+<path class="c7" d="M30.45 50.28H31.48V51.52H30.45Z"/>
+<path class="c4" d="M31.03 57.9L31.03 60.5L30.91 60.5L30.91 57.9Z"/>
+<path class="c2" d="M2.16 49.4L2.16 56.9L2 56.9L2 49.4Z"/>
+<path class="c2" d="M45.93 49.4L45.93 56.9L45.77 56.9L45.77 49.4Z"/>
+<path class="c0" d="M13.23 67.82H15.21V67.98H13.23Z"/>
+<path class="c0" d="M18.76 67.82H20.74V67.98H18.76Z"/>
+<path class="c0" d="M22.5 67.82H24.48V67.98H22.5Z"/>
+<path class="c0" d="M26.24 67.82H28.22V67.98H26.24Z"/>
+<path class="c0" d="M29.98 67.82H31.96V67.98H29.98Z"/>
+<path class="c0" d="M33.72 67.82H35.7V67.98H33.72Z"/>
+<path class="c0" d="M37.46 67.82H39.44V67.98H37.46Z"/>
+<path class="c0" d="M14.69 67.73L14.69 64.4L14.81 64.4L14.81 67.73Z"/>
+<path class="c0" d="M20.22 67.73L20.22 64.4L20.34 64.4L20.34 67.73Z"/>
+<path class="c0" d="M14.69 64.4H20.34V64.9H14.69Z"/>
+<path class="c0" d="M23.96 67.73L23.96 64.4L24.08 64.4L24.08 67.73Z"/>
+<path class="c0" d="M27.7 67.73L27.7 64.4L27.82 64.4L27.82 67.73Z"/>
+<path class="c0" d="M23.96 64.4H27.82V64.9H23.96Z"/>
+<path class="c0" d="M31.44 67.73L31.44 64.4L31.56 64.4L31.56 67.73Z"/>
+<path class="c0" d="M35.18 67.73L35.18 64.4L35.3 64.4L35.3 67.73Z"/>
+<path class="c0" d="M31.44 64.4H35.3V64.9H31.44Z"/>
+<path class="c0" d="M38.92 67.73L38.92 64.4L39.04 64.4L39.04 67.73Z"/>
+<path class="c0" d="M42.66 67.23L42.66 63.9L42.78 63.9L42.78 67.23Z"/>
+<path class="c0" d="M38.92 64.4L42.78 63.89L42.78 64.39L38.92 64.9Z"/>
+<path class="c2" d="M2.16 62.9L2.16 66.9L2 66.9L2 62.9Z"/>
+<path class="c2" d="M45.93 62.9L45.93 66.9L45.77 66.9L45.77 62.9Z"/>
+<path class="c7" d="M13.71 75.28H14.73V76.52H13.71Z"/>
+<path class="c7" d="M19.23 75.28H20.26V76.52H19.23Z"/>
+<path class="c7" d="M22.97 75.28H24V76.52H22.97Z"/>
+<path class="c7" d="M26.71 75.28H27.74V76.52H26.71Z"/>
+<path class="c7" d="M30.45 75.28H31.48V76.52H30.45Z"/>
+<path class="c7" d="M34.19 75.28H35.22V76.52H34.19Z"/>
+<path class="c7" d="M37.93 75.28H38.96V76.52H37.93Z"/>
+<path class="c7" d="M41.67 75.28H42.7V76.52H41.67Z"/>
+<path class="c4" d="M14.28 76.9L14.28 79.5L14.16 79.5L14.16 76.9Z"/>
+<path class="c4" d="M19.81 76.9L19.81 79.5L19.69 79.5L19.69 76.9Z"/>
+<path class="c4" d="M14.16 79.1H19.81V79.5H14.16Z"/>
+<path class="c4" d="M23.55 76.9L23.55 79.5L23.43 79.5L23.43 76.9Z"/>
+<path class="c4" d="M27.29 76.9L27.29 79.5L27.17 79.5L27.17 76.9Z"/>
+<path class="c4" d="M23.43 79.1H27.29V79.5H23.43Z"/>
+<path class="c4" d="M31.03 76.9L31.03 79.5L30.91 79.5L30.91 76.9Z"/>
+<path class="c4" d="M34.77 76.9L34.77 79.5L34.65 79.5L34.65 76.9Z"/>
+<path class="c4" d="M30.91 79.1H34.77V79.5H30.91Z"/>
+<path class="c4" d="M38.51 76.9L38.51 79.5L38.39 79.5L38.39 76.9Z"/>
+<path class="c4" d="M42.25 76.9L42.25 79.5L42.13 79.5L42.13 76.9Z"/>
+<path class="c4" d="M38.39 79.1H42.25V79.5H38.39Z"/>
+<path class="c2" d="M2.16 71.4L2.16 75.9L2 75.9L2 71.4Z"/>
+<path class="c2" d="M45.93 71.4L45.93 75.9L45.77 75.9L45.77 71.4Z"/>
+<path class="c0" d="M13.24 85.24H15.2V85.4H13.24Z"/>
+<path class="c0" d="M13.75 90.48L13.75 93.82L13.63 93.82L13.63 90.48Z"/>
+<path class="c0" d="M14.68 85.15L14.68 81.82L14.8 81.82L14.8 85.15Z"/>
+<path class="c0" d="M20.21 85.65L20.21 82.32L20.33 82.32L20.33 85.65Z"/>
+<path class="c0" d="M14.68 81.81L20.33 82.32L20.33 82.82L14.68 82.31Z"/>
+<path class="c0" d="M23.95 87.65L23.95 82.32L24.07 82.32L24.07 87.65Z"/>
+<path class="c0" d="M27.69 85.65L27.69 82.32L27.81 82.32L27.81 85.65Z"/>
+<path class="c0" d="M23.95 82.32H27.81V82.82H23.95Z"/>
+<path class="c0" d="M31.43 85.65L31.43 82.32L31.55 82.32L31.55 85.65Z"/>
+<path class="c0" d="M35.17 85.65L35.17 82.32L35.29 82.32L35.29 85.65Z"/>
+<path class="c0" d="M31.43 82.32H35.29V82.82H31.43Z"/>
+<path class="c0" d="M38.91 87.65L38.91 82.32L39.03 82.32L39.03 87.65Z"/>
+<path class="c0" d="M42.65 85.65L42.65 82.32L42.77 82.32L42.77 85.65Z"/>
+<path class="c0" d="M38.91 82.32H42.77V82.82H38.91Z"/>
+<path class="c0" d="M30.5 90.48L30.5 93.82L30.38 93.82L30.38 90.48Z"/>
+<path class="c0" d="M34.24 90.48L34.24 93.82L34.12 93.82L34.12 90.48Z"/>
+<path class="c0" d="M30.38 93.32H34.24V93.82H30.38Z"/>
+<path class="c2" d="M2.16 86.32L2.16 90.32L2 90.32L2 86.32Z"/>
+<path class="c2" d="M45.93 86.32L45.93 90.32L45.77 90.32L45.77 86.32Z"/>
+<path class="c0" d="M47.22 19.09H49.2V19.25H47.22Z"/>
+<path class="c0" d="M47.22 20.09H49.2V20.25H47.22Z"/>
+<path class="c0" d="M47.22 21.09H49.2V21.25H47.22Z"/>
+<path class="c0" d="M50.96 19.09H52.94V19.25H50.96Z"/>
+<path class="c0" d="M50.96 20.09H52.94V20.25H50.96Z"/>
+<path class="c0" d="M50.96 21.09H52.94V21.25H50.96Z"/>
+<path class="c0" d="M54.7 19.09H56.68V19.25H54.7Z"/>
+<path class="c0" d="M54.7 20.09H56.68V20.25H54.7Z"/>
+<path class="c0" d="M54.7 21.09H56.68V21.25H54.7Z"/>
+<path class="c0" d="M58.44 19.09H60.42V19.25H58.44Z"/>
+<path class="c0" d="M58.44 20.09H60.42V20.25H58.44Z"/>
+<path class="c0" d="M58.44 21.09H60.42V21.25H58.44Z"/>
+<path class="c0" d="M62.18 19.09H64.16V19.25H62.18Z"/>
+<path class="c0" d="M62.18 20.09H64.16V20.25H62.18Z"/>
+<path class="c0" d="M62.18 21.09H64.16V21.25H62.18Z"/>
+<path class="c0" d="M65.92 19.09H67.9V19.25H65.92Z"/>
+<path class="c0" d="M65.92 20.09H67.9V20.25H65.92Z"/>
+<path class="c0" d="M65.92 21.09H67.9V21.25H65.92Z"/>
+<path class="c0" d="M69.66 19.09H71.64V19.25H69.66Z"/>
+<path class="c0" d="M69.66 20.09H71.64V20.25H69.66Z"/>
+<path class="c0" d="M69.66 21.09H71.64V21.25H69.66Z"/>
+<path class="c0" d="M73.4 19.09H75.38V19.25H73.4Z"/>
+<path class="c0" d="M73.4 20.09H75.38V20.25H73.4Z"/>
+<path class="c0" d="M73.4 21.09H75.38V21.25H73.4Z"/>
+<path class="c0" d="M48.68 21.5L48.68 14.67L48.8 14.67L48.8 21.5Z"/>
+<path class="c0" d="M52.42 21.5L52.42 14.67L52.54 14.67L52.54 21.5Z"/>
+<path class="c0" d="M48.68 14.67H52.54V15.17H48.68Z"/>
+<path class="c0" d="M56.16 21.5L56.16 14.67L56.28 14.67L56.28 21.5Z"/>
+<path class="c0" d="M59.9 21.5L59.9 15.6L60.02 15.6L60.02 21.5Z"/>
+<path class="c0" d="M56.16 14.65L60.02 15.62L60.02 16.12L56.16 15.15Z"/>
+<path class="c0" d="M63.64 21.5L63.64 14.67L63.76 14.67L63.76 21.5Z"/>
+<path class="c0" d="M67.38 21.5L67.38 14.67L67.5 14.67L67.5 21.5Z"/>
+<path class="c0" d="M63.64 14.67H67.5V15.17H63.64Z"/>
+<path class="c0" d="M71.12 21.5L71.12 14.67L71.24 14.67L71.24 21.5Z"/>
+<path class="c0" d="M74.86 21.5L74.86 15.6L74.98 15.6L74.98 21.5Z"/>
+<path class="c0" d="M71.12 14.65L74.98 15.62L74.98 16.12L71.12 15.15Z"/>
+<path class="c2" d="M78.13 14.17L78.13 18.17L77.97 18.17L77.97 14.17Z"/>
+<path class="c7" d="M47.7 32.36H48.73V33.6H47.7Z"/>
+<path class="c7" d="M47.7 30.86H48.73V32.1H47.7Z"/>
+<path class="c7" d="M47.7 29.36H48.73V30.6H47.7Z"/>
+<path class="c7" d="M51.44 32.36H52.47V33.6H51.44Z"/>
+<path class="c7" d="M51.44 30.86H52.47V32.1H51.44Z"/>
+<path class="c7" d="M51.44 29.36H52.47V30.6H51.44Z"/>
+<path class="c7" d="M55.18 32.36H56.21V33.6H55.18Z"/>
+<path class="c7" d="M55.18 30.86H56.21V32.1H55.18Z"/>
+<path class="c7" d="M55.18 29.36H56.21V30.6H55.18Z"/>
+<path class="c7" d="M58.92 32.36H59.95V33.6H58.92Z"/>
+<path class="c7" d="M62.66 32.36H63.68V33.6H62.66Z"/>
+<path class="c7" d="M62.66 30.86H63.68V32.1H62.66Z"/>
+<path class="c7" d="M62.66 29.36H63.68V30.6H62.66Z"/>
+<path class="c7" d="M66.39 32.36H67.42V33.6H66.39Z"/>
+<path class="c7" d="M66.39 30.86H67.42V32.1H66.39Z"/>
+<path class="c7" d="M66.39 29.36H67.42V30.6H66.39Z"/>
+<path class="c7" d="M70.13 32.36H71.16V33.6H70.13Z"/>
+<path class="c7" d="M70.13 30.86H71.16V32.1H70.13Z"/>
+<path class="c7" d="M70.13 29.36H71.16V30.6H70.13Z"/>
+<path class="c7" d="M73.87 32.36H74.9V33.6H73.87Z"/>
+<path class="c4" d="M48.27 33.98L48.27 36.58L48.15 36.58L48.15 33.98Z"/>
+<path class="c4" d="M52.01 33.98L52.01 36.58L51.89 36.58L51.89 33.98Z"/>
+<path class="c4" d="M48.15 36.18H52.01V36.58H48.15Z"/>
+<path class="c4" d="M55.75 33.98L55.75 36.58L55.63 36.58L55.63 33.98Z"/>
+<path class="c4" d="M59.49 33.98L59.49 36.58L59.37 36.58L59.37 33.98Z"/>
+<path class="c4" d="M55.63 36.18H59.49V36.58H55.63Z"/>
+<path class="c4" d="M63.23 33.98L63.23 36.58L63.11 36.58L63.11 33.98Z"/>
+<path class="c4" d="M66.97 33.98L66.97 36.58L66.85 36.58L66.85 33.98Z"/>
+<path class="c4" d="M63.11 36.18H66.97V36.58H63.11Z"/>
+<path class="c4" d="M70.71 33.98L70.71 36.58L70.59 36.58L70.59 33.98Z"/>
+<path class="c4" d="M74.45 33.98L74.45 36.58L74.33 36.58L74.33 33.98Z"/>
+<path class="c4" d="M70.59 36.18H74.45V36.58H70.59Z"/>
+<path class="c2" d="M78.13 25.48L78.13 32.98L77.97 32.98L77.97 25.48Z"/>
+<path class="c0" d="M48.68 44.73L48.68 38.9L48.8 38.9L48.8 44.73Z"/>
+<path class="c0" d="M63.64 44.73L63.64 38.9L63.76 38.9L63.76 44.73Z"/>
+<path class="c2" d="M78.13 40.9L78.13 44.9L77.97 44.9L77.97 40.9Z"/>
+<path class="c7" d="M47.7 53.28H48.73V54.52H47.7Z"/>
+<path class="c7" d="M47.7 51.78H48.73V53.02H47.7Z"/>
+<path class="c7" d="M47.7 50.28H48.73V51.52H47.7Z"/>
+<path class="c4" d="M48.27 59.1L48.27 60.5L48.15 60.5L48.15 59.1Z"/>
+<path class="c7" d="M62.66 53.28H63.68V54.52H62.66Z"/>
+<path class="c7" d="M62.66 51.78H63.68V53.02H62.66Z"/>
+<path class="c7" d="M62.66 50.28H63.68V51.52H62.66Z"/>
+<path class="c4" d="M63.23 57.9L63.23 60.5L63.11 60.5L63.11 57.9Z"/>
+<path class="c2" d="M78.13 49.4L78.13 56.9L77.97 56.9L77.97 49.4Z"/>
+<path class="c0" d="M47.22 67.82H49.2V67.98H47.22Z"/>
+<path class="c0" d="M50.96 67.82H52.94V67.98H50.96Z"/>
+<path class="c0" d="M54.7 67.82H56.68V67.98H54.7Z"/>
+<path class="c0" d="M58.44 67.82H60.42V67.98H58.44Z"/>
+<path class="c0" d="M62.18 67.82H64.16V67.98H62.18Z"/>
+<path class="c0" d="M65.92 67.82H67.9V67.98H65.92Z"/>
+<path class="c0" d="M69.66 67.82H71.64V67.98H69.66Z"/>
+<path class="c0" d="M48.68 67.73L48.68 64.4L48.8 64.4L48.8 67.73Z"/>
+<path class="c0" d="M52.42 67.73L52.42 64.4L52.54 64.4L52.54 67.73Z"/>
+<path class="c0" d="M48.68 64.4H52.54V64.9H48.68Z"/>
+<path class="c0" d="M56.16 67.73L56.16 64.4L56.28 64.4L56.28 67.73Z"/>
+<path class="c0" d="M59.9 67.73L59.9 64.4L60.02 64.4L60.02 67.73Z"/>
+<path class="c0" d="M56.16 64.4H60.02V64.9H56.16Z"/>
+<path class="c0" d="M63.64 67.73L63.64 64.4L63.76 64.4L63.76 67.73Z"/>
+<path class="c0" d="M67.38 67.73L67.38 64.4L67.5 64.4L67.5 67.73Z"/>
+<path class="c0" d="M63.64 64.4H67.5V64.9H63.64Z"/>
+<path class="c0" d="M71.12 67.73L71.12 64.4L71.24 64.4L71.24 67.73Z"/>
+<path class="c0" d="M74.86 67.23L74.86 63.9L74.98 63.9L74.98 67.23Z"/>
+<path class="c0" d="M71.12 64.4L74.98 63.89L74.98 64.39L71.12 64.9Z"/>
+<path class="c2" d="M78.13 62.9L78.13 66.9L77.97 66.9L77.97 62.9Z"/>
+<path class="c7" d="M47.7 75.28H48.73V76.52H47.7Z"/>
+<path class="c7" d="M51.44 75.28H52.47V76.52H51.44Z"/>
+<path class="c7" d="M55.18 75.28H56.21V76.52H55.18Z"/>
+<path class="c7" d="M58.92 75.28H59.95V76.52H58.92Z"/>
+<path class="c7" d="M62.66 75.28H63.68V76.52H62.66Z"/>
+<path class="c7" d="M66.39 75.28H67.42V76.52H66.39Z"/>
+<path class="c7" d="M70.13 75.28H71.16V76.52H70.13Z"/>
+<path class="c7" d="M73.87 75.28H74.9V76.52H73.87Z"/>
+<path class="c4" d="M48.27 76.9L48.27 79.5L48.15 79.5L48.15 76.9Z"/>
+<path class="c4" d="M52.01 76.9L52.01 79.5L51.89 79.5L51.89 76.9Z"/>
+<path class="c4" d="M48.15 79.1H52.01V79.5H48.15Z"/>
+<path class="c4" d="M55.75 76.9L55.75 79.5L55.63 79.5L55.63 76.9Z"/>
+<path class="c4" d="M59.49 76.9L59.49 79.5L59.37 79.5L59.37 76.9Z"/>
+<path class="c4" d="M55.63 79.1H59.49V79.5H55.63Z"/>
+<path class="c4" d="M63.23 76.9L63.23 79.5L63.11 79.5L63.11 76.9Z"/>
+<path class="c4" d="M66.97 76.9L66.97 79.5L66.85 79.5L66.85 76.9Z"/>
+<path class="c4" d="M63.11 79.1H66.97V79.5H63.11Z"/>
+<path class="c4" d="M70.71 76.9L70.71 79.5L70.59 79.5L70.59 76.9Z"/>
+<path class="c4" d="M74.45 76.9L74.45 79.5L74.33 79.5L74.33 76.9Z"/>
+<path class="c4" d="M70.59 79.1H74.45V79.5H70.59Z"/>
+<path class="c2" d="M78.13 71.4L78.13 75.9L77.97 75.9L77.97 71.4Z"/>
+<path class="c0" d="M47.74 90.48L47.74 93.82L47.62 93.82L47.62 90.48Z"/>
+<path class="c0" d="M48.67 85.65L48.67 82.32L48.79 82.32L48.79 85.65Z"/>
+<path class="c0" d="M52.41 85.65L52.41 82.32L52.53 82.32L52.53 85.65Z"/>
+<path class="c0" d="M48.67 82.32H52.53V82.82H48.67Z"/>
+<path class="c0" d="M56.15 87.65L56.15 82.32L56.27 82.32L56.27 87.65Z"/>
+<path class="c0" d="M59.89 85.65L59.89 82.32L60.01 82.32L60.01 85.65Z"/>
+<path class="c0" d="M56.15 82.32H60.01V82.82H56.15Z"/>
+<path class="c0" d="M63.63 85.65L63.63 82.32L63.75 82.32L63.75 85.65Z"/>
+<path class="c0" d="M67.37 85.65L67.37 82.32L67.49 82.32L67.49 85.65Z"/>
+<path class="c0" d="M63.63 82.32H67.49V82.82H63.63Z"/>
+<path class="c0" d="M71.11 87.65L71.11 82.32L71.23 82.32L71.23 87.65Z"/>
+<path class="c0" d="M74.85 85.65L74.85 82.32L74.97 82.32L74.97 85.65Z"/>
+<path class="c0" d="M71.11 82.32H74.97V82.82H71.11Z"/>
+<path class="c0" d="M62.7 90.48L62.7 93.82L62.58 93.82L62.58 90.48Z"/>
+<path class="c0" d="M66.44 90.48L66.44 93.82L66.32 93.82L66.32 90.48Z"/>
+<path class="c0" d="M62.58 93.32H66.44V93.82H62.58Z"/>
+<path class="c2" d="M78.13 86.32L78.13 90.32L77.97 90.32L77.97 86.32Z"/>
+<path class="c0" d="M79.42 19.09H81.4V19.25H79.42Z"/>
+<path class="c0" d="M79.42 20.09H81.4V20.25H79.42Z"/>
+<path class="c0" d="M79.42 21.09H81.4V21.25H79.42Z"/>
+<path class="c0" d="M83.16 19.09H85.14V19.25H83.16Z"/>
+<path class="c0" d="M83.16 20.09H85.14V20.25H83.16Z"/>
+<path class="c0" d="M83.16 21.09H85.14V21.25H83.16Z"/>
+<path class="c0" d="M87.88 19.09H89.86V19.25H87.88Z"/>
+<path class="c0" d="M87.88 20.09H89.86V20.25H87.88Z"/>
+<path class="c0" d="M87.88 21.09H89.86V21.25H87.88Z"/>
+<path class="c0" d="M92.3 19.09H94.28V19.25H92.3Z"/>
+<path class="c0" d="M92.3 20.09H94.28V20.25H92.3Z"/>
+<path class="c0" d="M92.3 21.09H94.28V21.25H92.3Z"/>
+<path class="c0" d="M96.04 19.09H98.02V19.25H96.04Z"/>
+<path class="c0" d="M96.04 20.09H98.02V20.25H96.04Z"/>
+<path class="c0" d="M96.04 21.09H98.02V21.25H96.04Z"/>
+<path class="c0" d="M99.79 19.09H101.77V19.25H99.79Z"/>
+<path class="c0" d="M99.79 20.09H101.77V20.25H99.79Z"/>
+<path class="c0" d="M99.79 21.09H101.77V21.25H99.79Z"/>
+<path class="c0" d="M103.53 19.09H105.51V19.25H103.53Z"/>
+<path class="c0" d="M103.53 20.09H105.51V20.25H103.53Z"/>
+<path class="c0" d="M103.53 21.09H105.51V21.25H103.53Z"/>
+<path class="c0" d="M107.27 19.09H109.25V19.25H107.27Z"/>
+<path class="c0" d="M107.27 20.09H109.25V20.25H107.27Z"/>
+<path class="c0" d="M107.27 21.09H109.25V21.25H107.27Z"/>
+<path class="c0" d="M80.88 21.5L80.88 14.67L81 14.67L81 21.5Z"/>
+<path class="c0" d="M84.62 21.5L84.62 14.67L84.74 14.67L84.74 21.5Z"/>
+<path class="c0" d="M80.88 14.67H84.74V15.17H80.88Z"/>
+<path class="c0" d="M89.34 21.5L89.34 14.67L89.46 14.67L89.46 21.5Z"/>
+<path class="c0" d="M93.76 21.5L93.76 15.67L93.88 15.67L93.88 21.5Z"/>
+<path class="c0" d="M89.34 14.66L93.88 15.68L93.88 16.18L89.34 15.16Z"/>
+<path class="c0" d="M97.5 21.5L97.5 14.67L97.62 14.67L97.62 21.5Z"/>
+<path class="c0" d="M101.25 21.5L101.25 14.67L101.37 14.67L101.37 21.5Z"/>
+<path class="c0" d="M97.5 14.67H101.37V15.17H97.5Z"/>
+<path class="c0" d="M104.99 21.5L104.99 14.67L105.11 14.67L105.11 21.5Z"/>
+<path class="c0" d="M108.73 21.5L108.73 15.6L108.85 15.6L108.85 21.5Z"/>
+<path class="c0" d="M104.99 14.65L108.85 15.62L108.85 16.12L104.99 15.15Z"/>
+<path class="c2" d="M112 14.17L112 18.17L111.84 18.17L111.84 14.17Z"/>
+<path class="c7" d="M79.9 32.36H80.93V33.6H79.9Z"/>
+<path class="c7" d="M79.9 30.86H80.93V32.1H79.9Z"/>
+<path class="c7" d="M79.9 29.36H80.93V30.6H79.9Z"/>
+<path class="c7" d="M83.64 32.36H84.67V33.6H83.64Z"/>
+<path class="c7" d="M83.64 30.86H84.67V32.1H83.64Z"/>
+<path class="c7" d="M83.64 29.36H84.67V30.6H83.64Z"/>
+<path class="c7" d="M88.35 32.36H89.38V33.6H88.35Z"/>
+<path class="c7" d="M88.35 30.86H89.38V32.1H88.35Z"/>
+<path class="c7" d="M88.35 29.36H89.38V30.6H88.35Z"/>
+<path class="c7" d="M92.77 32.36H93.8V33.6H92.77Z"/>
+<path class="c7" d="M96.51 32.36H97.54V33.6H96.51Z"/>
+<path class="c7" d="M96.51 30.86H97.54V32.1H96.51Z"/>
+<path class="c7" d="M96.51 29.36H97.54V30.6H96.51Z"/>
+<path class="c7" d="M100.27 32.36H101.3V33.6H100.27Z"/>
+<path class="c7" d="M100.27 30.86H101.3V32.1H100.27Z"/>
+<path class="c7" d="M100.27 29.36H101.3V30.6H100.27Z"/>
+<path class="c7" d="M104.01 32.36H105.04V33.6H104.01Z"/>
+<path class="c7" d="M104.01 30.86H105.04V32.1H104.01Z"/>
+<path class="c7" d="M104.01 29.36H105.04V30.6H104.01Z"/>
+<path class="c7" d="M107.75 32.36H108.78V33.6H107.75Z"/>
+<path class="c4" d="M80.47 33.98L80.47 36.58L80.35 36.58L80.35 33.98Z"/>
+<path class="c4" d="M84.21 33.98L84.21 36.58L84.09 36.58L84.09 33.98Z"/>
+<path class="c4" d="M80.35 36.18H84.21V36.58H80.35Z"/>
+<path class="c4" d="M88.93 33.98L88.93 36.58L88.81 36.58L88.81 33.98Z"/>
+<path class="c4" d="M93.35 33.98L93.35 36.58L93.23 36.58L93.23 33.98Z"/>
+<path class="c4" d="M88.81 36.18H93.35V36.58H88.81Z"/>
+<path class="c4" d="M97.09 33.98L97.09 36.58L96.97 36.58L96.97 33.98Z"/>
+<path class="c4" d="M100.84 33.98L100.84 36.58L100.72 36.58L100.72 33.98Z"/>
+<path class="c4" d="M96.97 36.18H100.84V36.58H96.97Z"/>
+<path class="c4" d="M104.58 33.98L104.58 36.58L104.46 36.58L104.46 33.98Z"/>
+<path class="c4" d="M108.32 33.98L108.32 36.58L108.2 36.58L108.2 33.98Z"/>
+<path class="c4" d="M104.46 36.18H108.32V36.58H104.46Z"/>
+<path class="c2" d="M112 25.48L112 32.98L111.84 32.98L111.84 25.48Z"/>
+<path class="c0" d="M80.88 44.73L80.88 38.9L81 38.9L81 44.73Z"/>
+<path class="c0" d="M97.5 44.73L97.5 38.9L97.62 38.9L97.62 44.73Z"/>
+<path class="c2" d="M112 40.9L112 44.9L111.84 44.9L111.84 40.9Z"/>
+<path class="c7" d="M79.9 53.28H80.93V54.52H79.9Z"/>
+<path class="c7" d="M79.9 51.78H80.93V53.02H79.9Z"/>
+<path class="c7" d="M79.9 50.28H80.93V51.52H79.9Z"/>
+<path class="c4" d="M80.47 59.1L80.47 60.5L80.35 60.5L80.35 59.1Z"/>
+<path class="c7" d="M96.51 53.28H97.54V54.52H96.51Z"/>
+<path class="c7" d="M96.51 51.78H97.54V53.02H96.51Z"/>
+<path class="c7" d="M96.51 50.28H97.54V51.52H96.51Z"/>
+<path class="c4" d="M97.09 57.9L97.09 60.5L96.97 60.5L96.97 57.9Z"/>
+<path class="c2" d="M112 49.4L112 56.9L111.84 56.9L111.84 49.4Z"/>
+<path class="c0" d="M79.42 67.82H81.4V67.98H79.42Z"/>
+<path class="c0" d="M83.16 67.82H85.14V67.98H83.16Z"/>
+<path class="c0" d="M87.88 67.82H89.86V67.98H87.88Z"/>
+<path class="c0" d="M92.3 67.82H94.28V67.98H92.3Z"/>
+<path class="c0" d="M96.04 67.82H98.02V67.98H96.04Z"/>
+<path class="c0" d="M99.79 67.82H101.77V67.98H99.79Z"/>
+<path class="c0" d="M103.53 67.82H105.51V67.98H103.53Z"/>
+<path class="c0" d="M80.88 67.73L80.88 64.4L81 64.4L81 67.73Z"/>
+<path class="c0" d="M84.62 67.73L84.62 64.4L84.74 64.4L84.74 67.73Z"/>
+<path class="c0" d="M80.88 64.4H84.74V64.9H80.88Z"/>
+<path class="c0" d="M89.34 67.73L89.34 64.4L89.46 64.4L89.46 67.73Z"/>
+<path class="c0" d="M93.76 67.73L93.76 64.4L93.88 64.4L93.88 67.73Z"/>
+<path class="c0" d="M89.34 64.4H93.88V64.9H89.34Z"/>
+<path class="c0" d="M97.5 67.73L97.5 64.4L97.62 64.4L97.62 67.73Z"/>
+<path class="c0" d="M101.25 67.73L101.25 64.4L101.37 64.4L101.37 67.73Z"/>
+<path class="c0" d="M97.5 64.4H101.37V64.9H97.5Z"/>
+<path class="c0" d="M104.99 67.73L104.99 64.4L105.11 64.4L105.11 67.73Z"/>
+<path class="c0" d="M108.73 67.23L108.73 63.9L108.85 63.9L108.85 67.23Z"/>
+<path class="c0" d="M104.99 64.4L108.85 63.89L108.85 64.39L104.99 64.9Z"/>
+<path class="c2" d="M112 62.9L112 66.9L111.84 66.9L111.84 62.9Z"/>
+<path class="c7" d="M79.9 75.28H80.93V76.52H79.9Z"/>
+<path class="c7" d="M83.64 75.28H84.67V76.52H83.64Z"/>
+<path class="c7" d="M88.35 75.28H89.38V76.52H88.35Z"/>
+<path class="c7" d="M92.77 75.28H93.8V76.52H92.77Z"/>
+<path class="c7" d="M96.51 75.28H97.54V76.52H96.51Z"/>
+<path class="c7" d="M100.27 75.28H101.3V76.52H100.27Z"/>
+<path class="c7" d="M104.01 75.28H105.04V76.52H104.01Z"/>
+<path class="c7" d="M107.75 75.28H108.78V76.52H107.75Z"/>
+<path class="c4" d="M80.47 76.9L80.47 79.5L80.35 79.5L80.35 76.9Z"/>
+<path class="c4" d="M84.21 76.9L84.21 79.5L84.09 79.5L84.09 76.9Z"/>
+<path class="c4" d="M80.35 79.1H84.21V79.5H80.35Z"/>
+<path class="c4" d="M88.93 76.9L88.93 79.5L88.81 79.5L88.81 76.9Z"/>
+<path class="c4" d="M93.35 76.9L93.35 79.5L93.23 79.5L93.23 76.9Z"/>
+<path class="c4" d="M88.81 79.1H93.35V79.5H88.81Z"/>
+<path class="c4" d="M97.09 76.9L97.09 79.5L96.97 79.5L96.97 76.9Z"/>
+<path class="c4" d="M100.84 76.9L100.84 79.5L100.72 79.5L100.72 76.9Z"/>
+<path class="c4" d="M96.97 79.1H100.84V79.5H96.97Z"/>
+<path class="c4" d="M104.58 76.9L104.58 79.5L104.46 79.5L104.46 76.9Z"/>
+<path class="c4" d="M108.32 76.9L108.32 79.5L108.2 79.5L108.2 76.9Z"/>
+<path class="c4" d="M104.46 79.1H108.32V79.5H104.46Z"/>
+<path class="c2" d="M112 71.4L112 75.9L111.84 75.9L111.84 71.4Z"/>
+<path class="c0" d="M79.94 90.48L79.94 93.82L79.82 93.82L79.82 90.48Z"/>
+<path class="c0" d="M80.87 85.65L80.87 82.32L80.99 82.32L80.99 85.65Z"/>
+<path class="c0" d="M84.61 85.65L84.61 82.32L84.73 82.32L84.73 85.65Z"/>
+<path class="c0" d="M80.87 82.32H84.73V82.82H80.87Z"/>
+<path class="c0" d="M89.33 87.65L89.33 82.32L89.45 82.32L89.45 87.65Z"/>
+<path class="c0" d="M93.75 85.65L93.75 82.32L93.87 82.32L93.87 85.65Z"/>
+<path class="c0" d="M89.33 82.32H93.87V82.82H89.33Z"/>
+<path class="c0" d="M97.49 85.65L97.49 82.32L97.61 82.32L97.61 85.65Z"/>
+<path class="c0" d="M101.24 85.65L101.24 82.32L101.36 82.32L101.36 85.65Z"/>
+<path class="c0" d="M97.49 82.32H101.36V82.82H97.49Z"/>
+<path class="c0" d="M104.98 87.65L104.98 82.32L105.1 82.32L105.1 87.65Z"/>
+<path class="c0" d="M108.72 85.65L108.72 82.32L108.84 82.32L108.84 85.65Z"/>
+<path class="c0" d="M104.98 82.32H108.84V82.82H104.98Z"/>
+<path class="c0" d="M96.56 90.48L96.56 93.82L96.44 93.82L96.44 90.48Z"/>
+<path class="c0" d="M100.31 90.48L100.31 93.82L100.19 93.82L100.19 90.48Z"/>
+<path class="c0" d="M96.44 93.32H100.31V93.82H96.44Z"/>
+<path class="c2" d="M112 86.32L112 90.32L111.84 90.32L111.84 86.32Z"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 13.63 18.17)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 13.63 19.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 13.63 21.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 19.16 18.17)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 19.16 19.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 19.16 21.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 22.9 18.17)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 22.9 19.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 22.9 21.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 26.64 21.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 30.38 18.17)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 30.38 19.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 30.38 21.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 34.12 18.17)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 34.12 19.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 34.12 21.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 37.86 18.17)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 37.86 19.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 37.86 21.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 41.6 21.67)"/>
+<use class="c0" href="#gClef8vb" transform="matrix(0.00400 0 0 -0.00400 2.8 17.17)"/>
+<use class="c0" href="#accidentalSharp" transform="matrix(0.00400 0 0 -0.00400 6.4 14.17)"/>
+<use class="c0" href="#timeSig4" transform="matrix(0.00400 0 0 -0.00400 8.1 15.17)"/>
+<use class="c0" href="#timeSig4" transform="matrix(0.00400 0 0 -0.00400 8.1 17.17)"/>
+<use class="c5" href="#u0031" transform="matrix(0.00110 0 0 -0.00110 2.3 12.43)"/>
+<use class="c0" href="#u0045" transform="matrix(0.00170 0 0 -0.00170 13.26 6.77)"/>
+<use class="c0" href="#u0035" transform="matrix(0.00170 0 0 -0.00170 14.21 6.77)"/>
+<use class="c0" href="#fretboardO" transform="matrix(0.00461 0 0 -0.00461 12.22 7.82)"/>
+<use class="c0" href="#fretboardFilledCircle" transform="matrix(0.00496 0 0 -0.00496 13.02 9.8)"/>
+<use class="c0" href="#fretboardFilledCircle" transform="matrix(0.00496 0 0 -0.00496 13.82 9.8)"/>
+<use class="c0" href="#fretboardX" transform="matrix(0.00436 0 0 -0.00436 14.62 7.82)"/>
+<use class="c0" href="#fretboardX" transform="matrix(0.00436 0 0 -0.00436 15.42 7.82)"/>
+<use class="c0" href="#fretboardX" transform="matrix(0.00436 0 0 -0.00436 16.22 7.82)"/>
+<use class="c0" href="#metNoteQuarterUp" transform="matrix(0.00260 0 0 -0.00260 13.82 4.39)"/>
+<use class="c0" href="#u003d" transform="matrix(0.00130 0 0 -0.00130 15.02 4.39)"/>
+<use class="c0" href="#u0031" transform="matrix(0.00130 0 0 -0.00130 16.1 4.39)"/>
+<use class="c0" href="#u0031" transform="matrix(0.00130 0 0 -0.00130 16.85 4.39)"/>
+<use class="c0" href="#u0032" transform="matrix(0.00130 0 0 -0.00130 17.59 4.39)"/>
+<use class="c6" href="#u0041" transform="matrix(0.00150 0 0 -0.00150 2.3 10.84)"/>
+<use class="c6" href="#u0049" transform="matrix(0.00150 0 0 -0.00150 3.7 10.84)"/>
+<use class="c6" href="#u006e" transform="matrix(0.00150 0 0 -0.00150 4.25 10.84)"/>
+<use class="c6" href="#u0074" transform="matrix(0.00150 0 0 -0.00150 5.21 10.84)"/>
+<use class="c6" href="#u0072" transform="matrix(0.00150 0 0 -0.00150 5.82 10.84)"/>
+<use class="c6" href="#u006f" transform="matrix(0.00150 0 0 -0.00150 6.47 10.84)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 13.81 33.5)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 13.81 32)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 13.81 30.5)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 19.33 33.5)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 19.33 32)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 19.33 30.5)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 23.07 33.5)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 23.07 32)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 23.07 30.5)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 26.81 33.5)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 30.55 33.5)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 30.55 32)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 30.55 30.5)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 34.29 33.5)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 34.29 32)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 34.29 30.5)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 38.03 33.5)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 38.03 32)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 38.03 30.5)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 41.77 33.5)"/>
+<use class="c0" href="#6stringTabClef" transform="matrix(0.00397 0 0 -0.00397 2.8 29.23)"/>
+<use class="c0" href="#timeSig4" transform="matrix(0.00500 0 0 -0.00500 7.89 27.98)"/>
+<use class="c0" href="#timeSig4" transform="matrix(0.00500 0 0 -0.00500 7.89 30.48)"/>
+<use class="c0" href="#accidentalSharp" transform="matrix(0.00400 0 0 -0.00400 12.43 42.4)"/>
+<use class="c0" href="#noteheadHalf" transform="matrix(0.00400 0 0 -0.00400 13.63 42.4)"/>
+<use class="c0" href="#noteheadHalf" transform="matrix(0.00400 0 0 -0.00400 13.63 43.4)"/>
+<use class="c0" href="#noteheadHalf" transform="matrix(0.00400 0 0 -0.00400 13.63 44.9)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 30.38 42.4)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 30.38 43.4)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 30.38 44.9)"/>
+<use class="c0" href="#restQuarter" transform="matrix(0.00400 0 0 -0.00400 37.91 42.9)"/>
+<use class="c0" href="#gClef8vb" transform="matrix(0.00400 0 0 -0.00400 2.8 43.9)"/>
+<use class="c0" href="#accidentalSharp" transform="matrix(0.00400 0 0 -0.00400 6.4 40.9)"/>
+<use class="c0" href="#timeSig4" transform="matrix(0.00400 0 0 -0.00400 8.1 41.9)"/>
+<use class="c0" href="#timeSig4" transform="matrix(0.00400 0 0 -0.00400 8.1 43.9)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 13.81 54.42)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 13.81 52.92)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 13.81 51.42)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 30.55 54.42)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 30.55 52.92)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 30.55 51.42)"/>
+<use class="c4" href="#restQuarter" transform="matrix(0.00360 0 0 -0.00360 37.96 53.15)"/>
+<use class="c0" href="#6stringTabClef" transform="matrix(0.00397 0 0 -0.00397 2.8 53.15)"/>
+<use class="c0" href="#timeSig4" transform="matrix(0.00500 0 0 -0.00500 7.89 51.9)"/>
+<use class="c0" href="#timeSig4" transform="matrix(0.00500 0 0 -0.00500 7.89 54.4)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 13.63 67.9)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 19.16 67.9)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 22.9 67.9)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 26.64 67.9)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 30.38 67.9)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 34.12 67.9)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 37.86 67.9)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 41.6 67.4)"/>
+<use class="c0" href="#fClef8vb" transform="matrix(0.00400 0 0 -0.00400 2.8 63.9)"/>
+<use class="c0" href="#accidentalSharp" transform="matrix(0.00400 0 0 -0.00400 6.4 63.9)"/>
+<use class="c0" href="#timeSig4" transform="matrix(0.00400 0 0 -0.00400 8.1 63.9)"/>
+<use class="c0" href="#timeSig4" transform="matrix(0.00400 0 0 -0.00400 8.1 65.9)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 13.81 76.42)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 19.33 76.42)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 23.07 76.42)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 26.81 76.42)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 30.55 76.42)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 34.29 76.42)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 38.03 76.42)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 41.77 76.42)"/>
+<use class="c0" href="#6stringTabClef" transform="matrix(0.00250 0 0 -0.00250 2.8 73.65)"/>
+<use class="c0" href="#timeSig4" transform="matrix(0.00300 0 0 -0.00300 8.32 72.9)"/>
+<use class="c0" href="#timeSig4" transform="matrix(0.00300 0 0 -0.00300 8.32 74.4)"/>
+<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 13.64 85.32)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 13.63 90.32)"/>
+<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 19.17 85.82)"/>
+<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 22.91 85.82)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 22.91 87.82)"/>
+<use class="c0" href="#restQuarter" transform="matrix(0.00400 0 0 -0.00400 22.95 90.32)"/>
+<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 26.65 85.82)"/>
+<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 30.39 85.82)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 30.38 90.32)"/>
+<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 34.13 85.82)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 34.12 90.32)"/>
+<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 37.87 85.82)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 37.87 87.82)"/>
+<use class="c0" href="#restQuarter" transform="matrix(0.00400 0 0 -0.00400 37.91 90.32)"/>
+<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 41.61 85.82)"/>
+<use class="c0" href="#unpitchedPercussionClef1" transform="matrix(0.00400 0 0 -0.00400 3.2 88.32)"/>
+<use class="c0" href="#timeSig4" transform="matrix(0.00400 0 0 -0.00400 8.1 87.32)"/>
+<use class="c0" href="#timeSig4" transform="matrix(0.00400 0 0 -0.00400 8.1 89.32)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 47.62 18.17)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 47.62 19.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 47.62 21.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 51.36 18.17)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 51.36 19.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 51.36 21.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 55.1 18.17)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 55.1 19.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 55.1 21.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 58.84 21.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 62.58 18.17)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 62.58 19.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 62.58 21.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 66.32 18.17)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 66.32 19.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 66.32 21.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 70.06 18.17)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 70.06 19.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 70.06 21.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 73.8 21.67)"/>
+<use class="c5" href="#u0032" transform="matrix(0.00110 0 0 -0.00110 46.23 12.43)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 47.8 33.5)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 47.8 32)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 47.8 30.5)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 51.54 33.5)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 51.54 32)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 51.54 30.5)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 55.28 33.5)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 55.28 32)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 55.28 30.5)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 59.02 33.5)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 62.76 33.5)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 62.76 32)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 62.76 30.5)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 66.49 33.5)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 66.49 32)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 66.49 30.5)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 70.23 33.5)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 70.23 32)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 70.23 30.5)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 73.97 33.5)"/>
+<use class="c0" href="#accidentalSharp" transform="matrix(0.00400 0 0 -0.00400 46.43 42.4)"/>
+<use class="c0" href="#noteheadHalf" transform="matrix(0.00400 0 0 -0.00400 47.62 42.4)"/>
+<use class="c0" href="#noteheadHalf" transform="matrix(0.00400 0 0 -0.00400 47.62 43.4)"/>
+<use class="c0" href="#noteheadHalf" transform="matrix(0.00400 0 0 -0.00400 47.62 44.9)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 62.58 42.4)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 62.58 43.4)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 62.58 44.9)"/>
+<use class="c0" href="#restQuarter" transform="matrix(0.00400 0 0 -0.00400 70.11 42.9)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 47.8 54.42)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 47.8 52.92)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 47.8 51.42)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 62.76 54.42)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 62.76 52.92)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 62.76 51.42)"/>
+<use class="c4" href="#restQuarter" transform="matrix(0.00360 0 0 -0.00360 70.16 53.15)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 47.62 67.9)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 51.36 67.9)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 55.1 67.9)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 58.84 67.9)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 62.58 67.9)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 66.32 67.9)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 70.06 67.9)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 73.8 67.4)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 47.8 76.42)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 51.54 76.42)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 55.28 76.42)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 59.02 76.42)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 62.76 76.42)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 66.49 76.42)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 70.23 76.42)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 73.97 76.42)"/>
+<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 47.63 85.82)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 47.62 90.32)"/>
+<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 51.37 85.82)"/>
+<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 55.11 85.82)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 55.11 87.82)"/>
+<use class="c0" href="#restQuarter" transform="matrix(0.00400 0 0 -0.00400 55.15 90.32)"/>
+<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 58.85 85.82)"/>
+<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 62.59 85.82)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 62.58 90.32)"/>
+<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 66.33 85.82)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 66.32 90.32)"/>
+<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 70.07 85.82)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 70.07 87.82)"/>
+<use class="c0" href="#restQuarter" transform="matrix(0.00400 0 0 -0.00400 70.11 90.32)"/>
+<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 73.81 85.82)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 79.82 18.17)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 79.82 19.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 79.82 21.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 83.56 18.17)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 83.56 19.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 83.56 21.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 88.28 18.17)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 88.28 19.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 88.28 21.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 92.7 21.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 96.44 18.17)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 96.44 19.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 96.44 21.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 100.19 18.17)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 100.19 19.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 100.19 21.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 103.93 18.17)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 103.93 19.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 103.93 21.67)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 107.67 21.67)"/>
+<use class="c5" href="#u0033" transform="matrix(0.00110 0 0 -0.00110 78.43 12.43)"/>
+<use class="c0" href="#u0055" transform="matrix(0.00150 0 0 -0.00150 79.38 23.92)"/>
+<use class="c0" href="#u0070" transform="matrix(0.00150 0 0 -0.00150 80.5 23.92)"/>
+<use class="c0" href="#u0074" transform="matrix(0.00150 0 0 -0.00150 82.93 23.92)"/>
+<use class="c0" href="#u0068" transform="matrix(0.00150 0 0 -0.00150 83.54 23.92)"/>
+<use class="c0" href="#u0065" transform="matrix(0.00150 0 0 -0.00150 84.5 23.92)"/>
+<use class="c0" href="#u0073" transform="matrix(0.00150 0 0 -0.00150 86.85 23.92)"/>
+<use class="c0" href="#u0074" transform="matrix(0.00150 0 0 -0.00150 87.59 23.92)"/>
+<use class="c0" href="#u0061" transform="matrix(0.00150 0 0 -0.00150 88.2 23.92)"/>
+<use class="c0" href="#u0069" transform="matrix(0.00150 0 0 -0.00150 89.07 23.92)"/>
+<use class="c0" href="#u0072" transform="matrix(0.00150 0 0 -0.00150 89.5 23.92)"/>
+<use class="c0" href="#u0073" transform="matrix(0.00150 0 0 -0.00150 90.15 23.92)"/>
+<use class="c0" href="#u0074" transform="matrix(0.00150 0 0 -0.00150 92.52 23.92)"/>
+<use class="c0" href="#u006f" transform="matrix(0.00150 0 0 -0.00150 93.13 23.92)"/>
+<use class="c0" href="#u0074" transform="matrix(0.00150 0 0 -0.00150 95.81 23.92)"/>
+<use class="c0" href="#u0068" transform="matrix(0.00150 0 0 -0.00150 96.42 23.92)"/>
+<use class="c0" href="#u0065" transform="matrix(0.00150 0 0 -0.00150 97.37 23.92)"/>
+<use class="c0" href="#u006c" transform="matrix(0.00150 0 0 -0.00150 99.52 23.92)"/>
+<use class="c0" href="#u006f" transform="matrix(0.00150 0 0 -0.00150 99.95 23.92)"/>
+<use class="c0" href="#u0066" transform="matrix(0.00150 0 0 -0.00150 100.87 23.92)"/>
+<use class="c0" href="#u0074" transform="matrix(0.00150 0 0 -0.00150 101.43 23.92)"/>
+<use class="c0" href="#u0077" transform="matrix(0.00150 0 0 -0.00150 103.46 23.92)"/>
+<use class="c0" href="#u0065" transform="matrix(0.00150 0 0 -0.00150 104.7 23.92)"/>
+<use class="c0" href="#u0067" transform="matrix(0.00150 0 0 -0.00150 107.12 23.92)"/>
+<use class="c0" href="#u006f" transform="matrix(0.00150 0 0 -0.00150 108.06 23.92)"/>
+<use class="c0" href="#u002c" transform="matrix(0.00150 0 0 -0.00150 108.98 23.92)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 80 33.5)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 80 32)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 80 30.5)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 83.74 33.5)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 83.74 32)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 83.74 30.5)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 88.45 33.5)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 88.45 32)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 88.45 30.5)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 92.87 33.5)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 96.61 33.5)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 96.61 32)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 96.61 30.5)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 100.37 33.5)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 100.37 32)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 100.37 30.5)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 104.11 33.5)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 104.11 32)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 104.11 30.5)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 107.85 33.5)"/>
+<use class="c0" href="#accidentalSharp" transform="matrix(0.00400 0 0 -0.00400 78.63 42.4)"/>
+<use class="c0" href="#noteheadHalf" transform="matrix(0.00400 0 0 -0.00400 79.82 42.4)"/>
+<use class="c0" href="#noteheadHalf" transform="matrix(0.00400 0 0 -0.00400 79.82 43.4)"/>
+<use class="c0" href="#noteheadHalf" transform="matrix(0.00400 0 0 -0.00400 79.82 44.9)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 96.44 42.4)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 96.44 43.4)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 96.44 44.9)"/>
+<use class="c0" href="#restQuarter" transform="matrix(0.00400 0 0 -0.00400 103.98 42.9)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 80 54.42)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 80 52.92)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 80 51.42)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 96.61 54.42)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 96.61 52.92)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 96.61 51.42)"/>
+<use class="c4" href="#restQuarter" transform="matrix(0.00360 0 0 -0.00360 104.04 53.15)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 79.82 67.9)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 83.56 67.9)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 88.28 67.9)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 92.7 67.9)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 96.44 67.9)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 100.19 67.9)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 103.93 67.9)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 107.67 67.4)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 80 76.42)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 83.74 76.42)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 88.45 76.42)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 92.87 76.42)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 96.61 76.42)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 100.37 76.42)"/>
+<use class="c3" href="#u0030" transform="matrix(0.00145 0 0 -0.00145 104.11 76.42)"/>
+<use class="c3" href="#u0032" transform="matrix(0.00145 0 0 -0.00145 107.85 76.42)"/>
+<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 79.83 85.82)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 79.82 90.32)"/>
+<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 83.57 85.82)"/>
+<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 88.29 85.82)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 88.29 87.82)"/>
+<use class="c0" href="#restQuarter" transform="matrix(0.00400 0 0 -0.00400 88.33 90.32)"/>
+<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 92.71 85.82)"/>
+<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 96.45 85.82)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 96.44 90.32)"/>
+<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 100.2 85.82)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 100.19 90.32)"/>
+<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 103.94 85.82)"/>
+<use class="c0" href="#noteheadBlack" transform="matrix(0.00400 0 0 -0.00400 103.94 87.82)"/>
+<use class="c0" href="#restQuarter" transform="matrix(0.00400 0 0 -0.00400 103.98 90.32)"/>
+<use class="c0" href="#noteheadXBlack" transform="matrix(0.00400 0 0 -0.00400 107.68 85.82)"/>
 </svg>

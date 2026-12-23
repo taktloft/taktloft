@@ -5,7 +5,7 @@
 
 use super::*;
 
-fn paged(score: &Score, width: f32) -> Layout {
+pub(super) fn paged(score: &Score, width: f32) -> Layout {
     let mut layout = Layout::new(score, Options::default());
     layout.set_page(score, width);
     layout

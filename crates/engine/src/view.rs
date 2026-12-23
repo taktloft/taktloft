@@ -18,7 +18,7 @@ use crate::{Engine, OpenTimings, ViewMode, micros, next_generation};
 
 /// How much an edit sends again besides what it changed, in columns × staves: a few
 /// milliseconds of work, and more than a large screen shows.
-const RESEND_STAVES: usize = 1200;
+const RESEND_STAVES: usize = 600;
 
 impl Engine {
     pub fn document(&self) -> &Document {

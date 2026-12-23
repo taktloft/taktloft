@@ -24,6 +24,7 @@ mod lanes;
 mod lyrics;
 mod notation;
 mod page;
+mod placement;
 mod regions;
 mod staves;
 mod strokes;
