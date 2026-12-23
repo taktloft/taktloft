@@ -299,6 +299,7 @@ impl Layout {
             master_index,
             local_bars,
             columns: vec![None; score.master_bars.len()],
+            break_rules: Vec::new(),
             page: None,
             shown: vec![None; score.master_bars.len()],
             starts_cache: vec![None; score.master_bars.len()],

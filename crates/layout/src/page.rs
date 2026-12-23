@@ -4,11 +4,7 @@
 //! The page view: cutting the columns into systems and stretching them to fill the width.
 
 use super::*;
-
-/// How far the elastic space of a system may stretch: the last system stays closer to its
-/// natural width than the others, which have to fill the line.
-const MAX_SCALE: f32 = 2.0;
-const MAX_SCALE_LAST: f32 = 1.3;
+use crate::breaking::Part;
 
 impl Layout {
     /// x of each column's left edge, and the end of the last one. Columns not laid out yet
@@ -43,116 +39,78 @@ impl Layout {
         self.shown.iter_mut().for_each(|c| *c = None);
     }
 
+    /// Where a system must or must not start, one rule per column (missing ones are
+    /// [`BreakRule::Free`]): manual breaks and "N bars per system" (#147). Takes effect with
+    /// the next [`Layout::set_page`].
+    pub fn set_break_rules(&mut self, rules: Vec<BreakRule>) {
+        self.break_rules = rules;
+    }
+
     /// Cuts the song into systems of `width` staff spaces (the page view). Lays out every
     /// column first: breaking needs their natural widths.
     pub fn set_page(&mut self, score: &Score, width: f32) {
         let count = self.columns.len();
         self.lay_out(score, 0..count);
         self.shown.iter_mut().for_each(|c| *c = None);
-        let systems = self.break_from(score, 0, width);
+        let parts = (0..count).map(|i| self.part(score, i)).collect();
+        let breaker = Breaker::new(parts, width);
+        let systems = systems_of(&breaker);
         self.page = Some(Page {
-            avail: width,
+            breaker,
             systems,
             offsets: Vec::new(),
         });
         self.update_offsets();
     }
 
-    /// The systems from the one that holds column `changed.start` on, after the natural
-    /// columns in `changed` were laid out again. Stops when a system boundary after the
-    /// changed columns agrees with the old ones again: the systems after it are as they were.
-    /// Returns the indices of the systems that differ now (the table may have grown or
+    /// Breaks again after the natural columns in `changed` were laid out again. The breaker
+    /// stops when the breaks after the changed columns agree with the old ones; the systems
+    /// *before* them can change too, when that makes the whole better. Returns the indices of
+    /// the systems that differ now or hold a changed column (the table may have grown or
     /// shrunk; the later systems moved up or down in it).
     pub fn rebreak(&mut self, score: &Score, changed: Range<usize>) -> Range<usize> {
         let count = self.columns.len();
         self.lay_out(score, 0..count);
-        let Some(page) = self.page.take() else {
+        let Some(mut page) = self.page.take() else {
             return 0..0;
         };
-        let old = page.systems;
-        let k = old
-            .partition_point(|s| s.end <= changed.start)
-            .min(old.len().saturating_sub(1));
-        let mut fresh = Vec::new();
-        let mut at = old.get(k).map_or(0, |s| s.first);
-        let mut replaced = old.len();
-        while at < count {
-            let system = self.system_from(score, at, page.avail);
-            at = system.end;
-            fresh.push(system);
-            if at >= changed.end
-                && at < count
-                && let Ok(next) = old.binary_search_by_key(&at, |s| s.first)
-                && next > k
-            {
-                replaced = next;
-                break;
-            }
-        }
-        let mut systems = old;
-        systems.splice(k..replaced, fresh.iter().copied());
-        self.page = Some(Page {
-            avail: page.avail,
-            systems,
-            offsets: Vec::new(),
-        });
+        page.breaker
+            .update(changed.clone(), |i| self.part(score, i));
+        let systems = systems_of(&page.breaker);
+        let old = std::mem::replace(&mut page.systems, systems);
+        let new = &page.systems;
+        // The first and the last systems that are as they were, away from the edit.
+        let first = new
+            .iter()
+            .zip(&old)
+            .take_while(|(a, b)| a == b && a.end <= changed.start)
+            .count();
+        let last = new
+            .iter()
+            .rev()
+            .zip(old.iter().rev())
+            .take_while(|(a, b)| a == b && a.first >= changed.end)
+            .count();
+        let updated = first..new.len().saturating_sub(last).max(first);
+        self.page = Some(page);
         self.update_offsets();
-        k..k + fresh.len()
+        updated
     }
 
-    /// Greedy line breaking from master bar `first` to the end.
-    pub(super) fn break_from(&self, score: &Score, first: usize, avail: f32) -> Vec<SystemBreak> {
-        let mut systems = Vec::new();
-        let mut at = first;
-        while at < self.columns.len() {
-            let system = self.system_from(score, at, avail);
-            at = system.end;
-            systems.push(system);
-        }
-        systems
-    }
-
-    /// The system that starts with column `first`: as many columns as fit, at least one,
-    /// justified to `avail`.
-    pub(super) fn system_from(&self, score: &Score, first: usize, avail: f32) -> SystemBreak {
-        let count = self.columns.len();
-        let start_width = if first == 0 {
-            0.0
-        } else {
-            column::start_width_of(score, first)
-        };
-        let natural = |i: usize| {
-            self.columns[i]
-                .as_ref()
-                .map_or((0.0, 0.0), |c| (c.width, c.fixed))
-        };
-        let (mut fixed, mut elastic) = (start_width, 0.0);
-        let mut end = first;
-        while end < count {
-            let (width, fix) = natural(end);
-            if end > first && fixed + elastic + width > avail {
-                break;
-            }
-            fixed += fix;
-            elastic += width - fix;
-            end += 1;
-        }
-        let cap = if end == count {
-            MAX_SCALE_LAST
-        } else {
-            MAX_SCALE
-        };
-        let scale = if elastic > 0.0 {
-            ((avail - fixed) / elastic).clamp(1.0, cap)
-        } else {
-            1.0
-        };
-        SystemBreak {
-            first,
-            end,
-            start_width,
-            scale,
-            width: fixed + elastic * scale,
+    /// What the breaker has to know of column `index`.
+    fn part(&self, score: &Score, index: usize) -> Part {
+        let (width, fixed) = self.columns[index]
+            .as_ref()
+            .map_or((0.0, 0.0), |c| (c.width, c.fixed));
+        Part {
+            fixed,
+            elastic: width - fixed,
+            start: if index == 0 {
+                0.0
+            } else {
+                column::start_width_of(score, index)
+            },
+            rule: self.break_rules.get(index).copied().unwrap_or_default(),
         }
     }
 
@@ -242,4 +200,22 @@ impl Layout {
             self.column(index)
         }
     }
+}
+
+/// The systems a breaker found, justified.
+fn systems_of(breaker: &Breaker) -> Vec<SystemBreak> {
+    breaker
+        .lines()
+        .into_iter()
+        .map(|line| {
+            let (start_width, scale, width) = breaker.measure(&line);
+            SystemBreak {
+                first: line.start,
+                end: line.end,
+                start_width,
+                scale,
+                width,
+            }
+        })
+        .collect()
 }
