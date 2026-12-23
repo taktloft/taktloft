@@ -326,6 +326,23 @@ fn a_song_without_a_triplet_feel_has_none() {
     }
 }
 
+/// Guitar Pro 5 has the triplet feel in every bar.
+#[test]
+fn triplet_feels() {
+    for version in [500, 510] {
+        let mut w = Writer::new(version);
+        w.header(false, 0, 4, 0);
+        for feel in 0..4 {
+            // No flags, no ending.
+            w.bytes.extend([0, 0, feel, 0]);
+        }
+        let score = read(&w);
+        let feels: Vec<_> = score.master_bars.iter().map(|b| b.triplet_feel).collect();
+        let (none, eighths) = (TripletFeel::None, TripletFeel::Triplet8th);
+        assert_eq!(feels, [none, eighths, TripletFeel::Triplet16th, none]);
+    }
+}
+
 /// Repeats and endings: `:|` with a count, and the endings' numbers, which Guitar Pro 3 and 4
 /// write as "up to".
 #[test]
@@ -371,10 +388,16 @@ fn repeats_and_endings() {
             ]
         );
         // A bar that starts the repeat and has an ending itself.
-        let song: [(u8, &[u8], u8); 3] = [(0x10, &[2], 0), (0x14, &[1], 0), (0x10, &[3], 0)];
+        // The last one names an ending that was there: it is that one again.
+        let song: [(u8, &[u8], u8); 4] = [
+            (0x10, &[2], 0),
+            (0x14, &[1], 0),
+            (0x10, &[3], 0),
+            (0x10, &[2], 0),
+        ];
         assert_eq!(
             endings(version, &song),
-            [(None, 0b11), (None, 0b1), (None, 0b110)]
+            [(None, 0b11), (None, 0b1), (None, 0b110), (None, 0b10)]
         );
     }
     // Guitar Pro 5 counts how often it is played, and has a mask in every bar; its flag 0x10
