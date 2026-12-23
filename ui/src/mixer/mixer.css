@@ -339,7 +339,8 @@
 
 .insert-popover {
   position: fixed;
-  z-index: 20;
+  /* Also opened from the Edit panel's line box (1100). */
+  z-index: 1110;
   zoom: var(--ui-zoom, 1);
   width: 300px;
   max-height: 70vh;

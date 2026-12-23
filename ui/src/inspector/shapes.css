@@ -136,7 +136,8 @@
 
 .edit-popover {
   position: fixed;
-  z-index: 20;
+  /* Over the compact layout's sheet (120) and floating panels (999). */
+  z-index: 1100;
   zoom: var(--ui-zoom, 1);
   width: 300px;
   overflow-y: auto;

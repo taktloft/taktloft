@@ -53,6 +53,9 @@ function setSectionOpen(id: string, value: boolean): void {
   }
 }
 
+/** The height each section needed in full, the last time a strip showed it. */
+const stripHeights = new Map<string, number>();
+
 function Section(props: { app: AppStore; def: SectionDefinition }): JSX.Element {
   if (props.def.plain) {
     return (
@@ -62,11 +65,16 @@ function Section(props: { app: AppStore; def: SectionDefinition }): JSX.Element 
     );
   }
   const layout = useEditLayout();
-  // The height the section needs when shown in full, as last measured.
-  const [natural, setNatural] = createSignal(0);
-  const line = () => layout().shape === "strip" && (props.def.folded === true || natural() > layout().height);
+  const [natural, setNatural] = createSignal(stripHeights.get(props.def.id) ?? 0);
+  const measured = (height: number) => {
+    if (layout().shape === "strip") stripHeights.set(props.def.id, height);
+    setNatural(height);
+  };
+  // A strip shows as one line what is folded (by itself or by the user) or too tall for it.
+  const line = () =>
+    layout().shape === "strip" && (props.def.folded === true || open()[props.def.id] === false || natural() > layout().height);
   return (
-    <Show when={line()} fallback={<FoldingSection app={props.app} def={props.def} onHeight={setNatural} />}>
+    <Show when={line()} fallback={<FoldingSection app={props.app} def={props.def} onHeight={measured} />}>
       <SectionLine
         id={props.def.id}
         title={props.def.title()}
@@ -79,10 +87,13 @@ function Section(props: { app: AppStore; def: SectionDefinition }): JSX.Element 
 }
 
 function FoldingSection(props: { app: AppStore; def: SectionDefinition; onHeight: (height: number) => void }) {
+  let details!: HTMLDetailsElement;
   let summary!: HTMLElement;
   let body!: HTMLDivElement;
   onMount(() => {
     const observer = new ResizeObserver(() => {
+      // Never under the user's hands: a section that grows while it is used stays (and scrolls).
+      if (details.contains(details.ownerDocument.activeElement)) return;
       // A folded-away body counts nothing; a clipped one everything it holds.
       if (summary.offsetHeight > 0) props.onHeight(summary.offsetHeight + (body.offsetHeight > 0 ? body.scrollHeight : 0));
     });
@@ -92,6 +103,7 @@ function FoldingSection(props: { app: AppStore; def: SectionDefinition; onHeight
   });
   return (
     <details
+      ref={details}
       class="inspector-section"
       data-section={props.def.id}
       open={open()[props.def.id] ?? !props.def.folded}

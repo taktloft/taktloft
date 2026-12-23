@@ -61,6 +61,14 @@ const tooTall = () =>
   });
 const line = (id) => page.locator(`.edit-line[data-section="${id}"] > button`);
 const popover = page.locator(".edit-popover");
+/** Whether the open box is what a click at its middle and near its corners would hit. */
+const onTop = (on = page) =>
+  on.evaluate(() => {
+    const box = document.querySelector(".edit-popover");
+    if (!box) return false;
+    const r = box.getBoundingClientRect();
+    return [[0.5, 0.5], [0.1, 0.1], [0.9, 0.9]].every(([x, y]) => box.contains(document.elementFromPoint(r.left + r.width * x, r.top + r.height * y)));
+  });
 
 // ---- The side column: as it was ---------------------------------------------------------------
 
@@ -150,6 +158,22 @@ check((await columns()) >= 3, "at least three of them", await columns());
 check((await page.locator(".edit-line").count()) === 0, "with every section shown");
 await shot("float");
 
+// A floating panel made low: its box lies over it, not under.
+await page.evaluate(() => window.taktloft.dock.api.getPanel("inspector").group.api.setSize({ width: 900, height: 260 }));
+check(await shapeIs("strip"), "made low, the floating panel is a strip");
+await showTab("track");
+await line("track.tuning").click();
+check(await poll(() => onTop(), 3000), "a line's box lies over the floating panel");
+await page.keyboard.press("Escape");
+
+// A section the user folded is a line in a strip too.
+await page.locator('.inspector-section[data-section="track.notation"] > summary').click();
+check(await poll(async () => (await line("track.notation").count()) === 1, 3000), "a section folded by the user is a line");
+await line("track.notation").click();
+check((await popover.locator('input[type="checkbox"]').count()) === 2, "with its controls in the box");
+await page.keyboard.press("Escape");
+await showTab("note");
+
 // ---- In its own window, resized --------------------------------------------------------------
 
 const opened = context.waitForEvent("page");
@@ -169,6 +193,23 @@ check(await own.locator(".edit-popover").isVisible(), "and a line opens its box 
 await own.keyboard.press("Escape");
 await own.setViewportSize({ width: 320, height: 700 });
 check(await shapeIs("column", own), "made narrow, it is one column again");
+
+// ---- The compact layout's sheet --------------------------------------------------------------
+
+const small = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+await small.addInitScript(() => {
+  localStorage.clear();
+  localStorage.setItem("uiSize", "200");
+});
+const sheet = await small.newPage();
+sheet.on("pageerror", (e) => errors.push(e.message));
+await sheet.goto(address.href);
+await sheet.waitForFunction(() => window.taktloft?.ready && window.taktloft.view.allColumnsAt > 0, null, { timeout: 60000 });
+await sheet.click('#rail button[data-panel="inspector"]');
+check(await shapeIs("strip", sheet), "the compact layout's sheet shows the strip");
+await sheet.click('.edit-tabs [data-tab="track"]');
+await sheet.click('.edit-line[data-section="track.info"] > button');
+check(await poll(() => onTop(sheet), 3000), "a line's box lies over the sheet");
 
 check(errors.length === 0, "no errors on the page", errors);
 await browser.close();
