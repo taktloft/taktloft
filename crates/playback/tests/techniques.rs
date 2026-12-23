@@ -923,7 +923,9 @@ fn a_slide_out_belongs_to_the_end_of_the_tied_note() {
 fn a_marked_strum_moves_the_starts_and_keeps_the_ends() {
     let mut ids = IdGen::default();
     let mut chord = |early, effects: NoteEffects| {
-        let notes = (0..3).map(|s| note(&mut ids, s, 0, effects.clone())).collect();
+        let notes = (0..3)
+            .map(|s| note(&mut ids, s, 0, effects.clone()))
+            .collect();
         let mut b = beat(&mut ids, NoteValue::Half, BeatMarks::default(), notes);
         b.stroke = Some(Stroke {
             direction: StrokeDirection::Down,

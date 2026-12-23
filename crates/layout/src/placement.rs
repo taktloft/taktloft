@@ -563,6 +563,12 @@ impl Layout {
                 note.y_tab += dy(model.tab);
             }
         }
+        for text in &mut placed.texts {
+            let model = &self.model_staves[usize::from(text.staff)];
+            if let Some(drawn) = model.standard.or(model.tab) {
+                text.y += placement.shifts[rows::index(drawn, Row::Text)];
+            }
+        }
         placed
     }
 }

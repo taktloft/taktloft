@@ -33,7 +33,7 @@ impl<'a> Builder<'a, '_> {
         self.draw_dynamics(x);
         self.draw_hairpins(x);
         self.draw_lyrics(x, width);
-        self.draw_texts(x, width);
+        let texts = self.draw_texts(x, width);
         self.draw_bar_lines(x, width, header);
         if let Some(repeat_x) = header.repeat_x {
             self.draw_repeat_start(repeat_x);
@@ -49,6 +49,7 @@ impl<'a> Builder<'a, '_> {
             bars,
             beats,
             notes,
+            texts,
             dynamics,
             ..self.finish()
         }

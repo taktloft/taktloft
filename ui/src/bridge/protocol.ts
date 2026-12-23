@@ -369,6 +369,7 @@ export function decodeUpdate(buffer: ArrayBuffer): Update {
     const barCount = r.u32();
     const beatCount = r.u32();
     const noteCount = r.u32();
+    const textCount = r.u32();
     const bandCount = r.u32();
     const glyphBands = new Uint32Array(buffer, r.offset, bandCount);
     r.offset += bandCount * 4;
@@ -405,7 +406,14 @@ export function decodeUpdate(buffer: ArrayBuffer): Update {
       r.u16();
       notes.push({ id, string, fret, yStandard: r.f32(), yTab: r.f32() });
     }
-    columns.push({ index, width, glyphs, glyphCount, quads, quadCount, glyphBands, quadBands, bars, beats, notes });
+    const texts: BeatText[] = [];
+    for (let k = 0; k < textCount; k++) {
+      const beat = r.id();
+      const staff = r.u16();
+      r.u16();
+      texts.push({ beat, staff, x0: r.f32(), x1: r.f32(), y: r.f32() });
+    }
+    columns.push({ index, width, glyphs, glyphCount, quads, quadCount, glyphBands, quadBands, bars, beats, notes, texts });
   }
   let cursor: CursorUpdate | null = null;
   if (flags & FLAG_CURSOR) {

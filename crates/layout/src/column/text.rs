@@ -8,7 +8,9 @@
 //! the end of a system. Where the row is, is `Lanes::text`.
 
 use super::Builder;
-use crate::display::color;
+use model::Id;
+
+use crate::display::{TextTarget, color};
 use crate::glyphs::text_width;
 use crate::rows::Row;
 
@@ -22,6 +24,8 @@ const AT_BAR_LINE: f32 = 0.3;
 /// A text of the column: where its beat is, and how wide it is.
 struct Text<'a> {
     event: usize,
+    /// Its beat; none for a grace beat, which has no place of its own.
+    beat: Option<Id>,
     text: &'a str,
     width: f32,
 }
@@ -55,16 +59,18 @@ impl<'a> Builder<'a, '_> {
             .iter()
             .filter(|slot| slot.model == model)
             .flat_map(|slot| {
-                let beats = slot.graces.iter().copied().chain([slot.beat]);
-                beats.map(|beat| (slot.event, slot.voice_index, beat.text.as_str()))
+                let graces = slot.graces.iter().map(|&beat| (beat, None));
+                let beats = graces.chain([(slot.beat, Some(slot.beat.id))]);
+                beats.map(|(beat, id)| (slot.event, slot.voice_index, id, beat.text.as_str()))
             })
-            .filter(|(_, _, text)| !text.is_empty())
+            .filter(|(_, _, _, text)| !text.is_empty())
             .collect();
-        found.sort_by_key(|&(event, voice, _)| (event, voice));
+        found.sort_by_key(|&(event, voice, _, _)| (event, voice));
         found
             .into_iter()
-            .map(|(event, _, text)| Text {
+            .map(|(event, _, beat, text)| Text {
                 event,
+                beat,
                 text,
                 width: text_width(text) * TEXT_SIZE,
             })
@@ -82,7 +88,9 @@ impl<'a> Builder<'a, '_> {
             .fold(0.0, f32::max)
     }
 
-    pub(super) fn draw_texts(&mut self, x: &[f32], width: f32) {
+    /// Draws the texts; the result is where they are.
+    pub(super) fn draw_texts(&mut self, x: &[f32], width: f32) -> Vec<TextTarget> {
+        let mut targets = Vec::new();
         for model in 0..self.cx.layout.model_staves.len() {
             let Some(drawn) = self.text_staff(model) else {
                 continue;
@@ -102,7 +110,15 @@ impl<'a> Builder<'a, '_> {
             for (start, text) in starts.into_iter().zip(&texts) {
                 self.display
                     .text(text.text, start, baseline, TEXT_SIZE, color::INK);
+                targets.extend(text.beat.map(|beat| TextTarget {
+                    beat,
+                    staff: model as u16,
+                    x0: start,
+                    x1: start + text.width,
+                    y: baseline,
+                }));
             }
         }
+        targets
     }
 }
