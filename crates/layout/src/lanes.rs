@@ -32,6 +32,9 @@ pub(super) const VIBRATO_LANE: f32 = 1.2;
 pub(super) const WHAMMY_LANE: f32 = 3.0;
 pub(super) const WHAMMY_REST: f32 = 1.0;
 pub(super) const TEXT_LANE: f32 = 1.4;
+/// Free text above a staff.
+pub(super) const FREE_TEXT_LANE: f32 = 2.0;
+pub(super) const FREE_TEXT_BASELINE: f32 = 1.4;
 pub(super) const VOLTA_LANE: f32 = 2.0;
 pub(super) const DIRECTION_LANE: f32 = 2.6;
 /// Distance between the rows of a lane of directions.
@@ -39,6 +42,8 @@ pub(crate) const DIRECTION_ROW: f32 = 1.4;
 pub(super) const SECTION_LANE: f32 = 2.2;
 /// Tempo marks (♩ = 120) above the system.
 pub(super) const TEMPO_LANE: f32 = 2.8;
+/// What the bracket of a triplet feel beside them needs more.
+pub(super) const FEEL_ROOM: f32 = 0.9;
 /// The chord names above a staff, and the room of a fretboard diagram (with the x and o row
 /// over its strings); a diagram's name sits in a second name row above it. Fingering, when a
 /// chord has it, takes a row below the grid.
@@ -83,6 +88,9 @@ pub struct Lanes {
     pub marks: Option<f32>,
     /// The whammy bar: y of the line the curve starts from.
     pub whammy: Option<f32>,
+    /// Free text on the beats: its baseline, above everything else that belongs to the staff
+    /// alone. It is above the upper of the two when a staff is drawn as notation and tab.
+    pub text: Option<f32>,
     /// Dynamics (ppp … fff) and hairpins, below the staff that also has the lyrics, right
     /// under its notes: the baseline of the marks. `None` when the staff has none to show, or
     /// the stylesheet hides them ([`Switch::HideDynamics`]).
@@ -107,6 +115,7 @@ impl Lanes {
             &mut self.bend,
             &mut self.marks,
             &mut self.whammy,
+            &mut self.text,
             &mut self.dynamics,
             &mut self.lyrics,
             &mut self.chord_name,
@@ -150,9 +159,11 @@ pub struct SystemLanes {
     /// meet. `direction` is the baseline of the lower row.
     pub direction_rows: u8,
     pub section: Option<f32>,
-    /// Tempo marks: their baseline. `None` when the song has no tempo change, or the
-    /// stylesheet hides them ([`Switch::HideTempo`]).
+    /// Tempo marks, and the feel and free time marks beside them: their baseline. `None` when
+    /// the song has neither (the stylesheet can hide the tempo: [`Switch::HideTempo`]).
     pub tempo: Option<f32>,
+    /// Whether the song has feel or free time marks: they need more room.
+    pub feel: bool,
     /// Chords of the first staff shown as a name only: the baseline of the name.
     pub chord_name: Option<f32>,
     /// Chords shown with a fretboard diagram: y of the top of the diagram's room; its name is
@@ -170,6 +181,7 @@ pub(super) struct SystemShape {
     pub(super) direction_rows: u8,
     pub(super) section: bool,
     pub(super) tempo: bool,
+    pub(super) feel: bool,
     /// The shown staves with chords and the kinds they show: see [`chord_shape`].
     pub(super) chords: Vec<(usize, u8)>,
 }
@@ -190,6 +202,8 @@ impl SystemShape {
                         .iter()
                         .any(|&t| !notation::target_signs(t).1.is_empty()))
         });
+        let feel = crate::column::feel::has_marks(score);
+        let tempo = !score.tempo_changes.is_empty() && !score.stylesheet.switch(Switch::HideTempo);
         SystemShape {
             volta: bars.iter().any(|b| b.alternate_endings != 0),
             direction_rows: match (directions, two_rows) {
@@ -198,7 +212,8 @@ impl SystemShape {
                 (true, true) => 2,
             },
             section: !score.sections.is_empty(),
-            tempo: !score.tempo_changes.is_empty() && !score.stylesheet.switch(Switch::HideTempo),
+            tempo: tempo || feel,
+            feel,
             chords: chord_shape(score, options),
         }
     }
@@ -214,6 +229,7 @@ impl SystemShape {
             direction_rows: lanes.direction_rows,
             section: lanes.section.is_some(),
             tempo: lanes.tempo.is_some(),
+            feel: lanes.feel,
             chords: chords.to_vec(),
         }
     }
@@ -326,6 +342,8 @@ pub(super) struct Uses {
     pub(super) bend: bool,
     pub(super) marks: bool,
     pub(super) whammy: bool,
+    /// A beat has a text.
+    pub(super) text: bool,
     /// How many lyric lines the beats use (the highest line with a syllable, plus one).
     pub(super) lyric_lines: u8,
     /// A dynamic is drawn somewhere: a beat with notes is not *mf* (the dynamic a staff
@@ -347,6 +365,7 @@ impl Uses {
                     .stroke
                     .is_some_and(|s| s.kind == model::StrokeKind::Pick);
             uses.whammy |= beat.marks.whammy.is_some();
+            uses.text |= !beat.text.is_empty();
             uses.lyric_lines = uses.lyric_lines.max(beat.lyrics.len() as u8);
             uses.dynamics |= (!beat.notes.is_empty() && beat.dynamic != model::Dynamic::MF)
                 || beat.marks.hairpin.is_some();
@@ -368,10 +387,12 @@ impl Uses {
             || (self.whammy && lanes.whammy.is_none())
     }
 
-    /// Whether the lyrics used here need more lines than `lanes` has, or a dynamic is
-    /// drawn and there is no room for it.
-    pub(super) fn lacks_room_below(&self, lanes: &Lanes) -> bool {
-        self.lyric_lines > lanes.lyric_lines || (self.dynamics && lanes.dynamics.is_none())
+    /// Whether the lyrics used here need more lines than `lanes` has, or a dynamic or a text
+    /// is drawn and there is no room for it.
+    pub(super) fn lacks_room_in(&self, lanes: &Lanes) -> bool {
+        self.lyric_lines > lanes.lyric_lines
+            || (self.dynamics && lanes.dynamics.is_none())
+            || (self.text && lanes.text.is_none())
     }
 
     pub(super) fn note(&mut self, note: &model::Note) {

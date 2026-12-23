@@ -29,6 +29,8 @@ const MARGIN: f32 = 2.0;
 
 #[path = "fixtures/collisions.rs"]
 mod collisions;
+#[path = "fixtures/notation.rs"]
+mod notation;
 
 /// One drawing: a few systems of a song in the page view.
 struct Case {
@@ -47,6 +49,8 @@ enum Song {
     Demo,
     /// `fixtures/collisions.rs`.
     Collisions,
+    /// `fixtures/notation.rs`.
+    Notation,
 }
 
 /// The first system of a test file, 90 staff spaces wide: two to eight bars.
@@ -82,6 +86,13 @@ const CASES: &[Case] = &[
         width: 130.0,
         systems: 0..2,
     },
+    // Free text, feels, free time and strums.
+    Case {
+        name: "texts-and-feels",
+        song: Song::Notation,
+        width: 110.0,
+        systems: 0..4,
+    },
     file("accents", "gp/accentuations.gp"),
     file("beams", "gp/beaming-mode.gp"),
     file("bends", "gp/bends.gp"),
@@ -110,6 +121,7 @@ fn score(case: &Case) -> Score {
         Song::File(file) => file,
         Song::Demo => return engine::demo::score(),
         Song::Collisions => return collisions::score(),
+        Song::Notation => return notation::score(),
     };
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../io-gp/tests/alphatab")
