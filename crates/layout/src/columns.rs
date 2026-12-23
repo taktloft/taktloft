@@ -11,8 +11,31 @@ use crate::lanes::tempo_bars;
 /// on over them.
 const HAIRPIN_REACH: usize = 64;
 
-/// Columns laid out in parallel when at least this many are asked for at once.
-pub(super) const PARALLEL_MIN: usize = 16;
+/// Columns are laid out in parallel when they have at least this many staves together: less is
+/// done before the threads have started.
+const PARALLEL_STAVES: usize = 96;
+
+/// `f` on all of `items`, or on a part of them on each core if there are at least `min`.
+pub(crate) fn in_parallel<T: Sync, R: Send>(
+    items: &[T],
+    min: usize,
+    f: impl Fn(&[T]) -> Vec<R> + Sync,
+) -> Vec<R> {
+    if items.len() < min {
+        return f(items);
+    }
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = items
+            .chunks(items.len().div_ceil(threads))
+            .map(|chunk| scope.spawn(|| f(chunk)))
+            .collect();
+        handles
+            .into_iter()
+            .flat_map(|handle| handle.join().expect("layout thread panicked"))
+            .collect()
+    })
+}
 
 /// Whether a beat of master bar `index` has a hairpin, in any staff.
 pub(super) fn bar_has_hairpin(score: &Score, index: usize) -> bool {
@@ -26,6 +49,11 @@ pub(super) fn bar_has_hairpin(score: &Score, index: usize) -> bool {
 }
 
 impl Layout {
+    /// From how many columns on laying them out is worth starting threads.
+    pub(crate) fn parallel_min(&self) -> usize {
+        (PARALLEL_STAVES / self.staves.len().max(1)).max(2)
+    }
+
     /// Lays out the columns in `range` that aren't laid out yet. Returns their indices.
     pub fn lay_out(&mut self, score: &Score, range: Range<usize>) -> Vec<usize> {
         let range = range.start.min(self.columns.len())..range.end.min(self.columns.len());
@@ -35,33 +63,11 @@ impl Layout {
         }
         let laid_out = {
             let context = column::Context::new(score, self);
-            if missing.len() < PARALLEL_MIN {
-                missing
-                    .iter()
+            in_parallel(&missing, self.parallel_min(), |some| {
+                some.iter()
                     .map(|&i| column::lay_out(&context, i, 1.0))
-                    .collect::<Vec<_>>()
-            } else {
-                let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
-                let chunk = missing.len().div_ceil(threads);
-                std::thread::scope(|scope| {
-                    let handles: Vec<_> = missing
-                        .chunks(chunk)
-                        .map(|indices| {
-                            let context = &context;
-                            scope.spawn(move || {
-                                indices
-                                    .iter()
-                                    .map(|&i| column::lay_out(context, i, 1.0))
-                                    .collect::<Vec<_>>()
-                            })
-                        })
-                        .collect();
-                    handles
-                        .into_iter()
-                        .flat_map(|handle| handle.join().expect("layout thread panicked"))
-                        .collect()
-                })
-            }
+                    .collect()
+            })
         };
         for (&index, column) in missing.iter().zip(laid_out) {
             self.columns[index] = Some(column);

@@ -288,6 +288,13 @@ impl Engine {
             .collect();
         self.nearest(&mut moved, first);
         moved.extend_from_slice(changed);
+        // A system after the last changed bar starts with the clef and key that bar ends with.
+        let starts = |&i: &usize| self.layout.system_of(i).is_some_and(|(_, s)| s.first == i);
+        moved.extend(
+            Some(last + 1)
+                .filter(|&i| self.sent.get(i) == Some(&true))
+                .filter(starts),
+        );
         moved
     }
 

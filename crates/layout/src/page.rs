@@ -5,8 +5,13 @@
 
 use super::*;
 use crate::breaking::Part;
-use crate::columns::PARALLEL_MIN;
-use crate::placement::Stacker;
+use crate::columns::in_parallel;
+use crate::placement::{Stacker, outline};
+
+/// From how many systems, and columns, on stacking them, and outlining them, is worth starting
+/// threads.
+const STACK_PARALLEL_MIN: usize = 8;
+const OUTLINE_PARALLEL_MIN: usize = 32;
 
 impl Layout {
     /// x of each column's left edge, and the end of the last one. Columns not laid out yet
@@ -59,6 +64,7 @@ impl Layout {
         let systems = systems_of(&breaker);
         self.page = Some(Page {
             breaker,
+            outlines: vec![None; count],
             placements: Vec::new(),
             systems,
             offsets: Vec::new(),
@@ -82,6 +88,7 @@ impl Layout {
         let Some(mut page) = self.page.take() else {
             return Vec::new();
         };
+        page.outlines[changed.clone()].fill(None);
         page.breaker
             .update(changed.clone(), |i| self.part(score, i));
         let systems = systems_of(&page.breaker);
@@ -123,6 +130,26 @@ impl Layout {
         different
     }
 
+    /// Outlines the columns of the systems `systems` that aren't yet.
+    fn ensure_outlines(&mut self, systems: Range<usize>) {
+        let Some(page) = &mut self.page else {
+            return;
+        };
+        let missing: Vec<usize> = page.systems[systems]
+            .iter()
+            .flat_map(|s| s.first..s.end)
+            .filter(|&i| page.outlines[i].is_none())
+            .collect();
+        let columns = &self.columns;
+        let outlines = in_parallel(&missing, OUTLINE_PARALLEL_MIN, |indices| {
+            let of = |&i: &usize| columns[i].as_ref().map(outline);
+            indices.iter().map(of).collect()
+        });
+        for (index, outline) in missing.into_iter().zip(outlines) {
+            page.outlines[index] = outline;
+        }
+    }
+
     /// Where the staves and rows of the systems `systems` go.
     fn stack_systems(&mut self, score: &Score, systems: Range<usize>) -> Vec<Placement> {
         let firsts: Vec<usize> = self.systems()[systems.clone()]
@@ -130,6 +157,7 @@ impl Layout {
             .map(|s| s.first)
             .collect();
         self.ensure_starts(score, &firsts);
+        self.ensure_outlines(systems.clone());
         let Some(page) = &self.page else {
             return Vec::new();
         };
@@ -141,31 +169,21 @@ impl Layout {
                 .map(|system| {
                     stacker.clear();
                     if let Some(start) = self.start_column(system.first) {
-                        stacker.add(start, 0.0, 1.0);
+                        stacker.add(start, outline(start).into(), 0.0, 1.0);
                     }
                     for index in system.first..system.end {
-                        if let Some(column) = &self.columns[index] {
-                            stacker.add(column, page.offsets[index], system.scale);
+                        if let (Some(column), Some(outline)) =
+                            (&self.columns[index], &page.outlines[index])
+                        {
+                            let left = page.offsets[index];
+                            stacker.add(column, outline.into(), left, system.scale);
                         }
                     }
                     stacker.stack(self)
                 })
                 .collect()
         };
-        if list.len() < PARALLEL_MIN {
-            return stack(list);
-        }
-        let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
-        std::thread::scope(|scope| {
-            let handles: Vec<_> = list
-                .chunks(list.len().div_ceil(threads))
-                .map(|chunk| scope.spawn(|| stack(chunk)))
-                .collect();
-            handles
-                .into_iter()
-                .flat_map(|handle| handle.join().expect("layout thread panicked"))
-                .collect()
-        })
+        in_parallel(list, STACK_PARALLEL_MIN, stack)
     }
 
     /// What the breaker has to know of column `index`.
@@ -237,10 +255,11 @@ impl Layout {
         }
         let laid_out: Vec<Column> = {
             let context = column::Context::new(score, self);
-            wanted
-                .iter()
-                .map(|&(i, scale)| column::lay_out(&context, i, scale))
-                .collect()
+            in_parallel(&wanted, self.parallel_min(), |some| {
+                some.iter()
+                    .map(|&(i, scale)| column::lay_out(&context, i, scale))
+                    .collect()
+            })
         };
         for (&(i, scale), column) in wanted.iter().zip(laid_out) {
             self.shown[i] = Some((scale, column));
@@ -260,10 +279,11 @@ impl Layout {
         }
         let laid_out: Vec<Column> = {
             let context = column::Context::new(score, self);
-            missing
-                .iter()
-                .map(|&first| column::lay_out_start(&context, first))
-                .collect()
+            in_parallel(&missing, self.parallel_min(), |some| {
+                some.iter()
+                    .map(|&first| column::lay_out_start(&context, first))
+                    .collect()
+            })
         };
         for (first, column) in missing.into_iter().zip(laid_out) {
             self.starts_cache[first] = Some(column);

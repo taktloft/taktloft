@@ -244,6 +244,8 @@ struct Page {
     /// The best breaks for the width the systems are cut for.
     breaker: Breaker,
     systems: Vec<SystemBreak>,
+    /// Per natural column: its outline, once a system has asked for it.
+    outlines: Vec<Option<Vec<placement::Piece>>>,
     /// Per system: where its staves and rows are.
     placements: Vec<Placement>,
     /// Per column: x of its left edge in its system; one more for the end of the last.

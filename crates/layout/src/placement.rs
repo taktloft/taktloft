@@ -12,10 +12,12 @@
 //! doesn't change what a column looks like, so a system whose heights change isn't laid out
 //! again, only sent again.
 //!
-//! The skylines come from the natural columns, widened with the system's stretch: that takes
-//! an item for a little wider than it is, never for narrower.
+//! The skylines come from the natural columns ([`outline`]), widened with the system's stretch:
+//! that takes an item for a little wider than it is, never for narrower.
 
-use crate::display::{DisplayList, GlyphItem, QuadItem, color, quad_kind};
+use std::borrow::Cow;
+
+use crate::display::{DisplayList, QuadItem, color, quad_kind};
 use crate::rows::{self, ABOVE, BELOW, ROWS, Row};
 use crate::{Column, Layout, StaffLayout};
 
@@ -64,6 +66,92 @@ impl Placement {
     }
 }
 
+/// A piece of a column's skyline: how far one row reaches up and down between two x, no more
+/// than a staff space apart (in the natural column).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Piece {
+    row: u32,
+    x: (f32, f32),
+    up: f32,
+    down: f32,
+}
+
+/// The skylines of a column's rows, in the order of its runs. A system reads these instead of
+/// the items: they are a fraction of them, and stay the same as long as the column does.
+pub(crate) fn outline(column: &Column) -> Vec<Piece> {
+    let list = &column.display;
+    let mut out: Vec<Piece> = Vec::new();
+    let mut bins: Vec<Option<Piece>> = Vec::new();
+    for (k, run) in column.runs.iter().enumerate() {
+        let mut add = |x: (f32, f32), up: f32, down: f32| {
+            // Left of the column (a brace, a wide glyph on its first beat) is the first bin.
+            let bin = x.0.max(0.0) as usize;
+            if bins.len() <= bin {
+                bins.resize(bin + 1, None);
+            }
+            let piece = bins[bin].get_or_insert(Piece {
+                row: run.row,
+                x,
+                up,
+                down,
+            });
+            piece.x = (piece.x.0.min(x.0), piece.x.1.max(x.1));
+            piece.up = piece.up.min(up);
+            piece.down = piece.down.max(down);
+        };
+        let (glyphs, quads) = rows::items(&column.runs, k, list);
+        for item in &list.glyphs[glyphs] {
+            let [left, bottom, right, top] = item.glyph.metrics().bbox;
+            if right > left {
+                let x = (item.x + left * item.size, item.x + right * item.size);
+                let (up, down) = (item.y - top * item.size, item.y - bottom * item.size);
+                pieces(x, |x| add(x, up, down));
+            }
+        }
+        for item in &list.quads[quads] {
+            // The background's colour only hides a staff line.
+            if item.color != color::BACKGROUND {
+                quad(item, &mut add);
+            }
+        }
+        out.extend(bins.drain(..).flatten());
+    }
+    out
+}
+
+/// Cuts a stretch of x at the staff spaces.
+fn pieces(x: (f32, f32), mut add: impl FnMut((f32, f32))) {
+    let mut from = x.0;
+    while from.floor() + 1.0 < x.1 {
+        let to = from.floor() + 1.0;
+        add((from, to));
+        from = to;
+    }
+    add((from, x.1));
+}
+
+fn quad(item: &QuadItem, add: &mut impl FnMut((f32, f32), f32, f32)) {
+    let half = item.thickness / 2.0;
+    let (mut a, mut b) = ((item.x1, item.y1), (item.x2, item.y2));
+    if a.0 > b.0 {
+        std::mem::swap(&mut a, &mut b);
+    }
+    let width = b.0 - a.0;
+    if item.kind == quad_kind::RECT || width <= 1.0 || a.1 == b.1 {
+        // An upright line is as wide as it is thick.
+        let side = if width < item.thickness { half } else { 0.0 };
+        let (up, down) = (a.1.min(b.1) - half, a.1.max(b.1) + half);
+        pieces((a.0 - side, b.0 + side), |x| add(x, up, down));
+        return;
+    }
+    // A slanted line only reaches up as far as it is at each x.
+    let y = |x: f32| a.1 + (x - a.0) * (b.1 - a.1) / width;
+    pieces((a.0, b.0), |x| {
+        let (y1, y2) = (y(x.0), y(x.1));
+        add(x, y1.min(y2) - half, y1.max(y2) + half);
+    });
+}
+
 /// How far items reach up and down in each staff space of a system's width.
 #[derive(Default)]
 struct Skyline {
@@ -93,44 +181,6 @@ impl Skyline {
         for (u, d) in self.up[bins.clone()].iter_mut().zip(&mut self.down[bins]) {
             *u = u.min(up);
             *d = d.max(down);
-        }
-    }
-
-    fn glyph(&mut self, item: &GlyphItem, at: &At) {
-        let [left, bottom, right, top] = item.glyph.metrics().bbox;
-        if right <= left {
-            return; // a space
-        }
-        self.add(
-            at.x(item.x + left * item.size),
-            at.x(item.x + right * item.size),
-            item.y - top * item.size,
-            item.y - bottom * item.size,
-        );
-    }
-
-    fn quad(&mut self, item: &QuadItem, at: &At) {
-        if item.color == color::BACKGROUND {
-            return; // it only hides a staff line
-        }
-        let half = item.thickness / 2.0;
-        let (mut a, mut b) = ((at.x(item.x1), item.y1), (at.x(item.x2), item.y2));
-        if a.0 > b.0 {
-            std::mem::swap(&mut a, &mut b);
-        }
-        let width = b.0 - a.0;
-        if item.kind == quad_kind::RECT || width <= 1.0 || a.1 == b.1 {
-            // A steep line's thickness is to its sides.
-            self.add(a.0, b.0, a.1.min(b.1) - half, a.1.max(b.1) + half);
-            return;
-        }
-        // A slanted line only reaches up as far as it is in each bin.
-        let slope = (b.1 - a.1) / width;
-        let y = |x: f32| a.1 + (x.clamp(a.0, b.0) - a.0) * slope;
-        for bin in self.bins(a.0, b.0) {
-            let (y1, y2) = (y(bin as f32 - SIDE), y(bin as f32 + 1.0 + SIDE));
-            self.up[bin] = self.up[bin].min(y1.min(y2) - half);
-            self.down[bin] = self.down[bin].max(y1.max(y2) + half);
         }
     }
 
@@ -181,9 +231,9 @@ impl At {
 
 /// A column of the system being stacked.
 struct Part<'a> {
-    column: &'a Column,
+    outline: Cow<'a, [Piece]>,
     at: At,
-    /// The next of the column's runs: the rows are asked for in order.
+    /// The next piece of the outline: the rows are asked for in order.
     next: usize,
 }
 
@@ -204,8 +254,15 @@ impl<'a> Stacker<'a> {
         self.width = 0.0;
     }
 
-    /// Adds a column with its left edge at `left`, its elastic part stretched by `scale`.
-    pub(crate) fn add(&mut self, column: &'a Column, left: f32, scale: f32) {
+    /// Adds a column and its [`outline`] with its left edge at `left`, its elastic part
+    /// stretched by `scale`.
+    pub(crate) fn add(
+        &mut self,
+        column: &Column,
+        outline: Cow<'a, [Piece]>,
+        left: f32,
+        scale: f32,
+    ) {
         let at = At {
             left,
             fixed: column.fixed,
@@ -213,7 +270,7 @@ impl<'a> Stacker<'a> {
         };
         self.width = self.width.max(at.x(column.width));
         self.parts.push(Part {
-            column,
+            outline,
             at,
             next: 0,
         });
@@ -224,27 +281,21 @@ impl<'a> Stacker<'a> {
     fn read(&mut self, index: usize, bins: usize) -> bool {
         let mut any = false;
         for part in &mut self.parts {
-            let runs = &part.column.runs;
-            while runs
-                .get(part.next)
-                .is_some_and(|r| (r.row as usize) < index)
-            {
-                part.next += 1;
-            }
-            if runs.get(part.next).is_none_or(|r| r.row as usize != index) {
+            let rest = &part.outline[part.next..];
+            let skipped = rest.partition_point(|p| (p.row as usize) < index);
+            let rest = &rest[skipped..];
+            let count = rest.iter().take_while(|p| p.row as usize == index).count();
+            part.next += skipped + count;
+            if count == 0 {
                 continue;
             }
             if !any {
                 self.row.clear(bins);
                 any = true;
             }
-            let list = &part.column.display;
-            let (glyphs, quads) = rows::items(runs, part.next, list);
-            for item in &list.glyphs[glyphs] {
-                self.row.glyph(item, &part.at);
-            }
-            for item in &list.quads[quads] {
-                self.row.quad(item, &part.at);
+            for piece in &rest[..count] {
+                let (x1, x2) = (part.at.x(piece.x.0), part.at.x(piece.x.1));
+                self.row.add(x1, x2, piece.up, piece.down);
             }
         }
         any
@@ -423,7 +474,7 @@ impl Layout {
         for index in indices {
             if let Some(column) = self.column(index) {
                 stacker.clear();
-                stacker.add(column, 0.0, 1.0);
+                stacker.add(column, outline(column).into(), 0.0, 1.0);
                 moved |= stacker.make_room(self, &mut line);
             }
         }
