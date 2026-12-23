@@ -30,33 +30,36 @@ function check(name, ok, detail) {
 
 const LEFT_OUT = "Not in the song, because Taktloft can't take it over:";
 const says = (text) => page.evaluate((t) => document.body.innerText.includes(t), text);
-/** Waits until `name` is open in front; its track names. */
-async function opened(name) {
-  await page.waitForFunction((n) => document.querySelector('#song-tabs [role=tab][aria-selected="true"]')?.textContent.includes(n), name, { timeout: 10000 });
+/** Waits until `name` is in front with these tracks (the tab comes before the score). */
+async function opened(name, tracks) {
+  const inFront = ([n, t]) =>
+    document.querySelector('#song-tabs [role=tab][aria-selected="true"]')?.textContent.includes(n) &&
+    window.taktloft.view.system?.tracks.map((track) => track.name).join() === t;
+  const found = await page.waitForFunction(inFront, [name, tracks], { timeout: 10000 }).catch(() => null);
   await page.evaluate(() => window.taktloft.view.settled());
-  return page.evaluate(() => window.taktloft.view.system.tracks.map((t) => t.name));
+  return found !== null;
 }
-async function open(name) {
+async function open(name, tracks) {
   const chooser = choosers.next();
   await page.keyboard.press("Control+o");
   await (await chooser).setFiles(join(files, name));
-  return opened(name);
+  return opened(name, tracks);
 }
 
 // Everything came over: no message.
-const drums = await open("import-guitar-pro-6-drums.gpx");
-check("a Guitar Pro 6 file with drums opens", drums.join() === "Drums,Congas", drums);
+check("a Guitar Pro 6 file with drums opens", await open("import-guitar-pro-6-drums.gpx", "Drums,Congas"));
 await page.waitForTimeout(300);
 check("nothing was left out, so nothing is said", !(await says(LEFT_OUT)));
-const played = await page.evaluate(() => window.taktloft.view.columns.get(0)?.beats.filter((b) => b.noteCount > 0).length ?? 0);
-check("the groove's eight beats have notes", played === 8, played);
+const groove = () => window.taktloft.view.columns.get(0)?.beats.filter((b) => b.noteCount > 0).length === 8;
+const played = await page.waitForFunction(groove, null, { timeout: 10000 }).catch(() => null);
+check("the groove's eight beats have notes", played !== null);
 
 const band = "Guitar,Bass,Drums";
 for (const name of ["import-guitar-pro-3.gp3", "import-guitar-pro-4.gp4", "import-tuxguitar.tg", "import-tuxguitar-1.2.tg"]) {
-  const tracks = await open(name);
-  check(`${name} opens`, tracks.join() === band, tracks);
+  check(`${name} opens`, await open(name, band));
 }
-check("the message names what is missing", await says(`${LEFT_OUT} texts above the bars.`));
+const said = page.waitForFunction((t) => document.body.innerText.includes(t), `${LEFT_OUT} texts above the bars.`, { timeout: 5000 });
+check("the message names what is missing", (await said.catch(() => null)) !== null);
 const tabs = await page.evaluate(() => document.querySelectorAll("#song-tabs [role=tab]").length);
 check("each file has a tab of its own", tabs >= 5, tabs);
 
@@ -69,8 +72,7 @@ await page.evaluate((b) => {
     document.body.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data }));
   }
 }, bytes);
-const dropped = await opened("dropped.tg");
-check("a dropped TuxGuitar file opens", dropped.join() === band, dropped);
+check("a dropped TuxGuitar file opens", await opened("dropped.tg", band));
 
 const failed = results.filter((r) => !r.ok).length;
 console.log(`${results.length - failed} of ${results.length} passed`);
