@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The tips at the bottom left (issue #723): which keys and mouse gestures to suggest for
-// where the pointer or the focus is, at most two at a time. A tip names something that works
+// where the pointer or the focus is, at most four at a time. A tip names something that works
 // on that very control; one whose key the user has removed is left out.
 
 import type { StatusInfo } from "../bridge/api";
@@ -110,11 +110,24 @@ export function tipText(context: TipContext, key: (id: string) => string): strin
   const clauses: Array<string | null> = (() => {
     switch (context) {
       case "fretted":
-        return [keyed(["digits"], (keys) => m.tipFret({ keys })), keyed(["rest"], (keys) => m.tipRest({ keys }))];
+        return [
+          keyed(["digits"], (keys) => m.tipFret({ keys })),
+          keyed(["rest"], (keys) => m.tipRest({ keys })),
+          keyed(["extendRight"], (keys) => m.tipSelect({ keys })),
+          m.tipSelectBar(),
+        ];
       case "drums":
-        return [keyed(["digits"], (keys) => m.tipDrumNumber({ keys })), keyed(["drumGrid"], (keys) => m.tipDrumGrid({ keys }))];
+        return [
+          keyed(["digits"], (keys) => m.tipDrumNumber({ keys })),
+          keyed(["drumGrid"], (keys) => m.tipDrumGrid({ keys })),
+          keyed(["extendRight"], (keys) => m.tipSelect({ keys })),
+        ];
       case "pitched":
-        return [m.tipStaffDoubleClick(), keyed(["rest"], (keys) => m.tipRest({ keys }))];
+        return [
+          m.tipStaffDoubleClick(),
+          keyed(["rest"], (keys) => m.tipRest({ keys })),
+          keyed(["extendRight"], (keys) => m.tipSelect({ keys })),
+        ];
       case "endSlot":
         return [keyed(["digits"], (keys) => m.tipAddBeat({ keys })), keyed(["confirmRest"], (keys) => m.tipAddRest({ keys }))];
       case "endSlotDrums":
@@ -122,12 +135,18 @@ export function tipText(context: TipContext, key: (id: string) => string): strin
       case "endSlotPitched":
         return [m.tipStaffDoubleClick(), keyed(["confirmRest"], (keys) => m.tipAddRest({ keys }))];
       case "selection":
-        return [keyed(["copy"], (keys) => m.tipCopy({ keys })), keyed(["deleteNote"], (keys) => m.tipDelete({ keys }))];
+        return [
+          keyed(["copy"], (keys) => m.tipCopy({ keys })),
+          keyed(["deleteNote"], (keys) => m.tipDelete({ keys })),
+          keyed(["loop"], (keys) => m.tipLoop({ keys })),
+          m.tipDragEdge(),
+        ];
       case "knob":
-        return [m.tipTypeValue(), m.tipCentre()];
+        return [m.tipTypeValue(), m.tipCentre(), m.tipFineDrag({ keys: shift })];
       case "ampKnob":
         return [m.tipDragUpDown(), m.tipPresetValue()];
       case "fader":
+        return [m.tipTypeValue(), m.tipZeroDb(), m.tipFineDrag({ keys: shift })];
       case "trackVolume":
         return [m.tipTypeValue(), m.tipZeroDb()];
       case "metronomeVolume":
@@ -141,11 +160,15 @@ export function tipText(context: TipContext, key: (id: string) => string): strin
       case "overviewResize":
         return [m.tipDragNames(), m.tipReset()];
       case "automationPoint":
-        return [m.tipDragPoint(), m.tipPointShape()];
+        return [
+          m.tipDragPoint(),
+          m.tipPointShape(),
+          keyed(["deleteNote"], (keys) => m.tipRemovePoint({ keys })),
+        ];
       case "automationLane":
         return [m.tipAddPoint(), m.tipFreePoint({ keys: shift })];
       case "drumTiles":
-        return [m.tipHit(), m.tipAccent({ keys: shift })];
+        return [m.tipHit(), m.tipAccent({ keys: shift }), m.tipDragTiles()];
       case "songTab":
         return [m.tipCloseTab(), m.tipReorderTabs()];
       case "panelTab":
@@ -163,11 +186,23 @@ export function tipText(context: TipContext, key: (id: string) => string): strin
       case "overviewEyeKeys":
         return [keyed(["palettePress"], (keys) => m.tipShowHide({ keys })), back()];
       case "trackListKeys":
-        return [keyed(["trackMove"], (keys) => m.tipMove({ keys })), keyed(["trackShow"], (keys) => m.tipShowOnly({ keys }))];
+        return [
+          keyed(["trackMove"], (keys) => m.tipMove({ keys })),
+          keyed(["trackShow"], (keys) => m.tipShowOnly({ keys })),
+          keyed(["trackLeave"], (keys) => m.tipBackToScore({ keys })),
+        ];
       case "drumGridKeys":
-        return [keyed(["gridMove"], (keys) => m.tipMove({ keys })), keyed(["gridToggle"], (keys) => m.tipSetHit({ keys }))];
+        return [
+          keyed(["gridMove"], (keys) => m.tipMove({ keys })),
+          keyed(["gridToggle"], (keys) => m.tipSetHit({ keys })),
+          keyed(["gridTriplet"], (keys) => m.tipTriplets({ keys })),
+        ];
       case "paletteKeys":
-        return [keyed(["paletteButtons"], (keys) => m.tipMove({ keys })), keyed(["palettePress"], (keys) => m.tipPress({ keys }))];
+        return [
+          keyed(["paletteButtons"], (keys) => m.tipMove({ keys })),
+          keyed(["palettePress"], (keys) => m.tipPress({ keys })),
+          back(),
+        ];
       case "panel":
         return [back()];
       case "field":

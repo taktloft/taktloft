@@ -12,7 +12,7 @@ at the right **where you are**.
 
 ## Tips
 
-Up to two keys or mouse gestures for the place you are in. The tip follows the mouse first: rest
+Up to four keys or mouse gestures for the place you are in. The tip follows the mouse first: rest
 it on a fader, a knob, a track's name, a tab or an automation lane, for example, and the tip says
 what that control understands, such as a right-click to type a fader's value. Elsewhere it
 follows the keyboard focus (the mixer, the track overview and the track list, the drum grid, the

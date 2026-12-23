@@ -1551,5 +1551,13 @@
   "tipSetPan": "{keys} set the pan",
   "tipShowOnly": "{keys} show only this track",
   "tipGoToTrackKey": "{keys} go to the track",
-  "tipAddDrumBeat": "{keys} type a drum number to add a beat"
+  "tipAddDrumBeat": "{keys} type a drum number to add a beat",
+  "tipSelect": "drag or {keys} to select",
+  "tipSelectBar": "double-click a beat to select its bar",
+  "tipLoop": "{keys} loop it",
+  "tipDragEdge": "drag an edge to resize",
+  "tipFineDrag": "{keys}+drag for fine steps",
+  "tipRemovePoint": "{keys} remove it",
+  "tipDragTiles": "drag to select",
+  "tipTriplets": "{keys} triplets"
 }

@@ -1276,5 +1276,13 @@
   "tipSetPan": "{keys} stellt das Panorama",
   "tipShowOnly": "{keys} nur diese Spur zeigen",
   "tipGoToTrackKey": "{keys} zur Spur gehen",
-  "tipAddDrumBeat": "{keys} Trommelnummer tippen fügt einen Schlag an"
+  "tipAddDrumBeat": "{keys} Trommelnummer tippen fügt einen Schlag an",
+  "tipSelect": "ziehen oder {keys} wählt aus",
+  "tipSelectBar": "Doppelklick auf einen Schlag wählt seinen Takt",
+  "tipLoop": "{keys} als Schleife",
+  "tipDragEdge": "Rand ziehen ändert die Auswahl",
+  "tipFineDrag": "{keys}+Ziehen für feine Schritte",
+  "tipRemovePoint": "{keys} entfernt ihn",
+  "tipDragTiles": "Ziehen wählt aus",
+  "tipTriplets": "{keys} Triolen"
 }
