@@ -109,17 +109,6 @@ struct Seg {
     hairpin: Option<Ramp>,
 }
 
-impl Seg {
-    fn shapes(&self) -> bool {
-        self.bend.is_some()
-            || self.whammy.is_some()
-            || self.fade.is_some()
-            || self.vibrato
-            || self.slide != 0
-            || self.hairpin.is_some()
-    }
-}
-
 /// A note span in whole notes before it is converted to seconds.
 #[derive(Clone, Debug)]
 struct Span {
@@ -520,6 +509,14 @@ fn compile_track(
                             slide: if fx.dead { 0 } else { fx.slide_flags },
                             hairpin: ramp.filter(|r| r.end != r.start && !fx.dead),
                         };
+                        // Whether anything shapes the note while it sounds.
+                        let shaped = !drums
+                            && (seg.bend.is_some()
+                                || seg.whammy.is_some()
+                                || seg.fade.is_some()
+                                || seg.vibrato
+                                || seg.slide != 0
+                                || seg.hairpin.is_some());
                         if note.tied
                             && (tremolo == 0 || drums || fx.dead)
                             && let Some(&i) = sounding.get(&(s, key))
@@ -528,7 +525,7 @@ fn compile_track(
                             let span = &mut spans[i];
                             span.end = end;
                             span.written_end = end;
-                            if !drums && (!span.segs.is_empty() || seg.shapes()) {
+                            if !span.segs.is_empty() || shaped {
                                 if span.segs.is_empty() {
                                     // The first note had no technique: an empty part to
                                     // time the tied one from.
@@ -628,7 +625,7 @@ fn compile_track(
                                 let_ring: fx.let_ring && !fx.dead && !fx.palm_mute,
                                 origin: start,
                                 written_end: end,
-                                segs: if !drums && seg.shapes() {
+                                segs: if shaped {
                                     vec![seg.clone()]
                                 } else {
                                     Vec::new()
@@ -776,7 +773,7 @@ fn note_curve(span: &Span, tempo: &TempoMap) -> Option<NoteCurve> {
             vibrato.get_or_insert(Vibrato { start: a, until: b }).until = b;
         }
         if let Some(ramp) = seg.hairpin {
-            if swell.last().is_none_or(|p| p.0 < a) {
+            if swell.last().is_none_or(|p| p.0 == /* ~ changed by cargo-mutants ~ */ a) {
                 swell.push((a, level));
             }
             level *= f64::from(ramp.end) / f64::from(ramp.start);

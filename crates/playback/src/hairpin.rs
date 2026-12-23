@@ -116,10 +116,10 @@ pub fn ramps(score: &Score, staff: &Staff) -> HashMap<Id, Ramp> {
             let (from, to) = (velocity(start), velocity(target));
             let t0 = run[0].1;
             let (end_beat, end_onset) = run[run.len() - 1];
-            let length = (end_onset + end_beat.bar_fill() - t0).to_f64();
+            let length = end_onset + end_beat.bar_fill() - t0;
             let at = |time: Rational| {
-                let f = if length > 0.0 {
-                    ((time - t0).to_f64() / length) as f32
+                let f = if length != Rational::ZERO {
+                    ((time - t0).to_f64() / length.to_f64()) as f32
                 } else {
                     0.0
                 };
