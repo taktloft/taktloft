@@ -15,10 +15,11 @@ use crate::automation::{self, AutomationCurve};
 use crate::curve::{NoteCurve, Vibrato, combine, strictly_rising};
 use crate::drums::drum_key;
 use crate::groove::BarFeel;
+use crate::hairpin::{self, Ramp};
 use crate::staff::StaffBars;
 use crate::tempo::{TempoMap, TempoPoint};
 use crate::unroll::{Occurrence, unroll};
-use crate::{hairpin, harmonic, repeat};
+use crate::{harmonic, repeat};
 
 /// A note as played: when, how long, which key, how hard.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -104,16 +105,8 @@ struct Seg {
     fade: Option<Fade>,
     vibrato: bool,
     slide: u8,
-}
-
-impl Seg {
-    fn shapes(&self) -> bool {
-        self.bend.is_some()
-            || self.whammy.is_some()
-            || self.fade.is_some()
-            || self.vibrato
-            || self.slide != 0
-    }
+    /// Its part of a hairpin that changes the loudness.
+    hairpin: Option<Ramp>,
 }
 
 /// A note span in whole notes before it is converted to seconds.
@@ -211,7 +204,7 @@ pub fn beat_times(feel: &BarFeel, occurrence: &Occurrence, voice: &Voice, out: &
     }
 }
 
-fn velocity(dynamic: Dynamic) -> f32 {
+pub(crate) fn velocity(dynamic: Dynamic) -> f32 {
     match dynamic {
         Dynamic::PPP => 0.25,
         Dynamic::PP => 0.35,
@@ -403,7 +396,7 @@ struct Carried {
     end: Rational,
     tremolo: u8,
     effects: NoteEffects,
-    /// Its loudness before the master gain (see `written`).
+    /// Its loudness at its end, before the master gain (see `written`).
     velocity: f32,
 }
 
@@ -428,10 +421,10 @@ fn compile_track(
         .iter()
         .map(|staff| StaffBars::new(score, staff))
         .collect();
-    let hairpins: Vec<HashMap<Id, f32>> = track
+    let hairpins: Vec<HashMap<Id, Ramp>> = track
         .staves
         .iter()
-        .map(|staff| hairpin::velocities(score, staff, velocity))
+        .map(|staff| hairpin::ramps(score, staff))
         .collect();
     for occurrence in bars {
         let feel = BarFeel::of(score, occurrence.bar, occurrence.length);
@@ -451,6 +444,9 @@ fn compile_track(
                 } in &times
                 {
                     let beat = &voice.beats[beat];
+                    let ramp = hairpins[s].get(&beat.id).copied();
+                    // How much louder or softer than at its start the beat ends.
+                    let swell = ramp.map_or(1.0, |r| r.end / r.start);
                     if beat.marks.ring_break {
                         ring_breaks.push((s, start));
                     }
@@ -511,7 +507,16 @@ fn compile_track(
                             fade: beat.marks.fade,
                             vibrato: fx.vibrato && !fx.dead,
                             slide: if fx.dead { 0 } else { fx.slide_flags },
+                            hairpin: ramp.filter(|r| r.end != r.start && !fx.dead),
                         };
+                        // Whether anything shapes the note while it sounds.
+                        let shaped = !drums
+                            && (seg.bend.is_some()
+                                || seg.whammy.is_some()
+                                || seg.fade.is_some()
+                                || seg.vibrato
+                                || seg.slide != 0
+                                || seg.hairpin.is_some());
                         if note.tied
                             && (tremolo == 0 || drums || fx.dead)
                             && let Some(&i) = sounding.get(&(s, key))
@@ -520,7 +525,7 @@ fn compile_track(
                             let span = &mut spans[i];
                             span.end = end;
                             span.written_end = end;
-                            if !drums && (!span.segs.is_empty() || seg.shapes()) {
+                            if !span.segs.is_empty() || shaped {
                                 if span.segs.is_empty() {
                                     // The first note had no technique: an empty part to
                                     // time the tied one from.
@@ -532,6 +537,7 @@ fn compile_track(
                                         fade: None,
                                         vibrato: false,
                                         slide: 0,
+                                        hairpin: None,
                                     });
                                 }
                                 span.segs.push(seg);
@@ -539,28 +545,27 @@ fn compile_track(
                             if let Some(c) = carried.get_mut(&(s, key)) {
                                 c.end = end;
                                 c.effects = fx.clone();
+                                c.velocity *= swell;
                             }
                             continue;
                         }
                         // A hit's own dynamic, else the hairpin's ramp, else the dynamic of
                         // the note a tie continues, else the beat's dynamic.
-                        let written =
-                            match fx.dynamic {
-                                Some(dynamic) => velocity(dynamic),
-                                None => hairpins[s].get(&beat.id).copied().unwrap_or_else(|| {
-                                    match before {
-                                        Some(c) => c.velocity,
-                                        None => velocity(beat.dynamic),
-                                    }
-                                }),
-                            };
+                        let written = match fx.dynamic {
+                            Some(dynamic) => velocity(dynamic),
+                            None => match (ramp, before) {
+                                (Some(ramp), _) => ramp.start,
+                                (None, Some(c)) => c.velocity,
+                                (None, None) => velocity(beat.dynamic),
+                            },
+                        };
                         carried.insert(
                             (s, key),
                             Carried {
                                 end,
                                 tremolo,
                                 effects: fx.clone(),
-                                velocity: written,
+                                velocity: written * swell,
                             },
                         );
                         let mut velocity = written * f32::from(gain) / 100.0;
@@ -620,7 +625,7 @@ fn compile_track(
                                 let_ring: fx.let_ring && !fx.dead && !fx.palm_mute,
                                 origin: start,
                                 written_end: end,
-                                segs: if !drums && seg.shapes() {
+                                segs: if shaped {
                                     vec![seg.clone()]
                                 } else {
                                     Vec::new()
@@ -732,6 +737,9 @@ fn note_curve(span: &Span, tempo: &TempoMap) -> Option<NoteCurve> {
     let mut pitch: Vec<Vec<(f64, f64)>> = Vec::new();
     let mut volume: Vec<Vec<(f64, f64)>> = Vec::new();
     let mut vibrato: Option<Vibrato> = None;
+    // Hairpins: each tied note's goes on from where the one before it left the loudness.
+    let mut swell: Vec<(f64, f64)> = Vec::new();
+    let mut level = 1.0;
     // A part that is `rest` before `from`, then follows `points`, and holds its last value.
     let part = |from: f64, rest: f64, points: Vec<(f64, f64)>| {
         let mut out = Vec::with_capacity(points.len() + 1);
@@ -764,6 +772,13 @@ fn note_curve(span: &Span, tempo: &TempoMap) -> Option<NoteCurve> {
         if seg.vibrato {
             vibrato.get_or_insert(Vibrato { start: a, until: b }).until = b;
         }
+        if let Some(ramp) = seg.hairpin {
+            if swell.last().is_none_or(|p| p.0 < a) {
+                swell.push((a, level));
+            }
+            level *= f64::from(ramp.end) / f64::from(ramp.start);
+            swell.push((b, level));
+        }
         // A slide in starts below or above the note and reaches it within a sixteenth.
         if n == 0 && seg.slide & (slide::IN_FROM_BELOW | slide::IN_FROM_ABOVE) != 0 {
             let from = if seg.slide & slide::IN_FROM_BELOW != 0 {
@@ -794,6 +809,7 @@ fn note_curve(span: &Span, tempo: &TempoMap) -> Option<NoteCurve> {
     let curve = NoteCurve {
         pitch: combine(&pitch, |x, y| x + y).unwrap_or_default(),
         volume: combine(&volume, |x, y| x * y).unwrap_or_default(),
+        swell,
         vibrato,
     };
     if curve.is_empty() {

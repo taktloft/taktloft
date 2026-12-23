@@ -8,7 +8,7 @@ use crate::string::StringVoice;
 use crate::testkit::compile;
 use crate::{Action, Attack, Event, Guitar, Kind, Mute, Pickup, Setup, Touch, etude};
 
-const FS: u32 = 48000;
+pub(super) const FS: u32 = 48000;
 
 fn pluck(pitch: f32) -> Action {
     Action::Pluck {
@@ -23,7 +23,7 @@ fn pluck(pitch: f32) -> Action {
 }
 
 /// Renders `seconds` with `actions` at the given times (seconds) on their strings.
-fn render(setup: &Setup, actions: &[(f64, u8, Action)], seconds: f64) -> Vec<f32> {
+pub(super) fn render(setup: &Setup, actions: &[(f64, u8, Action)], seconds: f64) -> Vec<f32> {
     let mut guitar = Guitar::new(setup, FS);
     let total = (seconds * f64::from(FS)) as usize;
     let mut out = vec![0.0f32; total];
@@ -79,7 +79,7 @@ fn hz(pitch: f64) -> f64 {
     440.0 * ((pitch - 69.0) / 12.0).exp2()
 }
 
-fn rms(x: &[f32]) -> f64 {
+pub(super) fn rms(x: &[f32]) -> f64 {
     (x.iter().map(|&s| f64::from(s).powi(2)).sum::<f64>() / x.len() as f64).sqrt()
 }
 
@@ -717,7 +717,7 @@ fn single_coils_are_brighter_than_humbuckers_and_bridge_than_neck() {
 
 /// One bar of 4/4 with `beats` on a standard-tuned guitar, compiled at 120 quarters per
 /// minute.
-fn bar_of(beats: Vec<model::Beat>) -> Performance {
+pub(super) fn bar_of(beats: Vec<model::Beat>) -> Performance {
     bar_in_section(beats, None)
 }
 
@@ -795,7 +795,7 @@ fn section_score(beats: Vec<model::Beat>, groove: Option<model::Groove>) -> mode
     }
 }
 
-fn quarter(marks: model::BeatMarks, notes: Vec<model::Note>) -> model::Beat {
+pub(super) fn quarter(marks: model::BeatMarks, notes: Vec<model::Note>) -> model::Beat {
     model::Beat {
         id: model::Id {
             origin: 9,
@@ -816,7 +816,7 @@ fn quarter(marks: model::BeatMarks, notes: Vec<model::Note>) -> model::Beat {
     }
 }
 
-fn fretted(string: u8, fret: u8, effects: model::NoteEffects) -> model::Note {
+pub(super) fn fretted(string: u8, fret: u8, effects: model::NoteEffects) -> model::Note {
     model::Note {
         id: model::Id {
             origin: 9,

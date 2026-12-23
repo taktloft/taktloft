@@ -30,6 +30,7 @@ mod mixer;
 mod presets;
 mod recue;
 mod session;
+mod swells;
 mod timeline;
 mod track_sounds;
 

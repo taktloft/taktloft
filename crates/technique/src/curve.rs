@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Continuous per-note curves (plan §12.2): how a note's pitch and loudness change while it
-//! sounds. Bends, whammy bar, slides, vibrato and fades are all turned into one
+//! sounds. Bends, whammy bar, slides, vibrato, fades and hairpins are all turned into one
 //! [`NoteCurve`] per note, which the player samples into pitch-bend and expression events.
 
 /// Vibrato as a finger plays it: ±¼ semitone at 5.5 Hz, setting in after a short delay.
@@ -29,6 +29,11 @@ pub struct NoteCurve {
     pub pitch: Vec<(f64, f64)>,
     /// Factor on the note's loudness, 0–1. Empty: 1.
     pub volume: Vec<(f64, f64)>,
+    /// How a hairpin makes the note louder or softer while it sounds: where the velocity a
+    /// note struck now would get is, as a factor of the velocity this one was struck with (so
+    /// it can go above 1). A velocity, not a gain: how loud a velocity is differs between
+    /// instruments, so each turns it into its own gain (#390). Empty: 1.
+    pub swell: Vec<(f64, f64)>,
     pub vibrato: Option<Vibrato>,
 }
 
@@ -87,7 +92,7 @@ pub fn combine(parts: &[Vec<(f64, f64)>], op: impl Fn(f64, f64) -> f64) -> Optio
 impl NoteCurve {
     /// Whether the curve changes nothing.
     pub fn is_empty(&self) -> bool {
-        self.pitch.is_empty() && self.volume.is_empty() && self.vibrato.is_none()
+        !self.bends() && !self.fades() && !self.swells()
     }
 
     /// Whether the pitch moves at all (bend, slide or vibrato).
@@ -98,6 +103,11 @@ impl NoteCurve {
     /// Whether the volume changes.
     pub fn fades(&self) -> bool {
         !self.volume.is_empty()
+    }
+
+    /// Whether a hairpin moves the loudness.
+    pub fn swells(&self) -> bool {
+        !self.swell.is_empty()
     }
 
     /// Semitones above the note's key at `t` seconds after its start, vibrato included.
@@ -129,6 +139,24 @@ impl NoteCurve {
         }
     }
 
+    /// The velocity factor of [`NoteCurve::swell`] at `t`.
+    pub fn swell_at(&self, t: f64) -> f64 {
+        if self.swell.is_empty() {
+            1.0
+        } else {
+            eval(&self.swell, t)
+        }
+    }
+
+    /// The highest velocity factor from `from` to `to` seconds after the note's start.
+    pub fn swell_peak(&self, from: f64, to: f64) -> f64 {
+        self.swell
+            .iter()
+            .filter(|p| p.0 > from && p.0 < to)
+            .map(|p| p.1)
+            .fold(self.swell_at(from).max(self.swell_at(to)), f64::max)
+    }
+
     /// The same curve for a part of the note that starts `dt` seconds later (one note of a
     /// trill or of tremolo picking): times count from there.
     pub fn shifted(&self, dt: f64) -> NoteCurve {
@@ -143,6 +171,7 @@ impl NoteCurve {
         NoteCurve {
             pitch: shift(&self.pitch),
             volume: shift(&self.volume),
+            swell: shift(&self.swell),
             vibrato: self.vibrato.map(|v| Vibrato {
                 start: v.start - dt,
                 until: v.until - dt,
@@ -172,6 +201,33 @@ mod tests {
         let s = c.shifted(0.5);
         assert!((s.pitch_at(0.0) - 1.0).abs() < 1e-9);
         assert!((s.pitch_at(0.5) - 2.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_swell_is_a_factor_that_may_pass_one_and_moves_with_the_note() {
+        let plain = NoteCurve::default();
+        assert!(plain.is_empty() && !plain.swells());
+        assert_eq!(
+            (plain.swell_at(0.5), plain.swell_peak(0.0, 1.0)),
+            (1.0, 1.0)
+        );
+        let c = NoteCurve {
+            swell: vec![(0.0, 1.0), (1.0, 2.0), (2.0, 0.5)],
+            ..NoteCurve::default()
+        };
+        assert!(c.swells() && !c.is_empty() && !c.fades() && !c.bends());
+        assert_eq!((c.swell_at(0.5), c.swell_at(3.0)), (1.5, 0.5));
+        assert_eq!(c.shifted(0.5).swell_at(0.25), 1.75);
+        // The peak lies inside the window, at its start or at its end.
+        assert_eq!(c.swell_peak(0.0, 2.0), 2.0);
+        assert_eq!(c.swell_peak(0.0, 0.5), 1.5);
+        assert_eq!(c.swell_peak(1.5, 2.0), 1.25);
+        // Only the volume makes a fade.
+        let fade = NoteCurve {
+            volume: vec![(0.0, 0.0), (1.0, 1.0)],
+            ..NoteCurve::default()
+        };
+        assert!(!fade.is_empty() && fade.fades() && !fade.swells());
     }
 
     #[test]

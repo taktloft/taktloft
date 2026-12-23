@@ -7,7 +7,8 @@
 //! over bar lines (grace beats don't count).
 //!
 //! Each beat's velocity is where the ramp is at its start, in time: the last beat under the
-//! hairpin is not quite there yet, the beat after it is. A hairpin without a target that goes
+//! hairpin is not quite there yet, the beat after it is. A held note goes on along the ramp
+//! while it sounds ([`Ramp::end`], #390), so its loudness meets the next attack's. A hairpin without a target that goes
 //! its way (a crescendo to a softer or the same dynamic, a decrescendo to a louder one, or
 //! nothing after it) goes one step from where it starts.
 
@@ -15,6 +16,8 @@ use std::collections::HashMap;
 
 use model::{Beat, Dynamic, Hairpin, Id, Score, Staff};
 use timing::Rational;
+
+use crate::compile::velocity;
 
 const DYNAMICS: [Dynamic; 8] = [
     Dynamic::PPP,
@@ -37,13 +40,16 @@ fn step(dynamic: Dynamic, up: bool) -> Dynamic {
     }]
 }
 
-/// The velocity of each beat of `staff` under a hairpin, by beat ID, with `velocity` the
-/// velocity of a dynamic. Beats without a hairpin aren't in it.
-pub(crate) fn velocities(
-    score: &Score,
-    staff: &Staff,
-    velocity: impl Fn(Dynamic) -> f32,
-) -> HashMap<Id, f32> {
+/// A beat's part of a hairpin: the velocities at its start and where the next beat starts.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Ramp {
+    pub start: f32,
+    pub end: f32,
+}
+
+/// The ramp of each beat of `staff` under a hairpin, by beat ID. Beats without a hairpin
+/// aren't in it.
+pub fn ramps(score: &Score, staff: &Staff) -> HashMap<Id, Ramp> {
     let mut out = HashMap::new();
     if !staff
         .bars
@@ -110,14 +116,21 @@ pub(crate) fn velocities(
             let (from, to) = (velocity(start), velocity(target));
             let t0 = run[0].1;
             let (end_beat, end_onset) = run[run.len() - 1];
-            let length = (end_onset + end_beat.bar_fill() - t0).to_f64();
-            for (beat, onset) in run {
-                let f = if length > 0.0 {
-                    ((onset - t0).to_f64() / length) as f32
+            let length = end_onset + end_beat.bar_fill() - t0;
+            let at = |time: Rational| {
+                let f = if length != Rational::ZERO {
+                    ((time - t0).to_f64() / length.to_f64()) as f32
                 } else {
                     0.0
                 };
-                out.insert(beat.id, from + (to - from) * f);
+                from + (to - from) * f
+            };
+            for (beat, onset) in run {
+                let ramp = Ramp {
+                    start: at(onset),
+                    end: at(onset + beat.bar_fill()),
+                };
+                out.insert(beat.id, ramp);
             }
         }
     }

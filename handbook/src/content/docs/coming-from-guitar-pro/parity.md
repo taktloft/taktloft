@@ -32,7 +32,7 @@ You need a free GitHub account.
 - [Editing](https://github.com/taktloft/taktloft/issues?q=is:issue%20is:open%20label:gp-parity%20label:%22area:%20editing%22%20sort:reactions-%2B1-desc):
   ways to enter and change notes, such as entering notes on a staff without tab.
 - [Playback](https://github.com/taktloft/taktloft/issues?q=is:issue%20is:open%20label:gp-parity%20label:%22area:%20playback%22%20sort:reactions-%2B1-desc):
-  what the song plays, such as hairpins that swell held notes.
+  what the song plays, such as the speed trainer and a fixed tempo.
 - [Sound](https://github.com/taktloft/taktloft/issues?q=is:issue%20is:open%20label:gp-parity%20label:%22area:%20sound%22%20sort:reactions-%2B1-desc):
   instruments, effects and the sound library.
 - [Import and export](https://github.com/taktloft/taktloft/issues?q=is:issue%20is:open%20label:gp-parity%20label:%22area:%20import%2Fexport%22%20sort:reactions-%2B1-desc):
