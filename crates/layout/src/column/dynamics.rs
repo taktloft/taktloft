@@ -15,6 +15,7 @@ use super::{Builder, MUSIC, Slot};
 use crate::VoiceDynamics;
 use crate::display::color;
 use crate::glyphs::{GlyphId, Smufl};
+use crate::rows::Row;
 
 const DYNAMIC_SIZE: f32 = MUSIC;
 
@@ -152,6 +153,7 @@ impl Builder<'_, '_> {
                 start = end;
                 continue;
             };
+            self.row(drawn, Row::Dynamics);
             let run = &marks[start..end];
             let centres: Vec<f32> = run.iter().map(|m| x[m.1]).collect();
             let widths: Vec<f32> = run.iter().map(|m| width(m.2)).collect();

@@ -15,7 +15,7 @@ use std::ops::Range;
 use model::Score;
 
 use crate::display::{DisplayList, GlyphItem, QuadItem, color, quad_kind};
-use crate::{Column, Layout};
+use crate::{Column, Layout, Placement};
 
 /// Thickness of a staff line, as in `ui/src/view/draw.ts`.
 pub const STAFF_LINE: f32 = 0.13;
@@ -70,13 +70,14 @@ impl Layout {
         };
         let columns: Vec<usize> = (system.first..system.end).collect();
         self.ensure_shown(score, &columns);
-        self.ensure_start(score, system.first);
-        let start = self.start_column(system.first).map(|c| (c, 0.0));
+        let start = self.placed_start(system.first).map(|c| (c, 0.0));
         let shown = columns
             .iter()
-            .filter_map(|&i| Some((self.shown_column(i)?, self.column_offset(i))));
-        let columns: Vec<(&Column, f32)> = start.into_iter().chain(shown).collect();
-        self.draw_row(&columns, system.width, at, canvas);
+            .filter_map(|&i| Some((self.placed_column(i)?, self.column_offset(i))));
+        let columns: Vec<(Column, f32)> = start.into_iter().chain(shown).collect();
+        if let Some(placement) = self.placement(index) {
+            self.draw_row(&columns, placement, system.width, at, canvas);
+        }
     }
 
     /// Draws the master bars `bars` of the horizontal view in one row, the first one's left
@@ -93,30 +94,31 @@ impl Layout {
         let mut width = 0.0;
         let mut columns = Vec::with_capacity(bars.len());
         for column in bars.filter_map(|i| self.column(i)) {
-            columns.push((column, width));
+            columns.push((self.place(column, &self.line), width));
             width += column.width;
         }
-        self.draw_row(&columns, width, at, canvas);
+        self.draw_row(&columns, &self.line, width, at, canvas);
         width
     }
 
     /// One system: its staff lines, `width` long, and its columns with their x in it.
     fn draw_row(
         &self,
-        columns: &[(&Column, f32)],
+        columns: &[(Column, f32)],
+        placement: &Placement,
         width: f32,
         at: [f32; 2],
         canvas: &mut dyn Canvas,
     ) {
         let mut staff_lines = DisplayList::default();
-        for staff in self.staves() {
+        for (staff, top) in self.staves().iter().zip(placement.staff_tops()) {
             for line in 0..staff.lines {
-                let y = staff.top + f32::from(line) * staff.line_spacing;
+                let y = top + f32::from(line) * staff.line_spacing;
                 staff_lines.line(0.0, y, width, y, STAFF_LINE, color::STAFF_LINE);
             }
         }
         let lists = std::iter::once((&staff_lines, 0.0))
-            .chain(columns.iter().map(|&(column, x)| (&column.display, x)));
+            .chain(columns.iter().map(|(column, x)| (&column.display, *x)));
         for (list, x) in lists.clone() {
             for quad in &list.quads {
                 canvas.quad(&QuadItem {

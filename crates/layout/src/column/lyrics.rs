@@ -14,6 +14,7 @@ use super::Builder;
 use crate::display::color;
 use crate::glyphs::text_width;
 use crate::lanes::LYRIC_LINE;
+use crate::rows::Row;
 
 const LYRIC_SIZE: f32 = 1.5;
 /// Width of the hyphen drawn after a syllable, with the space around it.
@@ -81,6 +82,7 @@ impl Builder<'_, '_> {
             let Some(first) = lanes.lyrics else {
                 continue;
             };
+            self.row(drawn, Row::Lyrics);
             // One beat per point in time (the first voice's), in time order.
             let mut found: Vec<_> = self
                 .slots

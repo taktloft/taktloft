@@ -3151,6 +3151,8 @@ dependencies = [
  "io-gp",
  "model",
  "nalgebra",
+ "proptest",
+ "testgen",
  "timing",
  "ttf-parser",
 ]

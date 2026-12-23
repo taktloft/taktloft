@@ -3,9 +3,11 @@
 
 // Geometry: scale, systems, columns and bars in the world, and what part of it is visible.
 
+import type { Staff } from "../bridge/protocol";
 import type { Camera } from "../renderer";
 import { BASE_SCALE, PAGE_MARGIN, SYSTEM_GAP } from "./constants";
 import { ViewCore } from "./core";
+import { stavesIn, systemAt } from "./systems";
 
 export abstract class ViewGeometry extends ViewCore {
   /** CSS pixels per staff space. */
@@ -37,19 +39,31 @@ export abstract class ViewGeometry extends ViewCore {
     return Math.max(40, this.widthInStaffSpaces - 2 * PAGE_MARGIN);
   }
 
-  /** Vertical distance from one system's top to the next one's (page view). */
-  get pitch(): number {
-    return (this.system?.height ?? 0) + SYSTEM_GAP;
-  }
-
   /** World y of the top of system `k` (page view; the horizontal view has one, at 0). */
   systemTop(k: number): number {
-    return this.isPage ? PAGE_MARGIN + k * this.pitch : 0;
+    return this.isPage ? (this.systems[k]?.top ?? PAGE_MARGIN) : 0;
+  }
+
+  /** The height of system `k` (the horizontal view has one). */
+  systemHeight(k: number): number {
+    return (this.isPage ? this.systems[k]?.height : this.system?.height) ?? 0;
+  }
+
+  /** The drawn staves of system `k`, their tops counted from the system's top. */
+  stavesOf(k: number): Staff[] {
+    return this.system ? stavesIn(this.system, this.isPage ? this.systems[k] : undefined) : [];
+  }
+
+  /** The page-view system at world y: the nearest one above the first and below the last. */
+  protected systemNear(y: number): number {
+    return Math.max(0, systemAt(this.systems, y));
   }
 
   /** Total height of what is scrolled through. */
   contentHeight(): number {
-    return this.isPage ? PAGE_MARGIN + this.systems.length * this.pitch : (this.system?.height ?? 0);
+    if (!this.isPage) return this.system?.height ?? 0;
+    const last = this.systems.length - 1;
+    return last < 0 ? PAGE_MARGIN : this.systemTop(last) + this.systemHeight(last) + SYSTEM_GAP;
   }
 
   /** Index of the page-view system that holds master bar `bar`. */
@@ -75,6 +89,11 @@ export abstract class ViewGeometry extends ViewCore {
     return this.isPage ? this.systemTop(this.systemOf(index)) : 0;
   }
 
+  /** The drawn staves of the system a column is in. */
+  columnStaves(index: number): Staff[] {
+    return this.stavesOf(this.isPage ? this.systemOf(index) : 0);
+  }
+
   /** World x of where master bar `bar` ends (page view: at its system's end if it ends it). */
   protected barEndX(bar: number): number {
     if (!this.isPage) return this.offsets[Math.min(bar + 1, this.offsets.length - 1)];
@@ -95,8 +114,8 @@ export abstract class ViewGeometry extends ViewCore {
     if (count === 0) return [0, -1];
     const top = this.y;
     const bottom = this.y + this.canvas.clientHeight / this.scale;
-    const first = Math.floor((top - PAGE_MARGIN) / this.pitch);
-    const last = Math.floor((bottom - PAGE_MARGIN) / this.pitch);
+    const first = this.systemNear(top);
+    const last = this.systemNear(bottom);
     return [Math.max(0, first - extra), Math.min(count - 1, last + extra)];
   }
 

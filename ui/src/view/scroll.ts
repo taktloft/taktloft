@@ -3,6 +3,7 @@
 
 // Scrolling: the camera's position and its limits.
 
+import { SYSTEM_GAP } from "./constants";
 import { ViewLookup } from "./lookup";
 
 export abstract class ViewScroll extends ViewLookup {
@@ -14,16 +15,18 @@ export abstract class ViewScroll extends ViewLookup {
     const system = this.system;
     const model = system?.modelStaves[staff];
     if (!system || !model) return;
+    const column = this.cursor?.column ?? 0;
+    const staves = this.columnStaves(column);
     let top = Infinity;
     let bottom = -Infinity;
     for (const index of [model.standard, model.tab]) {
-      const drawn = index >= 0 ? system.staves[index] : undefined;
+      const drawn = index >= 0 ? staves[index] : undefined;
       if (!drawn) continue;
       top = Math.min(top, drawn.top);
       bottom = Math.max(bottom, drawn.top + (drawn.lines - 1) * drawn.lineSpacing);
     }
     if (!Number.isFinite(top)) return;
-    const base = this.columnY(this.cursor?.column ?? 0);
+    const base = this.columnY(column);
     top += base - 2;
     bottom += base + 2;
     const visible = this.canvas.clientHeight / this.scale;
@@ -85,7 +88,8 @@ export abstract class ViewScroll extends ViewLookup {
     const visible = this.canvas.clientHeight / this.scale;
     // The page view scrolls until the last system is at the top; the horizontal view has
     // one system, which shows entirely.
-    const limit = this.isPage ? this.contentHeight() - Math.min(visible, this.pitch) : this.contentHeight() - visible;
+    const lastSystem = this.systemHeight(this.systems.length - 1) + SYSTEM_GAP;
+    const limit = this.contentHeight() - (this.isPage ? Math.min(visible, lastSystem) : visible);
     this.y = Math.max(0, Math.min(Math.max(0, limit), this.y));
   }
 }

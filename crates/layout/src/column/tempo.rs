@@ -13,6 +13,7 @@ use timing::Rational;
 use super::{Builder, EVENT_END};
 use crate::display::color;
 use crate::glyphs::{GlyphId, Smufl, text_width};
+use crate::rows::Row;
 
 /// Size of the text, and of the note (a music size: 4.0 is a notehead's own).
 const TEMPO_TEXT: f32 = 1.3;
@@ -166,6 +167,7 @@ impl Builder<'_, '_> {
         let Some(baseline) = self.cx.layout.system_lanes().tempo else {
             return;
         };
+        self.row(0, Row::Tempo);
         let mut pen = f32::MIN;
         for mark in self.tempo_marks() {
             let mut left = (self.x_at_time(x, mark.time) - BEFORE_BEAT).max(pen);

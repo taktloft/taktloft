@@ -48,7 +48,7 @@ const place = (column, local, staff = 0) =>
     ([column, local, staff]) => {
       const v = window.taktloft.view;
       const model = v.system.modelStaves[staff];
-      const drawn = v.system.staves[model.standard >= 0 ? model.standard : model.tab];
+      const drawn = v.columnStaves(column)[model.standard >= 0 ? model.standard : model.tab];
       return { x: (v.columnX(column) + local - v.x) * v.scale, y: (v.columnY(column) + drawn.top + ((drawn.lines - 1) / 2) * drawn.lineSpacing - v.y) * v.scale };
     },
     [column, local, staff],

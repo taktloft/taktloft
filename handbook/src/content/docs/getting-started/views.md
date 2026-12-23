@@ -36,7 +36,11 @@ While the song plays: [Scroll while it plays](/getting-started/play/#scroll-whil
 
 ## The page view
 
-- Each line is stretched to end at the right edge; the last line only a little.
+- Each line is stretched to end at the right edge; the last line only a little. Taktloft chooses
+  the line breaks for the whole song together, so that no line is much wider spaced than its
+  neighbours and the last one isn't left with a single bar where that can be helped.
+- Each line is as high as its notes and marks need: a line with chord diagrams and lyrics takes
+  more room than one without.
 - Every line starts with the clef and the key signature; the time signature appears where it
   changes. Endings and ties carry on into the next line.
 - Bar numbers stand above every bar, unless the [stylesheet](/how-to/stylesheet/#notation)
@@ -83,6 +87,8 @@ drums show a drum staff. Besides the notes the score draws:
 - **Text:** tuplet brackets, grace notes, chord names and diagrams
   ([Chord diagrams](/how-to/chord-diagrams/)) and lyrics ([Lyrics](/how-to/lyrics/)).
 
-Marks never overlap: labels in one row move apart, ledger lines get room, and a section name is
-shortened when the next section starts soon. The Guitar Pro marks still to come (fermatas,
+Marks keep clear of the notes and of each other: labels in one row move apart, very high and low
+notes push what is above and below them away, and a section name is shortened when the next
+section starts soon. In the horizontal view the staves move apart only where something would
+collide, and then stay there while you edit. The Guitar Pro marks still to come (fermatas,
 fingering, wah and others) are on the roadmap: [Guitar Pro parity](/coming-from-guitar-pro/parity/).

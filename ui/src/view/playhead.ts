@@ -9,8 +9,9 @@ import { ViewScroll } from "./scroll";
 
 export abstract class ViewPlayhead extends ViewScroll {
   protected drawPlayhead(): void {
-    const staves = this.system?.staves;
-    if (this.playhead === null || !staves || staves.length === 0) return;
+    const k = this.isPage ? this.systemOf(this.playheadBar) : 0;
+    const staves = this.stavesOf(k);
+    if (this.playhead === null || staves.length === 0) return;
     const first = staves[0];
     const last = staves[staves.length - 1];
     const top = first.top - 2;
@@ -19,7 +20,7 @@ export abstract class ViewPlayhead extends ViewScroll {
       this.overlay.push(this.playhead, top, this.playhead, bottom, 0.22, ROLE_PLAYHEAD);
       return;
     }
-    const y = this.systemTop(this.systemOf(this.playheadBar));
+    const y = this.systemTop(k);
     const x = PAGE_MARGIN + this.playhead;
     this.overlay.push(x, y + top, x, y + bottom, 0.22, ROLE_PLAYHEAD);
   }
@@ -66,8 +67,9 @@ export abstract class ViewPlayhead extends ViewScroll {
     if (this.playhead === null) return false;
     const visible = this.canvas.clientHeight / this.scale;
     if (this.isPage) {
-      const top = this.systemTop(this.systemOf(this.playheadBar));
-      return top + (this.system?.height ?? 0) > this.y && top < this.y + visible;
+      const k = this.systemOf(this.playheadBar);
+      const top = this.systemTop(k);
+      return top + this.systemHeight(k) > this.y && top < this.y + visible;
     }
     return this.playhead >= this.x && this.playhead <= this.x + this.widthInStaffSpaces;
   }
@@ -82,6 +84,15 @@ export abstract class ViewPlayhead extends ViewScroll {
     return this.playhead > this.x + width * 0.85 || this.playhead < this.x;
   }
 
+  /** How far into system `to` the camera is when it shows the staves it shows in `from` now. */
+  private sameStaves(from: number, to: number): number {
+    const into = this.y - this.systemTop(from);
+    const [old, next] = [this.stavesOf(from), this.stavesOf(to)];
+    // The first staff that is wholly in view keeps its place.
+    const k = Math.max(0, old.findIndex((staff) => staff.top >= into));
+    return into + (next[k]?.top ?? 0) - (old[k]?.top ?? 0);
+  }
+
   /** Scrolls so the playhead stays in view: when it nears the right edge (or is out of
    * view), it moves to a fifth of the width from the left. Not while the user has scrolled
    * away (`following` is off). */
@@ -94,14 +105,14 @@ export abstract class ViewPlayhead extends ViewScroll {
       // starts near the top. Inside a system the user's scrolling is left alone.
       const system = this.systemOf(this.playheadBar);
       const top = this.systemTop(system);
-      const height = this.system?.height ?? 0;
+      const height = this.systemHeight(system);
       const visible = this.canvas.clientHeight / this.scale;
       const previous = this.followedSystem;
       const outside = top + height <= this.y || top >= this.y + visible;
       if (system === previous && !outside) return;
       this.followedSystem = system;
       if (!outside && top >= this.y && top + height <= this.y + visible) return;
-      const into = previous === null || previous === system ? -3 : this.y - this.systemTop(previous);
+      const into = previous === null || previous === system ? -3 : this.sameStaves(previous, system);
       this.y = Math.max(0, top + Math.min(Math.max(into, -3), Math.max(-3, height - visible + 3)));
       this.clampScroll();
       this.fetchMissing();

@@ -13,6 +13,7 @@ use super::{Bare, Builder, MUSIC};
 use crate::display::{DisplayList, color};
 use crate::glyphs::{GlyphId, Smufl, text_width};
 use crate::notation::bend_label;
+use crate::rows::Row;
 
 const LANE_TEXT: f32 = 1.1;
 const LINE: f32 = 0.12;
@@ -197,12 +198,15 @@ impl Builder<'_, '_> {
     /// Tremolo picking: slashes across the stems of the beats that have it. Called after the
     /// beams are drawn, which fix where the stems end.
     pub(super) fn draw_tremolo_picking(&mut self, x: &[f32]) {
-        for shape in &self.shapes {
-            let slot = &self.slots[shape.slot];
-            let slashes = slot.beat.marks.tremolo_picking.min(3);
-            if slashes == 0 || slot.beat.is_rest() {
+        for s in 0..self.shapes.len() {
+            let shape = &self.shapes[s];
+            let slashes = self.slots[shape.slot].beat.marks.tremolo_picking.min(3);
+            if slashes == 0 || self.slots[shape.slot].beat.is_rest() {
                 continue;
             }
+            self.row(shape.staff, Row::Notes);
+            let shape = &self.shapes[s];
+            let slot = &self.slots[shape.slot];
             let Some(stem) = shape.stem else {
                 if let Some(bare) = shape.bare {
                     draw_bare_tremolo(&mut self.display, x[slot.event], slashes, bare);

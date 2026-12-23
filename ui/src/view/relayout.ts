@@ -57,7 +57,12 @@ export abstract class ViewRelayout extends ViewTabs {
     const want = this.trackRoom > 0 ? Math.ceil(this.trackRoom / this.scale) + 2 : 0;
     if (!system || want === this.sentRoom) return false;
     const limit = Math.max(want, this.sentRoom) + 3;
-    return trackBands(system).some((band) => band.bottom - band.top < limit);
+    const systems = this.isPage ? this.systems.keys() : [0];
+    for (const k of systems) {
+      const bands = trackBands(system, this.stavesOf(k), this.systemHeight(k));
+      if (bands.some((band) => band.bottom - band.top < limit)) return true;
+    }
+    return false;
   }
 
   /** Switches between the horizontal and the page view, keeping the bar in view. */

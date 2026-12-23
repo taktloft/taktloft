@@ -201,10 +201,10 @@
     "TS2532": 1
   },
   "src/view/selection.ts": {
-    "TS18048": 13,
+    "TS18048": 6,
     "TS2322": 13,
     "TS2345": 2,
-    "TS2532": 4
+    "TS2532": 3
   },
   "src/widgets/bendeditor.tsx": {
     "TS18048": 8,

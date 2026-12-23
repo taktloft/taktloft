@@ -64,7 +64,7 @@ Facts used here, with sources: [`knowledge/tauri-webview.md`](../../knowledge/ta
    that remember the bar, ledger lines, stem directions per beam group, beams with slope and
    secondary beams and beamlets, flags, rests, dots, tuplet numbers on beamed groups, clefs,
    key and time signatures, bar numbers, section names.
-   Since the notation pass (2026-11-16): repeats and endings, jump texts, ties and slurs (curves made of quads), hammer-on and pull-off arcs, slides, tuplet brackets, grace notes and common techniques in lanes above the staff. Since the notation polish (2026-11-17): tremolo picking (slashes on stems, also on tab rhythm stems), trills, slap/pop/tap, fades and whammy bar dips (`model::BeatMarks`, new lanes), and a basic skyline: `Layout::new` estimates how far each song's notes reach beyond the lines (`notation::pitch_reach`) and gives the staff that much room, bar numbers move above ledger lines, labels of a lane are spread so they don't overlap, section names are cut short before the next section, and directions get a second row. The room is the same in every system (staff tops are global, not per system). Not yet: fermatas, wide vibrato, wah-wah, fingering (the importer skips them), skylines per system, collision avoidance between voices and between curves and stems.
+   Since the notation pass (2026-11-16): repeats and endings, jump texts, ties and slurs (curves made of quads), hammer-on and pull-off arcs, slides, tuplet brackets, grace notes and common techniques in lanes above the staff. Since the notation polish (2026-11-17): tremolo picking (slashes on stems, also on tab rhythm stems), trills, slap/pop/tap, fades and whammy bar dips (`model::BeatMarks`, new lanes), and a basic skyline: `Layout::new` estimates how far each song's notes reach beyond the lines (`notation::pitch_reach`) and gives the staff that much room, bar numbers move above ledger lines, labels of a lane are spread so they don't overlap, section names are cut short before the next section, and directions get a second row. That room is the horizontal view's; the page view stacks each system by its own skylines ([page view](0004-page-view.md), #167). Ties and slurs rise over the other voice's notes. Not yet: fermatas, wide vibrato, wah-wah, fingering (the importer skips them).
 
 5. **Display lists made for the GPU.** Two item kinds, each one GPU instance: a **glyph**
    (16 bytes: x, y, size, glyph number, colour role) and a **quad** (24 bytes: two points,
@@ -296,24 +296,9 @@ out in 4.8 / 36 ms on 16 threads.
   laying out a whole column again is fast enough. **Page view (2026-11-16):** still no cache
   of bar layouts: the natural columns are the cache; a width change breaks again (cheap) and
   lays out only the stretched columns of the systems in view.
-- **Page view (M1, 2026-11-16).** `Layout::set_page(width)` cuts the columns into systems by
-  greedy filling on their natural widths (all columns are laid out first; the benchmark
-  song takes 13 ms, the monster 58 ms in release builds, against 0.7 and 3 ms for the
-  horizontal first screen), then justifies each system: a column's **fixed** part (what is
-  before its first event: signatures, padding) stays, everything after it is stretched by the
-  system's `scale` (≤ 2, last system ≤ 1.3). A stretched column is laid out again with that
-  factor on demand (`ensure_shown`, ~0.1 ms each) for the systems the UI asks for; the
-  natural columns stay as they are. A system after the first starts with a **start column**
-  (opening bar line, clefs, the key of the previous bar; the volta line if an ending goes
-  on), sent with the system's first column under the index `START | column`. The update's
-  offsets are x within the system, followed by a table of systems (version 3). An edit
-  lays out its column again, then `rebreak` starts at its system and stops where a boundary
-  agrees with the old ones; the engine answers with the changed columns the UI holds
-  (`sent`). The playhead's x is inside the stretched system; the UI finds the system from
-  the bar. Edit in page view: median 0.7 ms (benchmark) and 2.9 ms (monster), against 0.35
-  and 1.7 ms horizontally. The UI shows a continuous vertical scroll; paper pages, margins
-  and page breaks (plan §11 step 5) belong to printing in M4.
-- **Not done in S2:** skylines, the engraving listed in
+- **The page view** (M1; system breaking and vertical layout, #168 and #167) has a page of its
+  own: [0004-page-view.md](0004-page-view.md).
+- **Not done in S2:** the engraving listed in
   decision 4, mouse selection beyond placing the cursor, the playback cursor, the engine in
   WebAssembly (the web viewer, 2a). The spike's app shows the demo song or a file given on the
   command line. (Open dialog, drag and drop and the track list followed in M1, 2026-11-16.)

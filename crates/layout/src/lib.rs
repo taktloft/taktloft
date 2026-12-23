@@ -10,11 +10,11 @@
 //! the columns after it only move.
 //!
 //! The **page view** ([`Layout::set_page`]) cuts the same columns into systems that fill a
-//! given width (greedy line breaking on the columns' natural widths) and justifies each
+//! given width (total-fit line breaking on the columns' natural widths, `breaking.rs`) and justifies each
 //! system by stretching the elastic part of its columns' spacing ([`SystemBreak::scale`]):
 //! the natural columns are kept, a stretched column is laid out again on demand
 //! ([`Layout::ensure_shown`]). A system after the first starts with its clefs and key
-//! signature ([`Layout::ensure_start`]). An edit re-breaks from its system on and stops where
+//! signature ([`Layout::ensure_start`]). An edit re-breaks from its column on and stops where
 //! the breaks line up with the old ones again ([`Layout::rebreak`]).
 //!
 //! Spacing is **time-aligned** (plan §11, step 2): inside a column, x positions belong to
@@ -42,6 +42,7 @@ use model::{Bar, Id, InstrumentKind, Score, Switch, TimelineBar};
 use timing::Rational;
 
 mod access;
+mod breaking;
 mod column;
 mod columns;
 mod curves;
@@ -52,10 +53,15 @@ mod lanes;
 mod new;
 pub mod notation;
 mod page;
+mod placement;
+mod rows;
 pub mod svg;
 
+pub use breaking::BreakRule;
 pub use lanes::{Lanes, SystemLanes};
+pub use placement::Placement;
 
+use breaking::Breaker;
 use display::{BarTarget, BeatTarget, DisplayList, NoteTarget};
 
 /// Distance between the lines of a tab staff, in staff spaces.
@@ -145,12 +151,15 @@ pub struct Column {
     /// x of its first event: what lies before it (signatures, padding) doesn't stretch in
     /// the page view; everything after it does.
     pub fixed: f32,
-    /// Items sorted by drawn staff (stable, so each staff keeps its drawing order):
+    /// Items sorted by drawn staff and, in a staff, by row ([`rows::Row`]; stable, so a row
+    /// keeps its drawing order):
     /// `glyph_bands[k] .. glyph_bands[k + 1]` are the glyphs of staff `k`, likewise for quads.
     /// The UI draws only the staves in view (plan §11: only visible parts are drawn).
     pub display: DisplayList,
     pub glyph_bands: Vec<u32>,
     pub quad_bands: Vec<u32>,
+    /// Where the items of each row begin: a system moves them as a whole ([`placement`]).
+    pub(crate) runs: Vec<rows::Run>,
     pub bars: Vec<BarTarget>,
     pub beats: Vec<BeatTarget>,
     pub notes: Vec<NoteTarget>,
@@ -190,10 +199,6 @@ pub struct Layout {
     chords: Vec<(usize, u8)>,
     /// The grand staves: the first and the last drawn staff a brace joins (issue #142).
     braces: Vec<(usize, usize)>,
-    /// Where each staff's band starts: at the top of the space it needs above it (room for
-    /// stems, its lanes). Everything drawn below that line, down to the next band, belongs
-    /// to the staff.
-    band_tops: Vec<f32>,
     height: f32,
     /// Where each master bar starts; one more entry than there are master bars.
     starts: Vec<Rational>,
@@ -204,6 +209,12 @@ pub struct Layout {
     /// Local bar → the master bars its region covers.
     local_bars: HashMap<Id, Range<usize>>,
     columns: Vec<Option<Column>>,
+    /// Where a system must or must not start, by column; empty: anywhere
+    /// ([`Layout::set_break_rules`]).
+    break_rules: Vec<BreakRule>,
+    /// The horizontal view: where the staves and rows of its one long system are
+    /// ([`Layout::fit_line`]).
+    line: Placement,
     /// The page view: where the systems break. `None` in the horizontal view.
     page: Option<Page>,
     /// Page view: the columns of the systems as they are drawn (stretched), laid out on
@@ -230,9 +241,13 @@ pub struct SystemBreak {
 
 #[derive(Clone, Debug)]
 struct Page {
-    /// The width the systems are cut for, in staff spaces.
-    avail: f32,
+    /// The best breaks for the width the systems are cut for.
+    breaker: Breaker,
     systems: Vec<SystemBreak>,
+    /// Per natural column: its outline, once a system has asked for it.
+    outlines: Vec<Option<Vec<placement::Piece>>>,
+    /// Per system: where its staves and rows are.
+    placements: Vec<Placement>,
     /// Per column: x of its left edge in its system; one more for the end of the last.
     offsets: Vec<f32>,
 }

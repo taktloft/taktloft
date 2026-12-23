@@ -85,7 +85,7 @@ async function clickBeat(systemIndex) {
       for (const beat of col.beats) {
         const model = v.system.modelStaves[beat.staff];
         if (model.instrument !== 0 || beat.noteCount === 0 || beat.voice !== 0) continue;
-        const staff = v.system.staves[model.tab >= 0 ? model.tab : model.standard];
+        const staff = v.stavesOf(k)[model.tab >= 0 ? model.tab : model.standard];
         const worldX = v.columnX(c) + beat.x;
         const worldY = v.systemTop(k) + staff.top + (staff.lines - 1) * staff.lineSpacing / 2;
         return { column: c, x: (worldX - v.x) * v.scale, y: (worldY - v.y) * v.scale };
@@ -101,7 +101,7 @@ async function clickBeat(systemIndex) {
 }
 let click = await clickBeat(0);
 check(click && click.cursor === click.column, `click in system 0 puts the cursor on bar ${click?.column}`);
-await view(() => window.taktloft.view.scrollBy(0, window.taktloft.view.pitch));
+await view(() => window.taktloft.view.scrollTo(0, window.taktloft.view.systemTop(1) - 2));
 await settle();
 click = await clickBeat(1);
 check(click && click.cursor === click.column, `click in system 1 puts the cursor on bar ${click?.column}`);
@@ -131,6 +131,43 @@ await settle();
 state = await info();
 check(state.page && state.systems > 1, "V switches back to the page view");
 
+// Each line is as high as its music needs (#167): the first has a tempo mark, a section and a
+// chord diagram, others have none.
+const lines = await view(() => window.taktloft.view.systems.map((s) => ({ top: s.top, height: s.height, staffTops: s.staffTops })));
+check(new Set(lines.map((l) => l.height.toFixed(1))).size > 1, `lines have their own heights (${lines.map((l) => l.height.toFixed(0)).join(", ")})`);
+check(
+  lines.every((l, k) => (k === 0 || l.top >= lines[k - 1].top + lines[k - 1].height) && l.staffTops.every((t, i) => t > (l.staffTops[i - 1] ?? 0) && t < l.height)),
+  "lines and staves are below each other",
+);
+// A very high note makes its line higher; the staff being edited stays where it is on the screen.
+const edited = () =>
+  view(() => {
+    const v = window.taktloft.view;
+    const c = v.cursor.column;
+    const k = v.systemOf(c);
+    const tab = v.columnStaves(c)[v.system.modelStaves[v.cursor.staff].tab];
+    return { y: v.columnY(c) + tab.top - v.y, height: v.systemHeight(k) };
+  });
+await view((c) => {
+  const v = window.taktloft.view;
+  const beat = v.columns.get(c).beats.find((b) => b.voice === 0 && b.staff === 0);
+  v.setCursor({ staff: 0, column: c, bar: v.system.masterBars[c], voice: 0, beat: beat.id, string: 5 });
+  v.scrollTo(0, v.systemTop(1) + 3);
+}, state.first[1][0]);
+await settle();
+const calm = await edited();
+await page.keyboard.type("24");
+await settle();
+const high = await edited();
+check(high.height > calm.height + 1, `a high note makes its line higher (${calm.height.toFixed(1)} -> ${high.height.toFixed(1)})`);
+check(Math.abs(high.y - calm.y) < 0.01, `the staff being edited stays in place (${calm.y.toFixed(2)} -> ${high.y.toFixed(2)})`);
+await page.keyboard.press("Control+z");
+await settle();
+if (Math.abs((await edited()).height - calm.height) > 0.01) await page.keyboard.press("Control+z");
+await settle();
+const undone = await edited();
+check(Math.abs(undone.height - calm.height) < 0.01 && Math.abs(undone.y - calm.y) < 0.01, "undo makes the line as high as before");
+
 // A drag that reaches the bottom edge scrolls the page view down (#327); the selection starts
 // where the drag started, in a system scrolled out of view.
 await view(() => window.taktloft.view.scrollTo(0, 0));
@@ -143,7 +180,7 @@ const startAt = await view(() => {
     const beat = col?.beats.find((b) => b.voice === 0 && v.system.modelStaves[b.staff].instrument === 0);
     if (!beat) continue;
     const model = v.system.modelStaves[beat.staff];
-    const staff = v.system.staves[model.tab >= 0 ? model.tab : model.standard];
+    const staff = v.stavesOf(0)[model.tab >= 0 ? model.tab : model.standard];
     const worldY = v.systemTop(0) + staff.top + ((staff.lines - 1) * staff.lineSpacing) / 2;
     return { column: c, x: (v.columnX(c) + beat.x - v.x) * v.scale, y: (worldY - v.y) * v.scale, height: v.canvas.clientHeight };
   }
@@ -211,7 +248,7 @@ await settle();
 await page.evaluate(() => document.getElementById("score").focus());
 for (const k of [0, 1]) {
   const column = await view((k) => window.taktloft.view.systems[k].first, k);
-  await view((k) => window.taktloft.view.scrollTo(0, k * window.taktloft.view.pitch), k);
+  await view((k) => window.taktloft.view.scrollTo(0, window.taktloft.view.systemTop(k)), k);
   await settle();
   await view((column) => {
     const v = window.taktloft.view;

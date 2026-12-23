@@ -20,6 +20,8 @@ export abstract class ViewCore {
   offsets: Float32Array<ArrayBufferLike> = new Float32Array(1);
   readonly columns = new Map<number, ColumnData>();
   protected readonly pending = new Set<number>();
+  /** An update dropped columns: the horizontal view's background load fetches them again. */
+  protected droppedColumns = false;
   zoom = 1;
   x = -2;
   y = 0;

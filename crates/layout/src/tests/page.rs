@@ -5,7 +5,7 @@
 
 use super::*;
 
-fn paged(score: &Score, width: f32) -> Layout {
+pub(super) fn paged(score: &Score, width: f32) -> Layout {
     let mut layout = Layout::new(score, Options::default());
     layout.set_page(score, width);
     layout
@@ -99,7 +99,6 @@ fn a_system_starts_with_clefs_and_the_key_but_the_time_signature_only_where_it_c
     assert!(systems.len() > 4);
     let mut keyed = 0;
     for system in &systems[1..] {
-        layout.ensure_start(&score, system.first);
         let start = layout.start_column(system.first).unwrap();
         // A clef on the standard staff and the tab clef.
         assert_eq!(glyph_count(start, Smufl::GClef8vb), 1);
@@ -134,11 +133,10 @@ fn an_ending_that_goes_on_in_the_next_system_continues_its_bracket() {
     for bar in &mut score.master_bars[8..14] {
         bar.alternate_endings = 0b1;
     }
-    let mut layout = paged(&score, 100.0);
+    let layout = paged(&score, 100.0);
     let y = layout.system_lanes().volta.unwrap();
     let mut continued = 0;
     for system in layout.systems().to_vec().iter().skip(1) {
-        layout.ensure_start(&score, system.first);
         let start = layout.start_column(system.first).unwrap();
         let line = start.display.quads.iter().any(|q| {
             q.y1 == y && q.y2 == y && q.x1 == 0.0 && (q.x2 - system.start_width).abs() < 1e-3
@@ -166,6 +164,13 @@ fn an_edit_breaks_again_from_its_system_and_agrees_with_a_fresh_break() {
     let updated = layout.rebreak(&score, first..last + 1);
     assert!(!updated.is_empty());
     let fresh = paged(&score, 120.0);
+    for index in 0..fresh.systems().len() {
+        assert_eq!(
+            layout.placement(index),
+            fresh.placement(index),
+            "system {index}"
+        );
+    }
     assert_eq!(layout.systems(), fresh.systems());
     assert_eq!(layout.offsets(), fresh.offsets());
 }
