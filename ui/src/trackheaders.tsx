@@ -69,13 +69,13 @@ interface Cell {
 function cellsInView(view: ScoreView): Cell[] {
   const system = view.system;
   if (!system) return [];
-  const bands = trackBands(system);
   const scale = view.scale;
   const height = view.canvas.clientHeight || 1e6;
   const out: Cell[] = [];
   const [first, last] = view.isPage ? view.visibleSystems(0) : [0, 0];
   for (let k = first; k <= last; k++) {
     const origin = view.systemTop(k);
+    const bands = trackBands(system, view.stavesOf(k), view.systemHeight(k));
     bands.forEach((band, index) => {
       const top = (origin + band.top - view.y) * scale;
       const bottom = (origin + band.bottom - view.y) * scale;

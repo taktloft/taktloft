@@ -85,7 +85,7 @@ async function clickBeat(systemIndex) {
       for (const beat of col.beats) {
         const model = v.system.modelStaves[beat.staff];
         if (model.instrument !== 0 || beat.noteCount === 0 || beat.voice !== 0) continue;
-        const staff = v.system.staves[model.tab >= 0 ? model.tab : model.standard];
+        const staff = v.stavesOf(k)[model.tab >= 0 ? model.tab : model.standard];
         const worldX = v.columnX(c) + beat.x;
         const worldY = v.systemTop(k) + staff.top + (staff.lines - 1) * staff.lineSpacing / 2;
         return { column: c, x: (worldX - v.x) * v.scale, y: (worldY - v.y) * v.scale };
@@ -101,7 +101,7 @@ async function clickBeat(systemIndex) {
 }
 let click = await clickBeat(0);
 check(click && click.cursor === click.column, `click in system 0 puts the cursor on bar ${click?.column}`);
-await view(() => window.taktloft.view.scrollBy(0, window.taktloft.view.pitch));
+await view(() => window.taktloft.view.scrollTo(0, window.taktloft.view.systemTop(1) - 2));
 await settle();
 click = await clickBeat(1);
 check(click && click.cursor === click.column, `click in system 1 puts the cursor on bar ${click?.column}`);
@@ -143,7 +143,7 @@ const startAt = await view(() => {
     const beat = col?.beats.find((b) => b.voice === 0 && v.system.modelStaves[b.staff].instrument === 0);
     if (!beat) continue;
     const model = v.system.modelStaves[beat.staff];
-    const staff = v.system.staves[model.tab >= 0 ? model.tab : model.standard];
+    const staff = v.stavesOf(0)[model.tab >= 0 ? model.tab : model.standard];
     const worldY = v.systemTop(0) + staff.top + ((staff.lines - 1) * staff.lineSpacing) / 2;
     return { column: c, x: (v.columnX(c) + beat.x - v.x) * v.scale, y: (worldY - v.y) * v.scale, height: v.canvas.clientHeight };
   }
@@ -211,7 +211,7 @@ await settle();
 await page.evaluate(() => document.getElementById("score").focus());
 for (const k of [0, 1]) {
   const column = await view((k) => window.taktloft.view.systems[k].first, k);
-  await view((k) => window.taktloft.view.scrollTo(0, k * window.taktloft.view.pitch), k);
+  await view((k) => window.taktloft.view.scrollTo(0, k * window.taktloft.view.systemTop(k)), k);
   await settle();
   await view((column) => {
     const v = window.taktloft.view;

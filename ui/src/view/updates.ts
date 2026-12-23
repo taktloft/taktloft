@@ -19,6 +19,7 @@ import {
 } from "../bridge/protocol";
 import type { Pos } from "./types";
 import { ViewCursor } from "./cursor";
+import { movedStaves, stackSystems } from "./systems";
 
 const EMPTY = new Uint8Array(0);
 const EMPTY_BANDS = new Uint32Array(0);
@@ -27,6 +28,7 @@ export abstract class ViewUpdates extends ViewCursor {
   apply(update: Update): void {
     const titleBefore = this.system?.title;
     const offsetsBefore = this.offsets;
+    const anchor = this.anchorStaff();
     if (update.flags & FLAG_RESET && update.system) {
       this.keepTargetAcross(update.system);
       this.system = update.system;
@@ -47,7 +49,18 @@ export abstract class ViewUpdates extends ViewCursor {
       this.onTitle();
     }
     if (update.offsets) this.offsets = update.offsets.slice();
-    if (update.systems) this.systems = update.systems;
+    if (update.systems) {
+      stackSystems(update.systems);
+      this.systems = update.systems;
+    }
+    if (update.line && this.system) this.placeLine(this.system, update.line);
+    if (update.dropped.length > 0) this.droppedColumns = true;
+    for (const index of update.dropped) {
+      this.columns.delete(index);
+      this.renderer.dropColumn(index);
+      this.renderer.dropColumn(START + index);
+    }
+    this.keepAnchor(anchor);
     for (const column of update.columns) {
       this.renderer.setColumn(
         column.index,
@@ -79,6 +92,46 @@ export abstract class ViewUpdates extends ViewCursor {
     this.onStatus();
     for (const listener of this.updateListeners) listener(update);
     if (update.cursor || update.selection || update.flags & FLAG_RESET) this.notifyTarget();
+  }
+
+  /** The horizontal view: where its staves are. Their places are part of `system` there. */
+  private placeLine(system: System, line: { height: number; staffTops: number[] }): void {
+    if (system.height === line.height && system.staves.every((s, k) => s.top === line.staffTops[k])) return;
+    this.system = { ...system, height: line.height, staves: movedStaves(system.staves, line.staffTops) };
+  }
+
+  /** What an update must not move on the screen: the staff the cursor is on if its system is
+   * in view, else the first system in view. Null at the top of the song. */
+  private anchorStaff(): { column: number; staff: number | null; y: number } | null {
+    if (!this.system || this.y <= 0) return null;
+    const visible = this.canvas.clientHeight / this.scale;
+    const cursor = this.cursor;
+    if (cursor && cursor.column < this.offsets.length - 1) {
+      const y = this.anchorY(cursor.column, cursor.staff);
+      if (y !== null && y > this.y - 5 && y < this.y + visible) return { column: cursor.column, staff: cursor.staff, y };
+    }
+    if (!this.isPage) return null;
+    const column = this.systems[this.visibleSystems()[0]]?.first;
+    return column === undefined ? null : { column, staff: null, y: this.columnY(column) };
+  }
+
+  /** World y of a model staff's first drawn staff (null: of the system's top) at a column. */
+  private anchorY(column: number, staff: number | null): number | null {
+    if (staff === null) return this.columnY(column);
+    const model = this.system?.modelStaves[staff];
+    const drawn = model && this.columnStaves(column)[model.standard >= 0 ? model.standard : model.tab];
+    return drawn ? this.columnY(column) + drawn.top : null;
+  }
+
+  /** Scrolls by as much as the systems and staves above the anchor grew or shrank (#167). */
+  private keepAnchor(anchor: ReturnType<ViewUpdates["anchorStaff"]>): void {
+    if (!anchor) return;
+    // A new view keeps the cursor's bar and staff at new indices.
+    const at = anchor.staff === null ? anchor : this.cursor;
+    const y = at && this.anchorY(at.column, at.staff);
+    if (y === null || y === anchor.y) return;
+    this.y += y - anchor.y;
+    this.clampScroll();
   }
 
   /**
