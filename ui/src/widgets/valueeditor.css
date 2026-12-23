@@ -7,7 +7,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 .value-editor {
   position: fixed;
-  z-index: 30;
+  /* Over the Edit panel's line box (1100), which can open it. */
+  z-index: 1120;
   zoom: var(--ui-zoom, 1);
   width: 220px;
   display: flex;

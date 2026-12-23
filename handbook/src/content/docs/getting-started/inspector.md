@@ -106,9 +106,10 @@ Its layout follows its size, and every control is in all of them:
 - **Narrow,** as at the side of the score: the tabs on top and one column.
 - **Large,** as a floating panel or its own window: as many columns as fit.
 - **Low and wide,** as above or below the score: the tabs at the side and the columns next to
-  each other. Scroll sideways for more, also with the mouse wheel. A section too tall for the
-  panel is one line with its current value, such as the chord or the tuning: click it to open
-  its controls there, and press <kbd>Esc</kbd> or click elsewhere to close them.
+  each other. Scroll sideways for more, also with the mouse wheel. A section that is folded or
+  too tall for the panel is one line with its current value, and so are **Whammy bar**,
+  **Chord** and **Lyrics**: click a line to open its controls there, and press <kbd>Esc</kbd>
+  or click elsewhere to close them.
 
 Sections with a triangle beside their heading fold; Taktloft remembers which are open.
 

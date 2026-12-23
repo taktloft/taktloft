@@ -160,6 +160,12 @@ function followCursorLevel(): void {
   }
 }
 
+/** Whether a wheel over `element` scrolls it (a glyph a little taller than its box doesn't). */
+function scrollsDown(element: HTMLElement): boolean {
+  if (element.scrollHeight <= element.clientHeight + 1) return false;
+  return /auto|scroll/.test(element.ownerDocument.defaultView?.getComputedStyle(element).overflowY ?? "");
+}
+
 function InspectorPanel(props: PanelProps) {
   followCursorLevel();
   const app = props.app;
@@ -193,7 +199,7 @@ function InspectorPanel(props: PanelProps) {
     const group = event.currentTarget;
     if (layout().shape !== "strip" || event.ctrlKey || event.metaKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
     for (let at = event.target as HTMLElement | null; at && at !== group; at = at.parentElement) {
-      if (at.matches("input, select, textarea") || at.scrollHeight > at.clientHeight + 1) return;
+      if (at.matches("input, select, textarea") || scrollsDown(at)) return;
     }
     group.scrollLeft += event.deltaY;
     event.preventDefault();

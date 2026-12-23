@@ -22,8 +22,9 @@ export const EditLayoutContext = createContext<Accessor<EditLayout>>(() => OUTSI
 export const useEditLayout = (): Accessor<EditLayout> => useContext(EditLayoutContext);
 
 const WIDTH = 300;
-/** What a press on doesn't close the box: what its own controls open. */
-const KEEPS_OPEN = 'dialog, [role="dialog"], [role="menu"], .insert-popover';
+/** A press or the focus there doesn't close the box: what its own controls open. (These lie
+ *  over it; anything else, like the search, closes it.) */
+const KEEPS_OPEN = "dialog, .curve-editor, .value-editor, .insert-popover";
 
 function LinePopover(props: { anchor: HTMLElement; label: string; children: JSX.Element; onClose: (refocus: boolean) => void }) {
   const doc = props.anchor.ownerDocument;

@@ -129,6 +129,31 @@ check(await poll(async () => (await line("song.stylesheet").textContent())?.incl
 check((await tooTall()).length === 0, "the Song tab fits the strip", await tooTall());
 await shot("top-song");
 
+// An editor opened from a box lies over it.
+/** Whether a click at `selector`'s middle and corners would hit it. */
+const reachable = (selector, on = page) =>
+  on.evaluate((s) => {
+    const box = document.querySelector(s);
+    if (!box) return false;
+    const r = box.getBoundingClientRect();
+    return [[0.5, 0.5], [0.05, 0.05], [0.95, 0.05], [0.95, 0.95]].every(([x, y]) =>
+      box.contains(document.elementFromPoint(r.left + r.width * x, r.top + r.height * y)),
+    );
+  }, selector);
+await showTab("note");
+await line("note.whammy").click();
+await popover.getByRole("button", { name: /whammy/i }).click();
+check(await poll(() => reachable(".curve-editor"), 5000), "the whammy editor opened from a box lies over it");
+await page.keyboard.press("Escape");
+check((await page.locator(".curve-editor").count()) === 0 && (await popover.count()) === 1, "Escape closes the editor, not the box");
+await popover.press("Escape");
+
+// The search takes the box away.
+await line("note.chord").click();
+await page.keyboard.press("Control+k");
+check(await poll(async () => (await popover.count()) === 0, 3000), "opening the search closes the box");
+await page.keyboard.press("Escape");
+
 // The wheel moves a strip that is wider than the panel.
 await page.setViewportSize({ width: 800, height: 900 });
 await showTab("note");
@@ -138,6 +163,12 @@ const scroll = () => page.evaluate(() => document.querySelector(".inspector-grou
 await page.locator('.note-tab .palette-group[data-group="actions"]').hover();
 await page.mouse.wheel(0, 300);
 check(await poll(async () => (await scroll()) > 0, 3000), "the mouse wheel scrolls it sideways", await scroll());
+for (const group of ["dynamics", "strum"]) {
+  await page.evaluate(() => (document.querySelector(".inspector-group").scrollLeft = 0));
+  await page.locator(`.note-tab .palette-group[data-group="${group}"] .palette-glyph`).first().hover();
+  await page.mouse.wheel(0, 300);
+  check(await poll(async () => (await scroll()) > 0, 3000), `also over the ${group} tiles`, await scroll());
+}
 await page.setViewportSize({ width: 1440, height: 900 });
 
 // ---- At the bottom, and floating large -------------------------------------------------------
@@ -172,6 +203,16 @@ check(await poll(async () => (await line("track.notation").count()) === 1, 3000)
 await line("track.notation").click();
 check((await popover.locator('input[type="checkbox"]').count()) === 2, "with its controls in the box");
 await page.keyboard.press("Escape");
+// A value editor opened from a box, in a strip too low for Level and pan.
+await page.evaluate(() => window.taktloft.dock.api.getPanel("inspector").group.api.setSize({ width: 900, height: 150 }));
+await showTab("note");
+await showTab("track");
+await line("track.mix").click();
+await popover.locator('[role="slider"]').first().click({ button: "right" });
+check(await poll(() => reachable(".value-editor"), 5000), "the value editor opened from a box lies over it");
+await page.keyboard.press("Escape");
+check((await page.locator(".value-editor").count()) === 0 && (await popover.count()) === 1, "Escape closes the value editor, not the box");
+await popover.press("Escape");
 await showTab("note");
 
 // ---- In its own window, resized --------------------------------------------------------------
