@@ -105,6 +105,11 @@ grooves, polymeter editing, copy/paste v2, automation; ADR 0008). Their owner ch
 - **Tests:** Rust unit and property tests; the corpus import test; Playwright suites through
   `tools/devserver` (keyboard layouts, editing, panels, page view, sounds, sessions, UI size);
   golden rendering tests (`crates/engine/tests/golden.rs`, #169).
+- **Performance** (#174): on every pull request `scripts/perf.mjs` runs `tools/perfbench` with
+  the change and with its base, on one GitHub runner in turns, on generated songs of both budget
+  sizes; a clear slowdown fails. It can't see the window (drawing, cold start), the audio device
+  or the disk: `ui/scripts/measure.mjs` and the Windows test session measure those. `docbench`
+  and `layoutbench` take a real song apart.
 
 ### 18.1 Documentation (decided 2026-11-09)
 

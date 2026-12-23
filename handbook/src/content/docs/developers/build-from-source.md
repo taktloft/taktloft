@@ -110,3 +110,17 @@ $env:TAKTLOFT_UPDATE_GOLDEN=1; cargo test -p engine --test golden              #
 
 (In PowerShell, `Remove-Item Env:TAKTLOFT_UPDATE_GOLDEN` afterwards.) A new kind of notation
 gets a drawing of its own: a line in `CASES` in `crates/engine/tests/golden.rs`.
+
+## Performance
+
+CI measures every pull request that changes the engine against its base, both on the same
+machine in turns: importing and opening a song, layout, a thousand keystrokes of two kinds,
+pasting, saving, and playing up to the first sound, on two generated songs (about 25,000 and
+200,000 notes). More than 25 % slower fails, more than
+15 % is a warning; `scripts/perf.mjs` explains how it tells a slowdown from noise. The table is in the run's
+summary, all times are in its artifact `performance`.
+
+`node scripts/perf.mjs` does the same on your machine, against `origin/main` or another commit
+(`--base`). `cargo run --release -p perfbench -- --song monster` measures the code as it is.
+Drawing in the window, starting the app and the audio device are not part of it:
+`ui/scripts/measure.mjs` times the keystrokes up to the screen.
