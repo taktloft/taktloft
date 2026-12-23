@@ -526,6 +526,165 @@ fn a_hairpin_goes_on_over_bar_lines_and_without_a_target_goes_one_step() {
     );
 }
 
+/// The swell of the `n`-th note played, rounded; empty without one.
+fn swell(part: &Part, n: usize) -> Vec<(f64, f64)> {
+    let round = |v: f64| (v * 1e4).round() / 1e4;
+    part.notes[n].curve.map_or(Vec::new(), |c| {
+        part.curves[c as usize]
+            .swell
+            .iter()
+            .map(|&(t, v)| (round(t), round(v)))
+            .collect()
+    })
+}
+
+/// One note of these `marks` and this dynamic; `tied` to the note before.
+fn held(ids: &mut IdGen, value: NoteValue, dynamic: Dynamic, marks: BeatMarks, tied: bool) -> Beat {
+    let mut n = note(ids, 0, 5, fx());
+    n.tied = tied;
+    Beat {
+        dynamic,
+        ..beat(ids, value, marks, vec![n])
+    }
+}
+
+fn hairpin(hairpin: Hairpin) -> BeatMarks {
+    BeatMarks {
+        hairpin: Some(hairpin),
+        ..BeatMarks::default()
+    }
+}
+
+#[test]
+fn a_held_note_swells_to_where_the_next_one_is_struck() {
+    let mut ids = IdGen::default();
+    let cresc = Some(Hairpin::Crescendo);
+    let p = Dynamic::P;
+    let part = compile(quarters(
+        &mut ids,
+        &[(p, cresc), (p, cresc), (p, cresc), (Dynamic::F, None)],
+    ));
+    // Each quarter (half a second) from its own velocity to the next one's.
+    assert_eq!(swell(&part, 0), [(0.0, 1.0), (0.5, 1.2222)]);
+    assert_eq!(swell(&part, 1), [(0.0, 1.0), (0.5, 1.1818)]);
+    assert_eq!(swell(&part, 2), [(0.0, 1.0), (0.5, 1.1538)]);
+    for n in 0..3 {
+        let curve = &part.curves[part.notes[n].curve.unwrap() as usize];
+        let end = f64::from(part.notes[n].velocity) * curve.swell_at(0.5);
+        assert!((end - f64::from(part.notes[n + 1].velocity)).abs() < 1e-6);
+    }
+    assert_eq!(part.notes[3].curve, None);
+
+    // One long note, softer: mf (0.65) to pp (0.35).
+    let dim = hairpin(Hairpin::Decrescendo);
+    let long = held(&mut ids, NoteValue::Whole, Dynamic::MF, dim, false);
+    let after = held(&mut ids, NoteValue::Whole, Dynamic::PP, no_marks(), false);
+    let part = compile_bars(vec![vec![long], vec![after]]);
+    assert_eq!(swell(&part, 0), [(0.0, 1.0), (2.0, 0.5385)]);
+    assert_eq!(swell(&part, 1), []);
+}
+
+fn no_marks() -> BeatMarks {
+    BeatMarks::default()
+}
+
+#[test]
+fn a_tied_note_swells_on_from_where_the_note_before_left_it() {
+    let mut ids = IdGen::default();
+    let (p, half, quarter) = (Dynamic::P, NoteValue::Half, NoteValue::Quarter);
+    let cresc = || hairpin(Hairpin::Crescendo);
+    let dim = || hairpin(Hairpin::Decrescendo);
+    // p, a crescendo over two tied beats, f: one note with one line up.
+    let mut first = vec![
+        held(&mut ids, half, p, no_marks(), false),
+        held(&mut ids, quarter, p, cresc(), true),
+        held(&mut ids, quarter, p, cresc(), true),
+    ];
+    let f = vec![held(
+        &mut ids,
+        NoteValue::Whole,
+        Dynamic::F,
+        no_marks(),
+        false,
+    )];
+    let part = compile_bars(vec![first.clone(), f.clone()]);
+    assert_eq!(part.notes.len(), 2);
+    assert_eq!(swell(&part, 0), [(1.0, 1.0), (1.5, 1.3333), (2.0, 1.6667)]);
+    // Up a step to mp (0.55), held there, then down a step from the written p.
+    first = vec![
+        held(&mut ids, quarter, p, cresc(), false),
+        held(&mut ids, quarter, p, no_marks(), true),
+        held(&mut ids, half, p, dim(), true),
+    ];
+    let part = compile_bars(vec![first, f]);
+    assert_eq!(
+        swell(&part, 0),
+        [(0.0, 1.0), (0.5, 1.2222), (1.0, 1.2222), (2.0, 0.9506)]
+    );
+}
+
+#[test]
+fn what_cannot_swell_has_no_curve() {
+    let mut ids = IdGen::default();
+    let cresc = || hairpin(Hairpin::Crescendo);
+    // fff has nothing above it.
+    let top = held(&mut ids, NoteValue::Whole, Dynamic::FFF, cresc(), false);
+    assert_eq!(compile(vec![top]).notes[0].curve, None);
+    // A dead note is over at once.
+    let mut dead = held(&mut ids, NoteValue::Whole, Dynamic::P, cresc(), false);
+    dead.notes[0].effects.dead = true;
+    let part = compile(vec![dead]);
+    assert_eq!((part.notes.len(), part.notes[0].curve), (1, None));
+    // Struck drums don't swell; their hits still ramp.
+    let snare = model::DrumPiece {
+        name: "Snare".into(),
+        staff_line: 3,
+        midi_note: 38,
+    };
+    let mut hits = quarters(
+        &mut ids,
+        &[
+            (Dynamic::P, Some(Hairpin::Crescendo)),
+            (Dynamic::P, Some(Hairpin::Crescendo)),
+            (Dynamic::F, None),
+        ],
+    );
+    for hit in &mut hits {
+        hit.notes[0].pitch = NotePitch::Drum { piece: 0 };
+    }
+    let part = compile_on(InstrumentKind::Drums, vec![snare], vec![hits]);
+    assert_eq!(velocities(&part), [0.45, 0.6, 0.75]);
+    assert!(part.curves.is_empty());
+}
+
+#[test]
+fn the_repeats_of_tremolo_picking_follow_the_swell_and_a_tie_goes_on_from_its_end() {
+    let mut ids = IdGen::default();
+    let picked = |marks: BeatMarks| BeatMarks {
+        tremolo_picking: 1,
+        ..marks
+    };
+    let (p, quarter) = (Dynamic::P, NoteValue::Quarter);
+    let cresc = || hairpin(Hairpin::Crescendo);
+    // Two eighths under the hairpin (p to mp, 0.45 to 0.55), then two tied ones after it.
+    let part = compile(vec![
+        held(&mut ids, quarter, p, picked(cresc()), false),
+        held(&mut ids, quarter, p, no_marks(), true),
+    ]);
+    assert_eq!(velocities(&part), [0.45, 0.45, 0.55, 0.55]);
+    // The second is struck where the swell is by then, which its curve starts at.
+    assert_eq!(swell(&part, 0), [(0.0, 1.0), (0.5, 1.2222)]);
+    assert_eq!(swell(&part, 1), [(0.0, 1.1111), (0.25, 1.2222)]);
+    assert_eq!(swell(&part, 2), []);
+    // The same when the note was held through the hairpin and is only picked again after it.
+    let part = compile(vec![
+        held(&mut ids, quarter, p, no_marks(), false),
+        held(&mut ids, quarter, p, cresc(), true),
+        held(&mut ids, quarter, p, picked(no_marks()), true),
+    ]);
+    assert_eq!(velocities(&part), [0.45, 0.55, 0.55]);
+}
+
 /// Let ring effects.
 fn ringing() -> NoteEffects {
     NoteEffects {

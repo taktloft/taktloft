@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-05
+updated: 2026-12-23
 area: formats
 ---
 
@@ -240,7 +240,7 @@ Source: alphaTab `main` at commit `9dc087c`, read 2026-12-03 (#136).
   hairpin into one drawn mark (`CrescendoGlyph.ts`). **verified** (source); none of the
   vendored test files in `crates/io-gp/tests/alphatab/gp` has one (own check, 2026-12-03).
 - Taktloft imports hairpins from GP6–8, draws, edits and plays them as a velocity ramp to the
-  next dynamic (#136); held notes don't swell yet (#390).
+  next dynamic (#136), along which held notes swell too (#390).
 
 ### Test files
 
@@ -290,3 +290,4 @@ Source: alphaTab `main` at commit `9dc087c`, read 2026-12-03 (#136).
 - 2026-12-05: condensed (#405). The GP6 and GP5 layouts moved to
   [gp-legacy-formats](gp-legacy-formats.md), the sound and mixer data to
   [gp-rse-sound](gp-rse-sound.md); the dated per-day log is in git history.
+- 2026-12-23: held notes swell under a hairpin (#390). Only that line checked.

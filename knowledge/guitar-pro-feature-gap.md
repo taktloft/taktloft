@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-13
+updated: 2026-12-23
 area: competitors, notation, sounds
 ---
 
@@ -167,8 +167,8 @@ read 2026-11-25 through a summarizing fetcher (pages named below).
   stroke marks (#140): brush and arpeggio arrows left of the chord on standard and tab staves,
   pick strokes as down-bow/up-bow signs in the marks lane, all six set from the Edit panel;
   crescendo and decrescendo hairpins (#136): imported from GP6–8 files (GP3–5 have none), drawn
-  under the staff, set from the Note tab and played as a velocity ramp to the next dynamic,
-  but held notes don't swell (#390); notation per track (#141): standard notation, tab or both
+  under the staff, set from the Note tab and played as a velocity ramp to the next dynamic
+  that held notes follow too (#390); notation per track (#141): standard notation, tab or both
   for each fretted track, single or grand staff (split and merge) for any instrument but drums,
   guitars and basses, imported from GP5–8, set in the Track tab; a piano's two staves joined by a brace and shared
   bar lines, notes moved between them (#142). Audio export (#157): WAV, FLAC, MP3 and Ogg
@@ -218,3 +218,4 @@ read 2026-11-25 through a summarizing fetcher (pages named below).
 - 2026-12-13: "Where Taktloft stands" corrected for the instrument catalogue (#483, #484: the
   five track presets were outdated) and strings for every instrument (#553, owner's decision
   to follow GP); entry by pitch linked (#552). Rest reviewed, still current
+- 2026-12-23: held notes swell under a hairpin (#390). Rest unchecked since 2026-12-13.

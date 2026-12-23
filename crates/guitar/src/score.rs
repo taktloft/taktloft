@@ -94,6 +94,8 @@ pub struct Slot<'a> {
     pub beat_unit: Rational,
     /// The groove's velocity factor for this beat, in percent (100 when there is none).
     pub gain: u16,
+    /// Under a hairpin: the velocities at the beat's start and where the next beat starts.
+    pub hairpin: Option<(f32, f32)>,
 }
 
 /// One bar as played, with the slots of its beats.
@@ -168,6 +170,9 @@ struct Played {
     string: u8,
     pitch: f64,
     velocity: f32,
+    /// Under a hairpin that moves: the velocity the ramp has at the note's start and at its
+    /// written end, and that end in seconds (a staccato note stops before it).
+    swell: Option<(f32, f32, f64)>,
     upstroke: bool,
     attack: Attack,
     touch: Touch,
@@ -444,7 +449,10 @@ pub fn compile_slots(
             -0.04
         };
         let accent = 1.0 + lean * options.humanize.clamp(0.0, crate::hand::MOST) as f32;
-        let written = velocity(beat.dynamic) * accent * f32::from(slot.gain) / 100.0;
+        let dynamic = slot
+            .hairpin
+            .map_or_else(|| velocity(beat.dynamic), |(from, _)| from);
+        let written = dynamic * accent * f32::from(slot.gain) / 100.0;
         let mut stroke = hand.stroke(start, written);
         // Nothing can be played before the performance starts.
         stroke.timing = stroke.timing.max(-start);
@@ -521,6 +529,7 @@ pub fn compile_slots(
                 _ => {}
             }
             v *= draw.velocity;
+            let beat_end = end;
             let mut end = end;
             let fx = &note.effects;
             if fx.ghost {
@@ -566,6 +575,16 @@ pub fn compile_slots(
                 } else {
                     (start, end)
                 };
+                // Where a hairpin is at this note's start and end: each repeat of a trill or
+                // of tremolo picking is struck a little louder (or softer).
+                let ramp = |at: Rational| {
+                    slot.hairpin.map_or(dynamic, |(from, to)| {
+                        from + (to - from) * ratio(at, length).to_f64() as f32
+                    })
+                };
+                let (v0, v1) = (ramp(slice.start), ramp(slice.end));
+                let v = v * v0 / dynamic;
+                let ramp_end = if split { s1 } else { beat_end };
                 let mut effects = fx.clone();
                 // The beat's whammy bar bends all its notes like a bend of their own.
                 effects.bend = effects.bend.or(beat.marks.whammy);
@@ -593,6 +612,7 @@ pub fn compile_slots(
                         Some(t) if slice.alternate => t,
                         _ => pitch,
                     },
+                    swell: (v0 != v1 && !fx.dead).then_some((v0, v1, ramp_end)),
                     velocity: (if trill.is_some() && n > 0 { 0.8 * v } else { v }).clamp(0.05, 1.0),
                     upstroke: !fingers && !down,
                     attack: if fingers {
@@ -627,7 +647,7 @@ pub fn compile_slots(
         let rank = match action {
             Action::Release => 0,
             Action::Pluck { .. } | Action::Legato { .. } => 1,
-            Action::Glide { .. } | Action::Vibrato { .. } => 2,
+            Action::Glide { .. } | Action::Vibrato { .. } | Action::Swell { .. } => 2,
         };
         events.push((frame(s), string, rank, action));
     };
@@ -777,6 +797,17 @@ pub fn compile_slots(
                         },
                     );
                 }
+            }
+            if let Some((from, to, until)) = note.swell {
+                push(
+                    note.start,
+                    string,
+                    Action::Swell {
+                        from,
+                        to,
+                        frames: ((until - note.start).max(0.0) * fs) as u32,
+                    },
+                );
             }
             if fx.vibrato {
                 push(

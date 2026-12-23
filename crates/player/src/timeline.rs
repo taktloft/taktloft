@@ -46,6 +46,36 @@ struct Placed {
     window: (f64, f64),
 }
 
+/// Two notes of a chord may start this many seconds apart (a player's scatter, #606) and still
+/// share an effect channel.
+const CHORD_SCATTER: f64 = 0.03;
+
+/// The notes of a chord on one effect channel: they move alike.
+struct Shared {
+    channel: u8,
+    curve: u32,
+    start: f64,
+    window: (f64, f64),
+    /// Bit `k` set: key `k` is taken (a note-off would end both of two equal keys).
+    keys: u128,
+}
+
+/// What bends, fades and swells the notes of a sequence.
+#[derive(Clone, Copy)]
+pub(crate) struct Curves<'a> {
+    /// [`playback::Part::curves`].
+    pub(crate) curves: &'a [playback::NoteCurve],
+    /// How the instrument turns a velocity into a gain: the velocity to this power.
+    pub(crate) velocity_power: f64,
+}
+
+impl Curves<'_> {
+    pub(crate) const NONE: Curves<'static> = Curves {
+        curves: &[],
+        velocity_power: 1.0,
+    };
+}
+
 /// Metronome sounds: General MIDI hi and low wood block.
 pub(crate) const CLICK_ACCENT: u8 = 76;
 const CLICK: u8 = 77;
@@ -297,7 +327,7 @@ impl Timeline {
     /// start are left out, but those still sounding there start at it ([`chased`]); the
     /// clicks of the count-in lie before the start and stay (`clicks`).
     ///
-    /// With `curves` (a SoundFont part's [`playback::Part::curves`]), notes that bend or fade
+    /// With `curves`, notes that bend, fade or swell
     /// get pitch-bend and expression events sampled from their curve. Those controls act on a
     /// whole MIDI channel, so such a note goes on a free effect channel of the track's
     /// instrument (one of [`EFFECT_CHANNELS`], with the same program, as Guitar Pro does)
@@ -305,7 +335,7 @@ impl Timeline {
     pub(crate) fn sequence(
         &self,
         notes: &[playback::PlayedNote],
-        curves: &[playback::NoteCurve],
+        curves: Curves,
         channel: u8,
         clicks: bool,
         vary: Option<&[playback::Variation]>,
@@ -313,7 +343,7 @@ impl Timeline {
     ) -> Sequence {
         let (mut mapped, section, section_end) = self.place_notes(notes, channel, clicks, vary);
         let mut controls = Vec::new();
-        if !curves.is_empty() {
+        if !curves.curves.is_empty() {
             self.control_curves(&mut mapped, curves, &mut controls);
         }
         let notes: Vec<Note> = mapped.iter().map(|m| m.note).collect();
@@ -330,39 +360,81 @@ impl Timeline {
     }
 
     /// Gives the notes with a pitch or volume curve an effect channel and samples their
-    /// curves into `controls`: a value every [`CONTROL_STEP`] seconds while it changes.
-    fn control_curves(
-        &self,
-        mapped: &mut [Placed],
-        curves: &[playback::NoteCurve],
-        controls: &mut Vec<Control>,
-    ) {
+    /// curves into `controls`: a value every [`CONTROL_STEP`] seconds while it changes. The
+    /// notes of a chord whose curves are the same share a channel.
+    ///
+    /// Expression only makes a note softer, so a note that swells under a crescendo is struck
+    /// as hard as it gets and starts held back: its loudness starts at its written velocity's
+    /// and ends at the next attack's (#390). Without a free channel it keeps its attack's
+    /// loudness instead of moving the other notes of the track.
+    fn control_curves(&self, mapped: &mut [Placed], with: Curves, controls: &mut Vec<Control>) {
+        let curves = with.curves;
         let mut order: Vec<usize> = (0..mapped.len())
             .filter(|&i| {
                 mapped[i]
                     .source
                     .curve
                     .and_then(|c| curves.get(c as usize))
-                    .is_some_and(|c| c.bends() || c.fades())
+                    .is_some_and(|c| !c.is_empty())
             })
             .collect();
         order.sort_by(|&a, &b| mapped[a].note.start.total_cmp(&mapped[b].note.start));
         // When each effect channel is free again.
         let mut free = [f64::NEG_INFINITY; 16];
+        let mut chords: Vec<Shared> = Vec::new();
         for i in order {
             let placed = &mut mapped[i];
-            let Some(curve) = placed.source.curve.and_then(|c| curves.get(c as usize)) else {
+            let Some(index) = placed.source.curve else {
+                continue;
+            };
+            let Some(curve) = curves.get(index as usize) else {
                 continue;
             };
             let note = &mut placed.note;
-            if let Some(&channel) = EFFECT_CHANNELS
-                .iter()
-                .find(|&&c| free[usize::from(c)] <= note.start)
-            {
-                free[usize::from(channel)] = note.start + note.length + EFFECT_RELEASE;
-                note.channel = channel;
-            }
             let (from, to) = placed.window;
+            let ends = note.start + note.length + EFFECT_RELEASE;
+            let peak = curve.swell_peak(from, to).max(f64::MIN_POSITIVE);
+            let struck = (f64::from(note.velocity) * peak).min(1.0) as f32;
+            chords.retain(|c| note.start - c.start < CHORD_SCATTER);
+            let key = 1u128 << (note.key & 127);
+            if let Some(chord) = chords.iter_mut().find(|c| {
+                c.window == placed.window
+                    && c.keys & key == 0
+                    && curves.get(c.curve as usize) == Some(curve)
+            }) {
+                chord.keys |= key;
+                let free = &mut free[usize::from(chord.channel)];
+                *free = free.max(ends);
+                note.channel = chord.channel;
+                note.velocity = struck;
+                continue;
+            }
+            let channel = EFFECT_CHANNELS
+                .iter()
+                .copied()
+                .find(|&c| free[usize::from(c)] <= note.start);
+            if let Some(channel) = channel {
+                free[usize::from(channel)] = ends;
+                note.channel = channel;
+                note.velocity = struck;
+                chords.push(Shared {
+                    channel,
+                    curve: index,
+                    start: note.start,
+                    window: placed.window,
+                    keys: key,
+                });
+            } else if !curve.bends() && !curve.fades() {
+                continue;
+            }
+            let loudness = |t: f64| {
+                let swell = if channel.is_some() {
+                    (curve.swell_at(t) / peak).powf(with.velocity_power)
+                } else {
+                    1.0
+                };
+                curve.volume_at(t) * swell
+            };
             let step = CONTROL_STEP * self.speed;
             let at = |t: f64| note.start + (t - from) / self.speed;
             let (mut bend, mut level) = (None, None);
@@ -377,13 +449,14 @@ impl Timeline {
                         kind: ControlKind::PitchBend(cents as f32 / 100.0),
                     });
                 }
-                let steps = (curve.volume_at(t) * 127.0).round() as i32;
+                // In the steps of CC 11, whose square is the gain.
+                let steps = (loudness(t).sqrt() * 127.0).round() as i32;
                 if level != Some(steps) {
                     level = Some(steps);
                     controls.push(Control {
                         time: at(t),
                         channel: note.channel,
-                        kind: ControlKind::Expression(steps as f32 / 127.0),
+                        kind: ControlKind::Expression((steps as f32 / 127.0).powi(2)),
                     });
                 }
                 if t >= to {

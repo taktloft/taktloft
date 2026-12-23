@@ -33,7 +33,7 @@ pub mod automation;
 mod compile;
 pub mod drums;
 pub mod groove;
-mod hairpin;
+pub mod hairpin;
 pub mod humanize;
 mod once;
 pub mod staff;
