@@ -5,6 +5,8 @@
 
 .inspector {
   display: flex;
+  /* The whole panel, whatever it holds: the layout follows this box's size. */
+  flex: 1 1 0;
   flex-direction: column;
   min-height: 0;
   overflow-y: auto;
@@ -39,20 +41,20 @@
   padding: 0 10px 8px;
 }
 
-.inspector .track-list {
+:is(.inspector, .edit-popover) .track-list {
   max-height: 14em;
   padding: 2px 0;
 }
 
-.inspector .panel-header {
+:is(.inspector, .edit-popover) .panel-header {
   padding: 0 0 4px;
 }
 
-.inspector .panel-header h2 {
+:is(.inspector, .edit-popover) .panel-header h2 {
   display: none;
 }
 
-.inspector .panel-hint {
+:is(.inspector, .edit-popover) .panel-hint {
   padding: 6px 0 0;
   border-top: 0;
 }
@@ -101,7 +103,7 @@
   color: var(--muted);
 }
 
-.inspector .inserts {
+:is(.inspector, .edit-popover) .inserts {
   margin: 0;
 }
 

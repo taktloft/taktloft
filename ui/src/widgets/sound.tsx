@@ -14,7 +14,7 @@
 // nothing here touches the global `document`.
 
 import "./sound.css";
-import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, on, onCleanup, Show, onMount } from "solid-js";
 import type { AppStore } from "../app/store";
 import { DownloadEntries, MissingDownload, offeredInPicker } from "../downloads";
 import { openHandbook } from "../help";
@@ -164,6 +164,18 @@ function optionText(kind: SoundKind, sound: TrackSound): string {
     default:
       return sound.plugin ? m.soundChosenPlugin({ name: sound.plugin.name }) : m.soundChoosePlugin();
   }
+}
+
+/** What the chosen track plays, for a strip's one line (#726). */
+function SoundValue(props: { app: AppStore }) {
+  const ctl = controllerFor(props.app);
+  onMount(() => void ctl.refresh());
+  const sound = () => ctl.state().tracks[props.app.state.selection.track ?? 0];
+  const chosen = () => {
+    const s = sound();
+    return s ? optionText(s.plays, s) : "";
+  };
+  return <>{chosen()}</>;
 }
 
 export function SoundSection(props: { app: AppStore }) {
@@ -477,6 +489,7 @@ export function registerSoundSection(): void {
     group: "track",
     order: 30,
     title: () => m.inspectorSound(),
+    value: SoundValue,
     when: (app) => app.state.song.tracks[app.state.selection.track ?? 0] !== undefined,
     component: SoundSection,
   });

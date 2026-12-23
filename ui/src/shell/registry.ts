@@ -96,6 +96,9 @@ export interface SectionDefinition {
   folded?: boolean;
   /** A short value beside the heading of a folded section ("off", "E5"). */
   summary?: (app: AppStore) => string;
+  /** The current value where a strip shows the section as one line (#726); a component, so
+   *  it can follow what it reads. Without it, `summary`. */
+  value?: (props: { app: AppStore }) => JSX.Element;
   /** Replaces the section with the same id (the virtual instruments do this for
    *  "track.sound"); without it a second registration of an id is an error. */
   override?: boolean;

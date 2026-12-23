@@ -2,13 +2,14 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: The Edit panel
-description: The panel on the left with everything about the note, the bar, the track and the song.
+description: Everything about the note, the bar, the track and the song in one panel.
 sidebar:
   order: 7
 ---
 
 The **Edit** panel (<kbd>F6</kbd>) has every setting of what you are editing, in four tabs. It
-shows what the selected notes have, and a click changes it.
+shows what the selected notes have, and a click changes it. It starts on the left and
+[fits itself to wherever you put it](#beside-above-or-below-the-score).
 
 | Tab | What it has | Key |
 |---|---|---|
@@ -66,8 +67,7 @@ At the end slot of a bar the tab shows the ghost rest there
 ## The Track tab
 
 The tab shows the chosen track: click it in the Song tab's list, its name beside the score, or
-its name tape in the mixer; otherwise the cursor's track. Its sections fold; Taktloft remembers
-which are open.
+its name tape in the mixer; otherwise the cursor's track.
 
 - **Track:** name, short name, colour, **Change instrument…**
   ([Change the instrument](/how-to/add-a-track/#change-the-instrument-of-a-track)), remove the
@@ -98,10 +98,24 @@ which are open.
 
 Each change is one undo step.
 
+## Beside, above or below the score
+
+[Move the panel](/getting-started/panels/#move-a-panel) where you like, also into its own window.
+Its layout follows its size, and every control is in all of them:
+
+- **Narrow,** as at the side of the score: the tabs on top and one column.
+- **Large,** as a floating panel or its own window: as many columns as fit.
+- **Low and wide,** as above or below the score: the tabs at the side and the columns next to
+  each other. Scroll sideways for more, also with the mouse wheel. A section too tall for the
+  panel is one line with its current value, such as the chord or the tuning: click it to open
+  its controls there, and press <kbd>Esc</kbd> or click elsewhere to close them.
+
+Sections with a triangle beside their heading fold; Taktloft remembers which are open.
+
 ## With the keyboard
 
-<kbd>←</kbd> and <kbd>→</kbd> on the tabs switch them. Each group of tiles is one
+<kbd>←</kbd> and <kbd>→</kbd> on the tabs switch them (<kbd>↑</kbd> and <kbd>↓</kbd> when they
+are at the side). Each group of tiles is one
 <kbd>Tab</kbd> stop: the arrow keys (and <kbd>Home</kbd>, <kbd>End</kbd>) move within it,
 <kbd>Enter</kbd> presses a tile, <kbd>Esc</kbd> returns to the score. Screen readers announce
-pressed and mixed tiles. Like any panel, the Edit panel can be
-[moved or opened in its own window](/getting-started/panels/#move-a-panel).
+pressed and mixed tiles.
