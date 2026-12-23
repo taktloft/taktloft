@@ -13,9 +13,9 @@ import type { StatusInfo, Target } from "../bridge/api";
 import { m } from "../i18n";
 import { iconSvg } from "../icon";
 import { nextFrame } from "../latency";
-import { onShortcutsChanged, shortcutLabel } from "../shortcuts";
+import { onShortcutsChanged, shortcutLabels } from "../shortcuts";
 import { fitFields, type StatusField, statusFields } from "./statusfields";
-import { FOCUS, HOVER, scoreContext, type TipContext, tipParts, tipText } from "./statustips";
+import { FOCUS, HOVER, scoreContext, type TipContext, tipKey, tipParts, tipText } from "./statustips";
 
 /** The room the tip keeps while the fields fight for the rest, in the bar's px. */
 const TIP_ROOM = 200;
@@ -64,7 +64,7 @@ export function installStatusBar(host: StatusBarHost): StatusBar {
   function showTip(): void {
     const on = settingValue<boolean>("statusTips");
     const context = hovered ?? focused ?? scoreContext(info);
-    const text = on ? tipText(context, shortcutLabel) : "";
+    const text = on ? tipText(context, (id) => tipKey(shortcutLabels(id))) : "";
     if (text === tipDrawn) return;
     tipDrawn = text;
     tip.dataset.context = text ? context : "";
@@ -106,6 +106,12 @@ export function installStatusBar(host: StatusBarHost): StatusBar {
     doc.addEventListener("focusin", (event) => {
       if (inBar(event.target)) return;
       focused = closest(event.target, FOCUS);
+      showTip();
+    });
+    // Focus that goes nowhere (its panel closed) leaves no focus tips behind.
+    doc.addEventListener("focusout", (event) => {
+      if (event.relatedTarget) return;
+      focused = null;
       showTip();
     });
   }

@@ -12,11 +12,12 @@ at the right **where you are**.
 
 ## Tips
 
-The tip names keys and mouse gestures for the place you are in. It follows the mouse first: rest
+Up to two keys or mouse gestures for the place you are in. The tip follows the mouse first: rest
 it on a fader, a knob, a track's name, a tab or an automation lane, for example, and the tip says
 what that control understands, such as a right-click to type a fader's value. Elsewhere it
-follows the keyboard focus (mixer, track overview, drum grid, Edit panel), and with the focus in
-the score, the cursor or the selection.
+follows the keyboard focus (the mixer, the track overview and the track list, the drum grid, the
+Edit panel's buttons), and with the focus in the score, the cursor or the selection. In a text
+field or a drop-down list, where what you type goes into the field, there is no tip.
 
 The keys in the tips are yours: change a [shortcut](/getting-started/settings/#keyboard-shortcuts)
 and the tip shows the new one.

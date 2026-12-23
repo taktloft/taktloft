@@ -106,7 +106,22 @@ check("over a knob", (await tip()).context === "knob" && /double-click to centre
 await page.mouse.move(700, 300);
 check("back over the score", (await tip()).context === "fretted", await tip());
 await page.focus(".console .fader-input >> nth=0");
-check("the focus says where the keys go", (await tip()).context === "mixerKeys", await tip());
+check("a focused fader takes the arrows", (await tip()).context === "faderKeys" && /↑ ↓ set the fader/.test((await tip()).text), await tip());
+
+// The keys each tip names have to work on the focused control.
+const faderValue = () => page.evaluate(() => document.querySelector(".console .fader-input").getAttribute("aria-valuenow"));
+const was = await faderValue();
+await page.keyboard.press("ArrowDown");
+check("and the arrow moves it", (await faderValue()) !== was, [was, await faderValue()]);
+await page.keyboard.press("ArrowUp");
+await page.focus(".console .knob >> nth=0");
+check("a focused pan knob", (await tip()).context === "panKeys" && /← → set the pan/.test((await tip()).text), await tip());
+await page.evaluate(() => window.taktloft.dock.show("overview"));
+await page.focus(".ov-name >> nth=1");
+check("a focused name in the track overview", (await tip()).context === "overviewNameKeys" && /go to the track/.test((await tip()).text), await tip());
+await page.keyboard.press("Enter");
+let there = await fieldsWhen((f) => !!f.track && f.track !== now.track);
+check("and Enter goes there", there.track !== now.track, [now.track, there.track]);
 await page.evaluate(() => window.taktloft.app.actions.focusScore());
 
 // ---- Settings -----------------------------------------------------------------------------
@@ -114,6 +129,8 @@ await page.evaluate(() => window.taktloft.app.actions.focusScore());
 await page.keyboard.press("Control+,");
 await page.waitForSelector("#setting-statusTips");
 await shot("settings");
+await page.focus("#setting-language");
+check("no tip while typing goes into a field", (await tip()).text === "", await tip());
 check("a checkbox per field", (await page.locator('[id^="setting-status"]').count()) === 14, await page.locator('[id^="setting-status"]').count());
 await page.click("#setting-statusVoice");
 await page.click("#setting-statusFill");
