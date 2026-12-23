@@ -69,16 +69,6 @@ export function showShortcutTexts(playing: boolean): void {
   const searchOpen = document.getElementById("search-open")!;
   searchOpen.title = searchKey ? `${m.cmdSearch()} (${searchKey})` : m.cmdSearch();
   searchOpen.setAttribute("aria-label", m.cmdSearch());
-  document.getElementById("hint")!.textContent = m.hint({
-    rest: keyOf("rest"),
-    tie: keyOf("tie"),
-    dot: keyOf("dot"),
-    copy: keyOf("copy"),
-    paste: keyOf("paste"),
-    undo: keyOf("undo"),
-    play: keyOf("play"),
-    panels: ["panelPalette", "panelInspector", "panelMixer"].map(keyOf).join(", "),
-  });
   playButton.title = playing ? m.pauseTooltip({ key: keyOf("play") }) : m.playTooltip({ key: keyOf("play"), stopKey: keyOf("playOrStop") });
   stopButton.title = m.stopTooltip({ key: keyOf("playOrStop") });
   loopButton.title = m.loopTooltip({ key: keyOf("loop") });

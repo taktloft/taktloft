@@ -4,7 +4,7 @@
 // The `Transport` interface, which tauri.ts and http.ts implement, and what it carries about
 // the engine itself and editing.
 
-import type { DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, Inspection, InspectorSet, LyricText, Overview, SectionList, Target } from "./api";
+import type { DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, Inspection, InspectorSet, LyricText, Overview, SectionList, StatusInfo, Target } from "./api";
 import type { AutomationData, LaneTarget, Rat, Shape } from "./automation";
 import type { Id } from "./protocol";
 import type { UpdateState } from "./updates";
@@ -207,6 +207,8 @@ export interface Transport {
   instruments(): Promise<InstrumentEntry[]>;
   /** What the inspector shows for the cursor or the selection. */
   inspect(target: Target): Promise<Inspection>;
+  /** What the status bar shows for the cursor or the selection. */
+  statusBar(target: Target): Promise<StatusInfo>;
   /** The song's lyrics per track, bar and line (the search finds bars by them). */
   lyrics(): Promise<LyricText[]>;
   /** Applies the inspector's changes as one undo step; the answer is an update. Throws `ProblemError`. */

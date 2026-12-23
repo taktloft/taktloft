@@ -65,7 +65,7 @@ check("the gear opens the settings", await visible());
 check("floating over the window", (await floating()) === "float", await floating());
 check("the gear says it is open", (await page.getAttribute("#settings", "aria-expanded")) === "true");
 const sections = await page.$$eval(".settings-section h2", (hs) => hs.map((h) => h.textContent));
-check("four sections", sections.join("|") === "General|Appearance|Playback|Keyboard shortcuts", sections);
+check("five sections", sections.join("|") === "General|Appearance|Status bar|Playback|Keyboard shortcuts", sections);
 check("the focus is in the settings", await page.evaluate(() => document.activeElement?.closest(".settings") !== null));
 await page.click("#settings");
 check("the gear closes them", !(await visible()));
@@ -271,7 +271,7 @@ await page.evaluate(() => window.taktloft.dock.hide("settings"));
 await page.evaluate(() => window.taktloft.settings.focusSetting("scoreSize"));
 await page.waitForFunction(() => document.activeElement?.id === "setting-scoreSize", null, { timeout: 3000 }).catch(() => undefined);
 check("focusSetting opens the settings at a setting", (await page.evaluate(() => document.activeElement?.id)) === "setting-scoreSize");
-check("every setting is listed for the search", (await page.evaluate(() => window.taktloft.settings.SETTINGS.map((s) => s.id).join(","))) === "language,theme,accent,uiSize,scoreSize,trackHeaders,metronomeVolume,countIn,speed,checkUpdates,prereleases");
+check("every setting is listed for the search", (await page.evaluate(() => window.taktloft.settings.SETTINGS.map((s) => s.id).join(","))) === "language,theme,accent,uiSize,scoreSize,trackHeaders,statusTips,statusTrack,statusBar,statusBeat,statusNote,statusValue,statusVoice,statusFill,statusBars,statusBeats,statusNotes,statusTracks,statusRange,statusLength,metronomeVolume,countIn,speed,checkUpdates,prereleases");
 
 // ---- Language (#93) -------------------------------------------------------------------------
 
@@ -295,7 +295,7 @@ check("remembered after a reload", (await page.getAttribute("#loop", "title")).s
 await page.evaluate(() => window.taktloft.dock.show("settings", true));
 await page.waitForSelector(".settings");
 const germanSections = await page.$$eval(".settings-section h2", (hs) => hs.map((h) => h.textContent));
-check("the settings in German", germanSections.join("|") === "Allgemein|Darstellung|Wiedergabe|Tastenkürzel", germanSections);
+check("the settings in German", germanSections.join("|") === "Allgemein|Darstellung|Statusleiste|Wiedergabe|Tastenkürzel", germanSections);
 check("keys in German names", (await page.getAttribute("#save-as", "title")).includes("Strg+Umschalt+S"));
 if (shots) {
   await page.locator('.setting[data-setting="language"]').screenshot({ path: `${shots}/93/language-de.png` });

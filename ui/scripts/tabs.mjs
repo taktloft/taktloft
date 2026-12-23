@@ -334,6 +334,8 @@ check(
   after.map((t) => `${t.id}${t.active}`).join() === before.map((t) => `${t.id}${t.active}`).join(),
   { before, after },
 );
+// The restored view is applied after the tabs show.
+await page.waitForFunction((wanted) => Math.abs(window.taktloft.view.zoom - wanted) < 1e-6, demoZoom, { timeout: 10000 }).catch(() => undefined);
 check("the demo's view came back with it", Math.abs((await zoom()) - demoZoom) < 1e-6, await zoom());
 check("the unsaved new song is marked", after.find((t) => t.id === third)?.dirty === true, after);
 await page.locator(`#song-tabs [data-song="${third}"]`).click();

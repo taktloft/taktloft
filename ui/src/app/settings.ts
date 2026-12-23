@@ -14,6 +14,7 @@ import { createSignal } from "solid-js";
 import { languageSetting, m, systemLanguage } from "../i18n";
 import { shortcutLabel } from "../shortcuts";
 import { type Accent, DEFAULT_ACCENT, loadAccent, saveAccent } from "../theme";
+import { CURSOR_FIELDS, SELECTION_FIELDS } from "./statusbar";
 
 // ---- Storage --------------------------------------------------------------------------------
 
@@ -102,11 +103,12 @@ export function applyUiSize(percent: number): void {
 
 // ---- The settings -----------------------------------------------------------------------------
 
-export type SettingSection = "general" | "appearance" | "playback" | "instruments" | "updates" | "shortcuts";
+export type SettingSection = "general" | "appearance" | "statusbar" | "playback" | "instruments" | "updates" | "shortcuts";
 
 export const SETTING_SECTIONS: ReadonlyArray<{ id: SettingSection; title: () => string }> = [
   { id: "general", title: () => m.settingsGeneral() },
   { id: "appearance", title: () => m.settingsAppearance() },
+  { id: "statusbar", title: () => m.settingsStatusBar() },
   { id: "playback", title: () => m.settingsPlayback() },
   { id: "instruments", title: () => m.settingsInstruments() },
   { id: "updates", title: () => m.settingsUpdates() },
@@ -219,6 +221,28 @@ export const SETTINGS: readonly SettingDefinition[] = [
     load: () => stored("trackHeaders") !== "false",
     save: (value) => store("trackHeaders", value ? null : "false"),
   },
+  {
+    id: "statusTips",
+    section: "statusbar",
+    type: "toggle",
+    label: () => m.settingsStatusTips(),
+    description: () => m.settingsStatusTipsHint(),
+    default: true,
+    load: () => stored("statusTips") !== "false",
+    save: (value) => store("statusTips", value ? null : "false"),
+  },
+  // One checkbox per field of the status bar's overview (#723).
+  ...[...CURSOR_FIELDS, ...SELECTION_FIELDS].map(
+    (field): SettingDefinition => ({
+      id: field.setting,
+      section: "statusbar",
+      type: "toggle",
+      label: field.label,
+      default: field.default,
+      load: () => (stored(field.setting) === null ? field.default : stored(field.setting) === "true"),
+      save: (value) => store(field.setting, value === field.default ? null : String(value)),
+    }),
+  ),
   {
     id: "metronomeVolume",
     section: "playback",

@@ -71,6 +71,7 @@ pub const COMMANDS: &[Command] = &[
     quick("lyrics_text", lyrics_text),
     quick("inspect", inspect),
     quick("inspect_set", inspect_set),
+    quick("status_bar", status_bar),
     quick("drum_grid", drum_grid),
     quick("drum_grid_set", drum_grid_set),
     quick("drum_grid_write", drum_grid_write),
@@ -254,6 +255,11 @@ fn api_write(
 /// What the inspector shows for the cursor or the selection.
 fn inspect(app: &Arc<App>, request: &Request) -> Answer {
     api_read(app, request, |e, json| e.inspect(json))
+}
+
+/// What the status bar shows for the cursor or the selection.
+fn status_bar(app: &Arc<App>, request: &Request) -> Answer {
+    api_read(app, request, |e, json| e.status(json))
 }
 
 /// Applies the inspector's changes (one undo step).

@@ -191,7 +191,7 @@ fn missing(command: &EditCommand) -> Error {
 
 /// The note under the cursor's string in a beat: fretted: the note on that string; drums: the
 /// k-th note counted from the top of the staff; pitched: the k-th note.
-pub(super) fn note_at<'a>(track: &model::Track, beat: &'a Beat, string: u8) -> Option<&'a Note> {
+pub(crate) fn note_at<'a>(track: &model::Track, beat: &'a Beat, string: u8) -> Option<&'a Note> {
     match track.instrument.kind {
         InstrumentKind::Fretted => beat
             .notes

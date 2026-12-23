@@ -9,8 +9,8 @@ sidebar:
 
 Press <kbd>Ctrl</kbd>+<kbd>,</kbd> or click the gear at the right end of the title bar. Every
 change applies at once and is remembered. The settings come in groups: **General**,
-**Appearance**, **Playback**, **Free instruments** and **Updates** (in the installed app), and
-**Keyboard shortcuts**.
+**Appearance**, **Status bar**, **Playback**, **Free instruments** and **Updates** (in the
+installed app), and **Keyboard shortcuts**.
 
 The settings are a panel: they float over the score, and you can dock them like any panel
 ([Move a panel](/getting-started/panels/#move-a-panel)). The gear or <kbd>Ctrl</kbd>+<kbd>,</kbd>
@@ -62,6 +62,11 @@ draws sharply on high-density screens.
 
 Shows the column with the track names at the left of the score
 ([Track names](/getting-started/views/#track-names)). On by default.
+
+## Status bar
+
+Whether the tips show, and which fields show at the bottom right
+([The status bar](/getting-started/status-bar/)).
 
 ## Playback
 

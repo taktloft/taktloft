@@ -342,3 +342,26 @@
   flex: 1;
   min-height: 0;
 }
+
+/* The status bar's fields (#723): two columns, one under the other where they don't fit. */
+.setting-subheading {
+  margin: 10px 0 4px;
+}
+
+.setting-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0 24px;
+}
+
+.setting-column {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.setting-column h3 {
+  margin: 4px 0;
+  font-size: inherit;
+}

@@ -60,6 +60,8 @@
 //! GET  /api/editor-info            {"maxFret": n, "nativeExtension": "taktloft"}
 //! POST /api/inspect                {"cursor": …} or {"selection": …} → what the inspector shows,
 //!                                  JSON (`engine::api`; values that differ are "mixed")
+//! POST /api/status-bar             {"cursor": …} or {"selection": …} → what the status bar
+//!                                  shows (#723)
 //! POST /api/inspect/set            {"target": …, "set": {…}} → update (one undo step); a refusal
 //!                                  is 422 with {"problem": code, "detail": text}
 //! POST /api/drums                  the drum grid of a track: JSON
@@ -379,6 +381,7 @@ const ROUTES: &[(&str, &str, &str)] = &[
     ("GET", "/api/lyrics", "lyrics_text"),
     ("POST", "/api/inspect", "inspect"),
     ("POST", "/api/inspect/set", "inspect_set"),
+    ("POST", "/api/status-bar", "status_bar"),
     ("POST", "/api/drums", "drum_grid"),
     ("POST", "/api/drums/set", "drum_grid_set"),
     ("POST", "/api/drums/write", "drum_grid_write"),

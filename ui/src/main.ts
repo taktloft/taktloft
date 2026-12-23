@@ -75,9 +75,7 @@ import { ScoreView } from "./view";
 import { installCursorFollow, installGhostRest } from "./main/cursor";
 import {
   canvas,
-  engineStatus,
   exportAudioButton,
-  latencyStatus,
   pageViewButton,
   countInBox,
   redoButton,
@@ -95,6 +93,7 @@ import { installMessages, problemText } from "./main/messages";
 import { installMixing } from "./main/mixing";
 import { installPlayback } from "./main/playback";
 import { installSongs } from "./main/songs";
+import { installStatusBar } from "./main/statusbar";
 import { installTheme, loadTheme } from "./main/theme";
 import { asError, asWarning } from "./messagestack";
 
@@ -272,8 +271,6 @@ onSetting<boolean>("countIn", (on) => (countInBox.checked = on));
 onSetting<number>("speed", (percent) => {
   speedSelect.value = String(percent / 100);
 });
-const format = (value: number) => (Number.isFinite(value) ? value.toFixed(1) : "–");
-
 installTheme(app, view, renderer, dock);
 
 // ---- Status ------------------------------------------------------------------------------
@@ -282,20 +279,6 @@ view.onStatus = () => {
   showDirty();
   undoButton.disabled = !view.canUndo;
   redoButton.disabled = !view.canRedo;
-  const timings = view.lastTimings;
-  if (timings) {
-    engineStatus.textContent = m.engine({
-      total: timings.total.toFixed(0),
-      operation: timings.operation.toFixed(0),
-      layout: timings.layout.toFixed(0),
-      encoding: timings.encoding.toFixed(0),
-    });
-  }
-  const stats = view.latency.stats();
-  latencyStatus.textContent =
-    stats.n === 0
-      ? m.latencyNone()
-      : m.latency({ p50: format(stats.p50), p99: format(stats.p99), max: format(stats.max), n: stats.n });
 };
 
 // ---- Playback (main/playback.ts) ----------------------------------------------------------
@@ -417,6 +400,15 @@ registerNoteTab();
 installEditKeys(dock);
 installTitleSearch(app, dock, layout, editor, view, transport);
 setEditorApi(createEditorApi(view, transport, editor));
+// Tips at the bottom left, the cursor and the selection at the bottom right (#723).
+const statusBar = installStatusBar({
+  target: () => editorApi().target(),
+  statusBar: (target) => transport.statusBar(target),
+  onChange: (listener) => editorApi().onChange(listener),
+  onTargetChange: (listener) => editorApi().onTargetChange(listener),
+  focusScore: () => app.actions.focusScore(),
+});
+dock.api.onDidAddPopoutGroup(({ window: popup }) => statusBar.watch(popup.document));
 
 installGhostRest(view);
 render(() => createComponent(Lcd, { app }), document.getElementById("lcd-holder")!);
@@ -524,7 +516,7 @@ async function start(): Promise<void> {
   harness.firstPage = performance.now();
   harness.ready = true;
   firstPageShown();
-  status.textContent = m.firstPage({ ms: harness.firstPage.toFixed(0) });
+  status.textContent = "";
   const startFile = await transport.startFile();
   await refreshTabs();
   // An update restarted Taktloft: the songs come back before the start page would show.
