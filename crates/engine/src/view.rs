@@ -16,6 +16,10 @@ use crate::protocol::{
 };
 use crate::{Engine, OpenTimings, ViewMode, micros, next_generation};
 
+/// How much an edit sends again besides what it changed, in columns × staves: a few
+/// milliseconds of work, and more than a large screen shows.
+const RESEND_STAVES: usize = 1200;
+
 impl Engine {
     pub fn document(&self) -> &Document {
         &self.document
@@ -44,6 +48,7 @@ impl Engine {
         self.mode = mode;
         self.page_width = width;
         self.sent = vec![false; self.layout.column_count()];
+        self.dropped.clear();
         let score = self.document.score();
         let mut laid_out = Vec::new();
         match mode {
@@ -61,6 +66,13 @@ impl Engine {
                     }
                     next = end;
                 }
+                self.line_fits = self.layout.is_complete();
+                let known = if self.line_fits {
+                    self.layout.column_count()
+                } else {
+                    next
+                };
+                self.layout.fit_line(0..known);
             }
             ViewMode::Page => {
                 self.layout.set_page(score, width);
@@ -123,7 +135,16 @@ impl Engine {
         let range =
             range.start.min(self.layout.column_count())..range.end.min(self.layout.column_count());
         self.layout.lay_out(self.document.score(), range.clone());
-        let columns: Vec<usize> = range.collect();
+        let mut columns: Vec<usize> = range.collect();
+        self.dropped.clear();
+        // Once the whole song is here, the line makes room for all of it at once: while it
+        // loads, the staves would move with every batch.
+        if self.mode == ViewMode::Horizontal && !self.line_fits && self.layout.is_complete() {
+            self.line_fits = true;
+            if self.layout.fit_line(0..self.layout.column_count()) {
+                columns = self.resend(&columns, 0);
+            }
+        }
         self.prepare(&columns);
         for &index in &columns {
             self.sent[index] = true;
@@ -161,7 +182,10 @@ impl Engine {
             tracks: self.shown_indices(),
             track_room: self.layout.options().track_room,
         };
-        self.layout = Layout::new(self.document.score(), options);
+        let layout = Layout::new(self.document.score(), options);
+        let old = std::mem::replace(&mut self.layout, layout);
+        self.layout.keep_line(&old);
+        self.line_fits = false;
         if self.mode == ViewMode::Page {
             self.layout.set_page(self.document.score(), self.page_width);
         }
@@ -172,6 +196,7 @@ impl Engine {
     /// Returns the update flags (`FLAG_RESET` if the structure changed, `FLAG_TITLE`,
     /// `FLAG_DIRTY`) and the columns the UI has to get again.
     pub(crate) fn relayout(&mut self) -> (u32, Vec<usize>) {
+        self.dropped.clear();
         let mut columns = Vec::new();
         let mut changed_natural = Vec::new();
         let mut flags = FLAG_OFFSETS;
@@ -234,6 +259,10 @@ impl Engine {
         }
         if self.mode == ViewMode::Page && !changed_natural.is_empty() {
             columns = self.rebreak(&changed_natural);
+        } else if self.mode == ViewMode::Horizontal && self.layout.fit_line(columns.iter().copied())
+        {
+            let near = columns.first().copied().unwrap_or(0);
+            columns = self.resend(&columns, near);
         }
         columns.sort_unstable();
         columns.dedup();
@@ -250,24 +279,43 @@ impl Engine {
     fn rebreak(&mut self, changed: &[usize]) -> Vec<usize> {
         let first = changed.iter().copied().min().unwrap_or(0);
         let last = changed.iter().copied().max().unwrap_or(0);
-        let old = self.layout.systems().to_vec();
-        let updated = self.layout.rebreak(self.document.score(), first..last + 1);
-        let mut columns = Vec::new();
-        for system in &self.layout.systems()[updated] {
-            if old.contains(system) {
-                columns.extend(
-                    changed
-                        .iter()
-                        .copied()
-                        .filter(|&i| (system.first..system.end).contains(&i)),
-                );
-            } else {
-                columns.extend(
-                    (system.first..system.end).filter(|&i| self.sent[i] || changed.contains(&i)),
-                );
-            }
+        let systems = self.layout.rebreak(self.document.score(), first..last + 1);
+        let mut moved: Vec<usize> = systems
+            .into_iter()
+            .filter_map(|k| self.layout.systems().get(k))
+            .flat_map(|system| system.first..system.end)
+            .filter(|&i| self.sent[i] && !changed.contains(&i))
+            .collect();
+        self.nearest(&mut moved, first);
+        moved.extend_from_slice(changed);
+        moved
+    }
+
+    /// The horizontal view after its staves moved: every column the UI holds looks different.
+    /// Returns `columns` and as many of the others as go into one answer.
+    fn resend(&mut self, columns: &[usize], near: usize) -> Vec<usize> {
+        let mut moved: Vec<usize> = (0..self.sent.len())
+            .filter(|&i| self.sent[i] && !columns.contains(&i))
+            .collect();
+        self.nearest(&mut moved, near);
+        moved.extend_from_slice(columns);
+        moved
+    }
+
+    /// Keeps those of `columns` nearest to column `near`, as many as [`RESEND_STAVES`] allows.
+    /// The UI drops the others and asks for them when they come into view: new breaks can
+    /// ripple through a long song, and laying all of that out again would hold up the key
+    /// that caused it.
+    fn nearest(&mut self, columns: &mut Vec<usize>, near: usize) {
+        let most = RESEND_STAVES / self.layout.staves().len().max(1);
+        if columns.len() <= most {
+            return;
         }
-        columns
+        columns.sort_by_key(|&i| i.abs_diff(near));
+        for index in columns.drain(most..) {
+            self.sent[index] = false;
+            self.dropped.push(index);
+        }
     }
 
     /// Lays out what the page view draws for `columns`: stretched columns, and the start of
@@ -276,15 +324,7 @@ impl Engine {
         if !self.layout.is_page() {
             return;
         }
-        let score = self.document.score();
-        self.layout.ensure_shown(score, columns);
-        for &index in columns {
-            if let Some((_, system)) = self.layout.system_of(index)
-                && system.first == index
-            {
-                self.layout.ensure_start(score, index);
-            }
-        }
+        self.layout.ensure_shown(self.document.score(), columns);
     }
 
     pub(crate) fn encode(
@@ -319,6 +359,7 @@ impl Engine {
             score: self.document.score(),
             layout: &self.layout,
             columns,
+            dropped: &self.dropped,
             extras,
         });
         set_total(&mut message, micros(started), micros(encoding_started));

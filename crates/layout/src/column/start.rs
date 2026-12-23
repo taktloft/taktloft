@@ -25,6 +25,7 @@ pub(crate) fn lay_out_start(cx: &Context, index: usize) -> Column {
         shapes: Vec::new(),
         groups: Vec::new(),
         display: DisplayList::default(),
+        runs: Vec::new(),
     };
     builder.collect_bars();
     let key = start_key(cx.score, index);
@@ -40,15 +41,10 @@ pub(crate) fn lay_out_start(cx: &Context, index: usize) -> Column {
     };
     let layout = cx.layout;
     for (k, staff) in layout.staves.iter().copied().enumerate() {
+        builder.row(k, Row::Notes);
         builder.draw_clef_and_key(staff, &header);
-        builder.display.line(
-            THIN_BAR / 2.0,
-            staff.top,
-            THIN_BAR / 2.0,
-            layout.bar_line_bottom(k),
-            THIN_BAR,
-            color::BAR_LINE,
-        );
+        let bottom = layout.bar_line_bottom(k);
+        builder.bar_line(k, THIN_BAR / 2.0, bottom, THIN_BAR, color::BAR_LINE);
     }
     builder.draw_braces();
     // An ending that began in an earlier system goes on above the clef and key.
@@ -59,18 +55,15 @@ pub(crate) fn lay_out_start(cx: &Context, index: usize) -> Column {
             .checked_sub(1)
             .is_some_and(|p| master[p].alternate_endings == master[index].alternate_endings)
     {
+        builder.row(0, Row::Volta);
         builder
             .display
             .line(0.0, y, header.width, y, form::VOLTA_LINE, color::INK);
     }
-    let (glyph_bands, quad_bands) = builder.sort_into_bands();
     Column {
         width: header.width,
         fixed: header.width,
-        display: builder.display,
-        glyph_bands,
-        quad_bands,
-        ..Column::default()
+        ..builder.finish()
     }
 }
 

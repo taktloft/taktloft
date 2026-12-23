@@ -5,6 +5,8 @@
 
 use super::*;
 use crate::breaking::Part;
+use crate::columns::PARALLEL_MIN;
+use crate::placement::Stacker;
 
 impl Layout {
     /// x of each column's left edge, and the end of the last one. Columns not laid out yet
@@ -57,29 +59,37 @@ impl Layout {
         let systems = systems_of(&breaker);
         self.page = Some(Page {
             breaker,
+            placements: Vec::new(),
             systems,
             offsets: Vec::new(),
         });
         self.update_offsets();
+        let all = 0..self.systems().len();
+        let placements = self.stack_systems(score, all);
+        if let Some(page) = &mut self.page {
+            page.placements = placements;
+        }
     }
 
-    /// Breaks again after the natural columns in `changed` were laid out again. The breaker
-    /// stops when the breaks after the changed columns agree with the old ones; the systems
-    /// *before* them can change too, when that makes the whole better. Returns the indices of
-    /// the systems that differ now or hold a changed column (the table may have grown or
-    /// shrunk; the later systems moved up or down in it).
-    pub fn rebreak(&mut self, score: &Score, changed: Range<usize>) -> Range<usize> {
+    /// Breaks again after the natural columns in `changed` were laid out again, and stacks the
+    /// systems that changed. The breaker stops when the breaks after the changed columns agree
+    /// with the old ones; the systems *before* them can change too, when that makes the whole
+    /// better. Returns the systems (indices in the new table) whose columns all look different
+    /// now: other breaks, another stretch or other heights.
+    pub fn rebreak(&mut self, score: &Score, changed: Range<usize>) -> Vec<usize> {
         let count = self.columns.len();
         self.lay_out(score, 0..count);
         let Some(mut page) = self.page.take() else {
-            return 0..0;
+            return Vec::new();
         };
         page.breaker
             .update(changed.clone(), |i| self.part(score, i));
         let systems = systems_of(&page.breaker);
         let old = std::mem::replace(&mut page.systems, systems);
+        let mut old_placements = std::mem::take(&mut page.placements);
         let new = &page.systems;
-        // The first and the last systems that are as they were, away from the edit.
+        // The first and the last systems that are as they were, away from the edit (the bar
+        // after it can start with another key).
         let first = new
             .iter()
             .zip(&old)
@@ -89,12 +99,73 @@ impl Layout {
             .iter()
             .rev()
             .zip(old.iter().rev())
-            .take_while(|(a, b)| a == b && a.first >= changed.end)
+            .take_while(|(a, b)| a == b && a.first > changed.end)
             .count();
         let updated = first..new.len().saturating_sub(last).max(first);
         self.page = Some(page);
         self.update_offsets();
-        updated
+        let fresh = self.stack_systems(score, updated.clone());
+        let different = updated
+            .clone()
+            .zip(&fresh)
+            .filter(|&(k, placement)| {
+                let system = self.systems()[k];
+                !old.binary_search_by_key(&system.first, |s| s.first)
+                    .is_ok_and(|o| old[o] == system && old_placements[o] == *placement)
+            })
+            .map(|(k, _)| k)
+            .collect();
+        let tail = old_placements.len() - last;
+        old_placements.splice(first..tail, fresh);
+        if let Some(page) = &mut self.page {
+            page.placements = old_placements;
+        }
+        different
+    }
+
+    /// Where the staves and rows of the systems `systems` go.
+    fn stack_systems(&mut self, score: &Score, systems: Range<usize>) -> Vec<Placement> {
+        let firsts: Vec<usize> = self.systems()[systems.clone()]
+            .iter()
+            .map(|s| s.first)
+            .collect();
+        self.ensure_starts(score, &firsts);
+        let Some(page) = &self.page else {
+            return Vec::new();
+        };
+        let list = &page.systems[systems];
+        let stack = |systems: &[SystemBreak]| -> Vec<Placement> {
+            let mut stacker = Stacker::default();
+            systems
+                .iter()
+                .map(|system| {
+                    stacker.clear();
+                    if let Some(start) = self.start_column(system.first) {
+                        stacker.add(start, 0.0, 1.0);
+                    }
+                    for index in system.first..system.end {
+                        if let Some(column) = &self.columns[index] {
+                            stacker.add(column, page.offsets[index], system.scale);
+                        }
+                    }
+                    stacker.stack(self)
+                })
+                .collect()
+        };
+        if list.len() < PARALLEL_MIN {
+            return stack(list);
+        }
+        let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+        std::thread::scope(|scope| {
+            let handles: Vec<_> = list
+                .chunks(list.len().div_ceil(threads))
+                .map(|chunk| scope.spawn(|| stack(chunk)))
+                .collect();
+            handles
+                .into_iter()
+                .flat_map(|handle| handle.join().expect("layout thread panicked"))
+                .collect()
+        })
     }
 
     /// What the breaker has to know of column `index`.
@@ -176,14 +247,27 @@ impl Layout {
         }
     }
 
-    /// Lays out what the system starting with column `first` shows before it, if it isn't
-    /// yet.
-    pub fn ensure_start(&mut self, score: &Score, first: usize) {
-        if first == 0 || first >= self.columns.len() || self.starts_cache[first].is_some() {
+    /// Lays out what the systems starting with the columns `firsts` show before them, where it
+    /// isn't yet.
+    fn ensure_starts(&mut self, score: &Score, firsts: &[usize]) {
+        let missing: Vec<usize> = firsts
+            .iter()
+            .copied()
+            .filter(|&first| first > 0 && self.starts_cache[first].is_none())
+            .collect();
+        if missing.is_empty() {
             return;
         }
-        let column = column::lay_out_start(&column::Context::new(score, self), first);
-        self.starts_cache[first] = Some(column);
+        let laid_out: Vec<Column> = {
+            let context = column::Context::new(score, self);
+            missing
+                .iter()
+                .map(|&first| column::lay_out_start(&context, first))
+                .collect()
+        };
+        for (first, column) in missing.into_iter().zip(laid_out) {
+            self.starts_cache[first] = Some(column);
+        }
     }
 
     /// What the system starting with column `first` shows before its first column.
@@ -191,14 +275,48 @@ impl Layout {
         self.starts_cache.get(first).and_then(Option::as_ref)
     }
 
-    /// The column as the view draws it: in the page view the stretched one (after
-    /// [`Layout::ensure_shown`]), else the natural one.
+    /// The column as the view stretches it: in the page view after [`Layout::ensure_shown`],
+    /// else the natural one. Its rows are where the song-wide layout has them;
+    /// [`Layout::placed_column`] moves them.
     pub fn shown_column(&self, index: usize) -> Option<&Column> {
         if self.page.is_some() {
             self.shown.get(index)?.as_ref().map(|(_, c)| c)
         } else {
             self.column(index)
         }
+    }
+}
+
+impl Layout {
+    /// Where the staves and rows of system `index` are: in the horizontal view there is one
+    /// system, 0.
+    pub fn placement(&self, index: usize) -> Option<&Placement> {
+        match &self.page {
+            Some(page) => page.placements.get(index),
+            None => (index == 0).then_some(&self.line),
+        }
+    }
+
+    /// Where the staves and rows of the system that holds column `index` are.
+    fn placement_of(&self, index: usize) -> Option<&Placement> {
+        match self.system_of(index) {
+            Some((k, _)) => self.placement(k),
+            None => self.placement(0),
+        }
+    }
+
+    /// The column as the view draws it: [`Layout::shown_column`] with its rows where its
+    /// system has them.
+    pub fn placed_column(&self, index: usize) -> Option<Column> {
+        Some(self.place(self.shown_column(index)?, self.placement_of(index)?))
+    }
+
+    /// What the system starting with column `first` shows before it, as the view draws it;
+    /// `None` if no system starts there, or for the first one.
+    pub fn placed_start(&self, first: usize) -> Option<Column> {
+        let (k, system) = self.system_of(first)?;
+        let start = self.start_column(first).filter(|_| system.first == first)?;
+        Some(self.place(start, self.placement(k)?))
     }
 }
 

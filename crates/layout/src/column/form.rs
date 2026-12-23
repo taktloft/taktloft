@@ -9,6 +9,7 @@ use crate::column::{Builder, MUSIC, THICK_BAR, THIN_BAR};
 use crate::display::color;
 use crate::glyphs::{GlyphId, Smufl, text_width};
 use crate::notation::{jump_text, target_signs, volta_label};
+use crate::rows::Row;
 
 /// A start repeat sign: thick line, thin line, dots, and the space after it.
 pub(super) const REPEAT_START_WIDTH: f32 = THICK_BAR + 0.4 + THIN_BAR + 0.3 + 0.4 + 0.5;
@@ -60,44 +61,32 @@ impl Builder<'_, '_> {
         let shared = self.previous_ends_repeat() && self.index > 0;
         let layout = self.cx.layout;
         for (k, staff) in layout.staves.iter().copied().enumerate() {
-            let (top, bottom) = (staff.top, layout.bar_line_bottom(k));
+            let bottom = layout.bar_line_bottom(k);
             let thin = if shared {
                 x + 0.4 + THIN_BAR / 2.0
             } else {
-                self.display.line(
-                    x + THICK_BAR / 2.0,
-                    top,
-                    x + THICK_BAR / 2.0,
-                    bottom,
-                    THICK_BAR,
-                    color::BAR_LINE,
-                );
+                let thick = x + THICK_BAR / 2.0;
+                self.bar_line(k, thick, bottom, THICK_BAR, color::BAR_LINE);
                 x + THICK_BAR + 0.4 + THIN_BAR / 2.0
             };
-            self.display
-                .line(thin, top, thin, bottom, THIN_BAR, color::BAR_LINE);
+            self.bar_line(k, thin, bottom, THIN_BAR, color::BAR_LINE);
+            self.row(k, Row::Notes);
             self.draw_repeat_dots(&staff, thin + THIN_BAR / 2.0 + 0.3);
         }
     }
 
-    /// The end repeat sign of one staff, ending at `right`: dots, thin and thick line (down
-    /// to `bottom`: the next staff of a grand staff).
-    pub(super) fn draw_repeat_end(
-        &mut self,
-        staff: &StaffLayout,
-        bottom: f32,
-        right: f32,
-        role: u8,
-    ) {
-        let top = staff.top;
+    /// The end repeat sign of drawn staff `k`, ending at `right`: dots, thin and thick line
+    /// (down to `bottom`: the next staff of a grand staff).
+    pub(super) fn draw_repeat_end(&mut self, k: usize, bottom: f32, right: f32, role: u8) {
         let thick = right - THICK_BAR / 2.0;
         let thin = right - THICK_BAR - 0.4 - THIN_BAR / 2.0;
-        self.display.line(thin, top, thin, bottom, THIN_BAR, role);
-        self.display
-            .line(thick, top, thick, bottom, THICK_BAR, role);
+        self.bar_line(k, thin, bottom, THIN_BAR, role);
+        self.bar_line(k, thick, bottom, THICK_BAR, role);
+        self.row(k, Row::Notes);
         let dot = GlyphId::from(Smufl::RepeatDot);
         let width = dot.width() * MUSIC;
-        self.draw_repeat_dots(staff, thin - THIN_BAR / 2.0 - 0.3 - width);
+        let staff = self.cx.layout.staves[k];
+        self.draw_repeat_dots(&staff, thin - THIN_BAR / 2.0 - 0.3 - width);
     }
 
     /// Two repeat dots starting at `x`, in the spaces on either side of the staff's middle.
@@ -157,6 +146,7 @@ impl Builder<'_, '_> {
         if let Some(y) = lanes.volta
             && master.alternate_endings != 0
         {
+            self.row(0, Row::Volta);
             let passes = master.alternate_endings;
             let previous = self
                 .index
@@ -188,6 +178,7 @@ impl Builder<'_, '_> {
         let Some(baseline) = lanes.direction else {
             return;
         };
+        self.row(0, Row::Direction);
         // Navigation marks at the start of the bar; Fine at its end.
         let sign_size = DIRECTION_SIGN;
         let mut pen = header_width.max(0.3);

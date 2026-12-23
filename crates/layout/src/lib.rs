@@ -53,10 +53,13 @@ mod lanes;
 mod new;
 pub mod notation;
 mod page;
+mod placement;
+mod rows;
 pub mod svg;
 
 pub use breaking::BreakRule;
 pub use lanes::{Lanes, SystemLanes};
+pub use placement::Placement;
 
 use breaking::Breaker;
 use display::{BarTarget, BeatTarget, DisplayList, NoteTarget};
@@ -148,12 +151,15 @@ pub struct Column {
     /// x of its first event: what lies before it (signatures, padding) doesn't stretch in
     /// the page view; everything after it does.
     pub fixed: f32,
-    /// Items sorted by drawn staff (stable, so each staff keeps its drawing order):
+    /// Items sorted by drawn staff and, in a staff, by row ([`rows::Row`]; stable, so a row
+    /// keeps its drawing order):
     /// `glyph_bands[k] .. glyph_bands[k + 1]` are the glyphs of staff `k`, likewise for quads.
     /// The UI draws only the staves in view (plan §11: only visible parts are drawn).
     pub display: DisplayList,
     pub glyph_bands: Vec<u32>,
     pub quad_bands: Vec<u32>,
+    /// Where the items of each row begin: a system moves them as a whole ([`placement`]).
+    pub(crate) runs: Vec<rows::Run>,
     pub bars: Vec<BarTarget>,
     pub beats: Vec<BeatTarget>,
     pub notes: Vec<NoteTarget>,
@@ -178,10 +184,6 @@ pub struct Layout {
     chords: Vec<(usize, u8)>,
     /// The grand staves: the first and the last drawn staff a brace joins (issue #142).
     braces: Vec<(usize, usize)>,
-    /// Where each staff's band starts: at the top of the space it needs above it (room for
-    /// stems, its lanes). Everything drawn below that line, down to the next band, belongs
-    /// to the staff.
-    band_tops: Vec<f32>,
     height: f32,
     /// Where each master bar starts; one more entry than there are master bars.
     starts: Vec<Rational>,
@@ -195,6 +197,9 @@ pub struct Layout {
     /// Where a system must or must not start, by column; empty: anywhere
     /// ([`Layout::set_break_rules`]).
     break_rules: Vec<BreakRule>,
+    /// The horizontal view: where the staves and rows of its one long system are
+    /// ([`Layout::fit_line`]).
+    line: Placement,
     /// The page view: where the systems break. `None` in the horizontal view.
     page: Option<Page>,
     /// Page view: the columns of the systems as they are drawn (stretched), laid out on
@@ -224,6 +229,8 @@ struct Page {
     /// The best breaks for the width the systems are cut for.
     breaker: Breaker,
     systems: Vec<SystemBreak>,
+    /// Per system: where its staves and rows are.
+    placements: Vec<Placement>,
     /// Per column: x of its left edge in its system; one more for the end of the last.
     offsets: Vec<f32>,
 }

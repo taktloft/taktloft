@@ -11,7 +11,7 @@
 //! **Update** (engine → UI), the answer to every request:
 //!
 //! ```text
-//! "TKLU"  u32 version (5)  u32 flags  u32 view generation
+//! "TKLU"  u32 version (8)  u32 flags  u32 view generation
 //! f32 × 4 timings in µs: operation, layout, encoding, total
 //! if flags & RESET:   f32 system height
 //!                     u32 n, n × staff:  f32 top, f32 line spacing, u8 lines, u8 kind, u16 model staff
@@ -27,9 +27,13 @@
 //!                     u32 m, m × section:  u32 first bar, id, string letter, string name
 //! if flags & OFFSETS: u32 n, (n + 1) × f32: left edge of every column, then the end
 //!                     (page view: x within its system, and the end of the last column)
-//!                     u32 m, m × system:  u32 first column, u32 end column, f32 width of the
-//!                     start (clefs and key before the first column), f32 width of the system
-//!                     (m = 0 in the horizontal view: one system, no start)
+//!                     u32 m, u32 s drawn staves, m × system:  u32 first column, u32 end
+//!                     column, f32 width of the start (clefs and key before the first column),
+//!                     f32 width of the system, f32 its height, s × f32 top of each staff
+//!                     (m = 0 in the horizontal view: one system, no start; then its height
+//!                     and its staves' tops follow here);
+//!                     u32 d, d × u32 columns the UI holds that look different now and aren't
+//!                     in this update: to be asked for again when they come into view
 //! u32 n, n × column:  u32 index, f32 width, u32 glyphs, u32 quads, u32 bars, u32 beats,
 //!                     u32 notes, u32 bands (staves + 1), bands × u32 where each staff's
 //!                     glyphs start, bands × u32 where its quads start, then the five arrays
@@ -67,8 +71,9 @@ use model::{Id, InstrumentKind, Score};
 /// The update format's version: 2 added each track's instrument and whether it is shown; 3
 /// the systems of the page view; 4 the master bars and sections in a reset, and the cursor,
 /// selection, problem, title and dirty sections; 6 each track's SoundFont bank or drum kit
-/// (#487); 7 where each bar's content starts, for the cursor in an empty bar.
-pub const VERSION: u32 = 7;
+/// (#487); 7 where each bar's content starts, for the cursor in an empty bar;
+/// 8 each system's own height and staff tops, and columns to drop (#167).
+pub const VERSION: u32 = 8;
 
 /// Added to a column index to name the start of the system that begins with that column.
 pub const START: u32 = 0x8000_0000;
@@ -108,6 +113,8 @@ pub(crate) struct Update<'a> {
     pub score: &'a Score,
     pub layout: &'a Layout,
     pub columns: &'a [usize],
+    /// Columns the UI holds that look different now and don't come with this update.
+    pub dropped: &'a [usize],
     pub extras: Extras<'a>,
 }
 
@@ -207,21 +214,28 @@ pub(crate) fn encode_update(update: &Update) -> Vec<u8> {
         }
         let systems = layout.systems();
         put_u32(&mut out, systems.len() as u32);
-        for system in systems {
+        put_u32(&mut out, layout.staves().len() as u32);
+        for (k, system) in systems.iter().enumerate() {
             put_u32(&mut out, system.first as u32);
             put_u32(&mut out, system.end as u32);
             put_f32(&mut out, system.start_width);
             put_f32(&mut out, system.width);
+            put_placement(&mut out, layout, k);
+        }
+        if systems.is_empty() {
+            put_placement(&mut out, layout, 0);
+        }
+        put_u32(&mut out, update.dropped.len() as u32);
+        for &index in update.dropped {
+            put_u32(&mut out, index as u32);
         }
     }
-    let mut columns: Vec<(u32, &Column)> = Vec::new();
+    let mut columns: Vec<(u32, Column)> = Vec::new();
     for &i in update.columns {
-        if let Some(column) = layout.shown_column(i) {
+        if let Some(column) = layout.placed_column(i) {
             columns.push((i as u32, column));
             // The start of the system this column begins.
-            if layout.system_of(i).is_some_and(|(_, s)| s.first == i)
-                && let Some(start) = layout.start_column(i)
-            {
+            if let Some(start) = layout.placed_start(i) {
                 columns.push((START | i as u32, start));
             }
         }
@@ -282,6 +296,16 @@ fn instrument_kind(kind: InstrumentKind) -> u8 {
 pub(crate) fn set_total(message: &mut [u8], total: f32, encoding: f32) {
     message[TIMINGS_OFFSET + 8..TIMINGS_OFFSET + 12].copy_from_slice(&encoding.to_le_bytes());
     message[TIMINGS_OFFSET + 12..TIMINGS_OFFSET + 16].copy_from_slice(&total.to_le_bytes());
+}
+
+/// The height of a system and the tops of its staves.
+fn put_placement(out: &mut Vec<u8>, layout: &Layout, system: usize) {
+    if let Some(placement) = layout.placement(system) {
+        put_f32(out, placement.height());
+        for &top in placement.staff_tops() {
+            put_f32(out, top);
+        }
+    }
 }
 
 fn put_u32(out: &mut Vec<u8>, value: u32) {

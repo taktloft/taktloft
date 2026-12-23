@@ -11,7 +11,7 @@ use crate::lanes::tempo_bars;
 const HAIRPIN_REACH: usize = 64;
 
 /// Columns laid out in parallel when at least this many are asked for at once.
-const PARALLEL_MIN: usize = 16;
+pub(super) const PARALLEL_MIN: usize = 16;
 
 /// Whether a beat of master bar `index` has a hairpin, in any staff.
 pub(super) fn bar_has_hairpin(score: &Score, index: usize) -> bool {

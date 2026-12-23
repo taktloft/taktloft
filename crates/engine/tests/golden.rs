@@ -109,7 +109,7 @@ fn draw(case: &Case) -> String {
     let mut y = MARGIN;
     for index in systems.clone() {
         layout.draw_system(&score, index, [MARGIN, y], &mut svg);
-        y += layout.height() + MARGIN;
+        y += layout.placement(index).unwrap().height() + MARGIN;
     }
     let width = layout.systems()[systems]
         .iter()

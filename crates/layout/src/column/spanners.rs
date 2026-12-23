@@ -16,6 +16,7 @@ use crate::curves::{self, tie_height};
 use crate::display::color;
 use crate::glyphs::{GlyphId, text_width, tuplet_digit};
 use crate::notation::{SLIDE_LEGATO, SLIDE_SHIFT, tuplet_groups};
+use crate::rows::Row;
 
 const TUPLET_SIZE: f32 = 3.0;
 const TUPLET_LINE: f32 = 0.12;
@@ -167,6 +168,7 @@ impl Builder<'_, '_> {
     /// cross this column's edges.
     pub(super) fn draw_links(&mut self, x: &[f32], width: f32, runs: &[Vec<usize>]) {
         for run in runs {
+            self.row(self.shapes[run[0]].staff, Row::Notes);
             for (i, &s) in run.iter().enumerate() {
                 let slot = &self.slots[self.shapes[s].slot];
                 let (beat, at, previous, next) =
@@ -380,6 +382,7 @@ impl Builder<'_, '_> {
                     (duration.tuplet, written.length())
                 })
                 .collect();
+            self.row(first.staff, Row::Notes);
             for range in tuplet_groups(&beats) {
                 let members: Vec<usize> = run[range].to_vec();
                 let Some(tuplet) = beats

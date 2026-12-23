@@ -48,8 +48,8 @@ impl Layout {
         let mut model_staves = Vec::new();
         let mut staves = Vec::new();
         let mut lanes = Vec::new();
-        // Per drawn staff: the top of what it needs above it.
-        let mut reach_up = Vec::new();
+        // The top of what the first staff needs above it.
+        let mut first_edge = None;
         let mut y = 0.0;
         // How far the notes of the first staff reach above it.
         let mut first_reach = 0.0f32;
@@ -79,7 +79,6 @@ impl Layout {
                 uses.dynamics &= !score.stylesheet.switch(Switch::HideDynamics);
                 // The chords of the first staff go above the system's lanes; those of the
                 // others get room above their own top staff, inside its band.
-                let mut chord_band = None;
                 let mut chord_lanes = Lanes::default();
                 let chord_kinds = shape.chord_kinds(model.into());
                 if chord_kinds != 0 && model != 0 {
@@ -87,7 +86,6 @@ impl Layout {
                     let (name, diagram, _) = stack_chords(chord_kinds, y - top);
                     chord_lanes.chord_name = name;
                     chord_lanes.chord_diagram = diagram;
-                    chord_band = Some(y);
                     y -= top;
                 }
                 if show_standard {
@@ -153,7 +151,7 @@ impl Layout {
                         joined: false,
                     });
                     lanes.push(staff_lanes);
-                    reach_up.push(chord_band.take().unwrap_or(y));
+                    first_edge.get_or_insert(y);
                     y = top + 4.0 + below + lyrics_room;
                 }
                 if show_tab {
@@ -169,7 +167,7 @@ impl Layout {
                         line_spacing: TAB_LINE_SPACING,
                         joined: false,
                     };
-                    reach_up.push(chord_band.take().unwrap_or(y));
+                    first_edge.get_or_insert(y);
                     let rhythm =
                         entry.standard.is_none() || !score.stylesheet.switch(Switch::HideTabRhythm);
                     y = tab.bottom() + if rhythm { BELOW_TAB } else { BELOW_TAB_PLAIN };
@@ -205,7 +203,7 @@ impl Layout {
         let mut edge = if first_lanes.techniques() == Lanes::default() {
             first_top - first_reach.max(0.0) - 0.5
         } else {
-            reach_up.first().copied().unwrap_or(0.0)
+            first_edge.unwrap_or(0.0)
         };
         system.bar_number = edge - 1.1;
         edge -= 2.0;
@@ -253,15 +251,6 @@ impl Layout {
             *value += shift;
         }
 
-        // A staff's band starts where the space it needs above it starts.
-        let band_tops = reach_up
-            .iter()
-            .enumerate()
-            .map(|(k, &reach)| match k {
-                0 => f32::MIN,
-                _ => reach + shift,
-            })
-            .collect();
         let starts = score.master_bar_starts();
         let master_index = score
             .master_bars
@@ -283,6 +272,7 @@ impl Layout {
                 }
             }
         }
+        let line = Placement::song_wide(&staves, y + shift);
         Layout {
             options,
             style: score.stylesheet.clone(),
@@ -292,7 +282,6 @@ impl Layout {
             system,
             chords: shape.chords,
             braces,
-            band_tops,
             height: y + shift,
             starts,
             tempo_bars: tempo_bars(score),
@@ -300,6 +289,7 @@ impl Layout {
             local_bars,
             columns: vec![None; score.master_bars.len()],
             break_rules: Vec::new(),
+            line,
             page: None,
             shown: vec![None; score.master_bars.len()],
             starts_cache: vec![None; score.master_bars.len()],

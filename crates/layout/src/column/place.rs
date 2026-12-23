@@ -21,6 +21,7 @@ impl<'a> Builder<'a, '_> {
                 .shift(shape.glyphs.clone(), shape.quads.clone(), dx);
         }
         for g in 0..self.groups.len() {
+            self.row(self.shapes[self.groups[g].shapes[0]].staff, Row::Notes);
             self.draw_group(g, x);
         }
         self.draw_tremolo_picking(x);
@@ -40,41 +41,40 @@ impl<'a> Builder<'a, '_> {
         self.draw_system_marks(width, header.width);
         self.draw_tempo(x);
         let (bars, beats, notes) = self.targets(x);
-        let (glyph_bands, quad_bands) = self.sort_into_bands();
         Column {
             width,
             fixed,
-            display: self.display,
-            glyph_bands,
-            quad_bands,
             bars,
             beats,
             notes,
+            ..self.finish()
         }
     }
 
-    /// Sorts the items by the staff band they are in (a stable counting sort: each item's
-    /// band is computed once); returns where each band starts.
-    pub(super) fn sort_into_bands(&mut self) -> (Vec<u32>, Vec<u32>) {
-        let layout = self.cx.layout;
-        let bands = layout.staves.len();
-        let glyph_keys: Vec<usize> = self
-            .display
-            .glyphs
-            .iter()
-            .map(|item| layout.band_of(item.y))
-            .collect();
-        let quad_keys: Vec<usize> = self
-            .display
-            .quads
-            .iter()
-            .map(|item| layout.band_of(item.y1.min(item.y2)))
-            .collect();
-        let glyph_starts = band_starts(&glyph_keys, bands);
-        let quad_starts = band_starts(&quad_keys, bands);
-        self.display.glyphs = sort_by_band(&self.display.glyphs, &glyph_keys, &glyph_starts);
-        self.display.quads = sort_by_band(&self.display.quads, &quad_keys, &quad_starts);
-        (glyph_starts, quad_starts)
+    /// What is drawn from now on belongs to `row` of drawn staff `staff`.
+    pub(super) fn row(&mut self, staff: usize, row: Row) {
+        let row = rows::index(staff, row) as u32;
+        if self.runs.last().is_none_or(|run| run.row != row) {
+            self.runs.push(Run {
+                row,
+                glyphs: self.display.glyphs.len() as u32,
+                quads: self.display.quads.len() as u32,
+            });
+        }
+    }
+
+    /// The items drawn, sorted by the row they belong to.
+    pub(super) fn finish(mut self) -> Column {
+        let runs = rows::sort(&self.runs, &mut self.display);
+        let staves = self.cx.layout.staves.len();
+        let (glyph_bands, quad_bands) = rows::staff_bands(&runs, &self.display, staves);
+        Column {
+            display: self.display,
+            glyph_bands,
+            quad_bands,
+            runs,
+            ..Column::default()
+        }
     }
 
     /// Stems, beams and the tuplet number of a beam group.
