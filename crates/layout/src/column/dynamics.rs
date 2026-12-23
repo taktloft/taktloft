@@ -91,25 +91,21 @@ impl Builder<'_, '_> {
     /// show them (not in the bars of a meter region, whose dynamics count only inside them).
     pub(super) fn voice_dynamics(&self) -> Vec<VoiceDynamics> {
         let mut out: Vec<VoiceDynamics> = Vec::new();
-        for slot in &self.slots {
-            if slot.beat.notes.is_empty()
-                || self.bars[slot.bar].local
-                || self.dynamics_staff(slot.model).is_none()
-            {
-                continue;
-            }
-            let after = slot.beat.dynamic;
-            match out
+        for slot in self.slots.iter().filter(|s| !s.beat.notes.is_empty()) {
+            // A voice's beats follow each other, so the last entry is usually the one.
+            let known = out
                 .iter_mut()
-                .find(|d| (d.model, d.voice) == (slot.model, slot.voice))
-            {
-                Some(known) => known.after = after,
-                None => out.push(VoiceDynamics {
+                .rev()
+                .find(|d| (d.model, d.voice) == (slot.model, slot.voice));
+            if let Some(known) = known {
+                known.after = slot.beat.dynamic;
+            } else if !self.bars[slot.bar].local && self.dynamics_staff(slot.model).is_some() {
+                out.push(VoiceDynamics {
                     model: slot.model,
                     voice: slot.voice,
                     before: self.dynamic_before(slot),
-                    after,
-                }),
+                    after: slot.beat.dynamic,
+                });
             }
         }
         out
