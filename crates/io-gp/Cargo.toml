@@ -3,7 +3,7 @@
 
 [package]
 name = "io-gp"
-description = "Reads Guitar Pro 5-8 files (.gp5, .gpx, .gp) into the model types"
+description = "Reads Guitar Pro 3-8 files (.gp3, .gp4, .gp5, .gpx, .gp) into the model types"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -22,6 +22,7 @@ workspace = true
 
 [dev-dependencies]
 model.workspace = true
+proptest.workspace = true
 
 # Architecture layer (ADR 0009); the rules are in the workspace Cargo.toml.
 [package.metadata.taktloft]

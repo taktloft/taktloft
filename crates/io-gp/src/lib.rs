@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Reads Guitar Pro 5, 6, 7 and 8 files (`.gp5`, `.gpx`, `.gp`) into the [`model`] types.
+//! Reads Guitar Pro 3 to 8 files (`.gp3`, `.gp4`, `.gp5`, `.gpx`, `.gp`) into the [`model`]
+//! types.
 //!
 //! A `.gp` file is a ZIP archive. The music is in `Content/score.gpif`, an XML format
 //! ("GPIF") that Guitar Pro doesn't document. What we know about it, with sources, is in
@@ -87,14 +88,20 @@ pub const FORMATS: &[Format] = &[
         gaps: &[],
     },
     Format {
-        extensions: &["gp3", "gp4"],
-        versions: &[3, 4],
-        support: Support::Later,
+        extensions: &["gp4"],
+        versions: &[4],
+        support: Support::Opens,
+        gaps: &[],
+    },
+    Format {
+        extensions: &["gp3"],
+        versions: &[3],
+        support: Support::Opens,
         gaps: &[],
     },
 ];
 
-/// Imports a Guitar Pro file (`.gp`, `.gpx` or `.gp5`) from its bytes.
+/// Imports a Guitar Pro file (`.gp`, `.gpx`, `.gp5`, `.gp4` or `.gp3`) from its bytes.
 pub fn import(file: &[u8]) -> Result<Import, Error> {
     if gp5::version(file).is_some() {
         return gp5::import(file);
@@ -119,7 +126,7 @@ pub fn import(file: &[u8]) -> Result<Import, Error> {
     Ok(import)
 }
 
-/// Unpacks the score XML (GPIF) from the bytes of a `.gp` or `.gpx` file. `.gp5` files have
+/// Unpacks the score XML (GPIF) from the bytes of a `.gp` or `.gpx` file. Older files have
 /// none: [`import`] reads them directly.
 pub fn read_score_xml(file: &[u8]) -> Result<String, Error> {
     if gpx::is_gpx(file) {
@@ -168,8 +175,8 @@ pub enum Error {
     NotGp7(String),
     #[error("can't read this Guitar Pro 6 file: {0}")]
     Gpx(String),
-    #[error("can't read this Guitar Pro 5 file: {0}")]
-    Gp5(String),
+    #[error("can't read this Guitar Pro 3–5 file: {0}")]
+    Gp3To5(String),
     #[error("the score XML is not well-formed: {0}")]
     Xml(#[from] roxmltree::Error),
     #[error("unexpected content in the score: {0}")]

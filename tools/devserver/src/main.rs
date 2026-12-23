@@ -172,7 +172,7 @@ use workspace::{RecentFiles, SessionDir};
 #[derive(Parser)]
 #[command(about = "Serves the UI and the engine over HTTP for browser tests")]
 struct Args {
-    /// A Taktloft or Guitar Pro 5–8 file (.tlft, .gp5, .gpx, .gp); without one, the start page
+    /// A Taktloft or Guitar Pro 3–8 file (.tlft, .gp3, .gp4, .gp5, .gpx, .gp); without one, the start page
     /// (or the demo song with `--demo`).
     file: Option<PathBuf>,
     /// Without a file: start with the demo song open instead of the start page (tests,

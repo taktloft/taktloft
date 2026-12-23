@@ -423,10 +423,7 @@ mod tests {
             page.text
                 .contains("| Guitar Pro 7 and 8 | `.gp` | **Opens** |")
         );
-        assert!(
-            page.text
-                .contains("| Guitar Pro 3 and 4 | `.gp3`, `.gp4` | [On the roadmap](/coming-from-guitar-pro/parity/) |")
-        );
+        assert!(page.text.contains("| Guitar Pro 3 | `.gp3` | **Opens** |"));
         assert_eq!(page.text.matches("\n| Guitar Pro").count(), FORMATS.len());
     }
 

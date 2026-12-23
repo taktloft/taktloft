@@ -182,6 +182,8 @@ SPDX-License-Identifier = "GPL-3.0-or-later"
 [[annotations]]
 path = [
   "crates/io-gp/tests/alphatab/gp/**",
+  "crates/io-gp/tests/alphatab/gp3/**",
+  "crates/io-gp/tests/alphatab/gp4/**",
   "crates/io-gp/tests/alphatab/gp5/**",
   "crates/io-gp/tests/alphatab/gpx/**",
 ]

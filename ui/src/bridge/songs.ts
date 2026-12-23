@@ -93,5 +93,5 @@ export interface SaveResult {
 }
 
 /** File types the open dialog of a browser offers besides the native one: what the importer
- * reads (Guitar Pro 5–8). The native extension comes from the engine (`EditorInfo`). */
-export const IMPORT_EXTENSIONS = [".gp", ".gpx", ".gp5"];
+ * reads (Guitar Pro 3–8). The native extension comes from the engine (`EditorInfo`). */
+export const IMPORT_EXTENSIONS = [".gp", ".gpx", ".gp5", ".gp4", ".gp3"];

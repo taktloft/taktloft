@@ -44,7 +44,8 @@ for that whole way, written for bands:
 - **Shared.** Planned: a hosted service where a band keeps its songs with comments and
   versions, plus a free viewer for band mates who only want to read and listen. The code is open
   source; people pay for the hosting, not for features.
-- **Opens your files.** Guitar Pro 5 to 8 (`.gp5`, `.gpx`, `.gp`) are imported; Taktloft never
+- **Opens your files.** Guitar Pro 3 to 8 (`.gp3`, `.gp4`, `.gp5`,
+  `.gpx`, `.gp`) are imported; Taktloft never
   changes the original ([coming from Guitar Pro](https://docs.taktloft.com/next/coming-from-guitar-pro/);
   what is still to come: [Guitar Pro parity](https://docs.taktloft.com/next/coming-from-guitar-pro/parity/)).
   Songs are saved in Taktloft's own format, `.tlft`.

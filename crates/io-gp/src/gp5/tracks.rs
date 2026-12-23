@@ -30,14 +30,20 @@ impl Gp5<'_> {
         let capo = d.i32()?;
         let color = d.take(4)?;
         let color = [color[0], color[1], color[2]];
+        let drums = flags & 0x01 != 0;
         // Which notation the track shows (issue #141): 0x01 tab, 0x02 standard notation.
-        let staff_flags = d.u8()?;
-        d.skip(1 + 1)?;
-        d.skip(1)?; // MIDI bank
-        d.skip(1)?;
-        let clef_mode = d.i32()?;
-        d.skip(4 + 4 + 10 + 1 + 1)?;
-        d.skip(16)?; // RSE instrument, sound bank and effect numbers
+        // Guitar Pro 3 and 4 always show both, drums without a tab.
+        let mut staff_flags = if drums { 0x02 } else { 0x03 };
+        let mut clef_mode = 0;
+        if self.version >= 500 {
+            staff_flags = d.u8()?;
+            d.skip(1 + 1)?;
+            d.skip(1)?; // MIDI bank
+            d.skip(1)?;
+            clef_mode = d.i32()?;
+            d.skip(4 + 4 + 10 + 1 + 1)?;
+            d.skip(16)?; // RSE instrument, sound bank and effect numbers
+        }
         // The effect preset, e.g. "British Vintage - Screamer Overdrive" in "Amp Tones".
         // Guitar Pro 5 has no pickup selector.
         let mut gp_sound = GpSound::default();
@@ -47,7 +53,6 @@ impl Gp5<'_> {
             gp_sound.category = d.string_int_byte()?;
         }
 
-        let drums = flags & 0x01 != 0;
         let channel = usize::try_from(port)
             .ok()
             .zip(usize::try_from(channel).ok())

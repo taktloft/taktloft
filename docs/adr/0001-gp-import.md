@@ -107,8 +107,8 @@ the same counts.
   note). All 46 test files import; for 31 features the notes match the GP7 files (rests are
   spelled differently, so the test compares notes with their start times). Not imported yet:
   beat texts, mix table changes other than tempo, trills, tremolo
-  picking, whammy bar, fingering. `.gp3`/`.gp4` are recognised and refused (later, owner
-  2026-11-16).
+  picking, whammy bar, fingering. Guitar Pro 3 and 4 share the reader
+  since #158: each field asks for the version that has it.
 - **Guitar Pro's sound (RSE, M1 step 5, 2026-11-16):** each instrument keeps the sound the
   file names as plain data (`model::GpSound`: sound bank patch, sound name, library path or
   effect category, pickup setting, effect chain ids; GP7–8 `Sounds/Sound`, GP6 track `RSE`,

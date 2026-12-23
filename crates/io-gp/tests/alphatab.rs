@@ -115,12 +115,17 @@ fn every_gp5_file_imports() {
     }
 }
 
-/// Compares the music of every feature that exists both as `older` and as GP7 file;
-/// `exempt` lists features whose files differ (checked by hand).
-fn agree_with_gp7(older: &str, exempt: &[&str]) {
-    let gp7: std::collections::HashMap<String, io_gp::Import> = import_all("gp")
+/// Compares the music of every feature that exists both as `older` and as `newer` file (at
+/// least `at_least` of them); `exempt` lists features whose files differ (checked by hand).
+fn agree(older: &str, newer: &str, at_least: usize, exempt: &[&str]) {
+    let theirs: std::collections::HashMap<String, io_gp::Import> = import_all(newer)
         .into_iter()
-        .map(|(name, import)| (name.trim_end_matches(".gp").to_string(), import))
+        .map(|(name, import)| {
+            (
+                name.trim_end_matches(&format!(".{newer}")).to_string(),
+                import,
+            )
+        })
         .collect();
     let mut compared = 0;
     let mut differences = Vec::new();
@@ -129,9 +134,11 @@ fn agree_with_gp7(older: &str, exempt: &[&str]) {
         if exempt.contains(&name.as_str()) {
             continue;
         }
-        let Some(gp7) = gp7.get(&name) else { continue };
+        let Some(newer) = theirs.get(&name) else {
+            continue;
+        };
         compared += 1;
-        let (a, b) = (fingerprint(&import.score), fingerprint(&gp7.score));
+        let (a, b) = (fingerprint(&import.score), fingerprint(&newer.score));
         if a != b {
             let first = a
                 .iter()
@@ -139,13 +146,16 @@ fn agree_with_gp7(older: &str, exempt: &[&str]) {
                 .position(|(x, y)| x != y)
                 .unwrap_or(a.len().min(b.len()));
             differences.push(format!(
-                "{name}: .{older} {:?} vs .gp {:?}",
+                "{name}: .{older} {:?} vs newer {:?}",
                 a.get(first),
                 b.get(first)
             ));
         }
     }
-    assert!(compared >= 25, "only {compared} features in both formats");
+    assert!(
+        compared >= at_least,
+        "only {compared} features in both formats"
+    );
     assert!(differences.is_empty(), "{}", differences.join("\n"));
 }
 
@@ -155,14 +165,28 @@ fn agree_with_gp7(older: &str, exempt: &[&str]) {
 fn gpx_and_gp7_versions_agree() {
     // These two were written separately for each version: their GP7 files have more bars
     // (checked in the XML, 2026-11-16).
-    agree_with_gp7("gpx", &["beaming-mode", "slash"]);
+    agree("gpx", "gp", 25, &["beaming-mode", "slash"]);
 }
 
 #[test]
 fn gp5_and_gp7_versions_agree() {
     // Written separately for each version: the GP5 files have 2 bars, the GP7 files 5 and 14
     // (the bar count is stored in each file's header; checked 2026-11-16).
-    agree_with_gp7("gp5", &["chords", "ottavia"]);
+    agree("gp5", "gp", 25, &["chords", "ottavia"]);
+}
+
+/// Guitar Pro 3 and 4 files against the Guitar Pro 5 file of the same feature (#158).
+#[test]
+fn gp4_and_gp5_versions_agree() {
+    // The GP4 file of the harmonic types shows other types (GP4 has three artificial ones), and
+    // the score info's GP5 file has a second track (checked by hand, 2026-12-23).
+    agree("gp4", "gp5", 20, &["harmonic-types", "score-info"]);
+}
+
+#[test]
+fn gp3_and_gp5_versions_agree() {
+    // The GP5 file has a second track.
+    agree("gp3", "gp5", 16, &["score-info"]);
 }
 
 fn import(file: &str) -> model::Score {

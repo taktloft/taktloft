@@ -14,7 +14,8 @@ Taktloft speichert Songs in einem eigenen Format und öffnet sie mit allem, was 
 | Guitar Pro 7 und 8 | `.gp` | **Öffnet** |
 | Guitar Pro 6 | `.gpx` | **Öffnet** |
 | Guitar Pro 5 | `.gp5` | **Öffnet** |
-| Guitar Pro 3 und 4 | `.gp3`, `.gp4` | Später |
+| Guitar Pro 4 | `.gp4` | **Öffnet** |
+| Guitar Pro 3 | `.gp3` | **Öffnet** |
 
 ## Noch nicht gelesen
 

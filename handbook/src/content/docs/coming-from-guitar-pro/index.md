@@ -12,13 +12,12 @@ its own, not a version of Guitar Pro.
 
 ## Your files
 
-- **Opens** Guitar Pro 5, 6, 7 and 8 files (`.gp5`, `.gpx`, `.gp`). Guitar Pro 3 and 4 are on the
-  roadmap ([#158](https://github.com/taktloft/taktloft/issues/158)). What is read from each
-  format: [File formats](/reference/file-formats/).
+- **Opens** the files of Guitar Pro 3 to 8 (`.gp3`, `.gp4`, `.gp5`, `.gpx`, `.gp`); all
+  formats Taktloft opens: [File formats](/reference/file-formats/).
 - **Never changes them.** Saving a Guitar Pro song writes a Taktloft song (`.tlft`) next to it
   ([Save and restore](/how-to/save-and-restore/)).
 - **Volume and pan changes during the song** (automation in Guitar Pro 7 and 8, mix table
-  changes in 5) become [automation lanes](/how-to/automation/) you can see, edit and play.
+  changes in 3 to 5) become [automation lanes](/how-to/automation/) you can see, edit and play.
 
 What Guitar Pro has and Taktloft doesn't yet, and how to vote for it:
 [Guitar Pro parity](/coming-from-guitar-pro/parity/).

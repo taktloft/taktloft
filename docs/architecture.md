@@ -89,7 +89,7 @@ Every crate with the crates of ours that it uses.
 | Crate | What it is | Uses |
 |---|---|---|
 | [`document`](../crates/document) | The score as a collaborative document: CRDT store, editing operations, undo, sync and the read model | `model`, `timing` |
-| [`io-gp`](../crates/io-gp) | Reads Guitar Pro 5-8 files (.gp5, .gpx, .gp) into the model types | `model`, `timing` |
+| [`io-gp`](../crates/io-gp) | Reads Guitar Pro 3-8 files (.gp3, .gp4, .gp5, .gpx, .gp) into the model types | `model`, `timing` |
 | [`io-native`](../crates/io-native) | Taktloft's own file format: the container (ZIP with manifest, snapshot and blobs) and the autosave journal | `document`, `model` |
 | [`layout`](../crates/layout) | Horizontal score layout with time-aligned spacing, display lists and the glyph atlas (spike S2) | `model`, `timing` |
 | [`playback`](../crates/playback) | The playback compiler: score to timed notes, with repeats, jumps and the tempo map | `model`, `technique`, `timing` |

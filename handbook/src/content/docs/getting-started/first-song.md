@@ -10,7 +10,7 @@ sidebar:
 ## Open a song
 
 Press <kbd>Ctrl</kbd>+<kbd>O</kbd> (or click the folder button at the left of the transport) and
-choose a Taktloft song (`.tlft`) or a Guitar Pro file (`.gp`, `.gpx`, `.gp5`;
+choose a Taktloft song (`.tlft`) or a Guitar Pro file (`.gp`, `.gpx`, `.gp5`, `.gp4`, `.gp3`;
 [all formats](/reference/file-formats/)). You can also drop a file on the window, or pick one of
 your recent songs with the **Recent** button next to the folder button.
 

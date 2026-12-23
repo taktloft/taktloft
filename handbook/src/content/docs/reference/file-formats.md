@@ -14,7 +14,8 @@ Taktloft saves songs in its own format and opens it again with everything in it.
 | Guitar Pro 7 and 8 | `.gp` | **Opens** |
 | Guitar Pro 6 | `.gpx` | **Opens** |
 | Guitar Pro 5 | `.gp5` | **Opens** |
-| Guitar Pro 3 and 4 | `.gp3`, `.gp4` | [On the roadmap](/coming-from-guitar-pro/parity/) |
+| Guitar Pro 4 | `.gp4` | **Opens** |
+| Guitar Pro 3 | `.gp3` | **Opens** |
 
 ## Not read yet
 

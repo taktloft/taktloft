@@ -5,7 +5,7 @@
 
 use super::drums::{drum_piece, gs_drum};
 use super::{Gp5, MAX_POINTS, Result, TrackState};
-use model::{Bend, Dynamic, Grace, Harmonic, Note, NoteEffects, NotePitch};
+use model::{Bend, Dynamic, Grace, Harmonic, Note, NoteEffects, NotePitch, slide};
 
 pub(super) struct ReadNote {
     pub(super) note: Note,
@@ -23,6 +23,19 @@ fn dynamic_from(value: i8) -> Dynamic {
         7 => Dynamic::FF,
         8 => Dynamic::FFF,
         _ => Dynamic::F,
+    }
+}
+
+/// Guitar Pro 4's kind of slide as [`model::slide`] bits.
+fn gp4_slide(kind: i8) -> u8 {
+    match kind {
+        1 => slide::SHIFT,
+        2 => slide::LEGATO,
+        3 => slide::OUT_DOWN,
+        4 => slide::OUT_UP,
+        -1 => slide::IN_FROM_BELOW,
+        -2 => slide::IN_FROM_ABOVE,
+        _ => 0,
     }
 }
 
@@ -50,6 +63,9 @@ impl Gp5<'_> {
                 _ => {}
             }
         }
+        if flags & 0x01 != 0 && self.version < 500 {
+            d.skip(2)?; // a duration and tuplet of its own, which Guitar Pro doesn't play
+        }
         let mut dynamic = None;
         if flags & 0x10 != 0 {
             dynamic = Some(dynamic_from(d.i8()?));
@@ -63,10 +79,12 @@ impl Gp5<'_> {
             self.skip("Note/Fingering");
         }
         let d = &mut self.data;
-        if flags & 0x01 != 0 {
-            d.skip(8)?; // duration percent
+        if self.version >= 500 {
+            if flags & 0x01 != 0 {
+                d.skip(8)?; // duration percent
+            }
+            d.skip(1)?; // accidental spelling
         }
-        d.skip(1)?; // accidental spelling
         let mut grace = None;
         if flags & 0x08 != 0 {
             grace = self.read_note_effects(&mut effects)?;
@@ -146,7 +164,7 @@ impl Gp5<'_> {
     ) -> Result<Option<(i8, Grace, NoteEffects)>> {
         let d = &mut self.data;
         let flags = d.u8()?;
-        let flags2 = d.u8()?;
+        let flags2 = if self.version >= 400 { d.u8()? } else { 0 };
         if flags & 0x01 != 0 {
             effects.bend = Some(self.read_bend_points()?);
         }
@@ -157,7 +175,7 @@ impl Gp5<'_> {
             d.skip(1)?; // dynamic
             let transition = d.i8()?;
             d.skip(1)?; // duration
-            let grace_flags = d.u8()?;
+            let grace_flags = if self.version >= 500 { d.u8()? } else { 0 };
             let mut grace_effects = NoteEffects {
                 dead: grace_flags & 0x01 != 0,
                 ..NoteEffects::default()
@@ -181,14 +199,24 @@ impl Gp5<'_> {
         if flags2 & 0x08 != 0 {
             // The same bits as GPIF's slide flags: shift, legato, out down, out up, in from
             // below, in from above.
-            effects.slide_flags = self.data.u8()? & 0x3F;
+            effects.slide_flags = if self.version >= 500 {
+                self.data.u8()? & 0x3F
+            } else {
+                gp4_slide(self.data.i8()?)
+            };
+        } else if self.version < 400 && flags & 0x04 != 0 {
+            effects.slide_flags = slide::SHIFT;
         }
         if flags2 & 0x10 != 0 {
             let d = &mut self.data;
             let kind = d.u8()?;
             let (name, fret) = match kind {
                 1 => ("Natural", 0.0),
-                2 => {
+                // Guitar Pro 4: artificial harmonics so many frets above the note.
+                15 | 17 | 22 if self.version < 500 => ("Artificial", f32::from(kind - 10)),
+                // Guitar Pro 4 has only the harmonic 12 frets higher.
+                3 if self.version < 500 => ("Tap", 12.0),
+                2 if self.version >= 500 => {
                     d.skip(3)?; // the harmonic's pitch class, key and octave
                     ("Artificial", 12.0)
                 }

@@ -67,8 +67,8 @@ mod software_rendering;
 mod updates;
 
 /// The file types the open dialog offers besides our own: what `io_gp` imports (Guitar Pro
-/// 5–8).
-const IMPORT_EXTENSIONS: [&str; 3] = ["gp", "gpx", "gp5"];
+/// 3–8).
+const IMPORT_EXTENSIONS: [&str; 5] = ["gp", "gpx", "gp5", "gp4", "gp3"];
 
 /// What the app holds: the commands' state (`workspace::app`) and the window's own.
 struct AppState {
@@ -202,9 +202,15 @@ fn open_dialog(app: AppHandle) -> Option<PathBuf> {
     let mut dialog = app
         .dialog()
         .file()
-        .add_filter("Taktloft, Guitar Pro (.tlft, .gp, .gpx, .gp5)", &extensions)
+        .add_filter(
+            "Taktloft, Guitar Pro (.tlft, .gp, .gpx, .gp5, .gp4, .gp3)",
+            &extensions,
+        )
         .add_filter("Taktloft (.tlft)", &[NATIVE_EXTENSION])
-        .add_filter("Guitar Pro (.gp, .gpx, .gp5)", &IMPORT_EXTENSIONS);
+        .add_filter(
+            "Guitar Pro (.gp, .gpx, .gp5, .gp4, .gp3)",
+            &IMPORT_EXTENSIONS,
+        );
     if let Some(window) = app.get_webview_window("main") {
         dialog = dialog.set_parent(&window);
     }
