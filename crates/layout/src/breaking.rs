@@ -179,8 +179,9 @@ impl Breaker {
     pub(crate) fn update(&mut self, changed: Range<usize>, part: impl Fn(usize) -> Part) -> usize {
         let count = self.parts.len();
         let end = (changed.end + 1).min(count);
-        for index in changed.start..end {
-            self.parts[index] = part(index);
+        let parts = self.parts.iter_mut().enumerate();
+        for (index, slot) in parts.take(end).skip(changed.start) {
+            *slot = part(index);
         }
         // Since boundary `same`, every total differs from the old one by `delta`.
         let (mut same, mut delta) = (0, 0);

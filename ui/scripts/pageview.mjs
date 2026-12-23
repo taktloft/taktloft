@@ -248,7 +248,7 @@ await settle();
 await page.evaluate(() => document.getElementById("score").focus());
 for (const k of [0, 1]) {
   const column = await view((k) => window.taktloft.view.systems[k].first, k);
-  await view((k) => window.taktloft.view.scrollTo(0, k * window.taktloft.view.systemTop(k)), k);
+  await view((k) => window.taktloft.view.scrollTo(0, window.taktloft.view.systemTop(k)), k);
   await settle();
   await view((column) => {
     const v = window.taktloft.view;
