@@ -1,0 +1,159 @@
+/* SPDX-FileCopyrightText: 2026 Taktloft contributors */
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+
+/* The Edit panel's shapes by its size (inspector/shape.ts, #726): `data-shape` on the panel.
+   "column" is the base look (inspector.css). Theme tokens only. */
+
+/* ---- Columns: the same sections, as many columns of one width as fit ---------------------- */
+
+.inspector[data-shape="columns"] .edit-tabs-bar {
+  width: 100%;
+  max-width: 540px;
+}
+
+.inspector[data-shape="columns"] > .inspector-group {
+  flex: none;
+  column-width: 300px;
+  column-gap: 1px;
+  column-rule: 1px solid var(--border);
+}
+
+.inspector[data-shape="columns"] > .inspector-group > h2 {
+  column-span: all;
+}
+
+.inspector[data-shape="columns"] :is(.palette-group:not(.edit-details), .palette-pair, .inspector-section, .edit-fold, .edit-row, .edit-check) {
+  break-inside: avoid;
+}
+
+/* A contained box can't be split over columns; a column this wide never needs the narrow tiles. */
+.inspector:is([data-shape="columns"], [data-shape="strip"]) .note-tab {
+  container-type: normal;
+}
+
+/* ---- The rail: tabs at the side, so they take no height ----------------------------------- */
+
+.inspector:is([data-shape="strip"], [data-shape="cramped"]) {
+  flex-direction: row;
+  overflow: hidden;
+  padding: 0;
+}
+
+.inspector:is([data-shape="strip"], [data-shape="cramped"]) .edit-tabs-bar {
+  position: static;
+  flex: none;
+  overflow-y: auto;
+  padding: 4px 0 4px 6px;
+}
+
+.inspector:is([data-shape="strip"], [data-shape="cramped"]) .edit-tabs {
+  grid-template-columns: 56px;
+}
+
+.inspector[data-shape="cramped"] > .inspector-group {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+}
+
+/* ---- The strip: columns side by side, scrolling sideways ---------------------------------- */
+
+.inspector[data-shape="strip"] > .inspector-group {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  min-width: 0;
+  min-height: 0;
+  padding: 4px 0;
+  overflow: auto hidden;
+}
+
+/* The wrappers step aside: their groups and rows are what flows into the columns. */
+.inspector[data-shape="strip"] :is(.inspector-plain, .note-tab, .edit-details, .edit-details > .edit-fields, .inspector-plain > .edit-fields) {
+  display: contents;
+}
+
+.inspector[data-shape="strip"] :is(.inspector-group, .inspector-plain, .note-tab, .edit-details, .edit-details > .edit-fields, .inspector-plain > .edit-fields) > :not(.inspector-plain, .note-tab, .edit-details, .edit-fields) {
+  flex: none;
+  width: 300px;
+  max-height: 100%;
+  margin: 0;
+  padding-inline: 10px;
+  overflow-y: auto;
+}
+
+.inspector[data-shape="strip"] :is(.palette-group, .palette-pair) {
+  padding-block: 2px 6px;
+}
+
+.inspector[data-shape="strip"] .palette-pair .palette-group {
+  padding-top: 0;
+}
+
+.inspector[data-shape="strip"] .palette-group h2 {
+  margin-bottom: 4px;
+}
+
+.inspector[data-shape="strip"] :is(.edit-row, .edit-check, .edit-bar-title, .edit-crumbs) {
+  padding-block: 2px;
+}
+
+.inspector[data-shape="strip"] :is(.inspector-section, .edit-fold) {
+  border-top: 0;
+}
+
+/* ---- A section as one line, and the box it opens ------------------------------------------ */
+
+.inspector[data-shape="strip"] .edit-line button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg2);
+  color: var(--text);
+  font-weight: 500;
+  text-align: left;
+}
+
+.edit-line button > span:first-child {
+  flex: 1;
+}
+
+.inspector[data-shape="strip"] .edit-line {
+  padding-block: 2px;
+}
+
+.edit-line button:focus-visible {
+  outline: 2px solid var(--primary-text);
+  outline-offset: 1px;
+}
+
+.edit-popover {
+  position: fixed;
+  /* Over the compact layout's sheet (120) and floating panels (999). */
+  z-index: 1100;
+  zoom: var(--ui-zoom, 1);
+  width: 300px;
+  overflow-y: auto;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.3);
+}
+
+.edit-popover-title {
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+
+.edit-popover :is(.section-body, .edit-fold-body) {
+  padding: 0;
+}

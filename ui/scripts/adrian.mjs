@@ -37,6 +37,9 @@ async function open(size) {
   // In a window too small for the interface size, the panels open from the rail (#647).
   if (await page.evaluate(() => document.body.dataset.compact === "true")) await page.click('#rail button[data-panel="inspector"]');
   await page.click('.edit-tabs [data-tab="track"]');
+  // In a strip the Track section is one line that opens its controls (#726).
+  const strip = await page.evaluate(() => document.querySelector(".inspector").dataset.shape === "strip");
+  if (strip) await page.click('.edit-line[data-section="track.info"] > button');
 }
 await open(100);
 

@@ -31,6 +31,7 @@ import {
   useInspection,
   whammyKindLabel,
 } from "../widgets/edit-sections";
+import { SectionLine, useEditLayout } from "./line";
 
 function remembered(key: string): boolean {
   try {
@@ -206,7 +207,9 @@ function foldsOpen(): Record<string, boolean> {
 
 /** A rare group folded to one line with its value; whether it is open is remembered. */
 export function Fold(props: { id: string; title: string; summary?: () => string; children: JSX.Element }) {
-  return (
+  const layout = useEditLayout();
+  // A strip has no height to unfold into: the row opens its controls beside itself.
+  const folding = () => (
     <details
       class="edit-fold"
       data-section={props.id}
@@ -228,6 +231,13 @@ export function Fold(props: { id: string; title: string; summary?: () => string;
       </summary>
       <div class="edit-fold-body">{props.children}</div>
     </details>
+  );
+  return (
+    <Show when={layout().shape === "strip"} fallback={folding()}>
+      <SectionLine id={props.id} title={props.title} value={props.summary?.()}>
+        <div class="edit-fold-body">{props.children}</div>
+      </SectionLine>
+    </Show>
   );
 }
 

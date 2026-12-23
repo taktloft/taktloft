@@ -14,7 +14,7 @@ export const noteName = (midi: number): string => `${NOTE_NAMES[midi % 12]}${Mat
 export const tuningText = (strings: readonly number[]): string => strings.map(noteName).join(" ");
 
 /** The note names of a tuning without octaves, for a menu: `B E A D G B E`. */
-const letters = (strings: readonly number[]): string => strings.map((s) => NOTE_NAMES[s % 12]).join(" ");
+export const letters = (strings: readonly number[]): string => strings.map((s) => NOTE_NAMES[s % 12]).join(" ");
 
 interface Named {
   pitchClass: number;

@@ -1,0 +1,25 @@
+/*
+SPDX-FileCopyrightText: 2026 Taktloft contributors
+SPDX-License-Identifier: GPL-3.0-or-later
+*/
+
+/* Issue #726 mock-ups: only layout. Colours, type and controls are the app's own. */
+
+.inspector.mk-host { display: block; height: 100%; padding: 0; overflow: hidden; box-sizing: border-box; }
+.mk { display: flex; flex-direction: column; height: 100%; min-width: 0; min-height: 0; }
+.mk .note-tab { container-type: normal; }
+.mk .palette-group { padding-top: 0; }
+.mk .edit-crumbs { margin: 0 0 6px; }
+.mk-block { padding: 0 0 12px; break-inside: avoid; min-width: 0; }
+.mk-block > h3, .mk-pop > h3, .mk-scope > h2 { margin: 0 0 8px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+.mk-body.section-body { padding: 0; }
+.mk .edit-fields h4 { display: none; }
+.mk-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; margin: 4px 10px 6px; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg2); flex: none; max-width: 520px; width: calc(100% - 20px); box-sizing: border-box; }
+.mk-tabs button { border: 0; background: none; border-radius: 6px; padding: 4px 2px; color: var(--muted); font-weight: 600; min-width: 0; }
+.mk-tabs button.on { background: var(--pressed-bg, var(--bg1)); color: var(--primary-text); }
+.mk-tabs.mk-rail { grid-template-columns: 1fr; grid-auto-rows: minmax(0, 1fr); width: 56px; margin: 4px 0 4px 6px; }
+.mk-tabs.mk-rail button { padding: 0 2px; font-size: 12px; }
+.mk-cramped { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; padding: 4px 10px 8px; }
+.mk-row { display: flex; flex: 1; min-height: 0; min-width: 0; }
+.mk-pop { position: fixed; z-index: 1000; width: 270px; max-height: calc(100vh - 12px); overflow: auto; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); box-shadow: 0 8px 28px rgb(0 0 0 / .28); box-sizing: border-box; }
+.mk-pop .mk-block { padding: 0; }

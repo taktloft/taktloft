@@ -155,19 +155,16 @@ function inspect(rootSelector) {
       // at bar 1) can still be grabbed.
       const showsX = Math.min(x1, ar.right) - Math.max(x0, ar.left);
       const showsY = Math.min(y1, ar.bottom) - Math.max(y0, ar.top);
-      if (clipX && showsX < (x1 - x0) / 2) {
-        if (scrollsX) [x0, x1] = [ar.left, ar.left + Math.min(x1 - x0, ar.width)];
-        else {
-          reachable = false;
-          cutBy ??= name(a);
-        }
+      // A box that scrolls brings in all of a control, also one that shows in part.
+      if (clipX && scrollsX && (x0 < ar.left - 1 || x1 > ar.right + 1)) [x0, x1] = [ar.left, ar.left + Math.min(x1 - x0, ar.width)];
+      else if (clipX && !scrollsX && showsX < (x1 - x0) / 2) {
+        reachable = false;
+        cutBy ??= name(a);
       }
-      if (clipY && showsY < (y1 - y0) / 2) {
-        if (scrollsY) [y0, y1] = [ar.top, ar.top + Math.min(y1 - y0, ar.height)];
-        else {
-          reachable = false;
-          cutBy ??= name(a);
-        }
+      if (clipY && scrollsY && (y0 < ar.top - 1 || y1 > ar.bottom + 1)) [y0, y1] = [ar.top, ar.top + Math.min(y1 - y0, ar.height)];
+      else if (clipY && !scrollsY && showsY < (y1 - y0) / 2) {
+        reachable = false;
+        cutBy ??= name(a);
       }
       if (clipX) [left, right] = [Math.max(left, ar.left), Math.min(right, ar.right)];
       if (clipY) [top, bottom] = [Math.max(top, ar.top), Math.min(bottom, ar.bottom)];
@@ -313,6 +310,10 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
       try {
         // A DOM click: at the smallest sizes the toolbar can cover the tabs (checked above).
         await page.getByRole("tab", { name: "Track", exact: true }).first().evaluate((el) => el.click());
+        // In a strip (#726) the section is one line that opens a box with its controls.
+        const line = page.locator('.edit-line[data-section="track.tuning"] > button').first();
+        const boxed = (await line.count()) > 0;
+        if (boxed) await line.evaluate((el) => el.click());
         await page.locator(".tuning select").first().selectOption("custom", { timeout: 3000 });
         const typed = page.locator(".tuning-typed input");
         await typed.fill("not a tuning");
@@ -322,13 +323,41 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
         await page.evaluate(() => {
           document.querySelector(".edit-tabs-bar").closest(".inspector").scrollTop = 0;
         });
-        await checkPart(page, where, null, stress);
+        await checkPart(page, where, boxed ? ".edit-popover" : null, stress || boxed);
         if (shots) await page.screenshot({ path: `${shots}/${label}-tuning.png` });
       } catch (e) {
         check(false, where, `the Tuning section opens: ${String(e).split("\n")[0]}`);
       }
+      // The box, if one is open, before the panel behind it changes.
+      if ((await page.locator(".edit-popover").count()) > 0) await page.locator(".edit-popover").press("Escape");
       if (!was) await page.evaluate(() => window.taktloft.dock.hide("inspector"));
       await page.getByRole("tab", { name: "Note", exact: true }).first().evaluate((el) => el.click()).catch(() => undefined);
+    }
+
+    // The Edit panel follows its size (#726): every tab as a strip (docked at the top) and
+    // floating large. The compact layout has neither; its sheet is checked above.
+    if (!(await page.evaluate(() => "compact" in document.body.dataset))) {
+      for (const [place, edge] of [["strip", "top"], ["floating", "float"]]) {
+        await page.evaluate((to) => {
+          window.taktloft.dock.moveTo("inspector", to);
+          window.taktloft.dock.show("inspector", true);
+          if (to === "float")
+            window.taktloft.dock.api
+              .getPanel("inspector")
+              .group.api.setSize({ width: Math.min(900, Math.round(innerWidth * 0.8)), height: Math.min(640, Math.round(innerHeight * 0.6)) });
+        }, edge);
+        for (const tab of ["Note", "Bar", "Track", "Song"]) {
+          await page.getByRole("tab", { name: tab, exact: true }).first().evaluate((el) => el.click());
+          await page.waitForTimeout(250);
+          await checkPart(page, `${label} edit ${place} ${tab}`, ".inspector", true);
+          if (shots) await page.screenshot({ path: `${shots}/${label}-edit-${place}-${tab}.png` });
+        }
+        await page.getByRole("tab", { name: "Note", exact: true }).first().evaluate((el) => el.click());
+      }
+      await page.evaluate(() => {
+        window.taktloft.dock.moveTo("inspector", "left");
+      });
+      await page.waitForTimeout(100);
     }
 
     // The dialogs: the audio export (Ctrl+Shift+E) and the Add Track dialog (from the search).

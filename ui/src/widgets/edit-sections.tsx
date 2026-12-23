@@ -19,6 +19,7 @@ import { GrooveFields } from "./edit/groove";
 import { MeterSection } from "./edit/meter";
 import { AddTrack, NotationFields, SongFields, TrackFields } from "./edit/song-track";
 import { TuningFields } from "./edit/tuning";
+import { GrooveValue, MeterValue, NotationValue, SongTitleValue, TrackNameValue, TuningValue } from "./edit/values";
 
 export { BarFields, GrooveFields, MeterSection };
 export { bendKindLabel, CurveFields, EditCurveButton, whammyKindLabel } from "./edit/curve";
@@ -41,6 +42,7 @@ export function registerEditInspector(): void {
     order: 10,
     title: () => m.inspectorSongInfo(),
     component: (p) => <SongFields app={p.app} />,
+    value: SongTitleValue,
     override: true,
   });
   registerSection({
@@ -59,6 +61,7 @@ export function registerEditInspector(): void {
     title: () => m.inspectorTrackInfo(),
     when: hasTrack,
     component: (p) => <TrackFields app={p.app} />,
+    value: TrackNameValue,
     override: true,
   });
   registerSection({
@@ -70,6 +73,7 @@ export function registerEditInspector(): void {
     // Drum tracks have neither tab nor a grand staff.
     when: (app) => hasTrack(app) && app.state.song.tracks[app.state.selection.track ?? 0]?.instrument !== 1,
     component: (p) => <NotationFields app={p.app} />,
+    value: NotationValue,
   });
   registerSection({
     id: "track.tuning",
@@ -79,6 +83,7 @@ export function registerEditInspector(): void {
     title: () => m.inspectorTuning(),
     when: (app) => hasTrack(app) && app.state.song.tracks[app.state.selection.track ?? 0]?.strings > 0,
     component: (p) => <TuningFields app={p.app} />,
+    value: TuningValue,
     override: true,
   });
   // The Bar tab (issue #99): its actions, the bar's fields, then folded: the groove of its
@@ -100,6 +105,7 @@ export function registerEditInspector(): void {
     title: () => m.inspectorGroove(),
     folded: true,
     component: (p) => <GrooveFields app={p.app} />,
+    value: GrooveValue,
   });
   registerSection({
     id: "bar.meter",
@@ -109,5 +115,6 @@ export function registerEditInspector(): void {
     title: () => m.inspectorMeterTitle(),
     folded: true,
     component: (p) => <MeterSection app={p.app} />,
+    value: MeterValue,
   });
 }

@@ -11,9 +11,12 @@
 // shows that level's tab, and stays where you put it while the level stays the same.
 // Sections that fold are `<details>`, so they work with the keyboard and screen readers;
 // which are open is remembered. The panel's id stays "inspector" (saved layouts).
+// The layout follows the panel's size (shape.ts, #726): one column at the side, columns when
+// there is room, and in a strip the tabs on a rail, with tall sections as one line (line.tsx).
 
 import "./inspector.css";
-import { createComponent, createSignal, For, type JSX, Show } from "solid-js";
+import "./shapes.css";
+import { createComponent, createSignal, For, type JSX, onCleanup, onMount, Show } from "solid-js";
 import type { AppStore } from "../app/store";
 import { EDIT_TABS, type EditTab, editTab as tab, showEditTab } from "../app/edit-tab";
 import { editorApi } from "../editor-api";
@@ -21,7 +24,9 @@ import { m } from "../i18n";
 import { type PanelDefinition, type PanelProps, type SectionDefinition, sections } from "../shell/registry";
 import { matchesCommand } from "../shortcuts";
 import { whenIdle } from "../widgets/edit-sections";
+import { type EditLayout, EditLayoutContext, SectionLine, useEditLayout } from "./line";
 import { registerBuiltinSections } from "./sections";
+import { editShape } from "./shape";
 
 /** The keymap commands that switch to each tab (Shift+F1…F4). */
 const TAB_COMMANDS: Record<EditTab, string> = { note: "editTabNote", bar: "editTabBar", track: "editTabTrack", song: "editTabSong" };
@@ -48,6 +53,9 @@ function setSectionOpen(id: string, value: boolean): void {
   }
 }
 
+/** The height each section needed in full, the last time a strip showed it. */
+const stripHeights = new Map<string, number>();
+
 function Section(props: { app: AppStore; def: SectionDefinition }): JSX.Element {
   if (props.def.plain) {
     return (
@@ -56,20 +64,60 @@ function Section(props: { app: AppStore; def: SectionDefinition }): JSX.Element 
       </div>
     );
   }
+  const layout = useEditLayout();
+  const [natural, setNatural] = createSignal(stripHeights.get(props.def.id) ?? 0);
+  const measured = (height: number) => {
+    if (layout().shape === "strip") stripHeights.set(props.def.id, height);
+    setNatural(height);
+  };
+  // A strip shows as one line what is folded (by itself or by the user) or too tall for it.
+  const line = () =>
+    layout().shape === "strip" && (props.def.folded === true || open()[props.def.id] === false || natural() > layout().height);
+  return (
+    <Show when={line()} fallback={<FoldingSection app={props.app} def={props.def} onHeight={measured} />}>
+      <SectionLine
+        id={props.def.id}
+        title={props.def.title()}
+        value={props.def.value ? createComponent(props.def.value, { app: props.app }) : props.def.summary?.(props.app)}
+      >
+        <div class="section-body">{createComponent(props.def.component, { app: props.app })}</div>
+      </SectionLine>
+    </Show>
+  );
+}
+
+function FoldingSection(props: { app: AppStore; def: SectionDefinition; onHeight: (height: number) => void }) {
+  let details!: HTMLDetailsElement;
+  let summary!: HTMLElement;
+  let body!: HTMLDivElement;
+  onMount(() => {
+    const observer = new ResizeObserver(() => {
+      // Never under the user's hands: a section that grows while it is used stays (and scrolls).
+      if (details.contains(details.ownerDocument.activeElement)) return;
+      // A folded-away body counts nothing; a clipped one everything it holds.
+      if (summary.offsetHeight > 0) props.onHeight(summary.offsetHeight + (body.offsetHeight > 0 ? body.scrollHeight : 0));
+    });
+    observer.observe(summary);
+    observer.observe(body);
+    onCleanup(() => observer.disconnect());
+  });
   return (
     <details
+      ref={details}
       class="inspector-section"
       data-section={props.def.id}
       open={open()[props.def.id] ?? !props.def.folded}
       onToggle={(event) => setSectionOpen(props.def.id, event.currentTarget.open)}
     >
-      <summary>
+      <summary ref={summary}>
         <span>{props.def.title()}</span>
         <Show when={props.def.summary?.(props.app)}>
           <span class="edit-fold-value">{props.def.summary?.(props.app)}</span>
         </Show>
       </summary>
-      <div class="section-body">{createComponent(props.def.component, { app: props.app })}</div>
+      <div class="section-body" ref={body}>
+        {createComponent(props.def.component, { app: props.app })}
+      </div>
     </details>
   );
 }
@@ -112,6 +160,12 @@ function followCursorLevel(): void {
   }
 }
 
+/** Whether a wheel over `element` scrolls it (a glyph a little taller than its box doesn't). */
+function scrollsDown(element: HTMLElement): boolean {
+  if (element.scrollHeight <= element.clientHeight + 1) return false;
+  return /auto|scroll/.test(element.ownerDocument.defaultView?.getComputedStyle(element).overflowY ?? "");
+}
+
 function InspectorPanel(props: PanelProps) {
   followCursorLevel();
   const app = props.app;
@@ -125,11 +179,40 @@ function InspectorPanel(props: PanelProps) {
   const tooltip = (id: EditTab): string =>
     ({ note: m.editTabNote(), bar: m.editTabBar(), track: m.inspectorTrack({ name: trackName() }), song: m.editTabSong() })[id];
 
+  let root!: HTMLDivElement;
+  const [layout, setLayout] = createSignal<EditLayout>(
+    { shape: "column", height: 0 },
+    { equals: (a, b) => a.shape === b.shape && a.height === b.height },
+  );
+  onMount(() => {
+    const observer = new ResizeObserver(() => {
+      // Hidden (another tab of its group is in front): keep the shape.
+      const { clientWidth: width, clientHeight: height } = root;
+      if (width > 0 && height > 0) setLayout({ shape: editShape(width, height), height });
+    });
+    observer.observe(root);
+    onCleanup(() => observer.disconnect());
+  });
+  const railed = () => layout().shape === "strip" || layout().shape === "cramped";
+  // A plain mouse wheel moves a strip sideways, unless something under it scrolls itself.
+  const wheel = (event: WheelEvent & { currentTarget: HTMLElement }) => {
+    const group = event.currentTarget;
+    if (layout().shape !== "strip" || event.ctrlKey || event.metaKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+    for (let at = event.target as HTMLElement | null; at && at !== group; at = at.parentElement) {
+      if (at.matches("input, select, textarea") || scrollsDown(at)) return;
+    }
+    group.scrollLeft += event.deltaY;
+    event.preventDefault();
+  };
+
   let tabs!: HTMLDivElement;
   const focusTab = (id: EditTab) => tabs.querySelector<HTMLElement>(`[data-tab="${id}"]`)?.focus();
   return (
+    <EditLayoutContext.Provider value={layout}>
     <div
       class="inspector"
+      ref={root}
+      data-shape={layout().shape}
       onKeyDown={(event) => {
         if (event.key === "Escape" && !(event.target as Element).matches("input, select, textarea")) {
           event.preventDefault();
@@ -142,12 +225,14 @@ function InspectorPanel(props: PanelProps) {
           class="edit-tabs"
           role="tablist"
           aria-label={m.panelInspector()}
+          aria-orientation={railed() ? "vertical" : "horizontal"}
           ref={tabs}
           onKeyDown={(event) => {
             const at = EDIT_TABS.indexOf(tab());
             let next = -1;
-            if (event.key === "ArrowRight") next = (at + 1) % EDIT_TABS.length;
-            else if (event.key === "ArrowLeft") next = (at - 1 + EDIT_TABS.length) % EDIT_TABS.length;
+            const [back, on] = railed() ? ["ArrowUp", "ArrowDown"] : ["ArrowLeft", "ArrowRight"];
+            if (event.key === on) next = (at + 1) % EDIT_TABS.length;
+            else if (event.key === back) next = (at - 1 + EDIT_TABS.length) % EDIT_TABS.length;
             else if (event.key === "Home") next = 0;
             else if (event.key === "End") next = EDIT_TABS.length - 1;
             else return;
@@ -184,6 +269,7 @@ function InspectorPanel(props: PanelProps) {
               role="tabpanel"
               data-group={id}
               aria-labelledby={`edit-tab-${id}`}
+              onWheel={wheel}
             >
               <Show when={id === "track"}>
                 <h2>{m.inspectorTrack({ name: trackName() })}</h2>
@@ -196,6 +282,7 @@ function InspectorPanel(props: PanelProps) {
         )}
       </For>
     </div>
+    </EditLayoutContext.Provider>
   );
 }
 

@@ -9,7 +9,7 @@
 //  - tuning ("track.tuning") and playing style ("track.style") are registered below as hidden
 //    until their packages exist.
 
-import { For, Show } from "solid-js";
+import { For, onMount, Show } from "solid-js";
 import type { AppStore } from "../app/store";
 import { InsertPanel } from "../inserts";
 import { m } from "../i18n";
@@ -118,6 +118,14 @@ function TrackMix(props: { app: AppStore }) {
   );
 }
 
+/** How many plugins a track or the master (`null`) has, for a strip's one line. */
+function InsertsValue(props: { app: AppStore; track: number | null }) {
+  // The list is read by the panel that shows it; this line may be there before it.
+  onMount(() => void props.app.inserts.refresh());
+  const count = () => props.app.inserts.of(props.track).length;
+  return <>{count() === 0 ? m.inspectorNone() : String(count())}</>;
+}
+
 let registered = false;
 
 export function registerBuiltinSections(): void {
@@ -138,6 +146,7 @@ export function registerBuiltinSections(): void {
     group: "song",
     order: 20,
     title: () => m.inspectorTracks(),
+    value: (props) => <>{props.app.state.song.tracks.length}</>,
     component: (props) => (
       <TrackList
         tracks={() => props.app.state.song.tracks}
@@ -153,6 +162,7 @@ export function registerBuiltinSections(): void {
     group: "song",
     order: 30,
     title: () => m.inspectorMasterInserts(),
+    value: (props) => <InsertsValue app={props.app} track={null} />,
     component: (props) => (
       <InsertPanel
         ctl={props.app.inserts}
@@ -179,6 +189,7 @@ export function registerBuiltinSections(): void {
     group: "track",
     order: 20,
     title: () => m.inspectorTrackMix(),
+    value: (props) => <>{dbText(props.app.state.mixer.tracks[current(props.app)]?.volume ?? 0)}</>,
     when: hasTrack,
     component: TrackMix,
   });
@@ -199,6 +210,7 @@ export function registerBuiltinSections(): void {
     group: "track",
     order: 40,
     title: () => m.inspectorInserts(),
+    value: (props) => <InsertsValue app={props.app} track={current(props.app)} />,
     when: hasTrack,
     component: (props) => (
       <For each={[current(props.app)]}>

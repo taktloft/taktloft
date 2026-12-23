@@ -77,6 +77,13 @@ function NumberField(props: { label: string; value: number; min: number; max: nu
   );
 }
 
+/** The paper, for a strip's one line (#726). */
+function PaperValue() {
+  const data = useInspection();
+  const paper = () => data()?.stylesheet?.paper;
+  return <>{paper() ? PAPER_LABELS()[paper() as PaperName] : ""}</>;
+}
+
 function StylesheetFields(props: { app: AppStore }) {
   const data = useInspection();
   const style = () => data()?.stylesheet ?? null;
@@ -167,6 +174,7 @@ export function registerStylesheetSection(): void {
     group: "song",
     order: 15,
     title: () => m.stylesheetTitle(),
+    value: PaperValue,
     folded: true,
     component: (p) => <StylesheetFields app={p.app} />,
   });
