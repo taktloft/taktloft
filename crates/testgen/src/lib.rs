@@ -16,10 +16,10 @@ use model::{
     AutomationLane, AutomationPoint, AutomationTarget, Bar, Beat, BeatMarks, Bend, ChannelMix,
     Chord, ChordDiagram, Clef, CurveShape, DirectionJump, DirectionTarget, DrumGroup, DrumLane,
     DrumLanes, DrumPiece, Duration, Dynamic, Fade, Finger, GpSound, Grace, Groove, GrooveTemplate,
-    Hairpin, Harmonic, Humanize, Id, IdGen, Instrument, InstrumentKind, KeySignature, MasterBar,
-    MasterBarProperties, Meta, Notation, Note, NoteEffects, NotePitch, NoteValue, Pickup, Score,
-    Section, Slap, Staff, Stroke, StrokeDirection, StrokeKind, SwingGrid, TempoChange, Track,
-    TripletFeel, Tuplet, Voice,
+    Hairpin, Harmonic, Humanize, Id, IdGen, Instrument, InstrumentKind, KeySignature,
+    MAX_STRUM_EARLY, MasterBar, MasterBarProperties, Meta, Notation, Note, NoteEffects, NotePitch,
+    NoteValue, Pickup, Score, Section, Slap, Staff, Stroke, StrokeDirection, StrokeKind, SwingGrid,
+    TempoChange, Track, TripletFeel, Tuplet, Voice,
 };
 use proptest::collection::vec;
 use proptest::option;
@@ -305,8 +305,9 @@ fn stroke() -> impl Strategy<Value = Stroke> {
     let kind = prop_oneof![
         Just(StrokeKind::Pick),
         Just(StrokeKind::Arpeggio),
-        (1i64..=480).prop_map(|t| StrokeKind::Brush {
-            length: Rational::new(t, 3840)
+        (0i64..=960, 0..=MAX_STRUM_EARLY).prop_map(|(t, early)| StrokeKind::Brush {
+            length: Rational::new(t, 3840),
+            early,
         }),
     ];
     (
@@ -326,10 +327,11 @@ pub fn beat() -> impl Strategy<Value = Beat> {
         beat_marks(),
         option::weighted(0.2, 0u32..4),
         vec(text(), 0..=2),
+        option::weighted(0.2, text()),
         vec(note(), 0..=3),
     )
         .prop_map(
-            |(duration, grace, dynamic, stroke, marks, chord, lyrics, notes)| Beat {
+            |(duration, grace, dynamic, stroke, marks, chord, lyrics, text, notes)| Beat {
                 id: PLACEHOLDER,
                 duration,
                 grace,
@@ -338,6 +340,7 @@ pub fn beat() -> impl Strategy<Value = Beat> {
                 marks,
                 chord: chord.map(placeholder),
                 lyrics,
+                text: text.unwrap_or_default(),
                 notes,
             },
         )

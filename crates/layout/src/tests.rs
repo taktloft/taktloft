@@ -32,6 +32,7 @@ mod stylesheet;
 mod targets;
 mod techniques;
 mod tempo;
+mod texts;
 
 fn ts(numerator: u8, denominator: u8) -> TimeSignature {
     TimeSignature {
@@ -58,6 +59,7 @@ fn beat(ids: &mut IdGen, value: NoteValue, pitches: &[NotePitch]) -> Beat {
         marks: Default::default(),
         chord: None,
         lyrics: Vec::new(),
+        text: String::new(),
         notes: pitches
             .iter()
             .map(|&pitch| Note {

@@ -65,8 +65,8 @@ pub use stylesheet::{
 };
 
 pub use beat::{
-    Bar, Beat, BeatMarks, BeatProperties, Clef, Fade, Hairpin, Slap, Staff, Stroke,
-    StrokeDirection, StrokeKind, Voice,
+    Bar, Beat, BeatMarks, BeatProperties, Clef, Fade, Hairpin, MAX_STRUM_EARLY, Slap, Staff,
+    Stroke, StrokeDirection, StrokeKind, Voice, one_line,
 };
 pub use duration::{Duration, NoteValue, Tuplet};
 pub use ids::{Id, IdGen};

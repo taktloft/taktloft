@@ -8,10 +8,10 @@ use model::slide::{IN_FROM_BELOW, LEGATO, OUT_DOWN, SHIFT};
 use model::{
     Bar, Beat, BeatMarks, Bend, Clef, Duration, Dynamic, Fade, Hairpin, Harmonic, IdGen,
     Instrument, InstrumentKind, KeySignature, MasterBar, Note, NoteEffects, NotePitch, NoteValue,
-    Score, Staff, Track, TripletFeel, Voice,
+    Score, Staff, Stroke, StrokeDirection, StrokeKind, Track, TripletFeel, Voice,
 };
 use playback::{Part, Performance};
-use timing::TimeSignature;
+use timing::{Rational, TimeSignature};
 
 /// A written note: string 0 (low E, key 40), fret, effects.
 fn note(ids: &mut IdGen, string: u8, fret: u8, effects: NoteEffects) -> Note {
@@ -37,6 +37,7 @@ fn beat(ids: &mut IdGen, value: NoteValue, marks: BeatMarks, notes: Vec<Note>) -
         marks,
         chord: None,
         lyrics: Vec::new(),
+        text: String::new(),
         notes,
     }
 }
@@ -916,4 +917,41 @@ fn a_slide_out_belongs_to_the_end_of_the_tied_note() {
     let second = whole(&mut ids, 0, true, out);
     let part = compile_bars(vec![vec![first], vec![second]]);
     assert!(part.notes[0].curve.is_some());
+}
+
+#[test]
+fn a_marked_strum_moves_the_starts_and_keeps_the_ends() {
+    let mut ids = IdGen::default();
+    let mut chord = |early, effects: NoteEffects| {
+        let notes = (0..3).map(|s| note(&mut ids, s, 0, effects.clone())).collect();
+        let mut b = beat(&mut ids, NoteValue::Half, BeatMarks::default(), notes);
+        b.stroke = Some(Stroke {
+            direction: StrokeDirection::Down,
+            kind: StrokeKind::Brush {
+                length: Rational::new(1, 8),
+                early,
+            },
+        });
+        b
+    };
+    let part = compile(vec![chord(0, fx()), chord(1000, fx())]);
+    let near = |a: f64, b: f64| (a - b).abs() < 1e-9;
+    let starts = [0.0, 0.125, 0.25, 0.75, 0.875, 1.0];
+    for (n, start) in part.notes.iter().zip(starts) {
+        assert!(near(n.start, start), "{n:?}");
+        let beat = if start < 0.7 { 0.0 } else { 1.0 };
+        assert!(near(n.beat(), beat));
+        assert!(near(n.start + n.length, beat + 1.0));
+    }
+    // Shorter than its strum, the last string still sounds a moment.
+    let staccato = NoteEffects {
+        accent_flags: 1,
+        ..fx()
+    };
+    let mut short = chord(0, staccato);
+    short.duration.value = NoteValue::Eighth;
+    let part = compile(vec![short]);
+    assert_eq!(part.notes.len(), 3);
+    assert!(near(part.notes[2].start, 0.25));
+    assert!(near(part.notes[2].length, 0.02));
 }

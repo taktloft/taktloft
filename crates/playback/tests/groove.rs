@@ -27,6 +27,7 @@ fn eighth(ids: &mut IdGen, fret: u8) -> Beat {
         marks: BeatMarks::default(),
         chord: None,
         lyrics: Vec::new(),
+        text: String::new(),
         notes: vec![Note {
             id: ids.next_id(),
             pitch: NotePitch::Fretted { string: 0, fret },

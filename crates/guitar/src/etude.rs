@@ -257,6 +257,7 @@ fn rest_bar(ids: &mut IdGen, clef: Clef) -> Bar {
                 marks: Default::default(),
                 chord: None,
                 lyrics: Vec::new(),
+                text: String::new(),
                 notes: Vec::new(),
             }],
         }],
@@ -272,6 +273,7 @@ fn parse_bar(ids: &mut IdGen, text: &str) -> Vec<Beat> {
             let stroke = dur.chars().find(|c| marks.contains(c)).map(|mark| {
                 let brush = StrokeKind::Brush {
                     length: Rational::new(1, 32),
+                    early: 0,
                 };
                 let (direction, kind) = match mark {
                     'v' => (StrokeDirection::Down, StrokeKind::Pick),
@@ -310,6 +312,7 @@ fn parse_bar(ids: &mut IdGen, text: &str) -> Vec<Beat> {
                 marks: Default::default(),
                 chord: None,
                 lyrics: Vec::new(),
+                text: String::new(),
                 notes,
             }
         })

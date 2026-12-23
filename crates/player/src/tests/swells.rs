@@ -67,6 +67,7 @@ fn written(ids: &mut model::IdGen, written: &Written) -> Beat {
         },
         chord: None,
         lyrics: Vec::new(),
+        text: String::new(),
         notes: strings
             .iter()
             .map(|&string| model::Note {

@@ -204,6 +204,7 @@ impl Importer {
                 direction,
                 kind: StrokeKind::Brush {
                     length: Rational::new(brush_ticks, 3840),
+                    early: 0,
                 },
             })
         } else if let Some(direction) = arpeggio {

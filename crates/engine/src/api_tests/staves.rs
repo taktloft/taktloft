@@ -28,6 +28,7 @@ pub(super) fn quarters(pitches: &[Option<u8>]) -> Vec<model::Beat> {
                     marks: model::BeatMarks::default(),
                     chord: None,
                     lyrics: Vec::new(),
+                    text: String::new(),
                 },
             );
             if let Some(midi) = pitch {

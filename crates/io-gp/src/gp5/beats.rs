@@ -171,6 +171,7 @@ impl Gp5<'_> {
             marks: BeatMarks::default(),
             chord: None,
             lyrics: Vec::new(),
+            text: String::new(),
             notes: grace_notes,
         });
         self.stored.notes += notes.len();
@@ -186,6 +187,7 @@ impl Gp5<'_> {
             },
             chord,
             lyrics: Vec::new(),
+            text: String::new(),
             notes,
         };
         Ok((grace, beat, empty))
@@ -317,6 +319,7 @@ impl Gp5<'_> {
                     direction,
                     kind: StrokeKind::Brush {
                         length: Rational::new(ticks(speed), 3840),
+                        early: 0,
                     },
                 });
             }

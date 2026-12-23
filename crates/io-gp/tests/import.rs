@@ -372,6 +372,7 @@ fn stroke_marks() {
         direction: StrokeDirection::Down,
         kind: StrokeKind::Brush {
             length: Rational::new(216, 3840),
+            early: 0,
         },
     });
     assert_eq!(strokes(0, 0), vec![None, None, brush, brush]);
