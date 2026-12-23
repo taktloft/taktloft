@@ -1422,6 +1422,7 @@ dependencies = [
  "engine",
  "io-gp",
  "io-native",
+ "io-tuxguitar",
  "player",
  "serde_json",
  "workspace",
@@ -1574,6 +1575,7 @@ dependencies = [
  "document",
  "io-gp",
  "io-native",
+ "io-tuxguitar",
  "layout",
  "model",
  "playback",
@@ -2840,6 +2842,7 @@ name = "io-gp"
 version = "0.0.0"
 dependencies = [
  "model",
+ "proptest",
  "roxmltree",
  "thiserror 2.0.21",
  "timing",
@@ -2859,6 +2862,18 @@ dependencies = [
  "serde_json",
  "sha2",
  "testgen",
+ "thiserror 2.0.21",
+ "timing",
+ "zip",
+]
+
+[[package]]
+name = "io-tuxguitar"
+version = "0.0.0"
+dependencies = [
+ "model",
+ "proptest",
+ "roxmltree",
  "thiserror 2.0.21",
  "timing",
  "zip",

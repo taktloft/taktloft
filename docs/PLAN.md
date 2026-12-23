@@ -279,7 +279,7 @@ families with first choices, licences and issues (#207–#233): [`plan/sound.md`
 
 ## 13. File formats
 
-GP7/8 `.gp`, GP6 `.gpx` and GP5 are read (GP3/GP4 #158; `.gp` write opt-in #161). The native
+GP7/8 `.gp`, GP6 `.gpx` and GP3–5 are read (GP3/GP4 #158; `.gp` write opt-in #161). The native
 **`.tlft`** is a ZIP: manifest, CRDT snapshot, content-addressed blobs, a format level, an
 autosave journal ([ADR 0007](adr/0007-native-file-format.md)). M05 adds MIDI, MusicXML 4 (meter
 regions on the shared grid with ties), PDF/print, SVG/PNG, audio export and more importers;

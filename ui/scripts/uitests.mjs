@@ -57,6 +57,7 @@ const TESTS = {
   "editpanel.mjs": { args: ["--demo"], seconds: 25 },
   "editshape.mjs": { args: ["--demo"], seconds: 30 },
   "help.mjs": { args: ["--demo"], seconds: 10 },
+  "imports.mjs": { args: ["--demo"], seconds: 15 },
   "inserts.mjs": { args: ["--demo"], seconds: 15 },
   "inspector.mjs": { args: ["--demo"], seconds: 30 },
   "keyboard.mjs": { args: [], seconds: 25 },

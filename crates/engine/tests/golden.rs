@@ -179,7 +179,7 @@ fn drawings_match_the_references() {
 fn every_test_file_can_be_drawn() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../io-gp/tests/alphatab");
     let mut count = 0;
-    for format in ["gp", "gpx", "gp5"] {
+    for format in ["gp", "gpx", "gp5", "gp4", "gp3"] {
         for entry in std::fs::read_dir(folder.join(format)).unwrap() {
             let path = entry.unwrap().path();
             let score = io_gp::import(&std::fs::read(&path).unwrap()).unwrap().score;

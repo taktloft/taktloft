@@ -5,7 +5,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # gpstat
 
-Developer tool from spike S0 (plan §17): shows what a Guitar Pro 5–8 file contains, times our
+Developer tool from spike S0 (plan §17): shows what a Guitar Pro 3–8 file contains, times our
 import of it, and generates the monster benchmark file. Not part of the app.
 
 ```sh

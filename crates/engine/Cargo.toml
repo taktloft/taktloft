@@ -14,6 +14,7 @@ publish.workspace = true
 document.workspace = true
 io-gp.workspace = true
 io-native.workspace = true
+io-tuxguitar.workspace = true
 layout.workspace = true
 model.workspace = true
 playback.workspace = true

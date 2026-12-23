@@ -38,6 +38,7 @@ mod chord;
 mod duration;
 mod groove;
 mod ids;
+mod import;
 pub mod instruments;
 mod lyrics;
 mod master;
@@ -57,6 +58,7 @@ pub use chord::{
     name_from_pitches,
 };
 pub use groove::{Groove, GrooveTemplate, SwingGrid, TemplateStep, TemplateTable};
+pub use import::{ImportIssue, ImportReport};
 pub use lyrics::{MAX_LYRIC_LINES, apply_lyrics_text, lyric_line, set_lyric_line, split_lyrics};
 pub use meter::{LocalBar, MeterRegion, RegionProblem, TimelineBar};
 pub use stylesheet::{

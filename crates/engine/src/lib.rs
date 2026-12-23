@@ -53,6 +53,8 @@ pub enum Error {
     #[error(transparent)]
     Import(#[from] io_gp::Error),
     #[error(transparent)]
+    TuxGuitar(#[from] io_tuxguitar::Error),
+    #[error(transparent)]
     Document(#[from] document::Error),
     #[error(transparent)]
     Native(io_native::Error),
@@ -102,18 +104,23 @@ pub enum JournalEvent {
 }
 
 /// Where a song came from, and what the engine kept of it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Opened {
     /// A Taktloft file.
     Native,
-    /// A Guitar Pro file, imported.
-    GuitarPro,
+    /// Another program's file, and what the import left out or guessed.
+    Imported(model::ImportReport),
 }
+
+/// The file name extensions of what [`Engine::from_bytes`] imports, without the dot, in the
+/// order the open dialogs list them. The UI has the same list (`ui/src/bridge/songs.ts`).
+pub const IMPORT_EXTENSIONS: [&str; 6] =
+    ["gp", "gpx", "gp5", "gp4", "gp3", io_tuxguitar::EXTENSION];
 
 /// How long opening took, in milliseconds.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct OpenTimings {
-    /// Reading the Guitar Pro file into a score (0 for the demo).
+    /// Reading another program's file into a score (0 for the demo).
     pub import: f64,
     /// Building the document store from the score.
     pub document: f64,
