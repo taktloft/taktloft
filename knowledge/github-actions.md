@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-19
+updated: 2026-12-23
 area: tooling
 ---
 
@@ -232,6 +232,21 @@ to `main`). We use `actions/upload-artifact` v7.
   change it; that was the reason for choosing it. **unverified**: from memory of GitHub's docs,
   not re-read.
 
+**Measuring speed on a shared machine (#174, 2026-12-23)**
+
+- One program timed against itself 30 times (`tools/perfbench`, a shared 4-core cloud VM, other
+  builds running part of the time): single runs of the same work differ by 20 to 50 %. The
+  minimum of 12 rounds alone was still off by up to 33 %, the median of the ratios of
+  neighbouring runs by up to 26 %. Requiring both to agree: at most 25 %, and 3 to 12 % in 95 of
+  100 draws; with 6 rounds up to 37 % for measurements of 20 to 60 ms. **verified**: own
+  measurement (random draws from the same 30 runs, so not independent). Hence `scripts/perf.mjs`
+  fails at 25 % confirmed by a second set of rounds. A sleep of 15 ms put into the layout (17 ms)
+  was found, nothing else was reported. How noisy GitHub's runners are: **unverified**, not
+  measured yet; the job's artifact `performance` has every round.
+- **Dead end:** one Cargo target directory for two checkouts of the workspace: Cargo gives the same
+  crate in both the same name there, so building one checkout again used a build script's output
+  of the other. Each side has its own directory.
+
 ## Dead ends
 
 - The workflow-syntax and usage-limits pages: `usage-limits-billing-and-administration` was a
@@ -280,3 +295,5 @@ to `main`). We use `actions/upload-artifact` v7.
 - 2026-12-17: `pull_request_target` is blocked by default in public repositories (#657); why;
   a duplicate `guard` check doesn't satisfy the ruleset.
 - 2026-12-19: linked [rust-verification-tools](rust-verification-tools.md)
+- 2026-12-23: how noisy timing on a shared machine is, for the performance CI (#174). Not
+  re-checked: the billing facts, unchecked since 2026-12-13.

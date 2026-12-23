@@ -23,6 +23,22 @@ pub struct GlyphMetrics {
     pub atlas: [u32; 4],
 }
 
+/// One step of a glyph's outline. Points are font units ([`OUTLINE_UNITS_PER_EM`]), y
+/// upwards. An outline is filled with the non-zero winding rule.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum PathCommand {
+    Move([i16; 2]),
+    Line([i16; 2]),
+    /// Control point, end point.
+    Quad([i16; 2], [i16; 2]),
+    /// Two control points, end point.
+    Cubic([i16; 2], [i16; 2], [i16; 2]),
+    Close,
+}
+
+/// Font units per em in both fonts (`build.rs` checks it).
+pub const OUTLINE_UNITS_PER_EM: u16 = 1000;
+
 include!(concat!(env!("OUT_DIR"), "/glyph_table.rs"));
 
 /// The atlas: [`ATLAS_WIDTH`] × [`ATLAS_HEIGHT`] RGB pixels, top row first. Each glyph's
@@ -43,6 +59,27 @@ impl From<Smufl> for GlyphId {
 impl GlyphId {
     pub fn metrics(self) -> &'static GlyphMetrics {
         &GLYPH_METRICS[usize::from(self.0)]
+    }
+
+    /// The glyph's shape; empty for a space.
+    pub fn outline(self) -> &'static [PathCommand] {
+        GLYPH_OUTLINES[usize::from(self.0)]
+    }
+
+    /// A name for the glyph that is a valid XML ID: a music symbol's SMuFL name, or `u` and
+    /// the code point of a character.
+    pub fn name(self) -> String {
+        if let Some((_, name, _)) = SMUFL_GLYPHS.get(usize::from(self.0)) {
+            return (*name).to_string();
+        }
+        let mut index = u32::from(self.0) - SMUFL_GLYPHS.len() as u32;
+        for &(first, last) in TEXT_RANGES {
+            if index <= last - first {
+                return format!("u{:04x}", first + index);
+            }
+            index -= last - first + 1;
+        }
+        format!("glyph{}", self.0)
     }
 
     /// Width of the outline in em.

@@ -94,3 +94,33 @@ CI also runs mutation testing on the code a pull request changes in `model`, `ti
 `playback`, `io-gp` and `document`: it changes that code one small bug at a time and fails
 when the tests still pass. `node scripts/mutants.mjs` runs it locally (it needs
 `cargo-mutants`); `CONTRIBUTING.md` says what to do with a survivor.
+
+## Golden drawings
+
+A test draws the demo song and some small Guitar Pro files as SVG and compares them with the
+files in `crates/engine/tests/golden/`. When a change moves something in the score, the test
+fails and puts the new drawings into `target/golden/`: open both in a browser to compare. If
+the new ones are right, update the files and commit them with the change, so the review shows
+the difference:
+
+```sh
+TAKTLOFT_UPDATE_GOLDEN=1 cargo test -p engine --test golden                    # Linux
+$env:TAKTLOFT_UPDATE_GOLDEN=1; cargo test -p engine --test golden              # PowerShell
+```
+
+(In PowerShell, `Remove-Item Env:TAKTLOFT_UPDATE_GOLDEN` afterwards.) A new kind of notation
+gets a drawing of its own: a line in `CASES` in `crates/engine/tests/golden.rs`.
+
+## Performance
+
+CI measures every pull request that changes the engine against its base, both on the same
+machine in turns: importing and opening a song, layout, a thousand keystrokes of two kinds,
+pasting, saving, and playing up to the first sound, on two generated songs (about 25,000 and
+200,000 notes). More than 25 % slower fails, more than
+15 % is a warning; `scripts/perf.mjs` explains how it tells a slowdown from noise. The table is in the run's
+summary, all times are in its artifact `performance`.
+
+`node scripts/perf.mjs` does the same on your machine, against `origin/main` or another commit
+(`--base`). `cargo run --release -p perfbench -- --song monster` measures the code as it is.
+Drawing in the window, starting the app and the audio device are not part of it:
+`ui/scripts/measure.mjs` times the keystrokes up to the screen.

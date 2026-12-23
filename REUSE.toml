@@ -172,6 +172,12 @@ SPDX-FileCopyrightText = [
 ]
 SPDX-License-Identifier = "MIT"
 
+# The golden drawings, made by crates/engine/tests/golden.rs (#169).
+[[annotations]]
+path = "crates/engine/tests/golden/**"
+SPDX-FileCopyrightText = "2026 Taktloft contributors"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
 # alphaTab's test files (crates/io-gp/tests/alphatab/README.md): unchanged, MPL-2.0.
 [[annotations]]
 path = [

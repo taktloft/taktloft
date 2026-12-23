@@ -313,12 +313,12 @@ machine (Windows 11, Ryzen 7 3800X, RTX 2070 SUPER); details in ADRs 0001–0005
 | Audio, built-in instruments, all tracks | – | 128 @ 48 kHz, < 50 % DSP | < 70 % DSP | 3.5 % average on ASIO |
 | Memory (excluding samples) | – | < 150 MB | < 500 MB | 135 / 318 MB with WebView2 |
 | Save | – | < 100 ms | < 200 ms | 1–25 / 7–180 ms |
-| Cold start → first page (proposed) | – | < 1 s | – | 0.6–0.7 s (Windows) |
+| Cold start → first page | – | < 1 s | – | 0.6–0.7 s (Windows) |
 
 Play → first sound was raised from 50 to 75 ms by the owner (2026-11-17): it includes the
 driver's latency. The guitar engine costs about 3 % of a block for 16 tracks, a NAM capture 7 %
-(C++ core). Performance CI (#174) is to come; until then `play_work_stays_fast` in
-`crates/player` is a coarse guard.
+(C++ core). **Performance CI** (#174) measures each pull
+request and its base in turns (`scripts/perf.mjs`) and fails on a clear slowdown.
 
 ---
 

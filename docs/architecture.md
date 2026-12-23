@@ -14,7 +14,7 @@ Highest layer first. A crate's normal and build dependencies on our own crates m
 | Layer | May use | Crates |
 |---|---|---|
 | host | composition, infrastructure, foundation | `devserver`, `taktloft-desktop` |
-| tool | composition, core, score, sound, infrastructure, foundation | `audiocheck`, `docbench`, `docgen`, `gpstat`, `kitbuild`, `layoutbench`, `lintcheck`, `sizecheck`, `testplugin`, `tonecheck` |
+| tool | composition, core, score, sound, infrastructure, foundation | `audiocheck`, `docbench`, `docgen`, `gpstat`, `kitbuild`, `layoutbench`, `lintcheck`, `perfbench`, `sizecheck`, `testplugin`, `tonecheck` |
 | composition | core, infrastructure, foundation | `workspace` |
 | core | score, sound, infrastructure, foundation | `engine`, `player` |
 | sound | infrastructure, foundation | `amp`, `guitar`, `plugins`, `sampler`, `synth` |
@@ -48,6 +48,7 @@ Every crate with the crates of ours that it uses.
 | [`kitbuild`](../tools/kitbuild) | Builds the Taktloft Rock Kit (SFZ + FLAC in a zip) from MuldjordKit3 (ADR 0006) | – |
 | [`layoutbench`](../tools/layoutbench) | Times layout and the engine on Guitar Pro files: first view, full layout, edits (spike S2) | `engine`, `layout`, `model` |
 | [`lintcheck`](../tools/lintcheck) | Runs clippy; the stricter lints of #633 have a baseline that only shrinks (lint-baseline.json) | – |
+| [`perfbench`](../tools/perfbench) | Times the performance budgets on generated songs, for the performance CI (scripts/perf.mjs) | `engine`, `layout`, `model`, `player`, `synth` |
 | [`sizecheck`](../tools/sizecheck) | Checks the file size limits in size-limits.toml, with a baseline that only shrinks (#404) | – |
 | [`testplugin`](../tools/testplugin) | A CLAP gain effect for tests: the browser and player tests need a plugin to insert | – |
 | [`tonecheck`](../tools/tonecheck) | Guitar sound checks: renders, amp models, CPU and the blind listening test (spike S4) | `amp`, `audio`, `guitar`, `io-gp`, `model`, `player` |

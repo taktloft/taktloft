@@ -334,6 +334,8 @@ gets a row here. `guard` is the merge guard (`scripts/mergeguard.mjs`), `check` 
 | Browser tests listed; quarantine only shrinks; UI edge cases | check `uitest` (`uitests.mjs`, `edges.mjs`) |
 | Lint baselines only shrink | check `clippy` (`lintcheck`), `ui` (`typecheck.mjs`), #678 |
 | Changed code is tested | CI `mutants` (#681) |
+| Changed drawings are shown (`crates/engine/tests/golden/`) | check `test` (#169) |
+| Not clearly slower than the base | CI `perf` (`scripts/perf.mjs`, #174) |
 
 Prose on purpose, because they need judgement or happen outside the repository: confirm
 first and the issue workflow, mock-ups, issues as ground truth, seeing the pull request
