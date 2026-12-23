@@ -115,12 +115,20 @@ export abstract class ViewUpdates extends ViewCursor {
     return column === undefined ? null : { column, staff: null, y: this.columnY(column) };
   }
 
-  /** World y of a model staff's first drawn staff (null: of the system's top) at a column. */
+  /** World y of the drawn staff with the cursor's box (the tab, if a model staff has one) at a
+   * column; of the system's top for null. */
   private anchorY(column: number, staff: number | null): number | null {
     if (staff === null) return this.columnY(column);
     const model = this.system?.modelStaves[staff];
-    const drawn = model && this.columnStaves(column)[model.standard >= 0 ? model.standard : model.tab];
+    const drawn = model && this.columnStaves(column)[model.tab >= 0 ? model.tab : model.standard];
     return drawn ? this.columnY(column) + drawn.top : null;
+  }
+
+  /** Whether that drawn staff is wholly in view. */
+  private staffInView(column: number, staff: number): boolean {
+    const y = this.anchorY(column, staff);
+    const visible = this.canvas.clientHeight / this.scale;
+    return y !== null && y >= this.y && y + 8 <= this.y + visible;
   }
 
   /** Scrolls by as much as the systems and staves above the anchor grew or shrank (#167). */
@@ -216,8 +224,12 @@ export abstract class ViewUpdates extends ViewCursor {
     const staff = this.system?.modelStaves.findIndex((s) => sameId(s.id, c.staff)) ?? -1;
     if (staff < 0) return;
     const string = c.string === 255 ? (this.cursor?.string ?? 0) : c.string;
+    const before = this.cursor;
     this.cursor = { staff, column: c.column, bar: c.bar, voice: c.voice, beat: c.beat, string };
-    this.scrollToCursor();
+    // An edit inside a line of the page view leaves the scroll alone while the staff is in view,
+    // also when the line isn't wholly: it would jump with every note that makes it higher.
+    const sameLine = this.isPage && before && this.systemOf(before.column) === this.systemOf(c.column);
+    if (!sameLine || !this.staffInView(c.column, staff)) this.scrollToCursor();
   }
 
   /** The selection a paste left (update version 4). */

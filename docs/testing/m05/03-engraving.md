@@ -21,10 +21,11 @@ Open `files/engraving.tlft`: bars 1–5 are crowded on purpose, bars 6–12 are 
 
 ## Typing doesn't make the score jump (#167)
 
-- [ ] Page view: click the first note of the last line in the tab, press <kbd>↑</kbd> until the
-      cursor is on the top string and type `24`. The line gets higher so that the note fits; the
-      line you type in stays where it is on the screen. <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes it
-      back.
+- [ ] Page view: click the first number in the tab of the last line, press <kbd>↑</kbd> until the
+      cursor is on the top line and type `24`. The line gets higher so that the note fits, and
+      nothing overlaps. <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes it back.
+- [ ] The same in the middle of a long song, scrolled down: the tab you type in stays where it is
+      on the screen while the line gets higher.
 - [ ] Press <kbd>V</kbd> for the horizontal view. Type frets between 0 and 12 in several bars:
       the staves don't move up or down.
 - [ ] Scroll to the right end and back: the staves and the track name stay at their height.

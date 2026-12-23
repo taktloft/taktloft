@@ -33,7 +33,7 @@ and line-break control is unintuitive); [music-fonts](music-fonts.md) (engraving
 - Our choice (judgement, not from a source): total fit over the song in the manner of
   Knuth and Plass's line breaking, the cost of a line being the square of its stretch, at most
   2× for full lines and 1.3× for the last one; clef and key repeat at every system start, the
-  time signature only where it changes. How it is built: ADR 0004 (#168).
+  time signature only where it changes. How it is built: [ADR 0004](../docs/adr/0004-page-view.md) (#168).
 - How far an edit's new breaks ripple (**verified**: our unit test on 1 song of random bar
   widths, 2026-12-23): in a third of the edits no other system changes, the median is 4
   systems, the longest tails about 45. With bars of a periodic width the old and the new breaks
