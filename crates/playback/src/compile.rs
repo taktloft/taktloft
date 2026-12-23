@@ -773,7 +773,7 @@ fn note_curve(span: &Span, tempo: &TempoMap) -> Option<NoteCurve> {
             vibrato.get_or_insert(Vibrato { start: a, until: b }).until = b;
         }
         if let Some(ramp) = seg.hairpin {
-            if swell.last().is_none_or(|p| p.0 == /* ~ changed by cargo-mutants ~ */ a) {
+            if swell.last().is_none_or(|p| p.0 < a) {
                 swell.push((a, level));
             }
             level *= f64::from(ramp.end) / f64::from(ramp.start);

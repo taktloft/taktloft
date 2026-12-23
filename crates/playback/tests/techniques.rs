@@ -898,3 +898,22 @@ fn the_picks_of_a_tied_note_have_the_vibrato_of_the_note_before() {
     assert_eq!(part.notes.len(), 16);
     assert!(part.notes.iter().all(|n| n.curve.is_some()));
 }
+
+#[test]
+fn a_slide_out_belongs_to_the_end_of_the_tied_note() {
+    let mut ids = IdGen::default();
+    let out = NoteEffects {
+        slide_flags: OUT_DOWN,
+        ..fx()
+    };
+    // Marked on the first note only, which goes on into the tied one: nothing slides there.
+    let first = whole(&mut ids, 0, false, out.clone());
+    let second = whole(&mut ids, 0, true, fx());
+    let part = compile_bars(vec![vec![first], vec![second]]);
+    assert_eq!((part.notes.len(), part.notes[0].curve), (1, None));
+    // Marked on the last, it does.
+    let first = whole(&mut ids, 0, false, fx());
+    let second = whole(&mut ids, 0, true, out);
+    let part = compile_bars(vec![vec![first], vec![second]]);
+    assert!(part.notes[0].curve.is_some());
+}
