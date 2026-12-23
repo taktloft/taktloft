@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-13
+updated: 2026-12-23
 area: legal
 ---
 
@@ -46,7 +46,7 @@ licences), [sound-content-licences](sound-content-licences.md) (content licences
 | Project | Licence | Source, checked 2026-11-09 |
 |---|---|---|
 | MuseScore Studio | **GPL version 3 only** (no "or later"); fonts under GNU FreeFont with a font exception | **verified**: [LICENSE.txt](https://raw.githubusercontent.com/musescore/MuseScore/main/LICENSE.txt) |
-| TuxGuitar | "GNU Lesser General Public License" (version not stated in README) | **verified**: [README](https://github.com/helge17/tuxguitar); version still to check |
+| TuxGuitar | **LGPL 2.1** (its licence text) | **verified**: `docs/LICENSE` of [the repository](https://github.com/helge17/tuxguitar), commit `2b52b5f8`, 2026-12-23 |
 | alphaTab (reads GP3–GP8) | **MPL-2.0** | **verified**: [LICENSE](https://github.com/CoderLine/alphaTab/blob/develop/LICENSE) |
 | VST3 SDK | **MIT**, © 2026 Steinberg | **verified**: [vst3sdk LICENSE.txt](https://github.com/steinbergmedia/vst3sdk/blob/master/LICENSE.txt) |
 | CLAP | **MIT** | **verified**: [clap LICENSE](https://github.com/free-audio/clap/blob/main/LICENSE) |
@@ -133,7 +133,7 @@ All **verified** by running it in this repository, 2026-12-13.
 
 ## Open questions
 
-- Read the ASIO SDK licence file in the download; which TuxGuitar LGPL version (2.1 or 3)?
+- Read the ASIO SDK licence file in the download.
 - Microsoft Store and GPL (only matters if we ever want the Store; direct download is the plan).
 - Apple's current App Store terms; whether EU alternative app distribution (Digital Markets Act)
   avoids the conflict.
@@ -148,3 +148,4 @@ All **verified** by running it in this repository, 2026-12-13.
 - 2026-11-11: linked to nam-inference (spike S4)
 - 2026-11-11: Eigen's licence (spike S4)
 - 2026-12-13: REUSE section (#254); summary and `updated` brought current
+- 2026-12-23: TuxGuitar is LGPL 2.1 (#165)

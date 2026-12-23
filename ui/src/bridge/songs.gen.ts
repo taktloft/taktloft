@@ -12,11 +12,22 @@ export type SongInfo = {
   name: string;
   /** The Taktloft file it is saved in, if any. */
   file: string | null;
-  /** The Guitar Pro file it was imported from, if it is an import. */
+  /** The file of another program it was imported from, if it is an import. */
   imported: string | null;
   /** It has changes no file has. */
   dirty: boolean;
+  /** What the import couldn't take over, for the message after opening it. */
+  import_report: ImportReport;
 };
+
+/** What an import left out, and what it guessed: each kind once. */
+export type ImportReport = {
+  left_out: Array<ImportIssue>;
+  guessed: Array<ImportIssue>;
+};
+
+/** A kind of content an import left out or guessed (`model::ImportIssue`). */
+export type ImportIssue = "notes" | "lyrics" | "texts" | "fingering" | "octaveMarks" | "slurs" | "beatVibrato" | "rasgueado" | "wah" | "ornaments" | "fermatas" | "simileMarks" | "pickupBar" | "navigationMarks" | "slashNotation" | "soundChanges" | "effectChanges" | "partialCapo" | "transposition" | "audioTracks" | "graceBends" | "trackKeys" | "drumSounds" | "rhythm" | "pitches" | "tempo";
 
 /** The songs of the window, one per tab, in tab order. */
 export type SongTabs = {

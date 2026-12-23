@@ -32,8 +32,10 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, channel};
 use std::sync::{Arc, Mutex};
 
+pub use engine::IMPORT_EXTENSIONS;
 use engine::native::{self, journal};
 use engine::{Engine, JournalEvent, Opened};
+use model::ImportReport;
 use serde::{Deserialize, Serialize};
 
 mod answers;
@@ -77,7 +79,7 @@ pub enum Error {
 pub enum Source {
     /// Opened from (and saved to) this Taktloft file.
     Native(PathBuf),
-    /// Imported from this Guitar Pro file.
+    /// Imported from this file of another program.
     Imported(PathBuf),
     /// The demo song.
     Demo,
@@ -92,7 +94,7 @@ pub struct SessionSong {
     /// The Taktloft file, if it has one.
     #[serde(default)]
     pub file: Option<String>,
-    /// The Guitar Pro file it was imported from, if it is an import.
+    /// The file of another program it was imported from, if it is an import.
     #[serde(default)]
     pub imported: Option<String>,
     #[serde(default)]
@@ -476,6 +478,8 @@ pub struct Workspace {
     session: Option<SessionDir>,
     worker: Worker,
     view: Option<serde_json::Value>,
+    /// What the import left out or guessed; not kept over a restart, the person has read it.
+    import_report: ImportReport,
 }
 
 /// A workspace is used as its engine for everything that isn't about the file.
@@ -584,12 +588,13 @@ impl Workspace {
             session: session.cloned(),
             worker,
             view: None,
+            import_report: ImportReport::default(),
         };
         workspace.write_index();
         workspace
     }
 
-    /// Opens a song from its bytes (a Taktloft file or a Guitar Pro file). `path` is where
+    /// Opens a song from its bytes (a Taktloft file or one the engine imports). `path` is where
     /// the bytes came from.
     pub fn open(
         bytes: &[u8],
@@ -597,18 +602,13 @@ impl Workspace {
         session: Option<&SessionDir>,
     ) -> Result<Workspace, Error> {
         let (engine, opened) = Engine::from_bytes(bytes)?;
-        let source = match opened {
-            Opened::Native => Source::Native(path.to_path_buf()),
-            Opened::GuitarPro => Source::Imported(path.to_path_buf()),
+        let (source, report) = match opened {
+            Opened::Native => (Source::Native(path.to_path_buf()), ImportReport::default()),
+            Opened::Imported(report) => (Source::Imported(path.to_path_buf()), report),
         };
-        Ok(Workspace::start(
-            engine,
-            source,
-            session,
-            None,
-            true,
-            Vec::new(),
-        ))
+        let mut workspace = Workspace::start(engine, source, session, None, true, Vec::new());
+        workspace.import_report = report;
+        Ok(workspace)
     }
 
     /// A new, empty song ([`Engine::blank`]) with one guitar track named `track`.
@@ -708,6 +708,7 @@ impl Workspace {
                 _ => None,
             },
             dirty: self.engine.is_dirty(),
+            import_report: (&self.import_report).into(),
         }
     }
 
@@ -983,7 +984,7 @@ fn restore_song(session: &SessionDir, song: &SessionSong) -> Option<Restored> {
     let (engine, opened) = Engine::from_bytes(&bytes).ok()?;
     let source = match opened {
         Opened::Native => Source::Native(path),
-        Opened::GuitarPro => Source::Imported(path),
+        Opened::Imported(_) => Source::Imported(path),
     };
     let mut workspace = Workspace::start(
         engine,

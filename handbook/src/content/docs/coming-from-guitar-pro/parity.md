@@ -36,7 +36,7 @@ You need a free GitHub account.
 - [Sound](https://github.com/taktloft/taktloft/issues?q=is:issue%20is:open%20label:gp-parity%20label:%22area:%20sound%22%20sort:reactions-%2B1-desc):
   instruments, effects and the sound library.
 - [Import and export](https://github.com/taktloft/taktloft/issues?q=is:issue%20is:open%20label:gp-parity%20label:%22area:%20import%2Fexport%22%20sort:reactions-%2B1-desc):
-  file formats, such as Guitar Pro 3 and 4, MusicXML, MIDI and PDF.
+  file formats, such as MusicXML, MIDI and PDF.
 - [Layout and print](https://github.com/taktloft/taktloft/issues?q=is:issue%20is:open%20label:gp-parity%20label:%22area:%20layout%20%26%20print%22%20sort:reactions-%2B1-desc):
   paper pages, printing and the stylesheet.
 - [Audio tracks](https://github.com/taktloft/taktloft/issues?q=is:issue%20is:open%20label:gp-parity%20label:%22area:%20audio%20tracks%22%20sort:reactions-%2B1-desc):

@@ -19,7 +19,7 @@ import {
   viewZoom,
 } from "../bridge/transport";
 import type { installLayoutMode } from "../focus";
-import { m } from "../i18n";
+import { m, runningLanguage } from "../i18n";
 import { defaultStylesheetJson } from "../inspector/stylesheet";
 import { Landing } from "../landing";
 import { OpenButtons } from "../open";
@@ -31,6 +31,7 @@ import { SongTabStrip } from "../songtabs";
 import type { ScoreView } from "../view";
 import { canvas, dropOverlay, loopButton, pageViewButton, status, titleElement } from "./elements";
 import { problemText } from "./messages";
+import { importMessage } from "./imported";
 import { createClosedSongs, reopenPath } from "./closed";
 import { createSerial } from "./serial";
 import { asError, asWarning } from "../messagestack";
@@ -278,10 +279,16 @@ export function installSongs(deps: SongDeps) {
   async function openSong(source: SongSource): Promise<boolean> {
     const name = sourceName(source);
     const before = status.textContent;
+    const openBefore = songTabs().songs.map((song) => song.id);
     status.textContent = m.opening({ name });
     try {
       await frontChange(() => transport.open(source));
       status.textContent = m.opened({ name });
+      // A song whose tab only came to the front has said it already.
+      const { active, songs } = songTabs();
+      const opened = songs.find((song) => song.id === active && !openBefore.includes(song.id));
+      const message = opened ? importMessage(opened.import_report, runningLanguage()) : null;
+      if (message) showMessage(message, asWarning);
       return true;
     } catch (error) {
       status.textContent = before;

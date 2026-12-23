@@ -84,7 +84,7 @@ was already there stays.
 
 ## Guitar Pro files
 
-The lyrics of Guitar Pro 5 files (one track, five lines, each starting in a bar) and of Guitar Pro
+The lyrics of Guitar Pro 4 and 5 files (one track, five lines, each starting in a bar) and of Guitar Pro
 6, 7 and 8 files are imported and spread over the sung notes of that track the way described
 above. Guitar Pro 7 and 8 files that store the syllable on every beat are read as they are. Guitar
 Pro's own special characters are the ones listed above; anything else is kept as written.

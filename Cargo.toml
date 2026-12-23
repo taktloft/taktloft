@@ -21,6 +21,7 @@ technique = { path = "crates/technique" }
 model = { path = "crates/model" }
 io-gp = { path = "crates/io-gp" }
 io-native = { path = "crates/io-native" }
+io-tuxguitar = { path = "crates/io-tuxguitar" }
 io-audio = { path = "crates/io-audio" }
 workspace = { path = "crates/workspace" }
 audio = { path = "crates/audio" }

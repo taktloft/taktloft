@@ -3,6 +3,7 @@
 
 //! Reading tracks, staff properties, chords and drum pieces.
 
+use super::drums;
 use super::track_sound::{ChannelStrip, read_channel_strip, read_gp6_sound, read_sound};
 use super::xml::{
     bad_number, child_named, child_text, elements, gpif_id, id_list, missing, parse, parse_attr,
@@ -351,6 +352,9 @@ impl Importer {
         self.strips.insert(track.id, mixer);
         if track.instrument.kind != InstrumentKind::Drums {
             track.instrument.drum_pieces.clear();
+        } else if percussion && track.instrument.drum_pieces.is_empty() {
+            // Guitar Pro 6 keeps no kit in the file.
+            track.instrument.drum_pieces = drums::kit();
         }
         if track.instrument.kind == InstrumentKind::Fretted {
             let bass = (32..=39).contains(&track.instrument.midi_program)

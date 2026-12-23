@@ -19,7 +19,7 @@ Highest layer first. A crate's normal and build dependencies on our own crates m
 | core | score, sound, infrastructure, foundation | `engine`, `player` |
 | sound | infrastructure, foundation | `amp`, `guitar`, `plugins`, `sampler`, `synth` |
 | infrastructure | foundation | `audio`, `downloads`, `io-audio` |
-| score | foundation (and itself) | `document`, `io-gp`, `io-native`, `layout`, `playback` |
+| score | foundation (and itself) | `document`, `io-gp`, `io-native`, `io-tuxguitar`, `layout`, `playback` |
 | foundation | nothing (and itself) | `model`, `technique`, `testgen`, `timing` |
 
 Narrower rules, for single crates:
@@ -43,7 +43,7 @@ Every crate with the crates of ours that it uses.
 |---|---|---|
 | [`audiocheck`](../tools/audiocheck) | Audio devices, SoundFont playback and plugin hosting checks (spike S3) | `audio`, `engine`, `io-gp`, `model`, `playback`, `player`, `plugins`, `sampler`, `synth` |
 | [`docbench`](../tools/docbench) | Times the document store on Guitar Pro files: building, saving, opening, editing, undo and sync | `document`, `io-gp`, `model` |
-| [`docgen`](../tools/docgen) | Writes the handbook's generated reference pages and the UI's generated TypeScript and runs its CI checks (plan §18.1) and the crate layer check (ADR 0009) | `downloads`, `engine`, `io-gp`, `io-native`, `player`, `workspace` |
+| [`docgen`](../tools/docgen) | Writes the handbook's generated reference pages and the UI's generated TypeScript and runs its CI checks (plan §18.1) and the crate layer check (ADR 0009) | `downloads`, `engine`, `io-gp`, `io-native`, `io-tuxguitar`, `player`, `workspace` |
 | [`gpstat`](../tools/gpstat) | Statistics, import timing and the monster benchmark generator for Guitar Pro files | `io-gp`, `model`, `timing` |
 | [`kitbuild`](../tools/kitbuild) | Builds the Taktloft Rock Kit (SFZ + FLAC in a zip) from MuldjordKit3 (ADR 0006) | – |
 | [`layoutbench`](../tools/layoutbench) | Times layout and the engine on Guitar Pro files: first view, full layout, edits (spike S2) | `engine`, `layout`, `model` |
@@ -63,7 +63,7 @@ Every crate with the crates of ours that it uses.
 
 | Crate | What it is | Uses |
 |---|---|---|
-| [`engine`](../crates/engine) | The engine behind the UI: document, layout and the binary command protocol (spike S2) | `document`, `io-gp`, `io-native`, `layout`, `model`, `playback`, `timing` |
+| [`engine`](../crates/engine) | The engine behind the UI: document, layout and the binary command protocol (spike S2) | `document`, `io-gp`, `io-native`, `io-tuxguitar`, `layout`, `model`, `playback`, `timing` |
 | [`player`](../crates/player) | The transport: plays a score on the audio device and reports the play position | `amp`, `audio`, `guitar`, `io-audio`, `model`, `playback`, `plugins`, `sampler`, `synth`, `timing` |
 
 ### sound
@@ -89,8 +89,9 @@ Every crate with the crates of ours that it uses.
 | Crate | What it is | Uses |
 |---|---|---|
 | [`document`](../crates/document) | The score as a collaborative document: CRDT store, editing operations, undo, sync and the read model | `model`, `timing` |
-| [`io-gp`](../crates/io-gp) | Reads Guitar Pro 5-8 files (.gp5, .gpx, .gp) into the model types | `model`, `timing` |
+| [`io-gp`](../crates/io-gp) | Reads Guitar Pro 3-8 files (.gp3, .gp4, .gp5, .gpx, .gp) into the model types | `model`, `timing` |
 | [`io-native`](../crates/io-native) | Taktloft's own file format: the container (ZIP with manifest, snapshot and blobs) and the autosave journal | `document`, `model` |
+| [`io-tuxguitar`](../crates/io-tuxguitar) | Reads TuxGuitar files (.tg) into the model types | `model`, `timing` |
 | [`layout`](../crates/layout) | Horizontal score layout with time-aligned spacing, display lists and the glyph atlas (spike S2) | `model`, `timing` |
 | [`playback`](../crates/playback) | The playback compiler: score to timed notes, with repeats, jumps and the tempo map | `model`, `technique`, `timing` |
 

@@ -18,6 +18,7 @@
 
 mod beats;
 mod build;
+mod drums;
 mod master_bars;
 mod notes;
 mod parse;
@@ -177,6 +178,7 @@ pub fn import_gpif(xml: &str) -> Result<Import> {
                             .ok_or_else(|| missing("master bar", index as i64, "bar", bar_id))?;
                         let context = NoteContext {
                             kind: track.instrument.kind,
+                            instrument: &track.instrument.gp_type,
                             tuning: &staff.tuning,
                             capo_fret: staff.capo_fret,
                             drum_pieces: track.instrument.drum_pieces.len(),
@@ -266,6 +268,9 @@ struct NoteTemplate {
     concert_midi: Option<u8>,
     /// Index into the track's drum pieces.
     articulation: Option<u16>,
+    /// Guitar Pro 6's drums: the part of the instrument, and how it is played.
+    element: Option<u8>,
+    variation: u8,
     tied: bool,
     effects: NoteEffects,
 }
@@ -273,6 +278,8 @@ struct NoteTemplate {
 /// What a note needs to know about its staff to get its pitch.
 struct NoteContext<'a> {
     kind: InstrumentKind,
+    /// The kind of instrument, as the file names it.
+    instrument: &'a str,
     tuning: &'a [u8],
     capo_fret: u8,
     drum_pieces: usize,
