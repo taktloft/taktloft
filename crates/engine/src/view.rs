@@ -366,3 +366,7 @@ impl Engine {
         message
     }
 }
+
+#[cfg(test)]
+#[path = "view_tests.rs"]
+mod tests;

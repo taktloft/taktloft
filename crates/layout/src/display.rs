@@ -206,7 +206,7 @@ pub struct BeatTarget {
     pub note_count: u16,
 }
 
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, Debug)]
 pub struct NoteTarget {
     pub note: Id,
     /// String (0 = lowest) and fret, for fretted instruments; 255 otherwise.
@@ -215,6 +215,23 @@ pub struct NoteTarget {
     /// Where the note is drawn in standard notation and in tab; NaN where it isn't.
     pub y_standard: f32,
     pub y_tab: f32,
+}
+
+/// Equal places are equal, also where the note isn't drawn (NaN): or no column with drums would
+/// ever count as unchanged.
+impl PartialEq for NoteTarget {
+    fn eq(&self, other: &NoteTarget) -> bool {
+        let key = |n: &NoteTarget| {
+            (
+                n.note,
+                n.string,
+                n.fret,
+                n.y_standard.to_bits(),
+                n.y_tab.to_bits(),
+            )
+        };
+        key(self) == key(other)
+    }
 }
 
 pub const BAR_TARGET_BYTES: usize = 20;

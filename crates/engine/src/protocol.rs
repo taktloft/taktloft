@@ -37,7 +37,7 @@
 //! u32 n, n × column:  u32 index, f32 width, u32 glyphs, u32 quads, u32 bars, u32 beats,
 //!                     u32 notes, u32 bands (staves + 1), bands × u32 where each staff's
 //!                     glyphs start, bands × u32 where its quads start, then the five arrays
-//!                     (layout::display: 16, 24, 16, 36 and 24 bytes per item)
+//!                     (layout::display: 16, 24, 20, 36 and 24 bytes per item)
 //! ```
 //!
 //! After the columns, in this order, each only if its flag is set:
