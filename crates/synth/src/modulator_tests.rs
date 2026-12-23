@@ -15,6 +15,7 @@ use rustysynth::{SoundFont, Synthesizer, SynthesizerSettings};
 const VELOCITY_CONCAVE: u16 = 0x0502;
 /// Generator numbers.
 const FILTER_FC: u16 = 8;
+const FILTER_Q: u16 = 9;
 const ATTENUATION: u16 = 48;
 const INSTRUMENT: u16 = 41;
 const SAMPLE_ID: u16 = 53;
@@ -233,6 +234,15 @@ fn velocity_can_open_a_closed_filter() {
 }
 
 #[test]
+fn a_resonance_below_zero_leaves_the_filter_stable() {
+    // -1.2 dB, as the bundled grand piano gets at velocity 57 (#734).
+    let gens = |q| [(FILTER_FC, 6237), (FILTER_Q, q), (SAMPLE_MODES, 1)];
+    let flat = level(sound_font(&[], &[], &gens(0)), 69, 127);
+    let below = level(sound_font(&[], &[], &gens(-12)), 69, 127);
+    assert!(below.is_finite() && db(below / flat).abs() < 1.5, "{below}");
+}
+
+#[test]
 fn modulators_driven_by_controllers_are_left_alone() {
     // Mod wheel (controller 1) to attenuation: not static, so it must not change a note that
     // starts with the wheel at 0.
@@ -279,4 +289,32 @@ fn the_grand_piano_of_the_bundled_font_is_audible() {
     // Before the patch: velocity 80 was 16 dB below velocity 70 (a closed filter in one layer).
     let (low, mid) = (peak_of(0, 70), peak_of(0, 80));
     assert!(mid > low, "velocity 70 {low:.1} dB, velocity 80 {mid:.1}");
+}
+
+#[test]
+fn the_pianos_of_the_bundled_font_sound_at_every_velocity() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../apps/desktop/sounds/MuseScore_General.sf3");
+    let Some(font) = std::fs::read(path)
+        .ok()
+        .and_then(|bytes| crate::load_soundfont(&bytes).ok())
+    else {
+        eprintln!("no SoundFont here; skipped");
+        return;
+    };
+    for program in 0..8 {
+        for velocity in 2..128 {
+            let mut settings = SynthesizerSettings::new(44100);
+            settings.enable_reverb_and_chorus = false;
+            let mut synth = Synthesizer::new(&font.font, &settings).unwrap();
+            synth.process_midi_message(0, 0xC0, program, 0);
+            synth.note_on(0, 57, velocity);
+            let (mut left, mut right) = (vec![0.0; 2048], vec![0.0; 2048]);
+            synth.render(&mut left, &mut right);
+            assert!(
+                left.iter().all(|x| x.is_finite() && x.abs() < 1.0),
+                "program {program}, velocity {velocity}"
+            );
+        }
+    }
 }

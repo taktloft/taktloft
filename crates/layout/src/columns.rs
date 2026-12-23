@@ -4,6 +4,7 @@
 //! Laying out columns: the first time, and again after an edit.
 
 use super::*;
+use crate::column::dynamics::{in_voice, last_dynamic};
 use crate::lanes::tempo_bars;
 
 /// How many bars on either side of an edited bar are laid out again for a hairpin that goes
@@ -73,7 +74,8 @@ impl Layout {
     ///
     /// The columns on either side are laid out again too: ties, slurs and technique lines
     /// that cross a bar line are drawn half in each column, and so are the parts of a hairpin
-    /// over several bars. They count as changed only if they look different.
+    /// over several bars. They count as changed only if they look different. A changed dynamic
+    /// can also change a mark further on ([`Layout::later_dynamics`]).
     pub fn relayout_bar(&mut self, score: &Score, bar: Id) -> Vec<usize> {
         let range = match (self.master_index.get(&bar), self.local_bars.get(&bar)) {
             (Some(&index), _) => index..index + 1,
@@ -99,23 +101,87 @@ impl Layout {
             .collect();
         let before: Vec<Option<Column>> =
             neighbours.iter().map(|&i| self.columns[i].take()).collect();
+        let mut dynamics_before = Vec::new();
         for index in range.clone() {
-            self.columns[index] = None;
+            if let Some(column) = self.columns[index].take() {
+                dynamics_before.extend(column.dynamics);
+            }
         }
         // What is drawn from these in the page view is stale too.
         for index in first..(last + 1).min(self.columns.len()) {
             self.shown[index] = None;
             self.starts_cache[index] = None;
         }
-        let mut changed = self.lay_out(score, range);
+        let mut changed = self.lay_out(score, range.clone());
         for (&index, old) in neighbours.iter().zip(before) {
             self.lay_out(score, index..index + 1);
             if self.columns[index] != old {
                 changed.push(index);
             }
         }
+        for index in self.later_dynamics(score, range, &dynamics_before) {
+            self.columns[index] = None;
+            self.shown[index] = None;
+            self.starts_cache[index] = None;
+            changed.extend(self.lay_out(score, index..index + 1));
+        }
         changed.sort_unstable();
         changed
+    }
+
+    /// The columns after `edited` whose dynamic marks are out of date because a voice leaves
+    /// `edited` with another dynamic than `before` the edit. Only the next bar where that
+    /// voice has notes can be: rests carry no dynamic, and from there on that bar's own counts.
+    /// So however many bars of rests follow, it is at most one column per changed voice.
+    fn later_dynamics(
+        &self,
+        score: &Score,
+        edited: Range<usize>,
+        before: &[VoiceDynamics],
+    ) -> Vec<usize> {
+        let after: Vec<VoiceDynamics> = self.columns[edited.clone()]
+            .iter()
+            .flatten()
+            .flat_map(|column| column.dynamics.iter().copied())
+            .collect();
+        let same = |a: &VoiceDynamics, b: &VoiceDynamics| {
+            (a.model, a.voice, a.after) == (b.model, b.voice, b.after)
+        };
+        let changed = before
+            .iter()
+            .filter(|b| !after.iter().any(|a| same(a, b)))
+            .chain(after.iter().filter(|a| !before.iter().any(|b| same(a, b))));
+        let mut out = Vec::new();
+        for voice in changed {
+            let staff = &self.model_staves[voice.model];
+            let bars = &score.tracks[staff.track].staves[staff.staff].bars;
+            let dynamic_in = |bar: &model::Bar| {
+                in_voice(bar, voice.voice).and_then(|v| last_dynamic(v.beats.iter()))
+            };
+            let Some(next) =
+                (edited.end..bars.len()).find(|&index| dynamic_in(&bars[index]).is_some())
+            else {
+                continue;
+            };
+            let in_force = bars[..next]
+                .iter()
+                .rev()
+                .find_map(dynamic_in)
+                .unwrap_or_default();
+            let stale = self
+                .columns
+                .get(next)
+                .and_then(Option::as_ref)
+                .is_some_and(|column| {
+                    column.dynamics.iter().any(|d| {
+                        (d.model, d.voice) == (voice.model, voice.voice) && d.before != in_force
+                    })
+                });
+            if stale && !out.contains(&next) {
+                out.push(next);
+            }
+        }
+        out
     }
 
     /// Lays out again the columns whose tempo marks may have changed after the song's tempo

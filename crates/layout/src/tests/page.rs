@@ -133,7 +133,7 @@ fn an_ending_that_goes_on_in_the_next_system_continues_its_bracket() {
     for bar in &mut score.master_bars[8..14] {
         bar.alternate_endings = 0b1;
     }
-    let mut layout = paged(&score, 100.0);
+    let layout = paged(&score, 100.0);
     let y = layout.system_lanes().volta.unwrap();
     let mut continued = 0;
     for system in layout.systems().to_vec().iter().skip(1) {

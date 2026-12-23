@@ -129,8 +129,13 @@ plays. The score shows it where it changes, under the staff.
 
 Select the beats and click **Crescendo** or **Decrescendo** under the Dynamics tiles (click again
 to remove it). The hairpin leads to the dynamic of the beat after it: *p* on its first beat and
-*f* after it is a crescendo from *p* to *f*. Each beat under it plays a little louder (or
-softer); without a fitting target dynamic, it changes the loudness by one step.
+*f* after it is a crescendo from *p* to *f*. Each beat under it starts a little louder (or
+softer), and a held note or chord swells or fades while it sounds, right up to the next attack.
+Without a fitting target dynamic, the loudness changes by one step.
+
+Drum hits only get louder or softer from hit to hit. An
+[instrument plugin](/how-to/choose-a-sound/#instrument-plugins) swells held notes if it follows
+MIDI expression (CC 11).
 
 The stylesheet can [hide dynamics and hairpins](/how-to/stylesheet/#notation); they still play.
 

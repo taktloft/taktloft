@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-11
+updated: 2026-12-23
 area: sounds, plugins
 ---
 
@@ -226,6 +226,24 @@ All numbers **verified** (own measurements, release build, 48 kHz, blocks of 128
   restarts at the current bar (the graph is rebuilt, a plugin load takes as long as the plugin).
   Drum plugins get General MIDI notes on channel 10 without chokes; pitched tracks get channel 1.
 
+## How loud a velocity is (measured 2026-12-23, #390)
+
+The gain of a note struck at velocity *v* (0 to 1) is about *v* to a power that differs between
+our sound sources. **verified** (own measurement or code):
+
+| Source | Power | *p* (0.45) to *f* (0.75) |
+|---|---|---|
+| Bundled MuseScore General through our patched RustySynth, GM programs 0-119, keys 45, 57 and 69, RMS from 0.1 to 1 s | median 1.66 (half of them 1.62-1.80; 80 % 1.46-2.00) | 7.4 dB |
+| The SoundFont 2 default (velocity to attenuation, 960 cB); CC 7 and CC 11 have the same curve | 2 | 8.9 dB |
+| Our guitar and bass engine (`crates/guitar/src/string.rs`) | 1.3 | 5.8 dB |
+
+Instrument plugins can do anything; the SoundFont default is the best guess. So a hairpin stays
+a ramp in velocity, and each source turns it into its own gain.
+
+The same measurement found the bundled pianos silent at velocities 57 and 58: the font's
+modulators take the filter's resonance below 0 dB, where RustySynth's filter is unstable (#734,
+fixed in our copy).
+
 ## Open questions
 
 - How do the kit's stand-ins and the mix sound? (Listen to `audiocheck kit --tour`.)
@@ -252,3 +270,5 @@ All numbers **verified** (own measurements, release build, 48 kHz, blocks of 128
 - 2026-12-11: the download goes into the user's standard plugin folder instead of Taktloft's
   own (#510, owner's decision; reverses #383). Summary and the heading of the download facts
   updated; no new outside facts.
+- 2026-12-23: how loud a velocity is on each of our sound sources (#390); the rest of the note
+  unchecked since 2026-12-11.

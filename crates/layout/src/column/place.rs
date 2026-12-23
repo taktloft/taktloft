@@ -41,12 +41,14 @@ impl<'a> Builder<'a, '_> {
         self.draw_system_marks(width, header.width);
         self.draw_tempo(x);
         let (bars, beats, notes) = self.targets(x);
+        let dynamics = self.voice_dynamics();
         Column {
             width,
             fixed,
             bars,
             beats,
             notes,
+            dynamics,
             ..self.finish()
         }
     }

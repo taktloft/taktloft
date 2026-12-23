@@ -34,7 +34,7 @@ use crate::{Column, Layout, StaffKind, StaffLayout, curves, timeline};
 mod bar_lines;
 mod chords;
 mod collect;
-mod dynamics;
+pub(crate) mod dynamics;
 mod form;
 mod hairpins;
 mod header;

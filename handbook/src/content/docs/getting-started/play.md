@@ -125,12 +125,13 @@ Taktloft plays the techniques written in the song, on guitars and basses with
   4th or 9th two octaves and a major third; an artificial or tapped harmonic an octave above the
   fretted note, a pinch harmonic an octave and a fifth.
 - **Fades** (fade in, fade out, volume swell) change the loudness over the beat.
-- **Dynamics and hairpins** set how loud each beat plays
-  ([Dynamics](/how-to/enter-tab/#dynamics)).
+- **Dynamics and hairpins** set how loud each beat plays; held notes swell or fade under a
+  hairpin ([Dynamics](/how-to/enter-tab/#dynamics)).
 
 On the SoundFont, a bent note plays on a channel of its own so that it doesn't bend the track's
 other notes; with very many bent notes at once the channels run out, and the last bends move the
-whole track. How instrument plugins play techniques:
+whole track. Notes that swell do the same; without a free channel they keep the loudness they
+start with. How instrument plugins play techniques:
 [Instrument plugins](/how-to/choose-a-sound/#instrument-plugins).
 
 Next: [mix the tracks](/getting-started/mixer/).
