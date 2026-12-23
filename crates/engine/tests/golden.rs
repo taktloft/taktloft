@@ -154,6 +154,35 @@ fn drawings_match_the_references() {
     );
 }
 
+/// The files without a drawing of their own (most show a subject another one shows) are drawn
+/// too: whole, in both views.
+#[test]
+fn every_test_file_can_be_drawn() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../io-gp/tests/alphatab");
+    let mut count = 0;
+    for format in ["gp", "gpx", "gp5"] {
+        for entry in std::fs::read_dir(folder.join(format)).unwrap() {
+            let path = entry.unwrap().path();
+            let score = io_gp::import(&std::fs::read(&path).unwrap()).unwrap().score;
+            let mut layout = Layout::new(&score, Options::default());
+            let (mut row, mut page) = (Svg::new(LIGHT), Svg::new(LIGHT));
+            let bars = 0..score.master_bars.len();
+            let width = layout.draw_bars(&score, bars, [0.0, 0.0], &mut row);
+            layout.set_page(&score, 90.0);
+            for index in 0..layout.systems().len() {
+                layout.draw_system(&score, index, [0.0, 0.0], &mut page);
+            }
+            for svg in [row, page] {
+                let text = svg.finish(width, layout.height());
+                assert!(text.contains("<use"), "{}: no glyphs", path.display());
+                assert!(!text.contains("NaN"), "{}", path.display());
+            }
+            count += 1;
+        }
+    }
+    assert!(count > 100, "only {count} files");
+}
+
 #[test]
 fn every_reference_belongs_to_a_drawing() {
     let names: BTreeSet<String> = CASES.iter().map(|c| format!("{}.svg", c.name)).collect();
