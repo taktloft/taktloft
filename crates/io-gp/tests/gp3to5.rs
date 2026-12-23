@@ -482,7 +482,7 @@ fn beat_effects_of_every_version() {
 /// whole beats.
 #[test]
 fn guitar_pro_3_dives_and_beat_harmonics() {
-    let (score, _) = one_bar(300, 5, |w| {
+    let (score, info) = one_bar(300, 5, |w| {
         let note = |w: &mut Writer| w.bytes.extend([0x40, 0x20, 1, 7]);
         // A dive by a tone and a half.
         w.bytes.extend([0x08, 0, 0x20, 0]);
@@ -500,6 +500,7 @@ fn guitar_pro_3_dives_and_beat_harmonics() {
         w.bytes.extend([0x08, 0, 0x08]);
         note(w);
     });
+    assert!(info.not_imported.is_empty(), "{:?}", info.not_imported);
     let beats = beats(&score, 0, 0);
     let dive = beats[0].marks.whammy.unwrap();
     assert_eq!((dive.origin, dive.destination), ((0.0, 0.0), (100.0, 0.0)));
@@ -523,6 +524,12 @@ fn guitar_pro_3_dives_and_beat_harmonics() {
     assert_eq!(harmonic(&beats[4]), of("Artificial", 12.0));
     // It ends with its beat.
     assert_eq!(harmonic(&self::beats(&score, 0, 1)[0]), None);
+
+    // From Guitar Pro 4 on these bits mean nothing.
+    let (score, _) = one_bar(400, 1, |w| {
+        w.bytes.extend([0x08, 0, 0x04, 0, 0x40, 0x20, 1, 7]);
+    });
+    assert_eq!(harmonic(&self::beats(&score, 0, 0)[0]), None);
 }
 
 #[test]
@@ -743,7 +750,8 @@ fn chords_of_every_version() {
     // What the chord editor writes; from Guitar Pro 4 with barres and fingers.
     for version in VERSIONS {
         let (score, _) = one_bar(version, 1, |w| {
-            w.bytes.extend([0x02, 0, 1]);
+            // Guitar Pro 5 has only this layout, whatever the first byte.
+            w.bytes.extend([0x02, 0, u8::from(version < 500)]);
             if version < 400 {
                 w.junk(25);
                 w.field("Fm", 34);
