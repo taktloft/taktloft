@@ -111,6 +111,23 @@ impl Bend {
     /// Semitones for a curve value: the values are 50 per semitone, so 100 is a whole tone.
     pub const VALUE_PER_SEMITONE: f32 = 50.0;
 
+    /// A curve with four of the `points` (offset, value), for files that hold any number of
+    /// them: the first two and the last two. `None` without points.
+    pub fn from_points(points: &[(f32, f32)]) -> Option<Bend> {
+        let (&origin, &destination) = (points.first()?, points.last()?);
+        let (middle1, middle2) = match points {
+            [_, middle, _] => (*middle, *middle),
+            [_, middle1, .., middle2, _] => (*middle1, *middle2),
+            _ => (origin, destination),
+        };
+        Some(Bend {
+            origin,
+            middle1,
+            middle2,
+            destination,
+        })
+    }
+
     /// The curve as points (offset, value) with offsets in percent of the note's (or beat's)
     /// duration, rising: the origin, the middle points that lie between origin and
     /// destination, and the destination (at 100 % when the file gives none). After the last
@@ -281,6 +298,22 @@ mod tests {
             kind: "Natural".to_string(),
             fret,
         }
+    }
+
+    #[test]
+    fn a_curve_from_any_number_of_points() {
+        let of = |n: usize| {
+            let points: Vec<_> = (0..n).map(|i| (i as f32, i as f32 * 10.0)).collect();
+            Bend::from_points(&points).map(|b| {
+                [b.origin, b.middle1, b.middle2, b.destination].map(|point| point.0 as usize)
+            })
+        };
+        assert_eq!(of(0), None);
+        assert_eq!(of(1), Some([0, 0, 0, 0]));
+        assert_eq!(of(2), Some([0, 0, 1, 1]));
+        assert_eq!(of(3), Some([0, 1, 1, 2]));
+        assert_eq!(of(4), Some([0, 1, 2, 3]));
+        assert_eq!(of(7), Some([0, 1, 5, 6]));
     }
 
     #[test]

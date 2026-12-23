@@ -266,28 +266,6 @@ impl Gp5<'_> {
             d.skip(1)?; // vibrato
             points.push((offset, value));
         }
-        let point = |i: usize| points.get(i).copied().unwrap_or_default();
-        let last = points.len().saturating_sub(1);
-        Ok(match points.len() {
-            0 => Bend::default(),
-            1 | 2 => Bend {
-                origin: point(0),
-                middle1: point(0),
-                middle2: point(last),
-                destination: point(last),
-            },
-            3 => Bend {
-                origin: point(0),
-                middle1: point(1),
-                middle2: point(1),
-                destination: point(2),
-            },
-            _ => Bend {
-                origin: point(0),
-                middle1: point(1),
-                middle2: point(last - 1),
-                destination: point(last),
-            },
-        })
+        Ok(Bend::from_points(&points).unwrap_or_default())
     }
 }
