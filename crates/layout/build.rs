@@ -6,7 +6,8 @@
 //! Every glyph of `src/glyph_list.rs` becomes a multi-channel signed distance field (MSDF):
 //! a small RGB image from which the UI's shader draws the glyph sharp at any size. The
 //! fields are packed into one image (`atlas.rgb` in `OUT_DIR`), and their metrics into a
-//! Rust table (`glyph_table.rs`) that `src/glyphs.rs` includes.
+//! Rust table (`glyph_table.rs`) that `src/glyphs.rs` includes. The table also has every
+//! glyph's outline, for drawing in vector formats (`src/svg.rs`).
 //!
 //! Generating takes about a second on one core, far too slow for starting the app, so it
 //! happens here, once per build. Threads speed it up.
@@ -155,9 +156,62 @@ fn main() {
     }
     writeln!(table, "];").unwrap();
 
+    // The outlines, for drawing outside the UI (src/svg.rs).
+    writeln!(
+        table,
+        "pub static GLYPH_OUTLINES: [&[PathCommand]; {}] = [",
+        sources.len()
+    )
+    .unwrap();
+    for &(face, character, _) in &sources {
+        writeln!(table, "    &[{}],", outline(&faces[face], character)).unwrap();
+    }
+    writeln!(table, "];").unwrap();
+
     let out = std::env::var("OUT_DIR").unwrap();
     std::fs::write(Path::new(&out).join("atlas.rgb"), atlas).unwrap();
     std::fs::write(Path::new(&out).join("glyph_table.rs"), table).unwrap();
+}
+
+/// A glyph's outline as Rust source: `PathCommand`s in font units.
+fn outline(face: &Face, character: char) -> String {
+    // `glyphs::OUTLINE_UNITS_PER_EM`.
+    assert_eq!(face.units_per_em(), 1000, "both fonts have 1,000 units");
+    let mut out = Outline(String::new());
+    if let Some(id) = face.glyph_index(character) {
+        face.outline_glyph(id, &mut out);
+    }
+    out.0
+}
+
+struct Outline(String);
+
+impl Outline {
+    fn push(&mut self, name: &str, points: &[(f32, f32)]) {
+        let points: Vec<String> = points
+            .iter()
+            .map(|(x, y)| format!("[{}, {}]", x.round() as i16, y.round() as i16))
+            .collect();
+        write!(self.0, "PathCommand::{name}({}), ", points.join(", ")).unwrap();
+    }
+}
+
+impl ttf_parser::OutlineBuilder for Outline {
+    fn move_to(&mut self, x: f32, y: f32) {
+        self.push("Move", &[(x, y)]);
+    }
+    fn line_to(&mut self, x: f32, y: f32) {
+        self.push("Line", &[(x, y)]);
+    }
+    fn quad_to(&mut self, x1: f32, y1: f32, x: f32, y: f32) {
+        self.push("Quad", &[(x1, y1), (x, y)]);
+    }
+    fn curve_to(&mut self, x1: f32, y1: f32, x2: f32, y2: f32, x: f32, y: f32) {
+        self.push("Cubic", &[(x1, y1), (x2, y2), (x, y)]);
+    }
+    fn close(&mut self) {
+        self.0.push_str("PathCommand::Close, ");
+    }
 }
 
 fn generate(face: &Face, character: char, px_per_em: f64) -> Generated {
