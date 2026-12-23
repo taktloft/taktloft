@@ -237,6 +237,21 @@ mod tests {
         }
     }
 
+    /// The articulations are those of the kit Guitar Pro 7 writes.
+    #[test]
+    fn articulations_are_guitar_pro_7s() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/alphatab/gp/drum-tabs.gp"
+        );
+        let import = crate::import(&std::fs::read(path).unwrap()).unwrap();
+        let tracks = import.score.tracks.iter();
+        let theirs: Vec<&DrumPiece> = tracks.flat_map(|t| &t.instrument.drum_pieces).collect();
+        for piece in &kit()[import_kit().len()..] {
+            assert!(theirs.contains(&piece), "{piece:?}");
+        }
+    }
+
     #[test]
     fn the_drum_kit() {
         assert_eq!(of("drmkt", 0, 0, None), is("Kick (hit)", 8, 35));

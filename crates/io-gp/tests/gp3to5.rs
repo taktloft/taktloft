@@ -343,6 +343,30 @@ fn triplet_feels() {
     }
 }
 
+/// A drum sound the kit doesn't know is on the piece "Other", and the import says so.
+#[test]
+fn drum_sounds_nobody_knows() {
+    for version in VERSIONS {
+        for (sound, name, guessed) in [(38, "Snare (hit)", 0), (100, "Other", 1)] {
+            let mut w = Writer::new(version);
+            w.header(false, 0, 1, 1);
+            w.master_bar(0, &[], 0, false);
+            w.track("Kit", true, &GUITAR, 10);
+            w.bar(1);
+            w.plain_beat(sound);
+            w.end_bar();
+            let import = io_gp::import(&w.bytes).unwrap();
+            let NotePitch::Drum { piece } = beats(&import.score, 0, 0)[0].notes[0].pitch else {
+                panic!("{version}: not a drum note");
+            };
+            let kit = &import.score.tracks[0].instrument.drum_pieces;
+            assert_eq!(kit[usize::from(piece)].name, name);
+            let report = import.info.report();
+            assert_eq!(report.count(model::ImportIssue::DrumSounds), guessed);
+        }
+    }
+}
+
 /// Repeats and endings: `:|` with a count, and the endings' numbers, which Guitar Pro 3 and 4
 /// write as "up to".
 #[test]
