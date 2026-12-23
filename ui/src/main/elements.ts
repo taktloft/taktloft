@@ -5,8 +5,6 @@
 
 export const canvas = document.getElementById("score") as HTMLCanvasElement;
 export const status = document.getElementById("status")!;
-export const engineStatus = document.getElementById("engine-status")!;
-export const latencyStatus = document.getElementById("latency")!;
 export const themeButton = document.getElementById("theme") as HTMLButtonElement;
 export const undoButton = document.getElementById("undo") as HTMLButtonElement;
 export const redoButton = document.getElementById("redo") as HTMLButtonElement;

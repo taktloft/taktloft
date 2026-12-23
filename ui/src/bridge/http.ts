@@ -3,7 +3,7 @@
 
 // The transport of a browser: HTTP to the same engine (tools/devserver).
 
-import type { DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, Inspection, InspectorSet, LyricText, SectionList, Target } from "./api";
+import type { DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, Inspection, InspectorSet, LyricText, SectionList, StatusInfo, Target } from "./api";
 import { ProblemError } from "./api";
 import { m } from "../i18n";
 import type { AutomationData } from "./automation";
@@ -452,6 +452,10 @@ export class HttpTransport implements Transport {
   async lyrics(): Promise<LyricText[]> {
     return (await (await fetch("api/lyrics")).json()) as LyricText[];
   }
+  async statusBar(target: Target): Promise<StatusInfo> {
+    return (await (await this.post("api/status-bar", target)).json()) as StatusInfo;
+  }
+
   async inspect(target: Target): Promise<Inspection> {
     return (await (await this.post("api/inspect", target)).json()) as Inspection;
   }

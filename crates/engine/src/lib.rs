@@ -39,6 +39,7 @@ mod overview;
 mod positions;
 pub mod protocol;
 mod session;
+mod status;
 pub mod stylesheet;
 mod techniques;
 mod tracks;

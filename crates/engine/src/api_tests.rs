@@ -13,6 +13,7 @@ mod inspect;
 mod instruments;
 mod lyrics;
 mod restring;
+mod status;
 mod staves;
 mod strings;
 mod stylesheet;

@@ -1,0 +1,123 @@
+/* SPDX-FileCopyrightText: 2026 Taktloft contributors */
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+
+/* The status bar's tip and overview (statusbar.ts, #723). */
+
+/* A long message gives way before it pushes the fields out of the bar. */
+#statusbar > #status,
+#statusbar > #playback {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 35%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#tip {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.tip-icon {
+  flex: none;
+  display: flex;
+  color: var(--primary-text);
+}
+
+.tip-icon .icon {
+  width: 13px;
+  height: 13px;
+}
+
+.tip-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tip-key {
+  font: inherit;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 0 4px;
+}
+
+#overview-fields {
+  flex: none;
+  display: flex;
+  align-self: stretch;
+  align-items: center;
+}
+
+.status-field,
+.status-selection {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 9px;
+  color: var(--text);
+}
+
+.status-field[hidden] {
+  display: none;
+}
+
+.status-field {
+  border-left: 1px solid var(--line);
+}
+
+.status-selection {
+  background: var(--primary-soft);
+  color: var(--primary-text);
+  font-weight: 600;
+}
+
+.status-caption {
+  color: var(--faint);
+}
+
+.status-more {
+  margin-left: 6px;
+  height: 20px;
+  min-height: 0;
+  padding: 0 6px;
+  font: inherit;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.status-more[hidden] {
+  display: none;
+}
+
+.status-all {
+  position: fixed;
+  right: 8px;
+  z-index: 1000;
+  zoom: var(--ui-zoom);
+  overflow-y: auto;
+  padding: 6px 12px;
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 22%);
+  color: var(--text);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.status-all-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 2px 0;
+}

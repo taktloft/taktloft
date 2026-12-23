@@ -26,6 +26,7 @@ use crate::automation::{
     TempoPointJson,
 };
 use crate::overview::{Overview, OverviewSection, OverviewTrack};
+use crate::status::{StatusCursor, StatusInfo, StatusNote, StatusSelection, StatusTrack};
 use crate::{edit, protocol, techniques};
 
 /// The generated files: their paths from the repository's root, and their text.
@@ -376,6 +377,11 @@ fn api() -> String {
     decl::<Tri<()>>(&mut out, &cfg);
     decl::<Mixed>(&mut out, &cfg);
     decl::<Inspection>(&mut out, &cfg);
+    decl::<StatusInfo>(&mut out, &cfg);
+    decl::<StatusTrack>(&mut out, &cfg);
+    decl::<StatusCursor>(&mut out, &cfg);
+    decl::<StatusNote>(&mut out, &cfg);
+    decl::<StatusSelection>(&mut out, &cfg);
     decl::<TimingJson>(&mut out, &cfg);
     decl::<SongJson>(&mut out, &cfg);
     decl::<TrackJson>(&mut out, &cfg);
