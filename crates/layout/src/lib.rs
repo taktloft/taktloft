@@ -152,6 +152,21 @@ pub struct Column {
     pub bars: Vec<BarTarget>,
     pub beats: Vec<BeatTarget>,
     pub notes: Vec<NoteTarget>,
+    /// The dynamics its marks were drawn from, to tell after an edit which later column shows
+    /// another one ([`Layout::relayout_bar`]).
+    pub(crate) dynamics: Vec<VoiceDynamics>,
+}
+
+/// The dynamics of one voice with notes in a column.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct VoiceDynamics {
+    /// Index into [`Layout::model_staves`].
+    pub model: usize,
+    pub voice: u8,
+    /// In force before its first note here: the mark there is drawn if it differs.
+    pub before: model::Dynamic,
+    /// In force after its last note here.
+    pub after: model::Dynamic,
 }
 
 /// The horizontal layout of a score. Holds the columns laid out so far; it doesn't keep the

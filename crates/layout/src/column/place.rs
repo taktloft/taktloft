@@ -41,6 +41,7 @@ impl<'a> Builder<'a, '_> {
         self.draw_tempo(x);
         let (bars, beats, notes) = self.targets(x);
         let (glyph_bands, quad_bands) = self.sort_into_bands();
+        let dynamics = self.voice_dynamics();
         Column {
             width,
             fixed,
@@ -50,6 +51,7 @@ impl<'a> Builder<'a, '_> {
             bars,
             beats,
             notes,
+            dynamics,
         }
     }
 

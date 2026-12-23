@@ -12,6 +12,7 @@ use model::{Bar, Beat, Dynamic, Voice};
 
 use super::marks::spread;
 use super::{Builder, MUSIC, Slot};
+use crate::VoiceDynamics;
 use crate::display::color;
 use crate::glyphs::{GlyphId, Smufl};
 
@@ -36,7 +37,9 @@ pub(super) fn width(dynamic: Dynamic) -> f32 {
 }
 
 /// The dynamic of the last beat with notes in `beats`.
-fn last_dynamic<'b>(beats: impl DoubleEndedIterator<Item = &'b Beat>) -> Option<Dynamic> {
+pub(crate) fn last_dynamic<'b>(
+    beats: impl DoubleEndedIterator<Item = &'b Beat>,
+) -> Option<Dynamic> {
     beats
         .rev()
         .find(|b| b.grace.is_none() && !b.notes.is_empty())
@@ -44,7 +47,7 @@ fn last_dynamic<'b>(beats: impl DoubleEndedIterator<Item = &'b Beat>) -> Option<
 }
 
 /// The voice in `slot` of a bar.
-pub(super) fn in_voice(bar: &Bar, slot: u8) -> Option<&Voice> {
+pub(crate) fn in_voice(bar: &Bar, slot: u8) -> Option<&Voice> {
     bar.voices.iter().find(|v| v.slot == slot)
 }
 
@@ -82,6 +85,34 @@ impl Builder<'_, '_> {
             .rev()
             .find_map(|b| in_voice(b, voice_slot).and_then(|v| last_dynamic(v.beats.iter())))
             .unwrap_or_default()
+    }
+
+    /// The dynamics each voice with notes comes in with and leaves with, for the staves that
+    /// show them (not in the bars of a meter region, whose dynamics count only inside them).
+    pub(super) fn voice_dynamics(&self) -> Vec<VoiceDynamics> {
+        let mut out: Vec<VoiceDynamics> = Vec::new();
+        for slot in &self.slots {
+            if slot.beat.notes.is_empty()
+                || self.bars[slot.bar].local
+                || self.dynamics_staff(slot.model).is_none()
+            {
+                continue;
+            }
+            let after = slot.beat.dynamic;
+            match out
+                .iter_mut()
+                .find(|d| (d.model, d.voice) == (slot.model, slot.voice))
+            {
+                Some(known) => known.after = after,
+                None => out.push(VoiceDynamics {
+                    model: slot.model,
+                    voice: slot.voice,
+                    before: self.dynamic_before(slot),
+                    after,
+                }),
+            }
+        }
+        out
     }
 
     /// The dynamics drawn in this column: (drawn staff, event, dynamic), at most one per
