@@ -187,7 +187,7 @@ impl Engine {
     fn rebuild_layout(&mut self) {
         let options = Options {
             tracks: self.shown_indices(),
-            track_room: self.layout.options().track_room,
+            ..self.layout.options().clone()
         };
         let layout = Layout::new(self.document.score(), options);
         let old = std::mem::replace(&mut self.layout, layout);

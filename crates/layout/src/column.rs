@@ -159,7 +159,8 @@ struct ColumnBar<'a> {
     show_time_signature: bool,
     bar: &'a Bar,
     multi_voice: bool,
-    overfull: bool,
+    /// Its bar line says that its beats don't fill it exactly ([`crate::Checks::bars`]).
+    wrong_length: bool,
 }
 
 /// Bit `k` set: voice `k` of the bar has beats that add up to the bar's length.
@@ -211,6 +212,8 @@ pub(super) struct Head {
     accidental: Option<Smufl>,
     /// Index of the note in its beat.
     note: u16,
+    /// [`color::INK`], or [`color::ERROR`] if the instrument can't play it.
+    role: u8,
     /// Left edge relative to the beat's x, and width.
     x: f32,
     width: f32,

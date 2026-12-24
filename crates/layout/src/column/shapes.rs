@@ -159,6 +159,7 @@ impl<'a> Builder<'a, '_> {
                     glyph: drum_notehead(midi, value),
                     accidental: None,
                     note: n as u16,
+                    role: color::INK,
                     x: 0.0,
                     width: 0.0,
                 });
@@ -203,12 +204,28 @@ impl<'a> Builder<'a, '_> {
                 glyph,
                 accidental,
                 note: n as u16,
+                role: self.note_role(slot.model, note.pitch, color::INK),
                 x: 0.0,
                 width: 0.0,
             });
         }
         self.heads[start..].sort_by_key(|head| head.position);
         start..self.heads.len()
+    }
+
+    /// The colour of a note or a fret number: `role`, unless the track's instrument can't play
+    /// it.
+    pub(super) fn note_role(&self, model: usize, pitch: NotePitch, role: u8) -> u8 {
+        if !self.cx.layout.options.checks.notes {
+            return role;
+        }
+        let model = &self.cx.layout.model_staves[model];
+        let track = &self.cx.score.tracks[model.track];
+        if model::can_play(&track.instrument, &track.staves[model.staff], pitch) {
+            role
+        } else {
+            color::ERROR
+        }
     }
 
     /// Where a pitched note sits on a five-line staff, and how it is spelled; `None` for drum

@@ -48,7 +48,7 @@ impl<'a> Builder<'a, '_> {
                             .is_some_and(|region| self.cx.flagged_regions.contains(&region))
                             && let Some(pushed) = self.bars.last_mut()
                         {
-                            pushed.overfull = true;
+                            pushed.wrong_length = self.cx.layout.options.checks.bars;
                         }
                     }
                 }
@@ -69,10 +69,7 @@ impl<'a> Builder<'a, '_> {
     ) {
         let length = time_signature.bar_length();
         let voices = bar.voices.iter().filter(|v| !v.beats.is_empty()).count();
-        let overfull = bar
-            .voices
-            .iter()
-            .any(|voice| voice.beats.iter().map(Beat::bar_fill).sum::<Rational>() > length);
+        let wrong_length = self.cx.layout.options.checks.bars && self.wrong_length(bar, length);
         self.bars.push(ColumnBar {
             model,
             id,
@@ -83,8 +80,19 @@ impl<'a> Builder<'a, '_> {
             show_time_signature,
             bar,
             multi_voice: voices > 1,
-            overfull,
+            wrong_length,
         });
+    }
+
+    /// Whether the beats of `bar` don't add up to `length`: a voice has too many, or no voice
+    /// has enough (a second voice may stop early).
+    fn wrong_length(&self, bar: &Bar, length: Rational) -> bool {
+        let fill = |voice: &model::Voice| voice.beats.iter().map(Beat::bar_fill).sum::<Rational>();
+        let longest = bar.voices.iter().map(fill).max().unwrap_or(length);
+        let may_be_short = self.index == 0
+            || self.cx.score.master_bars[self.index].free_time
+            || bar.beats().all(Beat::is_rest);
+        longest > length || (longest < length && !may_be_short)
     }
 
     pub(super) fn collect_slots(&mut self) {

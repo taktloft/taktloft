@@ -212,7 +212,7 @@ impl Engine {
         });
         let options = Options {
             tracks,
-            track_room: self.layout.options().track_room,
+            ..self.layout.options().clone()
         };
         self.set_layout_options(options);
     }
@@ -223,6 +223,21 @@ impl Engine {
     pub fn set_track_room(&mut self, spaces: u16) {
         let options = Options {
             track_room: spaces,
+            ..self.layout.options().clone()
+        };
+        self.set_layout_options(options);
+    }
+
+    /// What the score marks ([`Engine::set_checks`]).
+    pub fn checks(&self) -> layout::Checks {
+        self.layout.options().checks
+    }
+
+    /// What the score marks as probably wrong ([`Options::checks`], #203). A change starts the
+    /// layout again, like [`Engine::set_track_room`].
+    pub fn set_checks(&mut self, checks: layout::Checks) {
+        let options = Options {
+            checks,
             ..self.layout.options().clone()
         };
         self.set_layout_options(options);
