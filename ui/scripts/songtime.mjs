@@ -36,17 +36,18 @@ function demoUrl(address) {
 }
 
 /** A fresh page with the interface size `size` (percent) in a window of `width` × `height`. */
-async function open(width, height, size) {
+async function open(width, height, size, language = "en") {
   const context = await browser.newContext({ viewport: { width, height } });
-  await context.addInitScript((p) => {
+  await context.addInitScript(([p, language]) => {
     if (!sessionStorage.getItem("songtime-test")) {
       localStorage.clear();
       localStorage.setItem("uiSize", String(p));
+      localStorage.setItem("language", language);
       // The size is in today's unit (an older unit is converted, see settings.mjs).
       localStorage.setItem("sizeUnit", "2");
       sessionStorage.setItem("songtime-test", "1");
     }
-  }, size);
+  }, [size, language]);
   const page = await context.newPage();
   page.on("pageerror", (e) => check(false, `page error: ${e.message}`));
   await page.goto(demoUrl(url));
@@ -59,6 +60,9 @@ async function open(width, height, size) {
   });
   return page;
 }
+
+/** A wide fallback font, as on machines without Inter. */
+const WIDE_FONT = 'html, body, button, input, select { font-family: "DejaVu Sans", Verdana, sans-serif !important; }';
 
 const cell = (page) => page.evaluate(() => document.querySelector(".lcd-time b").textContent.replace(/\s+/g, " ").trim());
 const seconds = (text) => text.split(":").reduce((total, part) => total * 60 + Number(part), 0);
@@ -154,14 +158,41 @@ for (const [width, height, size] of CASES) {
   // px at the unscaled size).
   if (size === 100 && width >= 1280) {
     check(m.transportHeight <= 44 * m.zoom + 2, `${label}: the transport stays on one row (${Math.round(m.transportHeight)} px high)`);
-    const wide = await page.evaluate(() => {
+    const wide = await page.evaluate((font) => {
       const style = document.createElement("style");
-      style.textContent = 'html, body, button, input, select { font-family: "DejaVu Sans", Verdana, sans-serif !important; }';
+      style.textContent = font;
       document.head.append(style);
       return document.querySelector("#transport").getBoundingClientRect().height;
-    });
+    }, WIDE_FONT);
     check(wide <= 44 * m.zoom + 2, `${label}: also with a wide font (${Math.round(wide)} px high)`);
   }
+  await page.context().close();
+}
+
+// German has the longer words. A button's icon must not go to make room for them.
+for (const width of [1280, 1366, 1400]) {
+  const page = await open(width, 800, 100, "de");
+  const found = await page.evaluate((font) => {
+    const transport = document.querySelector("#transport");
+    const height = () => transport.getBoundingClientRect().height;
+    const icons = () => [...transport.querySelectorAll("button svg")].map((e) => e.getBoundingClientRect().width);
+    const [before, shown] = [height(), icons()];
+    const style = document.createElement("style");
+    style.textContent = font;
+    document.head.append(style);
+    return {
+      loop: document.querySelector("#loop, .loop")?.textContent,
+      language: document.documentElement.lang,
+      heights: [before, height()],
+      icons: shown.every((w, k) => Math.abs(w - icons()[k]) < 0.5) && shown.length > 8,
+      sideways: document.documentElement.scrollWidth > window.innerWidth,
+      zoom: Number(getComputedStyle(document.documentElement).getPropertyValue("--ui-zoom")),
+    };
+  }, WIDE_FONT);
+  const label = `${width} px wide in German`;
+  check(found.language === "de", `${label}: the page is German`);
+  check(found.heights.every((h) => h <= 44 * found.zoom + 2), `${label}: the transport stays on one row, also with a wide font (${found.heights.map(Math.round).join(", ")} px high)`);
+  check(found.icons && !found.sideways, `${label}: every icon stays, and nothing goes sideways`);
   await page.context().close();
 }
 
