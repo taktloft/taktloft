@@ -219,7 +219,7 @@ SPDX-License-Identifier = "GPL-3.0-or-later"
 
 # Our own song in TuxGuitar's formats (crates/io-tuxguitar/tests/files/README.md).
 [[annotations]]
-path = ["crates/io-tuxguitar/tests/files/*.tg", "docs/testing/m05/files/import-*"]
+path = ["crates/io-tuxguitar/tests/files/*.tg", "docs/testing/m05/files/import-*", "docs/testing/m05/files/export-*", "docs/testing/m05/files/paste-*"]
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 Taktloft contributors"
 SPDX-License-Identifier = "GPL-3.0-or-later"

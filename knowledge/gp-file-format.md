@@ -158,8 +158,8 @@ and its neighbours (`Gp7To8Importer.ts`, `PartConfiguration.ts`, `../model/Autom
 
 - Every note in the benchmark has `InstrumentArticulation`, `ConcertPitch`, `TransposedPitch`,
   `Fret`, `String` and `Midi` properties. `String` 0 is the **lowest** string: for every fretted
-  note `Midi` = tuning[String] + Fret. **verified**: own analysis (capo 0 everywhere, so whether
-  `Midi` includes a capo is unknown)
+  note `Midi` = tuning[String] + Fret. **verified**: own analysis (capo 0 everywhere).
+  With a capo `Midi` includes it. **reported**: alphaTab `GpifWriter.ts`, main, 2026-12-24
 - Pitch octaves: `<Pitch><Step>C</Step><Accidental/><Octave>3</Octave></Pitch>` is MIDI 36, so
   MIDI = 12 × Octave + pitch class (one octave below scientific names). **verified**
 - Ties: `<Tie origin destination>`; `destination="true"` marks a note that continues the
@@ -252,6 +252,24 @@ Source: alphaTab `main` at commit `9dc087c`, read 2026-12-03 (#136).
 - Taktloft imports hairpins from GP6–8, draws, edits and plays them as a velocity ramp to the
   next dynamic (#136), along which held notes swell too (#390).
 
+### Writing files (#161)
+
+Taktloft's export (`crates/io-gp/src/export.rs`) follows the files above and alphaTab's
+[GpifWriter.ts](https://github.com/CoderLine/alphaTab/blob/main/packages/alphatab/src/exporter/GpifWriter.ts),
+main, read 2026-12-24. Nobody has opened a file of it in Guitar Pro yet.
+
+- Archive: `VERSION` ("7.0"), `Content/score.gpif`, `Content/PartConfiguration`,
+  `Content/LayoutConfiguration` and `Content/BinaryStylesheet` (a big-endian count of settings; 0 =
+  the program's own). **reported**: alphaTab; **verified** as names in Guitar Pro's test files
+- `LayoutConfiguration`: zoom as big-endian u32 (4 = 100 %), a byte for the view, one for voices drawn
+  apart, two per track for whether it is shown. **reported**: alphaTab
+- Every staff needs strings: a piano has a tuning too, made to fit its notes, and the
+  `Instrument` of its `Tuning` is `Undefined`. **reported**: alphaTab
+- Trill speed is `XProperty 688062467` of the note, in MIDI ticks (120 in `trills.gp`). **reported**:
+  alphaTab. A `Tie` and a hammer-on stand on both of their notes. **verified**: the test files
+- `ConcertPitch` is what sounds, `TransposedPitch` what is written: 12 higher for a guitar.
+  **verified**: the test files
+
 ### Test files
 
 - **alphaTab's test data** (MPL-2.0; **verified**: its
@@ -282,7 +300,7 @@ Source: alphaTab `main` at commit `9dc087c`, read 2026-12-03 (#136).
 
 - Which GPIF revisions do GP7.0 through the latest GP8 write, and what changes? (needs files
   from other versions)
-- Does `Midi` include the capo? (needs a file with a capo)
+- Does `Midi` include the capo in Guitar Pro's own files, as in alphaTab's? (needs one with a capo)
 - Bend units, slide and accent bits are known from alphaTab only; confirm against GP8 with a
   file for each (the étude typed into GP8 would do).
 - Is `XProperty 687935490` the stroke's position, and which way does it count? (Two GP8 files with
@@ -307,3 +325,4 @@ Source: alphaTab `main` at commit `9dc087c`, read 2026-12-03 (#136).
   reviewed; alphaTab's code unchecked since the dates given.
 - 2026-12-24: tremolo picking and trills corrected (#743): the fractions had been noted from memory,
   two of them swapped, and a trill's MIDI note was read as a fret.
+- 2026-12-24: writing files (#161), the capo in `Midi`. The part on importing not checked again.

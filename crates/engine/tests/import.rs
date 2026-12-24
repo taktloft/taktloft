@@ -40,6 +40,13 @@ fn every_format_opens_and_says_what_is_missing() {
     assert_eq!(open("import-musicxml.mxl"), (duo, vec![]));
     let two = ["Guitar", "Drums"].map(String::from).to_vec();
     assert_eq!(open("import-musescore-3.mscz"), (two, vec![]));
+    // Written by Taktloft, for the owner to open in Guitar Pro.
+    let demo = ["Guitar 1", "Guitar 2", "Bass", "Drums"]
+        .map(String::from)
+        .to_vec();
+    assert_eq!(open("export-guitar-pro-demo.gp"), (demo, vec![]));
+    let two = ["Guitar", "Drums"].map(String::from).to_vec();
+    assert_eq!(open("export-guitar-pro-techniques.gp"), (two, vec![]));
     let drums = ["Drums", "Congas"].map(String::from).to_vec();
     assert_eq!(open("import-guitar-pro-6-drums.gpx"), (drums, vec![]));
 }

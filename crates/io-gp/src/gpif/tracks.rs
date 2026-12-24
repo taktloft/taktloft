@@ -424,7 +424,7 @@ impl Importer {
                     // Drum kits carry a dummy tuning marked <Flat/>... and all zeros.
                     let pitches = id_list(child_text(property, "Pitches").unwrap_or_default())?;
                     // An instrument that isn't stringed: Taktloft writes its notes with strings
-                    // for Guitar Pro (export/tracks.rs), which has no others.
+                    // for Guitar Pro (export/track.rs), which has no others.
                     let stringed = child_text(property, "Instrument") != Some("Undefined");
                     if stringed && pitches.iter().any(|&p| p != 0) {
                         tuning = pitches

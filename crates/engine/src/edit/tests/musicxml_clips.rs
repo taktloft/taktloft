@@ -196,6 +196,12 @@ fn drum_notes_without_a_sound_in_the_kit_are_counted() {
         .unwrap();
     let mut paste = EditCommand::new(EditCode::Paste, cursor(&engine, drums, 9, 0, Some(0), 0));
     paste.text = Some(xml);
-    let outcome = run(&mut engine, &paste);
-    assert_eq!(outcome.problems, [(Problem::DrumsDropped, "2".to_string())]);
+    let two = [(Problem::DrumsDropped, "2".to_string())];
+    assert_eq!(run(&mut engine, &paste).problems, two);
+    // Two snares and two cowbells, from the test checklist.
+    let path = "/../../docs/testing/m05/files/paste-drums.musicxml";
+    let file = std::fs::read_to_string(env!("CARGO_MANIFEST_DIR").to_string() + path);
+    paste.cursor = cursor(&engine, drums, 10, 0, Some(0), 0);
+    paste.text = Some(file.unwrap());
+    assert_eq!(run(&mut engine, &paste).problems, two);
 }
