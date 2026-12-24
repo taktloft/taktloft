@@ -144,3 +144,13 @@ export function fileChoosers(page) {
     },
   };
 }
+
+/** Shows a topic of the settings, which are open (the list at the left, or at the top when narrow). */
+export async function settingsTopic(page, topic) {
+  const list = page.locator(".settings .style-subject");
+  await page.waitForSelector(".settings");
+  await page.waitForTimeout(150); // the view takes the size of its place
+  if (await list.count()) await list.selectOption(topic);
+  else await page.locator(`.settings .style-nav [data-subject="${topic}"]`).click();
+  await page.waitForTimeout(30);
+}

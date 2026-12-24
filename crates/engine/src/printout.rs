@@ -9,7 +9,7 @@
 //! on any thread while the song is being edited.
 
 use layout::svg::{PAPER, Svg};
-use layout::{Layout, Options};
+use layout::{Checks, Layout, Options};
 use model::Score;
 
 /// A song, or a part of it, laid out on pages.
@@ -23,6 +23,8 @@ impl Printout {
     pub fn new(score: Score, tracks: Option<Vec<usize>>) -> Printout {
         let options = Options {
             tracks,
+            // Paper shows the music, not what may be wrong with it.
+            checks: Checks::NONE,
             ..Options::default()
         };
         let mut layout = Layout::new(&score, options);

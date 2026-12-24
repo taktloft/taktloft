@@ -18,6 +18,9 @@ thiserror.workspace = true
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 audio_thread_priority.workspace = true
 
+[target.'cfg(windows)'.dependencies]
+wasapi.workspace = true
+
 [target.'cfg(target_os = "linux")'.dependencies]
 dbus.workspace = true
 libc.workspace = true

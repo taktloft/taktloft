@@ -1167,9 +1167,6 @@
   "settingsStatusBar": "Statusleiste",
   "settingsStatusTips": "Tipps anzeigen",
   "settingsStatusTipsHint": "Unten links: Tasten und Mausgesten für die Stelle, an der du bist.",
-  "settingsStatusFields": "Felder der Übersicht unten rechts",
-  "statusGroupCursor": "Cursor",
-  "statusGroupSelection": "Auswahl",
   "statusOverview": "Cursor und Auswahl",
   "statusShowAll": "Alle Felder zeigen",
   "statusFieldTrack": "Spur",
@@ -1255,5 +1252,6 @@
   "tipFineDrag": "{keys}+Ziehen für feine Schritte",
   "tipRemovePoint": "{keys} entfernt ihn",
   "tipDragTiles": "Ziehen wählt aus",
-  "tipTriplets": "{keys} Triolen"
+  "tipTriplets": "{keys} Triolen",
+  "statusGroupSelection": "Auswahl"
 }

@@ -12,7 +12,7 @@ import {
   QUAD_BYTES,
   sameId,
 } from "../bridge/protocol";
-import { VIEW_FORMAT, type ViewState } from "../bridge/transport";
+import { type SongPlace, VIEW_FORMAT, type ViewState } from "../bridge/transport";
 import type { Parked } from "./types";
 import { ViewLoading } from "./loading";
 
@@ -238,7 +238,7 @@ export abstract class ViewTabs extends ViewLoading {
 
   /** Brings back what `viewState` saved, after the song's first page is here (the mode and
    * the zoom are set before it: they decide what the first page is). */
-  async restoreView(state: ViewState): Promise<void> {
+  async restoreView(state: SongPlace): Promise<void> {
     if (state.tracks && state.tracks.length > 0 && state.tracks.length !== this.system?.tracks.length) {
       // The engine keeps the tracks a song shows while it is in the back: a new view only if
       // they differ.

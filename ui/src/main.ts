@@ -45,10 +45,15 @@ import {
   loadScoreSize,
   loadUiSize,
   onSetting,
+  outputChoice,
+  SETTING_TOPICS,
   SETTINGS,
   setSetting,
   setSettingsOpener,
+  setSettingsTopic,
+  settingValue,
 } from "./app/settings";
+import { chooseAudioOutput, installAudioOutput } from "./app/audiooutput";
 import { SettingsButton, settingsDialogOpen, settingsPanel, toggleSettingsDialog } from "./settings/settings";
 import { shortcutCommands } from "./shortcuts";
 import { inspectorPanel, installEditKeys } from "./inspector/inspector";
@@ -92,6 +97,7 @@ import { labelControls } from "./main/labels";
 import { installMessages, problemText } from "./main/messages";
 import { installMixing } from "./main/mixing";
 import { installPlayback } from "./main/playback";
+import { songPlace } from "./main/songdata";
 import { installSongs } from "./main/songs";
 import { installStatusBar } from "./main/statusbar";
 import { installViewControls } from "./main/viewcontrols";
@@ -273,6 +279,18 @@ onSetting<boolean>("countIn", (on) => (countInBox.checked = on));
 onSetting<number>("speed", (percent) => {
   speedSelect.value = String(percent / 100);
 });
+// Where the sound comes out (#203): the player starts with the system's default output.
+installAudioOutput(transport, showMessage);
+const chooseOutput = () => void chooseAudioOutput(outputChoice());
+for (const id of ["outputDevice", "outputDriver", "outputBuffer"]) onSetting(id, chooseOutput);
+if (outputChoice().device || outputChoice().exclusive || outputChoice().buffer) chooseOutput();
+// What the score marks as probably wrong (#203); the engine marks everything until told.
+const showChecks = async () => {
+  await transport.setChecks(settingValue("checkBars"), settingValue("checkNotes"));
+  await view.refresh();
+};
+for (const id of ["checkBars", "checkNotes"]) onSetting(id, () => void showChecks());
+if (!settingValue("checkBars") || !settingValue("checkNotes")) void showChecks();
 installTheme(app, view, renderer, dock);
 
 // ---- Status ------------------------------------------------------------------------------
@@ -449,7 +467,7 @@ const harness = {
   /** The colour engine, for the contrast sweep in scripts/layout.mjs. */
   theme: { tokens: themeTokens, contrastChecks, oklchHex },
   /** The settings and the shortcuts (scripts/settings.mjs). */
-  settings: { SETTINGS, focusSetting, shortcutCommands, setSetting },
+  settings: { SETTINGS, SETTING_TOPICS, focusSetting, shortcutCommands, setSetting, showTopic: setSettingsTopic },
   benchKeys: (count: number) => benchKeys(view, transport, count),
   benchIpc: (rounds?: number) => benchIpc(transport, rounds),
   firstPage: 0,
@@ -490,7 +508,10 @@ async function start(): Promise<void> {
   }
   const opened = view
     .open()
-    .then(() => (state?.view ? view.restoreView(state.view) : undefined))
+    .then(() => {
+      const place = songPlace(state);
+      return place ? view.restoreView(place) : undefined;
+    })
     .then(ensureCursor)
     .then(() => (marks.viewDrawn = performance.now()));
   const [atlas] = await Promise.all([atlasLoaded, opened]);

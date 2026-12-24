@@ -41,7 +41,9 @@ import {
   type InsertState,
   type InstrumentEntry,
   type MixChange,
+  type AudioOutput,
   type MixState,
+  type OutputChoice,
   type PlaybackStatus,
   type PlaySettings,
   type PluginList,
@@ -91,6 +93,9 @@ export class TauriTransport implements Transport {
   }
   columns(from: number, to: number) {
     return this.bytes("columns", { from, to });
+  }
+  async setChecks(bars: boolean, notes: boolean) {
+    await this.tauri.core.invoke("set_checks", { bars, notes });
   }
   showTracks(tracks: number[] | null, width: number, kind: LayoutKind, room: number) {
     return this.bytes("tracks", { tracks, width, ...kindArguments(kind), room });
@@ -220,6 +225,17 @@ export class TauriTransport implements Transport {
   }
   async playback(): Promise<PlaybackStatus> {
     return JSON.parse((await this.tauri.core.invoke("playback")) as string) as PlaybackStatus;
+  }
+  async audioOutput(): Promise<AudioOutput> {
+    return JSON.parse((await this.tauri.core.invoke("audio_output")) as string) as AudioOutput;
+  }
+  async setAudioOutput(choice: OutputChoice): Promise<AudioOutput> {
+    const { device, exclusive, buffer } = choice;
+    const args = { id: device?.id ?? null, name: device?.name ?? null, exclusive, buffer };
+    return JSON.parse((await this.tauri.core.invoke("set_audio_output", args)) as string) as AudioOutput;
+  }
+  async testSound(): Promise<AudioOutput> {
+    return JSON.parse((await this.tauri.core.invoke("test_sound")) as string) as AudioOutput;
   }
   async mixer(): Promise<MixState> {
     return JSON.parse((await this.tauri.core.invoke("mixer")) as string) as MixState;

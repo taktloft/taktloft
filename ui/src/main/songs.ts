@@ -35,6 +35,7 @@ import { problemText } from "./messages";
 import { importMessage } from "./imported";
 import { createClosedSongs, reopenPath } from "./closed";
 import { createSerial } from "./serial";
+import { songPlace } from "./songdata";
 import { asError, asWarning } from "../messagestack";
 import type { ShowMessage } from "../messagestackview";
 
@@ -223,7 +224,7 @@ export function installSongs(deps: SongDeps) {
     memory.flush(true);
     switching = true;
     // The view of the song that goes to the back stays with it.
-    await session.sendView();
+    await session.leave();
     session.hold(true);
     try {
       const before = songTabs().active;
@@ -268,7 +269,8 @@ export function installSongs(deps: SongDeps) {
     showZoom();
     const stillOpen = songTabs().songs.some((s) => s.id === before);
     await view.reopen(stillOpen ? before : null, songTabs().active);
-    if (state?.view) await view.restoreView(state.view);
+    const place = songPlace(state);
+    if (place) await view.restoreView(place);
     await ensureCursor();
     view.dirty = state?.song.dirty ?? false;
     shownDirty = view.dirty;

@@ -3,6 +3,7 @@
 
 // Playing, pausing, stopping and looping, the buttons for it, and following the playhead.
 
+import { setMusicPlaying, tellOutputProblem } from "../app/audiooutput";
 import type { AppStore } from "../app/store";
 import type { Id } from "../bridge/protocol";
 import type { PlaybackStatus, Transport } from "../bridge/transport";
@@ -64,6 +65,7 @@ export function installPlayback(transport: Transport, view: ScoreView, app: AppS
 
   function stopped(): void {
     playing = false;
+    setMusicPlaying(false);
     app.set("playback", { playing: false, status: { state: "stopped" } });
     settleMeters();
     view.playhead = null;
@@ -74,7 +76,11 @@ export function installPlayback(transport: Transport, view: ScoreView, app: AppS
   /** Follows playback once per frame until it stops. */
   async function follow(): Promise<void> {
     while (playing) {
-      const state = await transport.playback();
+      const state = await transport.playback().catch((error: unknown) => {
+        // The output is gone and there is no other.
+        status.textContent = m.playError({ message: String(error) });
+        return { state: "stopped" } as const;
+      });
       if (!playing) break;
       if (state.state === "stopped") {
         stopped();
@@ -87,6 +93,7 @@ export function installPlayback(transport: Transport, view: ScoreView, app: AppS
         view.requestDraw();
       }
       app.set("playback", "status", state);
+      if (state.state === "playing") tellOutputProblem(state.output);
       // The engine reports the peak levels since the last poll while playing (an older one
       // doesn't: then there are no meters).
       const meters = state.meters;
@@ -135,6 +142,7 @@ export function installPlayback(transport: Transport, view: ScoreView, app: AppS
     view.following = true;
     if (!playing) {
       playing = true;
+      setMusicPlaying(true);
       app.set("playback", { playing: true, speed: Number(speedSelect.value) });
       showPlayback(null);
       void follow();

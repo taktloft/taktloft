@@ -1,20 +1,23 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The settings' state (issue #96, #93): every setting is one entry of `SETTINGS`: id, section,
-// label and description (message functions), type, default, how it is stored and how it is
-// applied. The list is exported so a search over every setting and command can enumerate it;
-// `focusSetting(id)` opens the settings at a setting's control. All settings are remembered in
+// The settings' state (issue #96, #93, #745): every setting is one entry of `SETTINGS`. Where it
+// belongs (topic and group), its texts and its default are in settings.json, which the handbook's
+// settings reference is generated from too; its type, how it is stored and what can be chosen are
+// `BEHAVIOUR` here. The list is exported so a search over every setting and command can enumerate
+// it; `focusSetting(id)` opens the settings at a setting's control. All settings are remembered in
 // localStorage (in the desktop app too: it is the webview's storage), under the keys the app
 // used before. The panel that shows them is settings/settings.tsx; the state is here, below
 // the shell and the panels, because the View menu, the layouts, the search and the track
 // headers read it too (#377).
 
+import type { OutputChoice } from "../bridge/transport";
+import { audioOutput, BUFFER_SIZES, bufferLabel, canBeExclusive, DEFAULT_DEVICE, deviceOptions, parseDevice } from "./audiooutput";
 import { createSignal } from "solid-js";
 import { languageSetting, m, systemLanguage } from "../i18n";
 import { shortcutLabel } from "../shortcuts";
-import { type Accent, DEFAULT_ACCENT, loadAccent, saveAccent } from "../theme";
-import { CURSOR_FIELDS, SELECTION_FIELDS } from "./statusbar";
+import { type Accent, loadAccent, saveAccent } from "../theme";
+import metadata from "./settings.json";
 
 // ---- Storage --------------------------------------------------------------------------------
 
@@ -103,17 +106,50 @@ export function applyUiSize(percent: number): void {
 
 // ---- The settings -----------------------------------------------------------------------------
 
-export type SettingSection = "general" | "appearance" | "statusbar" | "playback" | "instruments" | "updates" | "shortcuts";
+/** The topics of the list at the left, and the groups with a heading inside each (settings.json). */
+export type SettingTopic = "general" | "appearance" | "audio" | "playback" | "notation" | "statusbar" | "instruments" | "shortcuts";
+export type SettingGroup =
+  | "language"
+  | "updates"
+  | "interface"
+  | "score"
+  | "output"
+  | "metronome"
+  | "start"
+  | "checks"
+  | "tips"
+  | "cursorFields"
+  | "selectionFields"
+  | "instruments"
+  | "shortcuts";
 
-export const SETTING_SECTIONS: ReadonlyArray<{ id: SettingSection; title: () => string }> = [
-  { id: "general", title: () => m.settingsGeneral() },
-  { id: "appearance", title: () => m.settingsAppearance() },
-  { id: "statusbar", title: () => m.settingsStatusBar() },
-  { id: "playback", title: () => m.settingsPlayback() },
-  { id: "instruments", title: () => m.settingsInstruments() },
-  { id: "updates", title: () => m.settingsUpdates() },
-  { id: "shortcuts", title: () => m.settingsShortcuts() },
-];
+/** A message by its key in settings.json (a test checks that every one exists). */
+function message(key: string, params?: Record<string, string>): string {
+  const text = (m as unknown as Record<string, ((params?: Record<string, string>) => string) | undefined>)[key];
+  return text ? text(params) : key;
+}
+
+export const SETTING_TOPICS: ReadonlyArray<{ id: SettingTopic; title: () => string }> = metadata.topics.map((t) => ({
+  id: t.id as SettingTopic,
+  title: () => message(t.title),
+}));
+
+export const SETTING_GROUPS: ReadonlyArray<{ id: SettingGroup; topic: SettingTopic; title: () => string }> = metadata.groups.map((g) => ({
+  id: g.id as SettingGroup,
+  topic: g.topic as SettingTopic,
+  title: () => message(g.title),
+}));
+
+/** Groups only some hosts have (the updates in the installed app): whether this one has it. */
+const conditions = new Map<SettingGroup, () => boolean>();
+
+export function showGroupWhen(group: SettingGroup, condition: () => boolean): void {
+  conditions.set(group, condition);
+}
+
+export function groupShown(group: SettingGroup): boolean {
+  return conditions.get(group)?.() ?? true;
+}
 
 export type ThemeSetting = "system" | "light" | "dark" | "paper";
 export type LanguageSetting = "system" | "en" | "de";
@@ -123,36 +159,52 @@ interface Option<T> {
   label: () => string;
 }
 
-interface Base<T> {
+/** What settings.json says about a setting. */
+interface Described<T> {
   id: string;
-  section: SettingSection;
+  group: SettingGroup;
   label: () => string;
   description?: () => string;
   default: T;
+}
+
+interface Stored<T> {
+  /** Only where it makes sense (a driver only Windows has); missing: always. */
+  shown?: () => boolean;
   /** The stored value (the default if none or not usable). */
   load: () => T;
   save: (value: T) => void;
 }
 
-export type SettingDefinition =
-  | (Base<string> & { type: "choice"; options: () => Option<string>[] })
-  | (Base<number> & { type: "number"; options: () => Option<number>[] })
-  | (Base<number> & { type: "range"; min: number; max: number; step: number; text: (value: number) => string })
-  | (Base<boolean> & { type: "toggle" })
-  | (Base<Accent> & { type: "accent" });
+type Kind<Extra> =
+  | (Stored<string> & Extra & { type: "choice"; options: () => Option<string>[] })
+  | (Stored<number> & Extra & { type: "number"; options: () => Option<number>[] })
+  | (Stored<number> & Extra & { type: "range"; min: number; max: number; step: number; text: (value: number) => string })
+  | (Stored<boolean> & Extra & { type: "toggle" })
+  | (Stored<Accent> & Extra & { type: "accent" });
+
+type Behaviour = Kind<unknown>;
+export type SettingDefinition = Behaviour & Described<string | number | boolean>;
 
 const percent = (n: number) => `${n} %`;
 const languageName = (code: "en" | "de") => (code === "de" ? m.languageGerman() : m.languageEnglish());
 
-/** Every setting, in the order the panel shows them. */
-export const SETTINGS: readonly SettingDefinition[] = [
-  {
-    id: "language",
-    section: "general",
+/** An on/off setting stored under its own name; only what differs from the default is stored. */
+function toggle(id: string): Behaviour {
+  const fallback = metadata.settings.find((s) => s.id === id)?.default === true;
+  return {
+    type: "toggle",
+    load: () => (stored(id) === null ? fallback : stored(id) === "true"),
+    save: (value) => store(id, value === fallback ? null : String(value)),
+  };
+}
+
+/** What each setting of settings.json is and does, by its id. A new setting: its line there
+ *  (topic, group, texts, default; the handbook's reference is made from it), what it does here,
+ *  and `onSetting` where it applies. */
+const BEHAVIOUR: Record<string, Behaviour> = {
+  language: {
     type: "choice",
-    label: () => m.settingsLanguage(),
-    description: () => m.settingsLanguageHint(),
-    default: "system",
     options: () => [
       { value: "system", label: () => m.languageSystem({ language: languageName(systemLanguage()) }) },
       { value: "en", label: () => m.languageEnglish() },
@@ -161,12 +213,8 @@ export const SETTINGS: readonly SettingDefinition[] = [
     load: () => languageSetting(),
     save: (value) => store("language", value === "system" ? null : value),
   },
-  {
-    id: "theme",
-    section: "appearance",
+  theme: {
     type: "choice",
-    label: () => m.settingsTheme(),
-    default: "system",
     options: () => [
       { value: "system", label: () => m.themeSystem() },
       { value: "light", label: () => m.themeLight() },
@@ -179,76 +227,46 @@ export const SETTINGS: readonly SettingDefinition[] = [
     },
     save: (value) => store("theme", value === "system" ? null : value),
   },
-  {
-    id: "accent",
-    section: "appearance",
-    type: "accent",
-    label: () => m.settingsAccent(),
-    description: () => m.settingsAccentHint(),
-    default: DEFAULT_ACCENT,
-    load: loadAccent,
-    save: saveAccent,
-  },
-  {
-    id: "uiSize",
-    section: "appearance",
+  accent: { type: "accent", load: loadAccent, save: saveAccent },
+  uiSize: {
     type: "number",
-    label: () => m.settingsUiSize(),
-    description: () => m.settingsUiSizeHint(),
-    default: 100,
     options: () => withCurrent(UI_SIZES, loadUiSize()),
     load: loadUiSize,
     save: (value) => store("uiSize", String(value)),
   },
-  {
-    id: "scoreSize",
-    section: "appearance",
+  scoreSize: {
     type: "number",
-    label: () => m.settingsScoreSize(),
-    description: () => m.settingsHint({ key: shortcutLabel("zoomReset") || m.shortcutNone() }),
-    default: 100,
     options: () => withCurrent(SCORE_SIZES, loadScoreSize()),
     load: loadScoreSize,
     save: saveScoreSize,
   },
-  {
-    id: "trackHeaders",
-    section: "appearance",
-    type: "toggle",
-    label: () => m.settingsTrackHeaders(),
-    description: () => m.settingsTrackHeadersHint(),
-    default: true,
-    load: () => stored("trackHeaders") !== "false",
-    save: (value) => store("trackHeaders", value ? null : "false"),
+  outputDevice: {
+    type: "choice",
+    options: () => deviceOptions(audioOutput(), settingValue("outputDevice")),
+    load: () => {
+      const value = stored("outputDevice");
+      return value !== null && parseDevice(value) ? value : DEFAULT_DEVICE;
+    },
+    save: (value) => store("outputDevice", value === DEFAULT_DEVICE ? null : value),
   },
-  {
-    id: "statusTips",
-    section: "statusbar",
-    type: "toggle",
-    label: () => m.settingsStatusTips(),
-    description: () => m.settingsStatusTipsHint(),
-    default: true,
-    load: () => stored("statusTips") !== "false",
-    save: (value) => store("statusTips", value ? null : "false"),
+  outputDriver: {
+    type: "choice",
+    shown: canBeExclusive,
+    options: () => [
+      { value: "shared", label: () => m.audioDriverShared() },
+      { value: "exclusive", label: () => m.audioDriverExclusive() },
+    ],
+    load: () => (stored("outputDriver") === "exclusive" ? "exclusive" : "shared"),
+    save: (value) => store("outputDriver", value === "exclusive" ? value : null),
   },
-  // One checkbox per field of the status bar's overview (#723).
-  ...[...CURSOR_FIELDS, ...SELECTION_FIELDS].map(
-    (field): SettingDefinition => ({
-      id: field.setting,
-      section: "statusbar",
-      type: "toggle",
-      label: field.label,
-      default: field.default,
-      load: () => (stored(field.setting) === null ? field.default : stored(field.setting) === "true"),
-      save: (value) => store(field.setting, value === field.default ? null : String(value)),
-    }),
-  ),
-  {
-    id: "metronomeVolume",
-    section: "playback",
+  outputBuffer: {
+    type: "number",
+    options: () => BUFFER_SIZES.map((n) => ({ value: n, label: () => bufferLabel(n, audioOutput()?.sampleRate) })),
+    load: () => storedNumber("outputBuffer", (n) => BUFFER_SIZES.includes(n), 0),
+    save: (value) => store("outputBuffer", value === 0 ? null : String(value)),
+  },
+  metronomeVolume: {
     type: "range",
-    label: () => m.metronomeVolume(),
-    default: 0,
     min: -60,
     max: 6,
     step: 1,
@@ -256,49 +274,57 @@ export const SETTINGS: readonly SettingDefinition[] = [
     load: () => storedNumber("metronomeVolume", (n) => n >= -60 && n <= 6, 0),
     save: (value) => store("metronomeVolume", String(value)),
   },
-  {
-    id: "countIn",
-    section: "playback",
-    type: "toggle",
-    label: () => m.settingsCountIn(),
-    description: () => m.settingsPlaybackHint(),
-    default: false,
-    load: () => stored("countIn") === "true",
-    save: (value) => store("countIn", value ? "true" : null),
-  },
-  {
-    id: "speed",
-    section: "playback",
+  speed: {
     type: "number",
-    label: () => m.settingsSpeed(),
-    description: () => m.settingsPlaybackHint(),
-    default: 100,
     options: () => SPEEDS.map((n) => ({ value: n, label: () => percent(n) })),
     load: () => storedNumber("speed", (n) => SPEEDS.includes(n), 100),
     save: (value) => store("speed", value === 100 ? null : String(value)),
   },
-  {
-    id: "checkUpdates",
-    section: "updates",
-    type: "toggle",
-    label: () => m.settingsCheckUpdates(),
-    description: () => m.settingsCheckUpdatesHint(),
-    default: true,
-    load: () => stored("checkUpdates") !== "false",
-    save: (value) => store("checkUpdates", value ? null : "false"),
-  },
-  {
-    // Official releases only, or the releases with a hyphen in the tag too (#252).
-    id: "prereleases",
-    section: "updates",
-    type: "toggle",
-    label: () => m.settingsPrereleases(),
-    description: () => m.settingsPrereleasesHint(),
-    default: false,
-    load: () => stored("prereleases") === "true",
-    save: (value) => store("prereleases", value ? "true" : null),
-  },
-];
+};
+
+/** Every setting, in the order the panel shows them. */
+export const SETTINGS: readonly SettingDefinition[] = metadata.settings.map((s): SettingDefinition => {
+  const { hint, key } = s as { hint?: string; key?: string };
+  return {
+    // Everything without a behaviour of its own is an on/off setting.
+    ...(BEHAVIOUR[s.id] ?? toggle(s.id)),
+    id: s.id,
+    group: s.group as SettingGroup,
+    label: () => message(s.label),
+    description: hint ? () => message(hint, key ? { key: shortcutLabel(key) || m.shortcutNone() } : undefined) : undefined,
+    default: s.default,
+  };
+});
+
+/** Whether this host has the setting. */
+export function settingShown(def: SettingDefinition): boolean {
+  return groupShown(def.group) && (def.shown?.() ?? true);
+}
+
+export function topicOf(group: SettingGroup): SettingTopic {
+  return SETTING_GROUPS.find((g) => g.id === group)?.topic ?? "general";
+}
+
+/** The settings and groups a search finds: every word in the topic's, the group's or the
+ *  setting's own texts. A group found by its name shows all it has. */
+export function searchSettings(query: string): Map<SettingGroup, SettingDefinition[] | "all"> {
+  const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  const found = new Map<SettingGroup, SettingDefinition[] | "all">();
+  if (words.length === 0) return found;
+  const has = (text: string) => words.every((word) => text.toLocaleLowerCase().includes(word));
+  for (const group of SETTING_GROUPS) {
+    if (!groupShown(group.id)) continue;
+    const topic = SETTING_TOPICS.find((t) => t.id === group.topic)?.title() ?? "";
+    const place = `${topic} ${group.title()}`;
+    if (has(place)) {
+      found.set(group.id, "all");
+      continue;
+    }
+    const settings = SETTINGS.filter((s) => s.group === group.id && settingShown(s) && has(`${place} ${s.label()} ${s.description?.() ?? ""}`));
+    if (settings.length > 0) found.set(group.id, settings);
+  }
+  return found;
+}
 
 const BY_ID = new Map(SETTINGS.map((s) => [s.id, s]));
 
@@ -332,6 +358,15 @@ export function onSetting<T>(id: string, fn: (value: T) => void): () => void {
   return () => set.delete(fn as (value: never) => void);
 }
 
+/** Where to play, as the settings say. */
+export function outputChoice(): OutputChoice {
+  return {
+    device: parseDevice(settingValue<string>("outputDevice")),
+    exclusive: settingValue<string>("outputDriver") === "exclusive",
+    buffer: settingValue<number>("outputBuffer"),
+  };
+}
+
 // ---- Opening the settings ---------------------------------------------------------------------
 
 let opener: (() => void) | null = null;
@@ -344,17 +379,31 @@ export function setSettingsOpener(fn: () => void): void {
 /** The documents the settings view is shown in now (the main window, a pop-out). */
 export const settingsRoots = new Set<HTMLElement>();
 
-/** Opens the settings and moves the focus to a setting's control (a setting id of `SETTINGS`,
- *  or "shortcuts" for the shortcut editor's search). */
+/** The topic that shows, and what is searched for; they stay while the settings are closed. */
+export const [settingsTopic, setSettingsTopic] = createSignal<SettingTopic>("general");
+export const [settingsQuery, setSettingsQuery] = createSignal("");
+
+/** Opens the settings at a setting (a setting id of `SETTINGS`, or a group's id: "shortcuts",
+ *  "instruments"): its topic shows, its control has the focus and flashes once. */
 export function focusSetting(id: string): void {
+  const group = SETTING_GROUPS.find((g) => g.id === (BY_ID.get(id)?.group ?? id));
+  if (group) {
+    setSettingsQuery("");
+    setSettingsTopic(group.topic);
+  }
   opener?.();
   let tries = 0;
   const attempt = () => {
     for (const root of settingsRoots) {
-      const control = root.querySelector<HTMLElement>(`[data-setting-control="${CSS.escape(id)}"]`);
+      const control =
+        root.querySelector<HTMLElement>(`[data-setting-control="${CSS.escape(id)}"]`) ??
+        root.querySelector<HTMLElement>(`[data-section="${CSS.escape(id)}"] :is(button, input, select)`);
       if (control) {
         control.scrollIntoView({ block: "center" });
         control.focus();
+        const row = control.closest(".setting");
+        row?.classList.add("search-flash");
+        setTimeout(() => row?.classList.remove("search-flash"), 1400);
         return;
       }
     }

@@ -273,8 +273,8 @@ pub(crate) fn transport(args: TransportArgs) -> Result<()> {
     let request = OutputRequest {
         host: args.host,
         device: args.device,
-        sample_rate: None,
         buffer_frames: args.buffer,
+        ..OutputRequest::default()
     };
     let mut player = player::Player::new(font, request);
     player.set_kit(kit);
