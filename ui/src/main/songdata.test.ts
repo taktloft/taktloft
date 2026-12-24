@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from "vitest";
-import { ownZoom, songView, viewAfter } from "./songdata";
+import { ownZoom, refittedZoom, songView, stillFitted, viewAfter } from "./songdata";
 
 describe("the view a song remembers", () => {
   it("is the horizontal line for a song nothing is known about", () => {
@@ -32,6 +32,16 @@ describe("the view a song remembers", () => {
     expect(ownZoom(view, 0.625)).toBe(0.625);
     expect(ownZoom(songView({}), 0.5)).toBe(0.5);
     expect(songView({ view: { mode: "grid", fitted: { zoom: "small", before: 1 } } })).toEqual({ mode: "grid", last: "grid" });
+  });
+
+  it("fits the pages again until the user zooms", () => {
+    const view = songView({ view: { mode: "pages", fitted: { zoom: 0.8, before: 1, what: "width" } } });
+    expect(stillFitted(view, 0.8)).toEqual({ zoom: 0.8, before: 1, what: "width" });
+    expect(stillFitted(view, 0.9)).toBeNull();
+    // Pages the arrangement made smaller don't get larger than the user had them.
+    expect(refittedZoom({ zoom: 0.8, before: 1 }, 0.6)).toBe(0.6);
+    expect(refittedZoom({ zoom: 0.8, before: 1 }, 1.4)).toBe(1);
+    expect(refittedZoom({ zoom: 0.8, before: 1, what: "page" }, 1.4)).toBe(1.4);
   });
 
   it("keeps the last view that wasn't the horizontal line for V", () => {

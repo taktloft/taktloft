@@ -24,13 +24,19 @@ export abstract class ViewRelayout extends ViewTabs {
       // A new size clears the canvas: drawing now, not on the next frame, keeps the frame in
       // between from showing an empty score (#516).
       this.scheduleRelayout();
-      if (this.paper) this.rearrange(this.placeOnPage(0, 0));
+      this.resizePages();
       this.drawNow();
       return;
     }
     this.scheduleRelayout();
-    if (this.paper) this.rearrange(this.placeOnPage(0, 0));
+    this.resizePages();
     this.requestDraw();
+  }
+
+  private resizePages(): void {
+    if (!this.paper) return;
+    this.rearrange(this.placeOnPage(0, 0));
+    this.onPagesResized();
   }
 
   setZoom(zoom: number, anchorCssX = this.canvas.clientWidth / 2, anchorCssY = 0): void {
