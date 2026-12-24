@@ -3,7 +3,7 @@
 
 // The transport of a browser: HTTP to the same engine (tools/devserver).
 
-import type { BeatText, DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, Inspection, InspectorSet, LyricText, SectionList, StatusInfo, Target } from "./api";
+import type { BeatText, DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, Inspection, InspectorSet, InstrumentNotes, InstrumentRequest, LyricText, SectionList, StatusInfo, Target } from "./api";
 import { ProblemError } from "./api";
 import { m } from "../i18n";
 import type { AutomationData } from "./automation";
@@ -545,6 +545,9 @@ export class HttpTransport implements Transport {
   }
   async inspectSet(change: InspectorSet): Promise<ArrayBuffer> {
     return (await this.post("api/inspect/set", change)).arrayBuffer();
+  }
+  async instrumentNotes(request: InstrumentRequest): Promise<InstrumentNotes> {
+    return (await (await this.post("api/instrument", request)).json()) as InstrumentNotes;
   }
   async drumGrid(request: DrumGridRequest): Promise<DrumGrid> {
     return (await (await this.post("api/drums", request)).json()) as DrumGrid;

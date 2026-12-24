@@ -435,6 +435,7 @@ const ROUTES: &[(&str, &str, &str)] = &[
     ("POST", "/api/drums", "drum_grid"),
     ("POST", "/api/drums/set", "drum_grid_set"),
     ("POST", "/api/drums/write", "drum_grid_write"),
+    ("POST", "/api/instrument", "instrument_notes"),
     ("GET", "/api/automation", "automation"),
     ("POST", "/api/automation/set", "automation_set"),
     ("GET", "/api/overview", "overview"),
