@@ -36,6 +36,8 @@ pub(crate) enum Row {
     LetRing,
     /// Trills, slap, pop, tap, pick strokes, fades.
     Marks,
+    /// Free text on the beats.
+    Text,
     BarNumber,
     /// Chords shown as a name only.
     ChordName,
@@ -57,13 +59,14 @@ pub(crate) enum Row {
 }
 
 /// The rows above a staff, from the staff outwards.
-pub(crate) const ABOVE: [Row; 13] = [
+pub(crate) const ABOVE: [Row; 14] = [
     Row::Whammy,
     Row::Vibrato,
     Row::Harmonic,
     Row::PalmMute,
     Row::LetRing,
     Row::Marks,
+    Row::Text,
     Row::BarNumber,
     Row::ChordName,
     Row::ChordDiagram,
@@ -94,6 +97,7 @@ impl Row {
     pub(crate) fn staff_gap(self) -> f32 {
         match self {
             Row::BarNumber => 0.5,
+            Row::Text => 1.2,
             Row::Dynamics => 1.2,
             Row::Lyrics => 1.6,
             Row::Direction | Row::Tempo | Row::Section => 1.5,

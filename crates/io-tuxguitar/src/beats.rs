@@ -86,6 +86,7 @@ fn rest(id: Id, duration: Duration) -> model::Beat {
         marks: BeatMarks::default(),
         chord: None,
         lyrics: Vec::new(),
+        text: String::new(),
         notes: Vec::new(),
     }
 }
@@ -137,8 +138,6 @@ impl<'a> BeatConverter<'a> {
                 first = false;
             }
         }
-        let texts = measure.beats.iter().filter(|beat| beat.text).count();
-        self.converter.report.add_many(ImportIssue::Texts, texts);
         let voices = (0..)
             .zip(voices)
             .filter(|(_, (beats, _))| !beats.is_empty());
@@ -256,6 +255,11 @@ impl<'a> BeatConverter<'a> {
             stroke: stroke(beat).filter(|_| first),
             marks: marks(&voice.notes),
             chord,
+            text: if first {
+                model::one_line(&beat.text)
+            } else {
+                String::new()
+            },
             notes,
             ..rest(self.converter.ids.next_id(), duration)
         });
@@ -342,6 +346,7 @@ fn stroke(beat: &song::Beat) -> Option<Stroke> {
             // speeds, which it reads as these values, last half of it from first to last.
             kind: StrokeKind::Brush {
                 length: Rational::new(1, i64::from(value) * 2),
+                early: 0,
             },
         });
     }

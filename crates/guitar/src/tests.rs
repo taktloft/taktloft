@@ -812,6 +812,7 @@ pub(super) fn quarter(marks: model::BeatMarks, notes: Vec<model::Note>) -> model
         marks,
         chord: None,
         lyrics: Vec::new(),
+        text: String::new(),
         notes,
     }
 }
@@ -1096,4 +1097,42 @@ fn a_loose_player_keeps_ties_hammer_ons_and_slides() {
             );
         }
     }
+}
+
+/// A strum takes the length written on it and lies before the beat as far as it says (#367).
+#[test]
+fn a_strum_is_as_long_and_as_early_as_written() {
+    let mut score = etude::score();
+    let strum = etude::phrases()
+        .into_iter()
+        .find(|p| p.name == "strumming")
+        .unwrap();
+    let options = Options {
+        humanize: 0.0,
+        ..Options::default()
+    };
+    let second = strum.bars.start + 1;
+    assert!(strum.bars.end > second);
+    let mut plucks = |length: timing::Rational, early: u16| -> Vec<u64> {
+        let staff = &mut score.tracks[strum.track].staves[0];
+        let beat = &mut staff.bars[second].voices[0].beats[0];
+        beat.stroke = Some(model::Stroke {
+            direction: model::StrokeDirection::Down,
+            kind: model::StrokeKind::Brush { length, early },
+        });
+        let strings = beat.notes.len();
+        assert!(strings > 2);
+        let perf = compile(&score, strum.track, second..second + 1, FS, &options).unwrap();
+        let all = perf.events.iter();
+        let plucks = all.filter(|e| matches!(e.2, Action::Pluck { .. }));
+        plucks.take(strings).map(|e| e.0).collect()
+    };
+    let spread = |p: &[u64]| p[p.len() - 1] - p[0];
+    let short = plucks(timing::Rational::new(1, 64), 0);
+    let long = plucks(timing::Rational::new(1, 16), 0);
+    assert!(
+        spread(&long).abs_diff(4 * spread(&short)) <= 4,
+        "{short:?} {long:?}"
+    );
+    assert_eq!(long[0], short[0]);
 }

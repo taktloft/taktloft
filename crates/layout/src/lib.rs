@@ -62,7 +62,7 @@ pub use lanes::{Lanes, SystemLanes};
 pub use placement::Placement;
 
 use breaking::Breaker;
-use display::{BarTarget, BeatTarget, DisplayList, NoteTarget};
+use display::{BarTarget, BeatTarget, DisplayList, NoteTarget, TextTarget};
 
 /// Distance between the lines of a tab staff, in staff spaces.
 pub const TAB_LINE_SPACING: f32 = 1.5;
@@ -163,6 +163,7 @@ pub struct Column {
     pub bars: Vec<BarTarget>,
     pub beats: Vec<BeatTarget>,
     pub notes: Vec<NoteTarget>,
+    pub texts: Vec<TextTarget>,
     /// The dynamics its marks were drawn from, to tell after an edit which later column shows
     /// another one ([`Layout::relayout_bar`]).
     pub(crate) dynamics: Vec<VoiceDynamics>,

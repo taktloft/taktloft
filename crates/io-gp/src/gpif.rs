@@ -252,6 +252,7 @@ struct BeatTemplate {
     marks: BeatMarks,
     chord: Option<i64>,
     lyrics: Vec<String>,
+    text: String,
     notes: Vec<i64>,
     /// Guitar Pro 6: the sound bank the beat switches to (usually the track's own).
     bank: Option<String>,

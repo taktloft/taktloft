@@ -392,6 +392,8 @@ fn api() -> String {
     decl::<GrooveSectionJson>(&mut out, &cfg);
     decl::<BarJson>(&mut out, &cfg);
     decl::<CurvePreset>(&mut out, &cfg);
+    decl::<StrumJson>(&mut out, &cfg);
+    decl::<BeatText>(&mut out, &cfg);
     decl::<BeatsJson>(&mut out, &cfg);
     decl::<NotesJson>(&mut out, &cfg);
     decl::<ChordInfo>(&mut out, &cfg);

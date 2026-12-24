@@ -261,7 +261,10 @@ impl Timeline {
             let mut end = base + (end_p - lo) / self.speed;
             let mut velocity = n.velocity;
             // A note picked up while it sounds starts where playback does, as written.
-            if let Some(v) = vary.and_then(|v| v.get(i)).filter(|_| n.start >= lo - 1e-9) {
+            if let Some(v) = vary
+                .and_then(|v| v.get(i))
+                .filter(|_| n.beat() >= lo - 1e-9)
+            {
                 let last = base + (hi - lo) / self.speed;
                 let latest = if last.is_finite() {
                     (last - 0.002).max(base)
@@ -292,12 +295,14 @@ impl Timeline {
         // Before the start only the count-in sounds: not the metronome's clicks of the beats
         // before a start inside a bar (or inside a loop).
         let early = |n: &playback::PlayedNote| {
-            n.start >= self.from - 1e-9 || (n.id == COUNT_IN_ID && n.start >= lower)
+            n.beat() >= self.from - 1e-9 || (n.id == COUNT_IN_ID && n.start >= lower)
         };
+        // A strum that begins before its beat belongs to where the beat is.
+        let inside = |n: &playback::PlayedNote, end: f64| n.start < end && n.beat() < end - 1e-9;
         let mut mapped: Vec<Placed> = notes
             .iter()
             .enumerate()
-            .filter(|(_, n)| n.start < upto && (early(n) || (!clicks && chased(n, self.from))))
+            .filter(|(_, n)| inside(n, upto) && (early(n) || (!clicks && chased(n, self.from))))
             .map(|n| place(n, self.from, upto, base))
             .collect();
         let mut section_end = None;
@@ -311,13 +316,14 @@ impl Timeline {
                     .iter()
                     .enumerate()
                     .filter(|(_, n)| {
-                        n.start < end && (n.start >= start || (!clicks && chased(n, start)))
+                        inside(n, end)
+                            && (n.beat() >= start - 1e-9 || (!clicks && chased(n, start)))
                     })
                     .map(|n| place(n, start, end, base_b)),
             );
             section_end = Some((base_b, end - start));
         }
-        if vary.is_some() {
+        if vary.is_some() || notes.iter().any(|n| n.strum.is_some()) {
             end_overlaps(&mut mapped);
         }
         (mapped, section, section_end)
@@ -635,6 +641,7 @@ impl Timeline {
                 counter: 0,
             },
             start,
+            strum: None,
             length: 0.05,
             key: if accent { CLICK_ACCENT } else { CLICK },
             velocity: if accent { 0.9 } else { 0.7 },

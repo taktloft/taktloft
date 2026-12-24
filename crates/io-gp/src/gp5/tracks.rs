@@ -22,8 +22,8 @@ impl Gp5<'_> {
                 stored_tuning.push(u8::try_from(pitch).unwrap_or(0).min(127));
             }
         }
-        let port = d.i32()? - 1;
-        let channel = d.i32()? - 1;
+        let port = d.i32()?.saturating_sub(1);
+        let channel = d.i32()?.saturating_sub(1);
         d.skip(4)?; // effects channel
         d.skip(4)?; // fret count
         let capo = d.i32()?;

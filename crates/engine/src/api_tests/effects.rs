@@ -262,7 +262,8 @@ fn pick_strokes_brushes_and_arpeggios_are_set_and_read_apart() {
     assert_eq!(
         first(&engine).kind,
         StrokeKind::Brush {
-            length: Rational::ZERO
+            length: Rational::ZERO,
+            early: 0,
         }
     );
     assert!(

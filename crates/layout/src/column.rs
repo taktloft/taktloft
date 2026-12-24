@@ -35,6 +35,7 @@ mod bar_lines;
 mod chords;
 mod collect;
 pub(crate) mod dynamics;
+pub(crate) mod feel;
 mod form;
 mod hairpins;
 mod header;
@@ -51,6 +52,7 @@ mod tab;
 mod targets;
 mod techniques;
 mod tempo;
+mod text;
 
 pub(crate) use start::{lay_out_start, start_width_of};
 

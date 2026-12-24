@@ -19,7 +19,7 @@ use crate::hairpin::{self, Ramp};
 use crate::staff::StaffBars;
 use crate::tempo::{TempoMap, TempoPoint};
 use crate::unroll::{Occurrence, unroll};
-use crate::{harmonic, repeat};
+use crate::{harmonic, repeat, strum};
 
 /// A note as played: when, how long, which key, how hard.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -28,6 +28,9 @@ pub struct PlayedNote {
     pub id: Id,
     /// Seconds from the start of the performance.
     pub start: f64,
+    /// In a marked strum or arpeggio: how long after its beat the note is struck, in seconds
+    /// (negative before it; `start` has it already).
+    pub strum: Option<f64>,
     pub length: f64,
     /// MIDI key.
     pub key: u8,
@@ -42,6 +45,13 @@ pub struct PlayedNote {
     /// Index into [`Part::curves`]: how the note bends, slides, vibrates or fades while it
     /// sounds.
     pub curve: Option<u32>,
+}
+
+impl PlayedNote {
+    /// When the note's beat is, wherever in its strum the note is struck.
+    pub fn beat(&self) -> f64 {
+        self.start - self.strum.unwrap_or(0.0)
+    }
 }
 
 /// The notes of one track.
@@ -119,6 +129,8 @@ struct Span {
     articulation: Option<u8>,
     velocity: f32,
     string: Option<u8>,
+    /// See [`PlayedNote::strum`].
+    strum: Option<f64>,
     staff: usize,
     let_ring: bool,
     /// Where the written note starts and ends, before trills, tremolo picking, staccato and
@@ -400,6 +412,9 @@ struct Carried {
     velocity: f32,
 }
 
+/// The least a note of a strum sounds, in seconds.
+const SHORTEST_STRUMMED: f64 = 0.02;
+
 fn compile_track(
     score: &Score,
     index: usize,
@@ -450,7 +465,12 @@ fn compile_track(
                     if beat.marks.ring_break {
                         ring_breaks.push((s, start));
                     }
-                    for note in &beat.notes {
+                    let strums = beat.stroke.and_then(|_| {
+                        let from = tempo.seconds(start);
+                        let hit = velocity(beat.dynamic) * f32::from(gain) / 100.0;
+                        strum::offsets(beat, hit, from, |l| tempo.seconds(start + l) - from)
+                    });
+                    for (index, note) in beat.notes.iter().enumerate() {
                         let fx = &note.effects;
                         // The key, the key a trill alternates with, and the string.
                         let (key, trill_key, string, articulation) = match note.pitch {
@@ -621,6 +641,7 @@ fn compile_track(
                                 articulation,
                                 velocity: v.min(1.0),
                                 string,
+                                strum: strums.as_ref().filter(|_| n == 0).map(|s| s[index]),
                                 staff: s,
                                 let_ring: fx.let_ring && !fx.dead && !fx.palm_mute,
                                 origin: start,
@@ -644,7 +665,7 @@ fn compile_track(
     let mut curves: Vec<NoteCurve> = Vec::new();
     let mut notes: Vec<PlayedNote> = Vec::with_capacity(spans.len());
     for span in spans.iter().filter(|s| !s.merged) {
-        let start = tempo.seconds(span.start);
+        let start = tempo.seconds(span.start) + span.strum.unwrap_or(0.0);
         let curve = note_curve(span, tempo).map(|c| {
             curves.push(c);
             (curves.len() - 1) as u32
@@ -652,7 +673,13 @@ fn compile_track(
         notes.push(PlayedNote {
             id: span.id,
             start,
-            length: tempo.seconds(span.end) - start,
+            strum: span.strum,
+            // The last string of a long strum still sounds, however short the note.
+            length: (tempo.seconds(span.end) - start).max(if span.strum.is_some() {
+                SHORTEST_STRUMMED
+            } else {
+                0.0
+            }),
             key: span.key,
             velocity: span.velocity,
             string: span.string,

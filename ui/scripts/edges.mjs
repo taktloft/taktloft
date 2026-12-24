@@ -282,6 +282,10 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
     cases++;
     console.log(`-- ${label}: ${what}, interface size ${size} %${stress ? " (stress test: reach and overlap only)" : ""}`);
     const { page, errors } = await open(width, height, size);
+    // A strum and a text at the cursor: the Note tab shows its strum sliders (#367) and the field
+    // for texts has one to offer (#138).
+    await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
+    await page.evaluate(() => window.taktloft.editorApi.set({ beatEffects: { stroke: "brushDown", text: "with distortion" } }, true));
     await checkPart(page, `${label} default layout`, null, stress);
     if (shots) await page.screenshot({ path: `${shots}/${label}.png` });
 
@@ -367,6 +371,17 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
     await checkDialog(page, `${label} add track`, "dialog.add-track", async () => {
       await page.keyboard.press("Shift+F4");
       await page.locator("#add-track-open").click({ timeout: 3000 });
+    });
+    // The field for a text on the score (#138), at the last beat in the window.
+    await checkDialog(page, `${label} text on the score`, ".text-entry", async () => {
+      await page.evaluate(() => {
+        const { view, editorApi } = window.taktloft;
+        const bar = view.columnAt(view.x + (view.canvas.clientWidth - 40) / view.scale);
+        editorApi.goTo(0, Math.max(1, bar));
+        document.getElementById("score").focus();
+      });
+      await page.keyboard.press("Shift+X");
+      await page.locator('.text-entry [role="option"]').first().waitFor({ timeout: 3000 });
     });
     // The status bar's list of all fields (#723), there where a long message leaves them no
     // room. The compact layout has no status bar.

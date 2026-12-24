@@ -83,6 +83,7 @@ impl Importer {
                 .chord
                 .and_then(|number| context.chords.get(&number).copied()),
             lyrics: template.lyrics.clone(),
+            text: template.text.clone(),
             notes,
         })
     }

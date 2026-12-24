@@ -253,7 +253,7 @@ impl Humanizer {
 
     /// Where a note's own draws are keyed: its time (to the millisecond) and key.
     fn key_of(note: &PlayedNote) -> i64 {
-        (note.start * 1000.0).round() as i64 * 256 + i64::from(note.key)
+        (note.beat() * 1000.0).round() as i64 * 256 + i64::from(note.key)
     }
 
     /// The variations of a part's notes, one for each, in order. The notes are sorted by
@@ -265,10 +265,10 @@ impl Humanizer {
         // The notes of a chord (the same start), and where each is in it.
         let mut at = 0;
         while at < notes.len() {
-            let start = notes[at].start;
+            let start = notes[at].beat();
             let end = notes[at..]
                 .iter()
-                .position(|n| (n.start - start).abs() > 1e-6)
+                .position(|n| (n.beat() - start).abs() > 1e-6)
                 .map_or(notes.len(), |len| at + len);
             let chord = &notes[at..end];
             let moment = (start * 1000.0).round() as i64;
@@ -309,7 +309,8 @@ impl Humanizer {
     /// the strum starting a little ahead so that its weight falls on the beat.
     fn strum(&self, chord: &[PlayedNote], start: f64) -> Vec<f64> {
         let gap = self.amount * self.profile.strum;
-        if chord.len() < 2 || gap <= 0.0 {
+        // A strum marked in the score is spread already.
+        if chord.len() < 2 || gap <= 0.0 || chord.iter().any(|n| n.strum.is_some()) {
             return vec![0.0; chord.len()];
         }
         let moment = (start * 1000.0).round() as i64;

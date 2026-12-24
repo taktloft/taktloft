@@ -14,7 +14,6 @@ pub enum ImportIssue {
     // Left out.
     Notes,
     Lyrics,
-    Texts,
     Fingering,
     OctaveMarks,
     Slurs,
@@ -94,14 +93,14 @@ mod tests {
         report.add_many(ImportIssue::Lyrics, 0);
         assert!(report.is_empty());
         report.add(ImportIssue::Rhythm);
-        report.add_many(ImportIssue::Texts, 2);
-        report.add(ImportIssue::Texts);
+        report.add_many(ImportIssue::Fingering, 2);
+        report.add(ImportIssue::Fingering);
         assert!(!report.is_empty());
-        assert_eq!(report.count(ImportIssue::Texts), 3);
+        assert_eq!(report.count(ImportIssue::Fingering), 3);
         assert_eq!(report.count(ImportIssue::Lyrics), 0);
         assert_eq!(
             report.iter().collect::<Vec<_>>(),
-            [(ImportIssue::Texts, 3), (ImportIssue::Rhythm, 1)]
+            [(ImportIssue::Fingering, 3), (ImportIssue::Rhythm, 1)]
         );
     }
 

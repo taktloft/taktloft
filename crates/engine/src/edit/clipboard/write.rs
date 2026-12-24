@@ -369,6 +369,7 @@ pub(super) fn plain() -> Beat {
             marks: Default::default(),
             chord: None,
             lyrics: Vec::new(),
+            text: String::new(),
             notes: Vec::new(),
         }
         .properties(),
