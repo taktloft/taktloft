@@ -869,7 +869,13 @@ mod tests {
         assert_eq!(bytes[1..], [before, &[5, 4], after].concat());
         // Neither number can be 0, nor can the inner tuplet be missing.
         let damage = Err(DecodeError::Damaged { what: "beat" });
-        for zero in [&[at][..], &[at + 1], &[at - 2, at - 1]] {
+        for zero in [
+            &[at][..],
+            &[at + 1],
+            &[at - 2],
+            &[at - 1],
+            &[at - 2, at - 1],
+        ] {
             let mut damaged = bytes.clone();
             zero.iter().for_each(|&k| damaged[k] = 0);
             assert_eq!(decode_beat(&damaged), damage, "{zero:?}");

@@ -36,68 +36,79 @@ struct Part {
 pub fn tuplet_groups(beats: &[(Option<Tuplet>, Rational)]) -> Vec<TupletGroup> {
     let mut groups = Vec::new();
     let mut parts = Vec::new();
-    let mut k = 0;
-    while let Some(&(tuplet, length)) = beats.get(k) {
-        let nested = tuplet.and_then(|t| Some((t, t.outer?)));
-        let Some((own, outer)) = nested else {
-            parts.push(Part {
+    let mut at = 0;
+    for run in beats.chunk_by(|a, b| a.0 == b.0) {
+        let lengths = run.iter().map(|b| b.1);
+        let tuplet = run.first().and_then(|b| b.0);
+        let Some((own, outer)) = tuplet.and_then(|t| Some((t.inner(), t.outer?))) else {
+            parts.extend(lengths.zip(at..).map(|(length, k)| Part {
                 beats: k..k + 1,
                 ratio: tuplet.map(Tuplet::inner),
                 length,
+            }));
+            at += run.len();
+            continue;
+        };
+        for (count, written) in split(own, lengths) {
+            groups.push(TupletGroup {
+                beats: at..at + count,
+                ratio: own,
+                inside: true,
             });
-            k += 1;
-            continue;
-        };
-        let run = beats[k..].iter().take_while(|b| b.0 == tuplet);
-        let (count, written) = complete(own.inner(), run.map(|b| b.1));
-        groups.push(TupletGroup {
-            beats: k..k + count,
-            ratio: own.inner(),
-            inside: true,
-        });
-        parts.push(Part {
-            beats: k..k + count,
-            ratio: Some(outer),
-            length: written * own.inner().factor(),
-        });
-        k += count;
+            parts.push(Part {
+                beats: at..at + count,
+                ratio: Some(outer),
+                length: written * own.factor(),
+            });
+            at += count;
+        }
     }
-    let mut at = 0;
-    while let Some(part) = parts.get(at) {
-        let Some(ratio) = part.ratio else {
-            at += 1;
+    for run in parts.chunk_by(|a, b| a.ratio == b.ratio) {
+        let Some(ratio) = run.first().and_then(|p| p.ratio) else {
             continue;
         };
-        let run = parts[at..].iter().take_while(|p| p.ratio == part.ratio);
-        let (count, _) = complete(ratio, run.map(|p| p.length));
-        groups.push(TupletGroup {
-            beats: part.beats.start..parts[at + count - 1].beats.end,
-            ratio,
-            inside: false,
-        });
-        at += count;
+        let mut rest = run;
+        for (count, _) in split(ratio, run.iter().map(|p| p.length)) {
+            let (group, after) = rest.split_at(count);
+            rest = after;
+            if let [first, ..] = group
+                && let [.., last] = group
+            {
+                groups.push(TupletGroup {
+                    beats: first.beats.start..last.beats.end,
+                    ratio,
+                    inside: false,
+                });
+            }
+        }
     }
     groups.sort_by_key(|g| (g.beats.start, !g.inside));
     groups
 }
 
-/// How many of these lengths fill the tuplet, and what they add up to: all if they never do.
-fn complete(ratio: Ratio, lengths: impl Iterator<Item = Rational>) -> (usize, Rational) {
+/// Cuts a run of these lengths where the tuplet is full: how many each piece has and what they
+/// add up to. The last piece may be what never fills it.
+fn split(ratio: Ratio, lengths: impl Iterator<Item = Rational>) -> Vec<(usize, Rational)> {
     let share = Rational::new(1, i64::from(ratio.actual.max(1)));
-    let (mut count, mut total) = (0, Rational::ZERO);
-    let mut first = None;
+    let mut pieces = Vec::new();
+    let mut open: Vec<Rational> = Vec::new();
     for length in lengths {
-        let first = *first.get_or_insert(length);
-        count += 1;
-        total += length;
+        open.push(length);
+        let total = open.iter().fold(Rational::ZERO, |sum, &l| sum + l);
         let unit = total * share;
         let fraction = unit.num() == 1 && (unit.den() as u64).is_power_of_two();
         let multiple = unit.den() == 1 && (unit.num() as u64).is_power_of_two();
-        if (fraction || multiple) && unit >= first {
-            break;
+        let full = (fraction || multiple) && open.first().is_some_and(|&first| unit >= first);
+        if full {
+            pieces.push((open.len(), total));
+            open.clear();
         }
     }
-    (count, total)
+    if !open.is_empty() {
+        let total = open.iter().fold(Rational::ZERO, |sum, &l| sum + l);
+        pieces.push((open.len(), total));
+    }
+    pieces
 }
 
 #[cfg(test)]
@@ -151,6 +162,12 @@ mod tests {
         let plain = (None, one(8));
         let beats = [five, small, small, small, five, five, five, plain];
         assert_eq!(groups(&beats), [(0, 7, 5, false), (1, 4, 3, true)]);
+        // What is inside counts with its length for when the outer one is full.
+        let beats = [five, small, small, small, five, five, five, five, five];
+        assert_eq!(
+            groups(&beats),
+            [(0, 7, 5, false), (1, 4, 3, true), (7, 9, 5, false)]
+        );
         // At the start; and two of them, one after the other.
         let beats = [small, small, small, small, small, small, five, five, five];
         assert_eq!(
