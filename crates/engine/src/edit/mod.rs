@@ -359,6 +359,9 @@ pub enum Problem {
     DrumsLocked = 32,
     /// A text needs a beat to stand on, and there is none at the cursor (#138).
     NoBeat = 33,
+    /// A paste from another program left out drum notes whose sound the kit doesn't have (the
+    /// detail is how many).
+    DrumsDropped = 34,
 }
 
 /// What a command did.

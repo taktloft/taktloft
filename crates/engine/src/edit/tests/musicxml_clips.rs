@@ -151,3 +151,57 @@ fn musicxml_from_the_clipboard_is_pasted_at_the_cursor() {
         assert_eq!(outcome.problems[0].0, Problem::ClipboardEmpty);
     }
 }
+
+/// A sound that the track's kit doesn't have is left out, and that is said.
+#[test]
+fn drum_notes_without_a_sound_in_the_kit_are_counted() {
+    let hit = |id: &str| {
+        format!(
+            "<note><unpitched/><duration>1</duration><instrument id=\"{id}\"/><voice>1</voice>\
+             <type>quarter</type></note>"
+        )
+    };
+    let instrument = |id: &str, note: u8| {
+        (
+            format!("<score-instrument id=\"{id}\"><instrument-name/></score-instrument>"),
+            format!(
+                "<midi-instrument id=\"{id}\"><midi-channel>10</midi-channel>\
+                 <midi-unpitched>{}</midi-unpitched></midi-instrument>",
+                note + 1
+            ),
+        )
+    };
+    // A snare, and a sound outside General MIDI.
+    let (snare, other) = (instrument("a", 38), instrument("b", 110));
+    let xml = format!(
+        "<score-partwise><part-list><score-part id=\"P\"><part-name>Drums</part-name>{}{}{}{}\
+         </score-part></part-list><part id=\"P\"><measure><attributes><divisions>1</divisions>\
+         <clef><sign>percussion</sign></clef></attributes>{}{}{}</measure></part>\
+         </score-partwise>",
+        snare.0,
+        other.0,
+        snare.1,
+        other.1,
+        hit("a"),
+        hit("b"),
+        hit("b"),
+    );
+    let mut engine = engine();
+    let drums = engine
+        .document()
+        .score()
+        .tracks
+        .iter()
+        .position(|t| t.instrument.kind == model::InstrumentKind::Drums)
+        .unwrap();
+    let mut paste = EditCommand::new(EditCode::Paste, cursor(&engine, drums, 9, 0, Some(0), 0));
+    paste.text = Some(xml);
+    let two = [(Problem::DrumsDropped, "2".to_string())];
+    assert_eq!(run(&mut engine, &paste).problems, two);
+    // Two snares and two cowbells, from the test checklist.
+    let path = "/../../docs/testing/m05/files/paste-drums.musicxml";
+    let file = std::fs::read_to_string(env!("CARGO_MANIFEST_DIR").to_string() + path);
+    paste.cursor = cursor(&engine, drums, 10, 0, Some(0), 0);
+    paste.text = Some(file.unwrap());
+    assert_eq!(run(&mut engine, &paste).problems, two);
+}

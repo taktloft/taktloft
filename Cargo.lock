@@ -1422,6 +1422,7 @@ dependencies = [
  "engine",
  "io-gp",
  "io-midi",
+ "io-mscz",
  "io-musicxml",
  "io-native",
  "io-tuxguitar",
@@ -1578,6 +1579,7 @@ dependencies = [
  "fingering",
  "io-gp",
  "io-midi",
+ "io-mscz",
  "io-musicxml",
  "io-native",
  "io-tuxguitar",
@@ -2854,9 +2856,11 @@ dependencies = [
 name = "io-gp"
 version = "0.0.0"
 dependencies = [
+ "fingering",
  "model",
  "proptest",
  "roxmltree",
+ "testgen",
  "thiserror 2.0.21",
  "timing",
  "zip",
@@ -2873,6 +2877,18 @@ dependencies = [
  "testgen",
  "thiserror 2.0.21",
  "timing",
+]
+
+[[package]]
+name = "io-mscz"
+version = "0.0.0"
+dependencies = [
+ "io-musicxml",
+ "model",
+ "proptest",
+ "thiserror 2.0.21",
+ "timing",
+ "zip",
 ]
 
 [[package]]

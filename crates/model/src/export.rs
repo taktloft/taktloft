@@ -13,6 +13,16 @@ pub enum ExportIssue {
     MeterRegions,
     /// Harmonics other than natural ones.
     Harmonics,
+    /// Notes of one beat that are not equally loud.
+    NoteDynamics,
+    /// Bends and whammy bar moves with two different heights in the middle.
+    BendCurves,
+    /// Chord diagrams whose fingering or first fret had to be another.
+    ChordDiagrams,
+    /// Curved volume and pan changes.
+    Curves,
+    /// Volumes above the highest the format has.
+    Volumes,
     // Left out.
     /// Notes behind the end of their bar.
     OverfullBars,
@@ -25,6 +35,12 @@ pub enum ExportIssue {
     Trills,
     RingBreaks,
     Automation,
+    /// The master volume and its changes.
+    MasterVolume,
+    /// Plugins, and sounds and pickups that were chosen for a track.
+    Sounds,
+    /// Notes that find no string or drum.
+    UnplayableNotes,
 }
 
 impl ExportIssue {
@@ -41,6 +57,7 @@ mod tests {
     #[test]
     fn changed_kinds_come_before_those_left_out() {
         assert!(ExportIssue::Harmonics.is_change());
+        assert!(ExportIssue::Volumes.is_change());
         assert!(!ExportIssue::OverfullBars.is_change());
         assert!(!ExportIssue::Automation.is_change());
     }

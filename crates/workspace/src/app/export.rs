@@ -19,7 +19,7 @@ use std::time::Instant;
 
 use engine::io_musicxml::Staves;
 use engine::printout::Printout;
-use engine::{io_midi, io_musicxml};
+use engine::{io_gp, io_midi, io_musicxml};
 use model::{ExportIssue, Score};
 use player::export::{Job, Progress, file_safe};
 use serde_json::Value;
@@ -157,6 +157,15 @@ const FORMATS: &[Format] = &[
                 false => Ok(xml.into_bytes()),
             });
             file.transpose()
+        },
+    },
+    Format {
+        name: "gp",
+        extension: |_| "gp",
+        label: "Guitar Pro",
+        issues: io_gp::issues,
+        write: |score, tracks, _, progress| {
+            io_gp::export(score, tracks.as_deref(), progress).map_err(|e| e.to_string())
         },
     },
     Format {

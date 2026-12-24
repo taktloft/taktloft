@@ -17,6 +17,7 @@ clap.workspace = true
 engine.workspace = true
 io-gp.workspace = true
 io-midi.workspace = true
+io-mscz.workspace = true
 io-musicxml.workspace = true
 io-native.workspace = true
 io-tuxguitar.workspace = true

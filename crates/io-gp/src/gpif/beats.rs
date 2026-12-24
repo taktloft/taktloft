@@ -145,11 +145,10 @@ impl Importer {
                     }
                 }
                 "Arpeggio" => arpeggio = direction(text(child)),
-                // GP7 names the repeated value as a fraction of the beat; the slash count is
-                // that of the note value it stands for (as alphaTab reads it).
+                // The repeated value as a fraction of a quarter note (#743).
                 "Tremolo" => match text(child) {
-                    "1/4" => marks.tremolo_picking = 1,
-                    "1/2" => marks.tremolo_picking = 2,
+                    "1/2" => marks.tremolo_picking = 1,
+                    "1/4" => marks.tremolo_picking = 2,
                     "1/8" => marks.tremolo_picking = 3,
                     other => self.skip(format!("Beat/Tremolo {other}")),
                 },

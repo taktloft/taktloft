@@ -27,7 +27,7 @@ export type ImportReport = {
 };
 
 /** A kind of content an import left out or guessed (`model::ImportIssue`). */
-export type ImportIssue = "notes" | "lyrics" | "fingering" | "octaveMarks" | "slurs" | "beatVibrato" | "rasgueado" | "wah" | "ornaments" | "fermatas" | "simileMarks" | "pickupBar" | "navigationMarks" | "slashNotation" | "soundChanges" | "effectChanges" | "partialCapo" | "transposition" | "audioTracks" | "graceBends" | "trackKeys" | "drumSounds" | "rhythm" | "pitches" | "tempo" | "pedal";
+export type ImportIssue = "notes" | "lyrics" | "fingering" | "octaveMarks" | "slurs" | "beatVibrato" | "rasgueado" | "wah" | "ornaments" | "fermatas" | "simileMarks" | "pickupBar" | "navigationMarks" | "slashNotation" | "soundChanges" | "effectChanges" | "partialCapo" | "transposition" | "audioTracks" | "graceBends" | "tremoloBar" | "trackKeys" | "drumSounds" | "rhythm" | "pitches" | "tempo" | "pedal";
 
 /** The songs of the window, one per tab, in tab order. */
 export type SongTabs = {
@@ -94,4 +94,4 @@ export type ExportReport = {
   left_out: Array<ExportIssue>;
 };
 
-export type ExportIssue = "meterRegions" | "harmonics" | "overfullBars" | "tempoRamps" | "grooves" | "strumLengths" | "trills" | "ringBreaks" | "automation";
+export type ExportIssue = "meterRegions" | "harmonics" | "overfullBars" | "tempoRamps" | "grooves" | "strumLengths" | "trills" | "ringBreaks" | "automation" | "noteDynamics" | "bendCurves" | "chordDiagrams" | "curves" | "volumes" | "masterVolume" | "sounds" | "unplayableNotes";

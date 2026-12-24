@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Taktloft contributors
 # SPDX-License-Identifier: CC-BY-4.0
 title: Print and export
-description: Print a song or save it as PDF, MusicXML or MIDI, as a score, as parts or both.
+description: Print a song or save it as PDF, MusicXML, Guitar Pro or MIDI, as a score, as parts or both.
 ---
 
 Press <kbd>Ctrl</kbd>+<kbd>P</kbd>, then <kbd>Enter</kbd>: that prints the whole song.
@@ -16,14 +16,14 @@ left:
 | **Print** | Pages for your printer |
 | **PDF** | The same pages as files |
 | **MusicXML** | The notes for other notation programs, such as MuseScore or Dorico |
+| **Guitar Pro** (experimental) | The song for Guitar Pro 7 and 8 |
 | **MIDI** | The notes for a DAW |
 | **Audio** | WAV, FLAC, MP3 or Ogg Vorbis: [Export audio](/how-to/export-audio/) |
 
 For print and PDF, the pages are on the right as they will come out; the arrows below go through them. A small
 window has no room for the pages, and a very small one shows the formats as a list at the top.
 
-Guitar Pro files are on the roadmap
-([#161](https://github.com/taktloft/taktloft/issues/161)), and so are pages as pictures
+Pages as pictures are on the roadmap
 ([#153](https://github.com/taktloft/taktloft/issues/153)).
 
 ## Score and parts
@@ -81,6 +81,33 @@ song, the window says so above the button before you save:
 | Notes behind the end of their bar, the grooves of sections, how long a strum takes, ring breaks, volume and pan curves | Left out |
 
 Effects, plugins, mute, solo and the page style are never in it.
+
+## Save as Guitar Pro
+
+1. Press <kbd>Ctrl</kbd>+<kbd>P</kbd> and choose **Guitar Pro**.
+2. Choose the tracks and the files, and click **Save Guitar Pro…**.
+
+This makes a `.gp` file for Guitar Pro 7 and 8. It is **experimental**: look at the file in Guitar
+Pro before you rely on it, and keep the song as a Taktloft file.
+
+The file has the notes with strings and frets, techniques, chords with their diagrams, lyrics,
+sections, repeats, jumps, tempo, the tracks' sounds and the mixer. A song you opened from a Guitar
+Pro 7 or 8 file has the same music when you save it as one again. When the format can't hold
+something of your song, the window says so above the button before you save:
+
+| In the song | In the file |
+|---|---|
+| [Bars of single tracks](/how-to/polymeter/) | Cut at the song's bar lines, with ties |
+| Notes of one beat that are not equally loud | All as loud as the loudest |
+| Bends and whammy bar moves with two heights in the middle | One height in the middle |
+| Curved volume and pan changes | Straight lines |
+| Volumes above Guitar Pro's highest | Guitar Pro's highest |
+| Some chord diagrams | Another first fret or fingering |
+| The master volume, plugins, sounds and pickups you chose, the grooves of sections, ring breaks, notes behind the end of their bar or without a string or drum | Left out |
+
+What only Taktloft has is never in it: the page style, humanizing and how the drum lanes are set
+up. A track without strings, such as a piano, gets a tuning in the file, because Guitar Pro needs
+one; its notes stay the same.
 
 ## Save as MIDI
 

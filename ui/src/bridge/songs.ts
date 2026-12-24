@@ -118,4 +118,4 @@ export interface SaveResult {
 
 /** File types the open dialog of a browser offers besides the native one: what the engine
  * imports (its `IMPORT_EXTENSIONS`; a test compares them). The native extension comes from the engine (`EditorInfo`). */
-export const IMPORT_EXTENSIONS = [".gp", ".gpx", ".gp5", ".gp4", ".gp3", ".tg", ".mid", ".midi", ".musicxml", ".mxl", ".xml"];
+export const IMPORT_EXTENSIONS = [".gp", ".gpx", ".gp5", ".gp4", ".gp3", ".tg", ".mid", ".midi", ".mscz", ".mscx", ".musicxml", ".mxl", ".xml"];

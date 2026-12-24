@@ -11,11 +11,12 @@ Taktloft speichert Songs in einem eigenen Format und öffnet sie mit allem, was 
 | Format | Endung | Taktloft |
 |---|---|---|
 | Taktloft-Song | `.tlft` | **Öffnet und speichert** |
-| Guitar Pro 7 und 8 | `.gp` | **Öffnet** |
+| Guitar Pro 7 und 8 | `.gp` | **Öffnet**, exportiert (experimentell) |
 | Guitar Pro 6 | `.gpx` | **Öffnet** |
 | Guitar Pro 5 | `.gp5` | **Öffnet** |
 | Guitar Pro 4 | `.gp4` | **Öffnet** |
 | Guitar Pro 3 | `.gp3` | **Öffnet** |
 | TuxGuitar | `.tg` | **Öffnet** |
+| MuseScore 3, 4 | `.mscz`, `.mscx` | **Öffnet** |
 | MIDI | `.mid`, `.midi` | **Öffnet und exportiert** |
 | MusicXML | `.musicxml`, `.mxl`, `.xml` | **Öffnet und exportiert** |

@@ -52,6 +52,11 @@ impl Engine {
         Ok((import.score, import.report))
     }
 
+    fn read_musescore(bytes: &[u8]) -> Result<Imported, Error> {
+        let import = io_mscz::import(bytes)?;
+        Ok((import.score, import.report))
+    }
+
     fn read_musicxml(bytes: &[u8]) -> Result<Imported, Error> {
         let import = io_musicxml::import(bytes)?;
         Ok((import.score, import.report))
@@ -71,7 +76,7 @@ impl Engine {
     }
 
     /// Opens a song from its bytes: a Taktloft file (sniffed: a ZIP whose first entry is the
-    /// `mimetype`), a TuxGuitar, MIDI or MusicXML file or a Guitar Pro file.
+    /// `mimetype`), a TuxGuitar, MIDI, MuseScore or MusicXML file or a Guitar Pro file.
     pub fn from_bytes(bytes: &[u8]) -> Result<(Engine, Opened), Error> {
         if io_native::is_native(bytes) {
             return Ok((Engine::from_native(bytes)?, Opened::Native));
@@ -80,6 +85,9 @@ impl Engine {
             Engine::read_tuxguitar
         } else if io_midi::is_midi(bytes) {
             Engine::read_midi
+        } else if io_mscz::is_musescore(bytes) {
+            // Before MusicXML: both can be archives with a container that names the score.
+            Engine::read_musescore
         } else if io_musicxml::is_musicxml(bytes) {
             Engine::read_musicxml
         } else {

@@ -63,8 +63,9 @@ for (const name of ["import-guitar-pro-4.gp4", "import-tuxguitar.tg", "import-tu
 }
 check("a MIDI file opens", await open("import-midi.mid", band));
 check("a MusicXML file from MuseScore opens", await open("import-musicxml.mxl", "Voice,Piano"));
+check("a MuseScore file opens", await open("import-musescore-3.mscz", "Guitar,Drums"));
 const tabs = await page.evaluate(() => document.querySelectorAll("#song-tabs [role=tab]").length);
-check("each file has a tab of its own", tabs >= 7, tabs);
+check("each file has a tab of its own", tabs >= 8, tabs);
 
 // Dropping a file on the window is the same.
 const bytes = [...readFileSync(join(files, "import-tuxguitar.tg"))];

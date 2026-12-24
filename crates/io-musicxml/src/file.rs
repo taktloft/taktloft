@@ -24,7 +24,8 @@ const HEAD_BYTES: usize = 64 * 1024;
 
 const ROOTS: [&str; 2] = ["<score-partwise", "<score-timewise"];
 
-fn entry(file: &[u8], name: &str) -> Option<Result<Vec<u8>>> {
+/// The content of a file in an archive; `None` if it has none of that name.
+pub fn entry(file: &[u8], name: &str) -> Option<Result<Vec<u8>>> {
     let mut archive = ZipArchive::new(Cursor::new(file)).ok()?;
     let entry = archive.by_name(name).ok()?;
     let mut bytes = Vec::new();
@@ -37,7 +38,7 @@ fn entry(file: &[u8], name: &str) -> Option<Result<Vec<u8>>> {
     Some(Ok(bytes))
 }
 
-fn is_archive(file: &[u8]) -> bool {
+pub fn is_archive(file: &[u8]) -> bool {
     file.starts_with(b"PK\x03\x04")
 }
 
@@ -52,7 +53,7 @@ pub fn is_musicxml(file: &[u8]) -> bool {
 }
 
 /// The text of XML bytes: UTF-16 with a byte order mark, UTF-8, or Latin-1.
-fn decode(bytes: &[u8]) -> String {
+pub fn decode(bytes: &[u8]) -> String {
     let wide = |of: fn([u8; 2]) -> u16| -> String {
         let units = bytes
             .as_chunks::<2>()
@@ -105,7 +106,7 @@ pub(crate) fn text(file: &[u8]) -> Result<String> {
 
 /// Parses XML with a document type but without entities of its own: MusicXML has none, and
 /// they are a way to make a small file huge.
-pub(crate) fn parse(text: &str) -> Result<Document<'_>> {
+pub fn parse(text: &str) -> Result<Document<'_>> {
     if text.contains("<!ENTITY") {
         return Err(damaged("it declares entities"));
     }

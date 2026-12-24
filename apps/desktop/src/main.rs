@@ -216,7 +216,7 @@ fn open_dialog(app: AppHandle) -> Option<PathBuf> {
         .dialog()
         .file()
         .add_filter(
-            "Taktloft, Guitar Pro, TuxGuitar, MIDI, MusicXML",
+            "Taktloft, Guitar Pro, TuxGuitar, MIDI, MuseScore, MusicXML",
             &extensions,
         )
         .add_filter("Taktloft (.tlft)", &[NATIVE_EXTENSION])
@@ -226,6 +226,7 @@ fn open_dialog(app: AppHandle) -> Option<PathBuf> {
         )
         .add_filter("TuxGuitar (.tg)", &["tg"])
         .add_filter("MIDI (.mid, .midi)", &["mid", "midi"])
+        .add_filter("MuseScore 3, 4 (.mscz, .mscx)", &["mscz", "mscx"])
         .add_filter(
             "MusicXML (.musicxml, .mxl, .xml)",
             &["musicxml", "mxl", "xml"],

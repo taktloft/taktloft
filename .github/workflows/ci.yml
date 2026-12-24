@@ -290,7 +290,8 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.changed != 'false' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # A mutant takes about ten seconds. A milestone's pull request has over 300 per shard (#729).
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:

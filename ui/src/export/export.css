@@ -123,6 +123,16 @@ footer .export-note {
   color: var(--muted);
 }
 
+.export-formats button span {
+  min-width: 0;
+  text-align: left;
+}
+
+.export-formats small {
+  display: block;
+  font-weight: 400;
+}
+
 .export-formats button[aria-selected="true"] {
   background: var(--primary-soft);
   color: var(--primary-text);

@@ -44,6 +44,7 @@
   {"id": "print", "context": "score", "keys": ["Ctrl+P"], "action": {"kind": "command", "id": "print"}, "docs": "/how-to/print-and-export/"},
   {"id": "exportPdf", "context": "score", "keys": [], "action": {"kind": "command", "id": "exportPdf"}, "docs": "/how-to/print-and-export/#save-as-pdf"},
   {"id": "exportMusicXml", "context": "score", "keys": [], "action": {"kind": "command", "id": "exportMusicXml"}, "docs": "/how-to/print-and-export/#save-as-musicxml"},
+  {"id": "exportGp", "context": "score", "keys": [], "action": {"kind": "command", "id": "exportGp"}, "docs": "/how-to/print-and-export/#save-as-guitar-pro"},
   {"id": "exportMidi", "context": "score", "keys": [], "action": {"kind": "command", "id": "exportMidi"}, "docs": "/how-to/print-and-export/#save-as-midi"},
   {"id": "exportAudio", "context": "score", "keys": ["Ctrl+Shift+E"], "action": {"kind": "command", "id": "exportAudio"}, "docs": "/how-to/export-audio/"},
   {"id": "newSong", "context": "score", "keys": ["Ctrl+N", "Ctrl+T"], "action": {"kind": "newSong"}, "docs": "/how-to/several-songs/"},

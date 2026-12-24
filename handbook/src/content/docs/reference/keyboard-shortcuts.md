@@ -57,6 +57,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Ctrl</kbd>+<kbd>P</kbd> | Print the song or some of its tracks, or see the pages first ([More](/how-to/print-and-export/)) |
 | – | Save the song as PDF: the score, a part per track, or both ([More](/how-to/print-and-export/#save-as-pdf)) |
 | – | Save the song as MusicXML for MuseScore, Dorico and other notation programs ([More](/how-to/print-and-export/#save-as-musicxml)) |
+| – | Save the song as a Guitar Pro 7 or 8 file (.gp, experimental) ([More](/how-to/print-and-export/#save-as-guitar-pro)) |
 | – | Save the song as a MIDI file, for a DAW ([More](/how-to/print-and-export/#save-as-midi)) |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd> | Export the song as audio: WAV, FLAC, MP3 or Ogg Vorbis, the whole song or some bars, the mix or one file per track ([More](/how-to/export-audio/)) |
 | <kbd>Ctrl</kbd>+<kbd>N</kbd>, <kbd>Ctrl</kbd>+<kbd>T</kbd> | Start a new song in a new tab ([More](/how-to/several-songs/)) |

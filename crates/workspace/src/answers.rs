@@ -69,6 +69,7 @@ pub enum ImportIssue {
     Transposition,
     AudioTracks,
     GraceBends,
+    TremoloBar,
     TrackKeys,
     DrumSounds,
     Rhythm,
@@ -101,6 +102,7 @@ impl From<model::ImportIssue> for ImportIssue {
             Issue::Transposition => ImportIssue::Transposition,
             Issue::AudioTracks => ImportIssue::AudioTracks,
             Issue::GraceBends => ImportIssue::GraceBends,
+            Issue::TremoloBar => ImportIssue::TremoloBar,
             Issue::TrackKeys => ImportIssue::TrackKeys,
             Issue::DrumSounds => ImportIssue::DrumSounds,
             Issue::Rhythm => ImportIssue::Rhythm,
@@ -206,6 +208,14 @@ pub enum ExportIssue {
     Trills,
     RingBreaks,
     Automation,
+    NoteDynamics,
+    BendCurves,
+    ChordDiagrams,
+    Curves,
+    Volumes,
+    MasterVolume,
+    Sounds,
+    UnplayableNotes,
 }
 
 impl From<model::ExportIssue> for ExportIssue {
@@ -221,6 +231,14 @@ impl From<model::ExportIssue> for ExportIssue {
             Issue::Trills => ExportIssue::Trills,
             Issue::RingBreaks => ExportIssue::RingBreaks,
             Issue::Automation => ExportIssue::Automation,
+            Issue::NoteDynamics => ExportIssue::NoteDynamics,
+            Issue::BendCurves => ExportIssue::BendCurves,
+            Issue::ChordDiagrams => ExportIssue::ChordDiagrams,
+            Issue::Curves => ExportIssue::Curves,
+            Issue::Volumes => ExportIssue::Volumes,
+            Issue::MasterVolume => ExportIssue::MasterVolume,
+            Issue::Sounds => ExportIssue::Sounds,
+            Issue::UnplayableNotes => ExportIssue::UnplayableNotes,
         }
     }
 }

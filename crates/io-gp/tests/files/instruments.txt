@@ -1,0 +1,290 @@
+program 0: acousticPiano, Acoustic Piano, 10
+program 1: acousticPiano, Acoustic Piano, 10
+program 2: electricPiano, Electric Piano, 10
+program 3: acousticPiano, Acoustic Piano, 10
+program 4: electricPiano, Electric Piano, 10
+program 5: electricPiano, Electric Piano, 10
+program 6: harpsichord, Harpsichord, 10
+program 7: harpsichord, Harpsichord, 10
+program 8: celesta, Celesta, 17
+program 9: vibraphone, Vibraphone, 17
+program 10: vibraphone, Vibraphone, 17
+program 11: vibraphone, Vibraphone, 17
+program 12: xylophone, Xylophone, 17
+program 13: xylophone, Xylophone, 17
+program 14: vibraphone, Vibraphone, 17
+program 15: banjo, Banjo, 8
+program 16: electricOrgan, Electric Organ, 10
+program 17: electricOrgan, Electric Organ, 10
+program 18: electricOrgan, Electric Organ, 10
+program 19: electricOrgan, Electric Organ, 10
+program 20: electricOrgan, Electric Organ, 10
+program 21: electricOrgan, Electric Organ, 10
+program 22: recorder, Recorder, 15
+program 23: electricOrgan, Electric Organ, 10
+program 24: nylonGuitar, Nylon Guitar, 23
+program 25: steelGuitar, Steel Guitar, 1
+program 26: electricGuitar, Electric Guitar, 4
+program 27: electricGuitar, Electric Guitar, 4
+program 28: electricGuitar, Electric Guitar, 4
+program 29: electricGuitar, Electric Guitar, 4
+program 30: electricGuitar, Electric Guitar, 4
+program 31: electricGuitar, Electric Guitar, 4
+program 32: acousticBass, Acoustic Bass, 6
+program 33: electricBass, Electric Bass, 5
+program 34: electricBass, Electric Bass, 5
+program 35: acousticBass, Acoustic Bass, 5
+program 36: electricBass, Electric Bass, 5
+program 37: electricBass, Electric Bass, 5
+program 38: synthBass, Synth Bass, 12
+program 39: synthBass, Synth Bass, 12
+program 40: violin, Violin, 11
+program 41: viola, Viola, 11
+program 42: cello, Cello, 11
+program 43: contrabass, Contrabass, 11
+program 44: violin, Violin, 11
+program 45: violin, Violin, 11
+program 46: harp, Harp, 10
+program 47: timpani, Timpani, 20
+program 48: violin, Violin, 11
+program 49: violin, Violin, 11
+program 50: violin, Violin, 11
+program 51: violin, Violin, 11
+program 52: voice, Voice, 16
+program 53: voice, Voice, 16
+program 54: voice, Voice, 16
+program 55: padSynthesizer, Pad Synthesizer, 12
+program 56: trumpet, Trumpet, 13
+program 57: trombone, Trombone, 13
+program 58: tuba, Tuba, 13
+program 59: trumpet, Trumpet, 13
+program 60: frenchHorn, French Horn, 13
+program 61: trumpet, Trumpet, 13
+program 62: trumpet, Trumpet, 13
+program 63: trumpet, Trumpet, 13
+program 64: saxophone, Saxophone, 14
+program 65: saxophone, Saxophone, 14
+program 66: saxophone, Saxophone, 14
+program 67: saxophone, Saxophone, 14
+program 68: oboe, Oboe, 14
+program 69: englishHorn, English Horn, 14
+program 70: bassoon, Bassoon, 14
+program 71: clarinet, Clarinet, 14
+program 72: piccolo, Piccolo, 14
+program 73: flute, Flute, 15
+program 74: recorder, Recorder, 15
+program 75: flute, Flute, 15
+program 76: recorder, Recorder, 15
+program 77: flute, Flute, 15
+program 78: recorder, Recorder, 15
+program 79: flute, Flute, 15
+program 80: leadSynthesizer, Lead Synthesizer, 12
+program 81: leadSynthesizer, Lead Synthesizer, 12
+program 82: leadSynthesizer, Lead Synthesizer, 12
+program 83: leadSynthesizer, Lead Synthesizer, 12
+program 84: leadSynthesizer, Lead Synthesizer, 12
+program 85: leadSynthesizer, Lead Synthesizer, 12
+program 86: leadSynthesizer, Lead Synthesizer, 12
+program 87: leadSynthesizer, Lead Synthesizer, 12
+program 88: padSynthesizer, Pad Synthesizer, 12
+program 89: padSynthesizer, Pad Synthesizer, 12
+program 90: padSynthesizer, Pad Synthesizer, 12
+program 91: padSynthesizer, Pad Synthesizer, 12
+program 92: padSynthesizer, Pad Synthesizer, 12
+program 93: padSynthesizer, Pad Synthesizer, 12
+program 94: padSynthesizer, Pad Synthesizer, 12
+program 95: padSynthesizer, Pad Synthesizer, 12
+program 96: padSynthesizer, Pad Synthesizer, 12
+program 97: padSynthesizer, Pad Synthesizer, 12
+program 98: padSynthesizer, Pad Synthesizer, 12
+program 99: padSynthesizer, Pad Synthesizer, 12
+program 100: leadSynthesizer, Lead Synthesizer, 21
+program 101: leadSynthesizer, Lead Synthesizer, 21
+program 102: leadSynthesizer, Lead Synthesizer, 21
+program 103: trumpet, Trumpet, 21
+program 104: banjo, Banjo, 8
+program 105: banjo, Banjo, 8
+program 106: ukulele, Ukulele, 7
+program 107: banjo, Banjo, 8
+program 108: xylophone, Xylophone, 17
+program 109: bassoon, Bassoon, 14
+program 110: violin, Violin, 11
+program 111: flute, Flute, 15
+program 112: xylophone, Xylophone, 17
+program 113: celesta, Celesta, 19
+program 114: vibraphone, Vibraphone, 17
+program 115: xylophone, Xylophone, 20
+program 116: xylophone, Xylophone, 20
+program 117: xylophone, Xylophone, 20
+program 118: xylophone, Xylophone, 20
+program 119: celesta, Celesta, 19
+program 120: steelGuitar, Steel Guitar, 21
+program 121: recorder, Recorder, 21
+program 122: recorder, Recorder, 21
+program 123: recorder, Recorder, 21
+program 124: recorder, Recorder, 21
+program 125: recorder, Recorder, 21
+program 126: recorder, Recorder, 21
+program 127: timpani, Timpani, 21
+drum "Kick (hit)" (35): Acoustic Kick Drum, ("Kick (hit)", 8, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 35, "pedal.hit.hit", 35)
+drum "Kick (hit)" (36): Kick Drum, ("Kick (hit)", 7, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 36, "pedal.hit.hit", 36)
+drum "Snare (side stick)" (37): Snare, ("Snare (side stick)", 3, "noteheadXBlack", "outside", "", 37, "stick.hit.sidestick", 37)
+drum "Snare (hit)" (38): Snare, ("Snare (hit)", 3, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 38, "stick.hit.hit", 38)
+drum "Hand Clap (hit)" (39): Hand Clap, ("Hand Clap (hit)", 3, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 39, "hand.hit.hit", 39)
+drum "Electric Snare (hit)" (40): Electric Snare, ("Electric Snare (hit)", 3, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 40, "stick.hit.hit", 40)
+drum "Low Floor Tom (hit)" (41): Very Low Floor Tom, ("Low Floor Tom (hit)", 5, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 41, "stick.hit.hit", 41)
+drum "Hi-Hat (closed)" (42): Charley, ("Hi-Hat (closed)", -1, "noteheadXBlack", "outside", "", 42, "stick.hit.closed", 42)
+drum "Very Low Tom (hit)" (43): Tom Very Low, ("Very Low Tom (hit)", 6, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 43, "stick.hit.hit", 43)
+drum "Pedal Hi-Hat (hit)" (44): Charley, ("Pedal Hi-Hat (hit)", 9, "noteheadXBlack", "outside", "", 44, "pedal.hit.pedal", 44)
+drum "Low Tom (hit)" (45): Tom Low, ("Low Tom (hit)", 5, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 45, "stick.hit.hit", 45)
+drum "Hi-Hat (open)" (46): Charley, ("Hi-Hat (open)", -1, "noteheadCircleX", "outside", "", 46, "stick.hit.open", 46)
+drum "Mid Tom (hit)" (47): Tom Medium, ("Mid Tom (hit)", 4, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 47, "stick.hit.hit", 47)
+drum "High Tom (hit)" (48): Tom High, ("High Tom (hit)", 2, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 48, "stick.hit.hit", 48)
+drum "Crash high (hit)" (49): Crash High, ("Crash high (hit)", -2, "noteheadHeavyX", "outside", "", 49, "stick.hit.hit", 49)
+drum "High Floor Tom (hit)" (50): Tom Very High, ("High Floor Tom (hit)", 1, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 50, "stick.hit.hit", 50)
+drum "Ride (middle)" (51): Ride, ("Ride (middle)", 0, "noteheadXBlack", "outside", "", 51, "stick.hit.mid", 51)
+drum "China (hit)" (52): China, ("China (hit)", -3, "noteheadHeavyXHat", "outside", "", 52, "stick.hit.hit", 52)
+drum "Ride (bell)" (53): Ride, ("Ride (bell)", 0, "noteheadDiamondWhite", "outside", "", 53, "stick.hit.bell", 53)
+drum "Tambourine (hit)" (54): Tambourine, ("Tambourine (hit)", 3, "noteheadTriangleUpBlack", "outside", "", 54, "hand.hit.hit", 54)
+drum "Splash (hit)" (55): Splash, ("Splash (hit)", -2, "noteheadXBlack", "outside", "", 55, "stick.hit.hit", 55)
+drum "Cowbell low (hit)" (56): Cowbell Low, ("Cowbell low (hit)", 1, "noteheadTriangleUpBlack noteheadTriangleUpHalf noteheadTriangleUpWhole", "outside", "", 99, "stick.hit.hit", 56)
+drum "Crash medium (hit)" (57): Crash Medium, ("Crash medium (hit)", -1, "noteheadHeavyX", "outside", "", 57, "stick.hit.hit", 57)
+drum "Vibraslap (hit)" (58): Vibraslap, ("Vibraslap (hit)", 28, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 58, "hand.hit.hit", 58)
+drum "Ride (edge)" (59): Ride Cymbal 2, ("Ride (edge)", 2, "noteheadXBlack", "above", "pictEdgeOfCymbal", 59, "stick.hit.edge", 59)
+drum "Bongo High (hit)" (60): Bongo High, ("Bongo High (hit)", -4, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 60, "hand.hit.hit", 60)
+drum "Bongo Low (hit)" (61): Bongo Low, ("Bongo Low (hit)", -7, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 61, "hand.hit.hit", 61)
+drum "Conga high (mute)" (62): Conga High, ("Conga high (mute)", 19, "noteheadBlack noteheadHalf noteheadWhole", "inside", "noteheadParenthesis", 62, "hand.hit.mute", 62)
+drum "Conga high (hit)" (63): Conga High, ("Conga high (hit)", 14, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 63, "hand.hit.hit", 63)
+drum "Conga low (hit)" (64): Conga Low, ("Conga low (hit)", 17, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 64, "hand.hit.hit", 64)
+drum "Timbale high (hit)" (65): Timbale High, ("Timbale high (hit)", 9, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 65, "stick.hit.hit", 65)
+drum "Timbale low (hit)" (66): Timbale Low, ("Timbale low (hit)", 10, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 66, "stick.hit.hit", 66)
+drum "Agogo high (hit)" (67): Agogo High, ("Agogo high (hit)", 11, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 67, "stick.hit.hit", 67)
+drum "Agogo low (hit)" (68): Agogo Low, ("Agogo low (hit)", 12, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 68, "stick.hit.hit", 68)
+drum "Cabasa (hit)" (69): Cabasa, ("Cabasa (hit)", 23, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 69, "hand.hit.hit", 69)
+drum "Left Maraca (hit)" (70): Left Maraca, ("Left Maraca (hit)", -12, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 70, "hand.hit.hit", 70)
+drum "Whistle high (hit)" (71): Whistle High, ("Whistle high (hit)", -17, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 71, "blow.hit.hit", 71)
+drum "Whistle low (hit)" (72): Whistle Low, ("Whistle low (hit)", -11, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 72, "blow.hit.hit", 72)
+drum "Guiro (hit)" (73): Guiro, ("Guiro (hit)", 38, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 73, "stick.hit.hit", 73)
+drum "Guiro (scrap-return)" (74): Guiro, ("Guiro (scrap-return)", 37, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 74, "stick.scrape.return", 74)
+drum "Claves (hit)" (75): Claves, ("Claves (hit)", 20, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 75, "stick.hit.hit", 75)
+drum "Woodblock high (hit)" (76): Woodblock High, ("Woodblock high (hit)", -10, "noteheadTriangleUpBlack", "outside", "", 76, "stick.hit.hit", 76)
+drum "Woodblock low (hit)" (77): Woodblock Low, ("Woodblock low (hit)", -9, "noteheadTriangleUpBlack", "outside", "", 77, "stick.hit.hit", 77)
+drum "Cuica (mute)" (78): Cuica, ("Cuica (mute)", 29, "noteheadXBlack", "outside", "", 78, "hand.hit.mute", 78)
+drum "Cuica (open)" (79): Cuica, ("Cuica (open)", 30, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 79, "hand.hit.hit", 79)
+drum "Triangle (mute)" (80): Triangle, ("Triangle (mute)", 26, "noteheadXBlack", "inside", "noteheadParenthesis", 80, "stick.hit.mute", 80)
+drum "Triangle (hit)" (81): Triangle, ("Triangle (hit)", 27, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 81, "stick.hit.hit", 81)
+drum "Shaker (hit)" (82): Shaker, ("Shaker (hit)", -23, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 82, "hand.hit.hit", 82)
+drum "Castanets (hit)" (85): Castanets, ("Castanets (hit)", 21, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 85, "hand.hit.hit", 85)
+drum "Surdo (hit)" (86): Surdo, ("Surdo (hit)", 36, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 86, "brush.hit.hit", 86)
+drum "Surdo (mute)" (87): Surdo, ("Surdo (mute)", 35, "noteheadXBlack", "inside", "noteheadParenthesis", 87, "brush.hit.mute", 87)
+drum "Other" (38): Snare, ("Snare (hit)", 3, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 38, "stick.hit.hit", 38)
+Snare "": ("Snare (hit)", 3, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 38, "stick.hit.hit", 38)
+Snare "": ("Snare (side stick)", 3, "noteheadXBlack", "outside", "", 37, "stick.hit.sidestick", 37)
+Snare "": ("Snare (rim shot)", 3, "noteheadDiamondWhite", "outside", "", 91, "stick.hit.rimshot", 38)
+Charley "": ("Hi-Hat (closed)", -1, "noteheadXBlack", "outside", "", 42, "stick.hit.closed", 42)
+Charley "": ("Hi-Hat (half)", -1, "noteheadCircleSlash", "outside", "", 92, "stick.hit.half", 46)
+Charley "": ("Hi-Hat (open)", -1, "noteheadCircleX", "outside", "", 46, "stick.hit.open", 46)
+Charley "": ("Pedal Hi-Hat (hit)", 9, "noteheadXBlack", "outside", "", 44, "pedal.hit.pedal", 44)
+Acoustic Kick Drum "": ("Kick (hit)", 8, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 35, "pedal.hit.hit", 35)
+Kick Drum "": ("Kick (hit)", 7, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 36, "pedal.hit.hit", 36)
+Tom Very High "": ("High Floor Tom (hit)", 1, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 50, "stick.hit.hit", 50)
+Tom High "": ("High Tom (hit)", 2, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 48, "stick.hit.hit", 48)
+Tom Medium "": ("Mid Tom (hit)", 4, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 47, "stick.hit.hit", 47)
+Tom Low "": ("Low Tom (hit)", 5, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 45, "stick.hit.hit", 45)
+Tom Very Low "": ("Very Low Tom (hit)", 6, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 43, "stick.hit.hit", 43)
+Ride "pictEdgeOfCymbal": ("Ride (edge)", 0, "noteheadXBlack", "above", "pictEdgeOfCymbal", 93, "stick.hit.edge", 51)
+Ride "": ("Ride (middle)", 0, "noteheadXBlack", "outside", "", 51, "stick.hit.mid", 51)
+Ride "": ("Ride (bell)", 0, "noteheadDiamondWhite", "outside", "", 53, "stick.hit.bell", 53)
+Ride "articStaccatoAbove": ("Ride (choke)", 0, "noteheadXBlack", "outside", "articStaccatoAbove", 94, "stick.hit.choke", 51)
+Splash "": ("Splash (hit)", -2, "noteheadXBlack", "outside", "", 55, "stick.hit.hit", 55)
+Splash "articStaccatoAbove": ("Splash (choke)", -2, "noteheadXBlack", "outside", "articStaccatoAbove", 95, "stick.hit.choke", 55)
+China "": ("China (hit)", -3, "noteheadHeavyXHat", "outside", "", 52, "stick.hit.hit", 52)
+China "": ("China (choke)", -3, "noteheadHeavyXHat", "outside", "", 96, "stick.hit.choke", 52)
+Crash High "": ("Crash high (hit)", -2, "noteheadHeavyX", "outside", "", 49, "stick.hit.hit", 49)
+Crash High "articStaccatoAbove": ("Crash high (choke)", -2, "noteheadHeavyX", "outside", "articStaccatoAbove", 97, "stick.hit.choke", 49)
+Crash Medium "": ("Crash medium (hit)", -1, "noteheadHeavyX", "outside", "", 57, "stick.hit.hit", 57)
+Crash Medium "articStaccatoAbove": ("Crash medium (choke)", -1, "noteheadHeavyX", "outside", "articStaccatoAbove", 98, "stick.hit.choke", 57)
+Cowbell Low "": ("Cowbell low (hit)", 1, "noteheadTriangleUpBlack noteheadTriangleUpHalf noteheadTriangleUpWhole", "outside", "", 99, "stick.hit.hit", 56)
+Cowbell Low "": ("Cowbell low (tip)", 1, "noteheadXBlack noteheadXHalf noteheadXWhole", "outside", "", 100, "stick.hit.tip", 56)
+Cowbell Medium "": ("Cowbell medium (hit)", 0, "noteheadTriangleUpBlack noteheadTriangleUpHalf noteheadTriangleUpWhole", "outside", "", 56, "stick.hit.hit", 56)
+Cowbell Medium "": ("Cowbell medium (tip)", 0, "noteheadXBlack noteheadXHalf noteheadXWhole", "outside", "", 101, "stick.hit.tip", 56)
+Cowbell High "": ("Cowbell high (hit)", -1, "noteheadTriangleUpBlack noteheadTriangleUpHalf noteheadTriangleUpWhole", "outside", "", 102, "stick.hit.hit", 56)
+Cowbell High "": ("Cowbell high (tip)", -1, "noteheadXBlack noteheadXHalf noteheadXWhole", "outside", "", 103, "stick.hit.tip", 56)
+Woodblock Low "": ("Woodblock low (hit)", -9, "noteheadTriangleUpBlack", "outside", "", 77, "stick.hit.hit", 77)
+Woodblock High "": ("Woodblock high (hit)", -10, "noteheadTriangleUpBlack", "outside", "", 76, "stick.hit.hit", 76)
+Bongo High "": ("Bongo High (hit)", -4, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 60, "hand.hit.hit", 60)
+Bongo High "noteheadParenthesis": ("Bongo High (mute)", -5, "noteheadBlack noteheadHalf noteheadWhole", "inside", "noteheadParenthesis", 104, "hand.hit.mute", 60)
+Bongo High "": ("Bongo High (slap)", -6, "noteheadXBlack", "outside", "", 105, "hand.hit.slap", 60)
+Bongo Low "": ("Bongo Low (hit)", -7, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 61, "hand.hit.hit", 61)
+Bongo Low "noteheadParenthesis": ("Bongo Low (mute)", -8, "noteheadBlack noteheadHalf noteheadWhole", "inside", "noteheadParenthesis", 106, "hand.hit.mute", 61)
+Bongo Low "": ("Bongo Low (slap)", -16, "noteheadXBlack", "outside", "", 107, "hand.hit.slap", 61)
+Timbale Low "": ("Timbale low (hit)", 10, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 66, "stick.hit.hit", 66)
+Timbale High "": ("Timbale high (hit)", 9, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 65, "stick.hit.hit", 65)
+Agogo Low "": ("Agogo low (hit)", 12, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 68, "stick.hit.hit", 68)
+Agogo High "": ("Agogo high (hit)", 11, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 67, "stick.hit.hit", 67)
+Conga Low "": ("Conga low (hit)", 17, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 64, "hand.hit.hit", 64)
+Conga Low "": ("Conga low (slap)", 16, "noteheadXBlack", "outside", "", 108, "hand.hit.slap", 64)
+Conga Low "noteheadParenthesis": ("Conga low (mute)", 15, "noteheadBlack noteheadHalf noteheadWhole", "inside", "noteheadParenthesis", 109, "hand.hit.mute", 64)
+Conga High "": ("Conga high (hit)", 14, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 63, "hand.hit.hit", 63)
+Conga High "": ("Conga high (slap)", 13, "noteheadXBlack", "outside", "", 110, "hand.hit.slap", 63)
+Conga High "noteheadParenthesis": ("Conga high (mute)", 19, "noteheadBlack noteheadHalf noteheadWhole", "inside", "noteheadParenthesis", 62, "hand.hit.mute", 62)
+Whistle Low "": ("Whistle low (hit)", -11, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 72, "blow.hit.hit", 72)
+Whistle High "": ("Whistle high (hit)", -17, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 71, "blow.hit.hit", 71)
+Guiro "": ("Guiro (hit)", 38, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 73, "stick.hit.hit", 73)
+Guiro "": ("Guiro (scrap-return)", 37, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 74, "stick.scrape.return", 74)
+Surdo "": ("Surdo (hit)", 36, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 86, "brush.hit.hit", 86)
+Surdo "noteheadParenthesis": ("Surdo (mute)", 35, "noteheadXBlack", "inside", "noteheadParenthesis", 87, "brush.hit.mute", 87)
+Tambourine "": ("Tambourine (hit)", 3, "noteheadTriangleUpBlack", "outside", "", 54, "hand.hit.hit", 54)
+Tambourine "stringsUpBow": ("Tambourine (return)", 2, "noteheadTriangleUpBlack", "above", "stringsUpBow", 111, "hand.hit.return", 54)
+Tambourine "stringsDownBow": ("Tambourine (roll)", 1, "noteheadTriangleUpBlack", "above", "stringsDownBow", 112, "hand.hit.roll", 54)
+Tambourine "": ("Tambourine (hand)", -7, "noteheadXBlack", "outside", "", 113, "hand.hit.handhit", 54)
+Cuica "": ("Cuica (open)", 30, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 79, "hand.hit.hit", 79)
+Cuica "": ("Cuica (mute)", 29, "noteheadXBlack", "outside", "", 78, "hand.hit.mute", 78)
+Vibraslap "": ("Vibraslap (hit)", 28, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 58, "hand.hit.hit", 58)
+Triangle "": ("Triangle (hit)", 27, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 81, "stick.hit.hit", 81)
+Triangle "noteheadParenthesis": ("Triangle (mute)", 26, "noteheadXBlack", "inside", "noteheadParenthesis", 80, "stick.hit.mute", 80)
+Grancassa "": ("Grancassa (hit)", 25, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 114, "mallet.hit.hit", 43)
+Piatti "": ("Piatti (hit)", 18, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 115, "hand.hit.hit", 49)
+Piatti "": ("Piatti (hand)", 24, "noteheadXBlack", "outside", "", 116, "hand.hit.hit", 49)
+Cabasa "": ("Cabasa (hit)", 23, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 69, "hand.hit.hit", 69)
+Cabasa "stringsUpBow": ("Cabasa (return)", 22, "noteheadBlack noteheadHalf noteheadWhole", "outside", "stringsUpBow", 117, "hand.hit.return", 69)
+Castanets "": ("Castanets (hit)", 21, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 85, "hand.hit.hit", 85)
+Claves "": ("Claves (hit)", 20, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 75, "stick.hit.hit", 75)
+Left Maraca "": ("Left Maraca (hit)", -12, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 70, "hand.hit.hit", 70)
+Left Maraca "stringsUpBow": ("Left Maraca (return)", -13, "noteheadBlack noteheadHalf noteheadWhole", "outside", "stringsUpBow", 118, "hand.hit.return", 70)
+Right Maraca "": ("Right Maraca (hit)", -14, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 119, "hand.hit.hit", 70)
+Right Maraca "stringsUpBow": ("Right Maraca (return)", -15, "noteheadBlack noteheadHalf noteheadWhole", "outside", "stringsUpBow", 120, "hand.hit.return", 70)
+Shaker "": ("Shaker (hit)", -23, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 82, "hand.hit.hit", 82)
+Shaker "stringsUpBow": ("Shaker (return)", -24, "noteheadBlack noteheadHalf noteheadWhole", "outside", "stringsUpBow", 122, "hand.hit.return", 82)
+Bell Tree "": ("Bell Tree (hit)", -18, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 84, "stick.hit.hit", 53)
+Bell Tree "stringsUpBow": ("Bell Tree (return)", -19, "noteheadBlack noteheadHalf noteheadWhole", "outside", "stringsUpBow", 123, "stick.hit.return", 53)
+Jingle Bell "": ("Jingle Bell (hit)", -20, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 83, "stick.hit.hit", 53)
+Tinkle Bell "": ("Tinkle Bell (hit)", -20, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 83, "stick.hit.hit", 53)
+Golpe "guitarGolpe": ("Golpe (thumb)", -21, "noteheadNull", "below", "guitarGolpe", 124, "thumb.hit.body", 62)
+Golpe "guitarGolpe": ("Golpe (finger)", -22, "noteheadNull", "above", "guitarGolpe", 125, "finger4.hit.body", 62)
+Hand Clap "": ("Hand Clap (hit)", 3, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 39, "hand.hit.hit", 39)
+Electric Snare "": ("Electric Snare (hit)", 3, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 40, "stick.hit.hit", 40)
+Sticks "": ("Snare (side stick)", 3, "noteheadSlashedBlack2", "outside", "", 31, "stick.hit.sidestick", 40)
+Very Low Floor Tom "": ("Low Floor Tom (hit)", 5, "noteheadBlack noteheadHalf noteheadWhole", "outside", "", 41, "stick.hit.hit", 41)
+Ride Cymbal 2 "pictEdgeOfCymbal": ("Ride (edge)", 2, "noteheadXBlack", "above", "pictEdgeOfCymbal", 59, "stick.hit.edge", 59)
+Ride Cymbal 2 "": ("Ride (middle)", 2, "noteheadXBlack", "outside", "", 126, "stick.hit.mid", 59)
+Ride Cymbal 2 "": ("Ride (bell)", 2, "noteheadDiamondWhite", "outside", "", 127, "stick.hit.bell", 59)
+Ride Cymbal 2 "articStaccatoAbove": ("Ride (choke)", 2, "noteheadXBlack", "outside", "articStaccatoAbove", 29, "stick.hit.choke", 59)
+Reverse Cymbal "": ("Reverse Cymbal (hit)", -3, "noteheadXBlack", "outside", "", 30, "stick.hit.hit", 49)
+Metronome "": ("Metronome (hit)", 3, "noteheadXBlack", "outside", "", 33, "stick.hit.sidestick", 37)
+Metronome "": ("Metronome (bell)", 3, "noteheadBlack", "outside", "", 34, "stick.hit.hit", 38)
+effect A01_Name: 0.61 0.59 0.38 0.2 0 0 0 0
+effect A05_Name: 0.85 0.67 0.36 0.66 0.52
+effect A10_Name: 0.45 0 0 0.63 0.37 0.39 0.39 0.54808
+effect E03_Name: 0.84 0.5 0.84
+effect E30_Name: 0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5
+effect I01_Name: 0.76 0.5
+effect M01_Name: 1 0.26 0.35 0.5 0.6 0
+effect M03_Name: 1 0.6 0.4 0.5 0.2
+effect M04: 1 0.43 0.4 0.5 0.2
+effect M05: 1 0.38 0.3 0.5 0.5
+effect M06: 0 0 0.8 0 0.4 0.6 0.5 0.5
+effect M07: 0.5 0.5 1
+effect M08: 0 0 0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5
+effect Z99: 0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5
+effect : 0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5

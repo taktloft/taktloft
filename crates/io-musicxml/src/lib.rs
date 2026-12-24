@@ -21,13 +21,17 @@ mod song;
 mod staves;
 mod strings;
 mod write;
-mod xml;
+pub mod xml;
 
 use model::{ImportReport, Score};
 
 pub use export::{Staves, export, issues};
 pub use file::{compress, is_musicxml};
+/// For importers that say what they read as MusicXML (io-mscz).
+pub use file::{decode, entry, is_archive, parse};
 pub use import::{import, import_text};
+pub use notes::other as techniques;
+pub use write::Xml;
 
 /// The file name extensions of what this reads, without the dot. `.xml` is only read here: the
 /// other formats that use it are not songs.
@@ -41,7 +45,7 @@ pub enum Error {
     Damaged(String),
 }
 
-type Result<T> = std::result::Result<T, Error>;
+pub type Result<T> = std::result::Result<T, Error>;
 
 fn damaged(message: impl Into<String>) -> Error {
     Error::Damaged(message.into())

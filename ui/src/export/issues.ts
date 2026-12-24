@@ -17,6 +17,14 @@ const NAMES: Record<ExportIssue, () => string> = {
   trills: m.exportIssueTrills,
   ringBreaks: m.exportIssueRingBreaks,
   automation: m.exportIssueAutomation,
+  noteDynamics: m.exportIssueNoteDynamics,
+  bendCurves: m.exportIssueBendCurves,
+  chordDiagrams: m.exportIssueChordDiagrams,
+  curves: m.exportIssueCurves,
+  volumes: m.exportIssueVolumes,
+  masterVolume: m.exportIssueMasterVolume,
+  sounds: m.exportIssueSounds,
+  unplayableNotes: m.exportIssueUnplayableNotes,
 };
 
 export function issuesText(report: ExportReport, locale: string): string {

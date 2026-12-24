@@ -19,18 +19,18 @@
 mod beats;
 mod build;
 mod drums;
-mod master_bars;
+pub(crate) mod master_bars;
 mod notes;
 mod parse;
-mod track_sound;
-mod tracks;
+pub(crate) mod track_sound;
+pub(crate) mod tracks;
 mod xml;
 
 use std::collections::{BTreeMap, HashMap};
 
 use model::{
-    Bar, BeatMarks, Chord, Clef, Duration, Dynamic, Grace, Id, IdGen, InstrumentKind, Meta,
-    NoteEffects, Score, Section, Stroke, Track,
+    Bar, BeatMarks, ChannelMix, Chord, Clef, Duration, Dynamic, Grace, Id, IdGen, InstrumentKind,
+    Meta, NoteEffects, Score, Section, Stroke, Track,
 };
 use roxmltree::{Document, Node};
 
@@ -216,6 +216,8 @@ pub fn import_gpif(xml: &str) -> Result<Import> {
         }
     }
     score.tracks = tracks;
+    score.mixer.channels = std::mem::take(&mut im.channels);
+    score.mixer.channels.sort_by_key(|&(track, _)| track);
     score.tempo_changes = build_tempo_changes(&mut im, &raw_tempo, &score.master_bars)?;
 
     info.not_imported = im.not_imported;
@@ -327,6 +329,8 @@ struct Importer {
     beat_lyrics: bool,
     /// Per track: its channel strip, for the volume and pan changes after the start.
     strips: HashMap<Id, ChannelStrip>,
+    /// The mixer channels of the tracks that are muted or solo.
+    channels: Vec<(Option<Id>, ChannelMix)>,
     not_imported: BTreeMap<String, usize>,
     warnings: BTreeMap<String, usize>,
 }

@@ -178,6 +178,12 @@ path = "crates/engine/tests/golden/**"
 SPDX-FileCopyrightText = "2026 Taktloft contributors"
 SPDX-License-Identifier = "GPL-3.0-or-later"
 
+# What a written Guitar Pro file says, made by crates/io-gp/src/export/details.rs (#161).
+[[annotations]]
+path = "crates/io-gp/tests/files/**"
+SPDX-FileCopyrightText = "2026 Taktloft contributors"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
 # Songs for trying features by hand, made by us (docs/testing/).
 [[annotations]]
 path = "docs/testing/**/files/**"
@@ -204,9 +210,16 @@ precedence = "closest"
 SPDX-FileCopyrightText = "MuseScore Limited and contributors"
 SPDX-License-Identifier = "GPL-3.0-only"
 
+# Our own song in MuseScore's formats (crates/io-mscz/tests/files/README.md).
+[[annotations]]
+path = ["crates/io-mscz/tests/files/*.mscz", "crates/io-mscz/tests/files/*.mscx"]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Taktloft contributors"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
 # Our own song in TuxGuitar's formats (crates/io-tuxguitar/tests/files/README.md).
 [[annotations]]
-path = ["crates/io-tuxguitar/tests/files/*.tg", "docs/testing/m05/files/import-*"]
+path = ["crates/io-tuxguitar/tests/files/*.tg", "docs/testing/m05/files/import-*", "docs/testing/m05/files/export-*", "docs/testing/m05/files/paste-*"]
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 Taktloft contributors"
 SPDX-License-Identifier = "GPL-3.0-or-later"
