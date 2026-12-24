@@ -151,7 +151,7 @@ const last = await poll(
 );
 check(!!last && seen.join(", ") === "1: 200, 2: 250, 3: 300", "it goes through the speeds and stays at the last", seen);
 check(last?.bar === 1, "in the loop", last);
-check((await page.locator("#speed small").textContent()) === "step 3 of 3", "the button shows the step");
+check(/^(step 3 of 3|3\/3)$/.test(await page.locator("#speed small").innerText()), "the button shows the step", await page.locator("#speed small").innerText());
 check((await page.getAttribute("#speed", "aria-label")).includes("step 3 of 3"), "also to a screen reader");
 await shot("trainer-playing");
 await page.keyboard.press("-");

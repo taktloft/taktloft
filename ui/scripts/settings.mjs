@@ -152,7 +152,7 @@ await page.evaluate(() => window.taktloft.dock.api.getPanel("settings").group.ap
 await page.waitForSelector(".settings .style-subject");
 check("docked narrow the topics are a list at the top", (await page.$$(".settings .style-nav")).length === 0);
 await page.selectOption(".settings .style-subject", "playback");
-check("which changes the topic", (await headings()).join("|") === "Metronome|When Taktloft starts", await headings());
+check("which changes the topic", (await headings()).join("|") === "Metronome|Count-in|Speed", await headings());
 await page.evaluate(() => window.taktloft.dock.moveTo("settings", "float"));
 check("and float again", (await floating()) === "float");
 

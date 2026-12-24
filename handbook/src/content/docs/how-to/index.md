@@ -25,6 +25,7 @@ Each guide here explains one task from start to finish.
 - [Change the strings and the tuning](/how-to/change-the-tuning/)
 - [Choose a sound for a track](/how-to/choose-a-sound/)
 - [Humanize a track](/how-to/humanize/)
+- [Practise a passage: speed, speed trainer, count-in, metronome](/how-to/practise/)
 - [Save and restore](/how-to/save-and-restore/)
 - [Print and export: paper, PDF, score and parts](/how-to/print-and-export/)
 - [Export audio](/how-to/export-audio/)
