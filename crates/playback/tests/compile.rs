@@ -159,6 +159,16 @@ fn metronome_and_count_in() {
         assert_eq!(one.accent, again.accent);
     }
     assert_eq!(two.iter().filter(|c| c.accent).count(), 2);
+    // It clicks as the metronome does in the bar it leads to (one tempo in this song).
+    for from in 0..performance.bars.len() {
+        let bar = performance.metronome(from..from + 1);
+        let (clicks, _) = performance.count_in(from, 1);
+        assert_eq!(clicks.len(), bar.len());
+        for (click, beat) in clicks.iter().zip(&bar) {
+            let start = beat.start - performance.bar_seconds[from];
+            assert!((click.start - start).abs() < 1e-9, "bar {from}");
+        }
+    }
     let none = performance.count_in(performance.bars.len(), 1);
     assert_eq!(none, (Vec::new(), 0.0));
 }
