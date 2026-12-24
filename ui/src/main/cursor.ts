@@ -87,7 +87,7 @@ export function installCursorFollow(
     const model = cursor && view.system?.modelStaves[cursor.staff];
     // Not in the focus layout: showing a panel would end it.
     // The instrument panel shows the kit already: the grid doesn't come up over it.
-    if (model?.instrument === 1 && !drumGridOffered && !dock.isFocusLayout() && dock.api.getPanel("instrument")?.api.isVisible !== true) {
+    if (model?.instrument === 1 && !drumGridOffered && !dock.isFocusLayout() && !dock.isVisible("instrument")) {
       drumGridOffered = true;
       // Not over the track overview when the click that brought the cursor here was in it (a drum
       // track's bar there): the overview stays where the user is working.

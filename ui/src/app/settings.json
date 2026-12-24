@@ -48,8 +48,6 @@
     {"id": "checkBars", "group": "checks", "label": "settingsCheckBars", "hint": "settingsCheckBarsHint", "default": true},
     {"id": "checkNotes", "group": "checks", "label": "settingsCheckNotes", "hint": "settingsCheckNotesHint", "default": true},
     {"id": "statusTips", "group": "tips", "label": "settingsStatusTips", "hint": "settingsStatusTipsHint", "default": true},
-    {"id": "leftHanded", "group": "fretboard", "label": "settingsLeftHanded", "hint": "settingsLeftHandedHint", "default": false},
-    {"id": "fretNumbers", "group": "fretboard", "label": "settingsFretNumbers", "hint": "settingsFretNumbersHint", "default": false},
     {"id": "statusTrack", "group": "cursorFields", "label": "statusFieldTrack", "default": true},
     {"id": "statusBar", "group": "cursorFields", "label": "statusFieldBar", "default": true},
     {"id": "statusBeat", "group": "cursorFields", "label": "statusFieldBeat", "default": true},
@@ -62,6 +60,8 @@
     {"id": "statusNotes", "group": "selectionFields", "label": "statusFieldNotes", "default": true},
     {"id": "statusTracks", "group": "selectionFields", "label": "statusFieldTracks", "default": true},
     {"id": "statusRange", "group": "selectionFields", "label": "statusFieldRange", "default": true},
-    {"id": "statusLength", "group": "selectionFields", "label": "statusFieldLength", "default": true}
+    {"id": "statusLength", "group": "selectionFields", "label": "statusFieldLength", "default": true},
+    {"id": "leftHanded", "group": "fretboard", "label": "settingsLeftHanded", "hint": "settingsLeftHandedHint", "default": false},
+    {"id": "fretNumbers", "group": "fretboard", "label": "settingsFretNumbers", "hint": "settingsFretNumbersHint", "default": false}
   ]
 }

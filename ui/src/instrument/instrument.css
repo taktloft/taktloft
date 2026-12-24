@@ -10,8 +10,6 @@ SPDX-License-Identifier: GPL-3.0-or-later
   flex-direction: column;
   height: 100%;
   overflow: hidden;
-  /* Its drawing changes while the music plays: nothing around it is laid out again. */
-  contain: strict;
 }
 
 .instrument-empty {
@@ -112,6 +110,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
   margin: 0 12px 8px;
   overflow: auto;
   scrollbar-width: thin;
+  /* Its drawing changes while the music plays: nothing around it is laid out again. */
+  contain: strict;
 }
 
 .instrument[data-low="true"] {

@@ -13,7 +13,7 @@ import { Icon } from "../icon";
 import type { PanelDefinition, PanelProps } from "../shell/registry";
 import { MenuButton, type MenuEntry } from "../widgets/popupmenu";
 import { Keys } from "./keys";
-import { createKit, KitChips, KitView } from "./kitview";
+import { createKit, KitChips, KitView, otherEntries } from "./kitview";
 import { noteName } from "./model";
 import { Neck } from "./neck";
 import type { Size } from "./parts";
@@ -110,9 +110,7 @@ function InstrumentPanel(props: PanelProps) {
         const now = kit.hitOn(pad.sounds)?.note.midi ?? kit.next(pad);
         list.push({ id: `sound-${sound.midi}`, label: `${pad.name()}: ${sound.name()}`, checked: now === sound.midi, run: () => kit.choose(pad, sound.midi) });
       }
-      for (const sound of kit.others()) {
-        list.push({ id: `sound-${sound.midi}`, label: sound.name, checked: kit.hitOn([sound]) !== undefined, disabled: !state.canEnter(), run: () => kit.hit([sound], sound.midi) });
-      }
+      list.push(...otherEntries(state, kit));
     }
     if (view() === "fretboard") {
       if (list.length > 0) list.push("separator");
@@ -153,7 +151,7 @@ function InstrumentPanel(props: PanelProps) {
             <Choice label={m.instrumentLabels()} options={[{ id: "notes", label: m.instrumentNotes(), on: !numbers() }, { id: "frets", label: m.instrumentFrets(), on: numbers() }]} choose={(id) => setSetting("fretNumbers", id === "frets")} />
           </Show>
           <Show when={(low() || narrow()) && entries().length > 0}>
-            <MenuButton id="instrument-options" class="instrument-options" title={m.instrumentOptions()} label={m.instrumentOptions()} entries={entries}>
+            <MenuButton id="instrument-options" class="instrument-options" title={m.instrumentOptions()} label={m.instrumentOptions()} entries={entries} overlay>
               <Icon name="ellipsis" />
             </MenuButton>
           </Show>

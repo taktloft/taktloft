@@ -6,6 +6,7 @@
 // menu (`.popup-menu` in style.css).
 
 import { createSignal, For, type JSX, onCleanup, Show } from "solid-js";
+import { Portal } from "solid-js/web";
 import { Icon, type IconName } from "../icon";
 import { placeMenu } from "../menuposition";
 
@@ -32,6 +33,9 @@ export function MenuButton(props: {
   /** What the button shows. */
   children: JSX.Element;
   entries: () => MenuEntry[];
+  /** In a panel: the menu lies over the whole window. The panels are below the toolbar, and in a
+   * small window the menu reaches up to it. */
+  overlay?: boolean;
 }): JSX.Element {
   const [open, setOpen] = createSignal(false);
   const [style, setStyle] = createSignal<JSX.CSSProperties>({});
@@ -107,6 +111,36 @@ export function MenuButton(props: {
     item.run();
   }
 
+  const list = () => (
+    <ul ref={menu} id={`${props.id}-menu`} class="popup-menu" classList={{ "popup-overlay": props.overlay }} role="menu" aria-label={props.label} tabindex="-1" style={style()} onKeyDown={keydown}>
+      <For each={props.entries()}>
+        {(entry) =>
+          entry === "separator" ? (
+            <li role="separator" />
+          ) : (
+            <li
+              role={entry.checked === undefined ? "menuitem" : "menuitemradio"}
+              aria-checked={entry.checked}
+              aria-disabled={entry.disabled}
+              tabindex="-1"
+              data-item={entry.id}
+              onClick={() => choose(entry)}
+            >
+              <span class="menu-check" aria-hidden="true">
+                {entry.checked ? "✓" : ""}
+              </span>
+              <Show when={entry.icon}>{(icon) => <Icon name={icon()} />}</Show>
+              <span class="menu-label">{entry.label}</span>
+              <Show when={entry.key}>
+                <kbd>{entry.key}</kbd>
+              </Show>
+            </li>
+          )
+        }
+      </For>
+    </ul>
+  );
+
   return (
     <>
       <button
@@ -128,33 +162,9 @@ export function MenuButton(props: {
         {props.children}
       </button>
       <Show when={open()}>
-        <ul ref={menu} id={`${props.id}-menu`} class="popup-menu" role="menu" aria-label={props.label} tabindex="-1" style={style()} onKeyDown={keydown}>
-          <For each={props.entries()}>
-            {(entry) =>
-              entry === "separator" ? (
-                <li role="separator" />
-              ) : (
-                <li
-                  role={entry.checked === undefined ? "menuitem" : "menuitemradio"}
-                  aria-checked={entry.checked}
-                  aria-disabled={entry.disabled}
-                  tabindex="-1"
-                  data-item={entry.id}
-                  onClick={() => choose(entry)}
-                >
-                  <span class="menu-check" aria-hidden="true">
-                    {entry.checked ? "✓" : ""}
-                  </span>
-                  <Show when={entry.icon}>{(icon) => <Icon name={icon()} />}</Show>
-                  <span class="menu-label">{entry.label}</span>
-                  <Show when={entry.key}>
-                    <kbd>{entry.key}</kbd>
-                  </Show>
-                </li>
-              )
-            }
-          </For>
-        </ul>
+        <Show when={props.overlay} fallback={list()}>
+          <Portal mount={button.ownerDocument.body}>{list()}</Portal>
+        </Show>
       </Show>
     </>
   );

@@ -5,6 +5,7 @@
 
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { m } from "../i18n";
+import { MenuButton, type MenuItem } from "../widgets/popupmenu";
 import { KIT_HEIGHT, KIT_WIDTH, otherSounds, type Pad, PADS, usualSound } from "./kit";
 import type { Shown } from "./model";
 import type { Size } from "./parts";
@@ -48,6 +49,17 @@ export function createKit(state: InstrumentState) {
 
 export type Kit = ReturnType<typeof createKit>;
 
+/** The sounds of the kit that no pad has, for a menu: an imported kit can have forty. */
+export function otherEntries(state: InstrumentState, kit: Kit): MenuItem[] {
+  return kit.others().map((sound) => ({
+    id: `sound-${sound.midi}`,
+    label: sound.name,
+    checked: kit.hitOn([sound]) !== undefined,
+    disabled: !state.canEnter(),
+    run: () => kit.hit([sound], sound.midi),
+  }));
+}
+
 export function KitChips(props: { state: InstrumentState; kit: Kit }) {
   const { kit } = props;
   return (
@@ -66,16 +78,17 @@ export function KitChips(props: { state: InstrumentState; kit: Kit }) {
           </span>
         )}
       </Show>
+      <For each={kit.others().filter((sound) => kit.hitOn([sound]))}>
+        {(sound) => (
+          <button type="button" data-midi={sound.midi} aria-pressed="true" disabled={!props.state.canEnter()} onClick={() => kit.hit([sound], sound.midi)}>
+            {sound.name}
+          </button>
+        )}
+      </For>
       <Show when={kit.others().length > 0}>
-        <span class="instrument-chip-group" role="group" aria-label={m.kitOthers()} title={m.kitOthers()}>
-          <For each={kit.others()}>
-            {(sound) => (
-              <button type="button" data-midi={sound.midi} disabled={!props.state.canEnter()} aria-pressed={kit.hitOn([sound]) !== undefined} onClick={() => kit.hit([sound], sound.midi)}>
-                {sound.name}
-              </button>
-            )}
-          </For>
-        </span>
+        <MenuButton id="instrument-others" title={m.kitOthers()} label={m.kitOthers()} entries={() => otherEntries(props.state, kit)} overlay>
+          {m.kitMore()}
+        </MenuButton>
       </Show>
     </span>
   );
