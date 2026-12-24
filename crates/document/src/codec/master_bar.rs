@@ -29,7 +29,7 @@ const MINOR_KEY: u8 = 1 << 5;
 const HAS_GROOVE: u8 = 1 << 6;
 
 // The second byte of flags (master bar version 3).
-const PICKUP: u8 = 1 << 0;
+const PICKUP: u8 = 1;
 /// The fermatas follow: how many, then each one's kind, Guitar Pro length and position.
 const FERMATAS: u8 = 1 << 1;
 /// The Guitar Pro length of a fermata that has none.

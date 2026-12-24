@@ -100,8 +100,9 @@ proptest! {
         let position = map.position(seconds);
         let exact = Rational::new((position * 1e6).round() as i64, 1_000_000);
         let again = map.seconds(exact);
-        // The rounding to a millionth of a whole note costs at most this much time.
-        let slack = 240.0 / 20.0 * 1e-6;
+        // The rounding to a millionth of a whole note costs at most this much time, at the
+        // slowest tempo under the longest fermata.
+        let slack = 240.0 / 20.0 * 3.0 * 1e-6;
         prop_assert!((again - seconds).abs() <= slack, "{seconds} s → {position} → {again} s");
     }
 

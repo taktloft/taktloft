@@ -222,6 +222,31 @@ mod tests {
         assert_eq!(score.holds(0)[0].end, Rational::new(1, 8));
     }
 
+    /// Beats that run over the end of the bar before don't end a hold.
+    #[test]
+    fn an_overfull_bar_before_does_not_end_a_hold() {
+        use NoteValue::{Quarter, Whole};
+        let mut ids = IdGen::new(1);
+        let mut score = score_in_four_four(&mut ids, 3);
+        let overfull = bar(&mut ids, &[&[Quarter; 6]]);
+        let bars = vec![overfull, bar(&mut ids, &[&[Whole]]), bar(&mut ids, &[])];
+        let region = MeterRegion {
+            id: ids.next_id(),
+            first_bar: score.master_bars[2].id,
+            last_bar: score.master_bars[2].id,
+            bars: vec![LocalBar {
+                id: ids.next_id(),
+                time_signature: score.master_bars[2].time_signature,
+                bar: bar(&mut ids, &[]),
+            }],
+        };
+        score.tracks[0].staves = vec![staff(ids.next_id(), bars, vec![region])];
+        let long = Fermata::new(Rational::ZERO, FermataKind::Long);
+        score.master_bars[1].fermatas.push(long);
+        let whole = hold(Rational::ZERO, Rational::ONE, FermataKind::Long);
+        assert_eq!(score.holds(1), [whole]);
+    }
+
     #[test]
     fn beats_of_a_track_in_its_own_meter_end_a_hold() {
         use NoteValue::Quarter;

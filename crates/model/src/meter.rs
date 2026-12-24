@@ -106,11 +106,20 @@ impl Score {
         let mut starts = Vec::with_capacity(self.master_bars.len() + 1);
         let mut position = Rational::ZERO;
         starts.push(position);
-        for index in 0..self.master_bars.len() {
-            position += self.bar_length(index);
+        for length in self.lengths() {
+            position += length;
             starts.push(position);
         }
         starts
+    }
+
+    /// How long each master bar is: only the first one can be a pickup.
+    fn lengths(&self) -> impl Iterator<Item = Rational> {
+        let bars = self.master_bars.iter().enumerate();
+        bars.map(|(index, bar)| match index {
+            0 => self.bar_length(0),
+            _ => bar.time_signature.bar_length(),
+        })
     }
 
     /// The staff's regions whose range exists, ordered by first bar, then by ID. The order
@@ -195,11 +204,21 @@ impl Score {
     /// lines are independent of the master bar lines; layout aligns staves by `start`, not by
     /// bar (plan §11).
     pub fn staff_timeline<'a>(&self, staff: &'a Staff) -> Vec<TimelineBar<'a>> {
-        let starts = self.master_bar_starts();
+        // Every edit asks for this, for whole songs: each length is worked out once.
+        let mut end = Rational::ZERO;
+        let spans: Vec<(Rational, Rational)> = self
+            .lengths()
+            .map(|length| {
+                let start = end;
+                end += length;
+                (start, length)
+            })
+            .collect();
         let placed = self.placed_regions(staff);
         let mut timeline = Vec::with_capacity(self.master_bars.len());
         let mut regions = placed.iter().peekable();
-        // What each master bar plays, for the simile signs after it.
+        // What each master bar plays, for the simile signs after it, if there are any.
+        let signs = staff.bars.iter().any(|bar| bar.simile.is_some());
         let mut played: Vec<Option<&Bar>> = Vec::new();
         let mut index = 0;
         while index < self.master_bars.len() {
@@ -210,7 +229,7 @@ impl Score {
             if let Some(p) = regions.peek()
                 && p.first == index
             {
-                let mut start = starts[index];
+                let mut start = spans[index].0;
                 for local in &p.region.bars {
                     timeline.push(TimelineBar {
                         id: local.id,
@@ -224,7 +243,9 @@ impl Score {
                     start += local.time_signature.bar_length();
                 }
                 index = p.last + 1;
-                played.resize(index, None);
+                if signs {
+                    played.resize(index, None);
+                }
                 regions.next();
                 continue;
             }
@@ -234,15 +255,19 @@ impl Score {
             let Some(bar) = staff.bars.get(index) else {
                 break;
             };
-            let simile = self.simile_outside(staff, index, &|i| covered(&placed, i));
-            let source = simile.and_then(|s| index.checked_sub(s.back()));
-            let source = source.and_then(|s| *played.get(s)?).unwrap_or(bar);
-            played.push(Some(source));
+            let mut source = bar;
+            if signs {
+                let simile = self.simile_outside(staff, index, &|i| covered(&placed, i));
+                let before = simile.and_then(|s| index.checked_sub(s.back()));
+                source = before.and_then(|b| *played.get(b)?).unwrap_or(bar);
+                played.push(Some(source));
+            }
+            let (start, length) = spans[index];
             timeline.push(TimelineBar {
                 id: master.id,
                 region: None,
-                start: starts[index],
-                length: starts[index + 1] - starts[index],
+                start,
+                length,
                 time_signature: master.time_signature,
                 bar,
                 played: source,
@@ -481,6 +506,23 @@ pub(crate) mod tests {
             score.region_problems(staff(&score)),
             vec![(riff_id, RegionProblem::BrokenRange)]
         );
+    }
+
+    #[test]
+    fn a_region_that_loses_an_overlap_covers_no_bar() {
+        let mut ids = IdGen::new(1);
+        let mut score = score_in_four_four(&mut ids, 5);
+        let four = [signature(4, 4), signature(4, 4)];
+        // The second starts on the first one's last bar, the third right after it.
+        for (first, last) in [(1, 2), (2, 3), (4, 4)] {
+            let region = region(&mut ids, &score, first, last, &four);
+            add_region(&mut score, region);
+        }
+        let covered: Vec<bool> = (0..5).map(|b| score.in_region(staff(&score), b)).collect();
+        assert_eq!(covered, [false, true, true, false, true]);
+        let next = region(&mut ids, &score, 3, 3, &four);
+        add_region(&mut score, next);
+        assert!(score.in_region(staff(&score), 3));
     }
 
     #[test]

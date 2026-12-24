@@ -68,12 +68,9 @@ impl Score {
     /// How much of its meter a bar leaves out at its start: a pickup of one quarter before 4/4
     /// starts at 3/4 of a bar. Zero for every other bar.
     pub fn pickup_gap(&self, bar: usize) -> Rational {
-        match self.master_bars.get(bar) {
-            Some(master) if self.is_pickup(bar) => {
-                master.time_signature.bar_length() - self.bar_length(bar)
-            }
-            _ => Rational::ZERO,
-        }
+        let full = self.master_bars.get(bar);
+        let full = full.map_or(Rational::ZERO, |b| b.time_signature.bar_length());
+        full - self.bar_length(bar)
     }
 
     /// The number a master bar has in the score. The first full bar is number 1, so a pickup
@@ -183,6 +180,23 @@ mod tests {
         assert_eq!(timeline[0].length, Rational::new(3, 8));
         assert_eq!(timeline[1].start, Rational::new(3, 8));
         assert_eq!(timeline[1].length, Rational::ONE);
+    }
+
+    /// A voice that rests for the whole bar says something once a word or a text is in it.
+    #[test]
+    fn a_rest_with_words_counts() {
+        let mut ids = IdGen::default();
+        let plain = song(&mut ids, &[&[(Quarter, true)], &[(Whole, false)]]);
+        let length = |change: &dyn Fn(&mut Beat)| {
+            let mut score = plain.clone();
+            change(&mut score.tracks[0].staves[1].bars[0].voices[0].beats[0]);
+            score.bar_length(0)
+        };
+        assert_eq!(length(&|b| b.text = "solo".into()), Rational::ONE);
+        assert_eq!(length(&|b| b.lyrics = vec!["la".into()]), Rational::ONE);
+        // A line of lyrics without a word here.
+        let quarter = Rational::new(1, 4);
+        assert_eq!(length(&|b| b.lyrics = vec![String::new()]), quarter);
     }
 
     #[test]

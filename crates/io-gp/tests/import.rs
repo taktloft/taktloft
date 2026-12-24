@@ -753,3 +753,35 @@ fn a_gp_bank_select_leaves_the_soundfont_bank_at_0() {
     assert_eq!(score.tracks[0].instrument.midi_program, 29);
     assert_eq!(score.tracks[0].instrument.midi_bank, 0);
 }
+
+/// Fermatas (#175) that can't be anywhere in the bar are left out, and the report says so.
+#[test]
+fn fermatas_outside_their_bar_are_left_out() {
+    let fermata = |offset: &str| {
+        format!(
+            "<Fermata><Type>Short</Type><Offset>{offset}</Offset><Length>0.5</Length></Fermata>"
+        )
+    };
+    let offsets = ["0/1", "7/2", "4/1", "-1/2", "1/0"].map(fermata).concat();
+    let with = format!("<Time>4/4</Time><Fermatas>{offsets}</Fermatas>");
+    let import = import_gpif(&FIXTURE.replacen("<Time>4/4</Time>", &with, 1)).unwrap();
+    let fermatas = import.score.master_bars[0].fermatas.iter();
+    let places: Vec<_> = fermatas.map(|f| f.offset).collect();
+    assert_eq!(places, [Rational::ZERO, Rational::new(7, 8)]);
+    assert_eq!(import.info.not_imported["MasterBar/Fermatas/Fermata"], 3);
+}
+
+/// A bar that says it has no simile sign (#179) isn't something left out; an unknown sign is.
+#[test]
+fn no_simile_sign_is_not_a_loss() {
+    let read = |sign: &str| {
+        let with = format!("<Clef>F4</Clef><SimileMark>{sign}</SimileMark>");
+        let import = import_gpif(&FIXTURE.replacen("<Clef>F4</Clef>", &with, 1)).unwrap();
+        let left_out = import.info.not_imported.into_iter();
+        left_out.filter(|(what, _)| what.contains("Simile")).count()
+    };
+    assert_eq!(
+        [read("None"), read(""), read("Simple"), read("Triple")],
+        [0, 0, 0, 1]
+    );
+}
