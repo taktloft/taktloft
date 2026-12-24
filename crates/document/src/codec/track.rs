@@ -3,9 +3,9 @@
 
 //! Tracks and staves: instruments, drum lanes and groups, tunings, colours and ID lists.
 
-use super::tables::{CLEFS, DRUM_GROUPS, INSTRUMENT_KINDS, PICKUPS};
+use super::tables::{CLEFS, DRUM_GROUPS, INSTRUMENT_KINDS, PICKUPS, SIMILES};
 use super::{Reader, Result, Writer};
-use model::{Clef, DrumGroup, DrumLane, DrumPiece, GpSound, Id, Instrument};
+use model::{Bar, Clef, DrumGroup, DrumLane, DrumPiece, GpSound, Id, Instrument, Simile};
 
 /// Format version of instruments: version 2 added the pickup and Guitar Pro's sound (version 1
 /// instruments have neither), version 3 the mixer volume and pan, version 4 the SoundFont bank
@@ -218,17 +218,52 @@ pub fn decode_tuning(bytes: &[u8]) -> Result<Vec<u8>> {
 }
 
 /// What a staff stores about one of its bars besides the notes.
-pub fn encode_bar_properties(clef: Clef) -> Vec<u8> {
-    let mut w = Writer::new(2);
-    w.u8(clef as u8);
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct BarProperties {
+    pub clef: Clef,
+    pub simile: Option<Simile>,
+}
+
+/// A bar without a simile sign.
+impl From<Clef> for BarProperties {
+    fn from(clef: Clef) -> BarProperties {
+        BarProperties { clef, simile: None }
+    }
+}
+
+impl From<&Bar> for BarProperties {
+    fn from(bar: &Bar) -> BarProperties {
+        BarProperties {
+            clef: bar.clef,
+            simile: bar.simile,
+        }
+    }
+}
+
+/// Format version of what a staff stores about a bar: version 2 added the simile sign (#179).
+/// Only a bar with one is written as version 2.
+const BAR_VERSION: u8 = 2;
+
+pub fn encode_bar_properties(bar: impl Into<BarProperties>) -> Vec<u8> {
+    let bar = bar.into();
+    let version = if bar.simile.is_some() { BAR_VERSION } else { 1 };
+    let mut w = Writer::with_version(3, version);
+    w.u8(bar.clef as u8);
+    if let Some(simile) = bar.simile {
+        w.u8(simile as u8);
+    }
     w.bytes
 }
 
-pub fn decode_bar_properties(bytes: &[u8]) -> Result<Clef> {
-    let mut r = Reader::new(bytes, "bar")?;
+pub fn decode_bar_properties(bytes: &[u8]) -> Result<BarProperties> {
+    let (mut r, version) = Reader::with_versions(bytes, "bar", BAR_VERSION)?;
     let clef = r.lookup(&CLEFS)?;
+    let simile = match version {
+        1 => None,
+        _ => Some(r.lookup(&SIMILES)?),
+    };
     r.finish()?;
-    Ok(clef)
+    Ok(BarProperties { clef, simile })
 }
 
 #[cfg(test)]
@@ -338,7 +373,18 @@ mod tests {
         assert_eq!(decode_tuning(&encode_tuning(&[])), Ok(Vec::new()));
         assert_eq!(
             decode_bar_properties(&encode_bar_properties(Clef::Neutral)),
-            Ok(Clef::Neutral)
+            Ok(Clef::Neutral.into())
         );
+        // Without a simile sign it stays as older versions read it.
+        assert_eq!(encode_bar_properties(Clef::Bass), [1, Clef::Bass as u8]);
+        for simile in SIMILES {
+            let bar = BarProperties {
+                clef: Clef::Alto,
+                simile: Some(simile),
+            };
+            let bytes = encode_bar_properties(bar);
+            assert_eq!(bytes[0], BAR_VERSION);
+            assert_eq!(decode_bar_properties(&bytes), Ok(bar));
+        }
     }
 }

@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The UI's TypeScript files generated from the engine's own types and constants (#376):
-//! `ui/src/bridge/api.gen.ts` (the JSON API of [`crate::api`]) and
-//! `ui/src/bridge/protocol.gen.ts` (the version and flags of the binary update of
+//! `ui/src/bridge/api.gen.ts` (the JSON API of [`crate::api`]), `stylesheet.gen.ts` (the
+//! stylesheet's part of it) and `ui/src/bridge/protocol.gen.ts` (the version and flags of the binary update of
 //! [`crate::protocol`], and the editor command marker of [`crate::edit`]).
 //!
 //! `docgen write` writes them and `docgen check` (in `./build.sh check`) fails when they
@@ -33,6 +33,7 @@ use crate::{edit, protocol, techniques};
 pub fn files() -> Vec<(&'static str, String)> {
     vec![
         ("ui/src/bridge/api.gen.ts", api()),
+        ("ui/src/bridge/stylesheet.gen.ts", stylesheet()),
         ("ui/src/bridge/protocol.gen.ts", protocol()),
     ]
 }
@@ -229,6 +230,7 @@ fn split_fields(body: &str) -> Vec<&str> {
 fn api() -> String {
     let cfg = Config::new().with_large_int("number");
     let mut out = header("crates/engine/src/typescript.rs", "#376");
+    out.push_str("\nimport type { StylesheetChange, StylesheetJson } from \"./stylesheet.gen\";\n");
     out.push_str("\n// ---- Names (crates/engine/src/api.rs, automation.rs, techniques.rs and the model) ----\n");
     union(&mut out, "A note value.", "NoteValueName", VALUE_NAMES);
     list(
@@ -237,6 +239,18 @@ fn api() -> String {
         "DYNAMIC_NAMES",
         "DynamicName",
         DYNAMIC_NAMES,
+    );
+    union(
+        &mut out,
+        "A simile sign: for one bar or for two.",
+        "SimileName",
+        SIMILE_NAMES,
+    );
+    union(
+        &mut out,
+        "A fermata: the triangle, the round sign, the square one.",
+        "FermataName",
+        FERMATA_NAMES,
     );
     union(
         &mut out,
@@ -334,7 +348,6 @@ fn api() -> String {
         "\n/** How many times a repeated range can be played (the engine's limit). */\n\
          export const MAX_REPEAT = {MAX_REPEAT};"
     );
-    stylesheet(&mut out);
 
     out.push_str("\n// ---- Requests (crates/engine/src/api.rs) ----\n");
     decl::<IdText>(&mut out, &cfg);
@@ -425,9 +438,16 @@ fn api() -> String {
 
 /// The stylesheet's JSON (module `crate::stylesheet`): one entry per [`StyleField`], typed by
 /// its default value.
-fn stylesheet(out: &mut String) {
+fn stylesheet() -> String {
+    let mut out = header("crates/engine/src/typescript.rs", "#376");
     let papers: Vec<&str> = Paper::ALL.iter().map(|p| p.key()).collect();
-    list(out, "The paper sizes.", "PAPER_NAMES", "PaperName", papers);
+    list(
+        &mut out,
+        "The paper sizes.",
+        "PAPER_NAMES",
+        "PaperName",
+        papers,
+    );
     let defaults = Stylesheet::default();
     let _ = writeln!(
         out,
@@ -467,6 +487,7 @@ fn stylesheet(out: &mut String) {
          export const STYLE_DEFAULTS: StylesheetJson = {};",
         serde_json::Value::Object(crate::stylesheet::stylesheet_json(&defaults))
     );
+    out
 }
 
 fn protocol() -> String {
@@ -533,6 +554,11 @@ fn protocol() -> String {
             protocol::FLAG_DIRTY,
             "The document changed since it was last saved.",
         ),
+        (
+            "FLAG_PICKUP",
+            protocol::FLAG_PICKUP,
+            "The first bar is a pickup bar: bar numbers start at 0.",
+        ),
     ];
     for (name, value, doc) in flags {
         constant(&mut out, doc, name, value.to_string());
@@ -573,11 +599,11 @@ fn protocol() -> String {
 mod tests {
     use super::*;
 
-    /// The generated text names only types it declares (or TypeScript's own), so the file
-    /// type-checks on its own; a type added to a field must be added to [`api`] too.
+    /// The generated text names only types it or the stylesheet's file declares (or
+    /// TypeScript's own); a type added to a field must be added to [`api`] too.
     #[test]
     fn every_named_type_is_declared() {
-        let text = api();
+        let text = api() + &stylesheet();
         let declared: Vec<&str> = text
             .lines()
             .filter_map(|l| l.strip_prefix("export type "))

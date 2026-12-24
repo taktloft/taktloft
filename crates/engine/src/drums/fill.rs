@@ -12,7 +12,7 @@ use crate::Error;
 
 /// The pulse of a bar: the beat that note values must not hide (a quarter in 4/4, a dotted
 /// quarter in 6/8, 9/8 and 12/8).
-pub(super) fn pulse_of(time: &timing::TimeSignature) -> Rational {
+pub(crate) fn pulse_of(time: &timing::TimeSignature) -> Rational {
     let (n, d) = (i64::from(time.numerator), i64::from(time.denominator));
     if d >= 8 && n > 3 && n % 3 == 0 {
         Rational::new(3, d)
@@ -54,7 +54,7 @@ fn within_pulse(at: Rational, length: Rational, pulse: Rational) -> bool {
 
 /// Rests from `from` to `to`, each a value that starts where it fits: on a multiple of its own
 /// length, and within a pulse or over whole pulses (a dotted rest only for a dotted pulse).
-pub(super) fn rests_between(
+pub(crate) fn rests_between(
     from: Rational,
     to: Rational,
     pulse: Rational,

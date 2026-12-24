@@ -74,7 +74,8 @@ Next to the **Play** button:
 - **Metronome:** a click on every beat, louder on the first beat of each bar. The slider next to
   it sets its volume, from silent to +6 dB (double-click for 0 dB); the volume is yours, the same
   for every song.
-- **Count-in:** one bar of clicks before the music starts.
+- **Count-in:** one bar of clicks before the music starts. Before a
+  [pickup bar](/how-to/pickup-bars/) it goes on until the pickup's beat.
 
 Speed, metronome and count-in apply from the next **Play**; the metronome's volume at once. Which
 values Taktloft starts with is in the [settings](/getting-started/settings/#playback).

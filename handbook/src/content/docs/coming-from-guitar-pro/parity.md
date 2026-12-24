@@ -28,7 +28,7 @@ You need a free GitHub account.
 ## By area
 
 - [Notation](https://github.com/taktloft/taktloft/issues?q=is:issue%20is:open%20label:gp-parity%20label:%22area:%20notation%22%20sort:reactions-%2B1-desc):
-  marks and symbols the score doesn't draw yet, such as fermatas, fingering and pickup bars.
+  marks and symbols the score doesn't draw yet, such as fingering and octave signs.
 - [Editing](https://github.com/taktloft/taktloft/issues?q=is:issue%20is:open%20label:gp-parity%20label:%22area:%20editing%22%20sort:reactions-%2B1-desc):
   ways to enter and change notes, such as entering notes on a staff without tab.
 - [Playback](https://github.com/taktloft/taktloft/issues?q=is:issue%20is:open%20label:gp-parity%20label:%22area:%20playback%22%20sort:reactions-%2B1-desc):

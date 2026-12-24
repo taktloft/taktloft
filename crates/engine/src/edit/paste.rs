@@ -376,8 +376,8 @@ fn fill_window(score: &Score, cursor: &CursorRef, t0: Rational, bars: u16) -> Op
     let end = timeline.last()?;
     let bar = timeline.get(want - 1).unwrap_or(end);
     let missing = Rational::integer(want.saturating_sub(timeline.len()) as i64);
-    let length = |b: &model::TimelineBar| b.time_signature.bar_length();
-    Some(bar.start + length(bar) + length(end) * missing - t0)
+    let new = end.time_signature.bar_length() * missing;
+    Some(bar.start + bar.length + new - t0)
 }
 
 /// The clip laid out `repeat` times one after the other, or over `window` (a fill). A clip of
@@ -397,13 +397,14 @@ fn expand(mut clip: Clip, options: &PasteOptions, window: Option<Rational>) -> C
             repeat * clip.master.len()
         };
         let master: Vec<_> = clip.master.iter().cycle().take(bars).cloned().collect();
-        let length = master.iter().map(|p| p.time_signature.bar_length()).sum();
+        let spans = clip.bar_spans();
+        let lengths = spans.iter().map(|&(_, length)| length).cycle().take(bars);
+        let length = lengths.clone().sum();
         let mut at = Rational::ZERO;
-        clip.bar_lines = master
-            .iter()
-            .map(|p| {
+        clip.bar_lines = lengths
+            .map(|bar| {
                 let line = at;
-                at += p.time_signature.bar_length();
+                at += bar;
                 line
             })
             .skip(1)

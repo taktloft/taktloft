@@ -43,7 +43,8 @@ use model::{AmpSpec, ChannelMix, InsertSpec, SoundSpec, StyleField, StyleValue};
 use model::{AutomationTarget, CurveShape};
 use model::{
     Beat, BeatProperties, Chord, Clef, DrumLanes, Duration, Groove, Humanize, Id, Instrument,
-    MasterBarProperties, MetaField, MeterRegion, Notation, Note, NoteEffects, NotePitch, Tempo,
+    MasterBarProperties, MetaField, MeterRegion, Notation, Note, NoteEffects, NotePitch, Simile,
+    Tempo,
 };
 use timing::TimeSignature;
 
@@ -347,6 +348,13 @@ pub enum Op {
     SetClef {
         staff: Id,
         clef: Clef,
+    },
+    /// Gives a bar of a staff a simile sign, or takes it away (#179). It counts only while the
+    /// bar has no beats, see [`model::Score::simile`].
+    SetSimile {
+        staff: Id,
+        bar: Id,
+        simile: Option<Simile>,
     },
     /// Adds a chord to a staff's list. Creates the chord; the `id` of `chord` is ignored.
     AddChord {
@@ -741,12 +749,17 @@ impl Document {
                     default: schema::read_default_clef(&map)?,
                     bars: bars
                         .iter()
-                        .map(|&(bar, _)| Ok((bar, schema::read_clef(&self.store, staff, bar)?)))
+                        .map(|&(bar, _)| {
+                            let stored = schema::read_bar_properties(&self.store, staff, bar)?;
+                            Ok((bar, stored.clef))
+                        })
                         .collect::<Result<_, Error>>()?,
                 };
                 map.insert(schema::CLEF_KEY, codec::encode_bar_properties(default))?;
                 for (bar, clef) in bars {
-                    map.insert(&schema::bar_key(bar), codec::encode_bar_properties(clef))?;
+                    let old = schema::read_bar_properties(&self.store, staff, bar)?;
+                    let new = codec::BarProperties { clef, ..old };
+                    map.insert(&schema::bar_key(bar), codec::encode_bar_properties(new))?;
                 }
                 Ok((None, undo))
             }
@@ -810,6 +823,7 @@ impl Document {
             | Op::SetTuning { .. }
             | Op::SetCapo { .. }
             | Op::SetClef { .. }
+            | Op::SetSimile { .. }
             | Op::AddChord { .. }
             | Op::SetChord { .. }
             | Op::RemoveChord { .. }) => self.perform_staves(op),

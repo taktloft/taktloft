@@ -27,6 +27,7 @@ import { SETTING_GROUPS, SETTING_TOPICS, settingShown, SETTINGS } from "../app/s
 import { openPageStyle, STYLE_GROUPS, subjectTitle } from "../app/stylesheet";
 import { panelDefinitions } from "../shell/registry";
 import { commandName, matchesCommand, shortcutCommands, shortcutLabel } from "../shortcuts";
+import { barIndex, barNumber } from "../barnumbers";
 
 export type SearchGroup = "recent" | "goto" | "lyrics" | "commands" | "settings" | "preferences" | "panels" | "tracks";
 
@@ -293,7 +294,7 @@ function sectionResults(hooks: SearchHooks): SearchResult[] {
       key: `section:${section.firstBar}`,
       group: "goto" as const,
       label,
-      detail: m.editCrumbBar({ n: section.firstBar + 1 }),
+      detail: m.editCrumbBar({ n: barNumber(section.firstBar) }),
       terms: lower(`${label} ${m.inspectorSection()}`),
       run: () => hooks.goTo(hooks.cursorAt()?.track ?? 0, section.firstBar),
     };
@@ -311,8 +312,9 @@ function placeResults(hooks: SearchHooks, query: string): SearchResult[] {
   const track = () => hooks.cursorAt()?.track ?? 0;
   const place = (key: string, label: string, run: () => void): SearchResult => ({ key, group: "goto", label, terms: "", run });
   const out: SearchResult[] = [];
-  if (n >= 1 && n <= hooks.barCount() && names("bar", m.editTabBar())) {
-    out.push(place(`bar:${n}`, m.searchGoToBar({ n }), () => hooks.goTo(track(), n - 1)));
+  const bar = barIndex(n);
+  if (bar >= 0 && bar < hooks.barCount() && names("bar", m.editTabBar())) {
+    out.push(place(`bar:${n}`, m.searchGoToBar({ n }), () => hooks.goTo(track(), bar)));
   }
   if (n >= 1 && n <= hooks.pageCount() && names("page", m.searchGoToPage({ n }))) {
     out.push(place(`page:${n}`, m.searchGoToPage({ n }), () => hooks.goToPage(track(), n - 1)));
@@ -330,7 +332,7 @@ function lyricResults(hooks: SearchHooks, lyrics: LyricText[], words: string[]):
       key: `lyrics:${l.track}:${l.bar}:${l.line}`,
       group: "lyrics" as const,
       label: l.text,
-      detail: `${m.editCrumbBar({ n: l.bar + 1 })} · ${tracks[l.track]?.name ?? ""}`,
+      detail: `${m.editCrumbBar({ n: barNumber(l.bar) })} · ${tracks[l.track]?.name ?? ""}`,
       terms: lower(l.text),
       run: () => hooks.goTo(l.track, l.bar),
     }));

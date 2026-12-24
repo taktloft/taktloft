@@ -37,6 +37,7 @@ mod beat;
 mod chord;
 mod duration;
 mod export;
+mod fermata;
 mod groove;
 mod ids;
 mod import;
@@ -47,7 +48,9 @@ mod meta;
 mod meter;
 mod mix;
 mod note;
+mod pickup;
 mod range;
+mod simile;
 mod spelling;
 mod stylesheet;
 mod track;
@@ -61,11 +64,13 @@ pub use chord::{
     name_from_pitches,
 };
 pub use export::ExportIssue;
+pub use fermata::{Fermata, FermataKind, Hold, set_fermata};
 pub use groove::{Groove, GrooveTemplate, SwingGrid, TemplateStep, TemplateTable};
 pub use import::{ImportIssue, ImportReport};
 pub use lyrics::{MAX_LYRIC_LINES, apply_lyrics_text, lyric_line, set_lyric_line, split_lyrics};
 pub use meter::{LocalBar, MeterRegion, RegionProblem, TimelineBar};
 pub use range::can_play;
+pub use simile::Simile;
 pub use spelling::{Diatonic, Spelled, spell};
 pub use stylesheet::{
     Align, Amount, Choice, MAX_LINE_CHARS, MAX_MARGIN_MM, Paper, STAFF_SIZE_MM, StyleField,

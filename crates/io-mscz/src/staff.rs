@@ -78,6 +78,8 @@ pub(crate) struct Measure {
     pub marks: Vec<Placed>,
     /// Where it changes, and to what.
     pub clefs: Vec<(Rational, String)>,
+    /// It has a simile sign, for one measure or two.
+    pub simile: Option<usize>,
 }
 
 /// What the song has of a measure; the first staff says it.
@@ -323,6 +325,8 @@ impl Reader<'_> {
         let mut whammy: Curve = Vec::new();
         // Grace notes after their main note are written before it.
         let mut after: Vec<Event> = Vec::new();
+        // It stands before what it is over.
+        let mut fermata = None;
         for element in elements(node) {
             let place = Place { measure: index, at };
             match element.tag_name().name() {
@@ -343,6 +347,7 @@ impl Reader<'_> {
                     }
                     if grace.is_none() {
                         event.play.whammy = std::mem::take(&mut whammy);
+                        event.play.fermata = fermata.take().or(event.play.fermata);
                         at = add(at, event.length)?;
                     }
                     self.push(index, voice, event);
@@ -354,15 +359,16 @@ impl Reader<'_> {
                     }
                 }
                 "Rest" => {
-                    let event = self.rest(place, element, &tuplets)?;
+                    let mut event = self.rest(place, element, &tuplets)?;
+                    event.play.fermata = fermata.take();
                     at = add(at, event.length)?;
                     self.push(index, voice, event);
                 }
                 "MeasureRepeat" | "RepeatMeasure" => {
-                    self.report.add(ImportIssue::SimileMarks);
                     let count = number::<usize>(element, "subtype").unwrap_or(1);
                     self.repeats.push((index, count.clamp(1, 4)));
                 }
+                "Fermata" => fermata = Some(chord::fermata(text(element, "subtype"))),
                 "TremoloBar" => whammy = chord::curve(element),
                 "Clef" => {
                     let kind = text(element, "concertClefType").to_string();
@@ -373,6 +379,10 @@ impl Reader<'_> {
                 "Spanner" => self.spanner(place, voice, element),
                 _ => self.around(place, voice, element),
             }
+        }
+        // One over the bar line.
+        if fermata.is_some() {
+            self.report.add(ImportIssue::Fermatas);
         }
         Ok(())
     }
@@ -602,7 +612,6 @@ impl Reader<'_> {
                 self.report.add(ImportIssue::SoundChanges);
                 Mark::Words(text::of(node))
             }
-            "Fermata" => return self.report.add(ImportIssue::Fermatas),
             _ => return,
         };
         self.mark(place, voice, mark);
@@ -623,7 +632,8 @@ impl Reader<'_> {
         self.mark(place, 0, Mark::Swing(Some(pair)));
     }
 
-    /// Fills measures that only say "the same again".
+    /// Measures that only say "the same again": a sign for one or two stays a sign, the others
+    /// are filled.
     fn repeat(&mut self) -> Result<()> {
         let mut added = 0;
         let mut done = 0;
@@ -634,7 +644,14 @@ impl Reader<'_> {
                 1 => index,
                 _ => self.group_start(index, count).unwrap_or(group),
             };
+            let sign = (count <= 2 && start >= done).then_some(count);
+            if sign.is_none() {
+                self.report.add(ImportIssue::SimileMarks);
+            }
             for index in start.max(done)..start.saturating_add(count) {
+                if let Some(measure) = self.measures.get_mut(index) {
+                    measure.simile = sign;
+                }
                 let Some(from) = index.checked_sub(count) else {
                     continue;
                 };
@@ -654,6 +671,10 @@ impl Reader<'_> {
                 }
                 done = index + 1;
             }
+        }
+        // Until here they had the notes for the ones that repeat them.
+        for measure in self.measures.iter_mut().filter(|m| m.simile.is_some()) {
+            measure.voices = Default::default();
         }
         Ok(())
     }

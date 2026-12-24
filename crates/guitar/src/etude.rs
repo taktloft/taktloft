@@ -158,6 +158,8 @@ pub fn score() -> Score {
             triplet_feel: TripletFeel::None,
             double_bar: false,
             free_time: false,
+            fermatas: Vec::new(),
+            pickup: false,
         })
         .collect();
     let mut tracks = vec![
@@ -241,6 +243,7 @@ fn track(ids: &mut IdGen, name: &str, tuning: &[u8]) -> Track {
 
 fn rest_bar(ids: &mut IdGen, clef: Clef) -> Bar {
     Bar {
+        simile: None,
         clef,
         voices: vec![Voice {
             slot: 0,

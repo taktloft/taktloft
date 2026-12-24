@@ -454,19 +454,12 @@ fn master_bars<'a>(
     last: usize,
 ) -> Vec<(&'a Bar, Rational)> {
     (first..=last)
-        .filter_map(|i| {
-            Some((
-                staff.bars.get(i)?,
-                score.master_bars[i].time_signature.bar_length(),
-            ))
-        })
+        .filter_map(|i| Some((staff.bars.get(i)?, score.bar_length(i))))
         .collect()
 }
 
 fn master_total(score: &Score, first: usize, last: usize) -> Rational {
-    (first..=last)
-        .map(|i| score.master_bars[i].time_signature.bar_length())
-        .sum()
+    (first..=last).map(|i| score.bar_length(i)).sum()
 }
 
 /// The staff's own bars of a region (nothing else is in the way).
@@ -603,9 +596,7 @@ fn plan(
             let (region, _) = existing.ok_or_else(|| rejected(Problem::NoRegion))?;
             let (first, last) =
                 range_of(score, region).ok_or_else(|| rejected(Problem::NoRegion))?;
-            let lengths: Vec<Rational> = (first..=last)
-                .map(|i| score.master_bars[i].time_signature.bar_length())
-                .collect();
+            let lengths: Vec<Rational> = (first..=last).map(|i| score.bar_length(i)).collect();
             let local = local_bars(region);
             let mut master = Vec::new();
             for slot in 0..VOICES {

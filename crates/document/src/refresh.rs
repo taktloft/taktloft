@@ -6,10 +6,11 @@
 
 use std::collections::HashMap;
 
+use crate::codec::BarProperties;
 use crate::{Change, Document, Error, mixer, schema, style};
 use loro::ContainerID;
 use loro::event::{ContainerDiff, Diff};
-use model::{Bar, Clef, Id, Section, Staff};
+use model::{Bar, Id, Section, Simile, Staff};
 
 /// A part of the store that changed and has to be read again. The variants are in the order
 /// they must be handled in: tracks before their staves, bars before their voices.
@@ -26,7 +27,7 @@ pub(super) enum Dirty {
     StaffProperties(Id),
     Regions(Id),
     Chords(Id),
-    Clef { staff: Id, bar: Id },
+    BarProperties { staff: Id, bar: Id },
     Voice { staff: Id, bar: Id, voice: u8 },
 }
 
@@ -61,7 +62,9 @@ pub(super) fn collect_dirty(diff: &ContainerDiff, dirty: &mut Vec<Dirty>) {
                     Some(schema::StaffKey::Tuning | schema::StaffKey::Capo) => {
                         dirty.push(Dirty::StaffProperties(staff));
                     }
-                    Some(schema::StaffKey::Bar(bar)) => dirty.push(Dirty::Clef { staff, bar }),
+                    Some(schema::StaffKey::Bar(bar)) => {
+                        dirty.push(Dirty::BarProperties { staff, bar })
+                    }
                     Some(schema::StaffKey::Voice { bar, voice }) => {
                         dirty.push(Dirty::Voice { staff, bar, voice });
                     }
@@ -128,15 +131,17 @@ impl Document {
                         self.changes.push(Change::Staff { staff });
                     }
                 }
-                Dirty::Clef { staff, bar } => {
-                    let clef = schema::read_clef(&self.store, staff, bar)?;
-                    self.update_clef(staff, bar, clef);
+                Dirty::BarProperties { staff, bar } => {
+                    let stored = schema::read_bar_properties(&self.store, staff, bar)?;
+                    self.update_bar(staff, bar, stored);
                 }
                 Dirty::Voice { staff, bar, voice } => {
                     let beats = schema::read_voice(&self.store, staff, bar, voice)?;
                     if let Some(target) = self.bar_mut(staff, bar) {
                         schema::set_voice(target, voice, beats);
+                        let simile = target.simile;
                         self.changes.push(Change::Bar { staff, bar });
+                        self.other_half_changed(staff, bar, simile);
                     }
                 }
             }
@@ -144,14 +149,32 @@ impl Document {
         Ok(())
     }
 
-    /// The clef of a master-grid bar. Local bars keep their clef in their region, which is
-    /// re-read as a whole.
-    fn update_clef(&mut self, staff: Id, bar: Id, clef: Clef) {
+    /// The clef and simile sign of a master-grid bar. Local bars keep their clef in their
+    /// region, which is re-read as a whole.
+    fn update_bar(&mut self, staff: Id, bar: Id, new: BarProperties) {
         let Some(&index) = self.bar_index.get(&bar) else {
             return;
         };
         if let Some(target) = self.staff_mut(staff) {
-            target.bars[index].clef = clef;
+            let target = &mut target.bars[index];
+            let old = std::mem::replace(&mut target.simile, new.simile);
+            target.clef = new.clef;
+            self.changes.push(Change::Bar { staff, bar });
+            self.other_half_changed(staff, bar, old);
+            self.other_half_changed(staff, bar, new.simile);
+        }
+    }
+
+    /// Half a double simile sign counts only with its other half (#179), so that bar changed too.
+    fn other_half_changed(&mut self, staff: Id, bar: Id, simile: Option<Simile>) {
+        let index = self.bar_index.get(&bar).copied();
+        let other = index.and_then(|index| match simile? {
+            Simile::Single => None,
+            Simile::DoubleFirst => index.checked_add(1),
+            Simile::DoubleSecond => index.checked_sub(1),
+        });
+        if let Some(other) = other.and_then(|index| self.score.master_bars.get(index)) {
+            let bar = other.id;
             self.changes.push(Change::Bar { staff, bar });
         }
     }
@@ -247,14 +270,16 @@ impl Document {
         self.reload_automation()
     }
 
-    /// The master bars are the same ones as before: a changed time or key signature moves
-    /// everything ([`Change::MasterBars`]); any other change concerns its own bar only.
+    /// The master bars are the same ones as before: a changed time or key signature or a pickup
+    /// bar moves everything ([`Change::MasterBars`]); any other change concerns its own bar only.
     fn report_master_bar_changes(
         &mut self,
         master_bars: &[model::MasterBar],
         sections: &[Section],
     ) {
-        let mut reset = false;
+        // A pickup bar more or less moves every bar and its number.
+        let pickup = |bars: &[model::MasterBar]| bars.first().is_some_and(|b| b.pickup);
+        let mut reset = pickup(master_bars) != pickup(&self.score.master_bars);
         let mut changed = Vec::new();
         for (new, old) in master_bars.iter().zip(&self.score.master_bars) {
             if new.time_signature != old.time_signature || new.key_signature != old.key_signature {

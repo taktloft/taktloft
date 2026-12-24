@@ -6,7 +6,7 @@
 //! voices, so a bandmate's edits elsewhere in the same bar survive a merge.
 
 mod cells;
-mod fill;
+pub(crate) mod fill;
 mod grid;
 mod triplets;
 

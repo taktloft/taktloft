@@ -7,7 +7,7 @@
 use std::collections::HashMap;
 
 use model::{
-    AutomationLane, AutomationTarget, ChannelMix, CurveShape, ExportIssue, Id, MasterBar, Score,
+    AutomationLane, AutomationTarget, ChannelMix, CurveShape, ExportIssue, Id, Score,
     db_from_gp_fader, gp_fader_from_db,
 };
 use timing::Rational;
@@ -39,6 +39,7 @@ pub(super) fn fit(score: &mut Score, issues: &mut Issues) -> HashMap<Id, Channel
         .any(|lane| of_master(lane) && !lane.points.is_empty());
     issues.add(ExportIssue::MasterVolume, master);
     let starts = score.master_bar_starts();
+    let lengths = score.bar_lengths();
     let mut strips = HashMap::new();
     let mut ids = model::IdGen::default();
     for track in &mut score.tracks {
@@ -82,8 +83,8 @@ pub(super) fn fit(score: &mut Score, issues: &mut Issues) -> HashMap<Id, Channel
             pan: Some(start_pan * 2.0 - 1.0),
             volume_linear: linear(&volume),
             pan_linear: linear(&pan),
-            volume_changes: changes(&volume, &score.master_bars, &starts, &mut fader),
-            pan_changes: changes(&pan, &score.master_bars, &starts, &mut |p| to_file(p)),
+            volume_changes: changes(&volume, &lengths, &starts, &mut fader),
+            pan_changes: changes(&pan, &lengths, &starts, &mut |p| to_file(p)),
         };
         issues.add(ExportIssue::Volumes, loud);
         sound.mixer_volume = strip.volume;
@@ -98,7 +99,7 @@ pub(super) fn fit(score: &mut Score, issues: &mut Issues) -> HashMap<Id, Channel
             };
             score.mixer.channels.push((Some(track.id), channel));
         }
-        let lanes = strip_lanes(&mut ids, track.id, &strip, &score.master_bars);
+        let lanes = strip_lanes(&mut ids, track.id, &strip, &lengths);
         score.automation.extend(lanes);
         strips.insert(track.id, strip);
     }
@@ -156,20 +157,20 @@ fn lines(points: &[model::AutomationPoint], starts: &[Rational]) -> (Vec<Placed>
 /// All but the first of `points` as a strip keeps them.
 fn changes(
     points: &[Placed],
-    bars: &[MasterBar],
+    lengths: &[Rational],
     starts: &[Rational],
     value: &mut dyn FnMut(f32) -> f32,
 ) -> Vec<StripPoint> {
     let mut out = Vec::new();
     for point in points.iter().skip(1) {
         let after = starts.partition_point(|&start| start <= point.at);
-        let bar = after.saturating_sub(1).min(bars.len().saturating_sub(1));
-        let (Some(&start), Some(master)) = (starts.get(bar), bars.get(bar)) else {
+        let bar = after.saturating_sub(1).min(lengths.len().saturating_sub(1));
+        let (Some(&start), Some(&length)) = (starts.get(bar), lengths.get(bar)) else {
             continue;
         };
         out.push(StripPoint {
             bar,
-            position: position(point.at - start, master.time_signature.bar_length()),
+            position: position(point.at - start, length),
             value: value(point.value),
             linear: point.linear,
         });

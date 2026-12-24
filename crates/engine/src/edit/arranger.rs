@@ -182,9 +182,20 @@ fn duplicate(
         .collect();
     // Content of the master-grid bars of every staff.
     let mut contents: Vec<(Id, usize, u8, Vec<model::Beat>)> = Vec::new();
+    let mut signs: Vec<(Id, usize, model::Simile)> = Vec::new();
     for staff in score.tracks.iter().flat_map(|t| &t.staves) {
         for (offset, bar) in staff.bars[range.clone()].iter().enumerate() {
-            for voice in &bar.voices {
+            let mut played = bar;
+            if let Some(sign) = score.simile(staff, range.start + offset) {
+                // The copy has other bars before it: a sign that repeats those before the
+                // range is written out, the others stay.
+                if offset >= sign.back() {
+                    signs.push((staff.id, offset, sign));
+                } else {
+                    played = score.played_bar(staff, range.start + offset);
+                }
+            }
+            for voice in &played.voices {
                 contents.push((staff.id, offset, voice.slot, voice.beats.clone()));
             }
         }
@@ -227,6 +238,13 @@ fn duplicate(
                     voice: slot,
                 },
                 beats,
+            })?;
+        }
+        for (staff, offset, simile) in signs {
+            doc.apply(Op::SetSimile {
+                staff,
+                bar: ids[offset],
+                simile: Some(simile),
             })?;
         }
         for (offset, at, tempo) in tempo {

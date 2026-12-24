@@ -38,6 +38,9 @@ export const FLAG_TITLE = 128;
 /** The document changed since it was last saved. */
 export const FLAG_DIRTY = 256;
 
+/** The first bar is a pickup bar: bar numbers start at 0. */
+export const FLAG_PICKUP = 512;
+
 /** Added to a column index: the start of the system that begins with that column (clefs and key signature in the page view). */
 export const START = 0x80000000;
 

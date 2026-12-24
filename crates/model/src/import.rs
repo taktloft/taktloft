@@ -24,7 +24,6 @@ pub enum ImportIssue {
     Ornaments,
     Fermatas,
     SimileMarks,
-    PickupBar,
     NavigationMarks,
     SlashNotation,
     SoundChanges,

@@ -754,6 +754,8 @@ fn section_score(beats: Vec<model::Beat>, groove: Option<model::Groove>) -> mode
             triplet_feel: TripletFeel::None,
             double_bar: false,
             free_time: false,
+            fermatas: Vec::new(),
+            pickup: false,
         }],
         sections: vec![model::Section {
             id: ids.next_id(),
@@ -784,6 +786,7 @@ fn section_score(beats: Vec<model::Beat>, groove: Option<model::Groove>) -> mode
                 tuning: vec![40, 45, 50, 55, 59, 64],
                 capo_fret: 0,
                 bars: vec![Bar {
+                    simile: None,
                     clef: Clef::Treble,
                     voices: vec![Voice { slot: 0, beats }],
                 }],

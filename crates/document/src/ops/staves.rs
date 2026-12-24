@@ -80,6 +80,18 @@ impl Document {
                     bars,
                 })
             }
+            Op::SetSimile { staff, bar, simile } => {
+                self.staff(staff).ok_or(Error::NotFound("staff", staff))?;
+                if !self.bar_index.contains_key(&bar) {
+                    return Err(Error::NotFound("master bar", bar));
+                }
+                let old = schema::read_bar_properties(&self.store, staff, bar)?;
+                let new = codec::BarProperties { simile, ..old };
+                self.staff_map(staff)
+                    .insert(&schema::bar_key(bar), codec::encode_bar_properties(new))?;
+                let simile = old.simile;
+                Ok((None, Action::Op(Op::SetSimile { staff, bar, simile })))
+            }
             Op::AddChord { staff, mut chord } => {
                 self.staff(staff).ok_or(Error::NotFound("staff", staff))?;
                 crate::check_chord(&chord)?;

@@ -9,6 +9,7 @@ import {
   FLAG_CAN_REDO,
   FLAG_CAN_UNDO,
   FLAG_DIRTY,
+  FLAG_PICKUP,
   FLAG_RESET,
   type Id,
   PAGE,
@@ -21,6 +22,7 @@ import {
 import type { Pos } from "./types";
 import { ViewTexts } from "./texts";
 import { movedStaves } from "./systems";
+import { setPickup } from "../barnumbers";
 
 const EMPTY = new Uint8Array(0);
 const EMPTY_BANDS = new Uint32Array(0);
@@ -89,6 +91,7 @@ export abstract class ViewUpdates extends ViewTexts {
     this.canUndo = (update.flags & FLAG_CAN_UNDO) !== 0;
     this.canRedo = (update.flags & FLAG_CAN_REDO) !== 0;
     this.dirty = (update.flags & FLAG_DIRTY) !== 0;
+    setPickup((update.flags & FLAG_PICKUP) !== 0);
     if (update.timings.total > 0) this.lastTimings = update.timings;
     if (update.cursor) this.takeCursor(update.cursor);
     else if (this.cursor) this.cursor = this.refind(this.cursor);

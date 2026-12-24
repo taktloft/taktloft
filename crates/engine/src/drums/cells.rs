@@ -34,6 +34,16 @@ pub(super) fn write_cell(
     hit: Option<(Dynamic, bool)>,
     triplet_beats: bool,
 ) -> Result<(), Error> {
+    // In a pickup bar a voice may rest for the whole bar, which is longer than the pickup: a
+    // hit starts the voice anew, or it would make the pickup a whole bar.
+    let filled: Rational = beats.iter().map(|(_, b)| b.bar_fill()).sum();
+    if hit.is_some() && filled > bar.0 && beats.iter().all(|(_, b)| b.is_rest()) {
+        doc.apply(Op::SetVoice {
+            voice,
+            beats: Vec::new(),
+        })?;
+        return write_cell(doc, voice, &[], at, step, bar, piece, hit, triplet_beats);
+    }
     if triplet_beats {
         if hit.is_none() {
             // A hit is cleared as its voice has it: from a triplet group, or straight.
@@ -68,7 +78,7 @@ pub(super) fn clear_span(
         else {
             return Ok(());
         };
-        let length = entry.time_signature.bar_length();
+        let length = entry.length;
         let pulse = pulse_of(&entry.time_signature);
         let triplet_beats = triplets::has_beats(&entry.time_signature);
         let found = voice_slots(entry.bar).into_iter().find_map(|slot| {
@@ -130,7 +140,7 @@ pub(super) fn divide_beat(
     else {
         return Ok(());
     };
-    let length = entry.time_signature.bar_length();
+    let length = entry.length;
     let pulse = pulse_of(&entry.time_signature);
     let Ok(plans) = triplets::plan_divide(entry.bar, start, division, straight) else {
         return Ok(());

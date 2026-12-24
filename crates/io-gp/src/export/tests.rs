@@ -201,3 +201,22 @@ fn a_stopped_export_has_no_file() {
         assert_eq!(asked, stop + 1);
     }
 }
+
+/// A fermata at the end of a bar whose meter was changed isn't in the bar.
+#[test]
+fn only_fermatas_inside_their_bar_are_written() {
+    use model::{Fermata, FermataKind};
+    use timing::Rational;
+    let mut score = fixtures().swap_remove(0).1;
+    let length = score.bar_length(0);
+    let inside = length * Rational::new(3, 4);
+    let at = |offset| Fermata::new(offset, FermataKind::Long);
+    score.master_bars[0].fermatas = vec![at(inside), at(length)];
+    let written = fit(score, None).score;
+    let places: Vec<_> = written.master_bars[0]
+        .fermatas
+        .iter()
+        .map(|f| f.offset)
+        .collect();
+    assert_eq!(places, [inside]);
+}

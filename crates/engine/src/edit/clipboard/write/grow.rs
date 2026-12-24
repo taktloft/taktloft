@@ -52,7 +52,7 @@ pub(super) fn append_missing_bars(
                 let end = t0 + clip.length;
                 let song_end = timeline
                     .last()
-                    .map_or(Rational::ZERO, |b| b.start + b.time_signature.bar_length());
+                    .map_or(Rational::ZERO, |b| b.start + b.length);
                 // The clip bar the song's end falls in, for the new bars' meters.
                 let have = clip_bar_at(clip, song_end - t0);
                 let mut at = song_end;
@@ -84,6 +84,8 @@ pub(super) fn append_missing_bars(
             triplet_feel: TripletFeel::None,
             double_bar: false,
             free_time: false,
+            fermatas: Vec::new(),
+            pickup: false,
         })
         .collect();
     doc.apply(Op::InsertMasterBars { before: None, bars })?;
@@ -105,12 +107,7 @@ fn clip_bar_at(clip: &Clip, offset: Rational) -> usize {
     if !clip.whole_bars {
         return 0;
     }
-    let mut at = Rational::ZERO;
-    for (i, properties) in clip.master.iter().enumerate() {
-        if offset <= at {
-            return i;
-        }
-        at += properties.time_signature.bar_length();
-    }
-    clip.master.len()
+    let spans = clip.bar_spans();
+    let found = spans.iter().position(|&(from, _)| offset <= from);
+    found.unwrap_or(spans.len())
 }
