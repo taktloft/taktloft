@@ -11,11 +11,12 @@ use model::{
     Clef, GpSound, IdGen, ImportReport, Instrument, InstrumentKind, Meta, Notation, Score, Track,
     instruments,
 };
+use timing::Rational;
 
 use crate::drums::Kit;
 use crate::export::FIELDS;
 use crate::part::{self, PartData, Sound, Strings};
-use crate::song::{Bars, Song};
+use crate::song::{Bars, Song, signature};
 use crate::staves::{Lane, StaffPlan, build};
 use crate::xml::{Node, child, children, content, number, text};
 use crate::{Import, Result, damaged, file};
@@ -67,7 +68,7 @@ pub fn import_text(text: &str) -> Result<Import> {
         data.measures.resize(count, silent);
         read.push((*id, data));
     }
-    let bars = song.bars(&mut ids, &mut report);
+    let bars = song.bars(&mut ids);
     let list = child(root, "part-list");
     let mut tracks = Vec::with_capacity(read.len());
     for (id, data) in read {
@@ -84,17 +85,24 @@ pub fn import_text(text: &str) -> Result<Import> {
             &mut report,
         ));
     }
-    Ok(Import {
-        score: Score {
-            meta: song_info(root),
-            master_bars: bars.master,
-            sections: bars.sections,
-            tempo_changes: bars.tempo,
-            tracks,
-            ..Score::default()
-        },
-        report,
-    })
+    let mut score = Score {
+        meta: song_info(root),
+        master_bars: bars.master,
+        sections: bars.sections,
+        tempo_changes: bars.tempo,
+        tracks,
+        ..Score::default()
+    };
+    let length = bars.lengths.first().copied().unwrap_or(Rational::ZERO);
+    if score.is_pickup(0) && score.bar_length(0) != length {
+        // Nothing in it says how long it is (it is silent): the time signature does.
+        if let Some(first) = score.master_bars.first_mut()
+            && let Some(own) = signature(length, first.time_signature)
+        {
+            first.time_signature = own;
+        }
+    }
+    Ok(Import { score, report })
 }
 
 /// The parts with their measures, whichever way round the file has them.

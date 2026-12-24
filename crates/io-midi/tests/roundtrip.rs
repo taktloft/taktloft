@@ -25,7 +25,7 @@ fn check(score: &Score) {
     for track in &score.tracks {
         for staff in &track.staves {
             assert_eq!(staff.bars.len(), score.master_bars.len());
-            for (bar, master) in staff.bars.iter().zip(&score.master_bars) {
+            for (bar, length) in staff.bars.iter().zip(score.bar_lengths()) {
                 for voice in &bar.voices {
                     let fill: Rational = voice.beats.iter().map(Beat::bar_fill).sum();
                     let beats: Vec<_> = voice
@@ -33,7 +33,7 @@ fn check(score: &Score) {
                         .iter()
                         .map(|b| (b.duration, b.notes.len()))
                         .collect();
-                    assert_eq!(fill, master.time_signature.bar_length(), "{beats:?}");
+                    assert_eq!(fill, length, "{beats:?}");
                 }
             }
         }
@@ -179,11 +179,22 @@ fn song() -> impl Strategy<Value = Score> {
                     triplet_feel: TripletFeel::None,
                     double_bar: false,
                     free_time: false,
+                    fermatas: Vec::new(),
+                    pickup: false,
                 });
                 staff.bars.push(Bar {
+                    simile: None,
                     clef: Clef::Treble,
                     voices: vec![Voice { slot: 0, beats }],
                 });
+            }
+            // A short first bar with notes is read as a pickup.
+            let sounds = staff.bars[0].beats().any(|b| !b.is_rest());
+            if let [first, second, ..] = score.master_bars.as_mut_slice()
+                && first.time_signature.numerator < second.time_signature.numerator
+                && sounds
+            {
+                (first.time_signature, first.pickup) = (second.time_signature, true);
             }
             score.tracks.push(Track {
                 id: ids.next_id(),
@@ -265,6 +276,7 @@ proptest! {
         let played = song.sections[0].first_bar.min(back.master_bars.len());
         for (a, b) in back.master_bars.iter().zip(&song.master_bars) {
             prop_assert_eq!(a.time_signature, b.time_signature);
+            prop_assert_eq!(a.pickup, b.pickup);
             prop_assert_eq!(a.key_signature, b.key_signature);
         }
         // Silence at the end isn't in the file.

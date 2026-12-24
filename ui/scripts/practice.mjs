@@ -7,7 +7,9 @@
 //
 //   node scripts/practice.mjs [URL] [--shots DIR]
 
-import { launchBrowser, needPlayer, poll } from "./browser.mjs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { fileChoosers, launchBrowser, needPlayer, poll } from "./browser.mjs";
 
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
 const shots = process.argv.includes("--shots") ? process.argv[process.argv.indexOf("--shots") + 1] : null;
@@ -27,6 +29,7 @@ const ready = async () => {
   await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
   await page.waitForFunction(() => document.querySelector(".lcd-tempo b")?.textContent !== "–", null, { timeout: 5000 });
 };
+const choosers = fileChoosers(page);
 await page.goto(url);
 await ready();
 const shot = async (name) => shots && (await page.screenshot({ path: `${shots}/${name}.png` }));
@@ -239,6 +242,56 @@ await page.evaluate(() => window.taktloft.settings.setSetting("speed", 80));
 await page.locator(".song-tab-new").click();
 await page.waitForFunction(() => document.querySelector("#speed .practice-percent")?.textContent === "80 %", null, { timeout: 8000 }).catch(() => undefined);
 check((await shown()) === "80 %", "a new song has the speed from the settings", await shown());
+
+// ---- A pickup bar, a simile sign and fermatas (#399, #179, #175) ----------------------------------
+
+const file = join(dirname(fileURLToPath(import.meta.url)), "../../docs/testing/m06/files/time.tlft");
+await score();
+const chooser = choosers.next();
+await page.keyboard.press("Control+o");
+await (await chooser).setFiles(file);
+const tracks = () => page.evaluate(() => window.taktloft.view.system?.tracks.map((t) => t.name).join());
+const opened = await poll(async () => (await tracks()) === "Guitar,Bass", { timeout: 15000 });
+check(!!opened, "the example song opens");
+await ready();
+await page.evaluate(() => {
+  const { setSetting } = window.taktloft.settings;
+  for (const [id, value] of Object.entries({ metronome: true, countIn: 1, silentCountIn: false, countdown: true, beatLights: true })) setSetting(id, value);
+});
+/** Plays from bar `from` (its index) until bar `to` and notes the engine's and the page's beats. */
+async function watched(from, to) {
+  await page.evaluate((bar) => window.taktloft.editorApi.goTo(0, bar), from);
+  await score();
+  await page.keyboard.press("Space");
+  const found = { numbers: [], beats: [] };
+  const add = (list, value) => value !== list.at(-1) && list.push(value);
+  await poll(
+    async () => {
+      const now = await page.evaluate(() => {
+        const { status } = window.taktloft.app.state.playback;
+        const light = [...document.querySelectorAll(".beat-lights i")].findIndex((i) => i.dataset.on === "true") + 1;
+        return { state: status.state, bar: status.bar, light, number: document.querySelector(".countdown-circle b")?.textContent };
+      });
+      if (now.state === "countIn" && now.number) add(found.numbers, now.number);
+      if (now.state === "playing" && now.bar < to && now.light > 0) add(found.beats, `${now.bar}:${now.light}`);
+      return now.state === "playing" && now.bar >= to;
+    },
+    { timeout: 30000, every: 15 },
+  );
+  await stop();
+  return { numbers: found.numbers.join(" "), beats: found.beats.join(" ") };
+}
+const start = await watched(0, 3);
+check(start.numbers === "1 2 3 4 1 2 3", "the count goes on until the pickup's beat", start);
+check(start.beats === "0:4 1:1 1:2 1:3 1:4 2:1 2:2 2:3 2:4", "the pickup is beat 4, and the bar with the sign has its beats", start);
+const held = await watched(7, 8);
+check(held.numbers === "1 2 3 4" && held.beats === "7:1 7:2 7:3 7:4", "a bar with a fermata has its four beats", held);
+await page.evaluate(() => window.taktloft.view.selectBars(0, 1));
+await score();
+await page.keyboard.press("l");
+await page.click("#speed");
+const named = await poll(async () => (await page.locator("#trainer-hint").textContent()).includes("bars 0–1"), { timeout: 5000 });
+check(!!named, "the menu numbers the bars as the score does", await page.locator("#trainer-hint").textContent());
 
 await context.close();
 await browser.close();

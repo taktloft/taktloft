@@ -98,6 +98,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>P</kbd> | Palm Mute ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>I</kbd> | Ausklingen lassen ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Umschalt</kbd>+<kbd>I</kbd> | Ausklingen beenden ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>Umschalt</kbd>+<kbd>H</kbd> | Fermate: alle Spuren halten hier ([Mehr](/how-to/fermatas/)) |
 | <kbd>X</kbd> | Dead Note (gedämpfte Note) ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>G</kbd> | Ghost Note ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>W</kbd> | Vibrato ([Mehr](/de/how-to/enter-tab/)) |

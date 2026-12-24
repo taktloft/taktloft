@@ -41,6 +41,21 @@ button** is the one with **100 %** in the toolbar.
 - [ ] Click **Metronome** while it plays: the click comes and goes at once.
 - [ ] Switch off **Beat lights** and **Countdown in large numbers**: both are gone at the next play.
 
+## With a pickup bar, fermatas and simile signs
+
+Open `docs/testing/m06/files/time.tlft`: a pickup of one quarter, a simile sign in bar 2, fermatas on
+the fourth beat of bars 7, 8 and 9. Switch the metronome, the beat lights and the countdown on.
+
+- [ ] Count-in **1**, play from the first note: 1 2 3 4, 1 2 3 in large numbers, then the pickup with the
+      fourth light, and bar 1 follows in time. With **4**: the same after four bars.
+- [ ] Bar 2 (the simile sign) has its four clicks and lights like bar 1.
+- [ ] Play from bar 7: at each sign the fourth light stays on as long as the notes are held, and the next
+      bar starts with the first light and a click.
+- [ ] Select bars 7 and 8, press <kbd>L</kbd>, trainer from 60 to 100 %, 20 % faster every 1 times, play:
+      the holds get shorter with each step like everything else, and each pass starts without a gap.
+- [ ] Trainer off, play the loop and press <kbd>+</kbd> while a note is held: the hold goes on, a little
+      faster.
+
 ## What it remembers
 
 - [ ] Save the demo song as a file, set 70 %, close the tab and open the file again: 70 %. A new song

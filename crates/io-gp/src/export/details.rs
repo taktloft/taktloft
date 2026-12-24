@@ -110,7 +110,11 @@ impl Song {
 
 fn bar(clef: Clef, beats: Vec<Beat>) -> Bar {
     let voices = vec![Voice { slot: 0, beats }];
-    Bar { clef, voices }
+    Bar {
+        simile: None,
+        clef,
+        voices,
+    }
 }
 
 fn guitar(song: &mut Song) -> Track {
@@ -317,6 +321,8 @@ pub(super) fn techniques() -> Score {
         triplet_feel: TripletFeel::None,
         double_bar: false,
         free_time: false,
+        fermatas: Vec::new(),
+        pickup: false,
     };
     let mut master_bars = vec![master(&mut song), master(&mut song), master(&mut song)];
     master_bars[0].repeat_start = true;

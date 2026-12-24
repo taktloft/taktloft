@@ -17,6 +17,7 @@ mod marks;
 mod measures;
 mod notes;
 mod part;
+mod similes;
 mod song;
 mod staves;
 mod strings;
@@ -31,6 +32,7 @@ pub use file::{compress, is_musicxml};
 pub use file::{decode, entry, is_archive, parse};
 pub use import::{import, import_text};
 pub use notes::other as techniques;
+pub use similes::write as similes;
 pub use write::Xml;
 
 /// The file name extensions of what this reads, without the dot. `.xml` is only read here: the

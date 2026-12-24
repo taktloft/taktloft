@@ -81,7 +81,7 @@ pub(super) fn undo_redo(doc: &mut Document, command: &EditCommand) -> Result<Out
             let timeline = score.staff_timeline(staff);
             timeline
                 .iter()
-                .find(|b| b.start <= place && place < b.start + b.time_signature.bar_length())
+                .find(|b| b.start <= place && place < b.start + b.length)
                 .map(|b| b.id)
         });
         if let Some(bar) = found {

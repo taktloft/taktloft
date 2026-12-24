@@ -39,6 +39,7 @@ pub fn decode_region(bytes: &[u8]) -> Result<MeterRegion> {
             id,
             time_signature,
             bar: Bar {
+                simile: None,
                 clef,
                 voices: Vec::new(),
             },
@@ -74,6 +75,7 @@ mod tests {
                         denominator: 16,
                     },
                     bar: Bar {
+                        simile: None,
                         clef: Clef::Bass,
                         voices: Vec::new(),
                     },
@@ -85,6 +87,7 @@ mod tests {
                         denominator: 16,
                     },
                     bar: Bar {
+                        simile: None,
                         clef: Clef::Bass,
                         voices: Vec::new(),
                     },

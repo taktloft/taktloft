@@ -648,7 +648,6 @@
   "importIssueOrnaments": "ornaments",
   "importIssueFermatas": "fermatas",
   "importIssueSimileMarks": "repeat-bar signs",
-  "importIssuePickupBar": "the pickup bar’s short length",
   "importIssueNavigationMarks": "some navigation marks (Coda, Segno)",
   "importIssueSlashNotation": "slash notation",
   "importIssueSoundChanges": "sound changes within the song",

@@ -22,6 +22,7 @@ mixer data of all versions in [gp-rse-sound](gp-rse-sound.md).
 **Related:** [gp-legacy-formats](gp-legacy-formats.md), [gp-rse-sound](gp-rse-sound.md),
 [open-source-licences](open-source-licences.md) (alphaTab's licence),
 [playback-order](playback-order.md) (repeats, endings, jumps, triplet feel),
+[gpif-time-marks](gpif-time-marks.md) (fermatas, simile signs, nested tuplets),
 [rust-crates](rust-crates.md) (XML and ZIP crates), [music-fonts](music-fonts.md) (drum
 positions), [guitar-physical-model](guitar-physical-model.md) (the engine that plays bends,
 slides and accents), [neural-guitar-synthesis](neural-guitar-synthesis.md) (note fields exported
@@ -84,8 +85,8 @@ and its neighbours (`Gp7To8Importer.ts`, `PartConfiguration.ts`, `../model/Autom
   in alphaTab); `<Directions>` with `<Target>` (Coda, DoubleCoda, Segno, SegnoSegno, Fine) and
   `<Jump>` (DaCapo…, DaSegno… — GP writes "DaSegno" for "Dal Segno", DaCoda, DaDoubleCoda);
   `<TripletFeel>` (NoTripletFeel, Triplet8th, Triplet16th, Dotted8th, Dotted16th, Scottish8th,
-  Scottish16th); `<DoubleBar/>`, `<FreeTime/>`; `<Fermatas><Fermata><Type>Short</Type>
-  <Offset>1/2</Offset><Length>0.26</Length>`. **verified**: alphaTab's test files (none in the
+  Scottish16th); `<DoubleBar/>`, `<FreeTime/>`; `<Fermatas>`
+  ([gpif-time-marks](gpif-time-marks.md)). **verified**: alphaTab's test files (none in the
   benchmark); playback meaning in [playback-order](playback-order.md). alphaTab clears the
   double-bar flag on the last master bar because GP sometimes sets it by mistake. **reported**
 
@@ -117,6 +118,14 @@ and its neighbours (`Gp7To8Importer.ts`, `PartConfiguration.ts`, `../model/Autom
   (2026-12-03), so it came from the benchmark (unchecked since 2026-11-17). alphaTab also reads
   Chord, Arpeggio, FreeText, Legato, Ottavia, Lyrics, Slashed, DeadSlapped, Golpe, Timer, Brush,
   PickStroke, VibratoWTremBar, Barre, Rasgueado. **reported**
+- **Pickup bar:** an empty `<Anacrusis />` in `<MasterTrack>` marks the first bar; it keeps the
+  full time signature and holds fewer beats. alphaTab places tempo changes in it by its actual
+  length and counts the metronome from the end of a full bar. GP8's manual: with *Bar >
+  Anacrusis* on, the first **and the last** bar aren't marked red when they are short. GP3 to GP6
+  files have no such mark that we know. **verified**: alphaTab's `anacrusis.gp`,
+  `GpifParser.ts`, `MidiFileGenerator.ts` (main) and the
+  [GP8 user guide](https://static.guitar-pro.com/gp8/manual/Guitar-Pro-8-user-guide.pdf),
+  2026-12-24. Imported and written since then (#399).
 - **Marks of a whole beat** as imported since 2026-11-17 (`model::BeatMarks`), from alphaTab's
   `effects.gp`, `trills.gp`, `whammy-advanced.gp`, `other-effects.gp`: `<Tremolo>1/8|1/4|1/2
   </Tremolo>` is tremolo picking: the repeated value as a fraction of a quarter note, so 1/2 is
@@ -130,7 +139,7 @@ and its neighbours (`Gp7To8Importer.ts`, `PartConfiguration.ts`, `../model/Autom
   `Tapped`; `<Wah>Open</Wah>`. On a **note**: `<Trill>61</Trill>`, the MIDI note it alternates
   with (GP5 has a fret there). **verified**: the test files, 2026-11-17, against `effects.gp5`
   2026-12-24. Beat `<FreeText>` is imported since 2026-12-23
-  (#138), master bar `<FreeTime/>` is drawn (#139). Not imported (2026-12-23): fermatas, wide
+  (#138), master bar `<FreeTime/>` is drawn (#139). Not imported (2026-12-23): wide
   vibrato, wah-wah, fingering, rasgueado.
 - **Stroke marks:** `<Property name="PickStroke"><Direction>Down|Up</Direction>` (pick
   direction), `<Property name="Brush"><Direction>Down|Up</Direction>` (a strum) with
@@ -326,3 +335,5 @@ main, read 2026-12-24. Nobody has opened a file of it in Guitar Pro yet.
 - 2026-12-24: tremolo picking and trills corrected (#743): the fractions had been noted from memory,
   two of them swapped, and a trill's MIDI note was read as a fret.
 - 2026-12-24: writing files (#161), the capo in `Midi`. The part on importing not checked again.
+- 2026-12-24: pickup bars (#399); fermatas moved to [gpif-time-marks](gpif-time-marks.md) (#175).
+  Only those entries checked.

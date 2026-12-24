@@ -202,6 +202,12 @@ export function problemText(code: number, detail: string): string {
       return m.problemNoBeat();
     case 34:
       return m.problemDrumsDropped({ detail });
+    case 35:
+      return m.problemSimileFirst();
+    case 36:
+      return m.problemSimileLast();
+    case 37:
+      return m.problemSimileRegion();
     default:
       return m.problemUnknown({ code: String(code) });
   }

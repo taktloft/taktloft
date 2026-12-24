@@ -664,3 +664,59 @@ fn the_notation_of_each_track_is_imported() {
         );
     }
 }
+
+/// A pickup bar (#399) is as long as its beats, and what follows starts right after it.
+#[test]
+fn a_pickup_bar_is_imported() {
+    let score = import("gp/anacrusis.gp");
+    assert!(score.is_pickup(0));
+    let time = score.master_bars[0].time_signature;
+    assert_eq!((time.numerator, time.denominator), (4, 4));
+    let length = score.bar_length(0);
+    assert!(length < time.bar_length());
+    assert_eq!(score.master_bar_starts()[1], length);
+    assert!(score.master_bars.iter().skip(1).all(|b| !b.pickup));
+    // Other files have none.
+    assert!(!import("gp/notes.gp").is_pickup(0));
+}
+
+/// Fermatas (#175) are on the bar, at a place that the file gives in quarter notes.
+#[test]
+fn fermatas_are_imported() {
+    use model::FermataKind::{Long, Medium, Short};
+    let score = import("gp/fermata.gp");
+    let sixteenths = |bar: usize| -> Vec<_> {
+        let fermatas = score.master_bars[bar].fermatas.iter();
+        fermatas
+            .map(|f| {
+                let place = f.offset * timing::Rational::integer(16);
+                assert_eq!(place.den(), 1);
+                (place.num(), f.kind, f.gp_length.unwrap())
+            })
+            .collect()
+    };
+    let same = |kind, lengths: [u8; 5]| -> Vec<_> {
+        let places = [0, 2, 4, 8, 12].into_iter().zip(lengths);
+        places.map(|(at, length)| (at, kind, length)).collect()
+    };
+    assert_eq!(sixteenths(0), same(Short, [0, 0, 26, 50, 100]));
+    assert_eq!(sixteenths(1), same(Medium, [0, 50, 26, 50, 100]));
+    assert_eq!(sixteenths(2), same(Long, [100, 100, 50, 21, 0]));
+}
+
+/// Simile signs (#179) in every format that has them.
+#[test]
+fn simile_signs_are_imported() {
+    use model::Simile::{DoubleFirst, DoubleSecond, Single};
+    let score = import("gp/simile-mark.gp");
+    let staff = &score.tracks[0].staves[0];
+    let bars = 0..score.master_bars.len();
+    let signs: Vec<_> = bars
+        .filter_map(|b| Some((b, score.simile(staff, b)?)))
+        .collect();
+    let double = |bar| [(bar, DoubleFirst), (bar + 1, DoubleSecond)];
+    let single = |bar| [(bar, Single)].into_iter();
+    let expected = single(1).chain(double(4)).chain(single(7)).chain(double(8));
+    let expected: Vec<_> = expected.chain(single(11)).chain(double(15)).collect();
+    assert_eq!(signs, expected);
+}

@@ -361,6 +361,9 @@ impl Plan {
             (Vec::new(), 0.0)
         };
         let count_in_beats = count_in.len() as u32;
+        let count_in_beat = count_in
+            .get(1)
+            .map_or(count_in_length, |second| second.start);
         if settings.silent_count_in {
             count_in.clear();
         }
@@ -393,6 +396,7 @@ impl Plan {
             loop_occurrences,
             origin,
             count_in_beats,
+            count_in_beat,
             bar_beats: performance.beats_of(from_occurrence),
             training: settings
                 .trainer

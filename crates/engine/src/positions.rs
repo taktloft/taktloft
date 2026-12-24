@@ -12,12 +12,8 @@ impl Engine {
     /// width.
     pub fn playhead_x(&self, bar: usize, offset: f64) -> Option<f32> {
         let score = self.document.score();
-        let length = score
-            .master_bars
-            .get(bar)?
-            .time_signature
-            .bar_length()
-            .to_f64();
+        score.master_bars.get(bar)?;
+        let length = score.bar_length(bar).to_f64();
         // In the page view: x within the bar's system, with the column stretched.
         let (left, scale): (f32, f32) = match self.layout.system_of(bar) {
             Some((_, system)) => (self.layout.column_offset(bar), system.scale),

@@ -171,7 +171,7 @@ pub(super) fn merge(
         let ties = track.instrument.kind != InstrumentKind::Drums;
         let drums = !ties;
         for bar in score.staff_timeline(staff) {
-            let length = bar.time_signature.bar_length();
+            let length = bar.length;
             let bar_end = bar.start + length;
             if bar.start >= we || bar_end <= ws {
                 continue;

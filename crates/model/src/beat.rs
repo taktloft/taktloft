@@ -3,7 +3,7 @@
 
 //! Staves, bars, voices and beats.
 
-use crate::{Bend, Chord, Duration, Dynamic, Grace, Id, MeterRegion, Note, Score};
+use crate::{Bend, Chord, Duration, Dynamic, Grace, Id, MeterRegion, Note, Score, Simile};
 use timing::Rational;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -25,6 +25,8 @@ pub struct Staff {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Bar {
     pub clef: Clef,
+    /// The simile sign stored here; what counts is [`crate::Score::simile`].
+    pub simile: Option<Simile>,
     /// Only voices that have content, ordered by slot.
     pub voices: Vec<Voice>,
 }

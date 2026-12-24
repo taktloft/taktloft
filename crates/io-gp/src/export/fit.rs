@@ -78,7 +78,14 @@ pub(super) fn fit(mut score: Score, tracks: Option<&[usize]>) -> Fitted {
         fit_track(track, &mut stringed, &mut issues);
     }
     let strips = mix::fit(&mut score, &mut issues);
-    for bar in &mut score.master_bars {
+    let lengths = score.bar_lengths();
+    let bars = score.master_bars.iter_mut().zip(lengths);
+    for (index, (bar, length)) in bars.enumerate() {
+        bar.pickup &= index == 0;
+        bar.fermatas.retain(|f| f.offset < length);
+        for fermata in &mut bar.fermatas {
+            fermata.gp_length.get_or_insert(DEFAULT_FERMATA_LENGTH);
+        }
         bar.repeat_end = bar.repeat_end.map(|count| count.max(1));
     }
     Fitted {
@@ -88,6 +95,9 @@ pub(super) fn fit(mut score: Score, tracks: Option<&[usize]>) -> Fitted {
         issues: issues.0,
     }
 }
+
+/// The length of a fermata that didn't come from Guitar Pro, in percent: the middle.
+pub(super) const DEFAULT_FERMATA_LENGTH: u8 = 50;
 
 fn fit_meta(meta: &Meta) -> Meta {
     Meta {
@@ -152,10 +162,11 @@ fn fit_sections(score: &mut Score, issues: &mut Issues) {
 /// needs one and Taktloft plays 120 without it.
 fn fit_tempo(score: &mut Score) {
     let bars = &score.master_bars;
+    let lengths = score.bar_lengths();
     score.tempo_changes.retain(|c| c.bar < bars.len());
     for change in &mut score.tempo_changes {
-        if let Some(bar) = bars.get(change.bar) {
-            change.offset = place(change.offset, bar.time_signature.bar_length());
+        if let Some(&length) = lengths.get(change.bar) {
+            change.offset = place(change.offset, length);
         }
         let unit = TEMPO_UNITS
             .map(|(n, d)| Rational::new(n, d))

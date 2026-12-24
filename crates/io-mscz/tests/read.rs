@@ -8,9 +8,11 @@ mod common;
 use common::{PIANO, beats, chord, end, file, first, guitar, issues, note, start};
 use io_mscz::{Error, import};
 use model::{
-    Bend, DirectionJump, Fade, Grace, Hairpin, ImportIssue, NotePitch, Slap, StrokeDirection,
-    StrokeKind, slide,
+    Bend, DirectionJump, Fade, FermataKind, Grace, Hairpin, ImportIssue, NotePitch, Slap,
+    StrokeDirection, StrokeKind, slide,
 };
+
+use timing::Rational;
 
 const WHOLE_REST: &str =
     "<Rest><durationType>measure</durationType><duration>4/4</duration></Rest>";
@@ -234,6 +236,36 @@ fn slurs_on_a_string_are_hammer_ons() {
 }
 
 #[test]
+fn fermatas() {
+    let sign = |name: &str| format!("<Fermata><subtype>{name}</subtype></Fermata>");
+    let half = |fret| chord("half", &note(2, fret, ""));
+    let rest = "<Rest><durationType>half</durationType></Rest>";
+    let bar = sign("fermataShortAbove") + &half(5) + &sign("fermataLongBelow") + rest;
+    // Before version 3, and one over the bar line at the end.
+    let old = "<Articulation><subtype>ufermata</subtype></Articulation>";
+    let second = chord("whole", &(old.to_string() + &note(2, 5, ""))) + &sign("fermataAbove");
+    let song = guitar("4.40", &[&bar, &second]);
+    let found: Vec<Vec<_>> = song
+        .score
+        .master_bars
+        .iter()
+        .map(|b| b.fermatas.iter().map(|f| (f.offset, f.kind)).collect())
+        .collect();
+    let half = Rational::new(1, 2);
+    assert_eq!(
+        found,
+        [
+            vec![
+                (Rational::ZERO, FermataKind::Short),
+                (half, FermataKind::Long)
+            ],
+            vec![(Rational::ZERO, FermataKind::Medium)],
+        ]
+    );
+    assert_eq!(issues(&song), [(ImportIssue::Fermatas, 1)]);
+}
+
+#[test]
 fn marks_of_chords() {
     let song = |content: &str| guitar("4.40", &[&chord("whole", content)]);
     let marked = |subtype: &str| {
@@ -250,10 +282,6 @@ fn marks_of_chords() {
     let stroke = |subtype| beat(subtype).stroke.unwrap().direction;
     assert_eq!(stroke("stringsUpBow"), StrokeDirection::Up);
     assert_eq!(stroke("stringsDownBow"), StrokeDirection::Down);
-    assert_eq!(
-        issues(&marked("ufermataAbove")),
-        [(ImportIssue::Fermatas, 1)]
-    );
     assert_eq!(
         issues(&marked("ornamentMordent")),
         [(ImportIssue::Ornaments, 1)]
@@ -451,7 +479,26 @@ fn measures_that_repeat_others() {
     let one = chord("whole", &note(2, 1, ""));
     let two = chord("whole", &note(2, 2, ""));
     let song = guitar("4.40", &[&one, &same(1), &two, WHOLE_REST, &same(2)]);
-    assert_eq!(issues(&song), [(ImportIssue::SimileMarks, 2)]);
+    assert_eq!(issues(&song), []);
+    let staff = &song.score.tracks[0].staves[0];
+    let signs: Vec<_> = (0..5).map(|bar| song.score.simile(staff, bar)).collect();
+    use model::Simile::{DoubleFirst, DoubleSecond, Single};
+    // The sign stands in the second one of two measures.
+    let double = [Some(DoubleFirst), Some(DoubleSecond)];
+    assert_eq!(signs, [None, Some(Single), None, double[0], double[1]]);
+    // One for more measures is written out.
+    let four = [
+        &one,
+        &two,
+        &one,
+        &two,
+        &same(4),
+        WHOLE_REST,
+        WHOLE_REST,
+        WHOLE_REST,
+    ];
+    let song = guitar("4.40", &four);
+    assert_eq!(issues(&song), [(ImportIssue::SimileMarks, 1)]);
     let frets = |bar| {
         beats(&song.score, bar)
             .iter()
@@ -459,9 +506,8 @@ fn measures_that_repeat_others() {
             .map(|n| fretted(n).1)
             .collect::<Vec<_>>()
     };
-    assert_eq!((frets(1), frets(2)), (vec![1], vec![2]));
-    // The sign stands in the second one of two measures.
-    assert_eq!((frets(3), frets(4)), (vec![1], vec![2]));
+    assert_eq!((frets(4), frets(5)), (vec![1], vec![2]));
+    assert_eq!((frets(6), frets(7)), (vec![1], vec![2]));
     let old = guitar(
         "3.01",
         &[
@@ -469,7 +515,8 @@ fn measures_that_repeat_others() {
             "<RepeatMeasure><durationType>measure</durationType><duration>4/4</duration></RepeatMeasure>",
         ],
     );
-    assert_eq!(fretted(&beats(&old.score, 1)[0].notes[0]), (3, 1));
+    let sign = old.score.simile(&old.score.tracks[0].staves[0], 1);
+    assert_eq!(sign, Some(Single));
 }
 
 /// Guitar Pro files opened in MuseScore 4 have the strings an octave higher.
@@ -520,12 +567,14 @@ fn other_instruments_keep_their_pitches() {
         )
     );
     let piano = import(file("3.01", PIANO, &staff).as_bytes()).unwrap();
-    // The pickup bar is filled up with rests before the note.
+    // The pickup bar is as long as its note.
+    assert!(piano.score.is_pickup(0));
+    assert_eq!(piano.score.bar_length(0).to_f64(), 0.25);
     let sung = beats(&piano.score, 0).last().unwrap();
     assert_eq!(sung.notes[0].pitch, NotePitch::Pitched { midi: 61 });
     assert_eq!(sung.lyrics, ["", "la"]);
     assert_eq!(piano.score.master_bars[0].key_signature.accidentals, 2);
-    assert_eq!(issues(&piano), [(ImportIssue::PickupBar, 1)]);
+    assert_eq!(issues(&piano), []);
     assert!(piano.score.tracks[0].staves[0].bars[1].voices.is_empty());
 
     // A trumpet in B flat: written in D, it sounds in C. MuseScore 4 says how it sounds.

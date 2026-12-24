@@ -98,6 +98,7 @@
   "exportIssueStrumLengths": "how long strums take",
   "exportIssueTrills": "trills wider than a whole tone (they become a whole tone)",
   "exportIssueRingBreaks": "ring breaks",
+  "exportIssueFermatas": "fermatas where no beat starts",
   "exportIssueAutomation": "volume and pan curves",
   "cmdExportMusicXml": "Save the song as MusicXML for MuseScore, Dorico and other notation programs",
   "cmdExportMidi": "Save the song as a MIDI file, for a DAW",

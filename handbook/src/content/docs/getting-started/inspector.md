@@ -38,7 +38,7 @@ Every tile has a key in the score (hover over it to see it). From top to bottom:
   **−** and **+** make the note shorter or longer.
 - **Voice** 1 to 4, and **Strum** ([Strokes](/how-to/enter-tab/#strokes)).
 - **Dynamics:** *ppp* to *fff*, **Crescendo** and **Decrescendo**
-  ([Dynamics](/how-to/enter-tab/#dynamics)).
+  ([Dynamics](/how-to/enter-tab/#dynamics)), and the three [fermatas](/how-to/fermatas/).
 - **Technique:** palm mute, let ring, dead note, ghost note, hammer-on or pull-off, slide, bend,
   vibrato, accent, harmonic and tremolo picking. **More…** shows the rest: tapping, staccato,
   tenuto, heavy accent, artificial and pinch harmonic, legato slide, pre-bend, release, whammy
@@ -60,10 +60,11 @@ At the end slot of a bar the tab shows the ghost rest there
 - **Time signature** (with **Presets**), **Free time**
   ([Free time](/how-to/text-and-free-time/#free-time)), **key signature** and minor, and **A change reaches**:
   up to the next change, or only this bar.
+- **Pickup bar**, in the first bar only ([Pickup bars](/how-to/pickup-bars/)).
 - **Tempo** (× removes a tempo change) and **Tempo text** ("Allegro"; [Tempo marks](/how-to/automation/#tempo-marks-in-the-score)).
 - **Text on beat 1** ([Text above a beat](/how-to/text-and-free-time/#text-above-a-beat)).
 - **Section** name and letter; empty, they remove the section.
-- **Repeats and endings**, marks and jumps ([Repeats, endings and jumps](/how-to/repeats-and-jumps/)),
+- **Repeats and endings**, simile signs, marks and jumps ([Repeats, endings and jumps](/how-to/repeats-and-jumps/)),
   double bar and **triplet feel** with its mark
   ([The triplet feel of a bar](/how-to/swing-and-grooves/#the-triplet-feel-of-a-bar)).
 - Folded: **Groove** ([Swing and grooves](/how-to/swing-and-grooves/)) and **Meter of this

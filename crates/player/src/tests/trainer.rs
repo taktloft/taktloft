@@ -99,7 +99,35 @@ fn with_a_tempo_change() -> Score {
 
 #[test]
 fn every_step_starts_on_the_frame_the_pass_before_it_ends() {
-    let score = with_a_tempo_change();
+    // Bar 1 from its middle, the repeat of both bars, half of bar 2 at 120 and a quarter at 90.
+    steps_follow_each_other(&with_a_tempo_change(), 6.0 + 60.0 / 90.0);
+}
+
+#[test]
+fn a_fermata_in_the_loop_moves_the_steps_with_it() {
+    let hold = |quarter, kind| model::Fermata::new(Rational::new(quarter, 4), kind);
+    let seconds = 6.0 + 60.0 / 90.0;
+    // On the second quarter of bar 2: a second more at 120.
+    let mut score = with_a_tempo_change();
+    score.master_bars[2].fermatas = vec![hold(1, model::FermataKind::Long)];
+    steps_follow_each_other(&score, seconds + 1.0);
+    // On its third, up to where the loop ends: a quarter more at 90.
+    score.master_bars[2].fermatas = vec![hold(2, model::FermataKind::Medium)];
+    steps_follow_each_other(&score, seconds + 60.0 / 90.0);
+    // On the last of bar 1, which the loop plays twice: half a second more each time.
+    let mut score = with_a_tempo_change();
+    score.master_bars[1].fermatas = vec![hold(3, model::FermataKind::Medium)];
+    steps_follow_each_other(&score, seconds + 1.0);
+    // On the beat the loop starts with: the count-in doesn't wait for it.
+    let mut score = with_a_tempo_change();
+    score.master_bars[1].fermatas = vec![hold(2, model::FermataKind::Medium)];
+    let (_, length) = Performance::compile(&score).count_in(1, 2);
+    assert!((length - 4.0).abs() < 1e-9);
+}
+
+/// The trainer's steps on `score`, whose loop lasts `seconds`: every note and click where it
+/// belongs, and the next step where the passes of the one before end.
+fn steps_follow_each_other(score: &Score, seconds: f64) {
     // From the middle of bar 1 to three quarters into bar 2, over the tempo change, with a
     // count-in and the metronome.
     let settings = Settings {
@@ -117,24 +145,20 @@ fn every_step_starts_on_the_frame_the_pass_before_it_ends() {
         occurrence: None,
     };
     let origin = Origin::Start(from);
-    let mut plan = Plan::build(&score, origin, &settings, &Available::default()).unwrap();
+    let mut plan = Plan::build(score, origin, &settings, &Available::default()).unwrap();
     let (start, end) = plan.timeline.looping.unwrap();
     let performance = plan.timeline.performance.clone();
-    // Bar 1 from its middle, the repeat of both bars, half of bar 2 at 120 and a quarter at 90.
-    assert!(
-        (end - start - (6.0 + 60.0 / 90.0)).abs() < 1e-6,
-        "{start} {end}"
-    );
+    assert!((end - start - seconds).abs() < 1e-6, "{start} {end}");
     let mut at = 0;
     let mut border = plan.timeline.count_in;
     assert!((border - 4.0 / 0.6).abs() < 1e-6, "{border}");
     for step in 0..TRAINER.steps() {
         let speed = TRAINER.speed(step);
         assert_eq!(plan.timeline.speed, speed);
-        let following = next(&score, &plan, &settings, GUITAR_RATE);
+        let following = next(score, &plan, &settings, GUITAR_RATE);
         let ends = following.as_ref().map_or(at + 600_000, |(_, f)| *f);
         // The track and the clicks as they are played in this step.
-        let mut sequences = plan.sequences(&score, GUITAR_RATE, &[]);
+        let mut sequences = plan.sequences(score, GUITAR_RATE, &[]);
         let clicks = sequences.pop().unwrap();
         let ons = |mut sequence: Sequence| -> Vec<u64> {
             let mut out = Vec::with_capacity(4096);
@@ -169,6 +193,16 @@ fn every_step_starts_on_the_frame_the_pass_before_it_ends() {
         if step == 0 {
             assert_eq!(heard.drain(..8).count(), 8);
         }
+        // The lights are on the beat that clicks.
+        for frame in heard.iter().filter(|f| **f >= at) {
+            let t = *frame as f64 / GUITAR_RATE + 0.001;
+            let from_loop = plan.timeline.performance_seconds(t);
+            let clicked = beats.iter().rposition(|c| c.start <= from_loop).unwrap();
+            let one = beats[..=clicked].iter().rposition(|c| c.accent).unwrap();
+            let practice = plan.timeline.practice(t, GUITAR_RATE);
+            assert_eq!(practice.beat as usize, clicked - one + 1, "at {from_loop}");
+            assert_eq!(practice.speed, speed);
+        }
         same(heard, expected(beats.iter().map(|c| c.start).collect()));
         let mut notes: Vec<f64> = performance.parts[0].notes.iter().map(|n| n.start).collect();
         notes.dedup();
@@ -187,6 +221,104 @@ fn every_step_starts_on_the_frame_the_pass_before_it_ends() {
         (plan, at) = (then, begins);
         border = begins as f64 / GUITAR_RATE;
     }
+}
+
+/// Two quarters before a bar of 4/4, at 120 beats per minute.
+fn with_a_pickup() -> Score {
+    let score = score("gp/anacrusis.gp");
+    assert!(score.master_bars[0].pickup);
+    score
+}
+
+#[test]
+fn the_count_in_before_a_pickup_bar_ends_on_its_beat() {
+    let mut score = with_a_pickup();
+    // A hold on the pickup's first note isn't counted.
+    let hold = model::Fermata::new(Rational::ZERO, model::FermataKind::Medium);
+    score.master_bars[0].fermatas = vec![hold];
+    for bars in 1..=4 {
+        for speed in [0.5, 1.0, 2.0] {
+            let settings = Settings {
+                count_in: bars,
+                speed,
+                ..soundfont()
+            };
+            let plan = Plan::new(&score, 0, &settings).unwrap();
+            let t = &plan.timeline;
+            let beat = 0.5 / speed;
+            let beats = 4 * bars + 2;
+            assert!((t.count_in - f64::from(beats) * beat).abs() < 1e-9);
+            for k in 0..beats {
+                let counted = Status::CountIn {
+                    beat: k % 4 + 1,
+                    beats: 4,
+                    bar: k / 4 + 1,
+                    bars: bars + 1,
+                };
+                for within in [0.01, 0.99] {
+                    let at = (f64::from(k) + within) * beat;
+                    assert_eq!(t.status(at), counted, "{bars} bars at {speed}, {at}");
+                }
+            }
+            // Then the music, on beat 3.
+            assert!(matches!(t.status(t.count_in + 0.01), Status::Playing(c) if c.bar == 0));
+            assert_eq!(t.practice(t.count_in + 0.01, RATE).beat, 3);
+        }
+    }
+}
+
+#[test]
+fn a_pickup_off_the_beat_comes_after_the_last_count() {
+    let mut score = with_a_pickup();
+    let voice = &mut score.tracks[0].staves[0].bars[0].voices[0];
+    voice.beats.truncate(1);
+    voice.beats[0].duration.value = model::NoteValue::Eighth;
+    let settings = Settings {
+        count_in: 1,
+        ..soundfont()
+    };
+    let plan = Plan::new(&score, 0, &settings).unwrap();
+    let t = &plan.timeline;
+    let count = |seconds| match t.status(seconds) {
+        Status::CountIn { beat, bar, .. } => (bar, beat),
+        other => panic!("{other:?}"),
+    };
+    // Seven beats and a half: each is as long as in the music, the last one is cut.
+    assert!((t.count_in - 3.75).abs() < 1e-9);
+    let counted = [0.01, 0.49, 0.51, 2.01, 3.49, 3.51, 3.74].map(count);
+    let want = [(1, 1), (1, 1), (1, 2), (2, 1), (2, 3), (2, 4), (2, 4)];
+    assert_eq!(counted, want);
+    assert_eq!(t.practice(3.76, RATE).beat, 4);
+    assert_eq!(t.practice(4.01, RATE).beat, 1);
+}
+
+#[test]
+fn a_change_inside_a_fermata_goes_on_from_the_same_place() {
+    let mut score = with_a_pickup();
+    let hold = model::Fermata::new(Rational::new(1, 4), model::FermataKind::Long);
+    score.master_bars[1].fermatas = vec![hold];
+    let plan = |speed, offset| {
+        let settings = Settings {
+            speed,
+            ..soundfont()
+        };
+        let origin = Origin::Resume {
+            occurrence: 1,
+            bar: 1,
+            offset,
+            clock: 10.0,
+        };
+        Plan::build(&score, origin, &settings, &Available::default()).unwrap()
+    };
+    // Halfway through the held quarter (1.5 s at 100 %).
+    let Status::Playing(there) = plan(1.0, 0.0).timeline.status(10.0 + 0.5 + 0.75) else {
+        panic!("it plays");
+    };
+    assert!((there.offset - 0.375).abs() < 1e-6);
+    // At half the speed the rest of the hold lasts twice as long, on beat 2 all the while.
+    let slower = plan(0.5, there.offset).timeline;
+    let beat = |t| slower.practice(10.0 + t, RATE).beat;
+    assert_eq!([0.01, 1.49, 1.51, 2.51].map(beat), [2, 2, 3, 4]);
 }
 
 /// Renders `plan` for `frames`, going over to `then` at a frame if given.

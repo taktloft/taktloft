@@ -96,6 +96,16 @@
   padding: 2px 6px;
 }
 
+/* Signs of the music font sit on the baseline: lift them to the middle of the button. */
+.edit-glyph {
+  display: inline-block;
+  position: relative;
+  top: -0.3em;
+  font-family: Bravura, Inter, system-ui, sans-serif;
+  font-size: 18px;
+  line-height: 1;
+}
+
 .chord-fields {
   margin-top: 4px;
   padding-top: 6px;

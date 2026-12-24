@@ -9,6 +9,11 @@
   "textUsedBefore": "Texte in diesem Song",
   "problemNoBeat": "Hier ist kein Schlag, auf den ein Text passt.",
   "barFreeTime": "Freies Tempo (ohne Takt)",
+  "barPickup": "Auftakt",
+  "barPickupHint": "Das Stück beginnt mit einem Teil eines Takts: Dieser Takt ist nur so lang wie seine Noten, und Takt 1 ist der danach",
+  "cmdFermata": "Fermate: alle Spuren halten hier",
+  "paletteFermataShort": "Kurze Fermate",
+  "paletteFermataLong": "Lange Fermate",
   "barText": "Text auf Schlag 1",
   "strumLength": "Dauer des Anschlags",
   "strumNatural": "natürlich",
@@ -19,5 +24,11 @@
   "strumBefore": "{percent} % vor dem Schlag",
   "strumOnBeat": "auf dem Schlag",
   "strumStarts": "beginnt auf dem Schlag",
-  "strumEnds": "letzte Saite klingt auf dem Schlag"
+  "strumEnds": "letzte Saite klingt auf dem Schlag",
+  "barSimile": "Takte davor wiederholen",
+  "barSimileSingle": "Faulenzer: Dieser Takt wiederholt den davor, statt seiner Noten",
+  "barSimileDouble": "Doppelter Faulenzer: Dieser und der nächste Takt wiederholen die zwei davor, statt ihrer Noten",
+  "problemSimileFirst": "Vor diesem Takt gibt es keine Takte zum Wiederholen.",
+  "problemSimileLast": "Ein doppelter Faulenzer braucht diesen Takt und den danach.",
+  "problemSimileRegion": "Die Spur hat hier eine eigene Taktart, deshalb kann in diesem Takt kein Faulenzer stehen."
 }

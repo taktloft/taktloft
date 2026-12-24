@@ -10,6 +10,7 @@ use std::ops::Range;
 use model::Score;
 use timing::Rational;
 
+use crate::compile::holds;
 use crate::{Occurrence, TempoMap, TempoPoint};
 
 /// The bars of a range as occurrences on a timeline that starts at 0, and the tempo there.
@@ -27,7 +28,7 @@ pub fn bars_once(score: &Score, bars: Range<usize>) -> Once {
     let mut occurrences = Vec::with_capacity(bars.len());
     let mut position = Rational::ZERO;
     for bar in bars.clone() {
-        let length = score.master_bars[bar].time_signature.bar_length();
+        let length = score.bar_length(bar);
         occurrences.push(Occurrence {
             bar,
             pass: 1,
@@ -58,7 +59,7 @@ pub fn bars_once(score: &Score, bars: Range<usize>) -> Once {
         }
     }
     Once {
+        tempo: TempoMap::new(&points).held(&holds(score, &occurrences)),
         bars: occurrences,
-        tempo: TempoMap::new(&points),
     }
 }

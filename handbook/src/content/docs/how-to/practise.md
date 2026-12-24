@@ -53,7 +53,8 @@ loop goes on until you stop.
 ## Count-in
 
 Choose **1** to **4** bars, or **Off**. The clicks have the meter and the speed of the bar where
-the music starts. With **Silent (only shown)** you see the beats and hear nothing.
+the music starts. With **Silent (only shown)** you see the beats and hear nothing. Before a
+[pickup bar](/how-to/pickup-bars/#how-it-is-played) the count goes on until the pickup's beat.
 
 **Countdown in large numbers** shows each beat, and the bar of the count-in, large over the score.
 

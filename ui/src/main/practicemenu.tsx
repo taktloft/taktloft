@@ -7,6 +7,7 @@
 
 import "./practice.css";
 import { createEffect, createSignal, For, type JSX, on, onCleanup, Show } from "solid-js";
+import { barNumber } from "../barnumbers";
 import { aboutTime, clampPercent, labelled, percentOf, speedRange, type Trainer, TRAINER_LIMITS, trainerLength, trainerSpeeds } from "../app/practice";
 import { COUNT_INS, setSetting, settingDefinition, settingValue } from "../app/settings";
 import type { AppStore } from "../app/store";
@@ -327,7 +328,7 @@ function TrainerPart(props: Props & { songSeconds: () => number | null }) {
   const speeds = () => trainerSpeeds(trainer());
   const at = () => (trainer().on ? now()?.trainer : undefined);
 
-  /** What repeats: the looped bars and how long they last. Asked again when the loop changes. */
+  /** What repeats: the looped bars (their indices) and how long they last. Asked again when the loop changes. */
   const [loop, setLoop] = createSignal<{ first: number; last: number; seconds: number } | null>(null);
   createEffect(
     on([() => app.state.playback.looping, () => app.state.selection.cursor, props.songSeconds], () => {
@@ -339,7 +340,7 @@ function TrainerPart(props: Props & { songSeconds: () => number | null }) {
         .statusBar(target)
         .then((info) => {
           const found = info?.selection;
-          if (!stale) setLoop(found ? { first: found.firstBar + 1, last: found.lastBar + 1, seconds: found.seconds } : null);
+          if (!stale) setLoop(found ? { first: found.firstBar, last: found.lastBar, seconds: found.seconds } : null);
         })
         .catch(() => undefined);
     }),
@@ -357,7 +358,8 @@ function TrainerPart(props: Props & { songSeconds: () => number | null }) {
     const length = trainerLength(trainer(), seconds);
     const texts = { times: length.times, time: timeText(length.seconds) };
     if (!part) return m.practiceSongLength(texts);
-    return part.first === part.last ? m.practiceLoopLengthOne({ first: part.first, ...texts }) : m.practiceLoopLength({ first: part.first, last: part.last, ...texts });
+    const [first, last] = [barNumber(part.first), barNumber(part.last)];
+    return first === last ? m.practiceLoopLengthOne({ first, ...texts }) : m.practiceLoopLength({ first, last, ...texts });
   };
 
   const field = (key: keyof typeof TRAINER_LIMITS, label: string) => (

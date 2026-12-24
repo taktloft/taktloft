@@ -55,9 +55,11 @@ mod automation;
 mod clipboard;
 mod cursor;
 mod entry;
+pub(crate) mod fermata;
 mod lyrics;
 mod paste;
 mod selection;
+pub(crate) mod simile;
 mod staves;
 mod targets;
 #[cfg(test)]
@@ -362,6 +364,12 @@ pub enum Problem {
     /// A paste from another program left out drum notes whose sound the kit doesn't have (the
     /// detail is how many).
     DrumsDropped = 34,
+    /// A simile sign (#179) would have no bar, or no two, before it to repeat.
+    SimileFirst = 35,
+    /// A simile sign for two bars would need a bar after the last one.
+    SimileLast = 36,
+    /// Where a track has its own meter there are no simile signs.
+    SimileRegion = 37,
 }
 
 /// What a command did.

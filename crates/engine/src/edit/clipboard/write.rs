@@ -7,7 +7,9 @@
 use std::collections::HashMap;
 
 use document::{Document, Error, Op, VoiceRef};
-use model::{AutomationTarget, Beat, Duration, Id, InstrumentKind, NotePitch, Score};
+use model::{
+    AutomationTarget, Beat, Duration, Id, InstrumentKind, MasterBarProperties, NotePitch, Score,
+};
 use timing::Rational;
 
 use crate::edit::automation;
@@ -303,10 +305,9 @@ fn selection_for(
 ) -> Option<Selection> {
     let (_, staff) = staff_of(score, *staves.first()?)?;
     let timeline = score.staff_timeline(staff);
-    let length = |b: &model::TimelineBar| b.time_signature.bar_length();
     let first = timeline
         .iter()
-        .find(|b| b.start <= start && start < b.start + length(b))?;
+        .find(|b| b.start <= start && start < b.start + b.length)?;
     let last = timeline
         .iter()
         .rev()
@@ -331,7 +332,7 @@ fn selection_for(
     } else {
         beat_at(first, &|at| at == start)
     };
-    let last_end = last.start + length(last);
+    let last_end = last.start + last.length;
     let end_beat = if whole_bars || end >= last_end {
         None
     } else {
@@ -422,9 +423,7 @@ fn overwrite(
         };
         let timeline = score.staff_timeline(staff);
         if source.whole_bars {
-            let mut from = Rational::ZERO;
-            for (i, properties) in source.master.iter().enumerate() {
-                let length = properties.time_signature.bar_length();
+            for (i, &(from, length)) in source.bar_spans().iter().enumerate() {
                 let Some(bar) = timeline.get(here_index + i) else {
                     break;
                 };
@@ -443,12 +442,11 @@ fn overwrite(
                         ));
                     }
                 }
-                from += length;
             }
             continue;
         }
         for bar in &timeline {
-            let length = bar.time_signature.bar_length();
+            let length = bar.length;
             let bar_end = bar.start + length;
             if bar.start >= we || bar_end <= ws {
                 continue;
@@ -518,7 +516,7 @@ fn position_at(score: &Score, staff: Id, voice: u8, time: Rational) -> Option<(I
     let bar = score
         .staff_timeline(staff)
         .into_iter()
-        .find(|b| b.start <= time && time < b.start + b.time_signature.bar_length())?;
+        .find(|b| b.start <= time && time < b.start + b.length)?;
     let mut at = bar.start;
     let mut found = None;
     for beat in bar
@@ -534,6 +532,17 @@ fn position_at(score: &Score, staff: Id, voice: u8, time: Rational) -> Option<(I
         at += beat.bar_fill();
     }
     Some((bar.id, found))
+}
+
+/// The clip's bars as they are inserted in front of master bar `index`: only the first bar of
+/// the song can be a pickup bar.
+fn inserted(master: &[MasterBarProperties], index: usize) -> Vec<MasterBarProperties> {
+    let bars = master.iter().enumerate().map(|(i, bar)| {
+        let mut bar = bar.clone();
+        bar.pickup &= index + i == 0;
+        bar
+    });
+    bars.collect()
 }
 
 fn insert(
@@ -595,19 +604,14 @@ fn insert(
     let start = score.master_bar_starts()[index];
     doc.apply(Op::InsertMasterBars {
         before: Some(before),
-        bars: source.master.clone(),
+        bars: inserted(&source.master, index),
     })?;
     let ids = doc.created().to_vec();
-    let mut from = Rational::ZERO;
-    let mut starts = Vec::new();
-    for properties in &source.master {
-        starts.push(from);
-        from += properties.time_signature.bar_length();
-    }
+    let spans = source.bar_spans();
     for &(k, staff) in pairs {
         for (v, list) in source.staves[k].voices.iter().enumerate() {
-            for (i, properties) in source.master.iter().enumerate() {
-                let beats = bar_beats(list, starts[i], properties.time_signature.bar_length());
+            for (i, &(from, length)) in spans.iter().enumerate() {
+                let beats = bar_beats(list, from, length);
                 if !beats.is_empty() {
                     doc.apply(Op::SetVoice {
                         voice: VoiceRef {
@@ -622,14 +626,14 @@ fn insert(
         }
     }
     for (offset, tempo) in &source.tempo {
-        let i = starts
+        let i = spans
             .iter()
-            .rposition(|&s| s <= *offset)
+            .rposition(|&(from, _)| from <= *offset)
             .unwrap_or(0)
             .min(ids.len() - 1);
         doc.apply(Op::AddTempoChange {
             bar: ids[i],
-            offset: *offset - starts[i],
+            offset: *offset - spans[i].0,
             tempo: tempo.clone(),
         })?;
     }
@@ -658,22 +662,17 @@ fn paste_automation(
     if count == 0 {
         return Ok(());
     }
-    let mut starts = Vec::with_capacity(count);
-    let mut at = Rational::ZERO;
-    for properties in &clip.master[..count] {
-        starts.push(at);
-        at += properties.time_signature.bar_length();
-    }
+    let spans = clip.bar_spans();
+    let spans = &spans[..count];
     let mut jobs: Vec<(AutomationTarget, Vec<automation::NewPoint>)> = Vec::new();
     for lane in &clip.automation {
         let points: Vec<automation::NewPoint> = lane
             .points
             .iter()
             .filter_map(|&(offset, value, shape)| {
-                let i = starts.iter().rposition(|&s| s <= offset)?;
+                let i = spans.iter().rposition(|&(from, _)| from <= offset)?;
                 // Inside the bar the clip put it; at most at the target bar's end.
-                let bar = &score.master_bars[first + i];
-                let within = (offset - starts[i]).min(bar.time_signature.bar_length());
+                let within = (offset - spans[i].0).min(score.bar_length(first + i));
                 Some((first + i, within, value, shape))
             })
             .collect();

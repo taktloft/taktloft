@@ -87,7 +87,6 @@ pub(crate) fn read(
                     kind: StrokeKind::Arpeggio,
                 });
             }
-            "fermata" => report.add(ImportIssue::Fermatas),
             _ => {}
         }
     }

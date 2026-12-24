@@ -6,12 +6,14 @@
 // the UI applies like the answer to an edit. IDs are text ("1f3a.2c"); a value that differs
 // across a selection is "mixed".
 //
-// The types are generated from the Rust types into api.gen.ts (#376): change them there, in
-// Rust, and run `cargo run -p docgen -- write`. This file adds only what is the UI's own.
+// The types are generated from the Rust types into api.gen.ts and stylesheet.gen.ts (#376):
+// change them there, in Rust, and run `cargo run -p docgen -- write`. This file adds only what
+// is the UI's own.
 
 import type { ChordJson, JumpName, TargetName } from "./api.gen";
 
 export * from "./api.gen";
+export * from "./stylesheet.gen";
 
 /** A chord to add or to replace (`id` set). */
 export type ChordEdit = ChordJson;

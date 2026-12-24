@@ -5,11 +5,12 @@
 
 import { createSignal, For, Show } from "solid-js";
 import type { AppStore } from "../../app/store";
-import { type BarJson, JUMP_NAMES, type JumpName, MAX_REPEAT, TARGET_NAMES, type TargetName, type TripletFeel } from "../../bridge/api";
+import { type BarJson, JUMP_NAMES, type JumpName, MAX_REPEAT, type SimileName, TARGET_NAMES, type TargetName, type TripletFeel } from "../../bridge/api";
 import { m } from "../../i18n";
 import { FeelMark } from "./feelmark";
 import { Check, keepTyped, Row, SelectField, TextField, Toggles } from "./fields";
 import { change, useInspection } from "./inspection";
+import { barNumber } from "../../barnumbers";
 
 const KEYS: Array<[string, string]> = Array.from({ length: 15 }, (_, k): [string, string] => {
   const accidentals = k - 7;
@@ -33,6 +34,12 @@ const SIGNATURES: Array<[number, number]> = [
 
 const FEELS: TripletFeel[] = ["none", "triplet8th", "triplet16th", "dotted8th", "dotted16th", "scottish8th", "scottish16th"];
 
+/** The simile signs (#179) and their glyphs in the music font. */
+const SIMILES: Array<{ name: SimileName; glyph: string }> = [
+  { name: "single", glyph: "\uE500" },
+  { name: "double", glyph: "\uE501" },
+];
+
 export function BarFields(props: { app: AppStore }) {
   const data = useInspection();
   const bar = (): BarJson | null => data()?.bar ?? null;
@@ -41,7 +48,7 @@ export function BarFields(props: { app: AppStore }) {
     <Show when={bar()} fallback={<p class="pending">{m.inspectorNoTarget()}</p>}>
       {(b) => (
         <div class="edit-fields">
-          <p class="edit-bar-title">{m.inspectorBarNumber({ n: b().index + 1 })}</p>
+          <p class="edit-bar-title">{m.inspectorBarNumber({ n: barNumber(b().index) })}</p>
           <Row label={m.inspectorTimeSignature()}>
             <span class="edit-pair edit-time">
               <input
@@ -106,6 +113,9 @@ export function BarFields(props: { app: AppStore }) {
             ]}
             onCommit={(v) => setScope(v as "bar" | "untilNextChange")}
           />
+          <Show when={b().index === 0}>
+            <Check label={m.barPickup()} title={m.barPickupHint()} value={b().pickup} onCommit={(pickup) => void change(props.app, { bar: { pickup } })} />
+          </Show>
           <Row label={m.inspectorTempo()}>
             <span class="edit-pair">
               <input
@@ -197,6 +207,16 @@ export function BarFields(props: { app: AppStore }) {
               title: m.inspectorEndingPass({ pass }),
               pressed: (b().alternateEndings & (1 << (pass - 1))) !== 0,
               onToggle: () => void change(props.app, { bar: { alternateEndings: b().alternateEndings ^ (1 << (pass - 1)) } }),
+            }))}
+          />
+          <Toggles
+            label={m.barSimile()}
+            items={SIMILES.map(({ name, glyph }) => ({
+              text: glyph,
+              glyph: true,
+              title: name === "single" ? m.barSimileSingle() : m.barSimileDouble(),
+              pressed: b().simile === name,
+              onToggle: () => void change(props.app, { bar: { simile: b().simile === name ? null : name } }),
             }))}
           />
           <Toggles

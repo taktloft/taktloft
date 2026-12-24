@@ -62,7 +62,7 @@ impl Engine {
             if index < request.first_bar || index >= last {
                 continue;
             }
-            let length = entry.time_signature.bar_length();
+            let length = entry.length;
             let k = bars.len();
             bars.push(GridBar {
                 id: entry.id.to_string(),
@@ -74,7 +74,7 @@ impl Engine {
                     entry.time_signature.denominator,
                 ],
                 local: entry.region.is_some(),
-                division: triplets::divisions(entry.bar, &entry.time_signature),
+                division: triplets::divisions(entry.bar, &entry.time_signature, entry.length),
             });
             for (slot, (onset, beat)) in voice_slots(entry.bar).into_iter().flat_map(|slot| {
                 voice_beats(entry.bar, slot)
@@ -192,7 +192,7 @@ impl Engine {
             .into_iter()
             .find(|entry| entry.id == bar_id)
             .ok_or(crate::not_found("bar", bar_id))?;
-        let length = entry.time_signature.bar_length();
+        let length = entry.length;
         let pulse = pulse_of(&entry.time_signature);
         let at = Rational::new(i64::from(request.index), 1) * step;
         if at >= length {
@@ -362,9 +362,7 @@ impl Engine {
                     .find(|entry| entry.id == bar_id)
                     .ok_or(crate::not_found("bar", bar_id))?;
                 let start = Rational::new(i64::from(item.beat), 4);
-                if !triplets::has_beats(&entry.time_signature)
-                    || start >= entry.time_signature.bar_length()
-                {
+                if !triplets::has_beats(&entry.time_signature) || start >= entry.length {
                     return Err(Error::Request("that bar has no such beat".into()));
                 }
                 let straight = step_of(item.straight)?;
@@ -402,7 +400,7 @@ impl Engine {
                 else {
                     continue;
                 };
-                let length = entry.time_signature.bar_length();
+                let length = entry.length;
                 let pulse = pulse_of(&entry.time_signature);
                 let at = Rational::new(i64::from(index), 1) * step;
                 if at >= length {
