@@ -89,6 +89,8 @@ impl Window {
 
 /// Grids for exact times, by preference.
 const EXACT: [u8; 12] = [1, 2, 4, 3, 8, 6, 5, 7, 16, 12, 10, 24];
+/// Finer grids than this need more than one time that lies on them.
+const FINE: u8 = 8;
 /// Grids for played ones, with what a finer one costs, as a part of the window.
 const PLAYED: [(u8, f64); 6] = [
     (1, 0.0),
@@ -115,6 +117,7 @@ pub(crate) fn windows(
     ends: &[Fine],
 ) -> Vec<Window> {
     let mut found: Vec<Window> = Vec::new();
+    let mut inner: Vec<Vec<Fine>> = Vec::new();
     let mut offset = Rational::ZERO;
     let mut span = Rational::new(1, 4);
     while offset < bar {
@@ -143,16 +146,22 @@ pub(crate) fn windows(
         let (steps, fit) = grid(ruler, window.length, span, &starts, &ends);
         (window.steps, window.fit) = (steps, fit);
         found.push(window);
+        inner.push(starts);
         offset += span;
+    }
+    // Next to played notes, one that is exactly on a very fine grid is there by chance.
+    if found.iter().any(|w| w.fit == Fit::Guess) {
+        for (window, starts) in found.iter_mut().zip(&inner) {
+            if window.steps > FINE {
+                window.steps = played(ruler, window.length, window.span, starts);
+                window.fit = Fit::Guess;
+            }
+        }
     }
     quarter_triplets(ruler, found, starts, ends)
 }
 
 fn grid(ruler: Ruler, length: Fine, span: Rational, starts: &[Fine], ends: &[Fine]) -> (u8, Fit) {
-    // A file with few ticks fits every fine grid; and no note is shorter than a 256th.
-    let usable = |steps: u8| {
-        length >= 2 * ruler.tick * Fine::from(steps) && span.den() * i64::from(steps) <= 256
-    };
     // Exact is as close as whole ticks can be.
     let exact = |times: &[Fine], steps: u8| {
         times
@@ -162,14 +171,29 @@ fn grid(ruler: Ruler, length: Fine, span: Rational, starts: &[Fine], ends: &[Fin
     let find = |fits: &dyn Fn(u8) -> bool| {
         EXACT
             .into_iter()
-            .find(|&s| (s == 1 || usable(s)) && fits(s))
+            .find(|&s| usable(ruler, length, span, s) && fits(s))
     };
-    if let Some(steps) = find(&|s| exact(starts, s) && exact(ends, s)) {
+    // Notes are often shorter than written, by any amount: an end that needs a very fine grid is
+    // one of those.
+    let alone = |s: u8| s > FINE && find(&|t| exact(starts, t)).is_some_and(|t| t <= FINE);
+    if let Some(steps) = find(&|s| exact(starts, s) && exact(ends, s) && !alone(s)) {
         return (steps, Fit::Exact);
     }
     if let Some(steps) = find(&|s| exact(starts, s)) {
         return (steps, Fit::Starts);
     }
+    (played(ruler, length, span, starts), Fit::Guess)
+}
+
+/// Whether a grid can be used at all: a file with few ticks fits every fine one, and no note is
+/// shorter than a 256th.
+fn usable(ruler: Ruler, length: Fine, span: Rational, steps: u8) -> bool {
+    let wide = length >= 2 * ruler.tick * Fine::from(steps);
+    steps == 1 || (wide && span.den() * i64::from(steps) <= 256)
+}
+
+/// The grid closest to starts that are on none.
+fn played(ruler: Ruler, length: Fine, span: Rational, starts: &[Fine]) -> u8 {
     let cost = |(steps, cost): (u8, f64)| {
         let off: f64 = starts
             .iter()
@@ -179,9 +203,9 @@ fn grid(ruler: Ruler, length: Fine, span: Rational, starts: &[Fine], ends: &[Fin
     };
     let best = PLAYED
         .into_iter()
-        .filter(|(steps, _)| *steps == 1 || usable(*steps))
+        .filter(|(steps, _)| usable(ruler, length, span, *steps))
         .min_by(|a, b| cost(*a).total_cmp(&cost(*b)));
-    (best.map_or(1, |(steps, _)| steps), Fit::Guess)
+    best.map_or(1, |(steps, _)| steps)
 }
 
 /// Two quarters on a beat whose times are the thirds of a half note become one window with a
@@ -329,6 +353,15 @@ mod tests {
         assert_eq!(one(&[7, 249], &[]), (2, Fit::Guess));
         assert_eq!(one(&[4, 170, 309], &[]), (3, Fit::Guess));
         assert_eq!(one(&[4, 125, 236, 366], &[]), (4, Fit::Guess));
+    }
+
+    /// Times that lie on a very fine grid by chance: 460 is 23 of 24 steps, 40 is one of 12.
+    #[test]
+    fn a_chance_hit_makes_no_fine_grid() {
+        let quarter = Rational::new(1, 4);
+        assert_eq!(grids(quarter, &[0], &[460]), [(quarter, 1, Fit::Starts)]);
+        let bar = grids(Rational::new(1, 2), &[40, 471, 727], &[]);
+        assert_eq!(bar, [(quarter, 1, Fit::Guess), (quarter, 2, Fit::Guess)]);
     }
 
     #[test]
