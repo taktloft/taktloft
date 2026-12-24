@@ -369,6 +369,9 @@ impl Builder<'_, '_> {
     }
 
     fn hopo_letter(&mut self, rising: bool, middle: f32, top: f32) {
+        if !self.style().switch(model::Switch::LegatoLetters) {
+            return;
+        }
         let letter = if rising { "H" } else { "P" };
         let w = text_width(letter) * HOPO_TEXT;
         self.display.text(

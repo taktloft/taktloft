@@ -42,7 +42,14 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Ctrl</kbd>+<kbd>A</kbd> | Select the whole song, all staves ([More](/how-to/copy-and-paste/#select)) |
 | <kbd>Esc</kbd> | Clear the selection ([More](/how-to/copy-and-paste/#select)) |
 | <kbd>L</kbd> | Loop from the first to the last selected note, or the whole song; again to stop looping ([More](/getting-started/play/#loop-a-passage)) |
-| <kbd>V</kbd> | Switch between the horizontal and the page view ([More](/getting-started/views/)) |
+| <kbd>V</kbd> | Switch between the horizontal line and the view used last ([More](/getting-started/views/)) |
+| – | View: horizontal line ([More](/getting-started/views/)) |
+| – | View: continuous scroll ([More](/getting-started/views/)) |
+| – | View: pages, one below the other ([More](/getting-started/views/)) |
+| – | View: pages, side by side ([More](/getting-started/views/)) |
+| – | View: pages in a grid ([More](/getting-started/views/)) |
+| – | Zoom to the page width (on pages) ([More](/getting-started/views/)) |
+| – | Zoom to the whole page (on pages) ([More](/getting-started/views/)) |
 | <kbd>F</kbd> | While the song plays: jump back to the play cursor and scroll along with it again ([More](/getting-started/play/#scroll-while-it-plays)) |
 | <kbd>Ctrl</kbd>+<kbd>O</kbd> | Open a song ([More](/getting-started/first-song/)) |
 | <kbd>Ctrl</kbd>+<kbd>S</kbd> | Save the song ([More](/how-to/save-and-restore/)) |
@@ -146,6 +153,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>F9</kbd> | Show the track overview and focus it, or hide it if it has the focus ([More](/getting-started/panels/)) |
 | <kbd>Ctrl</kbd>+<kbd>,</kbd> | Show the settings and focus them, or hide them if they have the focus ([More](/getting-started/settings/)) |
 | <kbd>F4</kbd> | Show the automation lanes and focus them, or hide them if they have the focus ([More](/how-to/automation/)) |
+| – | Show Page and style and focus it, or hide it if it has the focus ([More](/how-to/stylesheet/)) |
 | <kbd>Shift</kbd>+<kbd>F1</kbd> | Show the Edit panel's Note tab ([More](/getting-started/inspector/)) |
 | <kbd>Shift</kbd>+<kbd>F2</kbd> | Show the Edit panel's Bar tab ([More](/getting-started/inspector/)) |
 | <kbd>Shift</kbd>+<kbd>F3</kbd> | Show the Edit panel's Track tab ([More](/getting-started/inspector/)) |

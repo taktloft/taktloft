@@ -1,69 +1,123 @@
 ---
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
-title: The stylesheet
-description: Paper, margins, staff size, header and footer, and which notation the score shows; saved with the song, with your own default.
+title: Page and style
+description: Paper, margins, title, header and footer, spacing, fonts, chord diagrams and which notation the score shows; saved with the song, with your own default.
 ---
 
-Every song has a **stylesheet**: how the song
-looks on paper and which notation the score shows. It is saved with the song, so everyone who
-opens it sees the same score. A new song starts with Taktloft's defaults, or with
-[your own](#your-default).
-
-## Open it
-
-Open the [Edit panel](/getting-started/inspector/) (<kbd>F2</kbd>), go to the **Song** tab
-(<kbd>Shift</kbd>+<kbd>F4</kbd>) and open the folded **Stylesheet** section. Every change is
+**Page and style** is a panel with everything about how a song looks. Open it from the view
+dropdown in the transport (**Page and style…**), the **View** menu, or the button in the Edit
+panel's **Song** tab. Change something, and the score beside it changes at once; every change is
 one undo step (<kbd>Ctrl</kbd>+<kbd>Z</kbd>).
+
+- **Six subjects** on the left: Page; Header, footer; Spacing; Text, fonts; Chords; Notation. In
+  a narrow panel they are a list at the top.
+- **The search** at the top finds a setting in any of them. <kbd>Ctrl</kbd>+<kbd>K</kbd> finds
+  them too, without the panel open.
+- **A dot** beside a setting says that it isn't [your default](#your-default). Click the dot to
+  put that setting back.
+
+The settings are saved with the song, so everyone who opens it sees the same score. Some of them
+only show on pages: the panel says so, with a button that switches to the
+[pages](/getting-started/views/).
 
 ## Page
 
 | Setting | Default | |
 |---|---|---|
-| **Paper** | A4 | A4, A3, A5, Letter, Legal or Tabloid |
-| **Landscape** | off | Turns the paper sideways |
-| **Margins** (top, bottom, left, right) | 15 mm | 0 to 100 mm |
-| **Staff size** | 7 mm | The height of a five-line staff on paper, 3 to 12 mm: smaller staves fit more bars on a line |
+| **Size** | A4 | A4, Letter, A3, A5, Legal, Tabloid, or **Own size** with a width and height from 80 to 600 mm |
+| **Orientation** | Portrait | Landscape turns the paper sideways |
+| **Margins** | 15 mm | 0 to 100 mm on each side |
+| **Title and subtitle**, **Artist**, **Words and music**, **Tuning and capo** | shown | The title block at the top of page 1, from the song's information (Edit panel, **Song** tab) and the tracks |
+| **Staff height** | 7 mm | The height of a five-line staff, 3 to 12 mm: smaller staves fit more bars on a line and more lines on a page |
 
-The page settings are stored with the song for paper pages and printing, which are on the
-roadmap ([#143](https://github.com/taktloft/taktloft/issues/143),
-[#151](https://github.com/taktloft/taktloft/issues/151)); the page view fills the width of the
-window, whatever the paper.
-
-## Header and footer
+## Header, footer
 
 Each page has a header and a footer with a text on the left, in the centre and on the right.
-A text can hold fields that are filled in for each page:
+The buttons below them insert what is filled in for each page:
 
-| Field | Becomes |
-|---|---|
-| `%TITLE%`, `%SUBTITLE%`, `%ARTIST%`, `%ALBUM%` | The song's information (Song tab, **Information**) |
-| `%WORDS%`, `%MUSIC%`, `%TABBER%`, `%COPYRIGHT%` | Who wrote the words and the music, who tabbed it, the copyright |
-| `%PAGE%`, `%PAGES%` | The page's number and how many pages there are |
+| Button | In the text | Becomes |
+|---|---|---|
+| **Title**, **Subtitle**, **Artist**, **Album** | `%TITLE%`, `%SUBTITLE%`, `%ARTIST%`, `%ALBUM%` | The song's information |
+| **Words**, **Music**, **Tabbed by**, **Copyright** | `%WORDS%`, `%MUSIC%`, `%TABBER%`, `%COPYRIGHT%` | Who wrote the words and the music, who tabbed it, the copyright |
+| **Page**, **Pages** | `%PAGE%`, `%PAGES%` | The page's number and how many pages there are |
 
-By default the footer shows the copyright on the left and "page/pages" in the centre; the
-header is empty. Like the page settings, header and footer are for paper pages and print.
+By default the footer shows the copyright on the left and "page/pages" in the centre; the header
+is empty. Page 1 has the title block instead of the header, unless you switch on **Header on
+page 1 too**.
+
+## Spacing
+
+- **Between systems**, **Between tracks** and **Notation to tab** are the least distances:
+  staves move further apart where notes or marks need the room.
+- **Stretch the last system** lets the last line end at the right edge like the others.
+- **Spread systems over the page** moves the lines apart until they fill the page.
+- **Track names** stand before the first line, before every line, or not at all.
+
+## Text, fonts
+
+**All texts** chooses between Noto Sans and Noto Serif. Below it, each kind of text has a size of
+its own, from 50 to 200 %: title, credits, section names, tempo, free text, lyrics, chord names,
+bar numbers, track names, header and footer.
+
+## Chords
+
+[Chord diagrams](/how-to/chord-diagrams/) stand **above the score** where the chord is played, in
+a **list on page 1** under the title, or **both**.
+
+| Setting | Default | |
+|---|---|---|
+| **Size** | M | Small, medium or large, separately above the score and in the list |
+| **Diagrams**, **Chord names** | shown | Without diagrams only the names stand above the score |
+| **Finger numbers**, **Open and muted strings (o, x)** | shown | |
+| **Frets shown** | 5 | 4, 5 or 6 frets per diagram |
+| **Repeated chord** | Every time | When the same chord comes again right after itself: the diagram every time, its name only, or nothing |
 
 ## Notation
 
-| Switch | Default | |
+| Setting | Default | |
 |---|---|---|
-| **Hide rhythm in tab under standard notation** | off | A tab staff below a five-line staff shows only the frets: no stems, beams, flags, dots or rests (they are in the notation above). A track shown as tab only keeps its rhythm. |
-| **Hide chord diagrams** | off | [Chords](/how-to/chord-diagrams/) show their name only. |
-| **Hide dynamics** | off | No *ppp* … *fff* and no hairpins under the staves. The [dynamics](/how-to/enter-tab/#dynamics) still play. |
-| **Hide tempo** | off | No [tempo marks](/how-to/automation/#tempo-marks-in-the-score) (♩ = 120) above the system. The tempo still plays. |
-| **Show bar numbers** | on | The number above every bar. |
-
-The switches change the score at once, in both views.
-
-The rest of the stylesheet (systems and staff spacing, fonts, the other switches) is on the
-roadmap ([#146](https://github.com/taktloft/taktloft/issues/146)).
+| **Bar numbers** | Every bar | Every bar, the start of a system, every 5 bars, or none |
+| **C for 4/4, cut C for 2/2** | off | The old signs instead of the numbers |
+| **Section names in a frame** | off | |
+| **Rhythm in tab under standard notation** | shown | Off: a tab staff below a five-line staff shows only the frets, no stems, beams, flags, dots or rests (they are in the notation above) |
+| **Stems in tab alone** | shown | Stems, beams, flags and dots of a track shown as tab only |
+| **Rests in tab** | shown | |
+| **Flat beams** | off | Beams are level instead of following the notes |
+| **Triplet feel mark** | shown | |
+| **Tempo**, **Dynamics**, **Hairpins**, **Free text**, **Lyrics**, **Pick strokes** | shown | What is hidden still plays. Without dynamics there are no hairpins either. |
+| **H and P over legato** | shown | The letters over hammer-ons and pull-offs; the slurs stay |
+| **Lines after P.M. and let ring** | shown | The dashed line to the last note |
+| **TAB clef** | shown | |
 
 ## Your default
 
-- **Save as my default** keeps the song's stylesheet as yours. Every new song
-  (<kbd>Ctrl</kbd>+<kbd>N</kbd>) starts with it. Songs you open keep their own stylesheet.
-- **Use my default** puts your default into the song in front (one undo step).
-- **Taktloft's defaults** puts the song back to Taktloft's stylesheet.
+**My default** at the bottom of the panel (behind **⋯** in a low panel) has three entries:
 
-Your default is kept on this computer, with your other settings.
+- **Save as my default** keeps the song's page and style as yours. Every new song
+  (<kbd>Ctrl</kbd>+<kbd>N</kbd>) starts with it. Songs you open keep their own.
+- **Use my default** puts your default into the song in front.
+- **Taktloft's defaults** puts the song back to the defaults in the tables above.
+
+**Reset all** takes away all dots: it puts everything back to your default, or to Taktloft's if
+you haven't saved one. Your default is kept on this computer, with your other settings.
+
+## Not offered
+
+These switches of Guitar Pro's stylesheet have no counterpart in Taktloft, because it always does
+one of the two, or doesn't have what they are about:
+
+- **Courtesy signatures and accidentals:** a change of key or time at the start of a line stands
+  in that line only, and accidentals are written where they are needed.
+- **Beams over rests**, and which rests a beam includes.
+- **"sl." over slides:** a slide is its line.
+- **Real pitch of bends and harmonics:** the staff shows the fretted note.
+- **Kinds of fingering letters** (T 1 2 3 4, p i m a c): fingers are numbers in chord diagrams.
+- **Notes held over a bar in brackets**, and ghost notes without them.
+- **The tuning before the first line:** it is in the title block.
+- **Leaving out staves that are empty** in a line.
+- **A font, bold or italic for each kind of text:** one font for all, a size for each.
+- **Other names for the header's fields**, and a header of its own for page 1.
+
+How many bars a line has, and line and page breaks of your own, are on the roadmap
+([#147](https://github.com/taktloft/taktloft/issues/147)).

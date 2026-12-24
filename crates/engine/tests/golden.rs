@@ -19,7 +19,7 @@ use std::path::Path;
 
 use layout::svg::{LIGHT, Svg};
 use layout::{Layout, Options};
-use model::Score;
+use model::{Amount, Choice, Paper, Score, Switch, TextStyle};
 
 /// How far a coordinate may be off, in staff spaces: rounding to hundredths can go the other
 /// way on another system.
@@ -32,15 +32,19 @@ mod collisions;
 #[path = "fixtures/notation.rs"]
 mod notation;
 
-/// One drawing: a few systems of a song in the page view.
+/// One drawing: a few systems of a song, or a page on paper.
 struct Case {
     /// Name of the file in `golden/`.
     name: &'static str,
     song: Song,
-    /// Width of a system in staff spaces.
-    width: f32,
-    /// The systems drawn, one below the other.
-    systems: Range<usize>,
+    part: Part,
+}
+
+enum Part {
+    /// Systems of this width in staff spaces, one below the other.
+    Systems(f32, Range<usize>),
+    /// A whole page with everything on it.
+    Page(usize),
 }
 
 enum Song {
@@ -51,6 +55,8 @@ enum Song {
     Collisions,
     /// `fixtures/notation.rs`.
     Notation,
+    /// The demo song with another stylesheet.
+    Styled,
 }
 
 /// The first system of a test file, 90 staff spaces wide: two to eight bars.
@@ -58,8 +64,7 @@ const fn file(name: &'static str, file: &'static str) -> Case {
     Case {
         name,
         song: Song::File(file),
-        width: 90.0,
-        systems: 0..1,
+        part: Part::Systems(90.0, 0..1),
     }
 }
 
@@ -67,8 +72,7 @@ const fn demo(name: &'static str, systems: Range<usize>) -> Case {
     Case {
         name,
         song: Song::Demo,
-        width: 110.0,
-        systems,
+        part: Part::Systems(110.0, systems),
     }
 }
 
@@ -83,15 +87,20 @@ const CASES: &[Case] = &[
     Case {
         name: "collisions",
         song: Song::Collisions,
-        width: 130.0,
-        systems: 0..2,
+        part: Part::Systems(130.0, 0..2),
     },
     // Free text, feels, free time and strums.
     Case {
         name: "texts-and-feels",
         song: Song::Notation,
-        width: 110.0,
-        systems: 0..4,
+        part: Part::Systems(110.0, 0..4),
+    },
+    // A page on paper: the title block, the list of chords, the header and footer and the
+    // names of the tracks, with the notation switches the other way than usual.
+    Case {
+        name: "page",
+        song: Song::Styled,
+        part: Part::Page(0),
     },
     file("accents", "gp/accentuations.gp"),
     file("beams", "gp/beaming-mode.gp"),
@@ -122,6 +131,7 @@ fn score(case: &Case) -> Score {
         Song::Demo => return engine::demo::score(),
         Song::Collisions => return collisions::score(),
         Song::Notation => return notation::score(),
+        Song::Styled => return styled(),
     };
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../io-gp/tests/alphatab")
@@ -130,11 +140,57 @@ fn score(case: &Case) -> Score {
     io_gp::import(&bytes).unwrap().score
 }
 
+/// The demo song on a small page, with as much as possible not as usual.
+fn styled() -> Score {
+    let mut score = engine::demo::score();
+    let style = &mut score.stylesheet;
+    style.paper = Paper::A5;
+    style.staff_size = 4.0;
+    style.margins = [15.0, 15.0, 10.0, 10.0];
+    style.header = ["%TITLE%".into(), String::new(), "%ARTIST%".into()];
+    style.footer = ["Left".into(), "%PAGE%/%PAGES%".into(), String::new()];
+    for switch in [
+        Switch::HeaderFirstPage,
+        Switch::SectionFrame,
+        Switch::CommonTime,
+        Switch::FlatBeams,
+    ] {
+        style.set_switch(switch, true);
+    }
+    for (choice, value) in [
+        (Choice::Font, "serif"),
+        (Choice::ChordPlace, "both"),
+        (Choice::ChordSize, "small"),
+        (Choice::ChordListSize, "large"),
+        (Choice::ChordFrets, "4"),
+        (Choice::BarNumbering, "system"),
+        (Choice::TrackNames, "every"),
+    ] {
+        style.set_choice(choice, value);
+    }
+    style.set_amount(Amount::TextSize(TextStyle::Sections), 150.0);
+    style.set_amount(Amount::TextSize(TextStyle::Tempo), 80.0);
+    score
+}
+
+fn draw_page(score: &Score, page: usize) -> String {
+    let mut layout = Layout::new(score, Options::default());
+    layout.set_paper(score);
+    let mut svg = Svg::new(LIGHT);
+    layout.draw_page(score, page, [0.0, 0.0], &mut svg);
+    let [width, height] = layout.page_size();
+    svg.finish(width, height)
+}
+
 fn draw(case: &Case) -> String {
     let score = score(case);
+    let (width, systems) = match &case.part {
+        Part::Systems(width, systems) => (*width, systems.clone()),
+        Part::Page(page) => return draw_page(&score, *page),
+    };
     let mut layout = Layout::new(&score, Options::default());
-    layout.set_page(&score, case.width);
-    let systems = case.systems.start..case.systems.end.min(layout.systems().len());
+    layout.set_page(&score, width);
+    let systems = systems.start..systems.end.min(layout.systems().len());
     assert!(!systems.is_empty(), "{}: no such system", case.name);
     let mut svg = Svg::new(LIGHT);
     let mut y = MARGIN;
@@ -203,7 +259,13 @@ fn every_test_file_can_be_drawn() {
             for index in 0..layout.systems().len() {
                 layout.draw_system(&score, index, [0.0, 0.0], &mut page);
             }
-            for svg in [row, page] {
+            // And on paper, every page.
+            let mut paper = Svg::new(LIGHT);
+            layout.set_paper(&score);
+            for index in 0..layout.pages().len() {
+                layout.draw_page(&score, index, [0.0, 0.0], &mut paper);
+            }
+            for svg in [row, page, paper] {
                 let text = svg.finish(width, layout.height());
                 assert!(text.contains("<use"), "{}: no glyphs", path.display());
                 assert!(!text.contains("NaN"), "{}", path.display());

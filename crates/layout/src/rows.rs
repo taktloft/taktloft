@@ -170,3 +170,32 @@ pub(crate) fn staff_bands(runs: &[Run], list: &DisplayList, staves: usize) -> (V
         })
         .unzip()
 }
+
+/// A column that is a drawing alone, with nothing to click in it.
+impl From<DisplayList> for crate::Column {
+    fn from(display: DisplayList) -> crate::Column {
+        crate::Column {
+            display,
+            ..crate::Column::default()
+        }
+    }
+}
+
+impl crate::Column {
+    /// Takes out what row `row` draws.
+    pub(crate) fn remove_row(&mut self, row: usize) {
+        let Some(k) = self.runs.iter().position(|run| run.row as usize == row) else {
+            return;
+        };
+        let (glyphs, quads) = items(&self.runs, k, &self.display);
+        self.runs.remove(k);
+        for run in &mut self.runs[k..] {
+            run.glyphs -= glyphs.len() as u32;
+            run.quads -= quads.len() as u32;
+        }
+        self.display.glyphs.drain(glyphs);
+        self.display.quads.drain(quads);
+        let staves = self.glyph_bands.len().saturating_sub(1);
+        (self.glyph_bands, self.quad_bands) = staff_bands(&self.runs, &self.display, staves);
+    }
+}

@@ -17,8 +17,9 @@ use model::{
     Chord, ChordDiagram, Clef, CurveShape, DirectionJump, DirectionTarget, DrumGroup, DrumLane,
     DrumLanes, DrumPiece, Duration, Dynamic, Fade, Finger, GpSound, Grace, Groove, GrooveTemplate,
     Hairpin, Harmonic, Humanize, Id, IdGen, Instrument, InstrumentKind, KeySignature,
-    MAX_STRUM_EARLY, MasterBar, MasterBarProperties, Meta, Notation, Note, NoteEffects, NotePitch,
-    NoteValue, Pickup, Score, Section, Slap, Staff, Stroke, StrokeDirection, StrokeKind, SwingGrid,
+    MAX_MARGIN_MM, MAX_STRUM_EARLY, MasterBar, MasterBarProperties, Meta, Notation, Note,
+    NoteEffects, NotePitch, NoteValue, Paper, Pickup, STAFF_SIZE_MM, Score, Section, Slap, Staff,
+    Stroke, StrokeDirection, StrokeKind, StyleField, StyleValue, Stylesheet, SwingGrid,
     TempoChange, Track, TripletFeel, Tuplet, Voice,
 };
 use proptest::collection::vec;
@@ -551,6 +552,34 @@ fn lane_plan() -> impl Strategy<Value = LanePlan> {
     (option::of((any::<u8>(), any::<bool>())), vec(point, 0..=3))
 }
 
+/// A stylesheet with some of its settings changed.
+pub fn stylesheet() -> impl Strategy<Value = Stylesheet> {
+    let fields = StyleField::all();
+    let change = (
+        option::weighted(0.3, 0.0f32..=1.0),
+        text(),
+        any::<prop::sample::Index>(),
+    );
+    vec(change, fields.len()).prop_map(move |changes| {
+        let mut style = Stylesheet::default();
+        for (&field, (share, text, index)) in fields.iter().zip(changes) {
+            let Some(share) = share else { continue };
+            let within = |(low, high): (f32, f32)| StyleValue::Number(low + (high - low) * share);
+            let value = match (field, style.get(field)) {
+                (StyleField::Paper, _) => StyleValue::Text(index.get(&Paper::ALL).key().into()),
+                (StyleField::Choice(c), _) => StyleValue::Text((*index.get(c.options())).into()),
+                (StyleField::Amount(a), _) => within(a.range()),
+                (StyleField::StaffSize, _) => within(STAFF_SIZE_MM),
+                (_, StyleValue::Number(_)) => within((0.0, MAX_MARGIN_MM)),
+                (_, StyleValue::Bool(on)) => StyleValue::Bool(!on),
+                (_, StyleValue::Text(_)) => StyleValue::Text(text),
+            };
+            assert!(style.set(field, value), "{field:?}");
+        }
+        style
+    })
+}
+
 /// A score that `document::Document::from_score` accepts.
 pub fn score() -> impl Strategy<Value = Score> {
     (
@@ -562,11 +591,13 @@ pub fn score() -> impl Strategy<Value = Score> {
         vec(track(), 1..=3),
         vec(lane_plan(), 0..=2),
         vec(option::of((-600i16..=60, -10i8..=10, any::<bool>())), 3),
+        stylesheet(),
     )
         .prop_map(
-            |(meta, bars, section_bars, section_texts, tempo, tracks, lanes, mixes)| {
+            |(meta, bars, section_bars, section_texts, tempo, tracks, lanes, mixes, stylesheet)| {
                 let mut score = Score {
                     meta,
+                    stylesheet,
                     master_bars: bars
                         .into_iter()
                         .map(|p| MasterBar::with_properties(PLACEHOLDER, p))

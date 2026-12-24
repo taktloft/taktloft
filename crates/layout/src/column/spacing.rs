@@ -35,10 +35,10 @@ impl<'a> Builder<'a, '_> {
             .bars
             .iter()
             .filter(|b| b.local && b.start == self.t0 && b.show_time_signature)
-            .map(|b| time_signature_width(b.time_signature, MUSIC) + 1.0)
+            .map(|b| time_signature_width(self.style(), b.time_signature, MUSIC) + 1.0)
             .fold(0.0, f32::max);
         let time_width = time
-            .map_or(0.0, |t| time_signature_width(t, MUSIC) + 1.0)
+            .map_or(0.0, |t| time_signature_width(self.style(), t, MUSIC) + 1.0)
             .max(local_width);
         // A start repeat sign comes after clef, key and time signature at the start of the
         // song, and right at the bar line elsewhere.
@@ -110,7 +110,7 @@ impl<'a> Builder<'a, '_> {
             for staff in self.drawn_staves(bar.model) {
                 let cell = staff * events + event;
                 lefts[cell] = max_or(lefts[cell], 0.6);
-                rights[cell] = max_or(rights[cell], local_bar_reach(bar));
+                rights[cell] = max_or(rights[cell], local_bar_reach(self.style(), bar));
             }
         }
 

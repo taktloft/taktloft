@@ -11,6 +11,7 @@ import {
   FLAG_DIRTY,
   FLAG_RESET,
   type Id,
+  PAGE,
   sameId,
   type SelectionRef,
   START,
@@ -19,7 +20,7 @@ import {
 } from "../bridge/protocol";
 import type { Pos } from "./types";
 import { ViewTexts } from "./texts";
-import { movedStaves, stackSystems } from "./systems";
+import { movedStaves } from "./systems";
 
 const EMPTY = new Uint8Array(0);
 const EMPTY_BANDS = new Uint32Array(0);
@@ -37,10 +38,12 @@ export abstract class ViewUpdates extends ViewTexts {
       this.pending.clear();
       this.renderer.clearColumns();
       this.systems = [];
+      this.paper = null;
       // A background fetch of the previous view stops by itself (it checks the generation).
       this.backgroundFetch = false;
       this.allColumnsAt = 0;
       this.onSystem(update.system);
+      this.onPaper();
     }
     // The song information changed (the Edit panel's song info, its undo; #303): the title
     // bar and the tab show the new title. Without a new structure the system keeps the old one.
@@ -50,8 +53,11 @@ export abstract class ViewUpdates extends ViewTexts {
     }
     if (update.offsets) this.offsets = update.offsets.slice();
     if (update.systems) {
-      stackSystems(update.systems);
       this.systems = update.systems;
+      this.systemGap = update.systemGap;
+      this.paper = update.paper;
+      this.placeSystems();
+      this.onPaper();
     }
     if (update.line && this.system) this.placeLine(this.system, update.line);
     if (update.dropped.length > 0) this.droppedColumns = true;
@@ -77,8 +83,8 @@ export abstract class ViewUpdates extends ViewTexts {
       column.quads = EMPTY;
       column.glyphBands = EMPTY_BANDS;
       column.quadBands = EMPTY_BANDS;
-      // The start of a system (page view) is only drawn: no hit-test data.
-      if (column.index < START) this.columns.set(column.index, column);
+      // The start of a system and the texts of a page are only drawn: no hit-test data.
+      if (column.index < PAGE) this.columns.set(column.index, column);
     }
     this.canUndo = (update.flags & FLAG_CAN_UNDO) !== 0;
     this.canRedo = (update.flags & FLAG_CAN_REDO) !== 0;
@@ -102,17 +108,24 @@ export abstract class ViewUpdates extends ViewTexts {
 
   /** What an update must not move on the screen: the staff the cursor is on if its system is
    * in view, else the first system in view. Null at the top of the song. */
-  private anchorStaff(): { column: number; staff: number | null; y: number } | null {
-    if (!this.system || this.y <= 0) return null;
+  private anchorStaff(): { column: number; staff: number | null; x: number; y: number } | null {
+    if (!this.system || (this.y <= 0 && !(this.paper && this.x > 0))) return null;
     const visible = this.canvas.clientHeight / this.scale;
     const cursor = this.cursor;
     if (cursor && cursor.column < this.offsets.length - 1) {
       const y = this.anchorY(cursor.column, cursor.staff);
-      if (y !== null && y > this.y - 5 && y < this.y + visible) return { column: cursor.column, staff: cursor.staff, y };
+      const x = this.anchorX(cursor.column);
+      const beside = this.paper !== null && (x > this.x + this.widthInStaffSpaces || x < this.x - this.paper.width);
+      if (y !== null && y > this.y - 5 && y < this.y + visible && !beside) return { column: cursor.column, staff: cursor.staff, x, y };
     }
     if (!this.isPage) return null;
     const column = this.systems[this.visibleSystems()[0]]?.first;
-    return column === undefined ? null : { column, staff: null, y: this.columnY(column) };
+    return column === undefined ? null : { column, staff: null, x: this.anchorX(column), y: this.columnY(column) };
+  }
+
+  /** World x of the system a column is in. */
+  private anchorX(column: number): number {
+    return this.systemLeft(this.isPage ? this.systemOf(column) : 0);
   }
 
   /** World y of the drawn staff with the cursor's box (the tab, if a model staff has one) at a
@@ -137,7 +150,10 @@ export abstract class ViewUpdates extends ViewTexts {
     // A new view keeps the cursor's bar and staff at new indices.
     const at = anchor.staff === null ? anchor : this.cursor;
     const y = at && this.anchorY(at.column, at.staff);
-    if (y === null || y === anchor.y) return;
+    if (!at || y === null) return;
+    const x = this.paper ? this.anchorX(at.column) - anchor.x : 0;
+    if (x === 0 && y === anchor.y) return;
+    this.x += x;
     this.y += y - anchor.y;
     this.clampScroll();
   }

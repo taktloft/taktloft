@@ -35,7 +35,7 @@ you make them. The next start, after you closed Taktloft or after it or the comp
 unexpectedly, shows the [start page](/getting-started/first-song/#the-start-page). Its
 **Restore last session** button names the songs that were open (and which of them have unsaved
 changes) and brings every one of them back, each in its tab and with its unsaved changes, and
-the view as you left it: page or horizontal view, zoom, scroll position, cursor and shown
+the view as you left it: horizontal line, continuous scroll or pages, zoom, scroll position, cursor and shown
 tracks (the panels come back in the layout of each song,
 [more](/getting-started/panels/#your-default-and-a-layout-for-each-song)). A message names the songs whose changes came back. Save to keep the changes; the files
 on disk stay as they were until you do.

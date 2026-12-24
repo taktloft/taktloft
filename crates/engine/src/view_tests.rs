@@ -33,6 +33,8 @@ struct Answer {
     systems: Vec<(f32, Vec<f32>)>,
     dropped: Vec<usize>,
     columns: Vec<usize>,
+    /// Where each system is on paper: its page and its top there.
+    on_pages: Vec<(usize, f32)>,
 }
 
 fn read(message: &[u8]) -> Answer {
@@ -45,8 +47,16 @@ fn read(message: &[u8]) -> Answer {
     let (count, staves) = (r.u32(), r.u32());
     let mut systems = Vec::new();
     for _ in 0..count.max(1) {
-        r.skip(if count > 0 { 16 } else { 0 });
+        r.skip(if count > 0 { 20 } else { 0 });
         systems.push((r.f32(), (0..staves).map(|_| r.f32()).collect()));
+    }
+    r.skip(4);
+    let pages = r.u32();
+    r.skip(if pages > 0 { 16 } else { 0 });
+    let ends: Vec<usize> = (0..pages).map(|_| r.u32()).collect();
+    let mut on_pages = Vec::new();
+    for system in 0..if pages > 0 { count } else { 0 } {
+        on_pages.push((ends.partition_point(|&end| end <= system), r.f32()));
     }
     let dropped = (0..r.u32()).map(|_| r.u32()).collect();
     let mut came = Vec::new();
@@ -61,11 +71,15 @@ fn read(message: &[u8]) -> Answer {
         systems,
         dropped,
         columns: came,
+        on_pages,
     }
 }
 
 /// The start of a system is sent under its first column's number with this bit.
 const START: usize = 1 << 31;
+
+/// The texts of a page are sent under its number with this bit.
+const PAGE: usize = 1 << 30;
 
 /// The columns a UI holds.
 #[derive(Default)]
@@ -73,7 +87,13 @@ struct Held(BTreeMap<usize, Column>);
 
 impl Held {
     fn drawn(engine: &Engine, index: usize) -> Option<Column> {
-        match index & START {
+        let score = engine.document().score();
+        match index & (START | PAGE) {
+            PAGE => {
+                let page = index - PAGE;
+                let there = page < engine.layout().pages().len();
+                there.then(|| engine.layout().page_text(score, page).into())
+            }
             0 => engine.layout().placed_column(index),
             _ => engine.layout().placed_start(index - START),
         }
@@ -126,8 +146,8 @@ fn set_fret(engine: &mut Engine, bar: usize, fret: u8) -> Vec<u8> {
 
 #[test]
 fn after_every_edit_the_ui_holds_what_is_drawn() {
-    for mode in [ViewMode::Page, ViewMode::Horizontal] {
-        let mut engine = Engine::demo();
+    for mode in [ViewMode::Page, ViewMode::Horizontal, ViewMode::Paper] {
+        let mut engine = Engine::from_document(small_pages());
         engine.view(90.0, mode);
         let mut held = Held::default();
         let all = 0..engine.layout().column_count();
@@ -147,8 +167,57 @@ fn after_every_edit_the_ui_holds_what_is_drawn() {
                     (placement.height(), placement.staff_tops())
                 );
             }
+            let on_pages: Vec<(usize, f32)> = (0..engine.layout().systems().len())
+                .filter_map(|k| engine.layout().system_on_page(k))
+                .map(|(page, at)| (page, at[1]))
+                .collect();
+            assert_eq!(answer.on_pages, on_pages);
+            assert_eq!(on_pages.is_empty(), mode != ViewMode::Paper);
         }
     }
+}
+
+/// The demo song on pages with two or three systems, with page numbers, and chords both in
+/// the list and above the staves.
+fn small_pages() -> document::Document {
+    let mut score = crate::demo::score();
+    score.stylesheet.staff_size = 4.0;
+    score.stylesheet.footer[1] = "%PAGE% of %PAGES%".into();
+    score
+        .stylesheet
+        .set_choice(model::Choice::ChordPlace, "both");
+    document::Document::from_score(score).unwrap()
+}
+
+#[test]
+fn the_ui_gets_the_texts_of_the_pages_its_columns_are_on() {
+    let mut engine = Engine::from_document(small_pages());
+    engine.view(90.0, ViewMode::Paper);
+    let pages = engine.layout().pages().to_vec();
+    assert!(pages.len() > 2, "{} pages", pages.len());
+    let column = engine.layout().systems()[pages[2].systems.start].first;
+    let texts = |answer: Answer| -> Vec<usize> {
+        let texts = answer.columns.iter().filter(|&i| i & PAGE != 0);
+        texts.map(|i| i - PAGE).collect()
+    };
+    let first = engine.columns(column..column + 1);
+    assert_eq!(texts(read(&first)), [2]);
+    // Once is enough.
+    let again = engine.columns(column..column + 1);
+    assert!(texts(read(&again)).is_empty());
+    // Another title: the texts of every page the UI has, and the new places of the systems.
+    let before = read(&again).on_pages;
+    let subtitle = document::Op::SetMeta {
+        field: model::MetaField::Subtitle,
+        text: "A second line".into(),
+    };
+    engine.document.apply(subtitle).unwrap();
+    let (flags, columns) = engine.relayout();
+    assert_eq!(flags & FLAG_RESET, 0);
+    assert!(columns.is_empty());
+    assert!(engine.pages_out.contains(&0) && engine.pages_out.contains(&2));
+    let after = engine.layout().system_on_page(0).unwrap().1[1];
+    assert!(after > before[0].1 + 1.0);
 }
 
 #[test]

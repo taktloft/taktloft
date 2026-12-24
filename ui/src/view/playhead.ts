@@ -4,7 +4,6 @@
 // The playhead: drawing it, and the camera following it.
 
 import { ROLE_PLAYHEAD } from "../renderer";
-import { PAGE_MARGIN } from "./constants";
 import { ViewScroll } from "./scroll";
 
 export abstract class ViewPlayhead extends ViewScroll {
@@ -21,7 +20,7 @@ export abstract class ViewPlayhead extends ViewScroll {
       return;
     }
     const y = this.systemTop(k);
-    const x = PAGE_MARGIN + this.playhead;
+    const x = this.systemLeft(k) + this.playhead;
     this.overlay.push(x, y + top, x, y + bottom, 0.22, ROLE_PLAYHEAD);
   }
 
@@ -53,6 +52,11 @@ export abstract class ViewPlayhead extends ViewScroll {
     if (this.playhead === null) return;
     if (this.isPage) {
       this.followedSystem = this.systemOf(this.playheadBar);
+      if (this.paper) {
+        this.revealSystem(this.followedSystem, this.systemLeft(this.followedSystem) + this.playhead);
+        this.requestDraw();
+        return;
+      }
       this.y = Math.max(0, this.systemTop(this.followedSystem) - 3);
       this.clampScroll();
     } else {
@@ -69,6 +73,10 @@ export abstract class ViewPlayhead extends ViewScroll {
     if (this.isPage) {
       const k = this.systemOf(this.playheadBar);
       const top = this.systemTop(k);
+      if (this.paper) {
+        const x = this.systemLeft(k) + this.playhead;
+        if (x < this.x || x > this.x + this.widthInStaffSpaces) return false;
+      }
       return top + this.systemHeight(k) > this.y && top < this.y + visible;
     }
     return this.playhead >= this.x && this.playhead <= this.x + this.widthInStaffSpaces;
@@ -104,6 +112,14 @@ export abstract class ViewPlayhead extends ViewScroll {
       // instruments stay in view in a system taller than the screen); a system that fits
       // starts near the top. Inside a system the user's scrolling is left alone.
       const system = this.systemOf(this.playheadBar);
+      if (this.paper) {
+        // The next system, or the next part of one wider than the view.
+        if (system === this.followedSystem && this.playheadInView()) return;
+        this.followedSystem = system;
+        this.revealSystem(system, this.systemLeft(system) + this.playhead);
+        this.fetchMissing();
+        return;
+      }
       const top = this.systemTop(system);
       const height = this.systemHeight(system);
       const visible = this.canvas.clientHeight / this.scale;

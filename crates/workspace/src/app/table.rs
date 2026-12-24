@@ -61,6 +61,8 @@ pub const COMMANDS: &[Command] = &[
     quick("set_view_state", songs::set_view_state),
     quick("view_state", songs::view_state),
     quick("session_state", songs::session_state),
+    quick("song_data", songs::song_data),
+    quick("set_song_data", songs::set_song_data),
     worker("recent_files", songs::recent_files),
     worker("forget_recent", songs::forget_recent),
     // Editing
@@ -137,9 +139,11 @@ fn track_room(engine: &mut engine::Engine, request: &Request) {
     engine.set_track_room(room.ceil() as u16);
 }
 
-/// The page view with `page`, else the horizontal one.
+/// The view on paper with `paper`, the page view with `page`, else the horizontal one.
 fn view_mode(request: &Request) -> engine::ViewMode {
-    if request.flag("page") == Some(true) {
+    if request.flag("paper") == Some(true) {
+        engine::ViewMode::Paper
+    } else if request.flag("page") == Some(true) {
         engine::ViewMode::Page
     } else {
         engine::ViewMode::Horizontal

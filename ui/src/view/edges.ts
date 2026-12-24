@@ -6,7 +6,6 @@
 import { type Beat, sameId } from "../bridge/protocol";
 import { ROLE_CURSOR_EDGE } from "../renderer";
 import type { Pos, SelectionState } from "./types";
-import { PAGE_MARGIN } from "./constants";
 import { ViewSelection } from "./selection";
 
 /** Which end of a selection: the earlier one or the later one. */
@@ -115,9 +114,9 @@ export abstract class ViewSelectionEdges extends ViewSelection {
     let column: number;
     if (this.isPage) {
       const y = this.y + cssY / this.scale;
-      const k = this.systemNear(y);
+      const k = this.systemNear(x, y);
       const info = this.systems[k];
-      x -= PAGE_MARGIN;
+      x -= this.systemLeft(k);
       column = info.first;
       while (column + 1 < info.end && this.offsets[column + 1] <= x) column++;
     } else {

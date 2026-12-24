@@ -5,14 +5,15 @@
 // engine sends it with where the system's staves are inside it; the view only stacks them.
 
 import type { Staff, System, SystemInfo } from "../bridge/protocol";
-import { PAGE_MARGIN, SYSTEM_GAP } from "./constants";
+import { PAGE_MARGIN } from "./constants";
 
-/** Gives each system its place below the one before. */
-export function stackSystems(systems: SystemInfo[]): void {
+/** Gives each system its place below the one before, with `gap` between them. */
+export function stackSystems(systems: SystemInfo[], gap: number): void {
   let top = PAGE_MARGIN;
   for (const system of systems) {
     system.top = top;
-    top += system.height + SYSTEM_GAP;
+    system.left = PAGE_MARGIN;
+    top += system.height + gap;
   }
 }
 

@@ -3,7 +3,8 @@
 
 // What the score view's parts share: its state and what it tells others (plan §7).
 
-import type { ColumnData, Id, Note, System, SystemInfo } from "../bridge/protocol";
+import type { ColumnData, Id, Note, Paper, System, SystemInfo } from "../bridge/protocol";
+import type { ViewMode } from "../bridge/viewmodes";
 import type { ParkedColumns } from "../renderer";
 
 /** What the UI keeps of a song in the back (another tab is in front): its view as the
@@ -13,8 +14,10 @@ export interface Parked {
   generation: number;
   /** The room per track its layout was asked for (staff spaces, #571). */
   room: number;
-  mode: "horizontal" | "page";
+  mode: ViewMode;
   systems: SystemInfo[];
+  paper: Paper | null;
+  systemGap: number;
   offsets: Float32Array<ArrayBufferLike>;
   columns: Map<number, ColumnData>;
   buffers: ParkedColumns;

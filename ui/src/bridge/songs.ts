@@ -44,6 +44,7 @@ export interface StartFile {
 
 // The answers about songs are generated from the workspace's Rust types (#458): songs.gen.ts.
 export type { LastSessionKind, LastSessionSong, LastSessionSongs, RecentFile, SongInfo } from "./songs.gen";
+import type { ViewMode } from "./viewmodes";
 import type { SongInfo, SongTabs as SongTabsAnswer } from "./songs.gen";
 
 /** The songs of the window, one per tab, in tab order (`workspace::SongTabs`) with `active`
@@ -64,7 +65,7 @@ export const ZOOM_BASE = 0.8;
 export interface ViewState {
   /** Absent in what versions before #350 saved. */
   format?: number;
-  mode: "horizontal" | "page";
+  mode: ViewMode;
   zoom: number;
   /** Scroll position in staff spaces. */
   x: number;
@@ -84,7 +85,14 @@ export function viewZoom(state: ViewState): number {
 export interface SessionState {
   song: SongInfo;
   view: ViewState | null;
+  /** What is remembered about the song outside its file. */
+  data: SongData;
 }
+
+/** What Taktloft remembers about a song for the person using it, by subject
+ * (`workspace::SongData`): kept outside the song's file, for the file's path. Read it with
+ * `ui/src/main/songdata.ts`: another version may have written it. */
+export type SongData = Readonly<Record<string, unknown>>;
 
 /** How a save went. */
 export interface SaveResult {

@@ -86,12 +86,13 @@ const TESTS = {
   "songtime.mjs": { args: ["--demo"], seconds: 15 },
   "sound.mjs": { args: ["--demo"], seconds: 20 },
   "statusbar.mjs": { args: ["--demo"], seconds: 15 },
-  "stylesheet.mjs": { args: ["--demo"], seconds: 15 },
+  "stylesheet.mjs": { args: ["--demo"], seconds: 25 },
   "tabs.mjs": { own: true, seconds: 25 },
   "trackmenu.mjs": { args: ["--demo"], seconds: 25 },
   "transport.mjs": { args: ["--demo"], seconds: 20 },
   "tuning.mjs": { args: ["--demo"], seconds: 25 },
   "uisize.mjs": { args: ["--demo"], seconds: 30 },
+  "views.mjs": { own: true, seconds: 30 },
   "updates.mjs": { args: ["--demo", "--fake-updates"], seconds: 15 },
 };
 

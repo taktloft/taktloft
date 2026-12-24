@@ -23,7 +23,7 @@ fn bars(widths: &[f32]) -> Vec<Part> {
 }
 
 fn lengths(parts: Vec<Part>, width: f32) -> Vec<usize> {
-    let breaker = Breaker::new(parts, width);
+    let breaker = Breaker::new(parts, width, false);
     breaker.lines().iter().map(|line| line.len()).collect()
 }
 
@@ -71,7 +71,7 @@ fn an_edit_breaks_again_only_until_the_breaks_line_up() {
         })
         .collect();
     let mut parts = bars(&widths);
-    let mut breaker = Breaker::new(parts.clone(), 120.0);
+    let mut breaker = Breaker::new(parts.clone(), 120.0, false);
     // How many systems each of these edits changes.
     let mut counts = Vec::new();
     for at in (10..300).step_by(10) {
@@ -84,7 +84,10 @@ fn an_edit_breaks_again_only_until_the_breaks_line_up() {
         );
         let after = breaker.lines();
         counts.push(after.iter().filter(|l| !before.contains(l)).count());
-        assert_eq!(breaker.lines(), Breaker::new(parts.clone(), 120.0).lines());
+        assert_eq!(
+            breaker.lines(),
+            Breaker::new(parts.clone(), 120.0, false).lines()
+        );
     }
     counts.sort_unstable();
     assert!(
@@ -157,7 +160,7 @@ fn a_number_of_bars_per_system_is_forced_breaks_with_none_in_between() {
 
 #[test]
 fn the_last_system_is_neither_stretched_nor_cramped() {
-    let breaker = Breaker::new(bars(&[20.0; 14]), 100.0);
+    let breaker = Breaker::new(bars(&[20.0; 14]), 100.0, false);
     let lines = breaker.lines();
     let (_, scale, width) = breaker.measure(lines.last().unwrap());
     assert!(scale <= MAX_SCALE_LAST && width <= 100.0);
@@ -194,13 +197,13 @@ proptest! {
         width in 60.0f32..140.0,
     ) {
         let mut parts = song;
-        let mut breaker = Breaker::new(parts.clone(), width);
+        let mut breaker = Breaker::new(parts.clone(), width, false);
         for (at, new) in edits {
             let start = at % parts.len();
             let end = (start + new.len()).min(parts.len());
             parts[start..end].copy_from_slice(&new[..end - start]);
             breaker.update(start..end, |index| parts[index]);
-            let fresh = Breaker::new(parts.clone(), width);
+            let fresh = Breaker::new(parts.clone(), width, false);
             prop_assert_eq!(breaker.lines(), fresh.lines());
             for (j, (a, b)) in breaker.nodes.iter().zip(&fresh.nodes).enumerate() {
                 prop_assert_eq!((a.cost, a.from), (b.cost, b.from), "boundary {}", j);
@@ -211,7 +214,7 @@ proptest! {
     /// No system is wider than the view unless it has to be, and every column is in one.
     #[test]
     fn systems_fit_and_cover_the_song(song in vec(part(), 1..60), width in 60.0f32..140.0) {
-        let breaker = Breaker::new(song.clone(), width);
+        let breaker = Breaker::new(song.clone(), width, false);
         let mut at = 0;
         for line in breaker.lines() {
             prop_assert_eq!(line.start, at);

@@ -7,6 +7,8 @@
 //! are in em, y upwards, as in the fonts. Bravura's em is four staff spaces (SMuFL), so a
 //! music glyph drawn at its standard size has `size` 4.0 in a [`crate::display::GlyphItem`].
 
+use std::cell::Cell;
+
 include!("glyph_list.rs");
 
 /// Metrics of one glyph, in em, y upwards.
@@ -36,7 +38,7 @@ pub enum PathCommand {
     Close,
 }
 
-/// Font units per em in both fonts (`build.rs` checks it).
+/// Font units per em in every font (`build.rs` checks it).
 pub const OUTLINE_UNITS_PER_EM: u16 = 1000;
 
 include!(concat!(env!("OUT_DIR"), "/glyph_table.rs"));
@@ -67,15 +69,17 @@ impl GlyphId {
     }
 
     /// A name for the glyph that is a valid XML ID: a music symbol's SMuFL name, or `u` and
-    /// the code point of a character.
+    /// the code point of a character (`serif` and the code point in Noto Serif).
     pub fn name(self) -> String {
         if let Some((_, name, _)) = SMUFL_GLYPHS.get(usize::from(self.0)) {
             return (*name).to_string();
         }
-        let mut index = u32::from(self.0) - SMUFL_GLYPHS.len() as u32;
+        let index = u32::from(self.0) - SMUFL_GLYPHS.len() as u32;
+        let face = if index < face_glyphs() { "u" } else { "serif" };
+        let mut index = index % face_glyphs();
         for &(first, last) in TEXT_RANGES {
             if index <= last - first {
-                return format!("u{:04x}", first + index);
+                return format!("{face}{:04x}", first + index);
             }
             index -= last - first + 1;
         }
@@ -89,10 +93,42 @@ impl GlyphId {
     }
 }
 
-/// The glyph of a text character. Characters outside the atlas are drawn as `?`.
+/// How many glyphs each text font has in the atlas.
+const fn face_glyphs() -> u32 {
+    let mut count = 0;
+    let mut k = 0;
+    while k < TEXT_RANGES.len() {
+        count += TEXT_RANGES[k].1 - TEXT_RANGES[k].0 + 1;
+        k += 1;
+    }
+    count
+}
+
+thread_local! {
+    /// The number of the text font [`text_glyph`] takes on this thread.
+    static FACE: Cell<u32> = const { Cell::new(0) };
+}
+
+/// Runs `f` with its texts in Noto Serif if `serif`, else in Noto Sans: [`text_glyph`] and
+/// with it every width and every text drawn. The typeface is one setting for the whole score,
+/// so it is set where a column or a page is laid out instead of being handed to every text.
+pub fn with_typeface<T>(serif: bool, f: impl FnOnce() -> T) -> T {
+    /// Puts the font back, also when `f` panics.
+    struct Back(u32);
+    impl Drop for Back {
+        fn drop(&mut self) {
+            FACE.set(self.0);
+        }
+    }
+    let _back = Back(FACE.replace(u32::from(serif)));
+    f()
+}
+
+/// The glyph of a text character in the font at hand ([`with_typeface`]). Characters outside
+/// the atlas are drawn as `?`.
 pub fn text_glyph(character: char) -> GlyphId {
     let code = u32::from(character);
-    let mut index = SMUFL_GLYPHS.len() as u32;
+    let mut index = SMUFL_GLYPHS.len() as u32 + FACE.get() * face_glyphs();
     for &(first, last) in TEXT_RANGES {
         if (first..=last).contains(&code) {
             return GlyphId((index + code - first) as u16);
@@ -213,5 +249,28 @@ mod tests {
             );
         }
         assert_eq!(ATLAS_RGB.len(), (ATLAS_WIDTH * ATLAS_HEIGHT * 3) as usize);
+    }
+
+    #[test]
+    fn a_typeface_holds_for_one_call() {
+        let sans = text_glyph('a');
+        let serif = with_typeface(true, || text_glyph('a'));
+        assert_eq!(u32::from(serif.0 - sans.0), face_glyphs());
+        assert_eq!(
+            (sans.name(), serif.name()),
+            ("u0061".into(), "serif0061".into())
+        );
+        assert_eq!(text_glyph('a'), sans);
+        assert_eq!(
+            with_typeface(true, || with_typeface(false, || text_glyph('a'))),
+            sans
+        );
+        assert_ne!(
+            with_typeface(true, || text_width("Will")),
+            text_width("Will")
+        );
+        // The last glyph of the atlas is the last character of the last font.
+        let last = with_typeface(true, || text_glyph('\u{2026}'));
+        assert_eq!(usize::from(last.0) + 1, GLYPH_METRICS.len());
     }
 }

@@ -156,7 +156,7 @@ display lists and state over IPC (desktop) or postMessage (web, M10: engine as W
 | Audio I/O | **cpal** | WASAPI; ASIO optional (#242); ALSA/PipeWire (ADR 0002) |
 | Plugin hosting | **VST3** (`vst3` bindings), **CLAP** (`clack-host`) | AU and LV2 later (#298) |
 | CRDT | **Loro**: one value per beat, our own undo (ADR 0003) | Automerge is the fallback |
-| Music font | **Bravura** (SMuFL, OFL); **Noto Sans** for text | [fonts note](../knowledge/music-fonts.md) |
+| Music font | **Bravura** (SMuFL, OFL); **Noto Sans** or **Noto Serif** for text | [fonts note](../knowledge/music-fonts.md) |
 | Default sounds | MuseScore General SF3 (`rustysynth`), Taktloft Rock Kit (`crates/sampler`), guitar engine, NAM core, own cabinet convolution | Redistributable (§12.6) |
 | Server (M10) | Rust (axum); SQLite or Postgres; disk or S3; WebSocket sync | One binary, hosted and self-hosted |
 | Licence policy | `cargo-deny`, npm licence check, `reuse lint` | §4.2 |

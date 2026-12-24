@@ -3,20 +3,23 @@
 
 import { describe, expect, it } from "vitest";
 import type { Staff, System, SystemInfo } from "../bridge/protocol";
-import { PAGE_MARGIN, SYSTEM_GAP } from "./constants";
+import { PAGE_MARGIN } from "./constants";
 import { staffAt, stackSystems, stavesIn, systemAt } from "./systems";
 
-const info = (height: number, staffTops: number[] = []): SystemInfo => ({ first: 0, end: 1, startWidth: 0, width: 100, height, staffTops, top: 0 });
+const info = (height: number, staffTops: number[] = []): SystemInfo => ({
+  first: 0, end: 1, startWidth: 0, indent: 0, width: 100, height, staffTops, top: 0, left: 0, topOnPage: 0,
+});
+const GAP = 4;
 const staff = (top: number, lines = 5, lineSpacing = 1): Staff => ({ top, lines, lineSpacing, kind: 0, model: 0 }) as Staff;
 
 describe("systems of the page view", () => {
   const middle = info(35);
   const systems = [info(20), middle, info(10)];
-  stackSystems(systems);
+  stackSystems(systems, GAP);
 
   it("are below each other, each as high as it is", () => {
-    const second = PAGE_MARGIN + 20 + SYSTEM_GAP;
-    expect(systems.map((s) => s.top)).toEqual([PAGE_MARGIN, second, second + 35 + SYSTEM_GAP]);
+    const second = PAGE_MARGIN + 20 + GAP;
+    expect(systems.map((s) => s.top)).toEqual([PAGE_MARGIN, second, second + 35 + GAP]);
   });
 
   it("are found by y, with the gap below them", () => {

@@ -110,6 +110,8 @@ impl Engine {
             mode: ViewMode::Horizontal,
             page_width: 0.0,
             sent,
+            sent_pages: Vec::new(),
+            pages_out: Vec::new(),
             dropped: Vec::new(),
             line_fits: false,
             generation: 0,

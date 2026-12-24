@@ -125,7 +125,7 @@ await shot("top-tuning");
 await page.keyboard.press("Escape");
 
 await showTab("song");
-check(await poll(async () => (await line("song.stylesheet").textContent())?.includes("A4"), 5000), "the stylesheet is one line with the paper");
+check(await poll(() => page.isVisible("#open-page-style"), 5000), "Page and style is a button");
 check((await tooTall()).length === 0, "the Song tab fits the strip", await tooTall());
 await shot("top-song");
 

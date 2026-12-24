@@ -8,7 +8,8 @@ import type { BeatText, DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, I
 import type { AutomationData, LaneTarget, Rat, Shape } from "./automation";
 import type { Id } from "./protocol";
 import type { UpdateState } from "./updates";
-import type { LastSessionSongs, RecentFile, SaveResult, SessionState, SongInfo, SongSource, SongTabs, StartFile, ViewState } from "./songs";
+import type { LayoutKind } from "./viewmodes";
+import type { LastSessionSongs, RecentFile, SaveResult, SessionState, SongData, SongInfo, SongSource, SongTabs, StartFile, ViewState } from "./songs";
 import type {
   AmpPreset,
   AudioExportRequest,
@@ -60,14 +61,14 @@ export interface Transport {
   readonly name: string;
   config(): Promise<Config>;
   atlas(): Promise<ArrayBuffer>;
-  /** Starts a view `width` staff spaces wide: the page view (systems of that width) or the
-   * horizontal one. With `keep`, the UI still holds view `keep` of this song (it was in the
+  /** Starts a view `width` staff spaces wide: the horizontal one, the page view (systems of that
+   * width) or the pages on the song's paper. With `keep`, the UI still holds view `keep` of this song (it was in the
    * back): if that view is still current, the answer has no reset and the UI goes on with it.
    * Every track is at least `room` staff spaces tall (room for the controls beside its name, #571). */
-  view(width: number, page: boolean, room: number, keep?: number): Promise<ArrayBuffer>;
+  view(width: number, kind: LayoutKind, room: number, keep?: number): Promise<ArrayBuffer>;
   columns(from: number, to: number): Promise<ArrayBuffer>;
   /** Shows only `tracks` (all with null) and starts a new view, like `view`. */
-  showTracks(tracks: number[] | null, width: number, page: boolean, room: number): Promise<ArrayBuffer>;
+  showTracks(tracks: number[] | null, width: number, kind: LayoutKind, room: number): Promise<ArrayBuffer>;
   startFile(): Promise<StartFile>;
   /** Asks the user for a song (the open dialog); null when cancelled. */
   chooseSong(): Promise<SongSource | null>;
@@ -103,6 +104,11 @@ export interface Transport {
   sessionState(): Promise<SessionState>;
   /** Remembers the view of the open song for the next start. */
   setViewState(view: ViewState): Promise<void>;
+  /** What is remembered about the open song for the person using it, by subject (`songdata.ts`);
+   * the song and its file don't change by it. */
+  songData(): Promise<SongData>;
+  /** Remembers `value` about the open song under `key` (null forgets it). */
+  setSongData(key: string, value: unknown): Promise<void>;
   /** Calls `handler` when the window is being closed and the song has unsaved changes (the
    * desktop app; a browser warns by itself). The handler decides, then calls `quit`. */
   onCloseRequested(handler: () => void): void;

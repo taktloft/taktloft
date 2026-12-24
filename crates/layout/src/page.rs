@@ -6,7 +6,11 @@
 use super::*;
 use crate::breaking::Part;
 use crate::columns::in_parallel;
-use crate::placement::{Stacker, outline};
+use crate::placement::{self, Stacker, outline};
+use crate::rows::Row;
+
+/// The row of the bar numbers, those of the first staff.
+const NUMBERS: usize = Row::BarNumber as usize;
 
 /// From how many systems, and columns, on stacking them, and outlining them, is worth starting
 /// threads.
@@ -56,18 +60,25 @@ impl Layout {
     /// Cuts the song into systems of `width` staff spaces (the page view). Lays out every
     /// column first: breaking needs their natural widths.
     pub fn set_page(&mut self, score: &Score, width: f32) {
+        self.indents = [0.0; 2];
+        self.cut(score, width);
+    }
+
+    pub(crate) fn cut(&mut self, score: &Score, width: f32) {
         let count = self.columns.len();
         self.lay_out(score, 0..count);
         self.shown.iter_mut().for_each(|c| *c = None);
         let parts = (0..count).map(|i| self.part(score, i)).collect();
-        let breaker = Breaker::new(parts, width);
-        let systems = systems_of(&breaker);
+        let stretch_last = self.style.switch(Switch::StretchLast);
+        let breaker = Breaker::new(parts, width, stretch_last);
+        let systems = systems_of(&breaker, self.indents);
         self.page = Some(Page {
             breaker,
             outlines: vec![None; count],
             placements: Vec::new(),
             systems,
             offsets: Vec::new(),
+            paper: None,
         });
         self.update_offsets();
         let all = 0..self.systems().len();
@@ -91,7 +102,7 @@ impl Layout {
         page.outlines[changed.clone()].fill(None);
         page.breaker
             .update(changed.clone(), |i| self.part(score, i));
-        let systems = systems_of(&page.breaker);
+        let systems = systems_of(&page.breaker, self.indents);
         let old = std::mem::replace(&mut page.systems, systems);
         let mut old_placements = std::mem::take(&mut page.placements);
         let new = &page.systems;
@@ -126,6 +137,9 @@ impl Layout {
         old_placements.splice(first..tail, fresh);
         if let Some(page) = &mut self.page {
             page.placements = old_placements;
+        }
+        if self.update_sheets(score) {
+            return (0..self.systems().len()).collect();
         }
         different
     }
@@ -169,14 +183,19 @@ impl Layout {
                 .map(|system| {
                     stacker.clear();
                     if let Some(start) = self.start_column(system.first) {
-                        stacker.add(start, outline(start).into(), 0.0, 1.0);
+                        stacker.add(start, outline(start).into(), system.indent, 1.0);
                     }
                     for index in system.first..system.end {
                         if let (Some(column), Some(outline)) =
                             (&self.columns[index], &page.outlines[index])
                         {
                             let left = page.offsets[index];
-                            stacker.add(column, outline.into(), left, system.scale);
+                            let outline = if index > system.first && self.numbers_systems() {
+                                placement::without_row(outline, NUMBERS).into()
+                            } else {
+                                outline.into()
+                            };
+                            stacker.add(column, outline, left, system.scale);
                         }
                     }
                     stacker.stack(self)
@@ -195,9 +214,9 @@ impl Layout {
             fixed,
             elastic: width - fixed,
             start: if index == 0 {
-                0.0
+                self.indents[0]
             } else {
-                column::start_width_of(score, index)
+                self.indents[1] + column::start_width_of(score, index)
             },
             rule: self.break_rules.get(index).copied().unwrap_or_default(),
         }
@@ -328,7 +347,12 @@ impl Layout {
     /// The column as the view draws it: [`Layout::shown_column`] with its rows where its
     /// system has them.
     pub fn placed_column(&self, index: usize) -> Option<Column> {
-        Some(self.place(self.shown_column(index)?, self.placement_of(index)?))
+        let mut placed = self.place(self.shown_column(index)?, self.placement_of(index)?);
+        let inside = self.system_of(index).is_some_and(|(_, s)| s.first < index);
+        if inside && self.numbers_systems() {
+            placed.remove_row(NUMBERS);
+        }
+        Some(placed)
     }
 
     /// What the system starting with column `first` shows before it, as the view draws it;
@@ -341,7 +365,7 @@ impl Layout {
 }
 
 /// The systems a breaker found, justified.
-fn systems_of(breaker: &Breaker) -> Vec<SystemBreak> {
+fn systems_of(breaker: &Breaker, indents: [f32; 2]) -> Vec<SystemBreak> {
     breaker
         .lines()
         .into_iter()
@@ -351,6 +375,7 @@ fn systems_of(breaker: &Breaker) -> Vec<SystemBreak> {
                 first: line.start,
                 end: line.end,
                 start_width,
+                indent: indents[usize::from(line.start > 0)],
                 scale,
                 width,
             }

@@ -38,15 +38,15 @@ While a song is still coming to the front (opening, switching, restoring the las
 you ask for next (another tab, <kbd>Ctrl</kbd>+<kbd>N</kbd>, a file to open) waits its turn and
 then happens, in the order you asked.
 
-Switching stops playback. Each song keeps its own view (page or horizontal view, zoom, scroll
+Switching stops playback. Each song keeps its own view (horizontal line, continuous scroll or pages, zoom, scroll
 position, cursor, shown tracks), its own panel layout ([a layout for each
 song](/getting-started/panels/#your-default-and-a-layout-for-each-song)), its undo history, its mixer, plugins and sounds. Plugins of
 the song that comes to the front load again with their settings, which can take a moment.
 
 Taktloft keeps the drawn score of the songs you switched away from, so going back to one shows
 it at once, however long it is. With many long songs open, the one you left longest ago is drawn
-again when it comes back, as is a song whose view changed in the meantime (in the page view,
-after you made the window narrower, say).
+again when it comes back, as is a song whose view changed in the meantime (in the
+continuous scroll, after you made the window narrower, say).
 
 What you copy in one song can be pasted into another: copy, switch, paste.
 
