@@ -97,6 +97,7 @@ import { labelControls } from "./main/labels";
 import { installMessages, problemText } from "./main/messages";
 import { installMixing } from "./main/mixing";
 import { installPlayback } from "./main/playback";
+import { songPlace } from "./main/songdata";
 import { installSongs } from "./main/songs";
 import { installStatusBar } from "./main/statusbar";
 import { installViewControls } from "./main/viewcontrols";
@@ -507,7 +508,10 @@ async function start(): Promise<void> {
   }
   const opened = view
     .open()
-    .then(() => (state?.view ? view.restoreView(state.view) : undefined))
+    .then(() => {
+      const place = songPlace(state);
+      return place ? view.restoreView(place) : undefined;
+    })
     .then(ensureCursor)
     .then(() => (marks.viewDrawn = performance.now()));
   const [atlas] = await Promise.all([atlasLoaded, opened]);
