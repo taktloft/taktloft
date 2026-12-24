@@ -4,7 +4,7 @@
 //! Turning one inspector change into operations: [`plan`] reads what changed and answers the
 //! operations of the one undo step.
 
-use document::{NewTrack, Op, SectionText, TrackProperty};
+use document::{BeatRef, NewTrack, Op, SectionText, TrackProperty, VoiceRef};
 use model::{Dynamic, Id, KeySignature, MasterBarProperties, MetaField, Score, Tempo};
 use timing::{Rational, TimeSignature};
 
@@ -243,6 +243,29 @@ pub(super) fn plan(
         if let Some(v) = bar.double_bar {
             properties.double_bar = v;
         }
+        if let Some(v) = bar.free_time {
+            properties.free_time = v;
+        }
+        if let Some(text) = &bar.text {
+            let content = edit::locate(score, cursor.staff, cursor.bar).map(|here| here.bar);
+            let Some((voice, beat)) = content.and_then(|b| edit::first_beat(b, cursor.voice))
+            else {
+                return Err(rejected(Problem::NoBeat, ""));
+            };
+            let mut properties = beat.properties();
+            properties.text = edit::typed(text);
+            ops.push(Op::SetBeatProperties {
+                beat: BeatRef {
+                    voice: VoiceRef {
+                        staff: cursor.staff,
+                        bar: cursor.bar,
+                        voice,
+                    },
+                    beat: beat.id,
+                },
+                properties,
+            });
+        }
         ops.push(Op::SetMasterBarProperties {
             bar: id,
             properties,
@@ -431,9 +454,9 @@ pub(super) fn plan(
             if grand {
                 ops.extend(tracks::split_staff(current)?);
             } else {
-                let mut stats = crate::edit::fingering::Stats::default();
+                let mut stats = fingering::Stats::default();
                 ops.extend(tracks::merge_staves(score, current, &mut stats)?);
-                stats.notices(notices);
+                crate::edit::fingering_notices(&stats, notices);
             }
         }
     }

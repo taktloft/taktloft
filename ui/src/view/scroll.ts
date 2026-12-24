@@ -14,16 +14,18 @@ export abstract class ViewScroll extends ViewLookup {
     const system = this.system;
     const model = system?.modelStaves[staff];
     if (!system || !model) return;
+    const column = this.cursor?.column ?? 0;
+    const staves = this.columnStaves(column);
     let top = Infinity;
     let bottom = -Infinity;
     for (const index of [model.standard, model.tab]) {
-      const drawn = index >= 0 ? system.staves[index] : undefined;
+      const drawn = index >= 0 ? staves[index] : undefined;
       if (!drawn) continue;
       top = Math.min(top, drawn.top);
       bottom = Math.max(bottom, drawn.top + (drawn.lines - 1) * drawn.lineSpacing);
     }
     if (!Number.isFinite(top)) return;
-    const base = this.columnY(this.cursor?.column ?? 0);
+    const base = this.columnY(column);
     top += base - 2;
     bottom += base + 2;
     const visible = this.canvas.clientHeight / this.scale;
@@ -36,7 +38,9 @@ export abstract class ViewScroll extends ViewLookup {
 
   scrollBy(dx: number, dy: number): void {
     this.y += dy;
-    if (this.isPage) {
+    if (this.paper) {
+      this.x += dx;
+    } else if (this.isPage) {
       this.x = 0;
     } else {
       const end = this.offsets[this.offsets.length - 1] ?? 0;
@@ -55,8 +59,8 @@ export abstract class ViewScroll extends ViewLookup {
   /**
    * What a scrollbar shows on one axis, in staff spaces: the extent scrolled through (the
    * content, widened to include the view where it is beyond it), the visible size and where the
-   * view starts. Null when everything fits (no scrollbar), and always for the page view's
-   * horizontal axis (its systems fill the width).
+   * view starts. Null when everything fits (no scrollbar), and always for the continuous page
+   * view's horizontal axis (its systems fill the width).
    */
   scrollExtent(axis: "x" | "y"): { start: number; end: number; size: number; position: number } | null {
     if (!this.system) return null;
@@ -65,11 +69,12 @@ export abstract class ViewScroll extends ViewLookup {
     let size: number;
     let position: number;
     if (axis === "x") {
-      if (this.isPage) return null;
+      if (this.isPage && !this.paper) return null;
       size = this.widthInStaffSpaces;
       position = this.x;
-      start = Math.min(-2, position);
-      end = Math.max((this.offsets[this.offsets.length - 1] ?? 0) + 2, position + size);
+      start = Math.min(this.paper ? 0 : -2, position);
+      const content = this.paper ? this.paperSize.width : (this.offsets[this.offsets.length - 1] ?? 0) + 2;
+      end = Math.max(content, position + size);
     } else {
       size = this.canvas.clientHeight / this.scale;
       position = this.y;
@@ -80,12 +85,45 @@ export abstract class ViewScroll extends ViewLookup {
     return { start, end, size, position };
   }
 
-  /** Keeps the vertical scroll inside the content. */
+  /** Scrolls until a rectangle of the world is in view, no further than it takes; one that
+   * doesn't fit shows its top left corner. */
+  protected reveal(x0: number, y0: number, x1: number, y1: number): void {
+    const [width, height] = [this.widthInStaffSpaces, this.canvas.clientHeight / this.scale];
+    const along = (at: number, size: number, from: number, to: number): number => {
+      if (from >= at && to <= at + size) return at;
+      return from < at || to - from > size ? from : to - size;
+    };
+    this.x = along(this.x, width, x0, x1);
+    this.y = along(this.y, height, y0, y1);
+    this.clampScroll();
+  }
+
+  /** On paper: shows system `k`, and of one wider than the view the part around world x. */
+  protected revealSystem(k: number, x: number): void {
+    const left = this.systemLeft(k);
+    const right = left + (this.systems[k]?.width ?? 0);
+    const width = this.widthInStaffSpaces;
+    const wide = right - left > width;
+    const [x0, x1] = wide ? [Math.max(left, x - width * 0.2), Math.min(right, x + width * 0.3)] : [left, right];
+    const top = this.systemTop(k);
+    this.reveal(x0 - 1, top - 1, x1 + 1, top + this.systemHeight(k) + 1);
+  }
+
+  /** Keeps the scroll inside the content. */
   protected clampScroll(): void {
     const visible = this.canvas.clientHeight / this.scale;
+    if (this.paper) {
+      // The pages stay in view, in the middle if all of them fit side by side.
+      const { width, height } = this.paperSize;
+      const spare = width - this.widthInStaffSpaces;
+      this.x = spare <= 0 ? spare / 2 : Math.max(0, Math.min(spare, this.x));
+      this.y = Math.max(0, Math.min(Math.max(0, height - visible), this.y));
+      return;
+    }
     // The page view scrolls until the last system is at the top; the horizontal view has
     // one system, which shows entirely.
-    const limit = this.isPage ? this.contentHeight() - Math.min(visible, this.pitch) : this.contentHeight() - visible;
+    const lastSystem = this.systemHeight(this.systems.length - 1) + this.systemGap;
+    const limit = this.contentHeight() - (this.isPage ? Math.min(visible, lastSystem) : visible);
     this.y = Math.max(0, Math.min(Math.max(0, limit), this.y));
   }
 }

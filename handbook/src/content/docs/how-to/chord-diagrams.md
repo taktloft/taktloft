@@ -72,7 +72,12 @@ into another song works the same way. Pasting takes the chords back with undo.
 
 ## Guitar Pro files
 
-Chord names, diagrams and fingering of Guitar Pro 5 to 8 files are imported. A chord with a name
-but no diagram in the file shows only its name. Guitar Pro 5 repeats the diagram on every beat
-that shows it; Taktloft keeps one chord per different diagram. To hide all diagrams, use the
-[stylesheet](/how-to/stylesheet/#notation).
+Chord names, diagrams and fingering of Guitar Pro 3 to 8 files are imported. A chord with a name
+but no diagram in the file shows only its name. Guitar Pro 3 to 5 repeat the diagram on every
+beat that shows it; Taktloft keeps one chord per different diagram.
+
+## Where the diagrams stand and how large they are
+
+[Page and style](/how-to/stylesheet/#chords) sets it for the whole song: above the score, in a
+list on page 1 or both, small, medium or large, with or without finger numbers, and whether a
+repeated chord shows its diagram again. It can also hide all diagrams.

@@ -7,7 +7,7 @@
 
 use std::f32::consts::FRAC_PI_2;
 
-use model::{Beat, Note};
+use model::{Beat, Note, Switch};
 
 use super::Builder;
 use super::marks::spread;
@@ -15,6 +15,7 @@ use crate::curves::dashed;
 use crate::display::color;
 use crate::glyphs::{GlyphId, Smufl, text_width};
 use crate::notation::{bend_label, bend_shape};
+use crate::rows::Row;
 use crate::{Lanes, StaffKind};
 
 const LANE_TEXT: f32 = 1.1;
@@ -92,13 +93,16 @@ impl<'a> Builder<'a, '_> {
                 continue;
             }
             if let Some(y) = lanes.let_ring {
+                self.row(drawn, Row::LetRing);
                 // A ring break (#697) ends the line before its beat and starts a new one there.
                 self.lane_line(&moments, |n| n.effects.let_ring, true, "let ring", y, width);
             }
             if let Some(y) = lanes.palm_mute {
+                self.row(drawn, Row::PalmMute);
                 self.lane_line(&moments, |n| n.effects.palm_mute, false, "P.M.", y, width);
             }
             if let Some(y) = lanes.harmonic {
+                self.row(drawn, Row::Harmonic);
                 let labels: Vec<(f32, &str)> = moments
                     .iter()
                     .filter_map(|moment| {
@@ -117,6 +121,7 @@ impl<'a> Builder<'a, '_> {
                 }
             }
             if let Some(y) = lanes.vibrato {
+                self.row(drawn, Row::Vibrato);
                 for (k, moment) in moments.iter().enumerate() {
                     if !any_note(&moment.beats, |n| n.effects.vibrato) {
                         continue;
@@ -126,12 +131,15 @@ impl<'a> Builder<'a, '_> {
                 }
             }
             if let Some(y) = lanes.marks {
+                self.row(drawn, Row::Marks);
                 self.draw_marks_lane(&moments, y, width);
             }
             if let Some(y) = lanes.whammy {
+                self.row(drawn, Row::Whammy);
                 self.draw_whammy(&moments, y, width);
             }
             if let Some(top) = lanes.bend {
+                self.row(drawn, Row::Notes);
                 for moment in &moments {
                     for &s in &moment.shapes {
                         self.bends(s, moment.x, top);
@@ -235,7 +243,7 @@ impl<'a> Builder<'a, '_> {
                     line_start = start + w + 0.3;
                 }
             }
-            if end > line_start + 0.3 {
+            if end > line_start + 0.3 && self.style().switch(Switch::TechniqueLines) {
                 dashed(
                     &mut self.display,
                     line_start,

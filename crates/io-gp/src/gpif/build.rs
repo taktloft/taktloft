@@ -3,8 +3,10 @@
 
 //! Building bars, beats and notes from the templates.
 
+use super::drums;
 use super::xml::missing;
 use super::{BarTemplate, BeatTemplate, Importer, NoteContext, NoteTemplate, Result, Store};
+use crate::UNKNOWN_DRUM;
 use model::{Bar, Beat, InstrumentKind, Note, NotePitch, Voice};
 
 impl Importer {
@@ -81,6 +83,7 @@ impl Importer {
                 .chord
                 .and_then(|number| context.chords.get(&number).copied()),
             lyrics: template.lyrics.clone(),
+            text: template.text.clone(),
             notes,
         })
     }
@@ -90,14 +93,26 @@ impl Importer {
     fn build_note(&mut self, template: &NoteTemplate, context: &NoteContext) -> Option<Note> {
         let stored_midi = template.midi.or(template.concert_midi);
         let pitch = match context.kind {
-            InstrumentKind::Drums => match template.articulation {
-                Some(piece) => {
+            InstrumentKind::Drums => match (template.articulation, template.element) {
+                (Some(piece), _) => {
                     if usize::from(piece) >= context.drum_pieces {
                         self.warn("drum note refers to a drum piece the kit doesn't have");
                     }
                     NotePitch::Drum { piece }
                 }
-                None => {
+                (None, Some(element)) => {
+                    let (piece, known) = drums::piece(
+                        context.instrument,
+                        element,
+                        template.variation,
+                        template.midi,
+                    );
+                    if !known {
+                        self.warn(UNKNOWN_DRUM);
+                    }
+                    NotePitch::Drum { piece }
+                }
+                (None, None) => {
                     self.warn("drum note without a drum piece (dropped)");
                     return None;
                 }
@@ -136,11 +151,21 @@ impl Importer {
                 }
             },
         };
+        let mut effects = template.effects.clone();
+        if let NotePitch::Fretted { string, fret } = pitch {
+            let open = context.tuning.get(usize::from(string)).copied();
+            effects.trill = effects.trill.and_then(|trill| {
+                let own = template
+                    .midi
+                    .map_or(i32::from(open?) + i32::from(fret), i32::from);
+                u8::try_from(i32::from(fret) + i32::from(trill) - own).ok()
+            });
+        }
         Some(Note {
             id: self.ids.next_id(),
             pitch,
             tied: template.tied,
-            effects: template.effects.clone(),
+            effects,
         })
     }
 }

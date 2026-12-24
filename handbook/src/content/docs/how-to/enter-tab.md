@@ -112,9 +112,17 @@ click on the pressed tile removes the stroke.
 
 - **Pick stroke** down or up: ⊓ or V above the tab (above the standard notation without tab).
 - **Strum** (brush) down or up: a straight arrow left of the chord. A down strum points up,
-  towards the higher notes. A strum set here plays at a natural speed; one from Guitar Pro keeps
-  its length.
+  towards the higher notes.
 - **Arpeggio** down or up: a wavy arrow, the chord rolled slowly.
+
+A strum has two sliders under **Details**. With several beats selected they set all strums among
+them; each drag is one undo step.
+
+- **Strum length:** the time from the first to the last string, from very short to a quarter
+  note, shown as a note value and in milliseconds. **Natural length** goes back to the speed of a
+  hand, which is what a new strum has.
+- **Strum position:** at the left the first string sounds on the beat, at the right the last one
+  does, so the strum begins before the beat.
 
 ## Dynamics
 
@@ -129,10 +137,15 @@ plays. The score shows it where it changes, under the staff.
 
 Select the beats and click **Crescendo** or **Decrescendo** under the Dynamics tiles (click again
 to remove it). The hairpin leads to the dynamic of the beat after it: *p* on its first beat and
-*f* after it is a crescendo from *p* to *f*. Each beat under it plays a little louder (or
-softer); without a fitting target dynamic, it changes the loudness by one step.
+*f* after it is a crescendo from *p* to *f*. Each beat under it starts a little louder (or
+softer), and a held note or chord swells or fades while it sounds, right up to the next attack.
+Without a fitting target dynamic, the loudness changes by one step.
 
-The stylesheet can [hide dynamics and hairpins](/how-to/stylesheet/#notation); they still play.
+Drum hits only get louder or softer from hit to hit. An
+[instrument plugin](/how-to/choose-a-sound/#instrument-plugins) swells held notes if it follows
+MIDI expression (CC 11).
+
+[Page and style](/how-to/stylesheet/#notation) can hide dynamics and hairpins; they still play.
 
 ## Move and transpose notes
 

@@ -12,6 +12,8 @@ fn files() -> Vec<PathBuf> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut files = Vec::new();
     for dir in [
+        root.join("../io-gp/tests/alphatab/gp3"),
+        root.join("../io-gp/tests/alphatab/gp4"),
         root.join("../io-gp/tests/alphatab/gp5"),
         root.join("../io-gp/tests/alphatab/gpx"),
         root.join("../io-gp/tests/alphatab/gp"),
@@ -25,7 +27,7 @@ fn files() -> Vec<PathBuf> {
                 .filter_map(|e| e.ok().map(|e| e.path()))
                 .filter(|p| {
                     p.extension()
-                        .is_some_and(|e| e == "gp" || e == "gpx" || e == "gp5")
+                        .is_some_and(|e| ["gp", "gpx", "gp5", "gp4", "gp3"].iter().any(|f| e == *f))
                 }),
         );
     }
@@ -180,6 +182,7 @@ fn a_notes_own_dynamic_sets_its_velocity() {
         marks: BeatMarks::default(),
         chord: None,
         lyrics: Vec::new(),
+        text: String::new(),
         notes,
     };
     // Same beat dynamic (mf) on both; the second note asks for ff, the third for pp.

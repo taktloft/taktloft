@@ -5,6 +5,9 @@
 
 use super::*;
 
+/// The frame around a section's name.
+const FRAME: f32 = 0.12;
+
 impl<'a> Builder<'a, '_> {
     /// The clef and the key signature of one staff, as `header` places them.
     pub(super) fn draw_clef_and_key(&mut self, staff: StaffLayout, header: &Header) {
@@ -18,6 +21,7 @@ impl<'a> Builder<'a, '_> {
         let octave_up = layout.model_staves[model].octave_up;
         if header.show_clef {
             match staff.kind {
+                StaffKind::Tab if !self.style().switch(Switch::TabClef) => {}
                 StaffKind::Tab => {
                     let height = staff.bottom() - staff.top;
                     let size = (MUSIC * height * 0.8 / 6.05).max(2.5);
@@ -68,7 +72,8 @@ impl<'a> Builder<'a, '_> {
     pub(super) fn draw_header(&mut self, header: &Header, width: f32) {
         let layout = self.cx.layout;
         let score = self.cx.score;
-        for staff in layout.staves.iter().copied() {
+        for (k, staff) in layout.staves.iter().copied().enumerate() {
+            self.row(k, Row::Notes);
             let model = usize::from(staff.model);
             self.draw_clef_and_key(staff, header);
             // A staff in a meter region shows its own time signatures.
@@ -79,7 +84,8 @@ impl<'a> Builder<'a, '_> {
             match local_here {
                 Some(bar) if bar.show_time_signature => {
                     let ts = bar.time_signature;
-                    let center = header.time_x + time_signature_width(ts, MUSIC) / 2.0;
+                    let center =
+                        header.time_x + time_signature_width(self.style(), ts, MUSIC) / 2.0;
                     self.draw_time_signature(&staff, ts, center);
                 }
                 Some(_) => {}
@@ -88,7 +94,8 @@ impl<'a> Builder<'a, '_> {
                     if let Some(ts) = header.time
                         && !in_region
                     {
-                        let center = header.time_x + time_signature_width(ts, MUSIC) / 2.0;
+                        let center =
+                            header.time_x + time_signature_width(self.style(), ts, MUSIC) / 2.0;
                         self.draw_time_signature(&staff, ts, center);
                     }
                 }
@@ -98,13 +105,14 @@ impl<'a> Builder<'a, '_> {
         // Bar number and section name above the first staff.
         let lanes = layout.system_lanes();
         if !layout.staves.is_empty() {
-            if layout.bar_numbers() {
+            if layout.bar_numbered(self.index) {
+                self.row(0, Row::BarNumber);
                 let number = (self.index + 1).to_string();
                 self.display.text(
                     &number,
                     0.3,
                     lanes.bar_number,
-                    BAR_NUMBER_SIZE,
+                    self.text_size(TextStyle::BarNumbers, BAR_NUMBER_SIZE),
                     color::BAR_NUMBER,
                 );
             }
@@ -114,16 +122,32 @@ impl<'a> Builder<'a, '_> {
                     (false, true) => section.letter.clone(),
                     _ => section.name.clone(),
                 };
+                let size = self.text_size(TextStyle::Sections, SECTION_SIZE);
+                let framed = self.style().switch(Switch::SectionFrame);
+                let inset = if framed { 0.45 * size } else { 0.0 };
                 let y = lanes.section.unwrap_or(lanes.bar_number - 2.0);
                 // A name that would run into the next section's is cut short.
                 let next_has_section = score.sections.iter().any(|s| s.first_bar == self.index + 1);
                 let label = if next_has_section {
-                    fit_text(&label, SECTION_SIZE, width - 0.9)
+                    fit_text(&label, size, width - 0.9 - 2.0 * inset)
                 } else {
                     label
                 };
-                self.display
-                    .text(&label, 0.3, y, SECTION_SIZE, color::SECTION);
+                self.row(0, Row::Section);
+                let left = 0.3 + inset;
+                let right = left + self.display.text(&label, left, y, size, color::SECTION);
+                if framed && !label.is_empty() {
+                    let (x1, x2) = (0.3, right + inset);
+                    let (y1, y2) = (y - size, y + 0.4 * size);
+                    for (xa, ya, xb, yb) in [
+                        (x1, y1, x2, y1),
+                        (x1, y2, x2, y2),
+                        (x1, y1, x1, y2),
+                        (x2, y1, x2, y2),
+                    ] {
+                        self.display.line(xa, ya, xb, yb, FRAME, color::SECTION);
+                    }
+                }
             }
         }
     }
@@ -139,6 +163,12 @@ impl<'a> Builder<'a, '_> {
             StaffKind::Tab => (MUSIC * (staff.bottom() - staff.top) / 6.0).clamp(2.5, 6.0),
             _ => MUSIC,
         };
+        if let Some(glyph) = common_time(self.style(), ts) {
+            let left = center - glyph.width() * size / 2.0 - glyph.metrics().bbox[0] * size;
+            self.display
+                .glyph(glyph, left, staff.middle(), size, color::INK);
+            return;
+        }
         let half = size / 4.0;
         for (number, y) in [
             (u32::from(ts.numerator), staff.middle() - half),

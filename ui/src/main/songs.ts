@@ -12,6 +12,7 @@ import {
   type LastSessionSong,
   OpenFailure,
   type RecentFile,
+  type SessionState,
   type SongSource,
   type SongTabs,
   sourceName,
@@ -19,8 +20,8 @@ import {
   viewZoom,
 } from "../bridge/transport";
 import type { installLayoutMode } from "../focus";
-import { m } from "../i18n";
-import { defaultStylesheetJson } from "../inspector/stylesheet";
+import { m, runningLanguage } from "../i18n";
+import { defaultStylesheetJson } from "../app/stylesheet";
 import { Landing } from "../landing";
 import { OpenButtons } from "../open";
 import type { installSession } from "../session";
@@ -29,8 +30,9 @@ import { createLayoutMemory } from "../shell/memory";
 import { ViewMenu } from "../shell/viewmenu";
 import { SongTabStrip } from "../songtabs";
 import type { ScoreView } from "../view";
-import { canvas, dropOverlay, loopButton, pageViewButton, status, titleElement } from "./elements";
+import { canvas, dropOverlay, loopButton, status, titleElement } from "./elements";
 import { problemText } from "./messages";
+import { importMessage } from "./imported";
 import { createClosedSongs, reopenPath } from "./closed";
 import { createSerial } from "./serial";
 import { asError, asWarning } from "../messagestack";
@@ -52,6 +54,8 @@ export interface SongDeps {
   refreshMixer(): Promise<void>;
   refreshInserts(): Promise<void>;
   showZoom(): void;
+  /** The view of the song that comes to the front, before its first page is asked for. */
+  adoptView(state: SessionState | null): void;
   /** The zoom that Ctrl+0 goes back to. */
   setDefaultZoom(zoom: number): void;
   /** Settles when the first page is there. */
@@ -73,6 +77,7 @@ export function installSongs(deps: SongDeps) {
     refreshMixer,
     refreshInserts,
     showZoom,
+    adoptView,
     setDefaultZoom,
     ready,
   } = deps;
@@ -253,15 +258,14 @@ export function installSongs(deps: SongDeps) {
     // The layout of this song (the panels, the interface size) before its first page is cut.
     const front = frontSong();
     const layoutZoom = front ? memory.enter(front) : null;
+    adoptView(state);
     if (state?.view) {
-      view.mode = state.view.mode;
       view.zoom = viewZoom(state.view);
     } else if (layoutZoom !== null) {
       // A song opened now: it starts at the zoom its layout has.
       view.zoom = layoutZoom;
     }
     showZoom();
-    pageViewButton.setAttribute("aria-pressed", String(view.isPage));
     const stillOpen = songTabs().songs.some((s) => s.id === before);
     await view.reopen(stillOpen ? before : null, songTabs().active);
     if (state?.view) await view.restoreView(state.view);
@@ -278,10 +282,16 @@ export function installSongs(deps: SongDeps) {
   async function openSong(source: SongSource): Promise<boolean> {
     const name = sourceName(source);
     const before = status.textContent;
+    const openBefore = songTabs().songs.map((song) => song.id);
     status.textContent = m.opening({ name });
     try {
       await frontChange(() => transport.open(source));
       status.textContent = m.opened({ name });
+      // A song whose tab only came to the front has said it already.
+      const { active, songs } = songTabs();
+      const opened = songs.find((song) => song.id === active && !openBefore.includes(song.id));
+      const message = opened ? importMessage(opened.import_report, runningLanguage()) : null;
+      if (message) showMessage(message, asWarning);
       return true;
     } catch (error) {
       status.textContent = before;

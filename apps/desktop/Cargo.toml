@@ -41,6 +41,12 @@ semver = "1"
 webview2-com = "0.39"
 windows-core = "0.62"
 
+# Printing with the song's paper and no margins (print.rs): Tauri's own `print` takes neither.
+# Both are already in the tree through Tauri (wry).
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.18"
+webkit2gtk = "2.0"
+
 [dev-dependencies]
 # The test that the installer's file association is the native extension and MIME type.
 io-native.workspace = true

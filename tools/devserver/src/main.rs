@@ -30,17 +30,20 @@
 //!                                  stylesheet (JSON), or empty: the tabs
 //! GET  /api/recent                 the songs opened or saved last (`--session-dir`):
 //!                                  [{"path","name","folder","opened","exists"}]
+//! GET  /api/song-data              what is remembered about the song: `{"view": …}`
+//! POST /api/song-data?key=K        remembers the body (JSON) about it under K
 //! POST /api/recent/forget?path=P   takes P out of the list; answers with the list
 //! POST /api/open-recent?path=P     opens P, if it is in the list (404 otherwise; 422 as
 //!                                  /api/open)
-//! POST /api/open[?name=N&discard=1] a Taktloft or Guitar Pro file's bytes: opens it in place
+//! POST /api/open[?name=N&discard=1] a Taktloft or importable file's bytes: opens it in place
 //!                                  of the song and stops playback; 204, 409 with {"kind":
 //!                                  "unsaved"} if the song has unsaved changes and `discard`
 //!                                  isn't 1, or 422 with {"kind", "detail"} ("newer": made by a
 //!                                  newer version); with `--settings-dir`, the mix and plugins
 //!                                  saved for a Guitar Pro song of that name (and content)
 //!                                  come back (the one-time migration)
-//! GET  /api/song                   the open song: {"id","name","file","imported","dirty"}
+//! GET  /api/song                   the open song: {"id","name","file","imported","dirty",
+//!                                  "import_report"}
 //! POST /api/save[?name=N]          saves the song (the equivalent of the save dialog): to its
 //!                                  own file, else to `--save-dir`/N (the extension is made
 //!                                  `.tlft`; a Guitar Pro file is never written to). 409 with
@@ -136,6 +139,16 @@
 //! POST /api/downloads/answer?id=ID&answer=ask|later|never   what was said when asked at start
 //!                                  each answers with the offers as GET does (400 with a
 //!                                  message if it can't be done)
+//! GET  /api/print?tracks=0,2       the pages of these tracks (all without it): how many, and
+//!                                  their size (JSON, `workspace::answers::PrintLayout`)
+//! GET  /api/print/page?tracks=0,2&page=N   one of them (0-based) as an SVG drawing
+//! POST /api/print/done             the pages aren't needed any more
+//! GET  /api/export/issues?format=musicxml&tracks=0,2   what of them the format can't hold
+//!                                  as it is (JSON, `workspace::answers::ExportReport`)
+//! POST /api/export/score?format=pdf&files=one|parts|both&tracks=0,2&name=N&replace=1   writes
+//!                                  the notes into the same folder; the body are the format's
+//!                                  own options (JSON). Answers with an `ExportStart`; then as
+//!                                  with an audio export
 //! POST /api/export?format=F&…&name=N  starts an audio export of the open song (the parameters
 //!                                  of `player::export::request_from`) into the save folder's
 //!                                  `export` (N: the file name, without extension); the music
@@ -167,12 +180,12 @@ mod updates;
 use clap::Parser;
 use serde_json::{Map, Value};
 use workspace::app::{App, Failure, Host, Options, Reply, Request, SaveAsk, SaveKind};
-use workspace::{RecentFiles, SessionDir};
+use workspace::{RecentFiles, SessionDir, SongData};
 
 #[derive(Parser)]
 #[command(about = "Serves the UI and the engine over HTTP for browser tests")]
 struct Args {
-    /// A Taktloft or Guitar Pro 5–8 file (.tlft, .gp5, .gpx, .gp); without one, the start page
+    /// A Taktloft song or a file it imports (Guitar Pro, TuxGuitar, MIDI, MuseScore, MusicXML); without one, the start page
     /// (or the demo song with `--demo`).
     file: Option<PathBuf>,
     /// Without a file: start with the demo song open instead of the start page (tests,
@@ -269,11 +282,16 @@ impl Host for DevHost {
                     "" => "song",
                     name => name,
                 };
-                let dir = self.save_dir.join("export");
-                std::fs::create_dir_all(&dir).map_err(|e| Failure::Internal(e.to_string()))?;
-                Ok(Some(dir.join(format!("{name}.{}", ask.extension))))
+                let folder = self.export_folder(None)?;
+                Ok(folder.map(|dir| dir.join(format!("{name}.{}", ask.extension))))
             }
         }
+    }
+
+    fn export_folder(&self, _: Option<&Path>) -> Result<Option<PathBuf>, Failure> {
+        let dir = self.save_dir.join("export");
+        std::fs::create_dir_all(&dir).map_err(|e| Failure::Internal(e.to_string()))?;
+        Ok(Some(dir))
     }
 }
 
@@ -329,6 +347,7 @@ fn main() -> Result<()> {
     if let Some(dir) = session_dir {
         // The songs opened or saved last are kept in the session folder (none without one).
         app.set_recent(RecentFiles::new(dir.path().join("recent.json")));
+        app.set_song_data(SongData::new(dir.path().join("song-data.json")));
         app.set_session_dir(dir);
     }
     if let Some(error) = app.start(args.file.as_deref(), args.demo) {
@@ -374,11 +393,14 @@ const ROUTES: &[(&str, &str, &str)] = &[
     ("POST", "/api/save", "save"),
     ("GET", "/api/session", "session_state"),
     ("POST", "/api/view-state", "set_view_state"),
+    ("GET", "/api/song-data", "song_data"),
+    ("POST", "/api/song-data", "set_song_data"),
     ("POST", "/api/edit", "edit"),
     ("POST", "/api/copy", "copy"),
     ("GET", "/api/editor-info", "editor_info"),
     ("GET", "/api/instruments", "instruments"),
     ("GET", "/api/lyrics", "lyrics_text"),
+    ("GET", "/api/texts", "beat_texts"),
     ("POST", "/api/inspect", "inspect"),
     ("POST", "/api/inspect/set", "inspect_set"),
     ("POST", "/api/status-bar", "status_bar"),
@@ -411,6 +433,11 @@ const ROUTES: &[(&str, &str, &str)] = &[
     ("POST", "/api/downloads/cancel", "download_cancel"),
     ("POST", "/api/downloads/remove", "download_remove"),
     ("POST", "/api/downloads/answer", "download_answer"),
+    ("GET", "/api/print", "print_layout"),
+    ("GET", "/api/print/page", "print_page"),
+    ("POST", "/api/print/done", "print_done"),
+    ("GET", "/api/export/issues", "export_issues"),
+    ("POST", "/api/export/score", "export_score"),
     ("POST", "/api/export", "export_audio"),
     ("GET", "/api/export/status", "export_status"),
     ("POST", "/api/export/cancel", "export_cancel"),

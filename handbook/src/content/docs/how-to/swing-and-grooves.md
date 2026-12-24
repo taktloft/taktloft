@@ -71,16 +71,24 @@ notes for the eighth templates, sixteenth notes for the sixteenth ones); other n
 loudness but are moved with their neighbours. The bar and beat templates start again at every
 bar line; the bar templates are made for 4/4.
 
-## Guitar Pro's triplet feel
+## The triplet feel of a bar
 
-Guitar Pro stores a fixed *triplet feel* on a bar (triplet eighths, dotted sixteenths, and so
-on), and Taktloft keeps it when it opens such a file. **A groove replaces the triplet feel of
-the bars of its section** when the song plays. The Edit panel says so when it happens: the
-**Bar** tab shows a note under **Triplet feel**. A section without a groove plays the triplet
-feel of its bars.
+Single bars can have a fixed feel too: **Triplet feel** in the Edit panel's **Bar** tab offers
+triplet, dotted and Scottish eighths or sixteenths, as in Guitar Pro, and shows the mark the score
+will have. **A groove replaces the triplet feel of the bars of its section** when the song plays;
+the Bar tab says so under **Triplet feel**.
 
 Guitar Pro files have no swing amount, so imported songs come in without grooves; give a
 section one and set the bars' triplet feel back to *None* if you like.
+
+## The marks in the score
+
+Where the feel changes, the score says so above the first bar, beside the tempo:
+
+- **Two notes = how they are played,** for a triplet feel and for a groove that swings the same
+  way (66.7 % is a triplet, 75 % a dotted note).
+- **The notes with "Swing 62 %",** and the template with its amount, for any other groove.
+- **Two notes = the same two notes** where the song is straight again.
 
 ## Copying and moving sections
 

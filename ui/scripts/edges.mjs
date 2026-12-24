@@ -42,9 +42,7 @@ const PANELS = ["overview", "mixer", "automation", "inspector", "drumgrid", "set
 // failure message }, both regular expressions. They are reported as "known", not failed; one
 // that no longer happens is reported too, so the entry can go.
 // A whole case is listed while its layout is broken throughout; narrow the entry as it gets fixed.
-const KNOWN = [
-  { where: /^320x256@/, what: /./, issue: "#648" },
-];
+const KNOWN = [];
 
 const browser = await launchBrowser({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 let failed = 0;
@@ -92,7 +90,7 @@ async function open(width, height, size) {
  * clicked, and how the page scrolls. Runs in the page. */
 function inspect(rootSelector) {
   const SELECTOR =
-    'button, input:not([type="hidden"]), select, textarea, a[href], [role="tab"], [role="button"], [role="slider"], [role="menuitem"], [role="checkbox"], [role="radio"], [role="switch"]';
+    'button, input:not([type="hidden"]), select, textarea, a[href], [role="tab"], [role="button"], [role="slider"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="checkbox"], [role="radio"], [role="switch"]';
   const root = rootSelector ? document.querySelector(rootSelector) : document.body;
   const vw = document.documentElement.clientWidth;
   const vh = document.documentElement.clientHeight;
@@ -147,7 +145,10 @@ function inspect(rootSelector) {
       inCamera ||= camera;
       const clipX = camera || s.overflowX !== "visible";
       const clipY = camera || s.overflowY !== "visible";
-      if (!clipX && !clipY) continue;
+      if (!clipX && !clipY) {
+        if (s.position === "fixed") break;
+        continue;
+      }
       const ar = a.getBoundingClientRect();
       const scrollsX = camera || (/auto|scroll/.test(s.overflowX) && a.scrollWidth > a.clientWidth + 1);
       const scrollsY = camera || (/auto|scroll/.test(s.overflowY) && a.scrollHeight > a.clientHeight + 1);
@@ -170,6 +171,9 @@ function inspect(rootSelector) {
       if (clipY) [top, bottom] = [Math.max(top, ar.top), Math.min(bottom, ar.bottom)];
       // The message stack is in the browser's top layer: no ancestor above it clips it.
       if (a.matches(".message-stack")) break;
+      // Nor does one clip a box with a fixed position (a menu that opens from the ⋯ menu); if
+      // something did, the click below would miss the control.
+      if (s.position === "fixed") break;
     }
     // The window: the page itself may scroll (checked on its own below).
     const pageScrollsX = document.documentElement.scrollWidth > vw + 1;
@@ -282,6 +286,10 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
     cases++;
     console.log(`-- ${label}: ${what}, interface size ${size} %${stress ? " (stress test: reach and overlap only)" : ""}`);
     const { page, errors } = await open(width, height, size);
+    // A strum and a text at the cursor: the Note tab shows its strum sliders (#367) and the field
+    // for texts has one to offer (#138).
+    await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
+    await page.evaluate(() => window.taktloft.editorApi.set({ beatEffects: { stroke: "brushDown", text: "with distortion" } }, true));
     await checkPart(page, `${label} default layout`, null, stress);
     if (shots) await page.screenshot({ path: `${shots}/${label}.png` });
 
@@ -360,13 +368,40 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
       await page.waitForTimeout(100);
     }
 
-    // The dialogs: the audio export (Ctrl+Shift+E) and the Add Track dialog (from the search).
-    await page.evaluate(() => document.getElementById("score").focus());
-    await checkDialog(page, `${label} audio export`, "dialog.audio-export", () => page.keyboard.press("Control+Shift+E"));
+    // The dialogs: print and export at each of its formats, and the Add Track dialog (from
+    // the search).
+    for (const [what, open] of [
+      ["print", () => page.keyboard.press("Control+p")],
+      ["audio export", () => page.keyboard.press("Control+Shift+E")],
+      ["PDF export", async () => {
+        await page.keyboard.press("Control+p");
+        await page.locator("#export-format-pdf").evaluate((tab) => tab.click());
+        await page.locator('input[name="export-files"][value="both"]').check();
+      }],
+      ["MusicXML export", async () => {
+        await page.keyboard.press("Control+p");
+        await page.locator("#export-format-musicxml").evaluate((tab) => tab.click());
+        await page.locator("#export-issues").waitFor({ state: "attached", timeout: 5000 });
+      }],
+    ]) {
+      await page.evaluate(() => document.getElementById("score").focus());
+      await checkDialog(page, `${label} ${what}`, "dialog.export-window", open);
+    }
     await page.evaluate(() => document.getElementById("score").focus());
     await checkDialog(page, `${label} add track`, "dialog.add-track", async () => {
       await page.keyboard.press("Shift+F4");
       await page.locator("#add-track-open").click({ timeout: 3000 });
+    });
+    // The field for a text on the score (#138), at the last beat in the window.
+    await checkDialog(page, `${label} text on the score`, ".text-entry", async () => {
+      await page.evaluate(() => {
+        const { view, editorApi } = window.taktloft;
+        const bar = view.columnAt(view.x + (view.canvas.clientWidth - 40) / view.scale);
+        editorApi.goTo(0, Math.max(1, bar));
+        document.getElementById("score").focus();
+      });
+      await page.keyboard.press("Shift+X");
+      await page.locator('.text-entry [role="option"]').first().waitFor({ timeout: 3000 });
     });
     // The status bar's list of all fields (#723), there where a long message leaves them no
     // room. The compact layout has no status bar.
@@ -382,6 +417,30 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
         await page.keyboard.press("Escape");
       }
       await page.evaluate(() => (document.getElementById("status").textContent = ""));
+    }
+    // The view dropdown and the zoom's menu (#144): in the toolbar, or in the compact ⋯ menu.
+    for (const [what, button] of [["view dropdown", "#view-mode"], ["zoom menu", "#zoom-level"]]) {
+      await checkDialog(page, `${label} ${what}`, `${button}-menu`, async () => {
+        if (!(await page.isVisible(button))) await page.click("#more", { timeout: 3000 });
+        await page.locator(button).scrollIntoViewIfNeeded({ timeout: 3000 });
+        await page.click(button, { timeout: 3000 });
+      });
+      if (await page.isVisible("#more-menu")) await page.click("#more", { timeout: 3000 });
+    }
+    // Page and style (#146): every subject, also as a narrow, low and floating panel.
+    {
+      await page.evaluate(() => window.taktloft.dock.show("pagestyle", true));
+      await page.waitForTimeout(250);
+      for (const subject of ["page", "header", "spacing", "text", "chords", "notation"]) {
+        const list = page.locator(".style-subject");
+        if (await list.count()) await list.selectOption(subject);
+        else await page.locator(`.style-nav [data-subject="${subject}"]`).evaluate((el) => el.click());
+        await page.waitForTimeout(80);
+        await checkPart(page, `${label} page and style: ${subject}`, ".page-style", stress);
+        if (shots) await page.screenshot({ path: `${shots}/${label}-style-${subject}.png` });
+      }
+      await page.evaluate(() => window.taktloft.dock.hide("pagestyle"));
+      await page.waitForTimeout(100);
     }
     // The compact layout's ⋯ menu (#647): the rest of the toolbar, every control reachable.
     if (await page.evaluate(() => document.body.dataset.compact === "true")) {
@@ -431,14 +490,14 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
       if (shots) await page.screenshot({ path: `${shots}/${label}-messages.png` });
       await page.evaluate(() => document.getElementById("score").focus());
       await page.keyboard.press("Control+Shift+E");
-      await page.locator("dialog.audio-export").waitFor({ state: "visible", timeout: 5000 }).catch(() => undefined);
+      await page.locator("dialog.export-window").waitFor({ state: "visible", timeout: 5000 }).catch(() => undefined);
       await page.waitForTimeout(150);
-      const inDialog = await page.evaluate(() => !!document.querySelector("dialog.audio-export .message-stack"));
+      const inDialog = await page.evaluate(() => !!document.querySelector("dialog.export-window .message-stack"));
       check(inDialog, `${where} over a dialog`, "the stack moves into the modal dialog");
       check(await inside(), `${where} over a dialog`, "the stack is inside the window");
       await checkPart(page, `${where} over a dialog`, ".message-stack", true);
       await page.keyboard.press("Escape");
-      await page.locator("dialog.audio-export").waitFor({ state: "hidden", timeout: 3000 }).catch(() => undefined);
+      await page.locator("dialog.export-window").waitFor({ state: "hidden", timeout: 3000 }).catch(() => undefined);
       await page.waitForTimeout(150);
       check(await page.evaluate(() => document.querySelector(".message-stack")?.parentElement === document.body), where, "and back into the page when the dialog closes");
       await page.evaluate(() => document.querySelectorAll(".message-stack .msg-close").forEach((button) => button.click()));

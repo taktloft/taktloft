@@ -80,9 +80,6 @@
     "TS18048": 2,
     "TS2532": 3
   },
-  "src/exportaudio.ts": {
-    "TS2532": 1
-  },
   "src/inspector/inspector.tsx": {
     "TS2345": 2
   },
@@ -172,7 +169,7 @@
     "TS2532": 8
   },
   "src/view/draw.ts": {
-    "TS18048": 14,
+    "TS18048": 11,
     "TS2345": 1
   },
   "src/view/edges.ts": {
@@ -181,7 +178,6 @@
     "TS2532": 3
   },
   "src/view/geometry.ts": {
-    "TS18048": 3,
     "TS2322": 2,
     "TS2532": 6
   },
@@ -201,10 +197,10 @@
     "TS2532": 1
   },
   "src/view/selection.ts": {
-    "TS18048": 13,
+    "TS18048": 4,
     "TS2322": 13,
     "TS2345": 2,
-    "TS2532": 4
+    "TS2532": 3
   },
   "src/widgets/bendeditor.tsx": {
     "TS18048": 8,

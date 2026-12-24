@@ -1,0 +1,444 @@
+/* SPDX-FileCopyrightText: 2026 Taktloft contributors
+   SPDX-License-Identifier: GPL-3.0-or-later */
+
+/* Page and style (pagestyle.tsx). Theme tokens only, so both themes and every accent work. */
+
+.page-style {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: var(--panel);
+  color: var(--text);
+  white-space: normal;
+}
+
+.style-top,
+.style-end {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.style-end {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+}
+
+.page-style[data-low="true"] .style-top {
+  padding: 4px 10px;
+}
+
+.style-top .style-subject {
+  flex: 0 1 130px;
+  min-width: 0;
+}
+
+.style-search {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg1);
+  color: var(--muted);
+}
+
+.style-search:focus-within {
+  outline: 2px solid var(--primary-text);
+}
+
+.page-style .style-search input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: none;
+  color: var(--text);
+}
+
+.page-style button .icon-box {
+  flex: none;
+}
+
+.style-end button,
+.style-top > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.style-middle {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.style-nav {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 126px;
+  box-sizing: border-box;
+  padding: 2px 8px 8px;
+  overflow: auto;
+  border-right: 1px solid var(--line);
+}
+
+.page-style .style-nav button {
+  flex: none;
+  justify-content: flex-start;
+  min-height: 30px;
+  padding: 0 8px;
+  border: none;
+  background: none;
+  color: var(--muted);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.page-style .style-nav button:hover {
+  background: var(--bg3);
+}
+
+.page-style .style-nav button[aria-pressed="true"] {
+  background: var(--pressed);
+  color: var(--primary-text);
+  font-weight: 600;
+}
+
+.style-body {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 14px 14px;
+  overflow: auto;
+}
+
+.style-body h3 {
+  margin: 14px 0 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.style-body section:first-child h3 {
+  margin-top: 4px;
+}
+
+.style-pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  margin: 4px 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--bg3);
+}
+
+/* The label, the control beside it; a control with more below (its own paper, a hint) takes a
+   second line. */
+.style-rows {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 6px;
+}
+
+.style-row {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 10px;
+  min-height: 32px;
+}
+
+.style-row[data-control="text"] {
+  grid-column: auto;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 2px;
+}
+
+.style-row[data-control="text"] .style-label {
+  flex: none;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.style-row[data-control="text"] input {
+  min-width: 0;
+}
+
+.style-row[data-control="margins"] > .style-label,
+.style-row[data-control="chordPlace"] > .style-label {
+  flex: none;
+}
+
+/* The margins' heading names them already. */
+.style-row[data-control="margins"] > .style-label,
+.style-row[data-control="chordPlace"] > .style-label {
+  height: 0;
+  font-size: 0;
+}
+
+.style-row[data-idle="true"] {
+  opacity: 0.55;
+}
+
+.style-label {
+  flex: 1 1 110px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.page-style .style-dot {
+  /* Above the margins and the choice of a place, which begin right under a label without
+     height. */
+  position: relative;
+  z-index: 1;
+  width: 16px;
+  min-width: 0;
+  height: 16px;
+  margin-inline-start: 2px;
+  padding: 0;
+  border: none;
+  background: none;
+  vertical-align: middle;
+}
+
+.style-dot::before {
+  content: "";
+  display: block;
+  width: 7px;
+  height: 7px;
+  margin: auto;
+  border-radius: 50%;
+  background: var(--primary-text);
+}
+
+.style-row select {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.page-style .style-switch {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 18px;
+  margin: 0;
+  border: 1px solid var(--muted);
+  border-radius: 9px;
+  background: var(--bg3);
+  cursor: pointer;
+}
+
+.style-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.page-style .style-switch:checked {
+  border-color: var(--primary-text);
+  background: var(--primary-text);
+}
+
+.style-switch:checked::after {
+  left: 16px;
+  background: var(--bg1);
+}
+
+.style-slider {
+  flex: 1 1 130px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+
+.style-slider input {
+  flex: 1;
+  min-width: 40px;
+  max-width: 150px;
+}
+
+.style-slider output {
+  width: 56px;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.style-hint {
+  flex-basis: 100%;
+  margin: 0 0 6px;
+  color: var(--muted);
+}
+
+.page-style .style-number,
+.style-row[data-control="text"] input {
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg1);
+  color: var(--text);
+}
+
+.page-style .style-number {
+  width: 62px;
+  text-align: end;
+}
+
+.style-own-paper {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 10px;
+  padding: 4px 0;
+}
+
+.style-own-paper label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.style-margins {
+  flex: 1 1 100%;
+  display: grid;
+  grid-template: ". top ." auto "left sheet right" auto ". bottom ." auto / auto auto auto;
+  place-content: center;
+  place-items: center;
+  gap: 6px 8px;
+  margin: 4px 0;
+}
+
+.style-margins > :nth-child(1) {
+  grid-area: top;
+}
+
+.style-margins > :nth-child(2) {
+  grid-area: left;
+}
+
+.style-margins > :nth-child(4) {
+  grid-area: right;
+}
+
+.style-margins > :nth-child(5) {
+  grid-area: bottom;
+}
+
+.style-sheet {
+  grid-area: sheet;
+  position: relative;
+  width: 66px;
+  height: 92px;
+  border: 1px solid var(--muted);
+  border-radius: 2px;
+}
+
+.style-margins[data-landscape="true"] .style-sheet {
+  width: 92px;
+  height: 66px;
+}
+
+.style-sheet::after {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  border: 1px dashed var(--primary-text);
+}
+
+.style-buttons {
+  display: inline-flex;
+  gap: 2px;
+  max-width: 100%;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.page-style .style-buttons button {
+  min-width: 28px;
+  height: 24px;
+  padding: 0 9px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+}
+
+.page-style .style-buttons button[aria-checked="true"],
+.page-style .style-pictures button[aria-checked="true"] {
+  background: var(--pressed);
+  color: var(--primary-text);
+  font-weight: 600;
+}
+
+.style-pictures {
+  flex: 1 1 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  gap: 6px;
+}
+
+.page-style .style-pictures button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  height: auto;
+  padding: 8px 4px;
+  border: 1px solid var(--line);
+  background: none;
+  line-height: 1.2;
+  white-space: normal;
+}
+
+.page-style .style-pictures button[aria-checked="true"] {
+  border-color: var(--pressed-border);
+}
+
+.style-pictures svg {
+  width: 72px;
+  max-width: 100%;
+}
+
+.style-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.page-style .style-fields button {
+  height: 24px;
+  padding: 0 8px;
+  font-size: 12px;
+}

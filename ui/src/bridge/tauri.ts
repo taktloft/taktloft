@@ -3,20 +3,26 @@
 
 // The transport of the desktop app: Tauri's IPC.
 
-import type { DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, Inspection, InspectorSet, LyricText, SectionList, StatusInfo, Target } from "./api";
+import type { BeatText, DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, Inspection, InspectorSet, LyricText, SectionList, StatusInfo, Target } from "./api";
 import { ProblemError } from "./api";
 import type { AutomationData } from "./automation";
 import type { AutomationSet, Config, CopyResult, EditorInfo, Overview, Transport } from "./contract";
 import { listenForFileDrops } from "./filedrops";
 import { type Id, idText, parseIdText } from "./protocol";
 import type { UpdateState } from "./updates";
+import { kindArguments, type LayoutKind } from "./viewmodes";
 import {
+  type ExportReport,
+  type ExportStart,
   fixTabs,
   OpenFailure,
   type OpenProblem,
+  type PrintLayout,
   type RecentFile,
   type SaveResult,
+  type ScoreExportRequest,
   type SessionState,
+  type SongData,
   type SongInfo,
   type SongSource,
   type SongTabs,
@@ -80,14 +86,14 @@ export class TauriTransport implements Transport {
   atlas() {
     return this.bytes("atlas");
   }
-  view(width: number, page: boolean, room: number, keep?: number) {
-    return this.bytes("view", keep === undefined ? { width, page, room } : { width, page, room, keep });
+  view(width: number, kind: LayoutKind, room: number, keep?: number) {
+    return this.bytes("view", keep === undefined ? { width, ...kindArguments(kind), room } : { width, ...kindArguments(kind), room, keep });
   }
   columns(from: number, to: number) {
     return this.bytes("columns", { from, to });
   }
-  showTracks(tracks: number[] | null, width: number, page: boolean, room: number) {
-    return this.bytes("tracks", { tracks, width, page, room });
+  showTracks(tracks: number[] | null, width: number, kind: LayoutKind, room: number) {
+    return this.bytes("tracks", { tracks, width, ...kindArguments(kind), room });
   }
   async startFile(): Promise<StartFile> {
     return (await this.tauri.core.invoke("start_file")) as StartFile;
@@ -145,7 +151,13 @@ export class TauriTransport implements Transport {
   async sessionState(): Promise<SessionState> {
     const song = await this.songInfo();
     const view = JSON.parse((await this.tauri.core.invoke("view_state")) as string) as ViewState | null;
-    return { song, view };
+    return { song, view, data: await this.songData() };
+  }
+  async songData(): Promise<SongData> {
+    return (await this.tauri.core.invoke("song_data")) as SongData;
+  }
+  async setSongData(key: string, value: unknown): Promise<void> {
+    await this.tauri.core.invoke("set_song_data", { key, value: JSON.stringify(value) });
   }
   async setViewState(view: ViewState): Promise<void> {
     await this.tauri.core.invoke("set_view_state", { view: JSON.stringify(view) });
@@ -301,6 +313,25 @@ export class TauriTransport implements Transport {
   async downloadAnswer(id: string, answer: DownloadAnswer): Promise<DownloadState> {
     return this.downloadCommand("download_answer", { id, answer });
   }
+  async printLayout(tracks: number[] | null): Promise<PrintLayout> {
+    return (await this.tauri.core.invoke("print_layout", { tracks })) as PrintLayout;
+  }
+  async printPage(tracks: number[] | null, page: number): Promise<Blob> {
+    const svg = (await this.tauri.core.invoke("print_page", { tracks, page })) as ArrayBuffer;
+    return new Blob([svg], { type: "image/svg+xml" });
+  }
+  async printDone(): Promise<void> {
+    await this.tauri.core.invoke("print_done");
+  }
+  async printWindow(width: number, height: number): Promise<boolean | null> {
+    return (await this.tauri.core.invoke("print_window", { width, height })) as boolean | null;
+  }
+  async exportIssues(format: string, tracks: number[] | null): Promise<ExportReport> {
+    return (await this.tauri.core.invoke("export_issues", { format, tracks })) as ExportReport;
+  }
+  async exportScore(request: ScoreExportRequest): Promise<ExportStart> {
+    return (await this.tauri.core.invoke("export_score", { ...request })) as ExportStart;
+  }
   async exportAudio(request: AudioExportRequest): Promise<"started" | "cancelled"> {
     return (await this.tauri.core.invoke("export_audio", { options: exportParams(request) })) as "started" | "cancelled";
   }
@@ -342,6 +373,9 @@ export class TauriTransport implements Transport {
   }
   async lyrics(): Promise<LyricText[]> {
     return JSON.parse((await this.call("lyrics_text", {})) as string) as LyricText[];
+  }
+  async texts(): Promise<BeatText[]> {
+    return JSON.parse((await this.call("beat_texts", {})) as string) as BeatText[];
   }
   async statusBar(target: Target): Promise<StatusInfo> {
     return JSON.parse((await this.call("status_bar", { request: JSON.stringify(target) })) as string) as StatusInfo;

@@ -1421,7 +1421,11 @@ dependencies = [
  "downloads",
  "engine",
  "io-gp",
+ "io-midi",
+ "io-mscz",
+ "io-musicxml",
  "io-native",
+ "io-tuxguitar",
  "player",
  "serde_json",
  "workspace",
@@ -1572,10 +1576,16 @@ name = "engine"
 version = "0.0.0"
 dependencies = [
  "document",
+ "fingering",
  "io-gp",
+ "io-midi",
+ "io-mscz",
+ "io-musicxml",
  "io-native",
+ "io-tuxguitar",
  "layout",
  "model",
+ "pdf",
  "playback",
  "serde",
  "serde_json",
@@ -1763,6 +1773,13 @@ name = "find-msvc-tools"
 version = "0.1.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1c66915cc5391097de7a2b0b972e8505aa33c0df401fd3a6811dbdb32881ba48"
+
+[[package]]
+name = "fingering"
+version = "0.0.0"
+dependencies = [
+ "model",
+]
 
 [[package]]
 name = "flacenc"
@@ -2839,8 +2856,51 @@ dependencies = [
 name = "io-gp"
 version = "0.0.0"
 dependencies = [
+ "fingering",
  "model",
+ "proptest",
  "roxmltree",
+ "testgen",
+ "thiserror 2.0.21",
+ "timing",
+ "zip",
+]
+
+[[package]]
+name = "io-midi"
+version = "0.0.0"
+dependencies = [
+ "fingering",
+ "model",
+ "playback",
+ "proptest",
+ "testgen",
+ "thiserror 2.0.21",
+ "timing",
+]
+
+[[package]]
+name = "io-mscz"
+version = "0.0.0"
+dependencies = [
+ "io-musicxml",
+ "model",
+ "proptest",
+ "thiserror 2.0.21",
+ "timing",
+ "zip",
+]
+
+[[package]]
+name = "io-musicxml"
+version = "0.0.0"
+dependencies = [
+ "fingering",
+ "model",
+ "playback",
+ "proptest",
+ "roxmltree",
+ "testgen",
  "thiserror 2.0.21",
  "timing",
  "zip",
@@ -2859,6 +2919,18 @@ dependencies = [
  "serde_json",
  "sha2",
  "testgen",
+ "thiserror 2.0.21",
+ "timing",
+ "zip",
+]
+
+[[package]]
+name = "io-tuxguitar"
+version = "0.0.0"
+dependencies = [
+ "model",
+ "proptest",
+ "roxmltree",
  "thiserror 2.0.21",
  "timing",
  "zip",
@@ -3136,6 +3208,8 @@ dependencies = [
  "io-gp",
  "model",
  "nalgebra",
+ "proptest",
+ "testgen",
  "timing",
  "ttf-parser",
 ]
@@ -4258,10 +4332,49 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "57c0d7b74b563b49d38dae00a0c37d4d6de9b432382b2892f0574ddcae73fd0a"
 
 [[package]]
+name = "pdf"
+version = "0.0.0"
+dependencies = [
+ "flate2",
+ "layout",
+ "model",
+ "pdf-writer",
+ "subsetter",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "pdf-writer"
+version = "0.16.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4ebae694e2aa3805ba367e04697e9b41ebe8954ef86ae32b69534f4829899f3d"
+dependencies = [
+ "bitflags 2.13.2",
+ "itoa",
+ "memchr",
+ "ryu",
+]
+
+[[package]]
 name = "percent-encoding"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
+
+[[package]]
+name = "perfbench"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "engine",
+ "layout",
+ "model",
+ "player",
+ "serde_json",
+ "synth",
+ "zip",
+]
 
 [[package]]
 name = "phf"
@@ -5077,6 +5190,12 @@ name = "rustysynth"
 version = "1.3.8"
 
 [[package]]
+name = "ryu"
+version = "1.0.23"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
+
+[[package]]
 name = "safe_arch"
 version = "0.7.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5688,6 +5807,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
 
 [[package]]
+name = "subsetter"
+version = "0.2.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "38803281d1c23166c5ebcb455439a5d2afe711cc909cf88af72448c297756ad6"
+dependencies = [
+ "rustc-hash",
+]
+
+[[package]]
 name = "subtle"
 version = "2.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5808,6 +5936,7 @@ dependencies = [
  "arboard",
  "dirs",
  "downloads",
+ "gtk",
  "io-native",
  "semver",
  "serde",
@@ -5817,6 +5946,7 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
+ "webkit2gtk",
  "webview2-com",
  "windows-core",
  "workspace",

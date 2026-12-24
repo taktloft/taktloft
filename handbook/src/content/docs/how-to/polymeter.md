@@ -84,7 +84,7 @@ meter back to the shared one first, or delete all of its bars (the region goes w
 ## Limits
 
 - All tracks share one tempo.
-- Other programs expect the same bar lines in all tracks. Export to Guitar Pro and MusicXML is
-  on the roadmap ([#161](https://github.com/taktloft/taktloft/issues/161),
-  [#155](https://github.com/taktloft/taktloft/issues/155)); it will write local bars on the shared
-  grid, with ties.
+- Other programs expect the same bar lines in all tracks: a
+  [MusicXML](/how-to/print-and-export/#save-as-musicxml) or
+  [Guitar Pro](/how-to/print-and-export/#save-as-guitar-pro) file has the notes cut at the shared bar
+  lines, with ties.

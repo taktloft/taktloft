@@ -3,22 +3,49 @@
 
 //! Reading bars, beats, chords and beat effects.
 
+use super::chords::StoredChord;
 use super::{Gp5, MAX_BEATS_PER_VOICE, MixPoint, Result, TrackState};
 use model::{
-    Bar, Beat, BeatMarks, Chord, ChordDiagram, Duration, Dynamic, Fade, Finger, Grace, NoteValue,
-    Slap, Stroke, StrokeDirection, StrokeKind, TempoChange, Tuplet, Voice,
+    Bar, Beat, BeatMarks, Bend, Chord, ChordDiagram, Duration, Dynamic, Fade, Finger, Grace,
+    Harmonic, NotePitch, NoteValue, Slap, Stroke, StrokeDirection, StrokeKind, TempoChange, Tuplet,
+    Voice,
 };
 use timing::Rational;
+
+/// Guitar Pro 3's harmonic of a beat, for one of its notes.
+fn beat_harmonic(kind: &str, pitch: &NotePitch) -> Harmonic {
+    let fret = match pitch {
+        NotePitch::Fretted { fret, .. } if kind == "Natural" => f32::from(*fret),
+        _ => 12.0,
+    };
+    Harmonic {
+        kind: kind.to_string(),
+        fret,
+    }
+}
+
+/// A dive by `depth` and back, over the whole beat.
+fn dive(depth: i32) -> Bend {
+    let low = (50.0, -(depth as f32));
+    Bend {
+        origin: (0.0, 0.0),
+        middle1: low,
+        middle2: low,
+        destination: (100.0, 0.0),
+    }
+}
 
 impl Gp5<'_> {
     pub(super) fn read_bar(
         &mut self,
         state: &mut TrackState,
         bar_index: usize,
+        length: Rational,
         tempo_changes: &mut Vec<TempoChange>,
     ) -> Result<Bar> {
         let mut voices = Vec::new();
-        for slot in 0..2u8 {
+        // Guitar Pro 3 and 4 have one voice.
+        for slot in 0..if self.version >= 500 { 2u8 } else { 1 } {
             let count = self.data.count(MAX_BEATS_PER_VOICE, "beat count")?;
             self.stored.voices += 1;
             let mut beats = Vec::with_capacity(count);
@@ -32,7 +59,24 @@ impl Gp5<'_> {
                 beats.extend(grace);
                 beats.push(beat);
             }
-            // An empty voice is stored as a single empty beat.
+            // An empty voice is stored as a single empty beat. One with a text becomes rests.
+            if empty && let Some(k) = beats.iter().position(|b| !b.text.is_empty()) {
+                let written = beats.swap_remove(k);
+                let lengths = Duration::decompose(length, None).unwrap_or(vec![written.duration]);
+                beats = lengths
+                    .into_iter()
+                    .map(|duration| Beat {
+                        id: self.ids.next_id(),
+                        duration,
+                        text: String::new(),
+                        ..written.clone()
+                    })
+                    .collect();
+                if let Some(first) = beats.first_mut() {
+                    first.text = written.text;
+                    empty = false;
+                }
+            }
             if !empty {
                 voices.push(Voice { slot, beats });
             }
@@ -101,9 +145,9 @@ impl Gp5<'_> {
         } else {
             None
         };
+        let mut text = String::new();
         if flags & 0x04 != 0 {
-            self.data.string_sized()?;
-            self.skip("Beat/Text");
+            text = model::one_line(&self.data.string_sized()?);
         }
         let mut stroke = None;
         let mut marks = BeatMarks::default();
@@ -111,6 +155,7 @@ impl Gp5<'_> {
             (stroke, marks) = self.read_beat_effects()?;
         }
         self.tremolo_picking = 0;
+        let harmonic = self.beat_harmonic.take();
         if flags & 0x10 != 0 {
             let change = self.read_mix_table()?;
             if let Some((tempo, name)) = change.tempo {
@@ -142,7 +187,10 @@ impl Gp5<'_> {
                 self.warn("note on a string the track doesn't have (dropped)");
                 continue;
             }
-            if let Some(read) = read {
+            if let Some(mut read) = read {
+                if let Some(kind) = harmonic {
+                    read.note.effects.harmonic = Some(beat_harmonic(kind, &read.note.pitch));
+                }
                 if let Some(level) = read.dynamic {
                     dynamic = level;
                 }
@@ -153,9 +201,11 @@ impl Gp5<'_> {
                 notes.push(read.note);
             }
         }
-        let flags2 = self.data.i16()?;
-        if flags2 & 0x800 != 0 {
-            self.data.skip(1)?; // break secondary beams
+        if self.version >= 500 {
+            let flags2 = self.data.i16()?;
+            if flags2 & 0x800 != 0 {
+                self.data.skip(1)?; // break secondary beams
+            }
         }
 
         let grace = (!grace_notes.is_empty()).then(|| Beat {
@@ -171,6 +221,7 @@ impl Gp5<'_> {
             marks: BeatMarks::default(),
             chord: None,
             lyrics: Vec::new(),
+            text: String::new(),
             notes: grace_notes,
         });
         self.stored.notes += notes.len();
@@ -186,6 +237,7 @@ impl Gp5<'_> {
             },
             chord,
             lyrics: Vec::new(),
+            text,
             notes,
         };
         Ok((grace, beat, empty))
@@ -197,27 +249,14 @@ impl Gp5<'_> {
     /// (their start and end strings are not needed: a bar spans the strings played at its
     /// fret).
     fn read_chord(&mut self, state: &mut TrackState) -> Result<Option<model::Id>> {
-        let d = &mut self.data;
-        d.skip(17)?;
-        let name = d.string_in_field(21)?;
-        d.skip(4)?;
-        let first_fret = d.i32()?;
-        let mut stored = [0i32; 7];
-        for fret in &mut stored {
-            *fret = d.i32()?;
-        }
-        let barre_count = usize::from(d.u8()?);
-        let mut barre_frets = [0u8; 5];
-        for fret in &mut barre_frets {
-            *fret = d.u8()?;
-        }
-        d.skip(5 + 5)?; // where the bars start and end
-        d.skip(7 + 1)?; // omitted notes
-        let mut fingers = [0i8; 7];
-        for finger in &mut fingers {
-            *finger = d.i8()?;
-        }
-        d.skip(1)?; // show fingering
+        let StoredChord {
+            name,
+            first_fret,
+            frets: stored,
+            barre_count,
+            barre_frets,
+            fingers,
+        } = self.data.chord(self.version)?;
         let strings = state.strings.min(7);
         let mut frets = vec![None; strings];
         let mut model_fingers = vec![None; strings];
@@ -270,25 +309,34 @@ impl Gp5<'_> {
     fn read_beat_effects(&mut self) -> Result<(Option<Stroke>, BeatMarks)> {
         let d = &mut self.data;
         let flags = d.u8()?;
-        let flags2 = d.u8()?;
+        let flags2 = if self.version >= 400 { d.u8()? } else { 0 };
         let mut marks = BeatMarks::default();
         if flags & 0x10 != 0 {
             // The fade is stored as its own flag; its direction comes with the slap byte.
             marks.fade = Some(Fade::In);
         }
-        if flags & 0x02 != 0 {
+        if flags & 0x02 != 0 || (self.version < 400 && flags & 0x01 != 0) {
             self.skip("Beat/Vibrato");
         }
         if flags2 & 0x01 != 0 {
             self.skip("Beat/Rasgueado");
         }
         if flags & 0x20 != 0 {
-            marks.slap = match self.data.u8()? {
+            let kind = self.data.u8()?;
+            marks.slap = match kind {
                 1 => Some(Slap::Tap),
                 2 => Some(Slap::Slap),
                 3 => Some(Slap::Pop),
                 _ => None,
             };
+            if self.version < 400 {
+                // Guitar Pro 3 keeps a dive of the whammy bar here: how far, in the units of
+                // the bend points, down and back within the beat.
+                let depth = self.data.i32()?;
+                if kind == 0 && depth != 0 {
+                    marks.whammy = Some(dive(depth));
+                }
+            }
         }
         if flags2 & 0x04 != 0 {
             marks.whammy = Some(self.read_bend_points()?);
@@ -296,8 +344,12 @@ impl Gp5<'_> {
         let mut stroke = None;
         let d = &mut self.data;
         if flags & 0x40 != 0 {
-            let up = d.u8()?;
-            let down = d.u8()?;
+            let (first, second) = (d.u8()?, d.u8()?);
+            let (up, down) = if self.version >= 500 {
+                (first, second)
+            } else {
+                (second, first)
+            };
             // Strum speed 1–6 as a duration in MIDI ticks (960 per quarter).
             let ticks = |speed: u8| match speed {
                 1 | 2 => 30,
@@ -317,6 +369,7 @@ impl Gp5<'_> {
                     direction,
                     kind: StrokeKind::Brush {
                         length: Rational::new(ticks(speed), 3840),
+                        early: 0,
                     },
                 });
             }
@@ -333,6 +386,14 @@ impl Gp5<'_> {
                     kind: StrokeKind::Pick,
                 });
             }
+        }
+        if self.version < 400 {
+            // Guitar Pro 3 sets the harmonics of a whole beat.
+            self.beat_harmonic = match flags & 0x0C {
+                0 => None,
+                bits if bits & 0x04 != 0 => Some("Natural"),
+                _ => Some("Artificial"),
+            };
         }
         Ok((stroke, marks))
     }

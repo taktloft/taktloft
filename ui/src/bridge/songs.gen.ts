@@ -12,11 +12,22 @@ export type SongInfo = {
   name: string;
   /** The Taktloft file it is saved in, if any. */
   file: string | null;
-  /** The Guitar Pro file it was imported from, if it is an import. */
+  /** The file of another program it was imported from, if it is an import. */
   imported: string | null;
   /** It has changes no file has. */
   dirty: boolean;
+  /** What the import couldn't take over, for the message after opening it. */
+  import_report: ImportReport;
 };
+
+/** What an import left out, and what it guessed: each kind once. */
+export type ImportReport = {
+  left_out: Array<ImportIssue>;
+  guessed: Array<ImportIssue>;
+};
+
+/** A kind of content an import left out or guessed (`model::ImportIssue`). */
+export type ImportIssue = "notes" | "lyrics" | "fingering" | "octaveMarks" | "slurs" | "beatVibrato" | "rasgueado" | "wah" | "ornaments" | "fermatas" | "simileMarks" | "pickupBar" | "navigationMarks" | "slashNotation" | "soundChanges" | "effectChanges" | "partialCapo" | "transposition" | "audioTracks" | "graceBends" | "tremoloBar" | "trackKeys" | "trackEffects" | "drumSounds" | "rhythm" | "pitches" | "tempo" | "pedal";
 
 /** The songs of the window, one per tab, in tab order. */
 export type SongTabs = {
@@ -62,3 +73,27 @@ export type RecentFile = {
   /** False when the file is gone. */
   exists: boolean;
 };
+
+/** The pages of a song or some of its tracks, for print and its preview. */
+export type PrintLayout = {
+  pages: number;
+  /** The paper's size in millimetres. */
+  width: number;
+  height: number;
+  /** The characters in the texts that no font has: `?` is drawn for them. */
+  missing: Array<string>;
+};
+
+/** What came of asking for an export of the notes. */
+export type ExportStart = { "state": "started" } | { "state": "cancelled" } | { "state": "exist", files: Array<string>, };
+
+/**
+ * What of the notes a file format can't hold as it is (`model::ExportIssue`): `changed` is in
+ * the file in another form, `left_out` isn't.
+ */
+export type ExportReport = {
+  changed: Array<ExportIssue>;
+  left_out: Array<ExportIssue>;
+};
+
+export type ExportIssue = "meterRegions" | "harmonics" | "overfullBars" | "tempoRamps" | "grooves" | "strumLengths" | "trills" | "ringBreaks" | "automation" | "noteDynamics" | "bendCurves" | "chordDiagrams" | "curves" | "volumes" | "masterVolume" | "sounds" | "unplayableNotes";

@@ -11,13 +11,24 @@ use timing::{Rational, TimeSignature};
 impl Gp5<'_> {
     pub(super) fn read_score(&mut self) -> Result<Score> {
         let d = &mut self.data;
+        let title = d.string_sized()?;
+        let subtitle = d.string_sized()?;
+        let artist = d.string_sized()?;
+        let album = d.string_sized()?;
+        let words = d.string_sized()?;
+        // Before Guitar Pro 5 one field named the author of both.
+        let music = if self.version >= 500 {
+            d.string_sized()?
+        } else {
+            words.clone()
+        };
         let meta = Meta {
-            title: d.string_sized()?,
-            subtitle: d.string_sized()?,
-            artist: d.string_sized()?,
-            album: d.string_sized()?,
-            words: d.string_sized()?,
-            music: d.string_sized()?,
+            title,
+            subtitle,
+            artist,
+            album,
+            words,
+            music,
             copyright: d.string_sized()?,
             tabber: d.string_sized()?,
             instructions: d.string_sized()?,
@@ -33,33 +44,44 @@ impl Gp5<'_> {
 
         // Lyrics: the track they belong to (1-based), then five lines with their first bar
         // (1-based) and text.
-        let lyrics_track = d.i32()?;
+        if self.version < 500 && d.u8()? != 0 {
+            self.song_triplet_feel = TripletFeel::Triplet8th;
+        }
+        let mut lyrics_track = 0;
         let mut lyric_lines = Vec::new();
-        for line in 0..model::MAX_LYRIC_LINES {
-            let start_bar = d.i32()?;
-            let text = d.string_int()?;
-            if !text.trim().is_empty() {
-                lyric_lines.push((line, start_bar, text));
+        if self.version >= 400 {
+            lyrics_track = d.i32()?;
+            for line in 0..model::MAX_LYRIC_LINES {
+                let start_bar = d.i32()?;
+                let text = d.string_int()?;
+                if !text.trim().is_empty() {
+                    lyric_lines.push((line, start_bar, text));
+                }
             }
         }
-        let d = &mut self.data;
         if self.version >= 510 {
             d.skip(19)?; // RSE master effect
         }
         // Page setup: sizes and margins, which header fields show, and their templates.
-        d.skip(28)?;
-        d.skip(2)?;
-        for _ in 0..10 {
-            d.string_int_byte()?;
+        let mut tempo_name = String::new();
+        if self.version >= 500 {
+            d.skip(28)?;
+            d.skip(2)?;
+            for _ in 0..10 {
+                d.string_int_byte()?;
+            }
+            tempo_name = d.string_int_byte()?;
         }
-
-        let tempo_name = d.string_int_byte()?;
         let tempo = d.i32()?;
         if self.version >= 510 {
             d.skip(1)?; // hide tempo
         }
-        d.skip(4)?; // key signature of the song (each bar has its own)
-        d.skip(1)?; // octave
+        // The key signature of the song. Guitar Pro 5 repeats it in the first bar.
+        let song_key = d.i8()?;
+        d.skip(3)?;
+        if self.version >= 400 {
+            d.skip(1)?; // octave
+        }
 
         // 4 ports × 16 channels: program, volume, balance, chorus, reverb, phaser, tremolo.
         let mut programs = [[Channel::default(); 16]; 4];
@@ -75,13 +97,15 @@ impl Gp5<'_> {
 
         // The bar of each navigation mark (1-based, -1 for none).
         let mut direction_bars = Vec::new();
-        for direction in &DIRECTIONS {
-            let bar = d.i16()?;
-            if bar > 0 {
-                direction_bars.push((usize::try_from(bar - 1).unwrap(), direction));
+        if self.version >= 500 {
+            for direction in &DIRECTIONS {
+                let bar = d.i16()?;
+                if bar > 0 {
+                    direction_bars.push((usize::try_from(bar - 1).unwrap(), direction));
+                }
             }
+            d.skip(4)?;
         }
-        d.skip(4)?;
 
         let bar_count = d.count(MAX_BARS, "bar count")?;
         let track_count = d.count(MAX_TRACKS, "track count")?;
@@ -97,7 +121,7 @@ impl Gp5<'_> {
             tracks: Vec::with_capacity(track_count),
         };
         for index in 0..bar_count {
-            self.read_master_bar(&mut score, index)?;
+            self.read_master_bar(&mut score, index, song_key)?;
         }
         self.stored.master_bars = bar_count;
         for (bar, direction) in direction_bars {
@@ -123,9 +147,13 @@ impl Gp5<'_> {
         }
 
         for bar_index in 0..bar_count {
+            let bar = score.master_bars.get(bar_index);
+            let length = bar.map_or(Rational::ONE, |b| b.time_signature.bar_length());
             for (track, state) in score.tracks.iter_mut().zip(&mut states) {
-                self.data.skip(1)?; // separator
-                let bar = self.read_bar(state, bar_index, &mut score.tempo_changes)?;
+                if self.version >= 500 {
+                    self.data.skip(1)?; // separator
+                }
+                let bar = self.read_bar(state, bar_index, length, &mut score.tempo_changes)?;
                 track.staves[0].bars.push(bar);
             }
         }
@@ -143,13 +171,13 @@ impl Gp5<'_> {
             score.automation.extend(lanes);
         }
         if !lyric_lines.is_empty() {
-            let track = usize::try_from(lyrics_track - 1)
+            let track = usize::try_from(lyrics_track.saturating_sub(1))
                 .ok()
                 .and_then(|track| score.tracks.get_mut(track));
             match track {
                 Some(track) => {
                     for (line, start_bar, text) in lyric_lines {
-                        let start = usize::try_from(start_bar - 1).unwrap_or(0);
+                        let start = usize::try_from(start_bar.saturating_sub(1)).unwrap_or(0);
                         model::apply_lyrics_text(&mut track.staves[0], line, start, &text);
                     }
                 }
@@ -192,7 +220,8 @@ impl Gp5<'_> {
         }
     }
 
-    fn read_master_bar(&mut self, score: &mut Score, index: usize) -> Result<()> {
+    /// `song_key` is the key of the song's start (accidentals), for a first bar without one.
+    fn read_master_bar(&mut self, score: &mut Score, index: usize, song_key: i8) -> Result<()> {
         let previous = score.master_bars.last();
         let mut time_signature = previous.map_or(
             TimeSignature {
@@ -203,7 +232,7 @@ impl Gp5<'_> {
         );
         let mut key_signature = previous.map_or(
             KeySignature {
-                accidentals: 0,
+                accidentals: song_key.clamp(-7, 7),
                 minor: false,
             },
             |p| p.key_signature,
@@ -221,10 +250,15 @@ impl Gp5<'_> {
         }
         let repeat_start = flags & 0x04 != 0;
         let repeat_end = if flags & 0x08 != 0 {
-            Some(u32::from(d.u8()?))
+            // Guitar Pro 3 and 4 count the repeats, later versions the times it is played.
+            Some(u32::from(d.u8()?) + u32::from(self.version < 500))
         } else {
             None
         };
+        let mut alternate_endings = 0;
+        if flags & 0x10 != 0 && self.version < 500 {
+            alternate_endings = new_endings(&score.master_bars, d.u8()?);
+        }
         if flags & 0x20 != 0 {
             let name = d.string_int_byte()?;
             d.skip(4)?; // colour
@@ -243,16 +277,19 @@ impl Gp5<'_> {
                 minor: d.u8()? == 1,
             };
         }
-        if flags & 0x03 != 0 {
-            d.skip(4)?; // beam grouping
+        let mut triplet_feel = self.song_triplet_feel;
+        if self.version >= 500 {
+            if flags & 0x03 != 0 {
+                d.skip(4)?; // beam grouping
+            }
+            alternate_endings = u32::from(d.u8()?);
+            triplet_feel = match d.u8()? {
+                1 => TripletFeel::Triplet8th,
+                2 => TripletFeel::Triplet16th,
+                _ => TripletFeel::None,
+            };
+            d.skip(1)?;
         }
-        let alternate_endings = u32::from(d.u8()?);
-        let triplet_feel = match d.u8()? {
-            1 => TripletFeel::Triplet8th,
-            2 => TripletFeel::Triplet16th,
-            _ => TripletFeel::None,
-        };
-        d.skip(1)?;
         score.master_bars.push(MasterBar {
             id: self.ids.next_id(),
             time_signature,
@@ -268,4 +305,23 @@ impl Gp5<'_> {
         });
         Ok(())
     }
+}
+
+/// The endings of a bar in Guitar Pro 3 and 4, as a bit mask. The file names the last of them
+/// ("up to the 3rd"); the bar gets those no bar has since the repeat's start.
+fn new_endings(before: &[MasterBar], last: u8) -> u32 {
+    let mut taken = 0;
+    for bar in before.iter().rev() {
+        taken |= bar.alternate_endings;
+        if bar.repeat_start {
+            break;
+        }
+    }
+    let last = u32::from(last.min(8));
+    let new = ((1 << last) - 1) & !taken;
+    if new == 0 && last > 0 {
+        // The named ending was there already: a repeat without a start sign began meanwhile.
+        return 1 << (last - 1);
+    }
+    new
 }

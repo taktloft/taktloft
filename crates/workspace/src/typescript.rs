@@ -34,10 +34,16 @@ pub fn decls() -> Vec<Decl> {
     let cfg = Config::new().with_large_int("number");
     let mut decls = Vec::new();
     decl::<SongInfo>(&mut decls, &cfg);
+    decl::<ImportReport>(&mut decls, &cfg);
+    decl::<ImportIssue>(&mut decls, &cfg);
     decl::<SongTabs>(&mut decls, &cfg);
     decl::<LastSessionKind>(&mut decls, &cfg);
     decl::<LastSessionSong>(&mut decls, &cfg);
     decl::<LastSessionSongs>(&mut decls, &cfg);
     decl::<RecentFileEntry>(&mut decls, &cfg);
+    decl::<PrintLayout>(&mut decls, &cfg);
+    decl::<ExportStart>(&mut decls, &cfg);
+    decl::<ExportReport>(&mut decls, &cfg);
+    decl::<ExportIssue>(&mut decls, &cfg);
     decls
 }

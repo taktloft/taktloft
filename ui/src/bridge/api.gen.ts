@@ -63,10 +63,10 @@ export const WHAMMY_AMOUNTS = [50, 100, 150, 200, 250] as const;
 export const MAX_REPEAT = 32;
 
 /** The paper sizes. */
-export const PAPER_NAMES = ["a4", "a3", "a5", "letter", "legal", "tabloid"] as const;
+export const PAPER_NAMES = ["a4", "a3", "a5", "letter", "legal", "tabloid", "custom"] as const;
 export type PaperName = (typeof PAPER_NAMES)[number];
 
-/** The song's stylesheet (issue #145): page, margins and staff size in millimetres, header and footer texts with %TITLE%-style fields, and the notation switches. */
+/** The song's stylesheet (issue #145): page, margins and staff size in millimetres, header and footer texts with %TITLE%-style fields, distances in staff spaces, text sizes in percent, the notation switches and the settings with a few named values. */
 export type StylesheetJson = {
   paper: PaperName;
   landscape: boolean;
@@ -86,10 +86,59 @@ export type StylesheetJson = {
   hideDynamics: boolean;
   hideTempo: boolean;
   barNumbers: boolean;
+  showTitle: boolean;
+  showArtist: boolean;
+  showCredits: boolean;
+  showTuning: boolean;
+  headerFirstPage: boolean;
+  stretchLastSystem: boolean;
+  spreadSystems: boolean;
+  commonTime: boolean;
+  sectionFrame: boolean;
+  tabRests: boolean;
+  tabStems: boolean;
+  tabClef: boolean;
+  flatBeams: boolean;
+  feelMarks: boolean;
+  hairpins: boolean;
+  freeTexts: boolean;
+  lyrics: boolean;
+  pickStrokes: boolean;
+  legatoLetters: boolean;
+  techniqueLines: boolean;
+  chordNames: boolean;
+  chordFingers: boolean;
+  chordOpenMuted: boolean;
+  trackNames: "first" | "every" | "never";
+  barNumbering: "every" | "system" | "five";
+  chordPlace: "above" | "list" | "both";
+  chordSize: "small" | "medium" | "large";
+  chordListSize: "small" | "medium" | "large";
+  chordFrets: "4" | "5" | "6";
+  chordRepeat: "diagram" | "name" | "nothing";
+  font: "sans" | "serif";
+  paperWidth: number;
+  paperHeight: number;
+  systemGap: number;
+  trackDistance: number;
+  staffDistance: number;
+  sizeTitle: number;
+  sizeCredits: number;
+  sizeHeaderFooter: number;
+  sizeTrackNames: number;
+  sizeSections: number;
+  sizeTempo: number;
+  sizeBarNumbers: number;
+  sizeChords: number;
+  sizeFreeText: number;
+  sizeLyrics: number;
 };
 
 /** A change of the stylesheet: the settings it sets; `null` takes one back to its default. */
 export type StylesheetChange = { [K in keyof StylesheetJson]?: StylesheetJson[K] | null };
+
+/** The stylesheet of a song that sets nothing. */
+export const STYLE_DEFAULTS: StylesheetJson = {"barNumbering":"every","barNumbers":true,"chordFingers":true,"chordFrets":"5","chordListSize":"medium","chordNames":true,"chordOpenMuted":true,"chordPlace":"above","chordRepeat":"diagram","chordSize":"medium","commonTime":false,"feelMarks":true,"flatBeams":false,"font":"sans","footerCenter":"%PAGE%/%PAGES%","footerLeft":"%COPYRIGHT%","footerRight":"","freeTexts":true,"hairpins":true,"headerCenter":"","headerFirstPage":false,"headerLeft":"","headerRight":"","hideChordDiagrams":false,"hideDynamics":false,"hideTabRhythm":false,"hideTempo":false,"landscape":false,"legatoLetters":true,"lyrics":true,"marginBottom":15.0,"marginLeft":15.0,"marginRight":15.0,"marginTop":15.0,"paper":"a4","paperHeight":297.0,"paperWidth":210.0,"pickStrokes":true,"sectionFrame":false,"showArtist":true,"showCredits":true,"showTitle":true,"showTuning":true,"sizeBarNumbers":100.0,"sizeChords":100.0,"sizeCredits":100.0,"sizeFreeText":100.0,"sizeHeaderFooter":100.0,"sizeLyrics":100.0,"sizeSections":100.0,"sizeTempo":100.0,"sizeTitle":100.0,"sizeTrackNames":100.0,"spreadSystems":false,"staffDistance":4.5,"staffSize":7.0,"stretchLastSystem":false,"systemGap":4.0,"tabClef":true,"tabRests":true,"tabStems":true,"techniqueLines":true,"trackDistance":6.0,"trackNames":"first"};
 
 // ---- Requests (crates/engine/src/api.rs) ----
 
@@ -214,6 +263,21 @@ export type PartialBeatFx = {
   /** A ring break on the beat (#697). */
   ringBreak?: boolean | null;
   stroke?: string | null;
+  /**
+   * How long the strum takes from its first string to its last, in ticks of 960 a quarter
+   * (1 to 960), `null` for the natural length. Only beats with a strum get it (#367).
+   */
+  strumLength?: number | null;
+  /**
+   * How much of the strum lies before the beat, in per mille: 0 starts on the beat, at 1000
+   * the last string sounds on it. Only beats with a strum get it (#367).
+   */
+  strumEarly?: number | null;
+  /**
+   * The text above the beat, empty for none (#138). On several beats: a text goes on the
+   * first, an empty one takes the texts of all away.
+   */
+  text?: string | null;
   fade?: string | null;
   /** "crescendo" or "decrescendo", `null` for none. */
   hairpin?: string | null;
@@ -266,6 +330,10 @@ export type PartialBarJson = {
   jumps?: Array<JumpName>;
   tripletFeel?: TripletFeel;
   doubleBar?: boolean | null;
+  /** No meter from here to the next bar without it (#139). */
+  freeTime?: boolean | null;
+  /** The text above the bar's first beat, in the target's staff and voice (#138). */
+  text?: string | null;
 };
 
 export type PartialTrackJson = {
@@ -733,6 +801,12 @@ export type BarJson = {
   jumps: Array<JumpName>;
   tripletFeel: TripletFeel;
   doubleBar: boolean;
+  freeTime: boolean;
+  /**
+   * The text above the bar's first beat, in the cursor's staff and voice; null when the bar
+   * has no beat that could carry one (#138).
+   */
+  text: string | null;
 };
 
 /**
@@ -740,6 +814,20 @@ export type BarJson = {
  * (100 = a whole tone), or `custom` for any other (e.g. imported) curve.
  */
 export type CurvePreset = { kind: BendKind | WhammyKind, amount: number, } | { kind: "custom", };
+
+/** How the strums of the beats are played (#367). */
+export type StrumJson = {
+  /** From the first string to the last, in ticks of 960 a quarter; null: the natural length. */
+  length: Tri<number | null>;
+  /** How much of it lies before the beat, in per mille (0 to 1000). */
+  early: Tri<number>;
+};
+
+/** A text written above beats, and on how many (#138). */
+export type BeatText = {
+  text: string;
+  count: number;
+};
 
 export type BeatsJson = {
   count: number;
@@ -754,6 +842,10 @@ export type BeatsJson = {
   /** A ring break on the beat (#697). */
   ringBreak: Tri<boolean>;
   stroke: Tri<string | null>;
+  /** The strums among the beats; null when there is none (#367). */
+  strum: StrumJson | null;
+  /** The text above the beat, empty for none (#138). */
+  text: Tri<string>;
   fade: Tri<string | null>;
   /** "crescendo" or "decrescendo" (issue #136). */
   hairpin: Tri<string | null>;

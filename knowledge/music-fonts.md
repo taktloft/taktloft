@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-20
+updated: 2026-12-24
 area: notation, legal
 ---
 
@@ -7,7 +7,7 @@ area: notation, legal
 
 **Summary:** The score is drawn with **Bravura 1.482** (Steinberg, SMuFL reference font, SIL
 OFL 1.1 with Reserved Font Name "Bravura") for music symbols and **Noto Sans SemiBold 2.015**
-(OFL 1.1) for tab numbers and text. Both may be bundled unchanged with GPL software; an image
+or **Noto Serif SemiBold 2.015** (OFL 1.1) for tab numbers and text. All may be bundled unchanged with GPL software; an image
 made from their outlines (our glyph atlas) is not itself under the OFL. SMuFL's metadata gives
 every glyph's code point, and Bravura's metadata its bounding boxes, stem anchors and the
 engraving defaults (line thicknesses) we use.
@@ -16,7 +16,7 @@ engraving defaults (line thicknesses) we use.
 font), `crates/layout/fonts/README.md`, `crates/layout/src/glyph_list.rs`,
 `crates/layout/src/column.rs` (engraving constants)
 
-**Related:** [msdf-glyph-atlas](msdf-glyph-atlas.md) (how the glyphs become an atlas),
+**Related:** [printing-and-pdf](printing-and-pdf.md) (embedding the fonts in PDF files), [msdf-glyph-atlas](msdf-glyph-atlas.md) (how the glyphs become an atlas),
 [open-source-licences](open-source-licences.md) (licence compatibility),
 [gp-file-format](gp-file-format.md) (drum staff positions from Guitar Pro files)
 
@@ -79,6 +79,13 @@ font), `crates/layout/fonts/README.md`, `crates/layout/src/glyph_list.rs`,
 - Kali has only Noto Sans Mono installed system-wide, not the proportional Noto Sans.
   **verified**: `fc-list`, 2026-11-11
 
+### Noto Serif
+
+- Noto Serif SemiBold 2.015 as a single static TTF (506,824 bytes, 1000 units per em) comes
+  with the npm package `@expo-google-fonts/noto-serif` 0.4.2. Licence OFL-1.1, "Copyright 2022
+  The Noto Project Authors", no Reserved Font Name in that line. **verified**: the font's name
+  table and the package's licence file, 2026-12-24
+
 ### SIL Open Font License (FAQ shipped with Bravura)
 
 - FAQ 1.1: fonts may be used to make graphics; "You remain the author and copyright holder of
@@ -111,7 +118,6 @@ font), `crates/layout/fonts/README.md`, `crates/layout/src/glyph_list.rs`,
 
 - Text in arbitrary scripts (section and track names, lyrics) needs glyphs beyond the
   Latin-1 set in the atlas: generate them on demand, or draw text another way (M1, ADR 0004).
-- An About box with font credits and licences (M1).
 
 ## Changelog
 
@@ -119,3 +125,5 @@ font), `crates/layout/fonts/README.md`, `crates/layout/src/glyph_list.rs`,
 - 2026-11-16: added the notation pass's code points and how curves are drawn
 - 2026-11-17: tremolo and trill glyphs (notation polish); reviewed the note, nothing else outdated
 - 2026-11-20: fretboard glyphs for chord diagrams (M3); reviewed the note, nothing outdated
+- 2026-12-24: added Noto Serif; dropped the open question about font credits (the app and the
+  handbook have them)

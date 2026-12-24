@@ -6,20 +6,25 @@
 use super::tables::{DYNAMICS, GRACES, NOTE_VALUES};
 use super::{Reader, Result, Writer};
 use model::{
-    Beat, BeatMarks, Bend, Duration, Fade, Hairpin, Harmonic, Id, Note, NoteEffects, NotePitch,
-    Slap, Stroke, StrokeDirection, StrokeKind, Tuplet,
+    Beat, BeatMarks, Bend, Duration, Fade, Hairpin, Harmonic, Id, MAX_STRUM_EARLY, Note,
+    NoteEffects, NotePitch, Slap, Stroke, StrokeDirection, StrokeKind, Tuplet,
 };
 
 /// Format version of beats: version 2 added the stroke mark (version 1 beats have none),
 /// version 3 the beat marks (tremolo picking, fade, slap, whammy bar) and the trill, version
 /// 4 the per-note dynamic (`HAS_DYNAMIC`), version 5 the chord reference, version 6 the lyrics,
-/// version 7 the hairpin, version 8 the ring break. Only a beat that has a chord is written as
+/// version 7 the hairpin, version 8 the ring break, version 9 the free text and how early a
+/// strum is. Only a beat that has a chord is written as
 /// version 5 (the reference follows the marks), only one with lyrics as version 6 (a flags
 /// byte, the chord reference if flagged, then the lyric lines), only one with a hairpin as
 /// version 7 (as version 6, with the hairpin's byte after the marks), only one with a ring
-/// break as version 8 (as version 7, and bit 7 of the marks byte); the others stay version 4.
+/// break as version 8 (as version 7, and bit 7 of the marks byte), only one with a text or an early strum
+/// as version 9 (as version 8, with two bytes after a brush's length and the text after the
+/// lyric lines); the others stay version 4.
 /// Builds of version 7 read bit 7 as damage, so a break needs a version of its own.
-const BEAT_VERSION: u8 = 8;
+const BEAT_VERSION: u8 = 9;
+/// The version of a beat with a ring break, no text and no early strum.
+const BEAT_VERSION_RING_BREAK: u8 = 8;
 /// The version of a beat with a hairpin and no ring break.
 const BEAT_VERSION_HAIRPIN: u8 = 7;
 /// The version of a beat with lyrics and no hairpin.
@@ -49,8 +54,13 @@ const HAS_DYNAMIC: u16 = 1 << 11;
 const V3_FLAGS: u16 = (1 << 11) - 1;
 
 pub fn encode_beat(beat: &Beat) -> Vec<u8> {
-    let version = if beat.marks.ring_break {
+    let early_strum = beat
+        .stroke
+        .is_some_and(|s| matches!(s.kind, StrokeKind::Brush { early, .. } if early != 0));
+    let version = if early_strum || !beat.text.is_empty() {
         BEAT_VERSION
+    } else if beat.marks.ring_break {
+        BEAT_VERSION_RING_BREAK
     } else if beat.marks.hairpin.is_some() {
         BEAT_VERSION_HAIRPIN
     } else if !beat.lyrics.is_empty() {
@@ -76,7 +86,7 @@ pub fn encode_beat(beat: &Beat) -> Vec<u8> {
         Some(grace) => grace as u8 + 1,
     });
     w.u8(beat.dynamic as u8);
-    encode_stroke(&mut w, beat.stroke);
+    encode_stroke(&mut w, beat.stroke, version);
     encode_marks(&mut w, &beat.marks);
     if version >= BEAT_VERSION_HAIRPIN {
         w.u8(match beat.marks.hairpin {
@@ -101,6 +111,9 @@ pub fn encode_beat(beat: &Beat) -> Vec<u8> {
             w.text(syllable);
         }
     }
+    if version >= BEAT_VERSION {
+        w.text(&beat.text);
+    }
     w.u8(beat.notes.len() as u8);
     for note in &beat.notes {
         encode_note(&mut w, note);
@@ -109,8 +122,9 @@ pub fn encode_beat(beat: &Beat) -> Vec<u8> {
 }
 
 /// A stroke as one byte, 0 for none, then 1 + 2·kind + direction (kinds: pick, brush,
-/// arpeggio; directions: down, up); a brush is followed by its length.
-fn encode_stroke(w: &mut Writer, stroke: Option<Stroke>) {
+/// arpeggio; directions: down, up); a brush is followed by its length
+/// and, from version 9 on, how early it is.
+fn encode_stroke(w: &mut Writer, stroke: Option<Stroke>, version: u8) {
     let Some(stroke) = stroke else {
         w.u8(0);
         return;
@@ -125,8 +139,11 @@ fn encode_stroke(w: &mut Writer, stroke: Option<Stroke>) {
         StrokeDirection::Up => 1,
     };
     w.u8(1 + 2 * kind + direction);
-    if let StrokeKind::Brush { length } = stroke.kind {
+    if let StrokeKind::Brush { length, early } = stroke.kind {
         w.rational(length);
+        if version >= BEAT_VERSION {
+            w.u16(early.min(MAX_STRUM_EARLY));
+        }
     }
 }
 
@@ -209,7 +226,7 @@ fn decode_bend(r: &mut Reader) -> Result<Bend> {
     })
 }
 
-fn decode_stroke(r: &mut Reader) -> Result<Option<Stroke>> {
+fn decode_stroke(r: &mut Reader, version: u8) -> Result<Option<Stroke>> {
     let code = r.u8()?;
     if code == 0 {
         return Ok(None);
@@ -223,6 +240,13 @@ fn decode_stroke(r: &mut Reader) -> Result<Option<Stroke>> {
         0 => StrokeKind::Pick,
         1 => StrokeKind::Brush {
             length: r.rational()?,
+            early: if version >= BEAT_VERSION {
+                Some(r.u16()?)
+                    .filter(|&early| early <= MAX_STRUM_EARLY)
+                    .ok_or_else(|| r.damaged())?
+            } else {
+                0
+            },
         },
         2 => StrokeKind::Arpeggio,
         _ => return Err(r.damaged()),
@@ -317,12 +341,12 @@ pub fn decode_beat(bytes: &[u8]) -> Result<Beat> {
     };
     let dynamic = r.lookup(&DYNAMICS)?;
     let stroke = if version >= 2 {
-        decode_stroke(&mut r)?
+        decode_stroke(&mut r, version)?
     } else {
         None
     };
     let mut marks = if version >= 3 {
-        decode_marks(&mut r, version >= BEAT_VERSION)?
+        decode_marks(&mut r, version >= BEAT_VERSION_RING_BREAK)?
     } else {
         BeatMarks::default()
     };
@@ -350,6 +374,11 @@ pub fn decode_beat(bytes: &[u8]) -> Result<Beat> {
             lyrics.push(r.text()?);
         }
     }
+    let text = if version >= BEAT_VERSION {
+        r.text()?
+    } else {
+        String::new()
+    };
     let note_count = r.u8()?;
     let mut notes = Vec::with_capacity(usize::from(note_count));
     for _ in 0..note_count {
@@ -369,6 +398,7 @@ pub fn decode_beat(bytes: &[u8]) -> Result<Beat> {
         marks,
         chord,
         lyrics,
+        text,
         notes,
     })
 }
@@ -464,6 +494,7 @@ mod tests {
                 direction: StrokeDirection::Up,
                 kind: StrokeKind::Brush {
                     length: Rational::new(9, 160),
+                    early: 0,
                 },
             }),
             marks: BeatMarks {
@@ -481,6 +512,7 @@ mod tests {
             },
             chord: Some(id(77)),
             lyrics: vec!["Hel-".to_string(), String::new(), "lö_".to_string()],
+            text: String::new(),
             notes: vec![
                 Note {
                     id: id(2),
@@ -613,6 +645,7 @@ mod tests {
             marks: BeatMarks::default(),
             chord: None,
             lyrics: Vec::new(),
+            text: String::new(),
             notes: Vec::new(),
         };
         let bytes = encode_beat(&rest);
@@ -627,6 +660,7 @@ mod tests {
                 StrokeKind::Arpeggio,
                 StrokeKind::Brush {
                     length: Rational::ZERO,
+                    early: 0,
                 },
             ] {
                 let beat = Beat {
@@ -752,6 +786,49 @@ mod tests {
         older[0] = BEAT_VERSION_HAIRPIN;
         assert_eq!(
             decode_beat(&older),
+            Err(DecodeError::Damaged { what: "beat" })
+        );
+    }
+
+    /// A text or an early strum makes the beat version 9; every other beat keeps the version
+    /// that older builds read.
+    #[test]
+    fn texts_and_early_strums_need_version_9() {
+        let mut beat = full_beat();
+        let plain = encode_beat(&beat);
+        beat.text = "mit Verzerrung, übersteuert".to_string();
+        let with_text = encode_beat(&beat);
+        assert_eq!(with_text[0], 9);
+        assert_eq!(decode_beat(&with_text), Ok(beat.clone()));
+        beat.marks.ring_break = true;
+        beat.marks.hairpin = Some(Hairpin::Crescendo);
+        assert_eq!(decode_beat(&encode_beat(&beat)), Ok(beat));
+
+        let strum = |early| Beat {
+            stroke: Some(Stroke {
+                direction: StrokeDirection::Down,
+                kind: StrokeKind::Brush {
+                    length: Rational::new(9, 160),
+                    early,
+                },
+            }),
+            ..full_beat()
+        };
+        assert_eq!(encode_beat(&strum(0))[0], plain[0]);
+        for early in [1, 500, MAX_STRUM_EARLY] {
+            let bytes = encode_beat(&strum(early));
+            assert_eq!(bytes[0], 9);
+            assert_eq!(decode_beat(&bytes), Ok(strum(early)));
+        }
+        // More than the whole strum is never written, and read as damage.
+        let most = encode_beat(&strum(MAX_STRUM_EARLY));
+        assert_eq!(encode_beat(&strum(MAX_STRUM_EARLY + 1)), most);
+        let less = encode_beat(&strum(MAX_STRUM_EARLY - 1));
+        let at = (1..most.len()).find(|&k| most[k] != less[k]).unwrap();
+        let mut damaged = most;
+        damaged[at] += 1;
+        assert_eq!(
+            decode_beat(&damaged),
             Err(DecodeError::Damaged { what: "beat" })
         );
     }

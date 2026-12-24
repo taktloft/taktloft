@@ -27,7 +27,7 @@ Shift+wheel as `deltaX`; on the VM it composites with llvmpipe at ~0.4 cores (20
 **Used by:** [ADR 0004](../docs/adr/0004-layout-and-rendering.md), `docs/PLAN.md` §8, §16,
 §18, §20, `apps/desktop`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`
 
-**Related:** [windows-code-signing](windows-code-signing.md) (signing the installers), [tauri-updater](tauri-updater.md) (updating the installed app), [ui-tooling](ui-tooling.md) (Node, Vite, TypeScript, Playwright),
+**Related:** [printing-and-pdf](printing-and-pdf.md) (printing from the webviews), [windows-code-signing](windows-code-signing.md) (signing the installers), [tauri-updater](tauri-updater.md) (updating the installed app), [ui-tooling](ui-tooling.md) (Node, Vite, TypeScript, Playwright),
 [keyboard-layouts](keyboard-layouts.md) (key events in the webviews),
 [msdf-glyph-atlas](msdf-glyph-atlas.md) (what is drawn), [rust-crates](rust-crates.md),
 [soundfont-sf3](soundfont-sf3.md) (the bundled SoundFont), [github-actions](github-actions.md), [audio-devices-and-latency](audio-devices-and-latency.md), [docking-layout-and-windows](docking-layout-and-windows.md) (extra windows and pop-out panels)

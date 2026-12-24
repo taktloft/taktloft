@@ -13,11 +13,12 @@
 //! The binary form (`encode_*`) is what the UI copies into GPU buffers as it is, without
 //! touching single items: little-endian, every item a fixed number of bytes.
 
+use std::collections::BTreeSet;
 use std::ops::Range;
 
 use model::Id;
 
-use crate::glyphs::{GlyphId, text_glyph};
+use crate::glyphs::{GlyphId, in_text};
 
 /// Colour roles. The UI owns the colours.
 pub mod color {
@@ -82,6 +83,8 @@ pub struct DisplayList {
     pub glyphs: Vec<GlyphItem>,
     /// Drawn before the glyphs, in this order.
     pub quads: Vec<QuadItem>,
+    /// The characters of its texts that no font has: `?` is drawn for them.
+    pub missing: BTreeSet<char>,
 }
 
 impl DisplayList {
@@ -124,9 +127,13 @@ impl DisplayList {
     pub fn text(&mut self, text: &str, x: f32, y: f32, size: f32, color: u8) -> f32 {
         let mut pen = x;
         for character in text.chars() {
-            let glyph = text_glyph(character);
-            self.glyph(glyph, pen, y, size, color);
-            pen += glyph.metrics().advance * size;
+            let drawn = in_text(character);
+            let (left, up) = (drawn.left * size, drawn.up * size);
+            self.glyph(drawn.glyph, pen + left, y - up, size * drawn.size, color);
+            pen += drawn.advance * size;
+            if !drawn.known {
+                self.missing.insert(character);
+            }
         }
         pen - x
     }
@@ -139,6 +146,40 @@ impl DisplayList {
         for item in &mut self.quads[quads] {
             item.x1 += dx;
             item.x2 += dx;
+        }
+    }
+
+    /// Adds the items of `other`, moved by `at`.
+    pub fn append_at(&mut self, other: &DisplayList, at: [f32; 2]) {
+        self.missing.extend(&other.missing);
+        let glyphs = other.glyphs.iter().map(|item| GlyphItem {
+            x: item.x + at[0],
+            y: item.y + at[1],
+            ..*item
+        });
+        self.glyphs.extend(glyphs);
+        let quads = other.quads.iter().map(|item| QuadItem {
+            x1: item.x1 + at[0],
+            y1: item.y1 + at[1],
+            x2: item.x2 + at[0],
+            y2: item.y2 + at[1],
+            ..*item
+        });
+        self.quads.extend(quads);
+    }
+
+    /// Makes the glyphs and quads from these indices on `factor` times as large, seen from
+    /// the point `at`, which stays where it is.
+    pub fn scale_from(&mut self, glyphs: usize, quads: usize, at: [f32; 2], factor: f32) {
+        let x = |v: f32| at[0] + (v - at[0]) * factor;
+        let y = |v: f32| at[1] + (v - at[1]) * factor;
+        for item in &mut self.glyphs[glyphs..] {
+            (item.x, item.y, item.size) = (x(item.x), y(item.y), item.size * factor);
+        }
+        for item in &mut self.quads[quads..] {
+            (item.x1, item.x2) = (x(item.x1), x(item.x2));
+            (item.y1, item.y2) = (y(item.y1), y(item.y2));
+            item.thickness *= factor;
         }
     }
 
@@ -206,7 +247,18 @@ pub struct BeatTarget {
     pub note_count: u16,
 }
 
+/// A free text above a staff, for a click on it and the field that edits it.
 #[derive(Clone, Copy, PartialEq, Debug)]
+pub struct TextTarget {
+    pub beat: Id,
+    pub staff: u16,
+    /// Left and right edge, and the baseline.
+    pub x0: f32,
+    pub x1: f32,
+    pub y: f32,
+}
+
+#[derive(Clone, Copy, Debug)]
 pub struct NoteTarget {
     pub note: Id,
     /// String (0 = lowest) and fret, for fretted instruments; 255 otherwise.
@@ -215,6 +267,23 @@ pub struct NoteTarget {
     /// Where the note is drawn in standard notation and in tab; NaN where it isn't.
     pub y_standard: f32,
     pub y_tab: f32,
+}
+
+/// Equal places are equal, also where the note isn't drawn (NaN): or no column with drums would
+/// ever count as unchanged.
+impl PartialEq for NoteTarget {
+    fn eq(&self, other: &NoteTarget) -> bool {
+        let key = |n: &NoteTarget| {
+            (
+                n.note,
+                n.string,
+                n.fret,
+                n.y_standard.to_bits(),
+                n.y_tab.to_bits(),
+            )
+        };
+        key(self) == key(other)
+    }
 }
 
 pub const BAR_TARGET_BYTES: usize = 20;
@@ -265,6 +334,18 @@ pub fn encode_notes(notes: &[NoteTarget], out: &mut Vec<u8>) {
         out.extend_from_slice(&[0, 0]);
         out.extend_from_slice(&note.y_standard.to_le_bytes());
         out.extend_from_slice(&note.y_tab.to_le_bytes());
+    }
+}
+
+/// `id; u16 staff; u16 0; f32 x0, x1, y` per text.
+pub fn encode_texts(texts: &[TextTarget], out: &mut Vec<u8>) {
+    for text in texts {
+        encode_id(text.beat, out);
+        out.extend_from_slice(&text.staff.to_le_bytes());
+        out.extend_from_slice(&[0, 0]);
+        for value in [text.x0, text.x1, text.y] {
+            out.extend_from_slice(&value.to_le_bytes());
+        }
     }
 }
 

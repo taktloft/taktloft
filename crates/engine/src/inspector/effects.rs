@@ -6,8 +6,8 @@
 
 use document::{Op, VoiceRef};
 use model::{
-    BeatProperties, Fade, Grace, Hairpin, Harmonic, Id, Note, NotePitch, Score, Slap, Stroke,
-    StrokeDirection, StrokeKind, articulation, slide,
+    BeatProperties, Fade, Grace, Hairpin, Harmonic, Id, MAX_STRUM_EARLY, Note, NotePitch, Score,
+    Slap, Stroke, StrokeDirection, StrokeKind, articulation, slide,
 };
 use timing::Rational;
 
@@ -18,8 +18,13 @@ use crate::{Error, MAX_FRET, techniques};
 use super::read::track_of;
 use super::{rejected, upper_first};
 
-/// `first`: the beat is the first of those the change applies to; a ring break is set on that
-/// one only (a selection gets one break), and cleared on all.
+/// Ticks in a whole note, the unit of a strum's length (960 a quarter, as in Guitar Pro).
+pub(super) const STRUM_TICKS: u16 = 3840;
+/// The longest strum that can be set: a quarter note.
+const MAX_STRUM_TICKS: u16 = 960;
+
+/// `first`: the beat is the first of those the change applies to; a ring break and a text are
+/// set on that one only (a selection gets one), and cleared on all.
 pub(super) fn apply_beat_fx(
     p: &mut BeatProperties,
     fx: &PartialBeatFx,
@@ -54,6 +59,7 @@ pub(super) fn apply_beat_fx(
                             Some(kind @ StrokeKind::Brush { .. }) => kind,
                             _ => StrokeKind::Brush {
                                 length: Rational::ZERO,
+                                early: 0,
                             },
                         },
                     ),
@@ -62,6 +68,27 @@ pub(super) fn apply_beat_fx(
                 Some(Stroke { direction, kind })
             }
         };
+    }
+    if let Some(Stroke {
+        kind: StrokeKind::Brush { length, early },
+        ..
+    }) = &mut p.stroke
+    {
+        if let Some(ticks) = fx.strum_length {
+            *length = ticks.map_or(Rational::ZERO, |ticks| {
+                let ticks = ticks.clamp(1, MAX_STRUM_TICKS);
+                Rational::new(i64::from(ticks), i64::from(STRUM_TICKS))
+            });
+        }
+        if let Some(permille) = fx.strum_early {
+            *early = permille.min(MAX_STRUM_EARLY);
+        }
+    }
+    if let Some(text) = &fx.text {
+        let text = crate::edit::typed(text);
+        if first || text.is_empty() {
+            p.text = text;
+        }
     }
     if let Some(fade) = &fx.fade {
         p.marks.fade = match fade.as_deref() {

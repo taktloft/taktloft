@@ -14,8 +14,12 @@ import { popoutCaptureHandlers, popoutKeyHandlers } from "./popoutkeys";
 import type { CopyResult, Transport } from "./bridge/transport";
 import { DIGIT_WINDOW_MS, type Pos, type ScoreView, type SelectedNote } from "./view";
 import { isTouchpadWheel, wheelDeltaY, wheelFromNames, wheelPixels, wheelScroll } from "./wheel";
+import { writeNotes } from "./bridge/clipboard";
 import { asDone, asWarning } from "./messagestack";
 import type { ShowMessage } from "./messagestackview";
+
+/** The commands that open the window "Print and export", and the format each opens it at. */
+const EXPORT_COMMANDS: Readonly<Record<string, string>> = { print: "print", exportPdf: "pdf", exportMusicXml: "musicxml", exportGp: "gp", exportMidi: "midi", exportAudio: "audio" };
 
 export interface EditorHooks {
   /** Space: plays from the cursor, or pauses (the cursor stays where the music was). */
@@ -27,6 +31,8 @@ export interface EditorHooks {
   clickedPlace(): void;
   toggleLoop(): void;
   toggleView(): void;
+  /** The commands of the views and page zooms; false if `id` is another one. */
+  viewCommand(id: string): boolean;
   chooseSong(): void;
   save(asNew: boolean): void;
   /** A new song in a new tab. */
@@ -46,10 +52,12 @@ export interface EditorHooks {
   chordFromNotes(): void;
   /** Opens the lyrics entry at the cursor. */
   enterLyrics(): void;
+  /** Opens the field for the free text of the beat at the cursor. */
+  enterText(): void;
   /** Opens the bend editor for the note at the cursor (or the selected notes). */
   editBend(): void;
-  /** Opens the audio export dialog. */
-  exportAudio(): void;
+  /** Opens the window "Print and export" at a format. */
+  openExport(format: string): void;
   /** Does an action to the track at the cursor: add a track above or below it, move it, remove
    * it (#575); `id` is the keymap command (`TRACK_COMMANDS`). */
   trackCommand(id: string): void;
@@ -187,6 +195,10 @@ export function problemText(code: number, detail: string): string {
       return detail ? m.problemStaffHasNoRoom({ detail }) : m.problemStaffHasNoRoomMeter();
     case 32:
       return m.problemDrumsLocked();
+    case 33:
+      return m.problemNoBeat();
+    case 34:
+      return m.problemDrumsDropped({ detail });
     default:
       return m.problemUnknown({ code: String(code) });
   }
@@ -241,7 +253,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
       const result = await transport.copy(encodeSelection(ref));
       lastCopy = result;
       try {
-        await navigator.clipboard.writeText(result.text);
+        await writeNotes(result);
       } catch {
         // The engine keeps the clip; pasting in this window works without the system clipboard.
         hooks.showMessage(m.editClipboardDenied(), asWarning);
@@ -257,7 +269,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
   async function paste(mode: number, time: number, options?: PasteOptions): Promise<void> {
     await copying;
     // Without access to the system clipboard, the engine pastes its own clip.
-    const text = await transport.readClipboard();
+    const text = await transport.readClipboard(lastCopy?.text);
     await view.edit(EditCode.Paste, time, { a: mode, text, paste: options });
   }
 
@@ -456,10 +468,11 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
         if (action.id === "drumGrid") hooks.drumGrid();
         else if (action.id === "chordFromNotes") hooks.chordFromNotes();
         else if (action.id === "enterLyrics") hooks.enterLyrics();
+        else if (action.id === "enterText") hooks.enterText();
         else if (action.id === "editBend") hooks.editBend();
         else if (action.id === "pasteSpecial") void copying.then(() => pasteSpecial.open());
-        else if (action.id === "exportAudio") hooks.exportAudio();
-        else hooks.trackCommand(action.id);
+        else if (action.id in EXPORT_COMMANDS) hooks.openExport(EXPORT_COMMANDS[action.id]!);
+        else if (!hooks.viewCommand(action.id)) hooks.trackCommand(action.id);
         break;
     }
   }
@@ -531,7 +544,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
   type Gesture =
     | (DragStart & { kind: "note"; hit: HitResult })
     /** `free`: Alt, only the notes in the rectangle; `add`: Shift+Alt, to the notes selected. */
-    | (DragStart & { kind: "band"; free: boolean; add: boolean; hit: HitResult | null })
+    | (DragStart & { kind: "band"; free: boolean; add: boolean; hit: HitResult | null; text: boolean })
     /** A handle at the start or end of the selection (#196); `fixed`: the end that stays. */
     | (DragStart & { kind: "edge"; fixed: Pos });
   let gesture: Gesture | null = null;
@@ -579,11 +592,14 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
       return;
     }
     const add = free && event.shiftKey;
-    if (hit) view.setCursor(hit.cursor);
+    // A click on a text above a staff opens it (when the button comes up: a drag selects).
+    const text = free || moveHeld(event) || event.detail > 1 ? null : view.textAt(x, y);
+    if (text) view.setCursor(text);
+    else if (hit) view.setCursor(hit.cursor);
     if (!add) view.clearSelection();
     view.requestDraw();
     // A drag selects, wherever it starts (also on a note); Ctrl+drag on a note moves it.
-    gesture = hit?.note && moveHeld(event) ? { ...start, kind: "note", hit } : { ...start, kind: "band", free, add, hit };
+    gesture = hit?.note && moveHeld(event) ? { ...start, kind: "note", hit } : { ...start, kind: "band", free, add, hit, text: text !== null };
   });
 
   /** Where the drag started, in CSS pixels of the canvas as the view is scrolled now. */
@@ -607,7 +623,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
       // The pointer over a handle of the selection shows it can be dragged.
       if (event.target === canvas) {
         const [px, py] = point(event);
-        canvas.style.cursor = view.edgeAt(px, py) ? EDGE_CURSOR : "";
+        canvas.style.cursor = view.edgeAt(px, py) ? EDGE_CURSOR : view.textAt(px, py) ? "text" : "";
       }
       return;
     }
@@ -671,6 +687,11 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
       return;
     }
     if (!current?.dragging) {
+      if (current?.kind === "band" && current.text) {
+        view.requestDraw();
+        hooks.enterText();
+        return;
+      }
       // Alt+click on a note selects it; Shift+Alt+click adds it or takes it out.
       const note = current?.kind === "band" && current.free && current.hit ? selectedNote(current.hit) : null;
       if (note && current?.kind === "band") view.selectNotes([note], current.add, current.add);
@@ -766,14 +787,16 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
       if (event.ctrlKey) {
         const pixels = wheelPixels(event, canvas.clientWidth);
         const rect = canvas.getBoundingClientRect();
-        view.setZoom(view.zoom * Math.exp(-event.deltaY * pixels * 0.002), event.clientX - rect.left);
+        view.setZoom(view.zoom * Math.exp(-event.deltaY * pixels * 0.002), event.clientX - rect.left, event.clientY - rect.top);
         return;
       }
       // Over the score the wheel scrolls sideways, over the track names up and down; Shift
-      // inverts it. The page view only scrolls up and down (#604).
-      const { dx, dy } = view.isPage
-        ? { dx: 0, dy: (isTouchpadWheel(event) ? event.deltaY : wheelDeltaY(event)) * wheelPixels(event, canvas.clientWidth) }
-        : wheelScroll(event, wheelFromNames.has(event), canvas.clientWidth);
+      // inverts it. Continuous scroll only goes up and down (#604). Pages below each other and
+      // in a grid go up and down, Shift sideways; pages side by side are like the line.
+      const { dx, dy } =
+        view.mode === "page"
+          ? { dx: 0, dy: (isTouchpadWheel(event) ? event.deltaY : wheelDeltaY(event)) * wheelPixels(event, canvas.clientWidth) }
+          : wheelScroll(event, view.mode === "pages" || view.mode === "grid" || wheelFromNames.has(event), canvas.clientWidth);
       view.scrollBy(dx / view.scale, dy / view.scale);
       view.userScrolled();
     },

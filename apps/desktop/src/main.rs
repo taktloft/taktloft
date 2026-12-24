@@ -57,18 +57,15 @@ use tauri::{
 };
 use tauri_plugin_dialog::DialogExt as _;
 use workspace::app::{App, Failure, Host, NATIVE_EXTENSION, Reply, Request, SaveAsk};
-use workspace::{RecentFiles, SessionDir};
+use workspace::{IMPORT_EXTENSIONS, RecentFiles, SessionDir, SongData};
 
 mod browser;
 mod instruments;
 mod leftovers;
+mod print;
 mod releases;
 mod software_rendering;
 mod updates;
-
-/// The file types the open dialog offers besides our own: what `io_gp` imports (Guitar Pro
-/// 5–8).
-const IMPORT_EXTENSIONS: [&str; 3] = ["gp", "gpx", "gp5"];
 
 /// What the app holds: the commands' state (`workspace::app`) and the window's own.
 struct AppState {
@@ -133,7 +130,7 @@ impl Host for DesktopHost {
         }
     }
 
-    /// The save dialog, for a song or an audio export.
+    /// The save dialog, for a song or an export.
     fn save_path(&self, ask: &SaveAsk<'_>) -> Result<Option<PathBuf>, Failure> {
         let app = self
             .handle
@@ -154,6 +151,22 @@ impl Host for DesktopHost {
             dialog = dialog.set_parent(&window);
         }
         Ok(dialog.blocking_save_file().and_then(|p| p.into_path().ok()))
+    }
+
+    fn export_folder(&self, start: Option<&Path>) -> Result<Option<PathBuf>, Failure> {
+        let app = self
+            .handle
+            .get()
+            .ok_or_else(|| Failure::Internal("no window yet".into()))?;
+        let mut dialog = app.dialog().file();
+        if let Some(dir) = start {
+            dialog = dialog.set_directory(dir);
+        }
+        if let Some(window) = app.get_webview_window("main") {
+            dialog = dialog.set_parent(&window);
+        }
+        let folder = dialog.blocking_pick_folder();
+        Ok(folder.and_then(|p| p.into_path().ok()))
     }
 }
 
@@ -202,9 +215,22 @@ fn open_dialog(app: AppHandle) -> Option<PathBuf> {
     let mut dialog = app
         .dialog()
         .file()
-        .add_filter("Taktloft, Guitar Pro (.tlft, .gp, .gpx, .gp5)", &extensions)
+        .add_filter(
+            "Taktloft, Guitar Pro, TuxGuitar, MIDI, MuseScore, MusicXML",
+            &extensions,
+        )
         .add_filter("Taktloft (.tlft)", &[NATIVE_EXTENSION])
-        .add_filter("Guitar Pro (.gp, .gpx, .gp5)", &IMPORT_EXTENSIONS);
+        .add_filter(
+            "Guitar Pro (.gp, .gpx, .gp5, .gp4, .gp3)",
+            &["gp", "gpx", "gp5", "gp4", "gp3"],
+        )
+        .add_filter("TuxGuitar (.tg)", &["tg"])
+        .add_filter("MIDI (.mid, .midi)", &["mid", "midi"])
+        .add_filter("MuseScore 3, 4 (.mscz, .mscx)", &["mscz", "mscx"])
+        .add_filter(
+            "MusicXML (.musicxml, .mxl, .xml)",
+            &["musicxml", "mxl", "xml"],
+        );
     if let Some(window) = app.get_webview_window("main") {
         dialog = dialog.set_parent(&window);
     }
@@ -500,6 +526,7 @@ fn main() -> ExitCode {
         read_clipboard,
         close_popout,
         report,
+        print::print_window,
         software_rendering::software_rendering,
         updates::update_state,
         updates::update_check,
@@ -557,6 +584,9 @@ fn main() -> ExitCode {
                 state.app.set_recent(
                     RecentFiles::new(dir.join("recent.json")).with_legacy(dir.join("recent.txt")),
                 );
+                state
+                    .app
+                    .set_song_data(SongData::new(dir.join("song-data.json")));
                 state
                     .app
                     .set_plugin_cache(dir.join(instruments::PLUGIN_CACHE));

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The page view in a real browser (ADR 0004): switches views, resizes, clicks, plays and checks
+// The continuous scroll (one of the five views, views.mjs) in a real browser (ADR 0004): switches views, resizes, clicks, plays and checks
 // the playhead moves from system to system. Needs `tools/devserver` with a song of a few dozen
 // bars (and a SoundFont for the playback part). Screenshots go to the directory given with
 // --shots (default: none).
@@ -17,7 +17,6 @@ const browser = await launchBrowser({
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required"],
 });
 const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
-await page.addInitScript(() => localStorage.setItem("view", "page"));
 await page.goto(demoUrl(url));
 await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
 
@@ -36,6 +35,7 @@ const settle = async () => {
   await page.waitForTimeout(200);
 };
 
+await view(() => window.taktloft.view.setMode("page"));
 await settle();
 const info = () =>
   view(() => {
@@ -54,7 +54,7 @@ const info = () =>
   });
 
 let state = await info();
-check(state.page, "starts in the page view (remembered)");
+check(state.page, "the continuous scroll");
 check(state.systems > 1, `several systems (${state.systems})`);
 check(state.first[0][0] === 0 && state.first.every((s, k) => k === 0 || s[0] === state.first[k - 1][1]), "systems follow each other");
 const staffSpaces = state.canvasWidth / state.scale;
@@ -85,7 +85,7 @@ async function clickBeat(systemIndex) {
       for (const beat of col.beats) {
         const model = v.system.modelStaves[beat.staff];
         if (model.instrument !== 0 || beat.noteCount === 0 || beat.voice !== 0) continue;
-        const staff = v.system.staves[model.tab >= 0 ? model.tab : model.standard];
+        const staff = v.stavesOf(k)[model.tab >= 0 ? model.tab : model.standard];
         const worldX = v.columnX(c) + beat.x;
         const worldY = v.systemTop(k) + staff.top + (staff.lines - 1) * staff.lineSpacing / 2;
         return { column: c, x: (worldX - v.x) * v.scale, y: (worldY - v.y) * v.scale };
@@ -101,7 +101,7 @@ async function clickBeat(systemIndex) {
 }
 let click = await clickBeat(0);
 check(click && click.cursor === click.column, `click in system 0 puts the cursor on bar ${click?.column}`);
-await view(() => window.taktloft.view.scrollBy(0, window.taktloft.view.pitch));
+await view(() => window.taktloft.view.scrollTo(0, window.taktloft.view.systemTop(1) - 2));
 await settle();
 click = await clickBeat(1);
 check(click && click.cursor === click.column, `click in system 1 puts the cursor on bar ${click?.column}`);
@@ -119,7 +119,8 @@ await page.keyboard.press("Control+ArrowRight");
 await settle();
 check((await info()).cursor === last + 1, "Ctrl+Right moves the cursor into the next system");
 
-// Toggle with V: horizontal and back.
+// Toggle with V: horizontal and back. Chosen in the dropdown, so that V knows it.
+await view(() => window.taktloft.app.actions.setViewMode("page"));
 await page.locator("#score").focus();
 await page.keyboard.press("v");
 await settle();
@@ -130,6 +131,43 @@ await page.keyboard.press("v");
 await settle();
 state = await info();
 check(state.page && state.systems > 1, "V switches back to the page view");
+
+// Each line is as high as its music needs (#167): the first has a tempo mark, a section and a
+// chord diagram, others have none.
+const lines = await view(() => window.taktloft.view.systems.map((s) => ({ top: s.top, height: s.height, staffTops: s.staffTops })));
+check(new Set(lines.map((l) => l.height.toFixed(1))).size > 1, `lines have their own heights (${lines.map((l) => l.height.toFixed(0)).join(", ")})`);
+check(
+  lines.every((l, k) => (k === 0 || l.top >= lines[k - 1].top + lines[k - 1].height) && l.staffTops.every((t, i) => t > (l.staffTops[i - 1] ?? 0) && t < l.height)),
+  "lines and staves are below each other",
+);
+// A very high note makes its line higher; the staff being edited stays where it is on the screen.
+const edited = () =>
+  view(() => {
+    const v = window.taktloft.view;
+    const c = v.cursor.column;
+    const k = v.systemOf(c);
+    const tab = v.columnStaves(c)[v.system.modelStaves[v.cursor.staff].tab];
+    return { y: v.columnY(c) + tab.top - v.y, height: v.systemHeight(k) };
+  });
+await view((c) => {
+  const v = window.taktloft.view;
+  const beat = v.columns.get(c).beats.find((b) => b.voice === 0 && b.staff === 0);
+  v.setCursor({ staff: 0, column: c, bar: v.system.masterBars[c], voice: 0, beat: beat.id, string: 5 });
+  v.scrollTo(0, v.systemTop(1) + 3);
+}, state.first[1][0]);
+await settle();
+const calm = await edited();
+await page.keyboard.type("24");
+await settle();
+const high = await edited();
+check(high.height > calm.height + 1, `a high note makes its line higher (${calm.height.toFixed(1)} -> ${high.height.toFixed(1)})`);
+check(Math.abs(high.y - calm.y) < 0.01, `the staff being edited stays in place (${calm.y.toFixed(2)} -> ${high.y.toFixed(2)})`);
+await page.keyboard.press("Control+z");
+await settle();
+if (Math.abs((await edited()).height - calm.height) > 0.01) await page.keyboard.press("Control+z");
+await settle();
+const undone = await edited();
+check(Math.abs(undone.height - calm.height) < 0.01 && Math.abs(undone.y - calm.y) < 0.01, "undo makes the line as high as before");
 
 // A drag that reaches the bottom edge scrolls the page view down (#327); the selection starts
 // where the drag started, in a system scrolled out of view.
@@ -143,7 +181,7 @@ const startAt = await view(() => {
     const beat = col?.beats.find((b) => b.voice === 0 && v.system.modelStaves[b.staff].instrument === 0);
     if (!beat) continue;
     const model = v.system.modelStaves[beat.staff];
-    const staff = v.system.staves[model.tab >= 0 ? model.tab : model.standard];
+    const staff = v.stavesOf(0)[model.tab >= 0 ? model.tab : model.standard];
     const worldY = v.systemTop(0) + staff.top + ((staff.lines - 1) * staff.lineSpacing) / 2;
     return { column: c, x: (v.columnX(c) + beat.x - v.x) * v.scale, y: (worldY - v.y) * v.scale, height: v.canvas.clientHeight };
   }
@@ -206,12 +244,15 @@ if (play) {
 // goes a little right of the cursor when it needs room on its left (the lowest string's note
 // has ledger lines: 0.3 staff spaces), as the empty bar can't know it; it never goes left.
 await page.locator("#new-song").click();
+await page.waitForFunction(() => window.taktloft.app.state.song.tracks.length === 1, null, { timeout: 15000 });
+await settle();
+await view(() => window.taktloft.app.actions.setViewMode("page"));
 await page.waitForFunction(() => window.taktloft.view.isPage && window.taktloft.view.systems.length > 1 && window.taktloft.view.columns.get(0), null, { timeout: 15000 });
 await settle();
 await page.evaluate(() => document.getElementById("score").focus());
 for (const k of [0, 1]) {
   const column = await view((k) => window.taktloft.view.systems[k].first, k);
-  await view((k) => window.taktloft.view.scrollTo(0, k * window.taktloft.view.pitch), k);
+  await view((k) => window.taktloft.view.scrollTo(0, window.taktloft.view.systemTop(k)), k);
   await settle();
   await view((column) => {
     const v = window.taktloft.view;

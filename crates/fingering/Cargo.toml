@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: 2026 Taktloft contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[package]
+name = "fingering"
+description = "Gives pitches strings and frets, and guesses a tuning that reaches them"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+model.workspace = true
+
+[lints]
+workspace = true
+
+# Architecture layer (ADR 0009); the rules are in the workspace Cargo.toml.
+[package.metadata.taktloft]
+layer = "score"

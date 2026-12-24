@@ -11,10 +11,8 @@
 export const BASE_SCALE = 6.4;
 export const ZOOM_MIN = 0.375;
 export const ZOOM_MAX = 6.25;
-/**
- * The page view: space around the systems and between them, in staff spaces. (A continuous
- * vertical scroll of systems; paper pages with margins and page breaks come with printing,
- * plan §11 step 5.)
- */
+/** Millimetres per staff space of a usual staff (7 mm high): on paper the zoom counts from the
+ * page, so 100 % is the same size of paper whatever the staff size. */
+export const USUAL_SPACE_MM = 1.75;
+/** The continuous page view: space around the systems, in staff spaces. */
 export const PAGE_MARGIN = 2;
-export const SYSTEM_GAP = 6;

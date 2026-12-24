@@ -7,6 +7,7 @@ mod automation_clips;
 mod codec;
 mod copy_paste;
 mod lyric_clips;
+mod musicxml_clips;
 mod paste_convert;
 mod paste_drums;
 mod paste_fill;
@@ -14,6 +15,7 @@ mod paste_special;
 mod sections;
 mod shifting;
 mod single_notes;
+mod texts;
 mod typing;
 
 use model::{Beat, Duration, Id, NotePitch, NoteValue, Score, Voice};

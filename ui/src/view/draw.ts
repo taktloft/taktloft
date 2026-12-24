@@ -3,16 +3,18 @@
 
 // Drawing a frame: the score, the cursor, the ghost rest and the gestures.
 
-import { type ModelStaff, START } from "../bridge/protocol";
+import { type ModelStaff, PAGE, START } from "../bridge/protocol";
 import {
   ROLE_CURSOR,
   ROLE_CURSOR_EDGE,
+  ROLE_DESK,
   ROLE_GHOST,
+  ROLE_PAPER,
+  ROLE_PAPER_EDGE,
   ROLE_SELECTION,
   ROLE_STAFF_LINE,
 } from "../renderer";
 import type { GhostDuration } from "./types";
-import { PAGE_MARGIN } from "./constants";
 import { ViewRelayout } from "./relayout";
 
 const STAFF_LINE = 0.13;
@@ -38,17 +40,19 @@ export abstract class ViewDraw extends ViewRelayout {
     const columns: [number, number, number][] = [];
     let missing = false;
     if (this.isPage) {
+      this.drawPaper(columns);
       const [firstSystem, lastSystem] = this.visibleSystems();
       for (let k = firstSystem; k <= lastSystem; k++) {
         const info = this.systems[k];
-        const top = this.systemTop(k);
-        for (const staff of system.staves) {
+        if (!info) continue;
+        const [left, top] = [this.systemLeft(k), this.systemTop(k)];
+        for (const staff of this.stavesOf(k)) {
           for (let line = 0; line < staff.lines; line++) {
             const y = top + staff.top + line * staff.lineSpacing;
-            this.background.push(PAGE_MARGIN, y, PAGE_MARGIN + info.width, y, STAFF_LINE, ROLE_STAFF_LINE);
+            this.background.push(left + info.indent, y, left + info.width, y, STAFF_LINE, ROLE_STAFF_LINE);
           }
         }
-        if (k > 0 && this.renderer.hasColumn(START + info.first)) columns.push([START + info.first, PAGE_MARGIN, top]);
+        if (k > 0 && this.renderer.hasColumn(START + info.first)) columns.push([START + info.first, left + info.indent, top]);
       }
     } else {
       for (const staff of system.staves) {
@@ -74,6 +78,22 @@ export abstract class ViewDraw extends ViewRelayout {
     if (missing) this.fetchMissing();
   }
 
+  /** On paper: the desk, the sheets in view and their texts. */
+  private drawPaper(columns: [number, number, number][]): void {
+    const paper = this.paper;
+    if (!paper) return;
+    const [right, bottom] = [this.x + this.widthInStaffSpaces, this.y + this.canvas.clientHeight / this.scale];
+    this.background.push(this.x, this.y, right, bottom, 0, ROLE_DESK, 2);
+    const edge = 1 / this.scale;
+    const [first, last] = this.visiblePages();
+    for (let k = first; k <= last; k++) {
+      const { x, y } = paper.pages[k] ?? { x: 0, y: 0 };
+      this.background.push(x - edge, y - edge, x + paper.width + edge, y + paper.height + edge, 0, ROLE_PAPER_EDGE, 2);
+      this.background.push(x, y, x + paper.width, y + paper.height, 0, ROLE_PAPER, 2);
+      if (this.renderer.hasColumn(PAGE + k)) columns.push([PAGE + k, x, y]);
+    }
+  }
+
   /** The rubber band and the ghost of a note being dragged. */
   private drawGestures(): void {
     const world = (cssX: number, cssY: number): [number, number] => [
@@ -92,15 +112,16 @@ export abstract class ViewDraw extends ViewRelayout {
     if (this.band && area) {
       // A free band (Alt) is the rectangle itself; otherwise it covers the whole height of the
       // staves it touches, like the beats it selects (issue #104).
-      const extent = this.band.free || !area.staves ? null : this.stavesExtent(area.staves);
-      if (!extent) {
+      const staves = this.band.free ? null : area.staves;
+      if (!staves) {
         const [x0, y0] = world(Math.min(this.band.x0, this.band.x1), Math.min(this.band.y0, this.band.y1));
         const [x1, y1] = world(Math.max(this.band.x0, this.band.x1), Math.max(this.band.y0, this.band.y1));
         rectangle(x0, y0, x1, y1);
       } else {
         for (let k = area.systems[0]; k <= area.systems[1]; k++) {
           const y = this.systemTop(k);
-          rectangle(area.left, y + extent[0], area.right, y + extent[1]);
+          const extent = this.stavesExtent(staves, k);
+          if (extent) rectangle(area.left, y + extent[0], area.right, y + extent[1]);
         }
       }
     }
@@ -131,6 +152,7 @@ export abstract class ViewDraw extends ViewRelayout {
       half = Math.max(0.9, this.drawGhostRest(x, model) / 2 + 0.2);
     }
     const top = this.columnY(column.index);
+    const staves = this.columnStaves(column.index);
     const box = (y0: number, y1: number) => {
       this.overlay.push(x - half, y0, x + half, y1, 0, ROLE_CURSOR, 2);
       const edge = 0.12;
@@ -140,12 +162,12 @@ export abstract class ViewDraw extends ViewRelayout {
       this.overlay.push(x + half, y0, x + half, y1, edge, ROLE_CURSOR_EDGE);
     };
     if (model.tab >= 0) {
-      const staff = this.system.staves[model.tab];
+      const staff = staves[model.tab];
       const line = staff.lines - 1 - Math.min(cursor.string === 255 ? 0 : cursor.string, staff.lines - 1);
       const y = top + staff.top + line * staff.lineSpacing;
       box(y - 0.75, y + 0.75);
     } else if (model.standard >= 0) {
-      const staff = this.system.staves[model.standard];
+      const staff = staves[model.standard];
       box(top + staff.top - 1, top + staff.top + 5);
     }
   }
@@ -162,11 +184,12 @@ export abstract class ViewDraw extends ViewRelayout {
     const em = glyphs.widths[ghost.value];
     if (glyph === undefined || em === undefined) return 0;
     const top = this.columnY(cursor.column);
+    const staves = this.columnStaves(cursor.column);
     // Whole, double whole and longa (indices 0–2) hang from the second line.
     const long = ghost.value <= 2;
     let width = 0;
     if (model.standard >= 0) {
-      const staff = this.system.staves[model.standard];
+      const staff = staves[model.standard];
       const w = em * glyphs.music;
       const y = top + staff.top + (long ? 1 : 2);
       this.overlayGlyphs.push(x - w / 2, y, glyphs.music, glyph, ROLE_GHOST);
@@ -176,7 +199,7 @@ export abstract class ViewDraw extends ViewRelayout {
       width = w + ghost.dots * 0.9;
     }
     if (model.tab >= 0) {
-      const staff = this.system.staves[model.tab];
+      const staff = staves[model.tab];
       const w = em * glyphs.tab;
       const middle = staff.top + ((staff.lines - 1) * staff.lineSpacing) / 2;
       const y = top + middle + (ghost.value === 2 ? -0.4 : ghost.value === 3 ? 0.2 : 0);

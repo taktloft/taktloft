@@ -290,7 +290,8 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.changed != 'false' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # A mutant takes about ten seconds. A milestone's pull request has over 300 per shard (#729).
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -326,6 +327,67 @@ jobs:
       - name: Build the tests (for the cache)
         if: ${{ env.PULL_REQUEST != 'true' }}
         run: node scripts/mutants.mjs --build-tests
+
+  # Performance (#174, scripts/perf.mjs): import, open, layout, keystrokes, paste, save and play
+  # on two generated songs, the change and its base on the same runner in turns; fails when
+  # something got clearly slower. A GitHub runner, not one of our own: the repository is public,
+  # and a self-hosted runner would run the code of any fork's pull request. The comparison
+  # doesn't need stable absolute numbers. A pull request compares with its base branch, the
+  # nightly run with the last main that was tested.
+  perf:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.changed != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      BASE: ${{ needs.changes.outputs.base }}
+      # The base is built with the change's perfbench: a new warning there is no failure.
+      RUSTFLAGS: --cap-lints=warn
+      CARGO_PROFILE_RELEASE_DEBUG: "false"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # The base is checked out next to the change.
+          fetch-depth: 0
+      - id: plan
+        run: |
+          # A pull request is checked out merged into its base, whose newest commit may be
+          # newer than the event says: the first parent is the base that was merged.
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then BASE=$(git rev-parse HEAD^1); fi
+          git cat-file -e "$BASE^{commit}" 2>/dev/null || BASE=origin/main
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+          node scripts/perf.mjs --base "$BASE" --plan
+      - if: ${{ steps.plan.outputs.measure == 'true' || github.event_name != 'pull_request' }}
+        uses: dtolnay/rust-toolchain@stable
+      - if: ${{ steps.plan.outputs.measure == 'true' || github.event_name != 'pull_request' }}
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: perf
+          workspaces: ". -> target/perf/build"
+          save-if: ${{ github.event_name != 'pull_request' }}
+      # cpal links ALSA, the player's plugin host D-Bus (ADR 0002).
+      - if: ${{ steps.plan.outputs.measure == 'true' || github.event_name != 'pull_request' }}
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libdbus-1-dev
+      - if: ${{ steps.plan.outputs.measure == 'true' || github.event_name != 'pull_request' }}
+        uses: actions/cache@v6
+        with:
+          path: apps/desktop/sounds
+          key: sounds-${{ runner.os }}-${{ hashFiles('apps/desktop/scripts/fetch-sounds.sh') }}
+      - name: Sounds
+        if: ${{ steps.plan.outputs.measure == 'true' || github.event_name != 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash apps/desktop/scripts/fetch-sounds.sh
+      - name: Compare with the base
+        if: ${{ steps.plan.outputs.measure == 'true' || github.event_name != 'pull_request' }}
+        run: node scripts/perf.mjs --base "${{ steps.plan.outputs.base }}"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && (steps.plan.outputs.measure == 'true' || github.event_name != 'pull_request') }}
+        with:
+          name: performance
+          path: target/perf/results.json
+          if-no-files-found: ignore
+          retention-days: 90
 
   # The tests on Windows, where the code differs most: the audio drivers, the C++ build of
   # crates/amp, paths. What doesn't depend on the system (formatting, file sizes, the handbook,

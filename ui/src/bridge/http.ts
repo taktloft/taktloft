@@ -3,22 +3,29 @@
 
 // The transport of a browser: HTTP to the same engine (tools/devserver).
 
-import type { DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, Inspection, InspectorSet, LyricText, SectionList, StatusInfo, Target } from "./api";
+import type { BeatText, DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, Inspection, InspectorSet, LyricText, SectionList, StatusInfo, Target } from "./api";
 import { ProblemError } from "./api";
 import { m } from "../i18n";
 import type { AutomationData } from "./automation";
+import type { LayoutKind } from "./viewmodes";
 import type { AutomationSet, Config, CopyResult, EditorInfo, Overview, Transport } from "./contract";
+import { readMusicXml } from "./clipboard";
 import { listenForFileDrops } from "./filedrops";
 import { type Id, idText, parseIdText } from "./protocol";
 import { NO_UPDATES, type UpdateState } from "./updates";
 import {
+  type ExportReport,
+  type ExportStart,
   fixTabs,
   IMPORT_EXTENSIONS,
   OpenFailure,
   type OpenProblem,
+  type PrintLayout,
   type RecentFile,
   type SaveResult,
+  type ScoreExportRequest,
   type SessionState,
+  type SongData,
   type SongInfo,
   type SongSource,
   type SongTabs,
@@ -46,6 +53,12 @@ import {
   type SoundState,
 } from "./sound";
 
+/** Parameters for an address. The server reads a "+" as it is, so a space can't be one. */
+const queryText = (params: Record<string, string>): string => String(new URLSearchParams(params)).replaceAll("+", "%20");
+
+/** A choice of tracks as a parameter; none stands for all. */
+const trackParams = (tracks: number[] | null): string => (tracks ? `tracks=${tracks.join(",")}` : "");
+
 export class HttpTransport implements Transport {
   readonly name = "http";
   /** From the engine once `editorInfo` has been asked (the editor does at start). */
@@ -68,15 +81,15 @@ export class HttpTransport implements Transport {
   atlas() {
     return this.bytes("api/atlas");
   }
-  view(width: number, page: boolean, room: number, keep?: number) {
-    return this.bytes(`api/view?width=${width}&page=${page ? 1 : 0}&room=${room}${keep === undefined ? "" : `&keep=${keep}`}`);
+  view(width: number, kind: LayoutKind, room: number, keep?: number) {
+    return this.bytes(`api/view?width=${width}&${kind}=1&room=${room}${keep === undefined ? "" : `&keep=${keep}`}`);
   }
   columns(from: number, to: number) {
     return this.bytes(`api/columns?from=${from}&to=${to}`);
   }
-  async showTracks(tracks: number[] | null, width: number, page: boolean, room: number) {
+  async showTracks(tracks: number[] | null, width: number, kind: LayoutKind, room: number) {
     const list = tracks === null ? "" : `&tracks=${tracks.join(",")}`;
-    const response = await fetch(`api/tracks?width=${width}&page=${page ? 1 : 0}&room=${room}${list}`, { method: "POST" });
+    const response = await fetch(`api/tracks?width=${width}&${kind}=1&room=${room}${list}`, { method: "POST" });
     if (!response.ok) throw new Error(`api/tracks: ${response.status} ${await response.text()}`);
     return response.arrayBuffer();
   }
@@ -185,6 +198,12 @@ export class HttpTransport implements Transport {
   }
   async sessionState(): Promise<SessionState> {
     return (await (await fetch("api/session")).json()) as SessionState;
+  }
+  async songData(): Promise<SongData> {
+    return (await (await fetch("api/song-data")).json()) as SongData;
+  }
+  async setSongData(key: string, value: unknown): Promise<void> {
+    await fetch(`api/song-data?key=${encodeURIComponent(key)}`, { method: "POST", body: JSON.stringify(value) });
   }
   async setViewState(view: ViewState): Promise<void> {
     await fetch("api/view-state", { method: "POST", body: JSON.stringify(view) });
@@ -386,9 +405,36 @@ export class HttpTransport implements Transport {
   async downloadAnswer(id: string, answer: DownloadAnswer): Promise<DownloadState> {
     return this.downloadRequest("answer", id, `&answer=${answer}`);
   }
+  async printLayout(tracks: number[] | null): Promise<PrintLayout> {
+    const response = await fetch(`api/print?${trackParams(tracks)}`);
+    if (!response.ok) throw new Error(await response.text());
+    return (await response.json()) as PrintLayout;
+  }
+  async printPage(tracks: number[] | null, page: number): Promise<Blob> {
+    const response = await fetch(`api/print/page?page=${page}&${trackParams(tracks)}`);
+    if (!response.ok) throw new Error(await response.text());
+    return new Blob([await response.arrayBuffer()], { type: "image/svg+xml" });
+  }
+  async printDone(): Promise<void> {
+    await fetch("api/print/done", { method: "POST" });
+  }
+  async printWindow(): Promise<boolean | null> {
+    return null;
+  }
+  async exportIssues(format: string, tracks: number[] | null): Promise<ExportReport> {
+    const response = await fetch(`api/export/issues?${queryText({ format })}&${trackParams(tracks)}`);
+    if (!response.ok) throw new Error(await response.text());
+    return (await response.json()) as ExportReport;
+  }
+  async exportScore({ format, files, tracks, name, replace, options }: ScoreExportRequest): Promise<ExportStart> {
+    const query = `${queryText({ format, files, name, replace: replace ? "1" : "0" })}&${trackParams(tracks)}`;
+    const response = await fetch(`api/export/score?${query}`, { method: "POST", body: JSON.stringify(options) });
+    if (!response.ok) throw new Error(await response.text());
+    return (await response.json()) as ExportStart;
+  }
   async exportAudio(request: AudioExportRequest): Promise<"started" | "cancelled"> {
     // The browser has no save dialog: the files are downloaded when they are done.
-    const response = await fetch(`api/export?${new URLSearchParams(exportParams(request))}`, { method: "POST" });
+    const response = await fetch(`api/export?${queryText(exportParams(request))}`, { method: "POST" });
     if (!response.ok) throw new Error(await response.text());
     return "started";
   }
@@ -420,9 +466,11 @@ export class HttpTransport implements Transport {
     if (!response.ok) throw new Error(`api/copy: ${response.status} ${await response.text()}`);
     return (await response.json()) as CopyResult;
   }
-  async readClipboard(): Promise<string | undefined> {
+  async readClipboard(own?: string): Promise<string | undefined> {
+    const same = (a: string, b = "") => a.replaceAll("\r\n", "\n").trimEnd() === b.trimEnd();
     try {
-      return await navigator.clipboard.readText();
+      const text = await navigator.clipboard.readText();
+      return same(text, own) ? text : ((await readMusicXml()) ?? text);
     } catch {
       return undefined;
     }
@@ -451,6 +499,9 @@ export class HttpTransport implements Transport {
   }
   async lyrics(): Promise<LyricText[]> {
     return (await (await fetch("api/lyrics")).json()) as LyricText[];
+  }
+  async texts(): Promise<BeatText[]> {
+    return (await (await fetch("api/texts")).json()) as BeatText[];
   }
   async statusBar(target: Target): Promise<StatusInfo> {
     return (await (await this.post("api/status-bar", target)).json()) as StatusInfo;

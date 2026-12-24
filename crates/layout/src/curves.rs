@@ -56,15 +56,50 @@ pub(crate) fn arc(
     }
 }
 
-/// A tie or slur from one point to another, whole.
-pub(crate) fn tie(list: &mut DisplayList, from: (f32, f32), to: (f32, f32), up: bool, color: u8) {
-    let bulge = tie_height(to.0 - from.0) * if up { -1.0 } else { 1.0 };
+/// A tie or slur from one point to another, whole, `height` high in its middle.
+pub(crate) fn tie(
+    list: &mut DisplayList,
+    from: (f32, f32),
+    to: (f32, f32),
+    height: f32,
+    up: bool,
+    color: u8,
+) {
+    let bulge = height * if up { -1.0 } else { 1.0 };
     arc(list, from, to, bulge, (0.0, 1.0), (TIE_END, TIE_MID), color);
 }
 
 /// How high a tie of this length rises.
 pub(crate) fn tie_height(length: f32) -> f32 {
     (0.35 + 0.07 * length.max(0.0)).min(1.1)
+}
+
+/// The highest a tie or slur rises to get over something. What is higher than that it crosses,
+/// near its stem mostly: a spike would look worse.
+const MOST_HEIGHT: f32 = 2.4;
+/// Space between a tie or slur and what it goes over.
+const CLEARANCE: f32 = 0.4;
+
+/// How high a tie or slur has to rise to get over `obstacles`, points (x, y) between its ends
+/// (under them if it bends down). As high as its length asks for if that is enough.
+pub(crate) fn height_over(
+    from: (f32, f32),
+    to: (f32, f32),
+    up: bool,
+    obstacles: impl Iterator<Item = (f32, f32)>,
+) -> f32 {
+    let length = to.0 - from.0;
+    let outwards = if up { -1.0 } else { 1.0 };
+    obstacles
+        .filter(|(x, _)| *x > from.0 && *x < to.0)
+        .map(|(x, y)| {
+            let t = (x - from.0) / length;
+            let line = from.1 + (to.1 - from.1) * t;
+            // Near an end no curve gets over anything.
+            ((y - line) * outwards + CLEARANCE) / (PI * t).sin().max(0.3)
+        })
+        .filter(|&height| height <= MOST_HEIGHT)
+        .fold(tie_height(length), f32::max)
 }
 
 /// The height of a tie or slur that crosses a column edge: both halves must agree on it
@@ -166,7 +201,14 @@ mod tests {
     #[test]
     fn a_tie_is_a_chain_of_segments_that_bulges_and_swells() {
         let mut list = DisplayList::default();
-        tie(&mut list, (0.0, 5.0), (4.0, 5.0), true, color::INK);
+        tie(
+            &mut list,
+            (0.0, 5.0),
+            (4.0, 5.0),
+            tie_height(4.0),
+            true,
+            color::INK,
+        );
         let quads = &list.quads;
         assert!(quads.len() >= 4);
         // It starts and ends at the given points and rises in between.
@@ -179,6 +221,22 @@ mod tests {
         let middle = &quads[quads.len() / 2];
         assert!(middle.thickness > quads[0].thickness);
         assert!(middle.thickness <= TIE_MID + 1e-4);
+    }
+
+    #[test]
+    fn a_slur_rises_over_what_is_between_its_ends() {
+        let (from, to) = ((0.0, 5.0), (8.0, 5.0));
+        let over = |up, points: &[(f32, f32)]| height_over(from, to, up, points.iter().copied());
+        let plain = tie_height(8.0);
+        assert_eq!(over(true, &[]), plain);
+        // Below the slur, or beside it: nothing to do.
+        assert_eq!(over(true, &[(4.0, 6.0), (9.0, 0.0)]), plain);
+        assert!((over(true, &[(4.0, 3.5)]) - 1.9).abs() < 1e-4);
+        assert!((over(false, &[(4.0, 6.5)]) - 1.9).abs() < 1e-4);
+        // Away from the middle it has to rise higher to get over the same thing.
+        assert!(over(true, &[(2.5, 3.5)]) > 2.0);
+        // Too high to get over.
+        assert_eq!(over(true, &[(4.0, 0.0)]), plain);
     }
 
     #[test]

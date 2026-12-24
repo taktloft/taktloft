@@ -35,21 +35,33 @@ export abstract class ViewTabs extends ViewLoading {
    * with two spaces to spare (the headers' bands lie halfway between the tracks' lines, not
    * where the engine starts a track). Remembered as sent. */
   protected room(): number {
-    this.sentRoom = this.trackRoom > 0 ? Math.ceil(this.trackRoom / this.scale) + 2 : 0;
+    this.sentRoom = this.wantedRoom();
     return this.sentRoom;
+  }
+
+  /** On paper the tracks have no controls beside them. */
+  protected wantedRoom(): number {
+    return this.trackRoom > 0 && this.kind !== "paper" ? Math.ceil(this.trackRoom / this.scale) + 2 : 0;
   }
 
   /** The first page: the system and the columns that fill the screen. */
   async open(): Promise<void> {
-    const update = decodeUpdate(await this.transport.view(this.requestWidth(), this.isPage, this.room()));
+    const update = decodeUpdate(await this.transport.view(this.requestWidth(), this.kind, this.room()));
     this.pageWidth = this.requestWidth();
     this.apply(update);
-    if (this.isPage) this.x = 0;
+    this.toStart();
     this.drawNow();
   }
 
+  /** The start of the song: the page view has no margin to the left. */
+  private toStart(): void {
+    if (!this.isPage) return;
+    this.x = 0;
+    this.clampScroll();
+  }
+
   /** The width the engine is asked for: the horizontal view fills the screen with a margin,
-   * the page view cuts systems of the screen's width. */
+   * the page view cuts systems of the screen's width (on paper the paper's counts). */
   protected requestWidth(): number {
     return this.isPage ? this.systemWidth() : this.widthInStaffSpaces + 8;
   }
@@ -76,7 +88,7 @@ export abstract class ViewTabs extends ViewLoading {
     // Until the answer is here, the song that leaves stays on the screen.
     let answer: Awaited<ReturnType<typeof this.transport.view>>;
     try {
-      answer = await this.transport.view(this.requestWidth(), this.isPage, room, kept?.generation);
+      answer = await this.transport.view(this.requestWidth(), this.kind, room, kept?.generation);
     } catch (error) {
       // Nothing changed on the screen: the view that was asked for stays kept, and the room
       // the shown layout has stays the one the relayout check compares with.
@@ -103,7 +115,7 @@ export abstract class ViewTabs extends ViewLoading {
     if (kept && !(update.flags & FLAG_RESET) && update.generation === kept.generation) this.unpark(kept);
     else if (kept) this.renderer.freeColumns(kept.buffers);
     this.apply(update);
-    if (this.isPage) this.x = 0;
+    this.toStart();
     this.drawNow();
     this.fetchMissing();
     if (kept) this.scheduleRelayout();
@@ -126,6 +138,8 @@ export abstract class ViewTabs extends ViewLoading {
       room,
       mode: this.mode,
       systems: this.systems,
+      paper: this.paper,
+      systemGap: this.systemGap,
       offsets: this.offsets,
       columns: new Map(this.columns),
       buffers: this.renderer.takeColumns(),
@@ -152,6 +166,8 @@ export abstract class ViewTabs extends ViewLoading {
     this.system = kept.system;
     this.generation = kept.generation;
     this.systems = kept.systems;
+    this.paper = kept.paper;
+    this.systemGap = kept.systemGap;
     this.offsets = kept.offsets;
     this.columns.clear();
     for (const [index, column] of kept.columns) this.columns.set(index, column);
@@ -181,7 +197,7 @@ export abstract class ViewTabs extends ViewLoading {
     const cursor = this.cursor;
     const staffId = cursor && this.system ? this.system.modelStaves[cursor.staff]?.id : undefined;
     this.cursor = null;
-    const update = decodeUpdate(await this.transport.showTracks(tracks, this.requestWidth(), this.isPage, this.room()));
+    const update = decodeUpdate(await this.transport.showTracks(tracks, this.requestWidth(), this.kind, this.room()));
     this.pageWidth = this.requestWidth();
     this.apply(update);
     if (cursor && this.system) {

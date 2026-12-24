@@ -13,8 +13,8 @@ import {
   StaffKind,
 } from "../bridge/protocol";
 import type { Cursor, Hit, SelectionState } from "./types";
-import { PAGE_MARGIN } from "./constants";
 import { ViewSelectionEdges } from "./edges";
+import { staffAt } from "./systems";
 
 export abstract class ViewCursor extends ViewSelectionEdges {
   /** What is under a point of the canvas (CSS pixels), or null. */
@@ -24,11 +24,13 @@ export abstract class ViewCursor extends ViewSelectionEdges {
     let x = this.x + cssX / this.scale;
     let y = this.y + cssY / this.scale;
     let columnIndex: number;
+    let staves = system.staves;
     if (this.isPage) {
-      const k = Math.floor((y - PAGE_MARGIN) / this.pitch);
-      if (k < 0 || k >= this.systems.length) return null;
+      const k = this.systemAt(x, y);
+      if (k < 0 || y > this.systemTop(k) + this.systemHeight(k) + this.spaceBelow(k)) return null;
+      staves = this.stavesOf(k);
       y -= this.systemTop(k);
-      x -= PAGE_MARGIN;
+      x -= this.systemLeft(k);
       // The column whose left edge is the last one before x (the first column takes the start).
       const info = this.systems[k];
       columnIndex = info.first;
@@ -36,9 +38,9 @@ export abstract class ViewCursor extends ViewSelectionEdges {
     } else {
       columnIndex = this.columnAt(x);
     }
-    const drawn = system.staves.findIndex((s) => y >= s.top - 3 && y <= s.top + (s.lines - 1) * s.lineSpacing + 3);
+    const drawn = staffAt(staves, y, 3);
     if (drawn < 0) return null;
-    const staff = system.staves[drawn];
+    const staff = staves[drawn];
     const column = this.columns.get(columnIndex);
     if (!column) return null;
     const local = x - this.offsets[columnIndex];
@@ -443,8 +445,13 @@ export abstract class ViewCursor extends ViewSelectionEdges {
     if (!cursor || !column) return;
     const found = { column, beat: { x: this.cursorX(column, cursor) } };
     if (this.isPage) {
-      const top = this.columnY(found.column.index);
-      const height = this.system?.height ?? 0;
+      const k = this.systemOf(found.column.index);
+      if (this.paper) {
+        this.revealSystem(k, this.columnX(found.column.index) + found.beat.x);
+        return;
+      }
+      const top = this.systemTop(k);
+      const height = this.systemHeight(k);
       const visible = this.canvas.clientHeight / this.scale;
       if (top < this.y || top + height > this.y + visible) {
         this.y = top - Math.max(0, (visible - height) / 3);

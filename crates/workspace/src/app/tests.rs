@@ -22,9 +22,13 @@ impl Host for TestHost {
             None => Err(Failure::NeedsName(ask.suggested.to_string())),
         }
     }
+
+    fn export_folder(&self, _: Option<&Path>) -> Result<Option<PathBuf>, Failure> {
+        Ok(Some(self.dir.clone()))
+    }
 }
 
-fn app(name: &str, demo: bool) -> Arc<App> {
+pub(super) fn app(name: &str, demo: bool) -> Arc<App> {
     let dir = std::env::temp_dir().join(format!("taktloft-app-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -39,12 +43,12 @@ fn app(name: &str, demo: bool) -> Arc<App> {
     app
 }
 
-fn run(app: &Arc<App>, name: &str, args: Value) -> Result<Reply, Failure> {
+pub(super) fn run(app: &Arc<App>, name: &str, args: Value) -> Result<Reply, Failure> {
     let args: Map<String, Value> = args.as_object().cloned().unwrap_or_default();
     call(app, name, &Request::new(&args, &[]))
 }
 
-fn json(reply: Reply) -> Value {
+pub(super) fn json(reply: Reply) -> Value {
     match reply {
         Reply::JsonText(text) => serde_json::from_str(&text).unwrap(),
         Reply::Value(value) => value,
@@ -599,4 +603,69 @@ fn journals_do_not_pile_up_when_nobody_wants_them_any_more() {
     let _app = app_on(&dir);
     assert_eq!(journal_folders(&dir).len(), 1, "nor a missing one");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Each song keeps the view it was last seen in, also over a restart, and a song without one
+/// has none (#144); the song and its file don't change by it.
+#[test]
+fn every_song_remembers_its_own_view() {
+    let dir = std::env::temp_dir().join(format!("taktloft-app-data-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let start = || {
+        let app = app_on(&dir);
+        app.set_song_data(crate::SongData::new(dir.join("song-data.json")));
+        app
+    };
+    let app = start();
+    let mut files = Vec::new();
+    for (name, view) in [("one", "grid"), ("two", "pages"), ("three", "")] {
+        run(&app, "new_song", json!({ "track": "Guitar" })).unwrap();
+        let saved = json(run(&app, "save", json!({ "name": name })).unwrap());
+        files.push(saved["path"].as_str().unwrap().to_string());
+        if !view.is_empty() {
+            let value = json!({ "mode": view }).to_string();
+            run(
+                &app,
+                "set_song_data",
+                json!({ "key": "view", "value": value }),
+            )
+            .unwrap();
+        }
+        let state = json(run(&app, "session_state", json!({})).unwrap());
+        assert_eq!(state["song"]["dirty"], false);
+    }
+    let bytes: Vec<_> = files
+        .iter()
+        .map(|file| std::fs::read(file).unwrap())
+        .collect();
+    drop(app);
+
+    let app = start();
+    for (file, view) in files
+        .iter()
+        .zip([json!("grid"), json!("pages"), json!(null)])
+    {
+        run(&app, "open_path", json!({ "path": file })).unwrap();
+        let state = json(run(&app, "session_state", json!({})).unwrap());
+        assert_eq!(state["data"]["view"]["mode"], view);
+        let data = json(run(&app, "song_data", json!({})).unwrap());
+        assert_eq!(data, state["data"]);
+    }
+    // Under another name it starts with the view it has.
+    run(&app, "open_path", json!({ "path": files[0] })).unwrap();
+    run(&app, "save", json!({ "name": "copy" })).unwrap();
+    let data = json(run(&app, "song_data", json!({})).unwrap());
+    assert_eq!(data["view"]["mode"], "grid");
+    let after: Vec<_> = files
+        .iter()
+        .map(|file| std::fs::read(file).unwrap())
+        .collect();
+    assert_eq!(bytes, after);
+    for bad in [
+        json!({ "value": "1" }),
+        json!({ "key": "view", "value": "{" }),
+    ] {
+        assert!(run(&app, "set_song_data", bad).is_err());
+    }
 }

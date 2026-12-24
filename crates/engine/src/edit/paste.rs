@@ -21,8 +21,8 @@ use timing::Rational;
 
 use super::clipboard::{Clip, ClipLane, ClipStaff, ClipTarget, target_voice};
 use super::cursor::{locate, staff_of};
-use super::fingering::{Refinger, Stats};
 use super::{CursorRef, Problem, Reader, put_id};
+use fingering::{Refinger, Stats};
 
 /// The most copies a paste makes (and the most bars it fills).
 const MAX_REPEAT: u16 = 999;
@@ -36,7 +36,7 @@ const NONE_ID: Id = Id {
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 #[repr(u8)]
 pub enum PasteWhat {
-    /// Everything: notes, effects, dynamics, chords, lyrics.
+    /// Everything: notes, effects, dynamics, chords, lyrics, texts.
     #[default]
     All = 0,
     /// The durations and rests of the clip; the notes stay the target's.
@@ -543,6 +543,7 @@ fn rest_of(beat: &Beat) -> Beat {
     let mut properties = beat.properties();
     properties.chord = None;
     properties.lyrics.clear();
+    properties.text.clear();
     properties.stroke = None;
     Beat::rest(NONE_ID, properties)
 }
@@ -577,9 +578,10 @@ fn rhythm(clip: &Placed, target: &Placed) -> Placed {
         let mut properties = from.properties();
         properties.duration = beat.duration;
         properties.grace = beat.grace;
-        // A syllable is sung once, however often the notes come round.
+        // A syllable is sung once, however often the notes come round, and a text stands once.
         if next > sources.len() || tie {
             properties.lyrics.clear();
+            properties.text.clear();
         }
         let mut made = Beat::rest(NONE_ID, properties);
         made.notes = from

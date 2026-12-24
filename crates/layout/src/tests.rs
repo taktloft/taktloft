@@ -24,6 +24,7 @@ mod lanes;
 mod lyrics;
 mod notation;
 mod page;
+mod placement;
 mod regions;
 mod staves;
 mod strokes;
@@ -31,6 +32,7 @@ mod stylesheet;
 mod targets;
 mod techniques;
 mod tempo;
+mod texts;
 
 fn ts(numerator: u8, denominator: u8) -> TimeSignature {
     TimeSignature {
@@ -57,6 +59,7 @@ fn beat(ids: &mut IdGen, value: NoteValue, pitches: &[NotePitch]) -> Beat {
         marks: Default::default(),
         chord: None,
         lyrics: Vec::new(),
+        text: String::new(),
         notes: pitches
             .iter()
             .map(|&pitch| Note {
@@ -146,7 +149,7 @@ fn track(ids: &mut IdGen, kind: InstrumentKind, bars: Vec<Bar>) -> Track {
 }
 
 /// A guitar playing `per_bar` quarter notes in each of `bars` 4/4 bars.
-fn guitar_score(bars: usize) -> Score {
+pub(crate) fn guitar_score(bars: usize) -> Score {
     let mut ids = IdGen::default();
     let master_bars = (0..bars).map(|_| master_bar(&mut ids, ts(4, 4))).collect();
     let content = (0..bars)

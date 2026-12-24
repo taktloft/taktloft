@@ -198,6 +198,12 @@ await key("Control+c");
 await page.waitForFunction(() => /copied/.test([...document.querySelectorAll(".message-stack .msg-text")].map((e) => e.textContent).join(" | ")), null, { timeout: 10000 });
 const clip = await page.evaluate(() => navigator.clipboard.readText()).catch(() => "");
 check("Ctrl+C puts ASCII tab on the system clipboard", clip.includes("|") || clip.includes("-"), clip.slice(0, 40));
+const xml = await page.evaluate(async () => {
+  const type = "web application/vnd.recordare.musicxml+xml";
+  const [item] = await navigator.clipboard.read();
+  return item.types.includes(type) ? await (await item.getType(type)).text() : item.types.join();
+});
+check("and MusicXML beside it", xml.includes("<score-partwise") && xml.includes("<fret>"), xml.slice(0, 80));
 await key("Control+ArrowRight");
 await key("Home");
 await key("Control+v");
@@ -213,6 +219,17 @@ check(
 );
 await key("Control+z");
 check("Ctrl+Z restores the bar", JSON.stringify(await beats(1)) === JSON.stringify(original));
+// A notation program's notes as text.
+await page.evaluate((text) => navigator.clipboard.writeText(text), xml);
+await page.mouse.click(...(await at(start.x, start.y)));
+await key("Control+ArrowRight");
+await key("Home");
+await key("Control+v");
+await page.waitForTimeout(500);
+await settle();
+const frets = (bar) => bar?.slice(0, 3).map((b) => b.notes.map((n) => n.fret).join("/")).join();
+check("MusicXML text on the clipboard is pasted", frets(await beats(1)) === frets(source), { pasted: frets(await beats(1)), source: frets(source) });
+await key("Control+z");
 
 // ---- Mouse: double click and drag ---------------------------------------------------------------
 const string = 5 > first.string ? first.string + 1 : first.string - 1;

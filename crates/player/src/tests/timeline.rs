@@ -352,3 +352,59 @@ fn a_play_starts_at_a_beat_inside_a_bar_in_its_first_pass() {
     assert!((t.from - seconds(first, length / 2.0)).abs() < 1e-9);
     assert_eq!(t.looping.is_some(), elsewhere > bar);
 }
+
+/// A strum that begins before its beat (#367) belongs to the bar of the beat: a loop that ends
+/// there doesn't play its first strings, and one that begins there plays all of them.
+#[test]
+fn an_early_strum_belongs_to_its_beat() {
+    let mut score = score("gp5/repeat-close.gp5");
+    let mut ids = model::IdGen::new(4242);
+    score.tracks.truncate(1);
+    score.tracks[0].instrument.midi_program = 0;
+    let voices = &mut score.tracks[0].staves[0].bars[2].voices;
+    voices.truncate(1);
+    let voice = &mut voices[0];
+    voice.beats.truncate(1);
+    let beat = &mut voice.beats[0];
+    beat.duration.value = model::NoteValue::Quarter;
+    beat.stroke = Some(model::Stroke {
+        direction: model::StrokeDirection::Down,
+        kind: model::StrokeKind::Brush {
+            length: timing::Rational::new(1, 8),
+            early: 1000,
+        },
+    });
+    let note = |string| model::Note {
+        id: ids.next_id(),
+        pitch: model::NotePitch::Fretted { string, fret: 12 },
+        tied: false,
+        effects: model::NoteEffects::default(),
+    };
+    beat.notes = (0..3).map(note).collect();
+    let keys = |looping: std::ops::Range<usize>| {
+        let first = looping.start;
+        let settings = Settings {
+            looping: Some(looping),
+            ..soundfont()
+        };
+        let plan = Plan::new(&score, first, &settings).unwrap();
+        let (start, end) = plan.timeline.looping.unwrap();
+        let span = ((end - start) * RATE).round() as u32;
+        note_ons(&mut plan.sequences(&score, RATE, &[])[0].clone(), 2 * span)
+    };
+    let without = {
+        let mut plain = score.clone();
+        plain.tracks[0].staves[0].bars[2].voices[0].beats.clear();
+        let settings = Settings {
+            looping: Some(1..2),
+            ..soundfont()
+        };
+        let plan = Plan::new(&plain, 1, &settings).unwrap();
+        let (start, end) = plan.timeline.looping.unwrap();
+        let span = ((end - start) * RATE).round() as u32;
+        note_ons(&mut plan.sequences(&plain, RATE, &[])[0].clone(), 2 * span)
+    };
+    assert_eq!(keys(1..2), without);
+    // All three strings, in both passes.
+    assert_eq!(keys(2..3).len(), 6);
+}

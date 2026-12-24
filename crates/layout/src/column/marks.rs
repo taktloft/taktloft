@@ -5,7 +5,7 @@
 //! staff trills, slap, pop and tap, pick strokes (down-bow and up-bow signs), fades
 //! (hairpins) and the whammy bar's curve.
 
-use model::{Beat, Fade, Note, Slap};
+use model::{Beat, Fade, Note, Slap, Switch};
 
 use super::strokes::{PICK_SIZE, pick_glyph};
 use super::techniques::Moment;
@@ -13,6 +13,7 @@ use super::{Bare, Builder, MUSIC};
 use crate::display::{DisplayList, color};
 use crate::glyphs::{GlyphId, Smufl, text_width};
 use crate::notation::bend_label;
+use crate::rows::Row;
 
 const LANE_TEXT: f32 = 1.1;
 const LINE: f32 = 0.12;
@@ -81,12 +82,18 @@ pub(crate) fn spread(centres: &[f32], widths: &[f32]) -> Vec<f32> {
 impl Builder<'_, '_> {
     /// The marks lane (trill, slap/pop/tap, fades) of a staff whose moments are `moments`.
     pub(super) fn draw_marks_lane(&mut self, moments: &[Moment], baseline: f32, width: f32) {
+        let picks = self.style().switch(Switch::PickStrokes);
         let mut labels: Vec<(f32, Label)> = Vec::new();
         for moment in moments {
             if moment.beats.iter().flat_map(|b| &b.notes).any(has_trill) {
                 labels.push((moment.x, Label::Glyph(Smufl::OrnamentTrill, TRILL_SIZE)));
             }
-            if let Some(glyph) = moment.beats.iter().find_map(|b| pick_glyph(b)) {
+            if let Some(glyph) = moment
+                .beats
+                .iter()
+                .find_map(|b| pick_glyph(b))
+                .filter(|_| picks)
+            {
                 labels.push((moment.x, Label::Glyph(glyph, PICK_SIZE)));
             }
             if let Some(text) = moment.beats.iter().find_map(|b| slap_text(b)) {
@@ -197,12 +204,15 @@ impl Builder<'_, '_> {
     /// Tremolo picking: slashes across the stems of the beats that have it. Called after the
     /// beams are drawn, which fix where the stems end.
     pub(super) fn draw_tremolo_picking(&mut self, x: &[f32]) {
-        for shape in &self.shapes {
-            let slot = &self.slots[shape.slot];
-            let slashes = slot.beat.marks.tremolo_picking.min(3);
-            if slashes == 0 || slot.beat.is_rest() {
+        for s in 0..self.shapes.len() {
+            let shape = &self.shapes[s];
+            let slashes = self.slots[shape.slot].beat.marks.tremolo_picking.min(3);
+            if slashes == 0 || self.slots[shape.slot].beat.is_rest() {
                 continue;
             }
+            self.row(shape.staff, Row::Notes);
+            let shape = &self.shapes[s];
+            let slot = &self.slots[shape.slot];
             let Some(stem) = shape.stem else {
                 if let Some(bare) = shape.bare {
                     draw_bare_tremolo(&mut self.display, x[slot.event], slashes, bare);

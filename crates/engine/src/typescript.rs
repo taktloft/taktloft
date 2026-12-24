@@ -392,6 +392,8 @@ fn api() -> String {
     decl::<GrooveSectionJson>(&mut out, &cfg);
     decl::<BarJson>(&mut out, &cfg);
     decl::<CurvePreset>(&mut out, &cfg);
+    decl::<StrumJson>(&mut out, &cfg);
+    decl::<BeatText>(&mut out, &cfg);
     decl::<BeatsJson>(&mut out, &cfg);
     decl::<NotesJson>(&mut out, &cfg);
     decl::<ChordInfo>(&mut out, &cfg);
@@ -430,16 +432,25 @@ fn stylesheet(out: &mut String) {
     let _ = writeln!(
         out,
         "\n/** The song's stylesheet (issue #145): page, margins and staff size in millimetres, \
-         header and footer texts with %TITLE%-style fields, and the notation switches. */"
+         header and footer texts with %TITLE%-style fields, distances in staff spaces, text sizes \
+         in percent, the notation switches and the settings with a few named values. */"
     );
     out.push_str("export type StylesheetJson = {\n");
     for field in StyleField::all() {
         let key = field.key();
         let ty = match (field, defaults.get(field)) {
-            (StyleField::Paper, _) => "PaperName",
-            (_, StyleValue::Bool(_)) => "boolean",
-            (_, StyleValue::Number(_)) => "number",
-            (_, StyleValue::Text(_)) => "string",
+            (StyleField::Paper, _) => "PaperName".into(),
+            (StyleField::Choice(choice), _) => {
+                let options: Vec<String> = choice
+                    .options()
+                    .iter()
+                    .map(|o| format!("\"{o}\""))
+                    .collect();
+                options.join(" | ")
+            }
+            (_, StyleValue::Bool(_)) => "boolean".to_string(),
+            (_, StyleValue::Number(_)) => "number".into(),
+            (_, StyleValue::Text(_)) => "string".into(),
         };
         let _ = writeln!(out, "  {key}: {ty};");
     }
@@ -449,6 +460,12 @@ fn stylesheet(out: &mut String) {
         "\n/** A change of the stylesheet: the settings it sets; `null` takes one back to its \
          default. */\n\
          export type StylesheetChange = {{ [K in keyof StylesheetJson]?: StylesheetJson[K] | null }};"
+    );
+    let _ = writeln!(
+        out,
+        "\n/** The stylesheet of a song that sets nothing. */\n\
+         export const STYLE_DEFAULTS: StylesheetJson = {};",
+        serde_json::Value::Object(crate::stylesheet::stylesheet_json(&defaults))
     );
 }
 
@@ -526,6 +543,13 @@ fn protocol() -> String {
          and key signature in the page view).",
         "START",
         format!("0x{:08x}", protocol::START),
+    );
+    constant(
+        &mut out,
+        "Added to a page's number: the column with that page's own texts (title block, chord \
+         list, header and footer).",
+        "PAGE",
+        format!("0x{:08x}", protocol::PAGE),
     );
     let sizes = [
         ("GLYPH_BYTES", GLYPH_ITEM_BYTES, "glyph"),

@@ -9,12 +9,13 @@
 //! covered, so the parts meet (and a part at the start of a system starts as open as the part
 //! before it ended).
 
-use model::{Beat, Hairpin};
+use model::{Beat, Hairpin, Switch};
 use timing::Rational;
 
 use super::dynamics::in_voice;
 use super::{Builder, Slot};
 use crate::display::color;
+use crate::rows::Row;
 
 /// Height of a hairpin where it is fully open, and its lines.
 const OPEN: f32 = 0.9;
@@ -79,6 +80,9 @@ impl Builder<'_, '_> {
     /// of the first voice of a staff that has any (one voice's hairpins, so two voices with
     /// the same one don't draw it twice).
     pub(super) fn draw_hairpins(&mut self, x: &[f32]) {
+        if !self.style().switch(Switch::Hairpins) {
+            return;
+        }
         let width = *x.last().expect("a column has an end event");
         let marks = self.dynamic_marks();
         for model in 0..self.cx.layout.model_staves.len() {
@@ -88,6 +92,7 @@ impl Builder<'_, '_> {
             let Some(baseline) = self.cx.layout.lanes[drawn].dynamics else {
                 continue;
             };
+            self.row(drawn, Row::Dynamics);
             let slots: Vec<&Slot> = self.slots.iter().filter(|s| s.model == model).collect();
             let Some(voice) = slots
                 .iter()

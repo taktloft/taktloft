@@ -4,6 +4,7 @@
 //! Stacking the staves: [`Layout::new`].
 
 use super::*;
+use crate::column::chords::ChordLook;
 use crate::lanes::*;
 
 /// The grand staves among the drawn staves: a track with several staves, all of them
@@ -42,18 +43,31 @@ pub(super) fn grand_staves(
     braces
 }
 
+/// Whether a tab staff draws its rhythm: `HideTabRhythm` is about a tab under standard
+/// notation, `TabStems` about one that stands alone.
+pub(crate) fn tab_rhythm(style: &Stylesheet, has_standard: bool) -> bool {
+    if has_standard {
+        !style.switch(Switch::HideTabRhythm)
+    } else {
+        style.switch(Switch::TabStems)
+    }
+}
+
 impl Layout {
     /// Stacks the staves of `score`; lays out no columns yet.
     pub fn new(score: &Score, options: Options) -> Layout {
         let mut model_staves = Vec::new();
         let mut staves = Vec::new();
         let mut lanes = Vec::new();
-        // Per drawn staff: the top of what it needs above it.
-        let mut reach_up = Vec::new();
+        // The top of what the first staff needs above it.
+        let mut first_edge = None;
         let mut y = 0.0;
         // How far the notes of the first staff reach above it.
         let mut first_reach = 0.0f32;
         let shape = SystemShape::of(score, &options);
+        let style = &score.stylesheet;
+        let chord_look = ChordLook::above(style);
+        let lyric_line = LYRIC_LINE * style.text_size(TextStyle::Lyrics);
         for (track_index, track) in score.tracks.iter().enumerate() {
             if !options.shows_track(track_index, score.tracks.len()) {
                 continue;
@@ -75,20 +89,24 @@ impl Layout {
                 let fretted = kind == InstrumentKind::Fretted && !staff.tuning.is_empty();
                 // The track's choice of notation (issue #141); only fretted staves have tab.
                 let (show_standard, show_tab) = track.notation.shown(fretted);
-                let mut uses = Uses::of(staff);
-                uses.dynamics &= !score.stylesheet.switch(Switch::HideDynamics);
+                let uses = Uses::of(staff, style);
                 // The chords of the first staff go above the system's lanes; those of the
                 // others get room above their own top staff, inside its band.
-                let mut chord_band = None;
                 let mut chord_lanes = Lanes::default();
                 let chord_kinds = shape.chord_kinds(model.into());
                 if chord_kinds != 0 && model != 0 {
-                    let (_, _, top) = stack_chords(chord_kinds, 0.0);
-                    let (name, diagram, _) = stack_chords(chord_kinds, y - top);
+                    let (_, _, top) = stack_chords(chord_kinds, &chord_look, 0.0);
+                    let (name, diagram, _) = stack_chords(chord_kinds, &chord_look, y - top);
                     chord_lanes.chord_name = name;
                     chord_lanes.chord_diagram = diagram;
-                    chord_band = Some(y);
                     y -= top;
+                }
+                // The free text goes above all that; `y` is the top of its staff from here on.
+                let mut text = None;
+                if uses.text {
+                    first_edge.get_or_insert(y);
+                    text = Some(y + FREE_TEXT_BASELINE);
+                    y += FREE_TEXT_LANE;
                 }
                 if show_standard {
                     // The skyline: how far the song's notes reach beyond the lines.
@@ -129,12 +147,13 @@ impl Layout {
                     let top = y + above + height;
                     let mut staff_lanes = staff_lanes;
                     staff_lanes.shift(top - above);
+                    staff_lanes.text = text.take();
                     staff_lanes.chord_name = chord_lanes.chord_name.take();
                     staff_lanes.chord_diagram = chord_lanes.chord_diagram.take();
                     // Lyrics go below the standard notation when it is shown (below the
                     // tab it would be too far from the notes), else below the tab.
                     staff_lanes.dynamics = dynamics.map(|baseline| top + 4.0 + baseline);
-                    let lyrics_room = f32::from(uses.lyric_lines) * LYRIC_LINE;
+                    let lyrics_room = f32::from(uses.lyric_lines) * lyric_line;
                     if uses.lyric_lines > 0 {
                         staff_lanes.lyrics = Some(top + 4.0 + below + LYRIC_BASELINE);
                         staff_lanes.lyric_lines = uses.lyric_lines;
@@ -153,7 +172,7 @@ impl Layout {
                         joined: false,
                     });
                     lanes.push(staff_lanes);
-                    reach_up.push(chord_band.take().unwrap_or(y));
+                    first_edge.get_or_insert(y);
                     y = top + 4.0 + below + lyrics_room;
                 }
                 if show_tab {
@@ -169,11 +188,11 @@ impl Layout {
                         line_spacing: TAB_LINE_SPACING,
                         joined: false,
                     };
-                    reach_up.push(chord_band.take().unwrap_or(y));
-                    let rhythm =
-                        entry.standard.is_none() || !score.stylesheet.switch(Switch::HideTabRhythm);
+                    first_edge.get_or_insert(y);
+                    let rhythm = tab_rhythm(style, entry.standard.is_some());
                     y = tab.bottom() + if rhythm { BELOW_TAB } else { BELOW_TAB_PLAIN };
                     let mut staff_lanes = staff_lanes;
+                    staff_lanes.text = text.take();
                     staff_lanes.chord_name = chord_lanes.chord_name.take();
                     staff_lanes.chord_diagram = chord_lanes.chord_diagram.take();
                     if entry.standard.is_none() && uses.dynamics {
@@ -183,7 +202,7 @@ impl Layout {
                     if !show_standard && uses.lyric_lines > 0 {
                         staff_lanes.lyrics = Some(y + LYRIC_BASELINE);
                         staff_lanes.lyric_lines = uses.lyric_lines;
-                        y += f32::from(uses.lyric_lines) * LYRIC_LINE;
+                        y += f32::from(uses.lyric_lines) * lyric_line;
                     }
                     staves.push(tab);
                     lanes.push(staff_lanes);
@@ -205,11 +224,12 @@ impl Layout {
         let mut edge = if first_lanes.techniques() == Lanes::default() {
             first_top - first_reach.max(0.0) - 0.5
         } else {
-            reach_up.first().copied().unwrap_or(0.0)
+            first_edge.unwrap_or(0.0)
         };
         system.bar_number = edge - 1.1;
         edge -= 2.0;
-        let (chord_name, chord_diagram, chords_edge) = stack_chords(shape.chord_kinds(0), edge);
+        let (chord_name, chord_diagram, chords_edge) =
+            stack_chords(shape.chord_kinds(0), &chord_look, edge);
         system.chord_name = chord_name;
         system.chord_diagram = chord_diagram;
         edge = chords_edge;
@@ -224,8 +244,10 @@ impl Layout {
             system.direction = Some(edge + height - 0.5);
         }
         if shape.tempo {
-            edge -= TEMPO_LANE;
-            system.tempo = Some(edge + TEMPO_LANE - 0.5);
+            let height = TEMPO_LANE + if shape.feel { FEEL_ROOM } else { 0.0 };
+            edge -= height;
+            system.tempo = Some(edge + height - 0.5);
+            system.feel = shape.feel;
         }
         if shape.section {
             edge -= SECTION_LANE;
@@ -253,15 +275,6 @@ impl Layout {
             *value += shift;
         }
 
-        // A staff's band starts where the space it needs above it starts.
-        let band_tops = reach_up
-            .iter()
-            .enumerate()
-            .map(|(k, &reach)| match k {
-                0 => f32::MIN,
-                _ => reach + shift,
-            })
-            .collect();
         let starts = score.master_bar_starts();
         let master_index = score
             .master_bars
@@ -283,6 +296,7 @@ impl Layout {
                 }
             }
         }
+        let line = Placement::song_wide(&staves, y + shift);
         Layout {
             options,
             style: score.stylesheet.clone(),
@@ -292,13 +306,15 @@ impl Layout {
             system,
             chords: shape.chords,
             braces,
-            band_tops,
             height: y + shift,
             starts,
             tempo_bars: tempo_bars(score),
             master_index,
             local_bars,
             columns: vec![None; score.master_bars.len()],
+            break_rules: Vec::new(),
+            line,
+            indents: [0.0; 2],
             page: None,
             shown: vec![None; score.master_bars.len()],
             starts_cache: vec![None; score.master_bars.len()],

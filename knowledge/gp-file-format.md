@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-05
+updated: 2026-12-24
 area: formats
 ---
 
@@ -119,23 +119,33 @@ and its neighbours (`Gp7To8Importer.ts`, `PartConfiguration.ts`, `../model/Autom
   PickStroke, VibratoWTremBar, Barre, Rasgueado. **reported**
 - **Marks of a whole beat** as imported since 2026-11-17 (`model::BeatMarks`), from alphaTab's
   `effects.gp`, `trills.gp`, `whammy-advanced.gp`, `other-effects.gp`: `<Tremolo>1/8|1/4|1/2
-  </Tremolo>` is tremolo picking; the fractions are GP's labels, not note values: alphaTab maps
-  1/4 to eighths (1 slash), 1/2 to sixteenths (2), 1/8 to thirty-seconds (3) (**reported**,
-  from memory; the pairing is **unverified** against GP8's display). `<Fadding>FadeIn|FadeOut|
+  </Tremolo>` is tremolo picking: the repeated value as a fraction of a quarter note, so 1/2 is
+  eighths (1 slash), 1/4 sixteenths (2), 1/8 thirty-seconds (3). **verified**: the GP5 file of the
+  same song (`effects.gp5`), which stores the note value, has 3, 2, 1 where `effects.gp` and
+  `.gpx` have 1/8, 1/4, 1/2; alphaTab's `GpifParser.ts` and `GpifWriter.ts` agree (main,
+  2026-12-24). `<Fadding>FadeIn|FadeOut|
   VolumeSwell</Fadding>`; `<Whammy originValue= middleValue= destinationValue= originOffset=
   middleOffset1= middleOffset2= destinationOffset=/>` in bend units (offsets 0–100; 100 = a
   whole tone, −100 = a dip); beat properties `Slapped` and `Popped` (`<Enable/>`); note property
   `Tapped`; `<Wah>Open</Wah>`. On a **note**: `<Trill>61</Trill>`, the MIDI note it alternates
-  with. **verified**: the test files, 2026-11-17. Not imported (2026-11-20): fermatas, wide
-  vibrato, wah-wah, fingering, rasgueado, free text.
+  with (GP5 has a fret there). **verified**: the test files, 2026-11-17, against `effects.gp5`
+  2026-12-24. Beat `<FreeText>` is imported since 2026-12-23
+  (#138), master bar `<FreeTime/>` is drawn (#139). Not imported (2026-12-23): fermatas, wide
+  vibrato, wah-wah, fingering, rasgueado.
 - **Stroke marks:** `<Property name="PickStroke"><Direction>Down|Up</Direction>` (pick
   direction), `<Property name="Brush"><Direction>Down|Up</Direction>` (a strum) with
   `XProperty id="687935489"` `<Int>` = the brush's length in MIDI ticks of 960 per quarter, from
   the first string to the last (alphaTab spreads it evenly over the notes), and a
   `<Arpeggio>Down|Up</Arpeggio>` beat element. Brushes in real files also carry `XProperty
-  id="687935490"` with a float (0.18, 0.77 seen); meaning unknown. **verified**: own analysis
+  id="687935490"` with a float (0.18, 0.77 seen). **verified**: own analysis
   of real files (2026-11-15) and alphaTab (`Beat.ts`, `MidiFileGenerator.ts _fillBrushInfo`,
-  main, 2026-11-15). Imported since 2026-11-15 (`model::Stroke`).
+  main, 2026-11-15; `GpifParser.ts`, main, 2026-12-23: reads 687935489 as the brush duration,
+  not 687935490). Imported since 2026-11-15 (`model::Stroke`).
+- **687935490 is very likely the stroke's position** against the beat: GP8's Brush and Arpeggio
+  windows set "the duration" and "the position"
+  ([manual](https://www.guitar-pro.com/docs/gp8/playeffects/harmonics-percussive-effects/rasgueado-brush-arpeggio),
+  **reported**, 2026-12-23). That this property holds it, and which end is 0, is
+  **unverified**; Taktloft reads 0 as "starts on the beat" (#367).
 - How alphaTab draws them: brush and arpeggio as a vertical arrow left of the chord, an
   up-stroke's arrowhead at the bottom, a down-stroke's at the top, on standard and tab staves;
   arpeggios as a rotated vibrato wave, brushes as a straight line, and brushes only on the tab;
@@ -148,8 +158,8 @@ and its neighbours (`Gp7To8Importer.ts`, `PartConfiguration.ts`, `../model/Autom
 
 - Every note in the benchmark has `InstrumentArticulation`, `ConcertPitch`, `TransposedPitch`,
   `Fret`, `String` and `Midi` properties. `String` 0 is the **lowest** string: for every fretted
-  note `Midi` = tuning[String] + Fret. **verified**: own analysis (capo 0 everywhere, so whether
-  `Midi` includes a capo is unknown)
+  note `Midi` = tuning[String] + Fret. **verified**: own analysis (capo 0 everywhere).
+  With a capo `Midi` includes it. **reported**: alphaTab `GpifWriter.ts`, main, 2026-12-24
 - Pitch octaves: `<Pitch><Step>C</Step><Accidental/><Octave>3</Octave></Pitch>` is MIDI 36, so
   MIDI = 12 × Octave + pitch class (one octave below scientific names). **verified**
 - Ties: `<Tie origin destination>`; `destination="true"` marks a note that continues the
@@ -240,7 +250,25 @@ Source: alphaTab `main` at commit `9dc087c`, read 2026-12-03 (#136).
   hairpin into one drawn mark (`CrescendoGlyph.ts`). **verified** (source); none of the
   vendored test files in `crates/io-gp/tests/alphatab/gp` has one (own check, 2026-12-03).
 - Taktloft imports hairpins from GP6–8, draws, edits and plays them as a velocity ramp to the
-  next dynamic (#136); held notes don't swell yet (#390).
+  next dynamic (#136), along which held notes swell too (#390).
+
+### Writing files (#161)
+
+Taktloft's export (`crates/io-gp/src/export.rs`) follows the files above and alphaTab's
+[GpifWriter.ts](https://github.com/CoderLine/alphaTab/blob/main/packages/alphatab/src/exporter/GpifWriter.ts),
+main, read 2026-12-24. Nobody has opened a file of it in Guitar Pro yet.
+
+- Archive: `VERSION` ("7.0"), `Content/score.gpif`, `Content/PartConfiguration`,
+  `Content/LayoutConfiguration` and `Content/BinaryStylesheet` (a big-endian count of settings; 0 =
+  the program's own). **reported**: alphaTab; **verified** as names in Guitar Pro's test files
+- `LayoutConfiguration`: zoom as big-endian u32 (4 = 100 %), a byte for the view, one for voices drawn
+  apart, two per track for whether it is shown. **reported**: alphaTab
+- Every staff needs strings: a piano has a tuning too, made to fit its notes, and the
+  `Instrument` of its `Tuning` is `Undefined`. **reported**: alphaTab
+- Trill speed is `XProperty 688062467` of the note, in MIDI ticks (120 in `trills.gp`). **reported**:
+  alphaTab. A `Tie` and a hammer-on stand on both of their notes. **verified**: the test files
+- `ConcertPitch` is what sounds, `TransposedPitch` what is written: 12 higher for a guitar.
+  **verified**: the test files
 
 ### Test files
 
@@ -272,11 +300,13 @@ Source: alphaTab `main` at commit `9dc087c`, read 2026-12-03 (#136).
 
 - Which GPIF revisions do GP7.0 through the latest GP8 write, and what changes? (needs files
   from other versions)
-- Does `Midi` include the capo? (needs a file with a capo)
+- Does `Midi` include the capo in Guitar Pro's own files, as in alphaTab's? (needs one with a capo)
 - Bend units, slide and accent bits are known from alphaTab only; confirm against GP8 with a
   file for each (the étude typed into GP8 would do).
-- What `XProperty 687935490` (a float on brushes) means.
-- `LayoutConfiguration` layout (24 bytes in the benchmark; not read by us or examined).
+- Is `XProperty 687935490` the stroke's position, and which way does it count? (Two GP8 files with
+  the position at either end. Dead end: a web search for the number, 2026-12-23.)
+- Does Guitar Pro 8 open the files we write (#161), and what does it say about the parts we
+  leave at a guess (effect settings, headers)? Only a person with the program can tell.
 - Does GP8 open a file without `ScoreViews/*.gpsv` (as our monster generator writes)?
 
 ## Changelog
@@ -290,3 +320,9 @@ Source: alphaTab `main` at commit `9dc087c`, read 2026-12-03 (#136).
 - 2026-12-05: condensed (#405). The GP6 and GP5 layouts moved to
   [gp-legacy-formats](gp-legacy-formats.md), the sound and mixer data to
   [gp-rse-sound](gp-rse-sound.md); the dated per-day log is in git history.
+- 2026-12-23: held notes swell under a hairpin (#390). Only that line checked.
+- 2026-12-24: free text and free time imported (#138, #139), the stroke's position (#367). Rest
+  reviewed; alphaTab's code unchecked since the dates given.
+- 2026-12-24: tremolo picking and trills corrected (#743): the fractions had been noted from memory,
+  two of them swapped, and a trill's MIDI note was read as a fret.
+- 2026-12-24: writing files (#161), the capo in `Midi`. The part on importing not checked again.

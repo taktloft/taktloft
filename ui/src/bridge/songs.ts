@@ -43,7 +43,24 @@ export interface StartFile {
 }
 
 // The answers about songs are generated from the workspace's Rust types (#458): songs.gen.ts.
-export type { LastSessionKind, LastSessionSong, LastSessionSongs, RecentFile, SongInfo } from "./songs.gen";
+/** What to write the notes as (`export_score`, #152). */
+export interface ScoreExportRequest {
+  /** The format's name in the engine (`FORMATS` in crates/workspace/src/app/export.rs). */
+  format: string;
+  /** One file with all tracks, one per track, or both. */
+  files: "one" | "parts" | "both";
+  /** Indices of the tracks; null: all. */
+  tracks: number[] | null;
+  /** The song's part of the file names, without extension. */
+  name: string;
+  /** Replace the files the last answer said exist, in the folder chosen then. */
+  replace: boolean;
+  /** The format's own options. */
+  options: unknown;
+}
+
+export type { ExportReport, ExportStart, LastSessionKind, LastSessionSong, LastSessionSongs, PrintLayout, RecentFile, SongInfo } from "./songs.gen";
+import type { ViewMode } from "./viewmodes";
 import type { SongInfo, SongTabs as SongTabsAnswer } from "./songs.gen";
 
 /** The songs of the window, one per tab, in tab order (`workspace::SongTabs`) with `active`
@@ -64,7 +81,7 @@ export const ZOOM_BASE = 0.8;
 export interface ViewState {
   /** Absent in what versions before #350 saved. */
   format?: number;
-  mode: "horizontal" | "page";
+  mode: ViewMode;
   zoom: number;
   /** Scroll position in staff spaces. */
   x: number;
@@ -84,7 +101,14 @@ export function viewZoom(state: ViewState): number {
 export interface SessionState {
   song: SongInfo;
   view: ViewState | null;
+  /** What is remembered about the song outside its file. */
+  data: SongData;
 }
+
+/** What Taktloft remembers about a song for the person using it, by subject
+ * (`workspace::SongData`): kept outside the song's file, for the file's path. Read it with
+ * `ui/src/main/songdata.ts`: another version may have written it. */
+export type SongData = Readonly<Record<string, unknown>>;
 
 /** How a save went. */
 export interface SaveResult {
@@ -92,6 +116,6 @@ export interface SaveResult {
   name: string;
 }
 
-/** File types the open dialog of a browser offers besides the native one: what the importer
- * reads (Guitar Pro 5–8). The native extension comes from the engine (`EditorInfo`). */
-export const IMPORT_EXTENSIONS = [".gp", ".gpx", ".gp5"];
+/** File types the open dialog of a browser offers besides the native one: what the engine
+ * imports (its `IMPORT_EXTENSIONS`; a test compares them). The native extension comes from the engine (`EditorInfo`). */
+export const IMPORT_EXTENSIONS = [".gp", ".gpx", ".gp5", ".gp4", ".gp3", ".tg", ".mid", ".midi", ".mscz", ".mscx", ".musicxml", ".mxl", ".xml"];

@@ -4,11 +4,12 @@
 // The `Transport` interface, which tauri.ts and http.ts implement, and what it carries about
 // the engine itself and editing.
 
-import type { DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, Inspection, InspectorSet, LyricText, Overview, SectionList, StatusInfo, Target } from "./api";
+import type { BeatText, DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, Inspection, InspectorSet, LyricText, Overview, SectionList, StatusInfo, Target } from "./api";
 import type { AutomationData, LaneTarget, Rat, Shape } from "./automation";
 import type { Id } from "./protocol";
 import type { UpdateState } from "./updates";
-import type { LastSessionSongs, RecentFile, SaveResult, SessionState, SongInfo, SongSource, SongTabs, StartFile, ViewState } from "./songs";
+import type { LayoutKind } from "./viewmodes";
+import type { ExportReport, ExportStart, LastSessionSongs, PrintLayout, RecentFile, SaveResult, ScoreExportRequest, SessionState, SongData, SongInfo, SongSource, SongTabs, StartFile, ViewState } from "./songs";
 import type {
   AmpPreset,
   AudioExportRequest,
@@ -60,14 +61,14 @@ export interface Transport {
   readonly name: string;
   config(): Promise<Config>;
   atlas(): Promise<ArrayBuffer>;
-  /** Starts a view `width` staff spaces wide: the page view (systems of that width) or the
-   * horizontal one. With `keep`, the UI still holds view `keep` of this song (it was in the
+  /** Starts a view `width` staff spaces wide: the horizontal one, the page view (systems of that
+   * width) or the pages on the song's paper. With `keep`, the UI still holds view `keep` of this song (it was in the
    * back): if that view is still current, the answer has no reset and the UI goes on with it.
    * Every track is at least `room` staff spaces tall (room for the controls beside its name, #571). */
-  view(width: number, page: boolean, room: number, keep?: number): Promise<ArrayBuffer>;
+  view(width: number, kind: LayoutKind, room: number, keep?: number): Promise<ArrayBuffer>;
   columns(from: number, to: number): Promise<ArrayBuffer>;
   /** Shows only `tracks` (all with null) and starts a new view, like `view`. */
-  showTracks(tracks: number[] | null, width: number, page: boolean, room: number): Promise<ArrayBuffer>;
+  showTracks(tracks: number[] | null, width: number, kind: LayoutKind, room: number): Promise<ArrayBuffer>;
   startFile(): Promise<StartFile>;
   /** Asks the user for a song (the open dialog); null when cancelled. */
   chooseSong(): Promise<SongSource | null>;
@@ -103,6 +104,11 @@ export interface Transport {
   sessionState(): Promise<SessionState>;
   /** Remembers the view of the open song for the next start. */
   setViewState(view: ViewState): Promise<void>;
+  /** What is remembered about the open song for the person using it, by subject (`songdata.ts`);
+   * the song and its file don't change by it. */
+  songData(): Promise<SongData>;
+  /** Remembers `value` about the open song under `key` (null forgets it). */
+  setSongData(key: string, value: unknown): Promise<void>;
   /** Calls `handler` when the window is being closed and the song has unsaved changes (the
    * desktop app; a browser warns by itself). The handler decides, then calls `quit`. */
   onCloseRequested(handler: () => void): void;
@@ -182,6 +188,19 @@ export interface Transport {
   /** Installs the downloaded update and starts the new version; the songs are closed as when
    * the window closes, so ask about unsaved changes first. Returns only by throwing why not. */
   updateInstall(): Promise<void>;
+  /** The pages of a song for print and their preview: the tracks at these indices (null: all). */
+  printLayout(tracks: number[] | null): Promise<PrintLayout>;
+  /** One of them (0-based) as an SVG drawing. */
+  printPage(tracks: number[] | null, page: number): Promise<Blob>;
+  /** The pages aren't needed any more. */
+  printDone(): Promise<void>;
+  /** Opens the system's print window for this page on paper of this size (millimetres), where
+   * the page can't do that itself. Whether it was printed; null: use `window.print()`. */
+  printWindow(width: number, height: number): Promise<boolean | null>;
+  /** What of the tracks at these indices (null: all) a file of this format can't hold as it is. */
+  exportIssues(format: string, tracks: number[] | null): Promise<ExportReport>;
+  /** Starts writing the notes as files, after asking where to (the desktop app). */
+  exportScore(request: ScoreExportRequest): Promise<ExportStart>;
   /** Starts exporting the song as audio, after asking where to save it (the desktop app); the
    * music stops. "cancelled" if the user didn't choose a file. Throws with the reason. */
   exportAudio(request: AudioExportRequest): Promise<"started" | "cancelled">;
@@ -198,8 +217,9 @@ export interface Transport {
    * ASCII tab for the system clipboard. Throws if there is nothing to copy. */
   copy(selection: Uint8Array): Promise<CopyResult>;
   /** The system clipboard's text, for paste; undefined when there is none or it can't be read
-   * (then the engine pastes its own copy). */
-  readClipboard(): Promise<string | undefined>;
+   * (then the engine pastes its own copy). `own`: the text this window copied last; where
+   * another one's is there with MusicXML beside it, that is the answer. */
+  readClipboard(own?: string): Promise<string | undefined>;
   /** What the editor needs to know about the engine. */
   editorInfo(): Promise<EditorInfo>;
   /** The General MIDI instruments a new track can have: id, family, program, and the DI and
@@ -211,6 +231,8 @@ export interface Transport {
   statusBar(target: Target): Promise<StatusInfo>;
   /** The song's lyrics per track, bar and line (the search finds bars by them). */
   lyrics(): Promise<LyricText[]>;
+  /** The free texts of the song, the most used first. */
+  texts(): Promise<BeatText[]>;
   /** Applies the inspector's changes as one undo step; the answer is an update. Throws `ProblemError`. */
   inspectSet(change: InspectorSet): Promise<ArrayBuffer>;
   drumGrid(request: DrumGridRequest): Promise<DrumGrid>;
@@ -229,7 +251,10 @@ export interface Transport {
 
 /** The answer to `copy` (`Engine::copy`). */
 export interface CopyResult {
+  /** ASCII tab, for the system clipboard. */
   text: string;
+  /** The same as MusicXML, for the system clipboard next to the text; empty for a large selection. */
+  musicxml: string;
   bars: number;
   staves: number;
   /** The instrument of each clip staff: 0 fretted, 1 drums, 2 pitched. */

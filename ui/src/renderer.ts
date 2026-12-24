@@ -18,7 +18,11 @@ export const ROLE_SELECTION = 14;
 export const ROLE_LOOP = 15;
 /** The ghost rest at the end slot (issue #333): faint ink. */
 export const ROLE_GHOST = 16;
-const ROLE_COUNT = 17;
+/** The pages on paper: what is around them, their sheets and the sheets' edges. */
+export const ROLE_PAPER = 7;
+export const ROLE_DESK = 17;
+export const ROLE_PAPER_EDGE = 18;
+const ROLE_COUNT = 19;
 
 type Rgba = [number, number, number, number];
 
@@ -60,6 +64,8 @@ export const LIGHT = theme(
     14: hex("#2f7cf6", 0.1), // selected bars
     15: hex("#e0702a", 0.12), // looped bars
     16: hex("#1b1b1f", 0.3), // ghost rest
+    17: hex("#d9d9df"), // around the pages
+    18: hex("#b9b9c2"), // edge of a page
   },
   hex("#ffffff"),
 );
@@ -84,6 +90,8 @@ export const DARK = theme(
     14: hex("#5b9bff", 0.14),
     15: hex("#ffa25c", 0.14),
     16: hex("#e4e4e8", 0.32),
+    17: hex("#0f1013"),
+    18: hex("#3a3b43"),
   },
   hex("#1c1d21"),
 );
@@ -299,7 +307,7 @@ export type ParkedColumns = ReadonlyMap<number, ColumnBuffers>;
 /** What the score view needs from a renderer: `GlRenderer`, or `NoRenderer` without WebGL2. */
 export type Renderer = Pick<
   GlRenderer,
-  "theme" | "info" | "setAtlas" | "setColumn" | "clearColumns" | "takeColumns" | "restoreColumns" | "freeColumns" | "hasColumn" | "draw"
+  "theme" | "info" | "setAtlas" | "setColumn" | "clearColumns" | "dropColumn" | "takeColumns" | "restoreColumns" | "freeColumns" | "hasColumn" | "draw"
 >;
 
 /** Draws nothing: stands in for `GlRenderer` when there is no WebGL2, so the score view and
@@ -314,6 +322,9 @@ export class NoRenderer implements Renderer {
   }
   clearColumns(): void {
     this.columns.clear();
+  }
+  dropColumn(index: number): void {
+    this.columns.delete(index);
   }
   takeColumns(): ParkedColumns {
     const taken: ParkedColumns = new Map([...this.columns].map((index) => [index, null as unknown as ColumnBuffers]));
@@ -497,6 +508,14 @@ export class GlRenderer {
   clearColumns(): void {
     this.freeColumns(this.columns);
     this.columns.clear();
+  }
+
+  /** Forgets one column, if it is here. */
+  dropColumn(index: number): void {
+    const buffers = this.columns.get(index);
+    if (!buffers) return;
+    this.columns.delete(index);
+    this.freeColumns(new Map([[index, buffers]]));
   }
 
   /** Hands over the columns uploaded so far (they stay on the GPU) and starts with none: a

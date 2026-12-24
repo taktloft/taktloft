@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use super::{App, Failure, Reply, Request, songs, sound};
+use super::{App, Failure, Reply, Request, export, songs, sound};
 
 type Answer = Result<Reply, Failure>;
 
@@ -61,6 +61,8 @@ pub const COMMANDS: &[Command] = &[
     quick("set_view_state", songs::set_view_state),
     quick("view_state", songs::view_state),
     quick("session_state", songs::session_state),
+    quick("song_data", songs::song_data),
+    quick("set_song_data", songs::set_song_data),
     worker("recent_files", songs::recent_files),
     worker("forget_recent", songs::forget_recent),
     // Editing
@@ -69,6 +71,7 @@ pub const COMMANDS: &[Command] = &[
     quick("editor_info", editor_info),
     quick("instruments", instruments),
     quick("lyrics_text", lyrics_text),
+    quick("beat_texts", beat_texts),
     quick("inspect", inspect),
     quick("inspect_set", inspect_set),
     quick("status_bar", status_bar),
@@ -103,10 +106,15 @@ pub const COMMANDS: &[Command] = &[
     worker("download_cancel", sound::download_cancel),
     worker("download_remove", sound::download_remove),
     worker("download_answer", sound::download_answer),
-    // Audio export
-    worker("export_audio", sound::export_audio),
-    quick("export_status", sound::export_status),
-    quick("export_cancel", sound::export_cancel),
+    // Print and export
+    worker("print_layout", export::print_layout),
+    worker("print_page", export::print_page),
+    quick("print_done", export::print_done),
+    worker("export_issues", export::export_issues),
+    worker("export_score", export::export_score),
+    worker("export_audio", export::export_audio),
+    quick("export_status", export::export_status),
+    quick("export_cancel", export::export_cancel),
 ];
 
 /// The command named `name`.
@@ -136,9 +144,11 @@ fn track_room(engine: &mut engine::Engine, request: &Request) {
     engine.set_track_room(room.ceil() as u16);
 }
 
-/// The page view with `page`, else the horizontal one.
+/// The view on paper with `paper`, the page view with `page`, else the horizontal one.
 fn view_mode(request: &Request) -> engine::ViewMode {
-    if request.flag("page") == Some(true) {
+    if request.flag("paper") == Some(true) {
+        engine::ViewMode::Paper
+    } else if request.flag("page") == Some(true) {
         engine::ViewMode::Page
     } else {
         engine::ViewMode::Horizontal
@@ -198,7 +208,7 @@ fn edit(app: &Arc<App>, request: &Request) -> Answer {
 }
 
 /// Copies a selection (the body, `engine::edit`) into the engine's clipboard. Answers
-/// `{"text": ASCII tab, "bars": n, "staves": n, "kinds": [..], "pieces": [..]}`.
+/// `{"text": ASCII tab, "musicxml": the same as MusicXML, "bars": n, "staves": n, "kinds": [..], "pieces": [..]}`.
 fn copy(app: &Arc<App>, request: &Request) -> Answer {
     let json = app
         .with_engine(|engine| engine.copy(request.body()))?
@@ -226,6 +236,12 @@ fn instruments(_: &Arc<App>, _: &Request) -> Answer {
 /// The song's lyrics per track, bar and line, for the search (`Engine::lyrics_text`).
 fn lyrics_text(app: &Arc<App>, _: &Request) -> Answer {
     Ok(Reply::JsonText(app.with_engine(|e| e.lyrics_text())?))
+}
+
+/// The texts above the song's beats, for the suggestions while typing one
+/// (`Engine::beat_texts`).
+fn beat_texts(app: &Arc<App>, _: &Request) -> Answer {
+    Ok(Reply::JsonText(app.with_engine(|e| e.beat_texts())?))
 }
 
 /// A read of the editor panels' API (`engine::api`): `request` (or the body) is its JSON.

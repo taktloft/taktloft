@@ -1,0 +1,365 @@
+/* SPDX-FileCopyrightText: 2026 Taktloft contributors */
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+
+/* The window "Print and export" (window.tsx, #152). Its parts follow the window's own size
+   (container queries), so they hold at every window and interface size. */
+
+.export-window {
+  zoom: var(--ui-zoom);
+  box-sizing: border-box;
+  width: min(840px, calc((100vw - 16px) / var(--ui-zoom)));
+  height: min(590px, calc((100vh - 16px) / var(--ui-zoom)));
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  accent-color: var(--primary);
+  overflow: hidden;
+}
+
+.export-window::backdrop {
+  background: rgb(0 0 0 / 40%);
+}
+
+.export-layout {
+  container: export / size;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+}
+
+.export-window header,
+.export-window footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 10px 14px;
+}
+
+.export-window header {
+  border-bottom: 1px solid var(--border);
+}
+
+.export-window footer {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  border-top: 1px solid var(--border);
+}
+
+.export-window h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.export-window header .icon-button {
+  padding: 0;
+  background: transparent;
+}
+
+.export-window .export-format-select {
+  display: none;
+}
+
+.export-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+footer .export-note {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.export-window button:hover:not(:disabled, .primary, [aria-selected="true"]) {
+  background: var(--bg3);
+}
+
+.export-window button.primary {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.export-window button.primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+/* ---- Formats, options, pages --------------------------------------------------------------- */
+
+.export-body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 150px minmax(0, 1fr);
+  min-height: 0;
+}
+
+.export-body[data-pages="true"] {
+  grid-template-columns: 150px minmax(0, 1fr) minmax(0, 350px);
+}
+
+.export-formats {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 8px;
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+}
+
+.export-formats button {
+  flex: none;
+  justify-content: flex-start;
+  background: transparent;
+  color: var(--muted);
+}
+
+.export-formats button span {
+  min-width: 0;
+  text-align: left;
+}
+
+.export-formats small {
+  display: block;
+  font-weight: 400;
+}
+
+.export-formats button[aria-selected="true"] {
+  background: var(--primary-soft);
+  color: var(--primary-text);
+  font-weight: 600;
+}
+
+.export-formats .export-group {
+  margin-top: 13px;
+}
+
+.export-formats .export-group::before {
+  position: absolute;
+  right: 0;
+  left: 0;
+  top: -8px;
+  border-top: 1px solid var(--border);
+  content: "";
+}
+
+.export-formats button {
+  position: relative;
+}
+
+.export-options {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 14px 16px;
+  overflow-y: auto;
+}
+
+.export-options fieldset,
+.export-options section {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.export-options legend,
+.export-options h3 {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 22px;
+  margin: 0 0 4px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.export-all {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.export-all button {
+  height: 22px;
+  padding: 0 8px;
+  font-size: 11px;
+}
+
+.export-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 22px;
+  overflow-wrap: anywhere;
+}
+
+.export-choice > input:is([type="checkbox"], [type="radio"]) {
+  flex: none;
+  margin: 0;
+}
+
+.export-choice:has(> input:disabled) {
+  color: var(--muted);
+}
+
+#export-pages-range {
+  box-sizing: border-box;
+  width: 8em;
+  min-width: 0;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg2);
+  color: var(--text);
+  font: inherit;
+}
+
+#export-pages-range[aria-invalid="true"] {
+  border-color: var(--primary);
+}
+
+.export-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.export-field select {
+  min-width: 0;
+  max-width: 100%;
+}
+
+#export-page-style {
+  align-self: flex-start;
+}
+
+.export-state {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.export-state p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.export-state progress {
+  width: 100%;
+}
+
+.export-state ul {
+  margin: 0;
+  padding-left: 1.3em;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.export-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+  padding: 12px;
+  border-left: 1px solid var(--border);
+  background: var(--bg3);
+}
+
+.export-page {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+}
+
+/* The paper is white in every theme. */
+.export-page img {
+  max-width: 100%;
+  max-height: 100%;
+  background: #fff;
+  box-shadow: 0 1px 5px rgb(0 0 0 / 30%);
+}
+
+.export-turn {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.export-turn button {
+  flex: none;
+  padding: 0;
+  background: var(--panel);
+}
+
+.export-turn span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- Small windows ------------------------------------------------------------------------- */
+
+@container export (width < 680px) {
+  .export-body[data-pages="true"] {
+    grid-template-columns: 150px minmax(0, 1fr);
+  }
+
+  .export-preview {
+    display: none;
+  }
+}
+
+@container export (width < 440px) or (height < 230px) {
+  .export-body,
+  .export-body[data-pages="true"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .export-formats {
+    display: none;
+  }
+
+  .export-window .export-format-select {
+    display: block;
+    min-width: 0;
+  }
+
+  .export-window header,
+  .export-window footer {
+    padding: 6px 10px;
+  }
+
+  footer .export-note {
+    display: none;
+  }
+}

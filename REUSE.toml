@@ -172,13 +172,54 @@ SPDX-FileCopyrightText = [
 ]
 SPDX-License-Identifier = "MIT"
 
+# The golden drawings, made by crates/engine/tests/golden.rs (#169).
+[[annotations]]
+path = "crates/engine/tests/golden/**"
+SPDX-FileCopyrightText = "2026 Taktloft contributors"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# What a written Guitar Pro file says, made by crates/io-gp/src/export/details.rs (#161).
+[[annotations]]
+path = "crates/io-gp/tests/files/**"
+SPDX-FileCopyrightText = "2026 Taktloft contributors"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# Songs for trying features by hand, made by us (docs/testing/).
+[[annotations]]
+path = "docs/testing/**/files/**"
+SPDX-FileCopyrightText = "2026 Taktloft contributors"
+SPDX-License-Identifier = "CC-BY-4.0"
+
 # alphaTab's test files (crates/io-gp/tests/alphatab/README.md): unchanged, MPL-2.0.
 [[annotations]]
 path = [
   "crates/io-gp/tests/alphatab/gp/**",
+  "crates/io-gp/tests/alphatab/gp3/**",
+  "crates/io-gp/tests/alphatab/gp4/**",
   "crates/io-gp/tests/alphatab/gp5/**",
   "crates/io-gp/tests/alphatab/gpx/**",
 ]
 precedence = "closest"
 SPDX-FileCopyrightText = "Daniel Kuschny and alphaTab contributors"
 SPDX-License-Identifier = "MPL-2.0"
+
+# MuseScore's test file (crates/io-gp/tests/musescore/README.md): unchanged, GPL-3.0-only.
+[[annotations]]
+path = "crates/io-gp/tests/musescore/all-percussion.gpx"
+precedence = "closest"
+SPDX-FileCopyrightText = "MuseScore Limited and contributors"
+SPDX-License-Identifier = "GPL-3.0-only"
+
+# Our own song in MuseScore's formats (crates/io-mscz/tests/files/README.md).
+[[annotations]]
+path = ["crates/io-mscz/tests/files/*.mscz", "crates/io-mscz/tests/files/*.mscx"]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Taktloft contributors"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# Our own song in TuxGuitar's formats (crates/io-tuxguitar/tests/files/README.md).
+[[annotations]]
+path = ["crates/io-tuxguitar/tests/files/*.tg", "docs/testing/m05/files/import-*", "docs/testing/m05/files/paste-*"]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Taktloft contributors"
+SPDX-License-Identifier = "GPL-3.0-or-later"

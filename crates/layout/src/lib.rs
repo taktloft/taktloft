@@ -10,11 +10,11 @@
 //! the columns after it only move.
 //!
 //! The **page view** ([`Layout::set_page`]) cuts the same columns into systems that fill a
-//! given width (greedy line breaking on the columns' natural widths) and justifies each
+//! given width (total-fit line breaking on the columns' natural widths, `breaking.rs`) and justifies each
 //! system by stretching the elastic part of its columns' spacing ([`SystemBreak::scale`]):
 //! the natural columns are kept, a stretched column is laid out again on demand
 //! ([`Layout::ensure_shown`]). A system after the first starts with its clefs and key
-//! signature ([`Layout::ensure_start`]). An edit re-breaks from its system on and stops where
+//! signature ([`Layout::ensure_start`]). An edit re-breaks from its column on and stops where
 //! the breaks line up with the old ones again ([`Layout::rebreak`]).
 //!
 //! Spacing is **time-aligned** (plan §11, step 2): inside a column, x positions belong to
@@ -38,23 +38,34 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
-use model::{Bar, Id, InstrumentKind, Score, Switch, TimelineBar};
+use model::{Bar, Choice, Id, InstrumentKind, Score, Stylesheet, Switch, TextStyle, TimelineBar};
 use timing::Rational;
 
 mod access;
+mod breaking;
 mod column;
 mod columns;
 mod curves;
 pub mod display;
+pub mod drawing;
 pub mod glyphs;
 mod lanes;
 mod new;
 pub mod notation;
 mod page;
+mod page_text;
+mod pages;
+mod placement;
+mod rows;
+pub mod svg;
 
+pub use breaking::BreakRule;
 pub use lanes::{Lanes, SystemLanes};
+pub use pages::Sheet;
+pub use placement::Placement;
 
-use display::{BarTarget, BeatTarget, DisplayList, NoteTarget};
+use breaking::Breaker;
+use display::{BarTarget, BeatTarget, DisplayList, NoteTarget, TextTarget};
 
 /// Distance between the lines of a tab staff, in staff spaces.
 pub const TAB_LINE_SPACING: f32 = 1.5;
@@ -143,15 +154,34 @@ pub struct Column {
     /// x of its first event: what lies before it (signatures, padding) doesn't stretch in
     /// the page view; everything after it does.
     pub fixed: f32,
-    /// Items sorted by drawn staff (stable, so each staff keeps its drawing order):
+    /// Items sorted by drawn staff and, in a staff, by row ([`rows::Row`]; stable, so a row
+    /// keeps its drawing order):
     /// `glyph_bands[k] .. glyph_bands[k + 1]` are the glyphs of staff `k`, likewise for quads.
     /// The UI draws only the staves in view (plan §11: only visible parts are drawn).
     pub display: DisplayList,
     pub glyph_bands: Vec<u32>,
     pub quad_bands: Vec<u32>,
+    /// Where the items of each row begin: a system moves them as a whole ([`placement`]).
+    pub(crate) runs: Vec<rows::Run>,
     pub bars: Vec<BarTarget>,
     pub beats: Vec<BeatTarget>,
     pub notes: Vec<NoteTarget>,
+    pub texts: Vec<TextTarget>,
+    /// The dynamics its marks were drawn from, to tell after an edit which later column shows
+    /// another one ([`Layout::relayout_bar`]).
+    pub(crate) dynamics: Vec<VoiceDynamics>,
+}
+
+/// The dynamics of one voice with notes in a column.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct VoiceDynamics {
+    /// Index into [`Layout::model_staves`].
+    pub model: usize,
+    pub voice: u8,
+    /// In force before its first note here: the mark there is drawn if it differs.
+    pub before: model::Dynamic,
+    /// In force after its last note here.
+    pub after: model::Dynamic,
 }
 
 /// The horizontal layout of a score. Holds the columns laid out so far; it doesn't keep the
@@ -161,7 +191,7 @@ pub struct Layout {
     options: Options,
     /// The song's notation switches (its stylesheet), as they were when the layout was
     /// made: a change of the stylesheet makes a new layout.
-    style: model::Stylesheet,
+    style: Stylesheet,
     model_staves: Vec<ModelStaff>,
     staves: Vec<StaffLayout>,
     /// Per drawn staff: its technique lanes.
@@ -173,10 +203,6 @@ pub struct Layout {
     chords: Vec<(usize, u8)>,
     /// The grand staves: the first and the last drawn staff a brace joins (issue #142).
     braces: Vec<(usize, usize)>,
-    /// Where each staff's band starts: at the top of the space it needs above it (room for
-    /// stems, its lanes). Everything drawn below that line, down to the next band, belongs
-    /// to the staff.
-    band_tops: Vec<f32>,
     height: f32,
     /// Where each master bar starts; one more entry than there are master bars.
     starts: Vec<Rational>,
@@ -187,6 +213,14 @@ pub struct Layout {
     /// Local bar → the master bars its region covers.
     local_bars: HashMap<Id, Range<usize>>,
     columns: Vec<Option<Column>>,
+    /// Where a system must or must not start, by column; empty: anywhere
+    /// ([`Layout::set_break_rules`]).
+    break_rules: Vec<BreakRule>,
+    /// The horizontal view: where the staves and rows of its one long system are
+    /// ([`Layout::fit_line`]).
+    line: Placement,
+    /// How far the names of the tracks move in the first system and the others (on paper).
+    indents: [f32; 2],
     /// The page view: where the systems break. `None` in the horizontal view.
     page: Option<Page>,
     /// Page view: the columns of the systems as they are drawn (stretched), laid out on
@@ -205,6 +239,9 @@ pub struct SystemBreak {
     /// Width of the clefs and key signature before the first column (0 for the first system:
     /// its first column has them itself).
     pub start_width: f32,
+    /// Room for the names of the tracks, left of the staves and part of `start_width` (on
+    /// paper only).
+    pub indent: f32,
     /// Factor for the elastic part of the columns' spacing (1 = natural).
     pub scale: f32,
     /// The system's width, start and stretched columns together.
@@ -213,11 +250,17 @@ pub struct SystemBreak {
 
 #[derive(Clone, Debug)]
 struct Page {
-    /// The width the systems are cut for, in staff spaces.
-    avail: f32,
+    /// The best breaks for the width the systems are cut for.
+    breaker: Breaker,
     systems: Vec<SystemBreak>,
+    /// Per natural column: its outline, once a system has asked for it.
+    outlines: Vec<Option<Vec<placement::Piece>>>,
+    /// Per system: where its staves and rows are.
+    placements: Vec<Placement>,
     /// Per column: x of its left edge in its system; one more for the end of the last.
     offsets: Vec<f32>,
+    /// The sheets the systems are on, in the view on paper ([`Layout::set_paper`]).
+    paper: Option<pages::Sheets>,
 }
 
 /// The bars of a staff with meter regions, computed once per layout pass; staves without

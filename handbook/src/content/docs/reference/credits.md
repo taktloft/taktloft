@@ -56,8 +56,8 @@ The full licence texts are in `licenses/NOTICES.md` next to the program.
 
 | Work | By | Licence | What it is in Taktloft |
 |---|---|---|---|
-| *Bravura* | Steinberg Media Technologies GmbH | SIL Open Font License 1.1 | The symbols of the score. |
-| *Noto Sans* | The Noto Project Authors | SIL Open Font License 1.1 | Numbers and text in the score. |
+| *Bravura* | Steinberg Media Technologies GmbH | SIL Open Font License 1.1 | The symbols of the score, also in the PDF files you save. |
+| *Noto Sans*, *Noto Serif* | The Noto Project Authors | SIL Open Font License 1.1 | Numbers and text in the score, also in the PDF files you save. |
 
 ## Taktloft itself
 

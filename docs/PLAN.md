@@ -156,7 +156,7 @@ display lists and state over IPC (desktop) or postMessage (web, M10: engine as W
 | Audio I/O | **cpal** | WASAPI; ASIO optional (#242); ALSA/PipeWire (ADR 0002) |
 | Plugin hosting | **VST3** (`vst3` bindings), **CLAP** (`clack-host`) | AU and LV2 later (#298) |
 | CRDT | **Loro**: one value per beat, our own undo (ADR 0003) | Automerge is the fallback |
-| Music font | **Bravura** (SMuFL, OFL); **Noto Sans** for text | [fonts note](../knowledge/music-fonts.md) |
+| Music font | **Bravura** (SMuFL, OFL); **Noto Sans** or **Noto Serif** for text | [fonts note](../knowledge/music-fonts.md) |
 | Default sounds | MuseScore General SF3 (`rustysynth`), Taktloft Rock Kit (`crates/sampler`), guitar engine, NAM core, own cabinet convolution | Redistributable (§12.6) |
 | Server (M10) | Rust (axum); SQLite or Postgres; disk or S3; WebSocket sync | One binary, hosted and self-hosted |
 | Licence policy | `cargo-deny`, npm licence check, `reuse lint` | §4.2 |
@@ -279,12 +279,12 @@ families with first choices, licences and issues (#207–#233): [`plan/sound.md`
 
 ## 13. File formats
 
-GP7/8 `.gp`, GP6 `.gpx` and GP5 are read (GP3/GP4 #158; `.gp` write opt-in #161). The native
+GP3–8 (#158), MuseScore (#160) and TuxGuitar (#165) are read; `.gp` is written (experimental, #161). The native
 **`.tlft`** is a ZIP: manifest, CRDT snapshot, content-addressed blobs, a format level, an
-autosave journal ([ADR 0007](adr/0007-native-file-format.md)). M05 adds MIDI, MusicXML 4 (meter
-regions on the shared grid with ties), PDF/print, SVG/PNG, audio export and more importers;
+autosave journal ([ADR 0007](adr/0007-native-file-format.md)). MIDI and MusicXML 4 are
+read and written (#154, #155); PDF, print (#151, #152) and audio (#157) written; SVG/PNG #153;
 DAWproject is M13. Testing: private corpus, alphaTab's files as fixtures, fuzzing (#170), round
-trips, golden images (#169). Full table: [`plan/architecture.md`](plan/architecture.md).
+trips, golden images (#169). Table: [`plan/architecture.md`](plan/architecture.md).
 
 ## 14. Collaboration (M10, M12) and 15. DAW features (M13)
 
@@ -313,12 +313,12 @@ machine (Windows 11, Ryzen 7 3800X, RTX 2070 SUPER); details in ADRs 0001–0005
 | Audio, built-in instruments, all tracks | – | 128 @ 48 kHz, < 50 % DSP | < 70 % DSP | 3.5 % average on ASIO |
 | Memory (excluding samples) | – | < 150 MB | < 500 MB | 135 / 318 MB with WebView2 |
 | Save | – | < 100 ms | < 200 ms | 1–25 / 7–180 ms |
-| Cold start → first page (proposed) | – | < 1 s | – | 0.6–0.7 s (Windows) |
+| Cold start → first page | – | < 1 s | – | 0.6–0.7 s (Windows) |
 
 Play → first sound was raised from 50 to 75 ms by the owner (2026-11-17): it includes the
 driver's latency. The guitar engine costs about 3 % of a block for 16 tracks, a NAM capture 7 %
-(C++ core). Performance CI (#174) is to come; until then `play_work_stays_fast` in
-`crates/player` is a coarse guard.
+(C++ core). **Performance CI** (#174) measures each pull
+request and its base in turns (`scripts/perf.mjs`) and fails on a clear slowdown.
 
 ---
 

@@ -23,6 +23,8 @@
 //! a [`curve::NoteCurve`] per note, which the player turns into pitch-bend and expression
 //! events.
 //!
+//! A marked strum or arpeggio strikes its strings one after the other ([`strum`]).
+//!
 //! Automation lanes of volume and pan become curves in seconds on the same timeline
 //! ([`automation`]).
 //!
@@ -33,15 +35,18 @@ pub mod automation;
 mod compile;
 pub mod drums;
 pub mod groove;
-mod hairpin;
+pub mod hairpin;
 pub mod humanize;
 mod once;
 pub mod staff;
+pub mod strum;
 pub mod swing;
 pub mod tempo;
 pub mod unroll;
 
-pub use compile::{BarTimes, BeatTime, Click, Cursor, Part, Performance, PlayedNote, beat_times};
+pub use compile::{
+    BarTimes, BeatTime, Click, Cursor, Part, Performance, PlayedNote, beat_times, velocity,
+};
 pub use curve::NoteCurve;
 pub use groove::BarFeel;
 pub use humanize::{Humanizer, Variation};

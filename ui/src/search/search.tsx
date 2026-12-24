@@ -5,7 +5,7 @@
 // search field; a click or Ctrl+K opens it over the window. One index finds:
 //  - Go to: bars ("17"), sections (by letter or name) and the bars whose lyrics match;
 //  - Commands, with their keys (keymap.json and the message catalog);
-//  - Settings of the Edit panel (where they are: "Edit › Bar"), and Preferences (the settings
+//  - Settings of the Edit panel (where they are: "Edit › Bar") and of Page and style, and Preferences (the settings
 //    panel, from settings/settings.tsx);
 //  - Panels, with their keys; tracks.
 // A prefix narrows it: ">" commands, "@" settings and preferences, ":" go to, "#" tracks; the
@@ -24,6 +24,7 @@ import { m } from "../i18n";
 import { type EditTab, showEditTab } from "../app/edit-tab";
 import type { SectionInfo } from "../bridge/protocol";
 import { SETTING_SECTIONS, SETTINGS } from "../app/settings";
+import { openPageStyle, STYLE_GROUPS, subjectTitle } from "../app/stylesheet";
 import { hasUpdates } from "../updates";
 import { panelDefinitions } from "../shell/registry";
 import { commandName, matchesCommand, shortcutCommands, shortcutLabel } from "../shortcuts";
@@ -124,7 +125,9 @@ const EDIT_SETTINGS: EditSetting[] = [
   { id: "whammy", label: () => m.inspectorWhammy(), synonyms: () => m.searchSynonymsWhammy(), tab: "note", section: "note.whammy", selector: 'select[data-field="whammy"]' },
   { id: "chord", label: () => m.inspectorChord(), synonyms: () => m.searchSynonymsChord(), tab: "note", section: "note.chord", selector: ".chord-fields select" },
   { id: "lyrics", label: () => m.inspectorLyrics(), synonyms: () => m.searchSynonymsLyrics(), tab: "note", section: "note.lyrics", selector: ".lyric-syllable" },
+  { id: "text", label: () => m.textLabel(), tab: "note", section: "note.text", selector: ".beat-text" },
   { id: "timeSignature", label: () => m.inspectorTimeSignature(), synonyms: () => m.searchSynonymsTimeSignature(), tab: "bar" },
+  { id: "freeTime", label: () => m.barFreeTime(), tab: "bar" },
   { id: "keySignature", label: () => m.inspectorKeySignature(), synonyms: () => m.searchSynonymsKeySignature(), tab: "bar" },
   { id: "tempo", label: () => m.inspectorTempo(), synonyms: () => m.searchSynonymsTempo(), tab: "bar" },
   { id: "section", label: () => m.inspectorSection(), synonyms: () => m.searchSynonymsSection(), tab: "bar" },
@@ -234,7 +237,20 @@ function settingResults(hooks: SearchHooks): SearchResult[] {
       run: () => hooks.focusPreference(s.id),
     };
   });
-  return [...edit, ...preferences];
+  const style = STYLE_GROUPS.flatMap((group) =>
+    group.settings.map((s) => {
+      const detail = `${m.stylePanel()} › ${subjectTitle(group.subject)}`;
+      return {
+        key: `style:${s.key}`,
+        group: "settings" as const,
+        label: s.label(),
+        detail,
+        terms: lower(`${s.label()} ${group.title()} ${detail} ${m.searchSynonymsStyle()}`),
+        run: () => openPageStyle(s.key),
+      };
+    }),
+  );
+  return [...edit, ...style, ...preferences];
 }
 
 function panelResults(hooks: SearchHooks): SearchResult[] {

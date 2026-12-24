@@ -24,8 +24,9 @@ import { m, startLanguage } from "./i18n";
 import { drumGridPanel, setDrumGridApi } from "./drumgrid/drumgrid";
 import { ProblemError } from "./bridge/api";
 import { installEditor, problemText as editProblemText } from "./editor";
-import { installAudioExport } from "./exportaudio";
+import { installExport } from "./export/window";
 import { installLyricsEntry } from "./lyrics";
+import { installTextEntry } from "./text-entry";
 import { createEditorApi, editorApi, setEditorApi } from "./editor-api";
 import { openCurveEditor } from "./widgets/bendeditor";
 import { TRACK_COMMANDS, runTrackAction } from "./widgets/edit/trackactions";
@@ -55,6 +56,7 @@ import { inspectorPanel, installEditKeys } from "./inspector/inspector";
 import { installTitleSearch } from "./main/titlesearch";
 import { registerNoteTab } from "./inspector/note-tab";
 import { registerStylesheetSection } from "./inspector/stylesheet";
+import { installPageStyle, pageStylePanel } from "./pagestyle/pagestyle";
 import { mixerPanel } from "./mixer/mixer";
 import { automationPanel } from "./automation/automation";
 import { overviewPanel } from "./overview/overview";
@@ -75,8 +77,7 @@ import { ScoreView } from "./view";
 import { installCursorFollow, installGhostRest } from "./main/cursor";
 import {
   canvas,
-  exportAudioButton,
-  pageViewButton,
+  exportButton,
   countInBox,
   redoButton,
   saveAsButton,
@@ -85,7 +86,6 @@ import {
   status,
   undoButton,
   zoomIn,
-  zoomLevel,
   zoomOut,
 } from "./main/elements";
 import { labelControls } from "./main/labels";
@@ -94,6 +94,7 @@ import { installMixing } from "./main/mixing";
 import { installPlayback } from "./main/playback";
 import { installSongs } from "./main/songs";
 import { installStatusBar } from "./main/statusbar";
+import { installViewControls } from "./main/viewcontrols";
 import { installTheme, loadTheme } from "./main/theme";
 import { asError, asWarning } from "./messagestack";
 
@@ -116,9 +117,10 @@ saveAsButton.addEventListener("click", () => {
   void session.save(true);
   canvas.focus();
 });
-// File → Export → Audio (#157): the dialog asks what and how, the engine renders.
-const audioExport = installAudioExport({
+// Print and export (#152): the window asks what and how, the engine draws, writes and renders.
+const exportWindow = installExport({
   transport,
+  tracks: () => view.system?.tracks ?? [],
   selectedBars: () => view.selectedBars(),
   loopBars: () => (view.looping ? view.selectedBars() : null),
   songName: () => view.system?.title ?? "",
@@ -127,7 +129,7 @@ const audioExport = installAudioExport({
   },
   done: () => canvas.focus(),
 });
-exportAudioButton.addEventListener("click", () => void audioExport.open());
+exportButton.addEventListener("click", () => void exportWindow.open());
 
 // ---- The app store and the dock ------------------------------------------------------------
 
@@ -140,6 +142,7 @@ const actions: AppActions = {
   selectTrack: (track) => app.set("selection", "track", track),
   togglePlay: () => togglePlay(),
   playFromCursor: () => playFromCursor(),
+  setViewMode: (mode) => viewControls.choose(mode),
   focusScore: () => {
     // From a pop-out window the main window comes first.
     window.focus();
@@ -153,6 +156,8 @@ const app = createAppStore(transport, actions, inserts, {
   theme: loadTheme(),
   uiSize: loadUiSize(),
   scoreSize: loadScoreSize(),
+  viewMode: "horizontal",
+  staffMm: null,
 });
 const { changeMix, refreshMixer, refreshInserts, installMetronomeVolume } = installMixing(transport, app, inserts, (text, options) =>
   showMessage(text, options),
@@ -162,6 +167,7 @@ registerPanel(inspectorPanel);
 registerPanel(mixerPanel);
 registerPanel(overviewPanel);
 registerPanel(automationPanel);
+registerPanel(pageStylePanel);
 // The settings (#96): closed, and floating over the window when opened.
 registerPanel(settingsPanel);
 // Editing (M2): the drum grid is tabbed with the mixer and hidden until a drum staff is chosen.
@@ -207,13 +213,8 @@ installTrackHeaders(view, app, {
 });
 render(() => createComponent(LayoutSwitch, { layout, onChange: () => canvas.focus() }), document.getElementById("layout-switch")!);
 render(() => createComponent(Rail, { dock, app }), document.getElementById("rail")!);
-// The view the song was last shown in.
-try {
-  if (localStorage.getItem("view") === "page") view.mode = "page";
-} catch {
-  // Only a preference.
-}
-pageViewButton.setAttribute("aria-pressed", String(view.isPage));
+const viewControls = installViewControls(view, transport, app);
+view.onPaper = () => app.set("ui", "staffMm", view.paper ? view.paper.spaceMm * 4 : null);
 const session = installSession(view, transport, {
   refreshTitle: () => retitle(),
   setFileName: (name) => saved(name),
@@ -241,6 +242,7 @@ function toggleSettings(): void {
     dock.show("settings", true);
   }
 }
+installPageStyle(() => dock.show("pagestyle", true));
 setSettingsOpener(() => {
   if (document.body.dataset.landing === "true") {
     if (!settingsDialogOpen()) toggleSettingsDialog(showSettingsState);
@@ -286,23 +288,6 @@ view.onStatus = () => {
 const playback = installPlayback(transport, view, app);
 const { togglePlay, playFromCursor, playOrStop, stopPlay, toggleLoop } = playback;
 
-/** Switches between the horizontal view and the page view; remembered. */
-async function toggleView(): Promise<void> {
-  const mode = view.isPage ? "horizontal" : "page";
-  pageViewButton.setAttribute("aria-pressed", String(mode === "page"));
-  try {
-    localStorage.setItem("view", mode);
-  } catch {
-    // Only a preference.
-  }
-  await view.setMode(mode);
-}
-
-pageViewButton.addEventListener("click", () => {
-  void toggleView();
-  canvas.focus();
-});
-
 // ---- Songs (main/songs.ts) ----------------------------------------------------------------
 
 /** Settles when the first page is there (`harness.ready`): what changes the song in front waits
@@ -323,7 +308,8 @@ const songs = installSongs({
   stopped: playback.stopped,
   refreshMixer,
   refreshInserts,
-  showZoom,
+  showZoom: viewControls.showZoom,
+  adoptView: viewControls.adopt,
   setDefaultZoom: (zoom) => (defaultZoom = zoom),
   ready: firstPage,
 });
@@ -357,12 +343,14 @@ const drumGridHooks = { show: (): void => dock.show("drumgrid", true) };
 
 /** The keys and the mouse of the score are in editor.ts (keymap.json lists the shortcuts). */
 const lyricsEntry = installLyricsEntry(canvas, showMessage);
+const textEntry = installTextEntry(view, showMessage);
 const editor = installEditor(view, transport, {
   togglePlay: () => void togglePlay(),
   playOrStop: () => void playOrStop(),
   clickedPlace: () => void playFromCursor(),
   toggleLoop: () => void toggleLoop(),
-  toggleView: () => void toggleView(),
+  toggleView: () => viewControls.toggle(),
+  viewCommand: (id) => viewControls.run(id),
   chooseSong: () => void chooseSong(),
   save: (asNew) => void session.save(asNew),
   newSong: () => void newSong(),
@@ -373,8 +361,9 @@ const editor = installEditor(view, transport, {
   showMessage: (text, options) => showMessage(text, options),
   drumGrid: () => drumGridHooks.show(),
   enterLyrics: () => lyricsEntry.open(),
+  enterText: () => textEntry.open(),
   editBend: () => void openCurveEditor({ kind: "bend", showMessage }),
-  exportAudio: () => void audioExport.open(),
+  openExport: (format) => void exportWindow.open(format),
   trackCommand: (id) => {
     const action = TRACK_COMMANDS[id];
     if (action) void runTrackAction(app, action);
@@ -426,15 +415,12 @@ undoButton.addEventListener("click", () => void view.history(EditCode.Undo, perf
 redoButton.addEventListener("click", () => void view.history(EditCode.Redo, performance.now()));
 zoomIn.addEventListener("click", () => view.setZoom(view.zoom * 1.25));
 zoomOut.addEventListener("click", () => view.setZoom(view.zoom * 0.8));
-/** The zoom next to the buttons; follows Ctrl+wheel and the keys too. */
-function showZoom(): void {
-  zoomLevel.textContent = `${Math.round(view.zoom * 100)} %`;
-}
+/** The zoom next to the buttons follows Ctrl+wheel and the keys too. */
 view.onZoom = () => {
-  showZoom();
+  viewControls.showZoom();
   memory.changed();
 };
-showZoom();
+viewControls.showZoom();
 new ResizeObserver(() => view.resize()).observe(canvas);
 
 /** Moving the window to a screen with another pixel ratio changes no size, so the
@@ -497,11 +483,10 @@ async function start(): Promise<void> {
   // The view the last session kept (or that a reload of the page left): its mode and zoom
   // decide what the first page is.
   const state = await transport.sessionState().catch(() => null);
+  viewControls.adopt(state);
   if (state?.view) {
-    view.mode = state.view.mode;
     view.zoom = viewZoom(state.view);
-    pageViewButton.setAttribute("aria-pressed", String(view.isPage));
-    showZoom();
+    viewControls.showZoom();
   }
   const opened = view
     .open()

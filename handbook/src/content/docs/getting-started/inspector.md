@@ -16,7 +16,7 @@ shows what the selected notes have, and a click changes it. It starts on the lef
 | [**Note**](#the-note-tab) | Note values, voice, strum, dynamics and techniques of the selected notes | <kbd>Shift</kbd>+<kbd>F1</kbd> |
 | [**Bar**](#the-bar-tab) | Bars, time and key signature, tempo, section, repeats and jumps | <kbd>Shift</kbd>+<kbd>F2</kbd> |
 | [**Track**](#the-track-tab) | The track's name, level, sound, effects, notation and tuning | <kbd>Shift</kbd>+<kbd>F3</kbd> |
-| [**Song**](#the-song-tab) | The song's information, stylesheet, tracks and master effects | <kbd>Shift</kbd>+<kbd>F4</kbd> |
+| [**Song**](#the-song-tab) | The song's information, page and style, tracks and master effects | <kbd>Shift</kbd>+<kbd>F4</kbd> |
 
 These keys show a tab and leave the focus where it is, so you keep typing in the score.
 <kbd>F2</kbd> shows the Note tab and puts the focus in it.
@@ -45,8 +45,10 @@ Every tile has a key in the score (hover over it to see it). From top to bottom:
   bar dive and dip.
 - **Pitch:** a string up or down, a semitone, an octave
   ([Move and transpose notes](/how-to/enter-tab/#move-and-transpose-notes)).
-- **Details,** shown when they matter: the kind of slide, accent and harmonic, the **Bend**
-  ([Edit bends](/how-to/edit-bends/)), and the folded rows **Whammy bar**, **Chord**
+- **Details,** shown when they matter: the strum's length and position
+  ([Strokes](/how-to/enter-tab/#strokes)), the kind of slide, accent and harmonic, the **Bend**
+  ([Edit bends](/how-to/edit-bends/)), and the folded rows **Whammy bar**, **Text**
+  ([Text above a beat](/how-to/text-and-free-time/#text-above-a-beat)), **Chord**
   ([Chord diagrams](/how-to/chord-diagrams/)) and **Lyrics** ([Lyrics](/how-to/lyrics/)).
 
 At the end slot of a bar the tab shows the ghost rest there
@@ -55,12 +57,15 @@ At the end slot of a bar the tab shows the ghost rest there
 ## The Bar tab
 
 - **Actions:** **Insert** a bar before the cursor's, **Delete** it, **Dupl.** (duplicate).
-- **Time signature** (with **Presets**), **key signature** and minor, and **A change reaches**:
+- **Time signature** (with **Presets**), **Free time**
+  ([Free time](/how-to/text-and-free-time/#free-time)), **key signature** and minor, and **A change reaches**:
   up to the next change, or only this bar.
 - **Tempo** (× removes a tempo change) and **Tempo text** ("Allegro"; [Tempo marks](/how-to/automation/#tempo-marks-in-the-score)).
+- **Text on beat 1** ([Text above a beat](/how-to/text-and-free-time/#text-above-a-beat)).
 - **Section** name and letter; empty, they remove the section.
 - **Repeats and endings**, marks and jumps ([Repeats, endings and jumps](/how-to/repeats-and-jumps/)),
-  double bar and **triplet feel**.
+  double bar and **triplet feel** with its mark
+  ([The triplet feel of a bar](/how-to/swing-and-grooves/#the-triplet-feel-of-a-bar)).
 - Folded: **Groove** ([Swing and grooves](/how-to/swing-and-grooves/)) and **Meter of this
   track** ([Different meters per track](/how-to/polymeter/)).
 
@@ -88,8 +93,8 @@ its name tape in the mixer; otherwise the cursor's track.
 ## The Song tab
 
 - **Information:** title, subtitle, artist, album, copyright and who tabbed it.
-- **Stylesheet** (folded): paper, header and footer, notation switches
-  ([The stylesheet](/how-to/stylesheet/)).
+- **Page and style…** opens the panel for paper, header and footer, spacing, fonts and what the
+  notation shows ([Page and style](/how-to/stylesheet/)).
 - **Tracks:** the list of tracks to show
   ([Choose which tracks to show](/getting-started/first-song/#choose-which-tracks-to-show)); the
   track you click is the one the Track tab shows.

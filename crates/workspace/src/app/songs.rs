@@ -398,7 +398,11 @@ pub fn save(app: &Arc<App>, request: &Request) -> Answer {
         .with_song(|song| song.begin_save(target.as_deref()))?
         .map_err(|e| Failure::Save(e.to_string()))?;
     let (info, revision) = handle.wait().map_err(|e| Failure::Save(e.to_string()))?;
-    app.with_song(|song| song.finish_save(&info, revision))?;
+    app.with_song(|song| {
+        song.finish_save(&info, revision);
+        // Under another name the song keeps its view; losing that is not worth an error.
+        let _ = song.keep_data(app.song_data.get());
+    })?;
     app.remember(&info.path);
     Ok(Reply::Value(serde_json::json!({
         "status": "saved",
@@ -420,13 +424,18 @@ pub fn view_state(app: &Arc<App>, _: &Request) -> Answer {
     })?))
 }
 
-/// The song and its view in one: `{"song": …, "view": {…}|null}`.
+/// The song, its view in the last session and what is remembered about it
+/// ([`crate::SongData`]) in one: `{"song": …, "view": {…}|null, "data": {…}}`.
 pub fn session_state(app: &Arc<App>, _: &Request) -> Answer {
     Ok(Reply::JsonText(app.with_song(|song| {
         let view = song
             .view_state()
             .map_or("null".to_string(), |v| v.to_string());
-        format!(r#"{{"song":{},"view":{view}}}"#, song.info_json())
+        let data = Value::Object(song.data(app.song_data.get()).clone());
+        format!(
+            r#"{{"song":{},"view":{view},"data":{data}}}"#,
+            song.info_json()
+        )
     })?))
 }
 
@@ -435,6 +444,27 @@ pub fn set_view_state(app: &Arc<App>, request: &Request) -> Answer {
     let view: Value = serde_json::from_str(&request.json_text("view"))
         .map_err(|e| Failure::Invalid(e.to_string()))?;
     app.with_song(|song| song.set_view(view))?;
+    Ok(Reply::Empty)
+}
+
+/// What is remembered about the song for the person using it, by key: `{"view": …}`.
+pub fn song_data(app: &Arc<App>, _: &Request) -> Answer {
+    Ok(Reply::Value(app.with_song(|song| {
+        Value::Object(song.data(app.song_data.get()).clone())
+    })?))
+}
+
+/// Remembers `value` (JSON; null forgets it) about the song under `key`. The song doesn't
+/// change by it.
+pub fn set_song_data(app: &Arc<App>, request: &Request) -> Answer {
+    let key = request.text("key").unwrap_or_default();
+    if key.is_empty() {
+        return Err(Failure::Invalid("no key".into()));
+    }
+    let value: Value = serde_json::from_str(&request.json_text("value"))
+        .map_err(|e| Failure::Invalid(e.to_string()))?;
+    app.with_song(|song| song.set_data(app.song_data.get(), &key, value))?
+        .map_err(|e| Failure::Internal(e.to_string()))?;
     Ok(Reply::Empty)
 }
 

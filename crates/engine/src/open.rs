@@ -1,19 +1,22 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Making an [`Engine`]: from a score, a Guitar Pro file, a native file or a blank song, and
+//! Making an [`Engine`]: from a score, another program's file, a native file or a blank song, and
 //! replacing the song of an engine that is already open.
 
 use std::time::Instant;
 
 use document::Document;
 use layout::{Layout, Options};
-use model::Score;
+use model::{ImportReport, Score};
 
 use crate::{
     Engine, Error, NativeExtras, OpenTimings, Opened, ViewMode, demo, edit, next_generation,
     stylesheet,
 };
+
+/// What an importer gives.
+type Imported = (Score, ImportReport);
 
 impl Engine {
     pub fn from_score(score: Score) -> Result<Engine, Error> {
@@ -30,22 +33,68 @@ impl Engine {
 
     /// Opens a Guitar Pro file from its bytes.
     pub fn from_gp(bytes: &[u8]) -> Result<Engine, Error> {
+        Ok(Engine::import(bytes, Engine::read_gp)?.0)
+    }
+
+    fn read_gp(bytes: &[u8]) -> Result<Imported, Error> {
+        let import = io_gp::import(bytes)?;
+        let report = import.info.report();
+        Ok((import.score, report))
+    }
+
+    fn read_tuxguitar(bytes: &[u8]) -> Result<Imported, Error> {
+        let import = io_tuxguitar::import(bytes)?;
+        Ok((import.score, import.report))
+    }
+
+    fn read_midi(bytes: &[u8]) -> Result<Imported, Error> {
+        let import = io_midi::import(bytes)?;
+        Ok((import.score, import.report))
+    }
+
+    fn read_musescore(bytes: &[u8]) -> Result<Imported, Error> {
+        let import = io_mscz::import(bytes)?;
+        Ok((import.score, import.report))
+    }
+
+    fn read_musicxml(bytes: &[u8]) -> Result<Imported, Error> {
+        let import = io_musicxml::import(bytes)?;
+        Ok((import.score, import.report))
+    }
+
+    /// Opens what an importer reads, and measures it.
+    fn import(
+        bytes: &[u8],
+        read: fn(&[u8]) -> Result<Imported, Error>,
+    ) -> Result<(Engine, ImportReport), Error> {
         let started = Instant::now();
-        let score = io_gp::import(bytes)?.score;
+        let (score, report) = read(bytes)?;
         let import = started.elapsed().as_secs_f64() * 1000.0;
         let mut engine = Engine::from_score(score)?;
         engine.open_timings.import = import;
-        Ok(engine)
+        Ok((engine, report))
     }
 
     /// Opens a song from its bytes: a Taktloft file (sniffed: a ZIP whose first entry is the
-    /// `mimetype`) or a Guitar Pro file.
+    /// `mimetype`), a TuxGuitar, MIDI, MuseScore or MusicXML file or a Guitar Pro file.
     pub fn from_bytes(bytes: &[u8]) -> Result<(Engine, Opened), Error> {
         if io_native::is_native(bytes) {
-            Ok((Engine::from_native(bytes)?, Opened::Native))
-        } else {
-            Ok((Engine::from_gp(bytes)?, Opened::GuitarPro))
+            return Ok((Engine::from_native(bytes)?, Opened::Native));
         }
+        let read = if io_tuxguitar::is_tuxguitar(bytes) {
+            Engine::read_tuxguitar
+        } else if io_midi::is_midi(bytes) {
+            Engine::read_midi
+        } else if io_mscz::is_musescore(bytes) {
+            // Before MusicXML: both can be archives with a container that names the score.
+            Engine::read_musescore
+        } else if io_musicxml::is_musicxml(bytes) {
+            Engine::read_musicxml
+        } else {
+            Engine::read_gp
+        };
+        let (engine, report) = Engine::import(bytes, read)?;
+        Ok((engine, Opened::Imported(report)))
     }
 
     /// Opens a Taktloft file: the snapshot, the updates after it, the blobs.
@@ -83,6 +132,10 @@ impl Engine {
             mode: ViewMode::Horizontal,
             page_width: 0.0,
             sent,
+            sent_pages: Vec::new(),
+            pages_out: Vec::new(),
+            dropped: Vec::new(),
+            line_fits: false,
             generation: 0,
             open_timings: OpenTimings::default(),
             clipboard: None,

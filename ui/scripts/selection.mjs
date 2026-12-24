@@ -109,7 +109,7 @@ const band = await page.evaluate(() => {
   const v = window.taktloft.view;
   if (!v.band) return null;
   const area = v.bandArea(v.band);
-  const extent = area?.staves && v.stavesExtent(area.staves);
+  const extent = area?.staves && v.stavesExtent(area.staves, 0);
   const system = v.system;
   const model = system.modelStaves[0];
   const drawn = [model.standard, model.tab].filter((k) => k >= 0).map((k) => system.staves[k]);
@@ -206,8 +206,7 @@ await page.keyboard.press("Escape");
 // Start above the first staff, off any note (Ctrl on a note would move it).
 const above = await page.evaluate(() => {
   const v = window.taktloft.view;
-  const system = v.system;
-  return (v.columnY(v.visibleColumns()[0]) + system.staves[0].top - 3.5 - v.y) * v.scale;
+  return (v.columnY(v.visibleColumns()[0]) + v.columnStaves(v.visibleColumns()[0])[0].top - 3.5 - v.y) * v.scale;
 });
 await page.mouse.move(...(await at(left, above)));
 await page.keyboard.down("Control");

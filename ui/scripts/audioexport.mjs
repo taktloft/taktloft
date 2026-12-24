@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The audio export (#157) in a real browser, against `tools/devserver --demo` with the
-// SoundFont: the dialog (button and Ctrl+Shift+E), its choices, an export of the selected
+// SoundFont: the window "Print and export" at Audio (button and Ctrl+Shift+E), its choices, an export of the selected
 // bars as one FLAC file per track with the metronome (progress, then the files are
 // downloaded), and Cancel while an export runs.
 //
@@ -48,22 +48,22 @@ withDemo.searchParams.set("demo", "");
 await page.goto(withDemo.href);
 await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
 
-const dialog = page.locator("dialog.audio-export");
-const button = page.locator("#export-audio");
-check("the toolbar has Export audio", /Export/.test((await button.getAttribute("title")) ?? ""), await button.getAttribute("title"));
+const dialog = page.locator("dialog.export-window");
+const button = page.locator("#print-export");
+check("the toolbar has Print and export", /PDF, MusicXML, Guitar Pro, MIDI or audio/.test((await button.getAttribute("title")) ?? ""), await button.getAttribute("title"));
 
 // ---- The dialog -----------------------------------------------------------------------------
 
 await page.locator("#score").focus();
 await page.keyboard.press("Control+Shift+E");
 check("Ctrl+Shift+E opens it", await waitFor(() => dialog.isVisible(), 5000));
-const formats = await dialog.locator("#audio-export-format option").allInnerTexts();
+const formats = await dialog.locator("#export-audio-type option").allInnerTexts();
 check("four formats", formats.join("|") === "WAV|FLAC|MP3|Ogg Vorbis", formats);
-const qualities = () => dialog.locator("#audio-export-quality option").allInnerTexts();
-check("WAV: three depths, 24-bit chosen", (await qualities()).length === 3 && (await dialog.locator("#audio-export-quality").evaluate((s) => s.value)) === "24");
-await dialog.locator("#audio-export-format").selectOption("mp3");
+const qualities = () => dialog.locator("#export-audio-quality option").allInnerTexts();
+check("WAV: three depths, 24-bit chosen", (await qualities()).length === 3 && (await dialog.locator("#export-audio-quality").evaluate((s) => s.value)) === "24");
+await dialog.locator("#export-audio-type").selectOption("mp3");
 check("MP3: bit rates", (await qualities()).every((q) => /kbit\/s/.test(q)), await qualities());
-const range = (value) => dialog.locator(`input[name="audio-export-range"][value="${value}"]`);
+const range = (value) => dialog.locator(`input[name="export-audio-range"][value="${value}"]`);
 check("the whole song is chosen", await range("song").isChecked());
 check("nothing selected: no selection to export", await range("selection").isDisabled());
 check("not looping: no loop", await range("loop").isDisabled());
@@ -79,14 +79,14 @@ await dialog.waitFor({ state: "visible", timeout: 5000 });
 check("the selection can be exported", !(await range("selection").isDisabled()));
 check("it names the bars", /2–3/.test(await range("selection").locator("..").innerText()));
 await range("selection").check();
-await dialog.locator("#audio-export-format").selectOption("flac");
-await dialog.locator("#audio-export-quality").selectOption("16");
-await dialog.locator("#audio-export-per-track").check();
-await dialog.locator("#audio-export-metronome").check();
+await dialog.locator("#export-audio-type").selectOption("flac");
+await dialog.locator("#export-audio-quality").selectOption("16");
+await dialog.locator('input[name="export-audio-files"][value="tracks"]').check();
+await dialog.locator("#export-audio-metronome").check();
 
 const downloads = [];
 page.on("download", (d) => downloads.push(d));
-await dialog.locator("#audio-export-start").click();
+await dialog.locator("#export-start").click();
 await waitFor(async () => ["done", "failed"].includes((await api("api/export/status")).state));
 const first = await api("api/export/status");
 if (first.state === "failed" && /SoundFont/.test(first.error)) {
@@ -95,11 +95,10 @@ if (first.state === "failed" && /SoundFont/.test(first.error)) {
   // The dialog polls the status on its own clock: wait for it to show the error.
   check(
     "the dialog says why",
-    await waitFor(async () => /SoundFont/.test(await dialog.locator("#audio-export-state").innerText()), 10000),
+    await waitFor(async () => /SoundFont/.test(await dialog.locator("#export-state").innerText()), 10000),
   );
 } else {
-  check("the progress shows", await dialog.locator("#audio-export-progress").isVisible());
-  check("it finishes", await waitFor(async () => /Done/.test(await dialog.locator("#audio-export-state").innerText())));
+  check("it finishes", await waitFor(async () => /Done/.test(await dialog.locator("#export-state").innerText())));
   const status = await api("api/export/status");
   check("one file per track and the metronome", status.state === "done" && status.files.length === tracks + 1, status);
   check(
@@ -107,7 +106,7 @@ if (first.state === "failed" && /SoundFont/.test(first.error)) {
     status.files?.every((f) => f.endsWith(".flac")) && status.files.some((f) => f.endsWith(" - Metronome.flac")),
     status.files,
   );
-  check("the dialog lists them", (await dialog.locator(".audio-export-list li").count()) === tracks + 1);
+  check("the dialog lists them", (await dialog.locator(".export-state li").count()) === tracks + 1);
   check("the browser downloads them", await waitFor(() => downloads.length === tracks + 1, 10000), downloads.length);
   if (downloads.length > 0) {
     const path = await downloads[0].path();
@@ -116,7 +115,7 @@ if (first.state === "failed" && /SoundFont/.test(first.error)) {
     check("a FLAC file", bytes.subarray(0, 4).toString("latin1") === "fLaC");
     check("with sound in it", bytes.length > 10_000, bytes.length);
   }
-  await dialog.locator("#audio-export-cancel").click();
+  await dialog.locator("#export-cancel").click();
   check("Close ends the dialog", await waitFor(async () => !(await dialog.isVisible()), 3000));
 
   // ---- Cancel while it runs -----------------------------------------------------------------
@@ -124,13 +123,14 @@ if (first.state === "failed" && /SoundFont/.test(first.error)) {
   await page.evaluate(() => window.taktloft.view.clearSelection());
   await button.click();
   await dialog.waitFor({ state: "visible", timeout: 5000 });
-  await dialog.locator("#audio-export-format").selectOption("wav");
-  await dialog.locator("#audio-export-mix").check();
-  await dialog.locator("#audio-export-start").click();
-  await dialog.locator("#audio-export-progress").waitFor({ state: "visible", timeout: 5000 });
-  await dialog.locator("#audio-export-cancel").click();
+  await dialog.locator("#export-audio-type").selectOption("wav");
+  await dialog.locator('input[name="export-audio-files"][value="mix"]').check();
+  await dialog.locator("#export-start").click();
+  await dialog.locator("#export-progress").waitFor({ state: "visible", timeout: 5000 });
+  await dialog.locator("#export-cancel").click();
   check("Cancel stops it", await waitFor(async () => (await api("api/export/status")).state === "cancelled", 20000));
-  check("and the dialog closes", await waitFor(async () => !(await dialog.isVisible()), 3000));
+  check("and the options are back", await waitFor(() => dialog.locator("#export-audio-type").isVisible(), 3000));
+  await page.keyboard.press("Escape");
 }
 
 check("no page errors", errors.length === 0, errors);
