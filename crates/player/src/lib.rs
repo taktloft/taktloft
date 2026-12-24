@@ -51,6 +51,7 @@ mod inserts;
 pub mod instruments;
 mod mix;
 mod offline;
+mod output;
 mod plan;
 mod player;
 pub mod presets;
@@ -70,6 +71,8 @@ pub use offline::{Rendered, Sounds, render};
 /// The window plugin editors belong to (the app's main window; issue #322).
 pub use plugins::{WindowId as NativeWindowId, set_editor_owner as set_plugin_window_owner};
 
+pub use audio::{DeviceInfo, FakeDevice, FakeOutputs, OutputRequest, device_choices};
+pub use output::{Fallback, OutputChoice, OutputState};
 pub use player::Player;
 pub use saved::{SavedInsert, SavedSong, SavedSound, SongKey, hash_bytes, migrate_old_settings};
 pub use session::{

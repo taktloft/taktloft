@@ -32,8 +32,9 @@ Facts used here, with sources: [`knowledge/plugin-hosting.md`](../../knowledge/p
    **shared mode**, whose callback size is the audio engine's period (typically 10 ms), so
    **128 frames on Windows means ASIO**: cpal's `asio` feature, exposed as `audio/asio` and
    `audiocheck/asio`. Its build downloads Steinberg's ASIO SDK (GPLv3 option since 2025) and
-   needs LLVM. If users without ASIO drivers need lower latency than 10 ms, we write our own
-   WASAPI exclusive/low-latency backend inside `crates/audio` later; cpal doesn't offer it.
+   needs LLVM. For lower latency than 10 ms without an ASIO driver, `crates/audio` has its own
+   WASAPI exclusive backend (`exclusive.rs`, through the `wasapi` crate, #203); cpal doesn't
+   offer one.
 2. **Engine shape** (`crates/audio`): the device callback owns the `Graph` (tracks: instrument
    → inserts, summed into a master chain) and advances the transport; each track's `Sequence`
    emits sample-accurate events for the callback's window. The main thread talks to it through

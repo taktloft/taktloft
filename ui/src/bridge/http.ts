@@ -44,7 +44,9 @@ import {
   type InsertState,
   type InstrumentEntry,
   type MixChange,
+  type AudioOutput,
   type MixState,
+  type OutputChoice,
   type PlaybackStatus,
   type PlaySettings,
   type PluginList,
@@ -86,6 +88,9 @@ export class HttpTransport implements Transport {
   }
   columns(from: number, to: number) {
     return this.bytes(`api/columns?from=${from}&to=${to}`);
+  }
+  async setChecks(bars: boolean, notes: boolean) {
+    await fetch(`api/checks?bars=${bars ? 1 : 0}&notes=${notes ? 1 : 0}`, { method: "POST" });
   }
   async showTracks(tracks: number[] | null, width: number, kind: LayoutKind, room: number) {
     const list = tracks === null ? "" : `&tracks=${tracks.join(",")}`;
@@ -273,6 +278,25 @@ export class HttpTransport implements Transport {
   async playback(): Promise<PlaybackStatus> {
     const response = await fetch("api/playback");
     return (await response.json()) as PlaybackStatus;
+  }
+  private async output(path: string, init?: RequestInit): Promise<AudioOutput> {
+    const response = await fetch(path, init);
+    if (!response.ok) throw new Error(await response.text());
+    return (await response.json()) as AudioOutput;
+  }
+  audioOutput(): Promise<AudioOutput> {
+    return this.output("api/audio-output");
+  }
+  setAudioOutput(choice: OutputChoice): Promise<AudioOutput> {
+    const params = new URLSearchParams({
+      ...(choice.device ? { id: choice.device.id, name: choice.device.name } : {}),
+      exclusive: choice.exclusive ? "1" : "0",
+      buffer: String(choice.buffer),
+    });
+    return this.output(`api/audio-output?${params}`, { method: "POST" });
+  }
+  testSound(): Promise<AudioOutput> {
+    return this.output("api/audio-output/test", { method: "POST" });
   }
   async mixer(): Promise<MixState> {
     const response = await fetch("api/mixer");

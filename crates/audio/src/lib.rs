@@ -26,8 +26,14 @@
 mod alloc;
 mod automation;
 mod device;
+#[cfg(windows)]
+mod exclusive;
+mod fake;
 mod graph;
 mod mixer;
+mod output;
+#[cfg(any(windows, test))]
+mod pcm;
 mod pool;
 mod processor;
 mod realtime;
@@ -36,11 +42,13 @@ mod stats;
 
 pub use alloc::{CountingAllocator, audio_thread_allocations, is_audio_thread, set_audio_thread};
 pub use automation::{Automation, Knot, Lane, Levels, Param};
-pub use device::{DeviceInfo, Engine, Output, OutputRequest, list_devices};
+pub use device::{Engine, StartError};
+pub use fake::{FakeDevice, FakeOutputs};
 pub use graph::{
     Command, Cue, Discard, Graph, Insert, InsertChange, MAX_INSERTS, NewInstrument, Silence, Track,
 };
 pub use mixer::{MASTER, MIN_DB, Mixer, db_to_gain, gain_to_db, pan_gains};
+pub use output::{DeviceInfo, Fallback, Output, OutputRequest, device_choices, list_devices};
 pub use processor::{Actions, BEND_RANGE, Event, EventKind, Processor};
 pub use sequence::{Control, ControlKind, Note, Sequence};
 pub use stats::{Stats, StatsSnapshot};
@@ -54,10 +62,15 @@ pub const MAX_BLOCK: usize = 1024;
 pub enum Error {
     #[error("audio device: {0}")]
     Device(#[from] cpal::Error),
+    #[cfg(windows)]
+    #[error("audio device: {0}")]
+    Exclusive(#[from] wasapi::WasapiError),
     #[error("no audio host named {0:?} (available: {1})")]
     UnknownHost(String, String),
     #[error("no output device matching {0:?}")]
     NoDevice(String),
+    #[error("the music is playing")]
+    Busy,
     #[error("the device offers no output format we can use ({0})")]
     NoFormat(String),
     #[error("the audio thread did not hand back the graph within {0} ms")]

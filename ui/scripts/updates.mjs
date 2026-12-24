@@ -80,7 +80,7 @@ check("Escape closes the panel", !(await popover.isVisible()));
 await page.click("#settings");
 await page.waitForSelector(".settings");
 const section = page.locator('.settings-section[data-section="updates"]');
-check("the settings have an Updates section", (await section.locator("h2").textContent()) === "Updates");
+check("the settings have an Updates section", (await section.locator("h3").textContent()) === "Updates");
 const automatic = section.locator('[data-setting-control="checkUpdates"]');
 const prereleases = section.locator('[data-setting-control="prereleases"]');
 check("looking by itself is on", await automatic.isChecked());

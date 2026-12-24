@@ -2,48 +2,34 @@
    SPDX-License-Identifier: GPL-3.0-or-later */
 
 /* The settings (settings.tsx, shortcut-editor.tsx): in a panel of the dock, or a dialog over
-   the start page. Theme tokens only, so both themes and every accent work. */
-
-.settings {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  height: 100%;
-  overflow: auto;
-  padding: 4px 16px 16px;
-  box-sizing: border-box;
-  background: var(--panel);
-  color: var(--text);
-  white-space: normal;
-}
+   the start page. The list of topics and the search are widgets/topics.css. Theme tokens only,
+   so both themes and every accent work. */
 
 .settings-section {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px 0 14px;
-  border-bottom: 1px solid var(--line);
+  gap: 8px;
 }
 
-.settings-section:last-child {
-  border-bottom: none;
+.settings .style-body .pending:empty {
+  display: none;
 }
 
-.settings-section h2 {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+.settings-section + .settings-section {
+  margin-top: 18px;
+}
+
+.topic-panel.settings .settings-section h3 {
+  margin: 4px 0 0;
 }
 
 /* One setting: the label on the left, the control on the right, the hint below. */
 .setting {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 4px 12px;
+  gap: 2px 12px;
+  min-height: 30px;
 }
 
 .setting > label,
@@ -66,13 +52,7 @@
 
 .setting select {
   min-width: 9em;
-}
-
-.setting input[type="checkbox"] {
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  accent-color: var(--primary);
+  max-width: 100%;
 }
 
 .setting-range {
@@ -126,6 +106,22 @@
 .settings input:focus-visible {
   outline: 2px solid var(--primary-text);
   outline-offset: 2px;
+}
+
+/* Below the audio output's settings: what is wrong with the choice, the test sound. */
+.output-extra {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.output-problem {
+  color: var(--text);
+}
+
+.output-problem:empty {
+  display: none;
 }
 
 /* The accent colour. */
@@ -206,7 +202,7 @@
   color: var(--danger);
 }
 
-.shortcut-group h3 {
+.shortcut-group h4 {
   margin: 8px 0 4px;
   font-size: 12px;
   font-weight: 600;
@@ -308,8 +304,8 @@
   zoom: var(--ui-zoom);
   display: flex;
   flex-direction: column;
-  width: min(36em, calc(100vw - 32px));
-  height: min(44em, calc(100vh - 32px));
+  width: min(56em, calc(100vw / var(--ui-zoom) - 32px));
+  height: min(46em, calc(100vh / var(--ui-zoom) - 32px));
   padding: 0;
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -341,27 +337,4 @@
 #settings-dialog .settings {
   flex: 1;
   min-height: 0;
-}
-
-/* The status bar's fields (#723): two columns, one under the other where they don't fit. */
-.setting-subheading {
-  margin: 10px 0 4px;
-}
-
-.setting-columns {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 0 24px;
-}
-
-.setting-column {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-bottom: 8px;
-}
-
-.setting-column h3 {
-  margin: 4px 0;
-  font-size: inherit;
 }
