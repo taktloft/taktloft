@@ -8,7 +8,7 @@
 //! the end of a system. Where the row is, is `Lanes::text`.
 
 use super::Builder;
-use model::Id;
+use model::{Id, TextStyle};
 
 use crate::display::{TextTarget, color};
 use crate::glyphs::text_width;
@@ -54,6 +54,7 @@ impl<'a> Builder<'a, '_> {
 
     /// The texts of a model staff in the order of their beats (at one beat: of its voices).
     fn texts(&self, model: usize) -> Vec<Text<'a>> {
+        let size = self.text_size(TextStyle::FreeText, TEXT_SIZE);
         let mut found: Vec<_> = self
             .slots
             .iter()
@@ -72,7 +73,7 @@ impl<'a> Builder<'a, '_> {
                 event,
                 beat,
                 text,
-                width: text_width(text) * TEXT_SIZE,
+                width: text_width(text) * size,
             })
             .collect()
     }
@@ -99,6 +100,7 @@ impl<'a> Builder<'a, '_> {
                 continue;
             };
             let texts = self.texts(model);
+            let size = self.text_size(TextStyle::FreeText, TEXT_SIZE);
             let (mut starts, _) = leftmost(&texts, x);
             // From the right: at the beat, or as much further left as what follows asks for.
             let mut end = width - AT_BAR_LINE;
@@ -109,7 +111,7 @@ impl<'a> Builder<'a, '_> {
             self.row(drawn, Row::Text);
             for (start, text) in starts.into_iter().zip(&texts) {
                 self.display
-                    .text(text.text, start, baseline, TEXT_SIZE, color::INK);
+                    .text(text.text, start, baseline, size, color::INK);
                 targets.extend(text.beat.map(|beat| TextTarget {
                     beat,
                     staff: model as u16,

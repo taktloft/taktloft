@@ -9,9 +9,14 @@
 //! JSON) and a [`StyleValue`]. The notation switches are a [`Switch`] each: **adding one**
 //! means a variant of [`Switch`] with its key and default ([`Switch::ALL`], [`Switch::key`],
 //! [`Switch::default_on`]); the store, the JSON and the defaults follow from that, and the
-//! code that draws the notation asks [`Stylesheet::switch`].
+//! code that draws the notation asks [`Stylesheet::switch`]. Settings with a few named values
+//! are a [`Choice`], numbers an [`Amount`] (`choices.rs`), in the same way.
 
 use crate::{Meta, MetaField};
+
+mod choices;
+
+pub use choices::{Amount, Choice, TextStyle};
 
 /// Paper sizes. Sizes in millimetres, portrait.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -23,16 +28,19 @@ pub enum Paper {
     Letter,
     Legal,
     Tabloid,
+    /// A size of its own: [`Amount::PaperWidth`] × [`Amount::PaperHeight`].
+    Custom,
 }
 
 impl Paper {
-    pub const ALL: [Paper; 6] = [
+    pub const ALL: [Paper; 7] = [
         Paper::A4,
         Paper::A3,
         Paper::A5,
         Paper::Letter,
         Paper::Legal,
         Paper::Tabloid,
+        Paper::Custom,
     ];
 
     /// Its key in the store and the JSON.
@@ -44,6 +52,7 @@ impl Paper {
             Paper::Letter => "letter",
             Paper::Legal => "legal",
             Paper::Tabloid => "tabloid",
+            Paper::Custom => "custom",
         }
     }
 
@@ -51,16 +60,17 @@ impl Paper {
         Paper::ALL.into_iter().find(|p| p.key() == key)
     }
 
-    /// Width and height in millimetres, portrait.
-    pub fn size_mm(self) -> (f32, f32) {
-        match self {
+    /// Width and height in millimetres, portrait; `None` for a size of its own.
+    pub fn size_mm(self) -> Option<(f32, f32)> {
+        Some(match self {
             Paper::A4 => (210.0, 297.0),
             Paper::A3 => (297.0, 420.0),
             Paper::A5 => (148.0, 210.0),
             Paper::Letter => (215.9, 279.4),
             Paper::Legal => (215.9, 355.6),
             Paper::Tabloid => (279.4, 431.8),
-        }
+            Paper::Custom => return None,
+        })
     }
 }
 
@@ -78,16 +88,85 @@ pub enum Switch {
     HideDynamics,
     /// Guitar Pro's "Hide tempo": no tempo marks (♩ = 120) above the system (they still play).
     HideTempo,
+    /// The title and subtitle on the first page.
+    ShowTitle,
+    /// The artist on the first page.
+    ShowArtist,
+    /// Who wrote the words and the music, on the first page.
+    ShowCredits,
+    /// The tuning and the capo on the first page.
+    ShowTuning,
+    /// The header line also on the first page, which has the title block.
+    HeaderFirstPage,
+    /// The last system reaches the right margin, too.
+    StretchLast,
+    /// The systems of a page are spread down to its bottom margin.
+    SpreadSystems,
+    /// 4/4 and 2/2 as C and ¢.
+    CommonTime,
+    /// Section names in a frame.
+    SectionFrame,
+    /// Rests in the tab.
+    TabRests,
+    /// The rhythm of a tab that stands alone, without standard notation.
+    TabStems,
+    /// The word TAB at the start of a tab staff.
+    TabClef,
+    /// Beams are level instead of following the notes.
+    FlatBeams,
+    /// The marks for a triplet feel and for free time.
+    FeelMarks,
+    /// Crescendo and decrescendo hairpins.
+    Hairpins,
+    /// The free texts above the beats.
+    FreeTexts,
+    /// The lyrics.
+    Lyrics,
+    /// Down and up strokes of the pick.
+    PickStrokes,
+    /// H and P over hammer-ons and pull-offs.
+    LegatoLetters,
+    /// The dashed line after P.M. and let ring.
+    TechniqueLines,
+    /// The names of the chords.
+    ChordNames,
+    /// The finger numbers in chord diagrams.
+    ChordFingers,
+    /// The signs for open and muted strings over chord diagrams.
+    ChordOpenMuted,
 }
 
 impl Switch {
     /// Every switch, in the order the stylesheet lists them.
-    pub const ALL: [Switch; 5] = [
+    pub const ALL: [Switch; 28] = [
         Switch::HideTabRhythm,
         Switch::HideChordDiagrams,
         Switch::HideDynamics,
         Switch::HideTempo,
         Switch::BarNumbers,
+        Switch::ShowTitle,
+        Switch::ShowArtist,
+        Switch::ShowCredits,
+        Switch::ShowTuning,
+        Switch::HeaderFirstPage,
+        Switch::StretchLast,
+        Switch::SpreadSystems,
+        Switch::CommonTime,
+        Switch::SectionFrame,
+        Switch::TabRests,
+        Switch::TabStems,
+        Switch::TabClef,
+        Switch::FlatBeams,
+        Switch::FeelMarks,
+        Switch::Hairpins,
+        Switch::FreeTexts,
+        Switch::Lyrics,
+        Switch::PickStrokes,
+        Switch::LegatoLetters,
+        Switch::TechniqueLines,
+        Switch::ChordNames,
+        Switch::ChordFingers,
+        Switch::ChordOpenMuted,
     ];
 
     /// Its key in the store and the JSON.
@@ -98,6 +177,29 @@ impl Switch {
             Switch::BarNumbers => "barNumbers",
             Switch::HideDynamics => "hideDynamics",
             Switch::HideTempo => "hideTempo",
+            Switch::ShowTitle => "showTitle",
+            Switch::ShowArtist => "showArtist",
+            Switch::ShowCredits => "showCredits",
+            Switch::ShowTuning => "showTuning",
+            Switch::HeaderFirstPage => "headerFirstPage",
+            Switch::StretchLast => "stretchLastSystem",
+            Switch::SpreadSystems => "spreadSystems",
+            Switch::CommonTime => "commonTime",
+            Switch::SectionFrame => "sectionFrame",
+            Switch::TabRests => "tabRests",
+            Switch::TabStems => "tabStems",
+            Switch::TabClef => "tabClef",
+            Switch::FlatBeams => "flatBeams",
+            Switch::FeelMarks => "feelMarks",
+            Switch::Hairpins => "hairpins",
+            Switch::FreeTexts => "freeTexts",
+            Switch::Lyrics => "lyrics",
+            Switch::PickStrokes => "pickStrokes",
+            Switch::LegatoLetters => "legatoLetters",
+            Switch::TechniqueLines => "techniqueLines",
+            Switch::ChordNames => "chordNames",
+            Switch::ChordFingers => "chordFingers",
+            Switch::ChordOpenMuted => "chordOpenMuted",
         }
     }
 
@@ -107,8 +209,31 @@ impl Switch {
             Switch::HideTabRhythm
             | Switch::HideChordDiagrams
             | Switch::HideDynamics
-            | Switch::HideTempo => false,
-            Switch::BarNumbers => true,
+            | Switch::HideTempo
+            | Switch::HeaderFirstPage
+            | Switch::StretchLast
+            | Switch::SpreadSystems
+            | Switch::CommonTime
+            | Switch::SectionFrame
+            | Switch::FlatBeams => false,
+            Switch::BarNumbers
+            | Switch::ShowTitle
+            | Switch::ShowArtist
+            | Switch::ShowCredits
+            | Switch::ShowTuning
+            | Switch::TabRests
+            | Switch::TabStems
+            | Switch::TabClef
+            | Switch::FeelMarks
+            | Switch::Hairpins
+            | Switch::FreeTexts
+            | Switch::Lyrics
+            | Switch::PickStrokes
+            | Switch::LegatoLetters
+            | Switch::TechniqueLines
+            | Switch::ChordNames
+            | Switch::ChordFingers
+            | Switch::ChordOpenMuted => true,
         }
     }
 
@@ -156,6 +281,8 @@ pub enum StyleField {
     Header(Align),
     Footer(Align),
     Switch(Switch),
+    Choice(Choice),
+    Amount(Amount),
 }
 
 /// Margins can be 0 to this many millimetres.
@@ -180,6 +307,8 @@ impl StyleField {
         out.extend(Align::ALL.map(StyleField::Header));
         out.extend(Align::ALL.map(StyleField::Footer));
         out.extend(Switch::ALL.map(StyleField::Switch));
+        out.extend(Choice::ALL.map(StyleField::Choice));
+        out.extend(Amount::ALL.map(StyleField::Amount));
         out
     }
 
@@ -196,6 +325,8 @@ impl StyleField {
             StyleField::Header(a) => format!("header{}", a.suffix()),
             StyleField::Footer(a) => format!("footer{}", a.suffix()),
             StyleField::Switch(s) => s.key().into(),
+            StyleField::Choice(c) => c.key().into(),
+            StyleField::Amount(a) => a.key().into(),
         }
     }
 
@@ -205,7 +336,8 @@ impl StyleField {
 }
 
 /// The value of a [`StyleField`]: switches and the orientation are `Bool`, margins and the
-/// staff size `Number` (millimetres), the paper and the header and footer texts `Text`.
+/// staff size `Number` (millimetres), the paper and the header and footer texts `Text`; a
+/// [`Choice`] is the `Text` of its option's key, an [`Amount`] a `Number`.
 #[derive(Clone, Debug, PartialEq)]
 pub enum StyleValue {
     Bool(bool),
@@ -225,6 +357,10 @@ pub struct Stylesheet {
     pub footer: [String; 3],
     /// The switches that are on (bits of [`Switch`]).
     switches: u64,
+    /// The chosen option of each [`Choice`], in the order of [`Choice::ALL`].
+    choices: [&'static str; Choice::ALL.len()],
+    /// Each [`Amount`], in the order of [`Amount::ALL`].
+    amounts: [f32; Amount::ALL.len()],
 }
 
 impl Default for Stylesheet {
@@ -240,6 +376,8 @@ impl Default for Stylesheet {
                 .iter()
                 .filter(|s| s.default_on())
                 .fold(0, |bits, s| bits | s.bit()),
+            choices: Choice::ALL.map(Choice::default_option),
+            amounts: Amount::ALL.map(Amount::default_value),
         }
     }
 }
@@ -257,6 +395,39 @@ impl Stylesheet {
         }
     }
 
+    /// The key of the chosen option.
+    pub fn choice(&self, choice: Choice) -> &'static str {
+        self.choices[choice as usize]
+    }
+
+    /// Chooses the option with the key `option`; `false` if there is none.
+    pub fn set_choice(&mut self, choice: Choice, option: &str) -> bool {
+        let known = choice.options().iter().find(|o| **o == option);
+        if let Some(option) = known {
+            self.choices[choice as usize] = option;
+        }
+        known.is_some()
+    }
+
+    pub fn amount(&self, amount: Amount) -> f32 {
+        self.amounts[amount.index()]
+    }
+
+    /// Sets a number; `false` if it is out of range.
+    pub fn set_amount(&mut self, amount: Amount, value: f32) -> bool {
+        let (low, high) = amount.range();
+        let fits = (low..=high).contains(&value);
+        if fits {
+            self.amounts[amount.index()] = value;
+        }
+        fits
+    }
+
+    /// The size of a kind of text as a factor: 1 is the usual one.
+    pub fn text_size(&self, style: TextStyle) -> f32 {
+        self.amount(Amount::TextSize(style)) / 100.0
+    }
+
     pub fn get(&self, field: StyleField) -> StyleValue {
         match field {
             StyleField::Paper => StyleValue::Text(self.paper.key().into()),
@@ -269,6 +440,8 @@ impl Stylesheet {
             StyleField::Header(a) => StyleValue::Text(self.header[a.index()].clone()),
             StyleField::Footer(a) => StyleValue::Text(self.footer[a.index()].clone()),
             StyleField::Switch(s) => StyleValue::Bool(self.switch(s)),
+            StyleField::Choice(c) => StyleValue::Text(self.choice(c).into()),
+            StyleField::Amount(a) => StyleValue::Number(self.amount(a)),
         }
     }
 
@@ -314,6 +487,8 @@ impl Stylesheet {
                 None => return false,
             },
             (StyleField::Switch(s), StyleValue::Bool(on)) => self.set_switch(s, on),
+            (StyleField::Choice(c), StyleValue::Text(key)) => return self.set_choice(c, &key),
+            (StyleField::Amount(a), StyleValue::Number(n)) => return self.set_amount(a, n),
             _ => return false,
         }
         true
@@ -321,7 +496,10 @@ impl Stylesheet {
 
     /// The paper's width and height in millimetres, turned for landscape.
     pub fn page_mm(&self) -> (f32, f32) {
-        let (w, h) = self.paper.size_mm();
+        let (w, h) = self.paper.size_mm().unwrap_or((
+            self.amount(Amount::PaperWidth),
+            self.amount(Amount::PaperHeight),
+        ));
         if self.landscape { (h, w) } else { (w, h) }
     }
 
@@ -369,68 +547,4 @@ pub fn fill_in(text: &str, meta: &Meta, page: usize, pages: usize) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn keys_round_trip_and_are_unique() {
-        let all = StyleField::all();
-        for field in &all {
-            assert_eq!(StyleField::from_key(&field.key()), Some(*field));
-        }
-        let mut keys: Vec<String> = all.iter().map(|f| f.key()).collect();
-        keys.sort();
-        keys.dedup();
-        assert_eq!(keys.len(), all.len());
-        for paper in Paper::ALL {
-            assert_eq!(Paper::from_key(paper.key()), Some(paper));
-        }
-    }
-
-    #[test]
-    fn set_checks_kind_and_range() {
-        let mut style = Stylesheet::default();
-        assert!(style.switch(Switch::BarNumbers));
-        assert!(!style.switch(Switch::HideTabRhythm));
-        assert!(style.set(
-            StyleField::Switch(Switch::BarNumbers),
-            StyleValue::Bool(false)
-        ));
-        assert!(!style.switch(Switch::BarNumbers));
-        assert!(!style.set(StyleField::MarginTop, StyleValue::Number(-1.0)));
-        assert!(!style.set(StyleField::MarginTop, StyleValue::Bool(true)));
-        assert!(!style.set(StyleField::StaffSize, StyleValue::Number(20.0)));
-        assert!(!style.set(StyleField::Paper, StyleValue::Text("b5".into())));
-        assert!(style.set(StyleField::Paper, StyleValue::Text("letter".into())));
-        assert!(style.set(StyleField::Landscape, StyleValue::Bool(true)));
-        assert_eq!(style.page_mm(), (279.4, 215.9));
-        assert!(style.set(
-            StyleField::Header(Align::Right),
-            StyleValue::Text("%ARTIST%".into())
-        ));
-        assert_eq!(
-            style.get(StyleField::Header(Align::Right)),
-            StyleValue::Text("%ARTIST%".into())
-        );
-    }
-
-    #[test]
-    fn content_width_in_staff_spaces() {
-        // A4 portrait, 15 mm margins, 7 mm staves: 180 mm / 1.75 mm.
-        let style = Stylesheet::default();
-        assert!((style.content_width() - 180.0 / 1.75).abs() < 1e-3);
-    }
-
-    #[test]
-    fn fields_are_filled_in() {
-        let meta = Meta {
-            title: "Song".into(),
-            copyright: "© Band".into(),
-            ..Meta::default()
-        };
-        assert_eq!(
-            fill_in("%TITLE% – %PAGE%/%PAGES% %COPYRIGHT% %X%", &meta, 2, 5),
-            "Song – 2/5 © Band %X%"
-        );
-    }
-}
+mod tests;

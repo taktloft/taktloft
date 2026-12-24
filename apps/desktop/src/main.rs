@@ -57,7 +57,7 @@ use tauri::{
 };
 use tauri_plugin_dialog::DialogExt as _;
 use workspace::app::{App, Failure, Host, NATIVE_EXTENSION, Reply, Request, SaveAsk};
-use workspace::{IMPORT_EXTENSIONS, RecentFiles, SessionDir};
+use workspace::{IMPORT_EXTENSIONS, RecentFiles, SessionDir, SongData};
 
 mod browser;
 mod instruments;
@@ -560,6 +560,9 @@ fn main() -> ExitCode {
                 state.app.set_recent(
                     RecentFiles::new(dir.join("recent.json")).with_legacy(dir.join("recent.txt")),
                 );
+                state
+                    .app
+                    .set_song_data(SongData::new(dir.join("song-data.json")));
                 state
                     .app
                     .set_plugin_cache(dir.join(instruments::PLUGIN_CACHE));

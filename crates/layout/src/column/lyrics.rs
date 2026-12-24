@@ -8,7 +8,7 @@
 //! staff has lyrics, and where, is `Lanes::lyrics` (the layout decides, `Uses` counts the
 //! lines in use).
 
-use model::{Beat, lyric_line};
+use model::{Beat, TextStyle, lyric_line};
 
 use super::Builder;
 use crate::display::color;
@@ -32,12 +32,12 @@ fn parts(syllable: &str) -> (&str, bool) {
 }
 
 /// How wide a syllable is as drawn, with the room its hyphen needs.
-fn lyric_width(syllable: &str) -> f32 {
+fn lyric_width(syllable: &str, size: f32) -> f32 {
     if syllable == "_" {
         return 0.0;
     }
     let (text, hyphen) = parts(syllable);
-    text_width(text) * LYRIC_SIZE + if hyphen { HYPHEN_ROOM } else { 0.0 }
+    text_width(text) * size + if hyphen { HYPHEN_ROOM } else { 0.0 }
 }
 
 impl Builder<'_, '_> {
@@ -52,6 +52,7 @@ impl Builder<'_, '_> {
     /// syllable written under it: (drawn staff, event, half the width). Empty for staves
     /// without lyrics.
     pub(super) fn lyric_reaches(&self) -> Vec<(usize, usize, f32)> {
+        let size = self.text_size(TextStyle::Lyrics, LYRIC_SIZE);
         let mut reaches = Vec::new();
         for model in 0..self.cx.layout.model_staves.len() {
             let Some(drawn) = self.lyrics_staff(model) else {
@@ -62,7 +63,7 @@ impl Builder<'_, '_> {
                     .beat
                     .lyrics
                     .iter()
-                    .map(|syllable| lyric_width(syllable))
+                    .map(|syllable| lyric_width(syllable, size))
                     .fold(0.0, f32::max);
                 if width > 0.0 {
                     reaches.push((drawn, slot.event, width / 2.0));
@@ -97,7 +98,7 @@ impl Builder<'_, '_> {
                 .map(|(event, _, beat)| (event, beat))
                 .collect();
             for line in 0..usize::from(lanes.lyric_lines) {
-                let baseline = first + line as f32 * LYRIC_LINE;
+                let baseline = first + self.text_size(TextStyle::Lyrics, line as f32 * LYRIC_LINE);
                 self.draw_lyric_line(&slots, line, baseline, x, width);
             }
         }
@@ -111,6 +112,7 @@ impl Builder<'_, '_> {
         x: &[f32],
         width: f32,
     ) {
+        let size = self.text_size(TextStyle::Lyrics, LYRIC_SIZE);
         // The syllables of this line with their beat's x, then where the next one is.
         let sung: Vec<(f32, &str)> = slots
             .iter()
@@ -123,7 +125,7 @@ impl Builder<'_, '_> {
             let next = sung.get(k + 1).map(|&(next_at, next_text)| {
                 // The next syllable's left edge (an extender has no text).
                 (next_at
-                    - lyric_width(next_text).min(text_width(parts(next_text).0) * LYRIC_SIZE) / 2.0)
+                    - lyric_width(next_text, size).min(text_width(parts(next_text).0) * size) / 2.0)
                     .max(at)
             });
             if syllable == "_" {
@@ -136,9 +138,9 @@ impl Builder<'_, '_> {
                 continue;
             }
             let (text, hyphen) = parts(syllable);
-            let text_w = text_width(text) * LYRIC_SIZE;
+            let text_w = text_width(text) * size;
             self.display
-                .text(text, at - text_w / 2.0, baseline, LYRIC_SIZE, color::INK);
+                .text(text, at - text_w / 2.0, baseline, size, color::INK);
             if hyphen {
                 // Centred between this syllable and the next; at the end of the column,
                 // between it and the bar line.

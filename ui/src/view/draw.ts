@@ -3,16 +3,18 @@
 
 // Drawing a frame: the score, the cursor, the ghost rest and the gestures.
 
-import { type ModelStaff, START } from "../bridge/protocol";
+import { type ModelStaff, PAGE, START } from "../bridge/protocol";
 import {
   ROLE_CURSOR,
   ROLE_CURSOR_EDGE,
+  ROLE_DESK,
   ROLE_GHOST,
+  ROLE_PAPER,
+  ROLE_PAPER_EDGE,
   ROLE_SELECTION,
   ROLE_STAFF_LINE,
 } from "../renderer";
 import type { GhostDuration } from "./types";
-import { PAGE_MARGIN } from "./constants";
 import { ViewRelayout } from "./relayout";
 
 const STAFF_LINE = 0.13;
@@ -38,17 +40,19 @@ export abstract class ViewDraw extends ViewRelayout {
     const columns: [number, number, number][] = [];
     let missing = false;
     if (this.isPage) {
+      this.drawPaper(columns);
       const [firstSystem, lastSystem] = this.visibleSystems();
       for (let k = firstSystem; k <= lastSystem; k++) {
         const info = this.systems[k];
-        const top = this.systemTop(k);
+        if (!info) continue;
+        const [left, top] = [this.systemLeft(k), this.systemTop(k)];
         for (const staff of this.stavesOf(k)) {
           for (let line = 0; line < staff.lines; line++) {
             const y = top + staff.top + line * staff.lineSpacing;
-            this.background.push(PAGE_MARGIN, y, PAGE_MARGIN + info.width, y, STAFF_LINE, ROLE_STAFF_LINE);
+            this.background.push(left + info.indent, y, left + info.width, y, STAFF_LINE, ROLE_STAFF_LINE);
           }
         }
-        if (k > 0 && this.renderer.hasColumn(START + info.first)) columns.push([START + info.first, PAGE_MARGIN, top]);
+        if (k > 0 && this.renderer.hasColumn(START + info.first)) columns.push([START + info.first, left + info.indent, top]);
       }
     } else {
       for (const staff of system.staves) {
@@ -72,6 +76,22 @@ export abstract class ViewDraw extends ViewRelayout {
     this.renderer.draw(this.camera(), this.background, columns, this.visibleStaves(), this.overlay, this.overlayGlyphs);
     for (const listener of this.cameraListeners) listener();
     if (missing) this.fetchMissing();
+  }
+
+  /** On paper: the desk, the sheets in view and their texts. */
+  private drawPaper(columns: [number, number, number][]): void {
+    const paper = this.paper;
+    if (!paper) return;
+    const [right, bottom] = [this.x + this.widthInStaffSpaces, this.y + this.canvas.clientHeight / this.scale];
+    this.background.push(this.x, this.y, right, bottom, 0, ROLE_DESK, 2);
+    const edge = 1 / this.scale;
+    const [first, last] = this.visiblePages();
+    for (let k = first; k <= last; k++) {
+      const { x, y } = paper.pages[k] ?? { x: 0, y: 0 };
+      this.background.push(x - edge, y - edge, x + paper.width + edge, y + paper.height + edge, 0, ROLE_PAPER_EDGE, 2);
+      this.background.push(x, y, x + paper.width, y + paper.height, 0, ROLE_PAPER, 2);
+      if (this.renderer.hasColumn(PAGE + k)) columns.push([PAGE + k, x, y]);
+    }
   }
 
   /** The rubber band and the ghost of a note being dragged. */

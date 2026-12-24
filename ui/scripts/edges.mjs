@@ -42,9 +42,7 @@ const PANELS = ["overview", "mixer", "automation", "inspector", "drumgrid", "set
 // failure message }, both regular expressions. They are reported as "known", not failed; one
 // that no longer happens is reported too, so the entry can go.
 // A whole case is listed while its layout is broken throughout; narrow the entry as it gets fixed.
-const KNOWN = [
-  { where: /^320x256@/, what: /./, issue: "#648" },
-];
+const KNOWN = [];
 
 const browser = await launchBrowser({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 let failed = 0;
@@ -92,7 +90,7 @@ async function open(width, height, size) {
  * clicked, and how the page scrolls. Runs in the page. */
 function inspect(rootSelector) {
   const SELECTOR =
-    'button, input:not([type="hidden"]), select, textarea, a[href], [role="tab"], [role="button"], [role="slider"], [role="menuitem"], [role="checkbox"], [role="radio"], [role="switch"]';
+    'button, input:not([type="hidden"]), select, textarea, a[href], [role="tab"], [role="button"], [role="slider"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="checkbox"], [role="radio"], [role="switch"]';
   const root = rootSelector ? document.querySelector(rootSelector) : document.body;
   const vw = document.documentElement.clientWidth;
   const vh = document.documentElement.clientHeight;
@@ -147,7 +145,10 @@ function inspect(rootSelector) {
       inCamera ||= camera;
       const clipX = camera || s.overflowX !== "visible";
       const clipY = camera || s.overflowY !== "visible";
-      if (!clipX && !clipY) continue;
+      if (!clipX && !clipY) {
+        if (s.position === "fixed") break;
+        continue;
+      }
       const ar = a.getBoundingClientRect();
       const scrollsX = camera || (/auto|scroll/.test(s.overflowX) && a.scrollWidth > a.clientWidth + 1);
       const scrollsY = camera || (/auto|scroll/.test(s.overflowY) && a.scrollHeight > a.clientHeight + 1);
@@ -170,6 +171,9 @@ function inspect(rootSelector) {
       if (clipY) [top, bottom] = [Math.max(top, ar.top), Math.min(bottom, ar.bottom)];
       // The message stack is in the browser's top layer: no ancestor above it clips it.
       if (a.matches(".message-stack")) break;
+      // Nor does one clip a box with a fixed position (a menu that opens from the ⋯ menu); if
+      // something did, the click below would miss the control.
+      if (s.position === "fixed") break;
     }
     // The window: the page itself may scroll (checked on its own below).
     const pageScrollsX = document.documentElement.scrollWidth > vw + 1;
@@ -397,6 +401,30 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
         await page.keyboard.press("Escape");
       }
       await page.evaluate(() => (document.getElementById("status").textContent = ""));
+    }
+    // The view dropdown and the zoom's menu (#144): in the toolbar, or in the compact ⋯ menu.
+    for (const [what, button] of [["view dropdown", "#view-mode"], ["zoom menu", "#zoom-level"]]) {
+      await checkDialog(page, `${label} ${what}`, `${button}-menu`, async () => {
+        if (!(await page.isVisible(button))) await page.click("#more", { timeout: 3000 });
+        await page.locator(button).scrollIntoViewIfNeeded({ timeout: 3000 });
+        await page.click(button, { timeout: 3000 });
+      });
+      if (await page.isVisible("#more-menu")) await page.click("#more", { timeout: 3000 });
+    }
+    // Page and style (#146): every subject, also as a narrow, low and floating panel.
+    {
+      await page.evaluate(() => window.taktloft.dock.show("pagestyle", true));
+      await page.waitForTimeout(250);
+      for (const subject of ["page", "header", "spacing", "text", "chords", "notation"]) {
+        const list = page.locator(".style-subject");
+        if (await list.count()) await list.selectOption(subject);
+        else await page.locator(`.style-nav [data-subject="${subject}"]`).evaluate((el) => el.click());
+        await page.waitForTimeout(80);
+        await checkPart(page, `${label} page and style: ${subject}`, ".page-style", stress);
+        if (shots) await page.screenshot({ path: `${shots}/${label}-style-${subject}.png` });
+      }
+      await page.evaluate(() => window.taktloft.dock.hide("pagestyle"));
+      await page.waitForTimeout(100);
     }
     // The compact layout's ⋯ menu (#647): the rest of the toolbar, every control reachable.
     if (await page.evaluate(() => document.body.dataset.compact === "true")) {

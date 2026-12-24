@@ -38,7 +38,7 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
-use model::{Bar, Id, InstrumentKind, Score, Switch, TimelineBar};
+use model::{Bar, Choice, Id, InstrumentKind, Score, Stylesheet, Switch, TextStyle, TimelineBar};
 use timing::Rational;
 
 mod access;
@@ -53,12 +53,15 @@ mod lanes;
 mod new;
 pub mod notation;
 mod page;
+mod page_text;
+mod pages;
 mod placement;
 mod rows;
 pub mod svg;
 
 pub use breaking::BreakRule;
 pub use lanes::{Lanes, SystemLanes};
+pub use pages::Sheet;
 pub use placement::Placement;
 
 use breaking::Breaker;
@@ -188,7 +191,7 @@ pub struct Layout {
     options: Options,
     /// The song's notation switches (its stylesheet), as they were when the layout was
     /// made: a change of the stylesheet makes a new layout.
-    style: model::Stylesheet,
+    style: Stylesheet,
     model_staves: Vec<ModelStaff>,
     staves: Vec<StaffLayout>,
     /// Per drawn staff: its technique lanes.
@@ -216,6 +219,8 @@ pub struct Layout {
     /// The horizontal view: where the staves and rows of its one long system are
     /// ([`Layout::fit_line`]).
     line: Placement,
+    /// How far the names of the tracks move in the first system and the others (on paper).
+    indents: [f32; 2],
     /// The page view: where the systems break. `None` in the horizontal view.
     page: Option<Page>,
     /// Page view: the columns of the systems as they are drawn (stretched), laid out on
@@ -234,6 +239,9 @@ pub struct SystemBreak {
     /// Width of the clefs and key signature before the first column (0 for the first system:
     /// its first column has them itself).
     pub start_width: f32,
+    /// Room for the names of the tracks, left of the staves and part of `start_width` (on
+    /// paper only).
+    pub indent: f32,
     /// Factor for the elastic part of the columns' spacing (1 = natural).
     pub scale: f32,
     /// The system's width, start and stretched columns together.
@@ -251,6 +259,8 @@ struct Page {
     placements: Vec<Placement>,
     /// Per column: x of its left edge in its system; one more for the end of the last.
     offsets: Vec<f32>,
+    /// The sheets the systems are on, in the view on paper ([`Layout::set_paper`]).
+    paper: Option<pages::Sheets>,
 }
 
 /// The bars of a staff with meter regions, computed once per layout pass; staves without

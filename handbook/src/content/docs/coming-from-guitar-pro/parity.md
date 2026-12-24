@@ -38,7 +38,7 @@ You need a free GitHub account.
 - [Import and export](https://github.com/taktloft/taktloft/issues?q=is:issue%20is:open%20label:gp-parity%20label:%22area:%20import%2Fexport%22%20sort:reactions-%2B1-desc):
   file formats, such as MusicXML, MIDI and PDF.
 - [Layout and print](https://github.com/taktloft/taktloft/issues?q=is:issue%20is:open%20label:gp-parity%20label:%22area:%20layout%20%26%20print%22%20sort:reactions-%2B1-desc):
-  paper pages, printing and the stylesheet.
+  printing, and line and page breaks of your own.
 - [Audio tracks](https://github.com/taktloft/taktloft/issues?q=is:issue%20is:open%20label:gp-parity%20label:%22area:%20audio%20tracks%22%20sort:reactions-%2B1-desc):
   a recording next to the notes, synced to the bars.
 

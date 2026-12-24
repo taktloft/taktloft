@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The page view in a real browser (ADR 0004): switches views, resizes, clicks, plays and checks
+// The continuous scroll (one of the five views, views.mjs) in a real browser (ADR 0004): switches views, resizes, clicks, plays and checks
 // the playhead moves from system to system. Needs `tools/devserver` with a song of a few dozen
 // bars (and a SoundFont for the playback part). Screenshots go to the directory given with
 // --shots (default: none).
@@ -17,7 +17,6 @@ const browser = await launchBrowser({
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required"],
 });
 const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
-await page.addInitScript(() => localStorage.setItem("view", "page"));
 await page.goto(demoUrl(url));
 await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
 
@@ -36,6 +35,7 @@ const settle = async () => {
   await page.waitForTimeout(200);
 };
 
+await view(() => window.taktloft.view.setMode("page"));
 await settle();
 const info = () =>
   view(() => {
@@ -54,7 +54,7 @@ const info = () =>
   });
 
 let state = await info();
-check(state.page, "starts in the page view (remembered)");
+check(state.page, "the continuous scroll");
 check(state.systems > 1, `several systems (${state.systems})`);
 check(state.first[0][0] === 0 && state.first.every((s, k) => k === 0 || s[0] === state.first[k - 1][1]), "systems follow each other");
 const staffSpaces = state.canvasWidth / state.scale;
@@ -119,7 +119,8 @@ await page.keyboard.press("Control+ArrowRight");
 await settle();
 check((await info()).cursor === last + 1, "Ctrl+Right moves the cursor into the next system");
 
-// Toggle with V: horizontal and back.
+// Toggle with V: horizontal and back. Chosen in the dropdown, so that V knows it.
+await view(() => window.taktloft.app.actions.setViewMode("page"));
 await page.locator("#score").focus();
 await page.keyboard.press("v");
 await settle();
@@ -243,6 +244,9 @@ if (play) {
 // goes a little right of the cursor when it needs room on its left (the lowest string's note
 // has ledger lines: 0.3 staff spaces), as the empty bar can't know it; it never goes left.
 await page.locator("#new-song").click();
+await page.waitForFunction(() => window.taktloft.app.state.song.tracks.length === 1, null, { timeout: 15000 });
+await settle();
+await view(() => window.taktloft.app.actions.setViewMode("page"));
 await page.waitForFunction(() => window.taktloft.view.isPage && window.taktloft.view.systems.length > 1 && window.taktloft.view.columns.get(0), null, { timeout: 15000 });
 await settle();
 await page.evaluate(() => document.getElementById("score").focus());

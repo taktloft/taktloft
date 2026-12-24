@@ -148,7 +148,7 @@ start the devserver with `--soundfont apps/desktop/sounds/MuseScore_General.sf3`
 
 GPL-3.0-or-later (plan §4.2); full text in [`LICENSE`](LICENSE) (and, with the other licences
 used, in [`LICENSES/`](LICENSES/GPL-3.0-or-later.txt)). The handbook and the format specification are CC-BY-4.0. The fonts in `crates/layout/fonts/`
-(Bravura, Noto Sans) are under the SIL Open Font License 1.1
+(Bravura, Noto Sans, Noto Serif) are under the SIL Open Font License 1.1
 ([`LICENSES/OFL-1.1.txt`](LICENSES/OFL-1.1.txt)), with their own licence files. Bundled sounds
 and third-party code keep their own licences: [`apps/desktop/licenses/NOTICES.md`](apps/desktop/licenses/NOTICES.md).
 

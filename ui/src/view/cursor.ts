@@ -13,9 +13,8 @@ import {
   StaffKind,
 } from "../bridge/protocol";
 import type { Cursor, Hit, SelectionState } from "./types";
-import { PAGE_MARGIN, SYSTEM_GAP } from "./constants";
 import { ViewSelectionEdges } from "./edges";
-import { staffAt, systemAt } from "./systems";
+import { staffAt } from "./systems";
 
 export abstract class ViewCursor extends ViewSelectionEdges {
   /** What is under a point of the canvas (CSS pixels), or null. */
@@ -27,11 +26,11 @@ export abstract class ViewCursor extends ViewSelectionEdges {
     let columnIndex: number;
     let staves = system.staves;
     if (this.isPage) {
-      const k = systemAt(this.systems, y);
-      if (k < 0 || y > this.systemTop(k) + this.systemHeight(k) + SYSTEM_GAP) return null;
+      const k = this.systemAt(x, y);
+      if (k < 0 || y > this.systemTop(k) + this.systemHeight(k) + this.spaceBelow(k)) return null;
       staves = this.stavesOf(k);
       y -= this.systemTop(k);
-      x -= PAGE_MARGIN;
+      x -= this.systemLeft(k);
       // The column whose left edge is the last one before x (the first column takes the start).
       const info = this.systems[k];
       columnIndex = info.first;
@@ -447,6 +446,10 @@ export abstract class ViewCursor extends ViewSelectionEdges {
     const found = { column, beat: { x: this.cursorX(column, cursor) } };
     if (this.isPage) {
       const k = this.systemOf(found.column.index);
+      if (this.paper) {
+        this.revealSystem(k, this.columnX(found.column.index) + found.beat.x);
+        return;
+      }
       const top = this.systemTop(k);
       const height = this.systemHeight(k);
       const visible = this.canvas.clientHeight / this.scale;

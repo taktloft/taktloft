@@ -36,6 +36,7 @@ mod meter;
 pub mod native;
 mod open;
 mod overview;
+mod pages;
 mod positions;
 pub mod protocol;
 mod session;
@@ -134,6 +135,8 @@ pub enum ViewMode {
     Horizontal,
     /// Systems that fill the view's width, one below the other.
     Page,
+    /// The systems on pages of the song's paper (`layout::Sheet`).
+    Paper,
 }
 
 pub struct Engine {
@@ -145,6 +148,10 @@ pub struct Engine {
     /// Per column: whether the UI has been sent it since the view started (page view: an edit
     /// sends only what the UI holds).
     sent: Vec<bool>,
+    /// The view on paper: the pages whose texts the UI holds, and those that go out with the
+    /// next update.
+    sent_pages: Vec<bool>,
+    pages_out: Vec<usize>,
     /// Columns the UI holds that look different after the last update and that it has to drop:
     /// it asks for them again when they come into view ([`Engine::nearest`]).
     dropped: Vec<usize>,

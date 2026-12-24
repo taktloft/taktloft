@@ -10,6 +10,7 @@ import type { AutomationSet, Config, CopyResult, EditorInfo, Overview, Transport
 import { listenForFileDrops } from "./filedrops";
 import { type Id, idText, parseIdText } from "./protocol";
 import type { UpdateState } from "./updates";
+import { kindArguments, type LayoutKind } from "./viewmodes";
 import {
   fixTabs,
   OpenFailure,
@@ -17,6 +18,7 @@ import {
   type RecentFile,
   type SaveResult,
   type SessionState,
+  type SongData,
   type SongInfo,
   type SongSource,
   type SongTabs,
@@ -80,14 +82,14 @@ export class TauriTransport implements Transport {
   atlas() {
     return this.bytes("atlas");
   }
-  view(width: number, page: boolean, room: number, keep?: number) {
-    return this.bytes("view", keep === undefined ? { width, page, room } : { width, page, room, keep });
+  view(width: number, kind: LayoutKind, room: number, keep?: number) {
+    return this.bytes("view", keep === undefined ? { width, ...kindArguments(kind), room } : { width, ...kindArguments(kind), room, keep });
   }
   columns(from: number, to: number) {
     return this.bytes("columns", { from, to });
   }
-  showTracks(tracks: number[] | null, width: number, page: boolean, room: number) {
-    return this.bytes("tracks", { tracks, width, page, room });
+  showTracks(tracks: number[] | null, width: number, kind: LayoutKind, room: number) {
+    return this.bytes("tracks", { tracks, width, ...kindArguments(kind), room });
   }
   async startFile(): Promise<StartFile> {
     return (await this.tauri.core.invoke("start_file")) as StartFile;
@@ -145,7 +147,13 @@ export class TauriTransport implements Transport {
   async sessionState(): Promise<SessionState> {
     const song = await this.songInfo();
     const view = JSON.parse((await this.tauri.core.invoke("view_state")) as string) as ViewState | null;
-    return { song, view };
+    return { song, view, data: await this.songData() };
+  }
+  async songData(): Promise<SongData> {
+    return (await this.tauri.core.invoke("song_data")) as SongData;
+  }
+  async setSongData(key: string, value: unknown): Promise<void> {
+    await this.tauri.core.invoke("set_song_data", { key, value: JSON.stringify(value) });
   }
   async setViewState(view: ViewState): Promise<void> {
     await this.tauri.core.invoke("set_view_state", { view: JSON.stringify(view) });

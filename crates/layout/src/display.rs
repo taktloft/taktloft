@@ -142,6 +142,39 @@ impl DisplayList {
         }
     }
 
+    /// Adds the items of `other`, moved by `at`.
+    pub fn append_at(&mut self, other: &DisplayList, at: [f32; 2]) {
+        let glyphs = other.glyphs.iter().map(|item| GlyphItem {
+            x: item.x + at[0],
+            y: item.y + at[1],
+            ..*item
+        });
+        self.glyphs.extend(glyphs);
+        let quads = other.quads.iter().map(|item| QuadItem {
+            x1: item.x1 + at[0],
+            y1: item.y1 + at[1],
+            x2: item.x2 + at[0],
+            y2: item.y2 + at[1],
+            ..*item
+        });
+        self.quads.extend(quads);
+    }
+
+    /// Makes the glyphs and quads from these indices on `factor` times as large, seen from
+    /// the point `at`, which stays where it is.
+    pub fn scale_from(&mut self, glyphs: usize, quads: usize, at: [f32; 2], factor: f32) {
+        let x = |v: f32| at[0] + (v - at[0]) * factor;
+        let y = |v: f32| at[1] + (v - at[1]) * factor;
+        for item in &mut self.glyphs[glyphs..] {
+            (item.x, item.y, item.size) = (x(item.x), y(item.y), item.size * factor);
+        }
+        for item in &mut self.quads[quads..] {
+            (item.x1, item.x2) = (x(item.x1), x(item.x2));
+            (item.y1, item.y2) = (y(item.y1), y(item.y2));
+            item.thickness *= factor;
+        }
+    }
+
     /// `f32 x, y, size; u16 glyph; u8 color; u8 0` per glyph.
     pub fn encode_glyphs(&self, out: &mut Vec<u8>) {
         out.reserve(self.glyphs.len() * GLYPH_ITEM_BYTES);

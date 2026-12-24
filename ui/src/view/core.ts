@@ -4,17 +4,25 @@
 // The state of the score view and the listeners that tell others about it.
 
 import { LatencyLog } from "../latency";
-import type { ColumnData, Id, System, SystemInfo, Timings, Update } from "../bridge/protocol";
+import type { ColumnData, Id, Paper, System, SystemInfo, Timings, Update } from "../bridge/protocol";
 import { GlyphBatch, QuadBatch, type Renderer } from "../renderer";
 import type { GhostRestGlyphs, Transport } from "../bridge/transport";
+import type { ViewMode } from "../bridge/viewmodes";
 import type { Cursor, GhostDuration, Parked, RubberBand, SelectionState } from "./types";
 
 export abstract class ViewCore {
   system: System | null = null;
   generation = 0;
-  /** The horizontal view (one long system) or the page view (systems below each other). */
-  mode: "horizontal" | "page" = "horizontal";
-  /** Page view: the systems; empty in the horizontal view. */
+  /** How the score is shown. All but the horizontal view (one long system) have systems below
+   * each other and are called page views here. */
+  mode: ViewMode = "horizontal";
+  /** The pages of a view on paper, else null. */
+  paper: Paper | null = null;
+  /** The space between two systems of the continuous page view. */
+  protected systemGap = 0;
+  /** How large all the pages together are. */
+  protected paperSize = { width: 0, height: 0 };
+  /** Page views: the systems; empty in the horizontal view. */
   systems: SystemInfo[] = [];
   /** x of each column's left edge in its system, and the end (horizontal view: from the start). */
   offsets: Float32Array<ArrayBufferLike> = new Float32Array(1);
@@ -107,6 +115,8 @@ export abstract class ViewCore {
 
   /** Called after every zoom change (the toolbar shows the zoom). */
   onZoom: () => void = () => undefined;
+  /** The pages changed (or there are none any more). */
+  onPaper: () => void = () => undefined;
 
   // The parts above this one call these; the layers further up implement them (each layer
   // of the view extends the one below it, so a call upward is declared here).

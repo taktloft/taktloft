@@ -6,6 +6,15 @@
 use super::*;
 
 impl<'a> Builder<'a, '_> {
+    pub(super) fn style(&self) -> &Stylesheet {
+        self.cx.layout.style()
+    }
+
+    /// The size of a kind of text that is usually `usual` large.
+    pub(super) fn text_size(&self, style: TextStyle, usual: f32) -> f32 {
+        usual * self.style().text_size(style)
+    }
+
     /// The drawn staves of a model staff.
     pub(super) fn drawn_staves(&self, model: usize) -> impl Iterator<Item = usize> + use<> {
         let staff = &self.cx.layout.model_staves[model];
@@ -114,9 +123,12 @@ impl<'a> Builder<'a, '_> {
             let ideal_first = first.1.outer + direction * length;
             let ideal_last = last.1.outer + direction * length;
             let span = (last.0 - first.0).max(0.01);
-            let slope = ((ideal_last - ideal_first) / span)
-                .clamp(-0.25, 0.25)
-                .clamp(-1.0 / span, 1.0 / span);
+            let steepest = if self.style().switch(Switch::FlatBeams) {
+                0.0
+            } else {
+                (1.0 / span).min(0.25)
+            };
+            let slope = ((ideal_last - ideal_first) / span).clamp(-steepest, steepest);
             let clearance = 2.5 + extra;
             let mut y0 = ideal_first;
             for (stem_x, stem, _) in &members {

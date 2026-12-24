@@ -27,6 +27,8 @@ export interface EditorHooks {
   clickedPlace(): void;
   toggleLoop(): void;
   toggleView(): void;
+  /** The commands of the views and page zooms; false if `id` is another one. */
+  viewCommand(id: string): boolean;
   chooseSong(): void;
   save(asNew: boolean): void;
   /** A new song in a new tab. */
@@ -464,7 +466,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
         else if (action.id === "editBend") hooks.editBend();
         else if (action.id === "pasteSpecial") void copying.then(() => pasteSpecial.open());
         else if (action.id === "exportAudio") hooks.exportAudio();
-        else hooks.trackCommand(action.id);
+        else if (!hooks.viewCommand(action.id)) hooks.trackCommand(action.id);
         break;
     }
   }
@@ -779,14 +781,16 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
       if (event.ctrlKey) {
         const pixels = wheelPixels(event, canvas.clientWidth);
         const rect = canvas.getBoundingClientRect();
-        view.setZoom(view.zoom * Math.exp(-event.deltaY * pixels * 0.002), event.clientX - rect.left);
+        view.setZoom(view.zoom * Math.exp(-event.deltaY * pixels * 0.002), event.clientX - rect.left, event.clientY - rect.top);
         return;
       }
       // Over the score the wheel scrolls sideways, over the track names up and down; Shift
-      // inverts it. The page view only scrolls up and down (#604).
-      const { dx, dy } = view.isPage
-        ? { dx: 0, dy: (isTouchpadWheel(event) ? event.deltaY : wheelDeltaY(event)) * wheelPixels(event, canvas.clientWidth) }
-        : wheelScroll(event, wheelFromNames.has(event), canvas.clientWidth);
+      // inverts it. Continuous scroll only goes up and down (#604). Pages below each other and
+      // in a grid go up and down, Shift sideways; pages side by side are like the line.
+      const { dx, dy } =
+        view.mode === "page"
+          ? { dx: 0, dy: (isTouchpadWheel(event) ? event.deltaY : wheelDeltaY(event)) * wheelPixels(event, canvas.clientWidth) }
+          : wheelScroll(event, view.mode === "pages" || view.mode === "grid" || wheelFromNames.has(event), canvas.clientWidth);
       view.scrollBy(dx / view.scale, dy / view.scale);
       view.userScrolled();
     },

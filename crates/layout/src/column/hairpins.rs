@@ -9,7 +9,7 @@
 //! covered, so the parts meet (and a part at the start of a system starts as open as the part
 //! before it ended).
 
-use model::{Beat, Hairpin};
+use model::{Beat, Hairpin, Switch};
 use timing::Rational;
 
 use super::dynamics::in_voice;
@@ -80,6 +80,9 @@ impl Builder<'_, '_> {
     /// of the first voice of a staff that has any (one voice's hairpins, so two voices with
     /// the same one don't draw it twice).
     pub(super) fn draw_hairpins(&mut self, x: &[f32]) {
+        if !self.style().switch(Switch::Hairpins) {
+            return;
+        }
         let width = *x.last().expect("a column has an end event");
         let marks = self.dynamic_marks();
         for model in 0..self.cx.layout.model_staves.len() {

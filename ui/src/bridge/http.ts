@@ -7,6 +7,7 @@ import type { BeatText, DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, I
 import { ProblemError } from "./api";
 import { m } from "../i18n";
 import type { AutomationData } from "./automation";
+import type { LayoutKind } from "./viewmodes";
 import type { AutomationSet, Config, CopyResult, EditorInfo, Overview, Transport } from "./contract";
 import { listenForFileDrops } from "./filedrops";
 import { type Id, idText, parseIdText } from "./protocol";
@@ -19,6 +20,7 @@ import {
   type RecentFile,
   type SaveResult,
   type SessionState,
+  type SongData,
   type SongInfo,
   type SongSource,
   type SongTabs,
@@ -68,15 +70,15 @@ export class HttpTransport implements Transport {
   atlas() {
     return this.bytes("api/atlas");
   }
-  view(width: number, page: boolean, room: number, keep?: number) {
-    return this.bytes(`api/view?width=${width}&page=${page ? 1 : 0}&room=${room}${keep === undefined ? "" : `&keep=${keep}`}`);
+  view(width: number, kind: LayoutKind, room: number, keep?: number) {
+    return this.bytes(`api/view?width=${width}&${kind}=1&room=${room}${keep === undefined ? "" : `&keep=${keep}`}`);
   }
   columns(from: number, to: number) {
     return this.bytes(`api/columns?from=${from}&to=${to}`);
   }
-  async showTracks(tracks: number[] | null, width: number, page: boolean, room: number) {
+  async showTracks(tracks: number[] | null, width: number, kind: LayoutKind, room: number) {
     const list = tracks === null ? "" : `&tracks=${tracks.join(",")}`;
-    const response = await fetch(`api/tracks?width=${width}&page=${page ? 1 : 0}&room=${room}${list}`, { method: "POST" });
+    const response = await fetch(`api/tracks?width=${width}&${kind}=1&room=${room}${list}`, { method: "POST" });
     if (!response.ok) throw new Error(`api/tracks: ${response.status} ${await response.text()}`);
     return response.arrayBuffer();
   }
@@ -185,6 +187,12 @@ export class HttpTransport implements Transport {
   }
   async sessionState(): Promise<SessionState> {
     return (await (await fetch("api/session")).json()) as SessionState;
+  }
+  async songData(): Promise<SongData> {
+    return (await (await fetch("api/song-data")).json()) as SongData;
+  }
+  async setSongData(key: string, value: unknown): Promise<void> {
+    await fetch(`api/song-data?key=${encodeURIComponent(key)}`, { method: "POST", body: JSON.stringify(value) });
   }
   async setViewState(view: ViewState): Promise<void> {
     await fetch("api/view-state", { method: "POST", body: JSON.stringify(view) });

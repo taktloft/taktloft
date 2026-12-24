@@ -42,6 +42,7 @@ mod answers;
 pub mod app;
 mod player_glue;
 mod recent;
+mod song_data;
 mod tabs;
 pub mod typescript;
 mod worker;
@@ -50,6 +51,7 @@ pub use answers::{
     LastSessionKind, LastSessionSong, LastSessionSongs, RecentFileEntry, SongInfo, SongTabs,
 };
 pub use recent::{RecentFile, RecentFiles};
+pub use song_data::{SongData, SongDataMap};
 pub use tabs::Tabs;
 pub use worker::SaveInfo;
 use worker::{Msg, SaveJob, Start, Worker};
@@ -108,6 +110,9 @@ pub struct SessionSong {
     /// opaque to us.
     #[serde(default)]
     pub view: Option<serde_json::Value>,
+    /// What is remembered about a song that has no file yet ([`SongData`] has the others').
+    #[serde(default, skip_serializing_if = "SongDataMap::is_empty")]
+    pub data: SongDataMap,
 }
 
 /// `session.json`.
@@ -478,6 +483,8 @@ pub struct Workspace {
     session: Option<SessionDir>,
     worker: Worker,
     view: Option<serde_json::Value>,
+    /// What is remembered about the song, once it was asked for ([`Workspace::data`]).
+    data: Option<SongDataMap>,
     /// What the import left out or guessed; not kept over a restart, the person has read it.
     import_report: ImportReport,
 }
@@ -588,6 +595,7 @@ impl Workspace {
             session: session.cloned(),
             worker,
             view: None,
+            data: None,
             import_report: ImportReport::default(),
         };
         workspace.write_index();
@@ -732,7 +740,15 @@ impl Workspace {
             blank: self.source == Source::New,
             title: self.engine.document().score().meta.title.clone(),
             view: self.view.clone(),
+            data: self.session_data(),
         }
+    }
+
+    /// Takes what the session kept of the song besides its content.
+    fn take_over(&mut self, song: &SessionSong) {
+        self.view = song.view.clone();
+        self.data = (!song.data.is_empty()).then(|| song.data.clone());
+        self.write_index();
     }
 
     fn write_index(&self) {
@@ -929,8 +945,7 @@ fn restore_song(session: &SessionDir, song: &SessionSong) -> Option<Restored> {
             false,
             recovered.blobs,
         );
-        workspace.view = song.view.clone();
-        workspace.write_index();
+        workspace.take_over(song);
         return Some(Restored {
             workspace,
             from_journal: true,
@@ -949,8 +964,7 @@ fn restore_song(session: &SessionDir, song: &SessionSong) -> Option<Restored> {
             true,
             recovered.blobs,
         );
-        workspace.view = song.view.clone();
-        workspace.write_index();
+        workspace.take_over(song);
         return Some(Restored {
             workspace,
             from_journal: false,
@@ -970,8 +984,7 @@ fn restore_song(session: &SessionDir, song: &SessionSong) -> Option<Restored> {
                 true,
                 Vec::new(),
             );
-            workspace.view = song.view.clone();
-            workspace.write_index();
+            workspace.take_over(song);
             return Some(Restored {
                 workspace,
                 from_journal: false,
@@ -994,8 +1007,7 @@ fn restore_song(session: &SessionDir, song: &SessionSong) -> Option<Restored> {
         true,
         Vec::new(),
     );
-    workspace.view = song.view.clone();
-    workspace.write_index();
+    workspace.take_over(song);
     Some(Restored {
         workspace,
         from_journal: false,

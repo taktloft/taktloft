@@ -62,8 +62,8 @@ pub use import::{ImportIssue, ImportReport};
 pub use lyrics::{MAX_LYRIC_LINES, apply_lyrics_text, lyric_line, set_lyric_line, split_lyrics};
 pub use meter::{LocalBar, MeterRegion, RegionProblem, TimelineBar};
 pub use stylesheet::{
-    Align, MAX_LINE_CHARS, MAX_MARGIN_MM, Paper, STAFF_SIZE_MM, StyleField, StyleValue, Stylesheet,
-    Switch, TEXT_FIELDS, fill_in,
+    Align, Amount, Choice, MAX_LINE_CHARS, MAX_MARGIN_MM, Paper, STAFF_SIZE_MM, StyleField,
+    StyleValue, Stylesheet, Switch, TEXT_FIELDS, TextStyle, fill_in,
 };
 
 pub use beat::{

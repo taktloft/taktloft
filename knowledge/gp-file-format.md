@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-23
+updated: 2026-12-24
 area: formats
 ---
 
@@ -126,16 +126,23 @@ and its neighbours (`Gp7To8Importer.ts`, `PartConfiguration.ts`, `../model/Autom
   middleOffset1= middleOffset2= destinationOffset=/>` in bend units (offsets 0–100; 100 = a
   whole tone, −100 = a dip); beat properties `Slapped` and `Popped` (`<Enable/>`); note property
   `Tapped`; `<Wah>Open</Wah>`. On a **note**: `<Trill>61</Trill>`, the MIDI note it alternates
-  with. **verified**: the test files, 2026-11-17. Not imported (2026-11-20): fermatas, wide
-  vibrato, wah-wah, fingering, rasgueado, free text.
+  with. **verified**: the test files, 2026-11-17. Beat `<FreeText>` is imported since 2026-12-23
+  (#138), master bar `<FreeTime/>` is drawn (#139). Not imported (2026-12-23): fermatas, wide
+  vibrato, wah-wah, fingering, rasgueado.
 - **Stroke marks:** `<Property name="PickStroke"><Direction>Down|Up</Direction>` (pick
   direction), `<Property name="Brush"><Direction>Down|Up</Direction>` (a strum) with
   `XProperty id="687935489"` `<Int>` = the brush's length in MIDI ticks of 960 per quarter, from
   the first string to the last (alphaTab spreads it evenly over the notes), and a
   `<Arpeggio>Down|Up</Arpeggio>` beat element. Brushes in real files also carry `XProperty
-  id="687935490"` with a float (0.18, 0.77 seen); meaning unknown. **verified**: own analysis
+  id="687935490"` with a float (0.18, 0.77 seen). **verified**: own analysis
   of real files (2026-11-15) and alphaTab (`Beat.ts`, `MidiFileGenerator.ts _fillBrushInfo`,
-  main, 2026-11-15). Imported since 2026-11-15 (`model::Stroke`).
+  main, 2026-11-15; `GpifParser.ts`, main, 2026-12-23: reads 687935489 as the brush duration,
+  not 687935490). Imported since 2026-11-15 (`model::Stroke`).
+- **687935490 is very likely the stroke's position** against the beat: GP8's Brush and Arpeggio
+  windows set "the duration" and "the position"
+  ([manual](https://www.guitar-pro.com/docs/gp8/playeffects/harmonics-percussive-effects/rasgueado-brush-arpeggio),
+  **reported**, 2026-12-23). That this property holds it, and which end is 0, is
+  **unverified**; Taktloft reads 0 as "starts on the beat" (#367).
 - How alphaTab draws them: brush and arpeggio as a vertical arrow left of the chord, an
   up-stroke's arrowhead at the bottom, a down-stroke's at the top, on standard and tab staves;
   arpeggios as a rotated vibrato wave, brushes as a straight line, and brushes only on the tab;
@@ -275,7 +282,8 @@ Source: alphaTab `main` at commit `9dc087c`, read 2026-12-03 (#136).
 - Does `Midi` include the capo? (needs a file with a capo)
 - Bend units, slide and accent bits are known from alphaTab only; confirm against GP8 with a
   file for each (the étude typed into GP8 would do).
-- What `XProperty 687935490` (a float on brushes) means.
+- Is `XProperty 687935490` the stroke's position, and which way does it count? (Two GP8 files with
+  the position at either end. Dead end: a web search for the number, 2026-12-23.)
 - `LayoutConfiguration` layout (24 bytes in the benchmark; not read by us or examined).
 - Does GP8 open a file without `ScoreViews/*.gpsv` (as our monster generator writes)?
 
@@ -291,3 +299,5 @@ Source: alphaTab `main` at commit `9dc087c`, read 2026-12-03 (#136).
   [gp-legacy-formats](gp-legacy-formats.md), the sound and mixer data to
   [gp-rse-sound](gp-rse-sound.md); the dated per-day log is in git history.
 - 2026-12-23: held notes swell under a hairpin (#390). Only that line checked.
+- 2026-12-24: free text and free time imported (#138, #139), the stroke's position (#367). Rest
+  reviewed; alphaTab's code unchecked since the dates given.

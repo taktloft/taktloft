@@ -17,6 +17,8 @@
 
 use std::borrow::Cow;
 
+use model::Amount;
+
 use crate::display::{DisplayList, QuadItem, color, quad_kind};
 use crate::rows::{self, ABOVE, BELOW, ROWS, Row};
 use crate::{Column, Layout, StaffLayout};
@@ -25,9 +27,6 @@ use crate::{Column, Layout, StaffLayout};
 /// of two.
 const STAFF_GAP: f32 = 1.2;
 const TRACK_GAP: f32 = 2.2;
-/// Space between the bottom line of a staff and the top line of the next, at least.
-const STAFF_DISTANCE: f32 = 4.5;
-const TRACK_DISTANCE: f32 = 6.0;
 /// Space above the highest thing of a system and below the lowest, and above the first
 /// staff's top line and below the last one's bottom line at least.
 const EDGE: f32 = 0.6;
@@ -117,6 +116,12 @@ pub(crate) fn outline(column: &Column) -> Vec<Piece> {
         out.extend(bins.drain(..).flatten());
     }
     out
+}
+
+/// An outline without the pieces of row `row`.
+pub(crate) fn without_row(outline: &[Piece], row: usize) -> Vec<Piece> {
+    let others = outline.iter().filter(|p| p.row as usize != row);
+    others.copied().collect()
 }
 
 /// Cuts a stretch of x at the staff spaces.
@@ -350,9 +355,9 @@ impl<'a> Stacker<'a> {
                     let previous = &staves[before];
                     let same_track = track_of(layout, previous) == track_of(layout, staff);
                     let (gap, distance) = if same_track {
-                        (STAFF_GAP, STAFF_DISTANCE)
+                        (STAFF_GAP, layout.style.amount(Amount::StaffDistance))
                     } else {
-                        (TRACK_GAP, TRACK_DISTANCE)
+                        (TRACK_GAP, layout.style.amount(Amount::TrackDistance))
                     };
                     let bottom = placement.tops[before] + previous.bottom() - previous.top;
                     let touching = self.above.below(&self.staff).unwrap_or(EMPTY_DOWN);

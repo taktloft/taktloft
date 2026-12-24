@@ -7,7 +7,7 @@
 
 use std::f32::consts::FRAC_PI_2;
 
-use model::{Beat, Note};
+use model::{Beat, Note, Switch};
 
 use super::Builder;
 use super::marks::spread;
@@ -243,7 +243,7 @@ impl<'a> Builder<'a, '_> {
                     line_start = start + w + 0.3;
                 }
             }
-            if end > line_start + 0.3 {
+            if end > line_start + 0.3 && self.style().switch(Switch::TechniqueLines) {
                 dashed(
                     &mut self.display,
                     line_start,

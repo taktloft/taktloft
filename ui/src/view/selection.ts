@@ -42,6 +42,7 @@ export abstract class ViewSelection extends ViewPlayhead {
     const to = this.systemOf(b.column);
     for (let k = Math.max(firstSystem, from); k <= Math.min(lastSystem, to); k++) {
       const info = this.systems[k];
+      if (!info) continue;
       result.push({
         system: k,
         x0: k === from ? left(a) : this.barStartX(info.first),
@@ -320,8 +321,27 @@ export abstract class ViewSelection extends ViewPlayhead {
     const bottom = this.y + Math.max(band.y0, band.y1) / scale;
     let systems: [number, number] = [0, 0];
     if (this.isPage) {
-      systems = [this.systemNear(top), this.systemNear(bottom)];
+      // From the corner that comes first in the song to the other: on pages side by side the one
+      // further down can be on an earlier page.
+      const corner = (cssX: number, cssY: number) => {
+        const [x, y] = [this.x + cssX / scale, this.y + cssY / scale];
+        return { x, y, system: this.systemNear(x, y) };
+      };
+      let [a, b] = [corner(band.x0, band.y0), corner(band.x1, band.y1)];
+      if (a.system > b.system || (a.system === b.system && a.y > b.y)) [a, b] = [b, a];
+      systems = [a.system, b.system];
+      if (this.paper && a.system !== b.system) {
+        return { systems, left, right, top, bottom, topX: a.x, bottomX: b.x, staves: this.stavesFromTo(systems, a.y, b.y) };
+      }
     }
+    const staves = this.stavesFromTo(systems, top, bottom);
+    const [topX, bottomX] = (band.y0 <= band.y1 ? [band.x0, band.x1] : [band.x1, band.x0]).map((x) => this.x + x / scale);
+    return { systems, left, right, top, bottom, topX, bottomX, staves };
+  }
+
+  /** The model staves a band touches that goes from world y `top` in the first of `systems` to
+   * `bottom` in the second. */
+  private stavesFromTo(systems: [number, number], top: number, bottom: number): [number, number] | null {
     const from = top - this.systemTop(systems[0]);
     const to = bottom - this.systemTop(systems[1]);
     const oneSystem = systems[0] === systems[1];
@@ -337,8 +357,7 @@ export abstract class ViewSelection extends ViewPlayhead {
       first = Math.min(first, staff.model);
       last = Math.max(last, staff.model);
     }
-    const [topX, bottomX] = (band.y0 <= band.y1 ? [band.x0, band.x1] : [band.x1, band.x0]).map((x) => this.x + x / scale);
-    return { systems, left, right, top, bottom, topX, bottomX, staves: last < 0 ? null : [first, last] };
+    return last < 0 ? null : [first, last];
   }
 
   /** The vertical extent, from the top of system `k`, of the drawn staves of the model staves

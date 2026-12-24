@@ -145,7 +145,7 @@ Drum hits only get louder or softer from hit to hit. An
 [instrument plugin](/how-to/choose-a-sound/#instrument-plugins) swells held notes if it follows
 MIDI expression (CC 11).
 
-The stylesheet can [hide dynamics and hairpins](/how-to/stylesheet/#notation); they still play.
+[Page and style](/how-to/stylesheet/#notation) can hide dynamics and hairpins; they still play.
 
 ## Move and transpose notes
 
