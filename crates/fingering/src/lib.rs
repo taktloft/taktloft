@@ -2,37 +2,27 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Putting notes onto another instrument: what pitch a note sounds, where on the strings a
-//! pitch can be played, and how the notes of a beat are given strings and frets. Paste
-//! special (`paste.rs`) uses it for a clip going to another staff, and a track's change of
-//! instrument (`crate::tracks`, #523) for the track's own notes.
+//! pitch can be played, and how the notes of a beat are given strings and frets. The engine uses
+//! it for a clip pasted onto another staff and for a track's change of instrument (#523), the
+//! importers for files that only have pitches (MIDI, MusicXML), which also need a tuning
+//! ([`tuning_for`]).
 
 use model::{Beat, InstrumentKind, NotePitch};
 
-use super::MAX_FRET;
+/// The highest fret a note can have.
+pub const MAX_FRET: u8 = 30;
 
 /// What a conversion did to the notes it was given.
 #[derive(Default)]
-pub(crate) struct Stats {
+pub struct Stats {
     /// Notes that were left out: they have no string on the target, or no free one.
     pub dropped: usize,
     /// Notes that moved by octaves into the range of the target.
     pub shifted: usize,
 }
 
-impl Stats {
-    /// Tells of the notes that were left out or moved by octaves.
-    pub(crate) fn notices(&self, notices: &mut Vec<(super::Problem, String)>) {
-        if self.dropped > 0 {
-            notices.push((super::Problem::NotesDropped, self.dropped.to_string()));
-        }
-        if self.shifted > 0 {
-            notices.push((super::Problem::NotesShifted, self.shifted.to_string()));
-        }
-    }
-}
-
 /// The MIDI pitch a note sounds on a staff.
-pub(crate) fn midi_of(tuning: &[u8], capo: u8, pitch: NotePitch) -> Option<i32> {
+pub fn midi_of(tuning: &[u8], capo: u8, pitch: NotePitch) -> Option<i32> {
     match pitch {
         NotePitch::Fretted { string, fret } => tuning
             .get(usize::from(string))
@@ -43,14 +33,14 @@ pub(crate) fn midi_of(tuning: &[u8], capo: u8, pitch: NotePitch) -> Option<i32> 
 }
 
 /// The strings of a target staff: where a pitch can be played.
-pub(crate) struct Fretboard<'a> {
+pub struct Fretboard<'a> {
     pub tuning: &'a [u8],
     pub capo: i32,
 }
 
 impl Fretboard<'_> {
     /// Every (string, fret) that sounds `midi`, strings counted from the lowest.
-    pub(crate) fn places(&self, midi: i32) -> Vec<(u8, u8)> {
+    pub fn places(&self, midi: i32) -> Vec<(u8, u8)> {
         self.tuning
             .iter()
             .enumerate()
@@ -65,7 +55,7 @@ impl Fretboard<'_> {
 
     /// The pitch moved by octaves into the range of the strings, and whether it moved; `None`
     /// for a staff without strings.
-    pub(crate) fn fit(&self, midi: i32) -> Option<(i32, bool)> {
+    pub fn fit(&self, midi: i32) -> Option<(i32, bool)> {
         let low = i32::from(*self.tuning.iter().min()?) + self.capo;
         let high = i32::from(*self.tuning.iter().max()?) + self.capo + i32::from(MAX_FRET);
         let mut fitted = midi;
@@ -109,7 +99,7 @@ const EXHAUSTIVE: usize = 5;
 
 /// A string for every note (its places in `options`), no string twice; `None` for a note
 /// that finds none.
-pub(crate) fn assign(options: &[Vec<(u8, u8)>], hand: Option<f32>) -> Vec<Option<(u8, u8)>> {
+pub fn assign(options: &[Vec<(u8, u8)>], hand: Option<f32>) -> Vec<Option<(u8, u8)>> {
     fn search(
         options: &[Vec<(u8, u8)>],
         hand: Option<f32>,
@@ -167,7 +157,7 @@ pub(crate) fn assign(options: &[Vec<(u8, u8)>], hand: Option<f32>) -> Vec<Option
 /// targets get [`NotePitch::Pitched`], fretted ones strings and frets chosen by [`assign`]
 /// (chords on different strings, a tied note on the string it was on, the hand staying close).
 /// Notes that find no place are dropped. Drum notes are left alone: they aren't pitches.
-pub(crate) struct Refinger<'a> {
+pub struct Refinger<'a> {
     /// The staff the notes come from: its strings and capo give them their pitch.
     source: (&'a [u8], u8),
     kind: InstrumentKind,
@@ -182,7 +172,7 @@ pub(crate) struct Refinger<'a> {
 impl<'a> Refinger<'a> {
     /// A conversion from a staff with `source_tuning` and `source_capo` to `kind`: for
     /// [`InstrumentKind::Fretted`] onto the strings `tuning` with `capo`.
-    pub(crate) fn new(
+    pub fn new(
         source_tuning: &'a [u8],
         source_capo: u8,
         kind: InstrumentKind,
@@ -204,12 +194,12 @@ impl<'a> Refinger<'a> {
     }
 
     /// Begins a voice: a tie doesn't reach into the voice before.
-    pub(crate) fn start_voice(&mut self) {
+    pub fn start_voice(&mut self) {
         self.previous.clear();
     }
 
     /// Converts the notes of `beat`, the next one of its voice.
-    pub(crate) fn beat(&mut self, beat: &mut Beat, stats: &mut Stats) {
+    pub fn beat(&mut self, beat: &mut Beat, stats: &mut Stats) {
         if beat.notes.is_empty() {
             return;
         }
@@ -289,5 +279,78 @@ impl<'a> Refinger<'a> {
             index += 1;
             !gone.contains(&(index - 1))
         });
+    }
+}
+
+/// Tunings a guitar is likely to have, lowest string first, the likelier ones first.
+const GUITARS: [&[u8]; 10] = [
+    &model::instruments::GUITAR,
+    // Drop D, a half step down, D standard, drop C sharp, drop C.
+    &[38, 45, 50, 55, 59, 64],
+    &[39, 44, 49, 54, 58, 63],
+    &[38, 43, 48, 53, 57, 62],
+    &[37, 44, 49, 54, 58, 63],
+    &[36, 43, 48, 53, 57, 62],
+    // Seven strings, with a low A, eight strings, with a low E.
+    &[35, 40, 45, 50, 55, 59, 64],
+    &[33, 40, 45, 50, 55, 59, 64],
+    &[30, 35, 40, 45, 50, 55, 59, 64],
+    &[28, 35, 40, 45, 50, 55, 59, 64],
+];
+
+/// The same for a bass.
+const BASSES: [&[u8]; 6] = [
+    &model::instruments::BASS,
+    // Drop D, a half step down, D standard, five strings, with a low A.
+    &[26, 33, 38, 43],
+    &[27, 32, 37, 42],
+    &[26, 31, 36, 41],
+    &[23, 28, 33, 38, 43],
+    &[21, 28, 33, 38, 43],
+];
+
+/// The highest fret a guessed tuning may need.
+const USUAL_FRETS: u8 = 24;
+
+/// The likeliest tuning with which `program` (General MIDI) plays everything from `lowest` to
+/// `highest`; `None` if the instrument isn't played with frets or none reaches that far.
+pub fn tuning_for(program: u8, lowest: u8, highest: u8) -> Option<Vec<u8>> {
+    let tunings: &[&[u8]] = match program {
+        24..=31 => &GUITARS,
+        32..=39 => &BASSES,
+        // Banjo; its short string isn't the lowest one.
+        105 => &[&[67, 50, 55, 59, 62]],
+        _ => return None,
+    };
+    tunings
+        .iter()
+        .find(|strings| {
+            strings.iter().min().is_some_and(|&open| open <= lowest)
+                && strings
+                    .iter()
+                    .max()
+                    .is_some_and(|&open| highest <= open + USUAL_FRETS)
+        })
+        .map(|strings| strings.to_vec())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_tuning_reaches_the_lowest_note() {
+        let lowest = |program, low| tuning_for(program, low, low + 12).map(|t| t[0]);
+        assert_eq!(lowest(25, 40), Some(40));
+        assert_eq!(tuning_for(30, 38, 80).unwrap(), [38, 45, 50, 55, 59, 64]);
+        assert_eq!(lowest(30, 39), Some(38));
+        assert_eq!(lowest(30, 35), Some(35));
+        assert_eq!(lowest(30, 28), Some(28));
+        assert_eq!(lowest(30, 27), None);
+        assert_eq!(lowest(33, 28), Some(28));
+        assert_eq!(lowest(33, 24), Some(23));
+        assert_eq!(tuning_for(25, 40, 89), None);
+        assert_eq!(lowest(0, 60), None);
+        assert_eq!(lowest(105, 50), Some(67));
     }
 }

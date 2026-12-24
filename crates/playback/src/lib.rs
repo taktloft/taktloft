@@ -44,7 +44,9 @@ pub mod swing;
 pub mod tempo;
 pub mod unroll;
 
-pub use compile::{BarTimes, BeatTime, Click, Cursor, Part, Performance, PlayedNote, beat_times};
+pub use compile::{
+    BarTimes, BeatTime, Click, Cursor, Part, Performance, PlayedNote, beat_times, velocity,
+};
 pub use curve::NoteCurve;
 pub use groove::BarFeel;
 pub use humanize::{Humanizer, Variation};

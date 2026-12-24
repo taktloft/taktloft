@@ -6,6 +6,8 @@
 //! UI's TypeScript types are generated from them into `ui/src/bridge/songs.gen.ts`
 //! (`crate::typescript`), so the UI can't drift from them.
 
+use std::collections::BTreeSet;
+
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -72,6 +74,7 @@ pub enum ImportIssue {
     Rhythm,
     Pitches,
     Tempo,
+    Pedal,
 }
 
 impl From<model::ImportIssue> for ImportIssue {
@@ -103,6 +106,7 @@ impl From<model::ImportIssue> for ImportIssue {
             Issue::Rhythm => ImportIssue::Rhythm,
             Issue::Pitches => ImportIssue::Pitches,
             Issue::Tempo => ImportIssue::Tempo,
+            Issue::Pedal => ImportIssue::Pedal,
         }
     }
 }
@@ -170,6 +174,55 @@ pub struct PrintLayout {
     /// The paper's size in millimetres.
     pub width: f32,
     pub height: f32,
+}
+
+/// What of the notes a file format can't hold as it is (`model::ExportIssue`): `changed` is in
+/// the file in another form, `left_out` isn't.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct ExportReport {
+    pub changed: Vec<ExportIssue>,
+    pub left_out: Vec<ExportIssue>,
+}
+
+impl From<&BTreeSet<model::ExportIssue>> for ExportReport {
+    fn from(found: &BTreeSet<model::ExportIssue>) -> ExportReport {
+        let (changed, left_out): (Vec<_>, Vec<_>) = found.iter().partition(|i| i.is_change());
+        ExportReport {
+            changed: changed.into_iter().map(|&i| i.into()).collect(),
+            left_out: left_out.into_iter().map(|&i| i.into()).collect(),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum ExportIssue {
+    MeterRegions,
+    Harmonics,
+    OverfullBars,
+    TempoRamps,
+    Grooves,
+    StrumLengths,
+    Trills,
+    RingBreaks,
+    Automation,
+}
+
+impl From<model::ExportIssue> for ExportIssue {
+    fn from(issue: model::ExportIssue) -> ExportIssue {
+        use model::ExportIssue as Issue;
+        match issue {
+            Issue::MeterRegions => ExportIssue::MeterRegions,
+            Issue::Harmonics => ExportIssue::Harmonics,
+            Issue::OverfullBars => ExportIssue::OverfullBars,
+            Issue::TempoRamps => ExportIssue::TempoRamps,
+            Issue::Grooves => ExportIssue::Grooves,
+            Issue::StrumLengths => ExportIssue::StrumLengths,
+            Issue::Trills => ExportIssue::Trills,
+            Issue::RingBreaks => ExportIssue::RingBreaks,
+            Issue::Automation => ExportIssue::Automation,
+        }
+    }
 }
 
 /// What came of asking for an export of the notes.

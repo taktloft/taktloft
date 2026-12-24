@@ -454,9 +454,9 @@ pub(super) fn plan(
             if grand {
                 ops.extend(tracks::split_staff(current)?);
             } else {
-                let mut stats = crate::edit::fingering::Stats::default();
+                let mut stats = fingering::Stats::default();
                 ops.extend(tracks::merge_staves(score, current, &mut stats)?);
-                stats.notices(notices);
+                crate::edit::fingering_notices(&stats, notices);
             }
         }
     }

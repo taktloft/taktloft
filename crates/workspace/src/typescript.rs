@@ -43,5 +43,7 @@ pub fn decls() -> Vec<Decl> {
     decl::<RecentFileEntry>(&mut decls, &cfg);
     decl::<PrintLayout>(&mut decls, &cfg);
     decl::<ExportStart>(&mut decls, &cfg);
+    decl::<ExportReport>(&mut decls, &cfg);
+    decl::<ExportIssue>(&mut decls, &cfg);
     decls
 }

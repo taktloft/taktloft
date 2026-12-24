@@ -378,6 +378,11 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
         await page.locator("#export-format-pdf").evaluate((tab) => tab.click());
         await page.locator('input[name="export-files"][value="both"]').check();
       }],
+      ["MusicXML export", async () => {
+        await page.keyboard.press("Control+p");
+        await page.locator("#export-format-musicxml").evaluate((tab) => tab.click());
+        await page.locator("#export-issues").waitFor({ state: "attached", timeout: 5000 });
+      }],
     ]) {
       await page.evaluate(() => document.getElementById("score").focus());
       await checkDialog(page, `${label} ${what}`, "dialog.export-window", open);

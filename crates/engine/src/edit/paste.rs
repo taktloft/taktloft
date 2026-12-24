@@ -21,8 +21,8 @@ use timing::Rational;
 
 use super::clipboard::{Clip, ClipLane, ClipStaff, ClipTarget, target_voice};
 use super::cursor::{locate, staff_of};
-use super::fingering::{Refinger, Stats};
 use super::{CursorRef, Problem, Reader, put_id};
+use fingering::{Refinger, Stats};
 
 /// The most copies a paste makes (and the most bars it fills).
 const MAX_REPEAT: u16 = 999;

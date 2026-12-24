@@ -13,59 +13,7 @@ use timing::{Rational, TimeSignature};
 
 use crate::glyphs::Smufl;
 
-/// Diatonic number of a note name: octave × 7 + step (C = 0 … B = 6), octave as in
-/// scientific pitch notation (middle C is C4 = 28).
-pub type Diatonic = i32;
-
-/// A pitch as written: diatonic number and alteration (−2 … 2 semitones).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct Spelled {
-    pub diatonic: Diatonic,
-    pub alter: i8,
-}
-
-/// Spells a MIDI note with sharps (keys with sharps, and C major) or flats (keys with
-/// flats).
-pub fn spell(midi: u8, key: KeySignature) -> Spelled {
-    const SHARPS: [(i32, i8); 12] = [
-        (0, 0),
-        (0, 1),
-        (1, 0),
-        (1, 1),
-        (2, 0),
-        (3, 0),
-        (3, 1),
-        (4, 0),
-        (4, 1),
-        (5, 0),
-        (5, 1),
-        (6, 0),
-    ];
-    const FLATS: [(i32, i8); 12] = [
-        (0, 0),
-        (1, -1),
-        (1, 0),
-        (2, -1),
-        (2, 0),
-        (3, 0),
-        (4, -1),
-        (4, 0),
-        (5, -1),
-        (5, 0),
-        (6, -1),
-        (6, 0),
-    ];
-    let octave = i32::from(midi) / 12 - 1;
-    let (step, alter) = if key.accidentals < 0 {
-        FLATS[usize::from(midi % 12)]
-    } else {
-        SHARPS[usize::from(midi % 12)]
-    };
-    Spelled {
-        diatonic: octave * 7 + step,
-        alter,
-    }
-}
+pub use model::{Diatonic, Spelled, spell};
 
 /// Order in which sharps and flats enter a key signature, as steps (C = 0 … B = 6).
 const SHARP_ORDER: [i32; 7] = [3, 0, 4, 1, 5, 2, 6];

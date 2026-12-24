@@ -12,8 +12,11 @@ publish.workspace = true
 
 [dependencies]
 document.workspace = true
+fingering.workspace = true
 io-gp.workspace = true
 io-native.workspace = true
+io-midi.workspace = true
+io-musicxml.workspace = true
 io-tuxguitar.workspace = true
 layout.workspace = true
 model.workspace = true

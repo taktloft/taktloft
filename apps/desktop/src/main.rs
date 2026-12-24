@@ -216,7 +216,7 @@ fn open_dialog(app: AppHandle) -> Option<PathBuf> {
         .dialog()
         .file()
         .add_filter(
-            "Taktloft, Guitar Pro, TuxGuitar (.tlft, .gp, .gpx, .gp5, .gp4, .gp3, .tg)",
+            "Taktloft, Guitar Pro, TuxGuitar, MIDI, MusicXML",
             &extensions,
         )
         .add_filter("Taktloft (.tlft)", &[NATIVE_EXTENSION])
@@ -224,7 +224,12 @@ fn open_dialog(app: AppHandle) -> Option<PathBuf> {
             "Guitar Pro (.gp, .gpx, .gp5, .gp4, .gp3)",
             &["gp", "gpx", "gp5", "gp4", "gp3"],
         )
-        .add_filter("TuxGuitar (.tg)", &["tg"]);
+        .add_filter("TuxGuitar (.tg)", &["tg"])
+        .add_filter("MIDI (.mid, .midi)", &["mid", "midi"])
+        .add_filter(
+            "MusicXML (.musicxml, .mxl, .xml)",
+            &["musicxml", "mxl", "xml"],
+        );
     if let Some(window) = app.get_webview_window("main") {
         dialog = dialog.set_parent(&window);
     }

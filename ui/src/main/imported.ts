@@ -33,6 +33,7 @@ const NAMES: Record<ImportIssue, () => string> = {
   rhythm: m.importIssueRhythm,
   pitches: m.importIssuePitches,
   tempo: m.importIssueTempo,
+  pedal: m.importIssuePedal,
 };
 
 /** The message for a report, or null when there is nothing to say. */

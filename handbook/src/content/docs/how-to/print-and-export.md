@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Taktloft contributors
 # SPDX-License-Identifier: CC-BY-4.0
 title: Print and export
-description: Print a song or save it as PDF, as a score, as parts or both, and see the pages first.
+description: Print a song or save it as PDF, MusicXML or MIDI, as a score, as parts or both.
 ---
 
 Press <kbd>Ctrl</kbd>+<kbd>P</kbd>, then <kbd>Enter</kbd>: that prints the whole song.
@@ -15,15 +15,15 @@ left:
 |---|---|
 | **Print** | Pages for your printer |
 | **PDF** | The same pages as files |
+| **MusicXML** | The notes for other notation programs, such as MuseScore or Dorico |
+| **MIDI** | The notes for a DAW |
 | **Audio** | WAV, FLAC, MP3 or Ogg Vorbis: [Export audio](/how-to/export-audio/) |
 
-On the right are the pages as they will come out; the arrows below go through them. A small
+For print and PDF, the pages are on the right as they will come out; the arrows below go through them. A small
 window has no room for the pages, and a very small one shows the formats as a list at the top.
 
-MIDI, MusicXML and Guitar Pro files are on the roadmap
-([#154](https://github.com/taktloft/taktloft/issues/154),
-[#155](https://github.com/taktloft/taktloft/issues/155),
-[#161](https://github.com/taktloft/taktloft/issues/161)), and so are pages as pictures
+Guitar Pro files are on the roadmap
+([#161](https://github.com/taktloft/taktloft/issues/161)), and so are pages as pictures
 ([#153](https://github.com/taktloft/taktloft/issues/153)).
 
 ## Score and parts
@@ -57,6 +57,44 @@ leave it at the actual size (100 %) and no margins.
 
 The notes stay sharp at every size, and title, lyrics and chord names can be searched and copied.
 **Cancel** or <kbd>Esc</kbd> stops a long export; then no file is written or changed.
+
+## Save as MusicXML
+
+1. Press <kbd>Ctrl</kbd>+<kbd>P</kbd> and choose **MusicXML**.
+2. Choose the tracks and the files, as for PDF.
+3. Under **Staves of guitar and bass**, choose what the other program should get: the staves the
+   song shows, only standard notation or only the tab.
+4. Click **Save MusicXML…**.
+
+**Compressed (.mxl)** makes a much smaller file; most programs open both.
+
+The file has the notes with strings and frets, techniques, chords with their diagrams, lyrics,
+dynamics, texts, sections, repeats, jumps and tempo. When MusicXML can't hold something of your
+song, the window says so above the button before you save:
+
+| In the song | In the file |
+|---|---|
+| [Bars of single tracks](/how-to/polymeter/) | Cut at the song's bar lines, with ties |
+| Pinch, tapped and other artificial harmonics | Artificial harmonics |
+| Trills wider than a whole tone | Trills of a whole tone |
+| Gradual tempo changes | The tempo at the start and at the end |
+| Notes behind the end of their bar, the grooves of sections, how long a strum takes, ring breaks, volume and pan curves | Left out |
+
+Effects, plugins, mute, solo and the page style are never in it.
+
+## Save as MIDI
+
+1. Press <kbd>Ctrl</kbd>+<kbd>P</kbd> and choose **MIDI**.
+2. Choose the tracks and the files, and click **Save MIDI…**.
+
+A MIDI file holds what is played, not what is written:
+
+- Repeats and jumps are written out, so the file is as long as the song sounds.
+- Strums, grace notes, trills and tremolo picking are single notes; bends, slides, vibrato and the
+  whammy bar are pitch bends; palm mutes are short, ghost notes and dead notes soft.
+- Every staff is a track with its instrument, volume and pan. Drums are on channel 10.
+- Tempo, time and key signatures, section names and lyrics are in it. Strings and frets, chord
+  names, dynamics as marks, effects and plugins are not. Muted tracks are.
 
 ## Paper, margins and what is on the page
 

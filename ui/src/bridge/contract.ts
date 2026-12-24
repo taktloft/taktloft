@@ -9,7 +9,7 @@ import type { AutomationData, LaneTarget, Rat, Shape } from "./automation";
 import type { Id } from "./protocol";
 import type { UpdateState } from "./updates";
 import type { LayoutKind } from "./viewmodes";
-import type { ExportStart, LastSessionSongs, PrintLayout, RecentFile, SaveResult, ScoreExportRequest, SessionState, SongData, SongInfo, SongSource, SongTabs, StartFile, ViewState } from "./songs";
+import type { ExportReport, ExportStart, LastSessionSongs, PrintLayout, RecentFile, SaveResult, ScoreExportRequest, SessionState, SongData, SongInfo, SongSource, SongTabs, StartFile, ViewState } from "./songs";
 import type {
   AmpPreset,
   AudioExportRequest,
@@ -197,6 +197,8 @@ export interface Transport {
   /** Opens the system's print window for this page on paper of this size (millimetres), where
    * the page can't do that itself. Whether it was printed; null: use `window.print()`. */
   printWindow(width: number, height: number): Promise<boolean | null>;
+  /** What of the tracks at these indices (null: all) a file of this format can't hold as it is. */
+  exportIssues(format: string, tracks: number[] | null): Promise<ExportReport>;
   /** Starts writing the notes as files, after asking where to (the desktop app). */
   exportScore(request: ScoreExportRequest): Promise<ExportStart>;
   /** Starts exporting the song as audio, after asking where to save it (the desktop app); the
@@ -215,8 +217,9 @@ export interface Transport {
    * ASCII tab for the system clipboard. Throws if there is nothing to copy. */
   copy(selection: Uint8Array): Promise<CopyResult>;
   /** The system clipboard's text, for paste; undefined when there is none or it can't be read
-   * (then the engine pastes its own copy). */
-  readClipboard(): Promise<string | undefined>;
+   * (then the engine pastes its own copy). `own`: the text this window copied last; where
+   * another one's is there with MusicXML beside it, that is the answer. */
+  readClipboard(own?: string): Promise<string | undefined>;
   /** What the editor needs to know about the engine. */
   editorInfo(): Promise<EditorInfo>;
   /** The General MIDI instruments a new track can have: id, family, program, and the DI and
@@ -248,7 +251,10 @@ export interface Transport {
 
 /** The answer to `copy` (`Engine::copy`). */
 export interface CopyResult {
+  /** ASCII tab, for the system clipboard. */
   text: string;
+  /** The same as MusicXML, for the system clipboard next to the text. */
+  musicxml: string;
   bars: number;
   staves: number;
   /** The instrument of each clip staff: 0 fretted, 1 drums, 2 pitched. */

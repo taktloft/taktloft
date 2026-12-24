@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Taktloft contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The window "Print and export" (#152, #151, #149) in a real browser, against
+// The window "Print and export" (#152, #151, #149, #154, #155) in a real browser, against
 // `tools/devserver --demo`: Ctrl+P, the preview and its pages, a choice of tracks, printing
 // (Chromium's own PDF of what would go to the printer: paper size, number of pages, no
 // pictures), PDF files for the score and every part with the question before files are
@@ -162,6 +162,51 @@ await page.keyboard.press("Escape");
 await page.keyboard.press("Control+p");
 check("Ctrl+P right after Esc opens it again", await waitFor(() => dialog.isVisible(), 3000));
 await dialog.locator("#export-format-pdf").click();
+await close();
+
+// ---- MusicXML and MIDI (#154, #155) ----------------------------------------------------------
+
+/** Saves what is chosen and gives the first file as text; files of an earlier run are replaced. */
+async function saved() {
+  const before = downloads.length;
+  await action.click();
+  await waitFor(async () => (await done()) || (await action.innerText().catch(() => "")) === "Replace");
+  if (!(await done())) await action.click();
+  await waitFor(() => downloads.length > before);
+  const names = await dialog.locator(".export-state li").allInnerTexts();
+  const text = readFileSync(await downloads[before].path()).toString("latin1");
+  await dialog.locator("#export-cancel").click();
+  await dialog.waitFor({ state: "detached", timeout: 3000 });
+  return { names, text };
+}
+await open("Control+p");
+await dialog.locator("#export-format-musicxml").click();
+for (let k = 0; k < (await tracks.count()); k++) await tracks.nth(k).check();
+await files("one").check();
+const issues = dialog.locator("#export-issues");
+check("says what MusicXML can't hold of this song", await waitFor(async () => /^Written in another form: bars of single tracks/.test(await issues.innerText().catch(() => ""))));
+for (let k = 0; k < 3; k++) await tracks.nth(k).uncheck();
+check("and nothing for tracks that fit", await waitFor(async () => (await issues.count()) === 0));
+await tracks.nth(0).check();
+await tracks.nth(3).uncheck();
+await dialog.locator('input[name="export-musicxml-staves"][value="tab"]').check();
+const tabXml = await saved();
+check("a MusicXML file with the tab only", tabXml.names.join() === "Demo - Guitar 1.musicxml" && /<sign>TAB<\/sign>/.test(tabXml.text) && !/<sign>G<\/sign>/.test(tabXml.text), tabXml.names);
+await open("Control+p");
+await dialog.locator("#export-format-musicxml").click();
+check("its options are remembered", await dialog.locator('input[name="export-musicxml-staves"][value="tab"]').isChecked());
+await dialog.locator("#export-musicxml-compressed").check();
+const packed = await saved();
+check("a compressed one", packed.names.join() === "Demo - Guitar 1.mxl" && packed.text.startsWith("PK"), packed.names);
+await open("Control+p");
+await dialog.locator("#export-format-midi").click();
+check("MIDI says what it can't hold", (await dialog.locator(".export-options .export-note").innerText()).includes("Strings and frets"));
+const midi = await saved();
+check("a MIDI file", midi.names.join() === "Demo - Guitar 1.mid" && midi.text.startsWith("MThd"), midi.names);
+await open("Control+p");
+await dialog.locator("#export-format-pdf").click();
+await tracks.nth(2).check();
+await files("both").check();
 await close();
 
 // ---- The button, the page settings ----------------------------------------------------------

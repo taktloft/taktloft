@@ -9,10 +9,12 @@ import { m } from "../i18n";
 import type { AutomationData } from "./automation";
 import type { LayoutKind } from "./viewmodes";
 import type { AutomationSet, Config, CopyResult, EditorInfo, Overview, Transport } from "./contract";
+import { readMusicXml } from "./clipboard";
 import { listenForFileDrops } from "./filedrops";
 import { type Id, idText, parseIdText } from "./protocol";
 import { NO_UPDATES, type UpdateState } from "./updates";
 import {
+  type ExportReport,
   type ExportStart,
   fixTabs,
   IMPORT_EXTENSIONS,
@@ -419,6 +421,11 @@ export class HttpTransport implements Transport {
   async printWindow(): Promise<boolean | null> {
     return null;
   }
+  async exportIssues(format: string, tracks: number[] | null): Promise<ExportReport> {
+    const response = await fetch(`api/export/issues?${queryText({ format })}&${trackParams(tracks)}`);
+    if (!response.ok) throw new Error(await response.text());
+    return (await response.json()) as ExportReport;
+  }
   async exportScore({ format, files, tracks, name, replace, options }: ScoreExportRequest): Promise<ExportStart> {
     const query = `${queryText({ format, files, name, replace: replace ? "1" : "0" })}&${trackParams(tracks)}`;
     const response = await fetch(`api/export/score?${query}`, { method: "POST", body: JSON.stringify(options) });
@@ -459,9 +466,11 @@ export class HttpTransport implements Transport {
     if (!response.ok) throw new Error(`api/copy: ${response.status} ${await response.text()}`);
     return (await response.json()) as CopyResult;
   }
-  async readClipboard(): Promise<string | undefined> {
+  async readClipboard(own?: string): Promise<string | undefined> {
+    const same = (a: string, b = "") => a.replaceAll("\r\n", "\n").trimEnd() === b.trimEnd();
     try {
-      return await navigator.clipboard.readText();
+      const text = await navigator.clipboard.readText();
+      return same(text, own) ? text : ((await readMusicXml()) ?? text);
     } catch {
       return undefined;
     }

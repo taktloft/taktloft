@@ -216,7 +216,7 @@ pub fn beat_times(feel: &BarFeel, occurrence: &Occurrence, voice: &Voice, out: &
     }
 }
 
-pub(crate) fn velocity(dynamic: Dynamic) -> f32 {
+pub fn velocity(dynamic: Dynamic) -> f32 {
     match dynamic {
         Dynamic::PPP => 0.25,
         Dynamic::PP => 0.35,

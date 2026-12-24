@@ -1321,7 +1321,7 @@ body:is([data-width="narrow"], [data-width="medium"]) #new .button-label {
 
 /* The time cell (#645) needs room: below 1500 px the view dropdown keeps its icon (its
  * name is the tooltip), the display's cells sit closer, the gaps and the metronome's volume
- * slider are smaller, so the transport stays on one row at 1280 px, also with a wide fallback
+ * slider are smaller, so the transport stays on one row at 1280 px, also in German with a wide fallback
  * font (the UI asks for Inter; a machine without it may fall back to DejaVu Sans). */
 body:is([data-width="narrow"], [data-width="medium"]) #view-mode .button-label,
 body:is([data-width="narrow"], [data-width="medium"]) #view-mode .icon-box:last-child {
@@ -1338,7 +1338,7 @@ body:is([data-width="narrow"], [data-width="medium"]) #metronome-volume {
 
 body:is([data-width="narrow"], [data-width="medium"]) .lcd > div {
   min-width: 0;
-  padding: 0 8px;
+  padding: 0 6px;
 }
 
 #landing-holder {

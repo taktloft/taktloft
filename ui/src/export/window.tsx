@@ -18,11 +18,12 @@ import { render } from "solid-js/web";
 import { openPageStyle } from "../app/stylesheet";
 import { idText, type TrackInfo } from "../bridge/protocol";
 import type { AudioExportStatus, ExportStart, PrintLayout, Transport } from "../bridge/transport";
-import { m } from "../i18n";
+import { m, runningLanguage } from "../i18n";
 import { Icon } from "../icon";
 import { audioRequest, audioStart } from "./audio";
 import { type Choices, CHOICES_KEY, choicesFrom, type Files, type FormatOptions, pagesFrom, paperName, type Sheet, sheets } from "./choices";
 import { FORMATS, formatOf } from "./formats";
+import { issuesText } from "./issues";
 import { Preview, type SheetPage } from "./preview";
 import { printPages } from "./printing";
 
@@ -168,6 +169,21 @@ function Window(props: { deps: ExportDeps; start: Choices; closed(focus: boolean
     if (!some()) return pages();
     return pagesFrom(range(), pages().length)?.flatMap((n) => pages()[n - 1] ?? []) ?? null;
   });
+
+  /** What of the chosen tracks the format can't hold as it is. */
+  const [issues, setIssues] = createSignal("");
+  let issuesAsked = 0;
+  createEffect(
+    on([format, chosen], ([{ id, kind }, list]) => {
+      const mine = ++issuesAsked;
+      const show = (text: string) => mine === issuesAsked && setIssues(text);
+      if (kind !== "notes" || list.length === 0) return show("");
+      transport
+        .exportIssues(id, list.length === tracks.length ? null : list)
+        .then((report) => show(issuesText(report, runningLanguage())))
+        .catch(() => show(""));
+    }),
+  );
 
   // ---- Doing it -----------------------------------------------------------------------------
 
@@ -472,6 +488,9 @@ function Window(props: { deps: ExportDeps; start: Choices; closed(focus: boolean
                     {m.exportPageStyle()}
                   </button>
                 </fieldset>
+              </Show>
+              <Show when={issues()}>
+                <p class="export-note" id="export-issues">{issues()}</p>
               </Show>
               <Show when={format().note}>{(text) => <p class="export-note">{text()()}</p>}</Show>
             </Show>

@@ -110,6 +110,7 @@ pub const COMMANDS: &[Command] = &[
     worker("print_layout", export::print_layout),
     worker("print_page", export::print_page),
     quick("print_done", export::print_done),
+    worker("export_issues", export::export_issues),
     worker("export_score", export::export_score),
     worker("export_audio", export::export_audio),
     quick("export_status", export::export_status),
@@ -207,7 +208,7 @@ fn edit(app: &Arc<App>, request: &Request) -> Answer {
 }
 
 /// Copies a selection (the body, `engine::edit`) into the engine's clipboard. Answers
-/// `{"text": ASCII tab, "bars": n, "staves": n, "kinds": [..], "pieces": [..]}`.
+/// `{"text": ASCII tab, "musicxml": the same as MusicXML, "bars": n, "staves": n, "kinds": [..], "pieces": [..]}`.
 fn copy(app: &Arc<App>, request: &Request) -> Answer {
     let json = app
         .with_engine(|engine| engine.copy(request.body()))?

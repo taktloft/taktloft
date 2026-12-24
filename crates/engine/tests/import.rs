@@ -33,8 +33,44 @@ fn every_format_opens_and_says_what_is_missing() {
     ] {
         assert_eq!(open(name), (band.clone(), issues), "{name}");
     }
+    // Played by hand: the note values are a guess.
+    assert_eq!(open("import-midi.mid"), (band, vec![ImportIssue::Rhythm]));
+    // Written by MuseScore.
+    let duo = ["Voice", "Piano"].map(String::from).to_vec();
+    assert_eq!(open("import-musicxml.mxl"), (duo, vec![]));
     let drums = ["Drums", "Congas"].map(String::from).to_vec();
     assert_eq!(open("import-guitar-pro-6-drums.gpx"), (drums, vec![]));
+}
+
+/// Played by hand and a little off, the MIDI file still gets the note values that were meant.
+#[test]
+fn played_midi_gets_plain_note_values() {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../docs/testing/m05/files/import-midi.mid"
+    );
+    let (engine, _) = Engine::from_bytes(&std::fs::read(path).unwrap()).unwrap();
+    let lengths = |track: usize, bar: usize| -> Vec<(String, usize)> {
+        let staff = &engine.document().score().tracks[track].staves[0];
+        let beats = staff.bars[bar].voices[0].beats.iter();
+        beats
+            .map(|b| (b.bar_fill().to_string(), b.notes.len()))
+            .collect()
+    };
+    for bar in 0..8 {
+        assert_eq!(
+            lengths(1, bar),
+            vec![("1/4".to_string(), 1); 4],
+            "bass {bar}"
+        );
+    }
+    for bar in 0..4 {
+        assert_eq!(
+            lengths(0, bar),
+            vec![("1/8".to_string(), 1); 8],
+            "guitar {bar}"
+        );
+    }
 }
 
 /// The checklist's song of texts, feels and strums has what its steps look at.
@@ -64,7 +100,11 @@ fn the_notation_song_opens() {
 #[test]
 fn the_import_extensions_agree() {
     let formats = io_gp::FORMATS.iter().flat_map(|f| f.extensions);
-    let mut read: Vec<&str> = formats.copied().chain([io_tuxguitar::EXTENSION]).collect();
+    let others = [io_tuxguitar::EXTENSION].into_iter();
+    let others = others
+        .chain(io_midi::EXTENSIONS)
+        .chain(io_musicxml::EXTENSIONS);
+    let mut read: Vec<&str> = formats.copied().chain(others).collect();
     read.sort_unstable();
     let mut listed = IMPORT_EXTENSIONS.to_vec();
     listed.sort_unstable();

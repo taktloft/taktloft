@@ -14,11 +14,12 @@ import { popoutCaptureHandlers, popoutKeyHandlers } from "./popoutkeys";
 import type { CopyResult, Transport } from "./bridge/transport";
 import { DIGIT_WINDOW_MS, type Pos, type ScoreView, type SelectedNote } from "./view";
 import { isTouchpadWheel, wheelDeltaY, wheelFromNames, wheelPixels, wheelScroll } from "./wheel";
+import { writeNotes } from "./bridge/clipboard";
 import { asDone, asWarning } from "./messagestack";
 import type { ShowMessage } from "./messagestackview";
 
 /** The commands that open the window "Print and export", and the format each opens it at. */
-const EXPORT_COMMANDS: Readonly<Record<string, string>> = { print: "print", exportPdf: "pdf", exportAudio: "audio" };
+const EXPORT_COMMANDS: Readonly<Record<string, string>> = { print: "print", exportPdf: "pdf", exportMusicXml: "musicxml", exportMidi: "midi", exportAudio: "audio" };
 
 export interface EditorHooks {
   /** Space: plays from the cursor, or pauses (the cursor stays where the music was). */
@@ -250,7 +251,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
       const result = await transport.copy(encodeSelection(ref));
       lastCopy = result;
       try {
-        await navigator.clipboard.writeText(result.text);
+        await writeNotes(result);
       } catch {
         // The engine keeps the clip; pasting in this window works without the system clipboard.
         hooks.showMessage(m.editClipboardDenied(), asWarning);
@@ -266,7 +267,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
   async function paste(mode: number, time: number, options?: PasteOptions): Promise<void> {
     await copying;
     // Without access to the system clipboard, the engine pastes its own clip.
-    const text = await transport.readClipboard();
+    const text = await transport.readClipboard(lastCopy?.text);
     await view.edit(EditCode.Paste, time, { a: mode, text, paste: options });
   }
 

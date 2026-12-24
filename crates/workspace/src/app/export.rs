@@ -11,18 +11,21 @@
 //!
 //! A new file format for the notes is one entry of [`FORMATS`].
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
+use engine::io_musicxml::Staves;
 use engine::printout::Printout;
-use model::Score;
+use engine::{io_midi, io_musicxml};
+use model::{ExportIssue, Score};
 use player::export::{Job, Progress, file_safe};
 use serde_json::Value;
 
 use super::{App, Failure, Reply, Request, SaveAsk, SaveKind, lock};
-use crate::answers::{ExportStart, PrintLayout};
+use crate::answers::{ExportReport, ExportStart, PrintLayout};
 
 type Answer = Result<Reply, Failure>;
 
@@ -97,11 +100,14 @@ pub fn print_done(app: &Arc<App>, _: &Request) -> Answer {
 
 /// A file format for the notes.
 struct Format {
-    /// What the UI calls it, and the files' extension.
+    /// What the UI calls it.
     name: &'static str,
-    extension: &'static str,
+    /// The files' extension, with the options the UI sent.
+    extension: fn(options: &Value) -> &'static str,
     /// Its name in the save dialog.
     label: &'static str,
+    /// What of these tracks (`None`: all) a file of it can't hold as it is ([`export_issues`]).
+    issues: fn(&Score, Option<&[usize]>) -> BTreeSet<ExportIssue>,
     write: Write,
 }
 
@@ -114,18 +120,75 @@ type Write = fn(
     progress: &mut dyn FnMut(f64) -> bool,
 ) -> Result<Option<Vec<u8>>, String>;
 
-const FORMATS: &[Format] = &[Format {
-    name: "pdf",
-    extension: "pdf",
-    label: "PDF",
-    write: |score, tracks, _, progress| {
-        let mut printout = Printout::new(score, tracks);
-        let count = printout.page_count().max(1) as f64;
-        printout
-            .pdf(|done| progress(done as f64 / count))
-            .map_err(|e| e.to_string())
+const FORMATS: &[Format] = &[
+    Format {
+        name: "pdf",
+        extension: |_| "pdf",
+        label: "PDF",
+        issues: |_, _| BTreeSet::new(),
+        write: |score, tracks, _, progress| {
+            let mut printout = Printout::new(score, tracks);
+            let count = printout.page_count().max(1) as f64;
+            printout
+                .pdf(|done| progress(done as f64 / count))
+                .map_err(|e| e.to_string())
+        },
     },
-}];
+    Format {
+        name: "musicxml",
+        extension: |options| {
+            if compressed(options) {
+                "mxl"
+            } else {
+                "musicxml"
+            }
+        },
+        label: "MusicXML",
+        issues: io_musicxml::issues,
+        write: |score, tracks, options, progress| {
+            let staves = match options["staves"].as_str() {
+                Some("standard") => Staves::Standard,
+                Some("tab") => Staves::Tab,
+                _ => Staves::Shown,
+            };
+            let xml = io_musicxml::export(score, tracks.as_deref(), staves, progress);
+            let file = xml.map(|xml| match compressed(options) {
+                true => io_musicxml::compress(&xml).map_err(|e| e.to_string()),
+                false => Ok(xml.into_bytes()),
+            });
+            file.transpose()
+        },
+    },
+    Format {
+        name: "midi",
+        extension: |_| "mid",
+        label: "MIDI",
+        // What it can't hold is the same for every song: the window says it (formats.tsx).
+        issues: |_, _| BTreeSet::new(),
+        write: |score, tracks, _, progress| Ok(io_midi::export(score, tracks.as_deref(), progress)),
+    },
+];
+
+/// Whether a MusicXML file is to be packed (`.mxl`).
+fn compressed(options: &Value) -> bool {
+    options["compressed"].as_bool() == Some(true)
+}
+
+fn format_of(request: &Request) -> Result<&'static Format, Failure> {
+    let name = request.text("format").unwrap_or_default();
+    FORMATS
+        .iter()
+        .find(|f| f.name == name)
+        .ok_or_else(|| Failure::Invalid(format!("unknown format {name:?}")))
+}
+
+/// What of the tracks `tracks` (all without it) a file of the format `format` can't hold as it
+/// is, for the user to know before saving: an [`ExportReport`].
+pub fn export_issues(app: &Arc<App>, request: &Request) -> Answer {
+    let format = format_of(request)?;
+    let found = (format.issues)(&app.score()?, request.numbers("tracks").as_deref());
+    value(ExportReport::from(&found))
+}
 
 /// A file to write: its name without extension, and its tracks.
 #[derive(Debug, PartialEq)]
@@ -181,12 +244,9 @@ fn parts(song: &str, names: &[String], chosen: Option<Vec<usize>>, files: &str) 
 /// `replace` then goes on with that folder.
 pub fn export_score(app: &Arc<App>, request: &Request) -> Answer {
     free(app)?;
-    let format = request.text("format").unwrap_or_default();
-    let format = FORMATS
-        .iter()
-        .find(|f| f.name == format)
-        .ok_or_else(|| Failure::Invalid(format!("unknown format {format:?}")))?;
+    let format = format_of(request)?;
     let options: Value = serde_json::from_str(&request.json_text("options")).unwrap_or_default();
+    let extension = (format.extension)(&options);
     let (score, home) = app.with_song(|song| {
         let home = song.file().and_then(Path::parent).map(Path::to_path_buf);
         (song.engine.document().score().clone(), home)
@@ -205,14 +265,14 @@ pub fn export_score(app: &Arc<App>, request: &Request) -> Answer {
                 kind: SaveKind::Export,
                 suggested: &part.name,
                 chosen: Some(&part.name),
-                extension: format.extension,
+                extension,
                 label: format.label,
                 folder: home.as_deref(),
             };
             let Some(path) = app.host.save_path(&ask)? else {
                 return value(ExportStart::Cancelled);
             };
-            vec![with_extension(path, format.extension)]
+            vec![with_extension(path, extension)]
         }
         parts => {
             let asked = lock(&app.export_folder).take();
@@ -224,7 +284,7 @@ pub fn export_score(app: &Arc<App>, request: &Request) -> Answer {
             }) else {
                 return value(ExportStart::Cancelled);
             };
-            let file = |part: &Part| format!("{}.{}", part.name, format.extension);
+            let file = |part: &Part| format!("{}.{}", part.name, extension);
             let exist: Vec<String> = parts
                 .iter()
                 .map(file)

@@ -47,6 +47,16 @@ impl Engine {
         Ok((import.score, import.report))
     }
 
+    fn read_midi(bytes: &[u8]) -> Result<Imported, Error> {
+        let import = io_midi::import(bytes)?;
+        Ok((import.score, import.report))
+    }
+
+    fn read_musicxml(bytes: &[u8]) -> Result<Imported, Error> {
+        let import = io_musicxml::import(bytes)?;
+        Ok((import.score, import.report))
+    }
+
     /// Opens what an importer reads, and measures it.
     fn import(
         bytes: &[u8],
@@ -61,13 +71,17 @@ impl Engine {
     }
 
     /// Opens a song from its bytes: a Taktloft file (sniffed: a ZIP whose first entry is the
-    /// `mimetype`), a TuxGuitar file or a Guitar Pro file.
+    /// `mimetype`), a TuxGuitar, MIDI or MusicXML file or a Guitar Pro file.
     pub fn from_bytes(bytes: &[u8]) -> Result<(Engine, Opened), Error> {
         if io_native::is_native(bytes) {
             return Ok((Engine::from_native(bytes)?, Opened::Native));
         }
         let read = if io_tuxguitar::is_tuxguitar(bytes) {
             Engine::read_tuxguitar
+        } else if io_midi::is_midi(bytes) {
+            Engine::read_midi
+        } else if io_musicxml::is_musicxml(bytes) {
+            Engine::read_musicxml
         } else {
             Engine::read_gp
         };

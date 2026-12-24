@@ -5,21 +5,12 @@
 //! setup: single or grand staff (issue #141; with strings on both staves since #553).
 
 use document::{NewStaff, NewTrack, Op, VoiceRef};
+use model::instruments::TRACK_COLORS;
 use model::{Bar, Beat, Clef, Instrument, InstrumentKind, NotePitch, Score, Track, Voice};
 
 use crate::Error;
 use crate::edit::Problem;
-use crate::edit::fingering::{Refinger, Stats};
-
-/// Colours new tracks cycle through.
-const COLORS: [[u8; 3]; 6] = [
-    [0xd9, 0x6c, 0x2f],
-    [0x3a, 0x8f, 0xb7],
-    [0x6a, 0xa8, 0x4f],
-    [0xb0, 0x5f, 0xb8],
-    [0xc9, 0xa2, 0x27],
-    [0xc2, 0x4d, 0x4d],
-];
+use fingering::{Refinger, Stats};
 
 /// The ids the five presets of the first Add Track dropdown stand for. Anything that still
 /// sends one of these words (scripts, older clients) gets the instrument it always did.
@@ -71,7 +62,7 @@ pub fn new_track(
     Ok(NewTrack {
         short_name: short_name.unwrap_or_else(|| name.chars().take(4).collect()),
         name,
-        color: COLORS[index % COLORS.len()],
+        color: TRACK_COLORS[index % TRACK_COLORS.len()],
         instrument: model::Instrument {
             midi_bank: bank,
             ..entry.instrument()
