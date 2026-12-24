@@ -26,11 +26,14 @@ const EDGES = {
   "tiny-320": { size: [320, 256] },
 };
 /** What needs another page than the demo song at the desk. */
-const SHAPES = { start: { size: [1100, 760], start: true } };
+const SHAPES = {
+  start: { size: [1100, 760], start: true },
+  "menu-small": EDGES.small, "menu-200": EDGES["large-200"], "menu-80": EDGES["small-80"], "menu-320": EDGES["tiny-320"],
+};
 // Set → per mock-up what is opened; the first state is also shown in every edge case.
 const SETS = {
   settings: { a: ["audio", "checks", "shortcuts", "docked", "start"], b: ["audio", "checks", "shortcuts", "docked", "start"], c: ["open", "typed", "shortcuts", "start"] },
-  notation: { a: ["note", "bar"], b: ["note", "bar", "tuplet"], c: ["note", "bar"] },
+  notation: { a: ["note", "bar"], b: ["note", "bar", "tuplet"], c: ["note", "bar"], d: ["note", "menu", "bar", "menu-small", "menu-200", "menu-80", "menu-320"] },
   practice: { a: ["open", "playing", "focus"], b: ["open", "playing", "focus"], c: ["open", "playing", "focus"] },
   instruments: { a: ["fretboard", "keyboard", "drums", "left"], b: ["fretboard", "keyboard", "drums"], c: ["fretboard", "drums"] },
   tuner: { a: ["play", "input"], b: ["play", "one"], c: ["play", "bass"] },
