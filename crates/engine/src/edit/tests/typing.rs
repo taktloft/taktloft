@@ -78,10 +78,7 @@ fn a_note_value_at_the_end_slot_is_used_by_the_next_beat() {
     );
     assert_eq!(
         beats(&engine, 0, new_bar, 0)[0].duration.tuplet,
-        Some(model::Tuplet {
-            actual: 3,
-            normal: 2
-        })
+        Some(model::Tuplet::new(3, 2))
     );
     run(&mut engine, &EditCommand::new(EditCode::Shorter, on_beat));
     assert_eq!(

@@ -636,7 +636,7 @@ fn written(node: Node) -> Option<Duration> {
     let tuplet = child(node, "time-modification").and_then(|modification| {
         let of = |name| number::<u8>(modification, name).filter(|n| (1..=64).contains(n));
         let (actual, normal) = (of("actual-notes")?, of("normal-notes")?);
-        (actual != normal).then_some(Tuplet { actual, normal })
+        (actual != normal).then_some(Tuplet::new(actual, normal))
     });
     Some(Duration {
         value,

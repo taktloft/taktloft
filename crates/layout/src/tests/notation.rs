@@ -157,10 +157,7 @@ fn a_tied_note_inside_a_bar_is_left_out_of_the_tab() {
 fn unbeamed_tuplets_get_a_bracket() {
     let mut ids = IdGen::default();
     let master_bars = vec![master_bar(&mut ids, ts(4, 4))];
-    let triplet = Some(Tuplet {
-        actual: 3,
-        normal: 2,
-    });
+    let triplet = Some(Tuplet::new(3, 2));
     let mut beats: Vec<Beat> = (0..3)
         .map(|i| beat(&mut ids, NoteValue::Quarter, &[fretted(2, i)]))
         .collect();

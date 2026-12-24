@@ -851,7 +851,7 @@ const TUPLETS: [(u8, u8); 6] = [(3, 2), (5, 4), (6, 4), (7, 4), (9, 8), (7, 8)];
 fn rests(length: Rational, likely: [Option<Tuplet>; 3]) -> Option<Vec<Duration>> {
     let usual = TUPLETS
         .iter()
-        .map(|&(actual, normal)| Some(Tuplet { actual, normal }));
+        .map(|&(actual, normal)| Some(Tuplet::new(actual, normal)));
     let mut all = likely.into_iter().chain(usual);
     all.find_map(|tuplet| Duration::decompose(length, tuplet))
 }

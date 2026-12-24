@@ -81,7 +81,7 @@ pub fn duration() -> impl Strategy<Value = Duration> {
         .prop_map(|(value, dots, tuplet)| Duration {
             value,
             dots,
-            tuplet: tuplet.map(|(actual, normal)| Tuplet { actual, normal }),
+            tuplet: tuplet.map(|(actual, normal)| Tuplet::new(actual, normal)),
         })
 }
 

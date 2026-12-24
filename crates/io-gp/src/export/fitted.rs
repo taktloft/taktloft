@@ -140,7 +140,7 @@ fn voices_that_a_bar_has() {
 
 #[test]
 fn tuplets_that_are_none() {
-    let of = |actual, normal| beat(|b| b.duration.tuplet = Some(Tuplet { actual, normal }));
+    let of = |actual, normal| beat(|b| b.duration.tuplet = Some(Tuplet::new(actual, normal)));
     for (actual, normal) in [(0, 2), (2, 0), (3, 3)] {
         assert_eq!(of(actual, normal).duration.tuplet, None);
     }

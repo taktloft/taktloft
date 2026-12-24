@@ -329,7 +329,7 @@ pub fn decode_beat(bytes: &[u8]) -> Result<Beat> {
     let tuplet = match (actual, normal) {
         (0, 0) => None,
         (0, _) | (_, 0) => return Err(r.damaged()),
-        _ => Some(Tuplet { actual, normal }),
+        _ => Some(Tuplet::new(actual, normal)),
     };
     let grace = match r.u8()? {
         0 => None,
@@ -483,10 +483,7 @@ mod tests {
             duration: Duration {
                 value: NoteValue::Sixteenth,
                 dots: 1,
-                tuplet: Some(Tuplet {
-                    actual: 5,
-                    normal: 4,
-                }),
+                tuplet: Some(Tuplet::new(5, 4)),
             },
             grace: Some(Grace::OnBeat),
             dynamic: Dynamic::FFF,

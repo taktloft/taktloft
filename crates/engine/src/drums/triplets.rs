@@ -24,10 +24,7 @@ pub(crate) fn beat_length() -> Rational {
 }
 
 /// The tuplet the grid writes triplets with.
-const TRIPLET: Tuplet = Tuplet {
-    actual: 3,
-    normal: 2,
-};
+const TRIPLET: Tuplet = Tuplet::new(3, 2);
 
 /// Whether the bars of a time signature have triplet beats: quarter-note beats (2/4, 3/4, 4/4,
 /// 2/2 …), not eighths (6/8, 7/8 …).
@@ -559,13 +556,7 @@ mod tests {
     fn notes_of_quintuplets_are_off_the_grid() {
         assert!(on_grid(r(1, 12), Some(TRIPLET)));
         assert!(on_grid(r(3, 16), None));
-        assert!(!on_grid(
-            r(1, 20),
-            Some(Tuplet {
-                actual: 5,
-                normal: 4
-            })
-        ));
+        assert!(!on_grid(r(1, 20), Some(Tuplet::new(5, 4))));
         assert!(!on_grid(r(1, 20), None));
     }
 }

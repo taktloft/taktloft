@@ -344,10 +344,7 @@ fn write_hit(
     }
     // Where plain values can't write it (a triplet grid, tuplets in the bar): split the beat
     // that covers the step, as before.
-    let triplet = (step.den() % 3 == 0).then_some(Tuplet {
-        actual: 3,
-        normal: 2,
-    });
+    let triplet = (step.den() % 3 == 0).then_some(Tuplet::new(3, 2));
     let covering = beats
         .iter()
         .enumerate()

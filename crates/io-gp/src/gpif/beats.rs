@@ -36,7 +36,7 @@ impl Importer {
                         )));
                     }
                     if actual != normal {
-                        tuplet = Some(Tuplet { actual, normal });
+                        tuplet = Some(Tuplet::new(actual, normal));
                     }
                 }
                 other => self.skip(format!("Rhythm/{other}")),

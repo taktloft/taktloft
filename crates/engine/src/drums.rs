@@ -198,10 +198,7 @@ fn velocity(beat: &Beat, note: &Note) -> Dynamic {
 /// Writes `length` as durations, with a triplet if the plain notes can't (so a triplet grid
 /// works in a bar that has no triplets yet).
 fn decompose(length: Rational, prefer: Option<Tuplet>) -> Option<Vec<Duration>> {
-    let triplet = Some(Tuplet {
-        actual: 3,
-        normal: 2,
-    });
+    let triplet = Some(Tuplet::new(3, 2));
     let order = if prefer.is_some() {
         [prefer, None, triplet]
     } else {

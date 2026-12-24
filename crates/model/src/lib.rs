@@ -81,7 +81,7 @@ pub use beat::{
     Bar, Beat, BeatMarks, BeatProperties, Clef, Fade, Hairpin, MAX_STRUM_EARLY, Slap, Staff,
     Stroke, StrokeDirection, StrokeKind, Voice, one_line,
 };
-pub use duration::{Duration, NoteValue, Tuplet};
+pub use duration::{Duration, NoteValue, Ratio, Tuplet};
 pub use ids::{Id, IdGen};
 pub use master::{
     DirectionJump, DirectionTarget, KeySignature, MasterBar, MasterBarProperties, Section, Tempo,

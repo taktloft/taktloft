@@ -539,10 +539,7 @@ mod tests {
 
     #[test]
     fn tuplet_grouping() {
-        let triplet = Some(Tuplet {
-            actual: 3,
-            normal: 2,
-        });
+        let triplet = Some(Tuplet::new(3, 2));
         let eighth = Rational::new(1, 8);
         let quarter = Rational::new(1, 4);
         // Six triplet eighths: two groups.

@@ -320,7 +320,7 @@ pub(super) fn set_duration(
                 } else {
                     (command.a, command.b.max(1))
                 };
-                let wanted = Tuplet { actual, normal };
+                let wanted = Tuplet::new(actual, normal);
                 Duration {
                     tuplet: if old.tuplet == Some(wanted) {
                         None

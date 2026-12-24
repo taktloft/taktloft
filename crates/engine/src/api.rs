@@ -781,7 +781,7 @@ pub fn parse_duration(d: &DurationJson) -> Result<Duration, Error> {
         return Err(Error::Request("too many dots".into()));
     }
     let tuplet = match d.tuplet {
-        Some([actual, normal]) if actual >= 2 && normal >= 1 => Some(Tuplet { actual, normal }),
+        Some([actual, normal]) if actual >= 2 && normal >= 1 => Some(Tuplet::new(actual, normal)),
         Some(_) => return Err(Error::Request("not a tuplet".into())),
         None => None,
     };

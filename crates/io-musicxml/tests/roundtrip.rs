@@ -23,10 +23,7 @@ fn read(xml: &str) -> Score {
 
 /// Values that make up a length, with triplets if they are needed.
 fn fill(length: Rational) -> Option<Vec<Duration>> {
-    let triplet = Tuplet {
-        actual: 3,
-        normal: 2,
-    };
+    let triplet = Tuplet::new(3, 2);
     let of = |tuplet| Duration::decompose(length, tuplet);
     of(None).or_else(|| of(Some(triplet)))
 }
