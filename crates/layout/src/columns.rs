@@ -58,21 +58,26 @@ impl Layout {
     pub fn lay_out(&mut self, score: &Score, range: Range<usize>) -> Vec<usize> {
         let range = range.start.min(self.columns.len())..range.end.min(self.columns.len());
         let missing: Vec<usize> = range.filter(|&i| self.columns[i].is_none()).collect();
-        if missing.is_empty() {
-            return missing;
+        self.lay_out_again(score, &missing);
+        missing
+    }
+
+    /// Lays out the columns `indices`, whether they are laid out or not.
+    fn lay_out_again(&mut self, score: &Score, indices: &[usize]) {
+        if indices.is_empty() {
+            return;
         }
         let laid_out = {
             let context = column::Context::new(score, self);
-            in_parallel(&missing, self.parallel_min(), |some| {
+            in_parallel(indices, self.parallel_min(), |some| {
                 some.iter()
                     .map(|&i| column::lay_out(&context, i, 1.0))
                     .collect()
             })
         };
-        for (&index, column) in missing.iter().zip(laid_out) {
+        for (&index, column) in indices.iter().zip(laid_out) {
             self.columns[index] = Some(column);
         }
-        missing
     }
 
     /// Lays out again what shows one bar of one staff, after its content changed. `bar` is a
@@ -101,29 +106,26 @@ impl Layout {
         {
             last += 1;
         }
-        let neighbours: Vec<usize> = (first..range.start)
-            .chain(range.end..last + 1)
-            .filter(|&i| self.columns.get(i).is_some_and(Option::is_some))
+        // All at once, so that the cores share them: in a big score one column takes a
+        // millisecond.
+        let indices: Vec<usize> = (first..(last + 1).min(self.columns.len()))
+            .filter(|&i| range.contains(&i) || self.columns[i].is_some())
             .collect();
-        let before: Vec<Option<Column>> =
-            neighbours.iter().map(|&i| self.columns[i].take()).collect();
+        let before: Vec<Option<Column>> = indices.iter().map(|&i| self.columns[i].take()).collect();
+        self.lay_out_again(score, &indices);
         let mut dynamics_before = Vec::new();
-        for index in range.clone() {
-            if let Some(column) = self.columns[index].take() {
-                dynamics_before.extend(column.dynamics);
-            }
-        }
-        // What is drawn from these in the page view is stale too.
-        for index in first..(last + 1).min(self.columns.len()) {
-            self.shown[index] = None;
+        let mut changed = Vec::new();
+        for (index, old) in indices.into_iter().zip(before) {
+            // What a system shows before the column depends on the bar before it.
             self.starts_cache[index] = None;
-        }
-        let mut changed = self.lay_out(score, range.clone());
-        for (&index, old) in neighbours.iter().zip(before) {
-            self.lay_out(score, index..index + 1);
-            if self.columns[index] != old {
-                changed.push(index);
+            if range.contains(&index) {
+                dynamics_before.extend(old.into_iter().flat_map(|c| c.dynamics));
+            } else if self.columns[index] == old {
+                // What the page view draws from it is still right, too.
+                continue;
             }
+            self.shown[index] = None;
+            changed.push(index);
         }
         for index in self.later_dynamics(score, range, &dynamics_before) {
             self.columns[index] = None;
