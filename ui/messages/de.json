@@ -1021,6 +1021,7 @@
   "pasteSpecialPaste": "Einfügen",
   "pasteSpecialCancel": "Abbrechen",
   "problemNotesDropped": "{detail} Noten entfielen: Das Ziel hat keine Saite dafür.",
+  "problemDrumsDropped": "{detail} Schlagzeugnoten entfielen: Das Drumkit hat diese Klänge nicht.",
   "problemNotesShifted": "{detail} Noten wurden um Oktaven verschoben, damit sie zum Instrument passen.",
   "problemNoStringThere": "Dort gibt es keine Saite, die diese Note spielen kann.",
   "problemNoPitch": "Schlagzeugnoten haben keine Tonhöhe, die sich transponieren oder auf eine andere Saite legen ließe.",

@@ -231,9 +231,15 @@ pub(crate) fn write(score: &Score, selection: &Selection, clip: &Clip) -> Option
 pub(super) type Kits = Vec<Vec<DrumPiece>>;
 
 /// Gives the drum notes the numbers of the kits they are pasted into (`pairs`: the clip's staff
-/// and the score's). A sound the kit doesn't have is left out.
-pub(super) fn fit_drums(clip: &Clip, kits: &Kits, score: &Score, pairs: &[(usize, Id)]) -> Clip {
+/// and the score's). A sound the kit doesn't have is left out; the number says how many notes.
+pub(super) fn fit_drums(
+    clip: &Clip,
+    kits: &Kits,
+    score: &Score,
+    pairs: &[(usize, Id)],
+) -> (Clip, usize) {
     let mut clip = clip.clone();
+    let mut dropped = 0;
     for (index, (staff, kit)) in clip.staves.iter_mut().zip(kits).enumerate() {
         let target = pairs.iter().find(|(from, _)| *from == index);
         let Some((track, _)) = target.and_then(|&(_, id)| staff_of(score, id)) else {
@@ -248,13 +254,15 @@ pub(super) fn fit_drums(clip: &Clip, kits: &Kits, score: &Score, pairs: &[(usize
             u16::try_from(found).ok()
         };
         for (_, beat) in staff.voices.iter_mut().flatten() {
+            let before = beat.notes.len();
             beat.notes.retain_mut(|note| match &mut note.pitch {
                 NotePitch::Drum { piece } => fits(*piece).map(|p| *piece = p).is_some(),
                 _ => true,
             });
+            dropped += before - beat.notes.len();
         }
     }
-    clip
+    (clip, dropped)
 }
 
 /// A MusicXML document as a clip of its notes. They go where the cursor is, like a part of a

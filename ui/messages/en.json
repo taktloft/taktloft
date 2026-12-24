@@ -1296,6 +1296,7 @@
   "pasteSpecialPaste": "Paste",
   "pasteSpecialCancel": "Cancel",
   "problemNotesDropped": "{detail} notes were left out: the target has no string for them.",
+  "problemDrumsDropped": "{detail} drum notes were left out: the drum kit has no such sounds.",
   "problemNotesShifted": "{detail} notes were moved by octaves to fit the instrument.",
   "problemNoStringThere": "There is no string there that can play the note.",
   "problemNoPitch": "Drum notes have no pitch to transpose or to move to another string.",

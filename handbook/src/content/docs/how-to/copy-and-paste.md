@@ -68,7 +68,8 @@ Taktloft also puts the notes on the system clipboard as ASCII tab, so you can pa
 a text. Where the system allows it, the same notes go beside it as MusicXML, in the web format
 `web application/vnd.recordare.musicxml+xml`, which another program has to know. For a notation
 program, [save a MusicXML file](/how-to/print-and-export/#save-as-musicxml). Pasting back into Taktloft uses the exact copy. If you copied the text of a MusicXML
-document in another program since, its notes are pasted at the cursor; with any other text,
+document in another program since, its notes are pasted at the cursor. Drum notes whose sound the
+track's kit doesn't have are left out, and Taktloft says how many. With any other text,
 <kbd>Ctrl</kbd>+<kbd>V</kbd> says there is nothing to paste. Reading ASCII tab is on the
 roadmap ([#156](https://github.com/taktloft/taktloft/issues/156)).
 

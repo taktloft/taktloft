@@ -197,6 +197,8 @@ export function problemText(code: number, detail: string): string {
       return m.problemDrumsLocked();
     case 33:
       return m.problemNoBeat();
+    case 34:
+      return m.problemDrumsDropped({ detail });
     default:
       return m.problemUnknown({ code: String(code) });
   }

@@ -126,7 +126,12 @@ pub(crate) fn paste(
     let fitted;
     let source = match kits {
         Some(kits) => {
-            fitted = musicxml::fit_drums(source, kits, doc.score(), &pairs);
+            let dropped;
+            (fitted, dropped) = musicxml::fit_drums(source, kits, doc.score(), &pairs);
+            if dropped > 0 {
+                let problem = (Problem::DrumsDropped, dropped.to_string());
+                outcome.problems.push(problem);
+            }
             &fitted
         }
         None => source,
