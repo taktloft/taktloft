@@ -13,7 +13,10 @@ window.mk.style(`
   .i-main svg, .i-lens svg { display: block; }
   .i-svg text { font-family: Inter, sans-serif; }
   .i-chips { display: flex; gap: 5px; flex-wrap: wrap; }
-  .i-lens { padding: 8px; box-shadow: 0 0 0 2px var(--primary), 0 12px 32px -8px rgb(0 0 0 / .4); }
+  .i-lens { padding: 8px; box-shadow: 0 0 0 2px var(--primary), 0 12px 32px -8px rgb(0 0 0 / .4) !important; }
+  .i-root.low { flex-direction: row-reverse; align-items: center; }
+  .i-root.low .i-bar { padding: 0 8px 0 0; }
+  .i-root.low .i-main { width: 0; height: 100%; padding: 0 0 0 8px; box-sizing: border-box; }
 `);
 
 const NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
@@ -81,7 +84,7 @@ function neck({ w, h, tuning = SIX, from = 0, to = 15, on = [], hover = [], left
   tuning.forEach((m, s) => {
     if (taken.has(s)) return;
     const [tx, ty] = put(open / 2, y(s));
-    out += `<text x="${tx}" y="${ty + 4}" font-size="11" text-anchor="middle" fill="var(--muted)">${nameOf(m)}</text>`;
+    out += `<text x="${tx}" y="${ty + 4}" font-size="${Math.min(11, gap * 0.9)}" text-anchor="middle" fill="var(--muted)">${nameOf(m)}</text>`;
   });
   for (const [list, kind] of [[on, "on"], [hover, "hover"]]) for (const [s, f] of list) out += spot(...put(mid(f), y(s)), r, label(s, f), kind);
   return `<svg class="i-svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${out}</svg>`;
@@ -105,7 +108,7 @@ function keys({ w, h, low = 36, high = 84, on = [], hover = [] }) {
 }
 
 /** The drum kit from the drummer's seat, in a box of 520 × 200. */
-function kit({ w, h, on = ["Crash", "Kick"], hover = "Snare" }) {
+function kit({ w, h, on = ["Hi-hat", "Kick"], hover = "Snare" }) {
   const parts = [
     ["Crash", 120, 42, 40, 1], ["Hi-hat", 52, 104, 34, 1], ["Tom 1", 214, 52, 32], ["Tom 2", 292, 52, 32], ["Snare", 136, 138, 38], ["Kick", 250, 146, 48], ["Floor tom", 366, 138, 42],
     ["Ride", 404, 46, 42, 1], ["Crash 2", 480, 108, 34, 1],
@@ -133,6 +136,13 @@ async function cursorTo(track) {
   await wait(200);
 }
 
+/** In a very low panel the options go behind one button at the side. */
+function squeeze(root) {
+  if (root.clientHeight > 150) return;
+  root.classList.add("low");
+  $(".i-bar", root).innerHTML = '<button style="width:30px;padding:0" title="Options">⋯</button>';
+}
+
 const sizeOf = (e) => {
   const s = getComputedStyle(e);
   return [e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight), e.clientHeight - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom)];
@@ -149,6 +159,7 @@ const VARIANTS = {
     const root = await borrow("drumgrid", title, `<div class="i-root"><div class="i-bar">${tight ? "" : `<b>${drums ? "Drums" : left ? "Guitar, 8 strings" : "Guitar 1"}</b>`}
       ${drums ? '<span class="i-chips"><span style="color:var(--muted)">Hi-hat:</span><button class="mk-chip mk-on">closed</button><button class="mk-chip">open</button><button class="mk-chip">pedal</button></span>' : seg(["Fretboard", "Keyboard"], which(state))}
       <span class="mk-spacer"></span>${!drums && which(state) === 0 && !tight ? `<label>Left-handed ${sw(left)}</label>${seg(["Notes", "Frets"], 0)}` : ""}</div><div class="i-main"></div></div>`, { height: 262 });
+    squeeze(root);
     const main = $(".i-main", root);
     const [w, h] = sizeOf(main);
     const c = chord();
@@ -162,10 +173,11 @@ const VARIANTS = {
     await cursorTo(drums ? 3 : 0);
     const title = ["Fretboard", "Keyboard", "Drum kit"][which(state)];
     const root = await borrow("drumgrid", title, `<div class="i-root"><div class="i-bar"><b>${drums ? "Drums" : "Guitar 1"}</b><span class="mk-spacer"></span><button style="width:30px;padding:0" title="Options">⋯</button></div><div class="i-main"></div></div>`, { edge: "right", height: drums ? 300 : 210 });
+    squeeze(root);
     const main = $(".i-main", root);
     const [w, h] = sizeOf(main);
     const c = chord();
-    const lying = h < 260;
+    const lying = h < 260 || w > h;
     if (drums) main.innerHTML = kit({ w, h: Math.min(h, 160) });
     else if (state === "keyboard") {
       const k = keys({ w: Math.min(h, 640), h: Math.min(w, 150), low: 36, high: 72, on: c.keys, hover: [59] });
@@ -179,7 +191,7 @@ const VARIANTS = {
     const drums = state === "drums";
     await cursorTo(drums ? 3 : 0);
     if (drums) {
-      await tall();
+      await tall("overview", "mixer", "drumgrid");
       scrollHome();
       await wait(300);
     }
@@ -192,7 +204,7 @@ const VARIANTS = {
     const low = room().h < 330;
     const from = c.on.some(([, f]) => f === 0) ? 0 : 2;
     const picture = drums ? kit({ w: width - 18, h: low ? 105 : 150 }) : neck({ w: width - 18, h: low ? 110 : 140, from, to: from + 6, on: c.on, hover: [[1, 5]] });
-    const y = drums ? s.r.y + 430 : s.r.y + (low ? 40 : 255);
+    const y = drums ? s.r.y + 330 : s.r.y + (low ? 40 : 255);
     const top = Math.min(y, innerHeight - (low ? 165 : 215) * z);
     const p = window.mk.pop({ left: x - 60 * z, right: x, top, bottom: top }, `${picture}<div class="mk-hint" style="padding:6px 4px 0"><b>Click</b> adds or removes · ${drums || low ? "" : "<b>Wheel</b> along the neck · "}<b>Enter</b> next beat</div>`, { width, align: "left", cls: "i-lens" });
     p.style.overflow = "hidden";
