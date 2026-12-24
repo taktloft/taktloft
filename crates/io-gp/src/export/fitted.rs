@@ -9,13 +9,14 @@ use std::collections::BTreeSet;
 use model::{
     Beat, Bend, Chord, ChordDiagram, CurveShape, DrumPiece, ExportIssue, Finger, Groove,
     InsertSpec, InstrumentKind, Note, NotePitch, NoteValue, Score, SoundSpec, Staff, Stroke,
-    StrokeDirection, StrokeKind, SwingGrid, TripletFeel, Tuplet, Voice, instruments,
+    StrokeDirection, StrokeKind, SwingGrid, TripletFeel, Tuplet, Voice, instruments, slide,
 };
 use timing::Rational;
 
 use super::beats::one_middle;
 use super::details::{Song, first, techniques};
 use super::fit::{Fitted, fit};
+use super::regions::cut;
 use super::{drums, export, issues};
 use model::db_from_gp_fader;
 
@@ -468,4 +469,45 @@ fn a_kind_of_instrument_without_strings_has_none() {
     let fitted = changed(|s| s.tracks[1].instrument.kind = InstrumentKind::Pitched);
     let strings = fitted.score.tracks.iter().map(|t| t.staves[0].tuning.len());
     assert_eq!(strings.collect::<Vec<_>>(), [6, 0, 0]);
+}
+
+#[test]
+fn a_beat_cut_at_a_bar_line_is_held() {
+    let bend = curve([(0.0, 0.0), (0.0, 0.0), (0.0, 0.0), (100.0, 100.0)]);
+    let mut beat = beat(|_| ());
+    beat.notes.truncate(1);
+    let effects = &mut beat.notes[0].effects;
+    *effects = model::NoteEffects {
+        accent_flags: 1,
+        tapped: true,
+        bend: Some(bend),
+        slide_flags: slide::IN_FROM_BELOW | slide::LEGATO,
+        palm_mute: true,
+        hammer_pull: true,
+        ..Default::default()
+    };
+    let whole = effects.clone();
+    let mut pieces = Vec::new();
+    let half = Rational::new(1, 2);
+    cut(&beat, half, (true, false), &mut pieces);
+    cut(&beat, half, (false, true), &mut pieces);
+    let [start, end] = &pieces[..] else {
+        panic!("{} pieces", pieces.len());
+    };
+    let first = model::NoteEffects {
+        slide_flags: slide::IN_FROM_BELOW,
+        hammer_pull: false,
+        ..whole.clone()
+    };
+    assert_eq!(start.notes[0].effects, first);
+    assert!(!start.notes[0].tied);
+    let last = model::NoteEffects {
+        accent_flags: 0,
+        tapped: false,
+        bend: None,
+        slide_flags: slide::LEGATO,
+        ..whole
+    };
+    assert_eq!(end.notes[0].effects, last);
+    assert!(end.notes[0].tied);
 }

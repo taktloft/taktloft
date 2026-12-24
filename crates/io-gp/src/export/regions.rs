@@ -116,7 +116,7 @@ fn values(length: Rational, tuplet: Option<model::Tuplet>) -> Vec<Duration> {
 }
 
 /// Puts `length` of a beat into `out`; `(first, last)` says which ends of it these are.
-fn cut(beat: &Beat, length: Rational, (first, last): (bool, bool), out: &mut Vec<Beat>) {
+pub(super) fn cut(beat: &Beat, length: Rational, (first, last): (bool, bool), out: &mut Vec<Beat>) {
     if (first && last && length == beat.bar_fill()) || beat.grace.is_some() {
         out.push(beat.clone());
         return;
