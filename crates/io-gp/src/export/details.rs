@@ -110,7 +110,11 @@ impl Song {
 
 fn bar(clef: Clef, beats: Vec<Beat>) -> Bar {
     let voices = vec![Voice { slot: 0, beats }];
-    Bar { clef, voices }
+    Bar {
+        simile: None,
+        clef,
+        voices,
+    }
 }
 
 fn guitar(song: &mut Song) -> Track {

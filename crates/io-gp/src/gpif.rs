@@ -30,7 +30,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use model::{
     Bar, BeatMarks, ChannelMix, Chord, Clef, Duration, Dynamic, Grace, Id, IdGen, InstrumentKind,
-    Meta, NoteEffects, Score, Section, Stroke, Track,
+    Meta, NoteEffects, Score, Section, Simile, Stroke, Track,
 };
 use roxmltree::{Document, Node};
 
@@ -189,6 +189,7 @@ pub fn import_gpif(xml: &str) -> Result<Import> {
                         im.build_bar(template, &context, &store)?
                     }
                     _ => Bar {
+                        simile: None,
                         clef: Clef::default(),
                         voices: Vec::new(),
                     },
@@ -245,8 +246,12 @@ struct Store<'a, 'input> {
     rhythms: HashMap<i64, Duration>,
 }
 
+/// What the report calls a simile sign that wasn't read.
+const SIMILE: &str = "Bar/SimileMark";
+
 struct BarTemplate {
     clef: Clef,
+    simile: Option<Simile>,
     /// Voice IDs by slot; negative means "no voice in this slot".
     voices: Vec<i64>,
 }

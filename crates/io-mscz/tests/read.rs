@@ -479,7 +479,26 @@ fn measures_that_repeat_others() {
     let one = chord("whole", &note(2, 1, ""));
     let two = chord("whole", &note(2, 2, ""));
     let song = guitar("4.40", &[&one, &same(1), &two, WHOLE_REST, &same(2)]);
-    assert_eq!(issues(&song), [(ImportIssue::SimileMarks, 2)]);
+    assert_eq!(issues(&song), []);
+    let staff = &song.score.tracks[0].staves[0];
+    let signs: Vec<_> = (0..5).map(|bar| song.score.simile(staff, bar)).collect();
+    use model::Simile::{DoubleFirst, DoubleSecond, Single};
+    // The sign stands in the second one of two measures.
+    let double = [Some(DoubleFirst), Some(DoubleSecond)];
+    assert_eq!(signs, [None, Some(Single), None, double[0], double[1]]);
+    // One for more measures is written out.
+    let four = [
+        &one,
+        &two,
+        &one,
+        &two,
+        &same(4),
+        WHOLE_REST,
+        WHOLE_REST,
+        WHOLE_REST,
+    ];
+    let song = guitar("4.40", &four);
+    assert_eq!(issues(&song), [(ImportIssue::SimileMarks, 1)]);
     let frets = |bar| {
         beats(&song.score, bar)
             .iter()
@@ -487,9 +506,8 @@ fn measures_that_repeat_others() {
             .map(|n| fretted(n).1)
             .collect::<Vec<_>>()
     };
-    assert_eq!((frets(1), frets(2)), (vec![1], vec![2]));
-    // The sign stands in the second one of two measures.
-    assert_eq!((frets(3), frets(4)), (vec![1], vec![2]));
+    assert_eq!((frets(4), frets(5)), (vec![1], vec![2]));
+    assert_eq!((frets(6), frets(7)), (vec![1], vec![2]));
     let old = guitar(
         "3.01",
         &[
@@ -497,7 +515,8 @@ fn measures_that_repeat_others() {
             "<RepeatMeasure><durationType>measure</durationType><duration>4/4</duration></RepeatMeasure>",
         ],
     );
-    assert_eq!(fretted(&beats(&old.score, 1)[0].notes[0]), (3, 1));
+    let sign = old.score.simile(&old.score.tracks[0].staves[0], 1);
+    assert_eq!(sign, Some(Single));
 }
 
 /// Guitar Pro files opened in MuseScore 4 have the strings an octave higher.

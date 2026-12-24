@@ -183,6 +183,7 @@ fn song() -> impl Strategy<Value = Score> {
                     pickup: false,
                 });
                 staff.bars.push(Bar {
+                    simile: None,
                     clef: Clef::Treble,
                     voices: vec![Voice { slot: 0, beats }],
                 });

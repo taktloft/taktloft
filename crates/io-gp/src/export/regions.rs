@@ -18,10 +18,14 @@ pub(super) fn bars(score: &Score, staff: &Staff, issues: &mut Issues) -> Vec<Bar
     let mut out = staff.bars.clone();
     let clef = out.last().map_or(Clef::default(), |bar| bar.clef);
     let empty = |clef| Bar {
+        simile: None,
         clef,
         voices: Vec::new(),
     };
     out.resize(count, empty(clef));
+    for (index, bar) in out.iter_mut().enumerate() {
+        bar.simile = score.simile(staff, index);
+    }
     let timeline = score.staff_timeline(staff);
     if timeline.iter().all(|bar| bar.region.is_none()) {
         return out;

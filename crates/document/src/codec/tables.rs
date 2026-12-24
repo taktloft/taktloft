@@ -6,7 +6,7 @@
 use model::CurveShape;
 use model::{
     Clef, DirectionJump, DirectionTarget, DrumGroup, Dynamic, FermataKind, Finger, Grace,
-    InstrumentKind, NoteValue, Pickup, SwingGrid, TripletFeel,
+    InstrumentKind, NoteValue, Pickup, Simile, SwingGrid, TripletFeel,
 };
 
 pub(super) const NOTE_VALUES: [NoteValue; 11] = [
@@ -53,6 +53,8 @@ pub(super) const CLEFS: [Clef; 5] = [
     Clef::Tenor,
     Clef::Neutral,
 ];
+
+pub(super) const SIMILES: [Simile; 3] = [Simile::Single, Simile::DoubleFirst, Simile::DoubleSecond];
 
 pub(super) const TRIPLET_FEELS: [TripletFeel; 7] = [
     TripletFeel::None,
@@ -147,6 +149,9 @@ mod tests {
             assert_eq!(*value as usize, code);
         }
         for (code, value) in CLEFS.iter().enumerate() {
+            assert_eq!(*value as usize, code);
+        }
+        for (code, value) in SIMILES.iter().enumerate() {
             assert_eq!(*value as usize, code);
         }
         for (code, value) in TRIPLET_FEELS.iter().enumerate() {

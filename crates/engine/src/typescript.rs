@@ -240,6 +240,12 @@ fn api() -> String {
     );
     union(
         &mut out,
+        "A simile sign: for one bar or for two.",
+        "SimileName",
+        SIMILE_NAMES,
+    );
+    union(
+        &mut out,
         "A fermata: the triangle, the round sign, the square one.",
         "FermataName",
         FERMATA_NAMES,

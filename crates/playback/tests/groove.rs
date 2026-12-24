@@ -72,6 +72,7 @@ fn score(
             let mut beats: Vec<Beat> = (0..8).map(|k| eighth(&mut ids, k)).collect();
             edit(&mut ids, bar, &mut beats);
             Bar {
+                simile: None,
                 clef: Clef::Treble,
                 voices: vec![Voice { slot: 0, beats }],
             }

@@ -15,6 +15,7 @@ mod instruments;
 mod lyrics;
 mod pickup;
 mod restring;
+mod similes;
 mod status;
 mod staves;
 mod strings;

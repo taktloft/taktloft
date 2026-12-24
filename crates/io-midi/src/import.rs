@@ -362,6 +362,7 @@ impl Importer<'_> {
             .bars
             .iter()
             .map(|_| Bar {
+                simile: None,
                 clef,
                 voices: Vec::new(),
             })

@@ -11,8 +11,9 @@ use timing::Rational;
 
 use crate::api::{
     BarJson, BeatsJson, DurationJson, FEEL_NAMES, GRID_NAMES, GrooveJson, GrooveSectionJson,
-    InstrumentJson, JUMP_NAMES, KeyJson, NotationJson, NotesJson, PieceJson, SectionJson,
-    StaffJson, StrumJson, TARGET_NAMES, TempoJson, TrackJson, duration_json, dynamic_name, tri,
+    InstrumentJson, JUMP_NAMES, KeyJson, NotationJson, NotesJson, PieceJson, SIMILE_NAMES,
+    SectionJson, StaffJson, StrumJson, TARGET_NAMES, TempoJson, TrackJson, duration_json,
+    dynamic_name, tri,
 };
 use crate::edit::{self, CursorRef};
 use crate::{Error, techniques};
@@ -163,6 +164,7 @@ pub(super) fn bar_json(score: &Score, index: usize, cursor: &CursorRef) -> BarJs
         double_bar: bar.double_bar,
         free_time: bar.free_time,
         pickup: score.is_pickup(index),
+        simile: edit::simile::at(score, cursor).map(|sign| SIMILE_NAMES[sign as usize]),
         text: edit::locate(score, cursor.staff, cursor.bar)
             .and_then(|here| edit::first_beat(here.bar, cursor.voice))
             .map(|(_, beat)| beat.text.clone()),

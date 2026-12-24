@@ -232,6 +232,7 @@ fn a_notes_own_dynamic_sets_its_velocity() {
                 tuning: vec![40, 45, 50, 55, 59, 64],
                 capo_fret: 0,
                 bars: vec![Bar {
+                    simile: None,
                     clef: Clef::Treble,
                     voices: vec![Voice { slot: 0, beats }],
                 }],

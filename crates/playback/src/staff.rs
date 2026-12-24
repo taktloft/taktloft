@@ -20,6 +20,7 @@ pub struct PlacedBar<'a> {
     pub offset: Rational,
     pub length: Rational,
     pub time_signature: TimeSignature,
+    /// The bar whose beats it plays: for a simile sign (#179) the one that it repeats.
     pub bar: &'a Bar,
 }
 
@@ -57,7 +58,7 @@ impl<'a> StaffBars<'a> {
                 offset: entry.start - starts[master],
                 length: entry.length,
                 time_signature: entry.time_signature,
-                bar: entry.bar,
+                bar: entry.played,
             });
         }
         StaffBars { by_master }
@@ -91,6 +92,7 @@ mod tests {
 
     fn bar() -> Bar {
         Bar {
+            simile: None,
             clef: Clef::Treble,
             voices: Vec::new(),
         }

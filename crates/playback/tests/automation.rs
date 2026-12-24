@@ -61,6 +61,7 @@ fn track(counter: u32, bars: usize) -> Track {
             capo_fret: 0,
             bars: vec![
                 Bar {
+                    simile: None,
                     clef: Clef::Treble,
                     voices: Vec::new(),
                 };

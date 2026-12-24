@@ -72,6 +72,8 @@ pub struct TimelineBar<'a> {
     pub length: Rational,
     pub time_signature: TimeSignature,
     pub bar: &'a Bar,
+    /// The bar whose beats it plays: itself, or the one its simile sign repeats (#179).
+    pub played: &'a Bar,
 }
 
 /// A region whose range exists, with the indices of its first and last master bar.
@@ -79,6 +81,17 @@ struct PlacedRegion<'a> {
     first: usize,
     last: usize,
     region: &'a MeterRegion,
+}
+
+/// Whether one of the regions that are in use covers the master bar.
+fn covered(placed: &[PlacedRegion], bar: usize) -> bool {
+    let mut free = 0;
+    placed.iter().any(|p| {
+        // One that starts inside a region already used loses.
+        let used = p.first >= free;
+        free = if used { p.last + 1 } else { free };
+        used && (p.first..=p.last).contains(&bar)
+    })
 }
 
 impl Score {
@@ -119,6 +132,11 @@ impl Score {
             .collect();
         placed.sort_by_key(|p| (p.first, p.region.id));
         placed
+    }
+
+    /// Whether a staff has a meter region's bars in place of this master bar.
+    pub fn in_region(&self, staff: &Staff, bar: usize) -> bool {
+        !staff.regions.is_empty() && covered(&self.placed_regions(staff), bar)
     }
 
     /// Everything that is wrong with the staff's meter regions, as (region ID, problem).
@@ -181,6 +199,8 @@ impl Score {
         let placed = self.placed_regions(staff);
         let mut timeline = Vec::with_capacity(self.master_bars.len());
         let mut regions = placed.iter().peekable();
+        // What each master bar plays, for the simile signs after it.
+        let mut played: Vec<Option<&Bar>> = Vec::new();
         let mut index = 0;
         while index < self.master_bars.len() {
             // Skip regions that start inside a region already used (overlaps).
@@ -199,10 +219,12 @@ impl Score {
                         length: local.time_signature.bar_length(),
                         time_signature: local.time_signature,
                         bar: &local.bar,
+                        played: &local.bar,
                     });
                     start += local.time_signature.bar_length();
                 }
                 index = p.last + 1;
+                played.resize(index, None);
                 regions.next();
                 continue;
             }
@@ -212,6 +234,10 @@ impl Score {
             let Some(bar) = staff.bars.get(index) else {
                 break;
             };
+            let simile = self.simile_outside(staff, index, &|i| covered(&placed, i));
+            let source = simile.and_then(|s| index.checked_sub(s.back()));
+            let source = source.and_then(|s| *played.get(s)?).unwrap_or(bar);
+            played.push(Some(source));
             timeline.push(TimelineBar {
                 id: master.id,
                 region: None,
@@ -219,6 +245,7 @@ impl Score {
                 length: starts[index + 1] - starts[index],
                 time_signature: master.time_signature,
                 bar,
+                played: source,
             });
             index += 1;
         }
@@ -261,6 +288,7 @@ pub(crate) mod tests {
 
     fn empty_bar() -> Bar {
         Bar {
+            simile: None,
             clef: Clef::Treble,
             voices: Vec::new(),
         }

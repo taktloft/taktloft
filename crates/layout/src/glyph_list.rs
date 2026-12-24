@@ -124,6 +124,8 @@ pub enum Smufl {
     FermataAbove,
     FermataShortAbove,
     FermataLongAbove,
+    Repeat1Bar,
+    Repeat2Bars,
 }
 
 /// Every [`Smufl`] glyph with its SMuFL name and code point, in the order of the enum.
@@ -240,6 +242,8 @@ pub const SMUFL_GLYPHS: &[(Smufl, &str, u32)] = &[
     (Smufl::FermataAbove, "fermataAbove", 0xE4C0),
     (Smufl::FermataShortAbove, "fermataShortAbove", 0xE4C4),
     (Smufl::FermataLongAbove, "fermataLongAbove", 0xE4C6),
+    (Smufl::Repeat1Bar, "repeat1Bar", 0xE500),
+    (Smufl::Repeat2Bars, "repeat2Bars", 0xE501),
 ];
 
 /// Characters drawn from a text font: printable ASCII, Latin-1, Latin Extended-A (names and

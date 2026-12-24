@@ -309,6 +309,7 @@ impl<'a> Builder<'a> {
             }
             self.marks(&mut voices, &marks, length);
             let mut bar = Bar {
+                simile: None,
                 clef,
                 voices: Vec::new(),
             };
@@ -324,6 +325,11 @@ impl<'a> Builder<'a> {
                         beats,
                     });
                 }
+            }
+            let sign = |staff: usize| measure.similes.get(staff).copied().flatten();
+            let sign = sign(self.lane.staff).or(self.lane.tab.and_then(sign));
+            if sign.is_some_and(|sign| !bar.take_simile(sign)) {
+                self.report.add(ImportIssue::SimileMarks);
             }
             found.push(bar);
         }

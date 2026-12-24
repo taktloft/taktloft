@@ -611,6 +611,7 @@ fn track(ids: &mut IdGen, at: usize, name: &str, short: &str, instrument: &str) 
     let entry = instruments::find(instrument).unwrap();
     let setup = &entry.staves()[0];
     let bar = Bar {
+        simile: None,
         clef: setup.clef,
         voices: Vec::new(),
     };

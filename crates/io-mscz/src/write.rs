@@ -398,7 +398,17 @@ impl PartWriter<'_> {
             first.map(|(_, kind)| kind.clone())
         };
         let changes = self.staves.iter().any(|s| clefs(s).is_some());
-        if !(start || key.is_some() || bar.time.is_some() || changes) {
+        let sign = |content: &Content, index: usize| content.measures.get(index)?.simile;
+        let signs = |content: &Content| {
+            let before = index.checked_sub(1).and_then(|i| sign(content, i));
+            (before, sign(content, index))
+        };
+        let similes = self
+            .staves
+            .iter()
+            .map(signs)
+            .any(|(before, now)| before != now);
+        if !(start || key.is_some() || bar.time.is_some() || changes || similes) {
             return;
         }
         xml.start("attributes", &[]);
@@ -430,6 +440,10 @@ impl PartWriter<'_> {
             for (staff, content) in self.staves.iter().enumerate() {
                 staff_details(xml, staff, content.info, &self.part.player);
             }
+        }
+        for (staff, content) in self.staves.iter().enumerate() {
+            let (before, now) = signs(content);
+            io_musicxml::similes(xml, Some(staff), before, now);
         }
         xml.end();
     }

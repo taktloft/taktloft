@@ -110,6 +110,12 @@ const CASES: &[Case] = &[
     file("dead-notes", "gp/dead.gp"),
     file("drums", "gp5/percussion-all.gp5"),
     file("fermatas", "gp/fermata.gp"),
+    // Signs over one bar and over two.
+    Case {
+        name: "similes",
+        song: Song::File("gp/simile-mark.gp"),
+        part: Part::Systems(90.0, 0..2),
+    },
     file("grace-notes", "gp/grace.gp"),
     file("harmonics", "gp/harmonics.gp"),
     file("key-signatures", "gp/key-signatures.gp"),

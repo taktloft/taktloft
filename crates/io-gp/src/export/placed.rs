@@ -33,7 +33,11 @@ fn bar(song: &mut Song, clef: Clef, voices: &[(u8, &[(NoteValue, u8)])]) -> Bar 
         beats: beats.iter().map(&mut of).collect(),
     });
     let voices = voices.collect();
-    Bar { clef, voices }
+    Bar {
+        simile: None,
+        clef,
+        voices,
+    }
 }
 
 /// Lengths and pitches, `-` for a rest, `~` for a note that is held and `!` for a beat
@@ -298,6 +302,7 @@ fn too_many_notes_for_the_strings() {
             beats: vec![chord],
         }];
         staff.bars = vec![Bar {
+            simile: None,
             clef: Clef::Bass,
             voices,
         }];

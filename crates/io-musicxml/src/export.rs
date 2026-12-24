@@ -11,7 +11,7 @@ use std::collections::{BTreeSet, HashMap};
 
 use model::{
     Clef, Dynamic, ExportIssue, FermataKind, Hairpin, Id, InstrumentKind, KeySignature, MasterBar,
-    NotePitch, Score, Staff, StrokeKind, Track,
+    NotePitch, Score, Simile, Staff, StrokeKind, Track,
 };
 use timing::{Rational, TimeSignature};
 
@@ -566,7 +566,13 @@ impl<'a> Part<'a> {
         let new_key = last.key != key;
         let new_time = last.time != time;
         let new_clefs = last.clefs != clefs;
-        if !first && !new_key && !new_time && !new_clefs {
+        // For how many bars the simile sign of each staff is.
+        let sign = |w: &Written| self.measures.get(w.source)?.get(index)?.simile;
+        let similes = self.written.iter().map(|w| sign(w).map(Simile::back));
+        let similes: Vec<Option<usize>> = similes.collect();
+        last.similes.resize(similes.len(), None);
+        let new_similes = last.similes != similes;
+        if !first && !new_key && !new_time && !new_clefs && !new_similes {
             return;
         }
         xml.start("attributes", &[]);
@@ -634,8 +640,12 @@ impl<'a> Part<'a> {
         if first {
             self.write_strings(xml);
         }
+        for (staff, (&before, &now)) in last.similes.iter().zip(&similes).enumerate() {
+            crate::similes::write(xml, self.staff_number(staff).map(|_| staff), before, now);
+        }
         xml.end();
         (last.key, last.time, last.clefs) = (key, time, clefs);
+        last.similes = similes;
     }
 
     /// The tuning and the capo of the staves that have strings.
@@ -861,6 +871,7 @@ struct Last {
     key: Option<KeySignature>,
     time: Option<(TimeSignature, bool)>,
     clefs: Vec<Clef>,
+    similes: Vec<Option<usize>>,
     swing: Swing,
 }
 

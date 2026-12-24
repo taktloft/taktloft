@@ -47,6 +47,7 @@ mod lyrics;
 pub(crate) mod marks;
 mod place;
 mod shapes;
+mod similes;
 mod spacing;
 mod spanners;
 mod standard;

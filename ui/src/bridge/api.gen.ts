@@ -14,6 +14,9 @@ export type NoteValueName = "long" | "doubleWhole" | "whole" | "half" | "quarter
 export const DYNAMIC_NAMES = ["ppp", "pp", "p", "mp", "mf", "f", "ff", "fff"] as const;
 export type DynamicName = (typeof DYNAMIC_NAMES)[number];
 
+/** A simile sign: for one bar or for two. */
+export type SimileName = "single" | "double";
+
 /** A fermata: the triangle, the round sign, the square one. */
 export type FermataName = "short" | "medium" | "long";
 
@@ -342,6 +345,11 @@ export type PartialBarJson = {
   freeTime?: boolean | null;
   /** Makes the song's first bar a pickup bar, or a whole bar again; refused elsewhere. */
   pickup?: boolean | null;
+  /**
+   * The simile sign (#179) of the target's bars in its staves, in place of their notes;
+   * `null` takes the signs away.
+   */
+  simile?: SimileName | null;
   /** The text above the bar's first beat, in the target's staff and voice (#138). */
   text?: string | null;
 };
@@ -812,6 +820,8 @@ export type BarJson = {
   tripletFeel: TripletFeel;
   doubleBar: boolean;
   freeTime: boolean;
+  /** The simile sign of the bar in the cursor's staff (#179). */
+  simile: SimileName | null;
   /** The song starts with this bar, a pickup (#399). Its number in the score is 0. */
   pickup: boolean;
   /**

@@ -703,3 +703,20 @@ fn fermatas_are_imported() {
     assert_eq!(sixteenths(1), same(Medium, [0, 50, 26, 50, 100]));
     assert_eq!(sixteenths(2), same(Long, [100, 100, 50, 21, 0]));
 }
+
+/// Simile signs (#179) in every format that has them.
+#[test]
+fn simile_signs_are_imported() {
+    use model::Simile::{DoubleFirst, DoubleSecond, Single};
+    let score = import("gp/simile-mark.gp");
+    let staff = &score.tracks[0].staves[0];
+    let bars = 0..score.master_bars.len();
+    let signs: Vec<_> = bars
+        .filter_map(|b| Some((b, score.simile(staff, b)?)))
+        .collect();
+    let double = |bar| [(bar, DoubleFirst), (bar + 1, DoubleSecond)];
+    let single = |bar| [(bar, Single)].into_iter();
+    let expected = single(1).chain(double(4)).chain(single(7)).chain(double(8));
+    let expected: Vec<_> = expected.chain(single(11)).chain(double(15)).collect();
+    assert_eq!(signs, expected);
+}

@@ -20,7 +20,8 @@ use super::pickup;
 use super::read::{parse_groove, track_of};
 use super::strings;
 use super::{
-    parse_color, parse_feel, parse_fermata, parse_jump, parse_list, parse_target, rejected,
+    parse_color, parse_feel, parse_fermata, parse_jump, parse_list, parse_simile, parse_target,
+    rejected,
 };
 
 /// The master bars a signature change reaches: the target's, and with `UntilNextChange` the
@@ -273,6 +274,11 @@ pub(super) fn plan(
                 fermata.offset += by;
             }
             properties.fermatas.retain(|f| f.offset >= Rational::ZERO);
+        }
+        if let Some(sign) = &bar.simile {
+            let sign = sign.as_deref().map(parse_simile).transpose()?;
+            let signs = edit::simile::set(score, cursor, selection, sign);
+            ops.extend(signs.map_err(|problem| rejected(problem, ""))?);
         }
         if let Some(text) = &bar.text {
             let content = edit::locate(score, cursor.staff, cursor.bar).map(|here| here.bar);

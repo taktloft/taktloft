@@ -328,6 +328,7 @@ fn fret(string: u8, fret: u8) -> NotePitch {
 
 fn one_voice(beats: Vec<Beat>) -> Bar {
     Bar {
+        simile: None,
         clef: Clef::Treble,
         voices: vec![Voice { slot: 0, beats }],
     }
@@ -335,6 +336,7 @@ fn one_voice(beats: Vec<Beat>) -> Bar {
 
 fn empty_bar() -> Bar {
     Bar {
+        simile: None,
         clef: Clef::Treble,
         voices: Vec::new(),
     }
@@ -422,6 +424,7 @@ fn groove(ids: &mut IdGen, bar: usize) -> Bar {
         beat(ids, quarter, &[]),
     ];
     Bar {
+        simile: None,
         clef: Clef::Neutral,
         voices: vec![
             Voice {

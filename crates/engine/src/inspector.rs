@@ -19,6 +19,7 @@ use crate::api::{
     BeatText, BeatsJson, FEEL_NAMES, FERMATA_NAMES, Inspection, InspectorSet, JUMP_NAMES,
     LyricText, SongJson, TARGET_NAMES, Target, TimingJson, duration_json, parse,
 };
+use crate::edit::simile::Sign;
 use crate::edit::{self, CursorRef, Problem};
 use crate::protocol::Extras;
 use crate::{Engine, Error, chords, meter, micros, to_json};
@@ -313,6 +314,14 @@ impl Engine {
 }
 
 // ---- Writing ----------------------------------------------------------------------------------
+
+fn parse_simile(name: &str) -> Result<Sign, Error> {
+    match name {
+        "single" => Ok(Sign::Single),
+        "double" => Ok(Sign::Double),
+        _ => Err(Error::Request(format!("not a simile sign: {name}"))),
+    }
+}
 
 fn parse_fermata(name: &str) -> Result<FermataKind, Error> {
     use FermataKind::*;

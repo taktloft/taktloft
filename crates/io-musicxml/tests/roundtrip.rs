@@ -449,6 +449,11 @@ fn compare(score: &Score, back: &Score) {
                 let clefs = |s: &Staff| s.bars.iter().map(|b| b.clef).collect::<Vec<_>>();
                 assert_eq!(clefs(x), clefs(y));
             }
+            let signs = |score: &Score, s: &Staff| -> Vec<_> {
+                let bars = 0..s.bars.len();
+                bars.map(|bar| score.simile(s, bar)).collect()
+            };
+            assert_eq!(signs(score, x), signs(back, y));
             let (x, y) = (staff_text(a, x, true), staff_text(b, y, false));
             pretty(&x.text, &y.text);
             assert_eq!(x.curves.len(), y.curves.len());

@@ -126,7 +126,7 @@ pub(crate) fn copy(score: &Score, selection: &Selection) -> Result<Clip, Problem
             ..resolved.all_notes()
         };
         let mut voices: [Vec<(Rational, Beat)>; 4] = Default::default();
-        for hit in selection::beats_in(score, &one) {
+        for hit in selection::played_in(score, &one) {
             let mut beat = hit.beat.clone();
             if resolved.notes.is_some()
                 || (track.instrument.kind == InstrumentKind::Drums && resolved.pieces.is_some())

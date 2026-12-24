@@ -28,6 +28,7 @@ mod page;
 mod pickup;
 mod placement;
 mod regions;
+mod similes;
 mod staves;
 mod strokes;
 mod stylesheet;
@@ -80,6 +81,7 @@ fn fretted(string: u8, fret: u8) -> NotePitch {
 
 fn bar(beats: Vec<Beat>) -> Bar {
     Bar {
+        simile: None,
         clef: Clef::Treble,
         voices: vec![Voice { slot: 0, beats }],
     }

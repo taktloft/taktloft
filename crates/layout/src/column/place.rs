@@ -45,6 +45,7 @@ impl<'a> Builder<'a, '_> {
         self.draw_lyrics(x, width);
         let texts = self.draw_texts(x, width);
         self.draw_bar_lines(x, width, header);
+        self.draw_similes(header.width, width);
         if let Some(repeat_x) = header.repeat_x {
             self.draw_repeat_start(repeat_x);
         }

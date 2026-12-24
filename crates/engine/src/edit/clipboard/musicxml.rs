@@ -58,6 +58,7 @@ fn bar(source: &ClipStaff, clef: Clef, from: Rational, to: Rational, ids: &mut I
         beats: filled(list, from, to, ids),
     });
     Bar {
+        simile: None,
         clef,
         voices: voices.filter(|v| !v.beats.is_empty()).collect(),
     }

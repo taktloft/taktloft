@@ -112,8 +112,9 @@ impl Score {
     /// Where the next beat of a staff starts after `offset` in a master bar, measured from that
     /// bar's start.
     fn onset_after(&self, staff: &Staff, bar: usize, offset: Rational) -> Option<Rational> {
-        if staff.regions.is_empty() {
-            let voices = &staff.bars.get(bar)?.voices;
+        let own = staff.bars.get(bar)?;
+        if staff.regions.is_empty() && own.simile.is_none() {
+            let voices = &own.voices;
             return voices
                 .iter()
                 .filter_map(|v| next_onset(v, Rational::ZERO, offset))
@@ -123,7 +124,7 @@ impl Score {
         let after = start + offset;
         let bars = self.staff_timeline(staff);
         let near = bars.iter().filter(|b| b.start + b.length > after);
-        near.flat_map(|b| b.bar.voices.iter().map(move |v| (b.start, v)))
+        near.flat_map(|b| b.played.voices.iter().map(move |v| (b.start, v)))
             .filter_map(|(at, v)| next_onset(v, at, after))
             .chain(bars.iter().map(|b| b.start).filter(|&s| s > after))
             .min()
@@ -159,6 +160,7 @@ mod tests {
                 .collect(),
         };
         Bar {
+            simile: None,
             clef: Clef::Treble,
             voices: voices.iter().enumerate().map(voice).collect(),
         }

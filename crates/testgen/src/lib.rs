@@ -18,9 +18,9 @@ use model::{
     DrumLanes, DrumPiece, Duration, Dynamic, Fade, Fermata, FermataKind, Finger, GpSound, Grace,
     Groove, GrooveTemplate, Hairpin, Harmonic, Humanize, Id, IdGen, Instrument, InstrumentKind,
     KeySignature, MAX_MARGIN_MM, MAX_STRUM_EARLY, MasterBar, MasterBarProperties, Meta, Notation,
-    Note, NoteEffects, NotePitch, NoteValue, Paper, Pickup, STAFF_SIZE_MM, Score, Section, Slap,
-    Staff, Stroke, StrokeDirection, StrokeKind, StyleField, StyleValue, Stylesheet, SwingGrid,
-    TempoChange, Track, TripletFeel, Tuplet, Voice, set_fermata,
+    Note, NoteEffects, NotePitch, NoteValue, Paper, Pickup, STAFF_SIZE_MM, Score, Section, Simile,
+    Slap, Staff, Stroke, StrokeDirection, StrokeKind, StyleField, StyleValue, Stylesheet,
+    SwingGrid, TempoChange, Track, TripletFeel, Tuplet, Voice, set_fermata,
 };
 use proptest::collection::vec;
 use proptest::option;
@@ -371,6 +371,8 @@ pub fn beat() -> impl Strategy<Value = Beat> {
         )
 }
 
+const SIMILES: [Simile; 3] = [Simile::Single, Simile::DoubleFirst, Simile::DoubleSecond];
+
 fn bar() -> impl Strategy<Value = Bar> {
     let clef = select(vec![
         Clef::Treble,
@@ -389,7 +391,13 @@ fn bar() -> impl Strategy<Value = Bar> {
                 .collect::<Vec<_>>()
         })
     });
-    (clef, voices).prop_map(|(clef, voices)| Bar { clef, voices })
+    // A sign counts only in a bar without beats, but any bar can store one.
+    let simile = option::weighted(0.3, select(SIMILES.to_vec()));
+    (clef, simile, voices).prop_map(|(clef, simile, voices)| Bar {
+        simile,
+        clef,
+        voices,
+    })
 }
 
 pub fn chord() -> impl Strategy<Value = Chord> {
@@ -424,15 +432,25 @@ fn staff() -> impl Strategy<Value = Staff> {
         vec(20u8..=90, 1..=7),
         0u8..=12,
         vec(bar(), MAX_BARS),
+        option::weighted(0.2, 0..MAX_BARS - 1),
         vec(chord(), 0..=2),
     )
-        .prop_map(|(tuning, capo_fret, bars, chords)| Staff {
-            id: PLACEHOLDER,
-            tuning,
-            capo_fret,
-            bars,
-            regions: Vec::new(),
-            chords,
+        .prop_map(|(tuning, capo_fret, mut bars, double, chords)| {
+            // Two halves next to each other are too rare otherwise.
+            if let Some(first) = double {
+                for (bar, half) in bars[first..].iter_mut().zip(&SIMILES[1..]) {
+                    bar.voices.clear();
+                    bar.simile = Some(*half);
+                }
+            }
+            Staff {
+                id: PLACEHOLDER,
+                tuning,
+                capo_fret,
+                bars,
+                regions: Vec::new(),
+                chords,
+            }
         })
 }
 

@@ -78,6 +78,8 @@ pub(crate) struct Measure {
     pub marks: Vec<Placed>,
     /// Where it changes, and to what.
     pub clefs: Vec<(Rational, String)>,
+    /// It has a simile sign, for one measure or two.
+    pub simile: Option<usize>,
 }
 
 /// What the song has of a measure; the first staff says it.
@@ -363,7 +365,6 @@ impl Reader<'_> {
                     self.push(index, voice, event);
                 }
                 "MeasureRepeat" | "RepeatMeasure" => {
-                    self.report.add(ImportIssue::SimileMarks);
                     let count = number::<usize>(element, "subtype").unwrap_or(1);
                     self.repeats.push((index, count.clamp(1, 4)));
                 }
@@ -631,7 +632,8 @@ impl Reader<'_> {
         self.mark(place, 0, Mark::Swing(Some(pair)));
     }
 
-    /// Fills measures that only say "the same again".
+    /// Measures that only say "the same again": a sign for one or two stays a sign, the others
+    /// are filled.
     fn repeat(&mut self) -> Result<()> {
         let mut added = 0;
         let mut done = 0;
@@ -642,7 +644,14 @@ impl Reader<'_> {
                 1 => index,
                 _ => self.group_start(index, count).unwrap_or(group),
             };
+            let sign = (count <= 2 && start >= done).then_some(count);
+            if sign.is_none() {
+                self.report.add(ImportIssue::SimileMarks);
+            }
             for index in start.max(done)..start.saturating_add(count) {
+                if let Some(measure) = self.measures.get_mut(index) {
+                    measure.simile = sign;
+                }
                 let Some(from) = index.checked_sub(count) else {
                     continue;
                 };
@@ -662,6 +671,10 @@ impl Reader<'_> {
                 }
                 done = index + 1;
             }
+        }
+        // Until here they had the notes for the ones that repeat them.
+        for measure in self.measures.iter_mut().filter(|m| m.simile.is_some()) {
+            measure.voices = Default::default();
         }
         Ok(())
     }

@@ -132,6 +132,7 @@ impl Document {
                         id: self.new_id(),
                         time_signature,
                         bar: Bar {
+                            simile: None,
                             clef,
                             voices: Vec::new(),
                         },

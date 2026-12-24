@@ -49,6 +49,7 @@ mod meter;
 mod mix;
 mod note;
 mod pickup;
+mod simile;
 mod spelling;
 mod stylesheet;
 mod track;
@@ -67,6 +68,7 @@ pub use groove::{Groove, GrooveTemplate, SwingGrid, TemplateStep, TemplateTable}
 pub use import::{ImportIssue, ImportReport};
 pub use lyrics::{MAX_LYRIC_LINES, apply_lyrics_text, lyric_line, set_lyric_line, split_lyrics};
 pub use meter::{LocalBar, MeterRegion, RegionProblem, TimelineBar};
+pub use simile::Simile;
 pub use spelling::{Diatonic, Spelled, spell};
 pub use stylesheet::{
     Align, Amount, Choice, MAX_LINE_CHARS, MAX_MARGIN_MM, Paper, STAFF_SIZE_MM, StyleField,
