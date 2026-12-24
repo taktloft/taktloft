@@ -21,14 +21,15 @@ pub(crate) fn offset_of(position: f64, bar_length: Rational) -> Rational {
     const GRID: i64 = 1920;
     const NEAR: f64 = 0.0078125;
     let position = position.clamp(0.0, 1.0);
-    let on_grid = |offset: f64| {
+    let on_grid = |offset: f64, near: f64| {
         let steps = offset * GRID as f64;
-        let near = (steps - steps.round()).abs() < NEAR;
-        near.then(|| Rational::new(steps.round() as i64, GRID))
+        let is_near = (steps - steps.round()).abs() < near;
+        is_near.then(|| Rational::new(steps.round() as i64, GRID))
     };
-    on_grid(position * bar_length.to_f64()).unwrap_or_else(|| {
+    on_grid(position * bar_length.to_f64(), NEAR).unwrap_or_else(|| {
         let share = bar_length * Rational::new((position * GRID as f64).round() as i64, GRID);
-        on_grid(share.to_f64()).unwrap_or(share)
+        // Twice as wide, so that one at the edge doesn't fall in when it is read again.
+        on_grid(share.to_f64(), 2.0 * NEAR).unwrap_or(share)
     })
 }
 
@@ -263,6 +264,9 @@ mod tests {
         let beside = share + 0.01 / 1920.0 / length.to_f64();
         assert_eq!(offset_of(beside, length), Rational::new(2029, 1920));
         assert_eq!(offset_of(share, length), Rational::new(2029, 1920));
+        // A share at the edge of what counts as near: 6515.0078125 steps.
+        let place = offset_of(0.5386826642620988, Rational::new(1613, 256));
+        assert_eq!(place, Rational::new(6515, 1920));
     }
 
     proptest::proptest! {
