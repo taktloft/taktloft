@@ -45,6 +45,8 @@ pub fn score() -> Score {
             triplet_feel: TripletFeel::None,
             double_bar: false,
             free_time: false,
+            fermatas: Vec::new(),
+            pickup: false,
         })
         .collect();
     let sections = [
@@ -189,6 +191,8 @@ pub fn blank(track: &str) -> Score {
             triplet_feel: TripletFeel::None,
             double_bar: false,
             free_time: false,
+            fermatas: Vec::new(),
+            pickup: false,
         })
         .collect();
     let mut guitar = fretted_track(&mut ids, track, [40, 45, 50, 55, 59, 64]);
@@ -324,6 +328,7 @@ fn fret(string: u8, fret: u8) -> NotePitch {
 
 fn one_voice(beats: Vec<Beat>) -> Bar {
     Bar {
+        simile: None,
         clef: Clef::Treble,
         voices: vec![Voice { slot: 0, beats }],
     }
@@ -331,6 +336,7 @@ fn one_voice(beats: Vec<Beat>) -> Bar {
 
 fn empty_bar() -> Bar {
     Bar {
+        simile: None,
         clef: Clef::Treble,
         voices: Vec::new(),
     }
@@ -418,6 +424,7 @@ fn groove(ids: &mut IdGen, bar: usize) -> Bar {
         beat(ids, quarter, &[]),
     ];
     Bar {
+        simile: None,
         clef: Clef::Neutral,
         voices: vec![
             Voice {

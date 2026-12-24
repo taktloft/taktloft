@@ -82,6 +82,7 @@ impl Gp5<'_> {
             }
         }
         Ok(Bar {
+            simile: None,
             clef: state.clef,
             voices,
         })

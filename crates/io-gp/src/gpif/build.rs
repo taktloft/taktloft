@@ -5,7 +5,9 @@
 
 use super::drums;
 use super::xml::missing;
-use super::{BarTemplate, BeatTemplate, Importer, NoteContext, NoteTemplate, Result, Store};
+use super::{
+    BarTemplate, BeatTemplate, Importer, NoteContext, NoteTemplate, Result, SIMILE, Store,
+};
 use crate::UNKNOWN_DRUM;
 use model::{Bar, Beat, InstrumentKind, Note, NotePitch, Voice};
 
@@ -41,10 +43,15 @@ impl Importer {
                 beats,
             });
         }
-        Ok(Bar {
+        let mut bar = Bar {
+            simile: None,
             clef: template.clef,
             voices,
-        })
+        };
+        if template.simile.is_some_and(|sign| !bar.take_simile(sign)) {
+            self.skip(SIMILE.to_string());
+        }
+        Ok(bar)
     }
 
     fn build_beat(

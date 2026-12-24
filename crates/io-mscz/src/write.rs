@@ -398,7 +398,17 @@ impl PartWriter<'_> {
             first.map(|(_, kind)| kind.clone())
         };
         let changes = self.staves.iter().any(|s| clefs(s).is_some());
-        if !(start || key.is_some() || bar.time.is_some() || changes) {
+        let sign = |content: &Content, index: usize| content.measures.get(index)?.simile;
+        let signs = |content: &Content| {
+            let before = index.checked_sub(1).and_then(|i| sign(content, i));
+            (before, sign(content, index))
+        };
+        let similes = self
+            .staves
+            .iter()
+            .map(signs)
+            .any(|(before, now)| before != now);
+        if !(start || key.is_some() || bar.time.is_some() || changes || similes) {
             return;
         }
         xml.start("attributes", &[]);
@@ -431,6 +441,10 @@ impl PartWriter<'_> {
                 staff_details(xml, staff, content.info, &self.part.player);
             }
         }
+        for (staff, content) in self.staves.iter().enumerate() {
+            let (before, now) = signs(content);
+            io_musicxml::similes(xml, Some(staff), before, now);
+        }
         xml.end();
     }
 
@@ -462,6 +476,9 @@ impl PartWriter<'_> {
                 xml.empty("rest", &[]);
                 around(xml, &|_| {});
                 xml.text("staff", staff + 1);
+                if let Some(shape) = event.play.fermata {
+                    xml.inside("notations", &[], |xml| xml.text("fermata", shape));
+                }
                 lyrics(xml, event);
                 xml.end();
             }
@@ -596,6 +613,9 @@ fn lyrics(xml: &mut Xml, event: &Event) {
 fn notations(xml: &mut Xml, event: &Event, note: &Note, first: bool) {
     let play = &event.play;
     xml.start("notations", &[]);
+    if let Some(shape) = play.fermata.filter(|_| first) {
+        xml.text("fermata", shape);
+    }
     if note.tied {
         xml.empty("tied", &[("type", "stop")]);
     }

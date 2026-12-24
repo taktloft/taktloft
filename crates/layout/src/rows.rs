@@ -36,6 +36,7 @@ pub(crate) enum Row {
     LetRing,
     /// Trills, slap, pop, tap, pick strokes, fades.
     Marks,
+    Fermata,
     /// Free text on the beats.
     Text,
     BarNumber,
@@ -59,13 +60,14 @@ pub(crate) enum Row {
 }
 
 /// The rows above a staff, from the staff outwards.
-pub(crate) const ABOVE: [Row; 14] = [
+pub(crate) const ABOVE: [Row; 15] = [
     Row::Whammy,
     Row::Vibrato,
     Row::Harmonic,
     Row::PalmMute,
     Row::LetRing,
     Row::Marks,
+    Row::Fermata,
     Row::Text,
     Row::BarNumber,
     Row::ChordName,

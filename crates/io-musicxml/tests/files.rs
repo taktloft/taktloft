@@ -6,8 +6,8 @@
 
 use io_musicxml::{Staves, compress, import, import_text, issues};
 use model::{
-    Clef, DirectionTarget, ExportIssue, IdGen, ImportIssue, InstrumentKind, LocalBar, MeterRegion,
-    NotePitch, Score, Staff,
+    Clef, DirectionTarget, ExportIssue, IdGen, InstrumentKind, LocalBar, MeterRegion, NotePitch,
+    Score, Staff,
 };
 use timing::{Rational, TimeSignature};
 
@@ -193,9 +193,12 @@ fn a_pickup_and_repeats() {
     ];
     let import = import_text(&song(&[part("P1", &measures.concat())])).unwrap();
     let score = import.score;
-    let issues: Vec<ImportIssue> = import.report.iter().map(|(issue, _)| issue).collect();
-    assert_eq!(issues, [ImportIssue::PickupBar]);
-    assert_eq!(beats(&score.tracks[0].staves[0])[0], ["/3 67/1"]);
+    assert!(import.report.is_empty());
+    // The first measure isn't counted: a pickup, as long as its note.
+    assert_eq!(beats(&score.tracks[0].staves[0])[0], ["67/1"]);
+    assert!(score.is_pickup(0));
+    assert_eq!(score.bar_length(0), Rational::new(1, 4));
+    assert_eq!((score.bar_number(0), score.bar_number(1)), (0, 1));
     let bars = &score.master_bars;
     let repeats: Vec<_> = bars
         .iter()

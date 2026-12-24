@@ -5,6 +5,7 @@
 //! JSON, and the changes the inspector and the edit palette make, each one undo step.
 
 mod effects;
+mod pickup;
 mod plan;
 mod read;
 mod strings;
@@ -12,12 +13,13 @@ mod strings;
 use std::time::Instant;
 
 use document::Op;
-use model::{Beat, DirectionJump, DirectionTarget, Note, TripletFeel};
+use model::{Beat, DirectionJump, DirectionTarget, FermataKind, Note, TripletFeel};
 
 use crate::api::{
-    BeatText, BeatsJson, FEEL_NAMES, Inspection, InspectorSet, JUMP_NAMES, LyricText, SongJson,
-    TARGET_NAMES, Target, TimingJson, duration_json, parse,
+    BeatText, BeatsJson, FEEL_NAMES, FERMATA_NAMES, Inspection, InspectorSet, JUMP_NAMES,
+    LyricText, SongJson, TARGET_NAMES, Target, TimingJson, duration_json, parse,
 };
+use crate::edit::simile::Sign;
 use crate::edit::{self, CursorRef, Problem};
 use crate::protocol::Extras;
 use crate::{Engine, Error, chords, meter, micros, to_json};
@@ -160,7 +162,12 @@ impl Engine {
         } else if beats.is_empty() {
             None
         } else {
-            Some(beats_json(&beats))
+            let place = edit::fermata::place(score, &cursor, selection.as_ref());
+            let kind = place.and_then(|place| edit::fermata::kind_at(score, place));
+            Some(BeatsJson {
+                fermata: kind.map(|kind| FERMATA_NAMES[kind as usize]),
+                ..beats_json(&beats)
+            })
         };
         let notes: Vec<Note> = edit::target_notes(score, &cursor, selection.as_ref())
             .into_iter()
@@ -307,6 +314,22 @@ impl Engine {
 }
 
 // ---- Writing ----------------------------------------------------------------------------------
+
+fn parse_simile(name: &str) -> Result<Sign, Error> {
+    match name {
+        "single" => Ok(Sign::Single),
+        "double" => Ok(Sign::Double),
+        _ => Err(Error::Request(format!("not a simile sign: {name}"))),
+    }
+}
+
+fn parse_fermata(name: &str) -> Result<FermataKind, Error> {
+    use FermataKind::*;
+    let kinds = [Short, Medium, Long].into_iter().zip(FERMATA_NAMES);
+    let named = |(kind, n)| (n == name).then_some(kind);
+    let kind = kinds.into_iter().find_map(named);
+    kind.ok_or_else(|| Error::Request(format!("not a fermata: {name}")))
+}
 
 fn parse_target(name: &str) -> Result<DirectionTarget, Error> {
     use DirectionTarget::*;

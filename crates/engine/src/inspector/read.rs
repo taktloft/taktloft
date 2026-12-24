@@ -11,8 +11,9 @@ use timing::Rational;
 
 use crate::api::{
     BarJson, BeatsJson, DurationJson, FEEL_NAMES, GRID_NAMES, GrooveJson, GrooveSectionJson,
-    InstrumentJson, JUMP_NAMES, KeyJson, NotationJson, NotesJson, PieceJson, SectionJson,
-    StaffJson, StrumJson, TARGET_NAMES, TempoJson, TrackJson, duration_json, dynamic_name, tri,
+    InstrumentJson, JUMP_NAMES, KeyJson, NotationJson, NotesJson, PieceJson, SIMILE_NAMES,
+    SectionJson, StaffJson, StrumJson, TARGET_NAMES, TempoJson, TrackJson, duration_json,
+    dynamic_name, tri,
 };
 use crate::edit::{self, CursorRef};
 use crate::{Error, techniques};
@@ -162,6 +163,8 @@ pub(super) fn bar_json(score: &Score, index: usize, cursor: &CursorRef) -> BarJs
         triplet_feel: FEEL_NAMES[bar.triplet_feel as usize],
         double_bar: bar.double_bar,
         free_time: bar.free_time,
+        pickup: score.is_pickup(index),
+        simile: edit::simile::at(score, cursor).map(|sign| SIMILE_NAMES[sign as usize]),
         text: edit::locate(score, cursor.staff, cursor.bar)
             .and_then(|here| edit::first_beat(here.bar, cursor.voice))
             .map(|(_, beat)| beat.text.clone()),
@@ -222,6 +225,7 @@ pub(super) fn beats_json(beats: &[Beat]) -> BeatsJson {
         rest: tri(beats.iter().map(Beat::is_rest)),
         tremolo_picking: tri(beats.iter().map(|b| b.marks.tremolo_picking)),
         ring_break: tri(beats.iter().map(|b| b.marks.ring_break)),
+        fermata: None,
         stroke: tri(beats.iter().map(|b| stroke_name(b.stroke))),
         strum: strum_json(beats),
         text: tri(beats.iter().map(|b| b.text.clone())),

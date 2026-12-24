@@ -27,6 +27,8 @@ pub(super) fn insert_bars(doc: &mut Document, command: &EditCommand) -> Result<O
         triplet_feel: TripletFeel::None,
         double_bar: false,
         free_time: false,
+        fermatas: Vec::new(),
+        pickup: false,
     };
     let count = usize::from(command.a.max(1));
     // After a local bar means after its whole region.

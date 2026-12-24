@@ -3,7 +3,7 @@
 
 //! A selection as a window in time: the beats in it, on which staves and voices.
 
-use model::{Beat, Id, Note, NotePitch, Score};
+use model::{Bar, Beat, Id, Note, NotePitch, Score, TimelineBar};
 use timing::Rational;
 
 use super::Selection;
@@ -69,7 +69,7 @@ pub(crate) fn bar_span(score: &Score, bar: Id) -> Option<(Rational, Rational)> {
         }
         for entry in score.staff_timeline(staff) {
             if entry.id == bar {
-                return Some((entry.start, entry.start + entry.time_signature.bar_length()));
+                return Some((entry.start, entry.start + entry.length));
             }
         }
     }
@@ -131,17 +131,30 @@ pub(crate) fn resolve(score: &Score, selection: &Selection) -> Option<Resolved> 
 /// of staves, time and voices. A selection of single notes takes only the beats that hold one
 /// of them.
 pub(crate) fn beats_in<'a>(score: &'a Score, selection: &Resolved) -> Vec<Hit<'a>> {
+    beats_of(score, selection, |entry| entry.bar)
+}
+
+/// The same, with the beats that a bar with a simile sign repeats (#179): what a copy of it has.
+pub(crate) fn played_in<'a>(score: &'a Score, selection: &Resolved) -> Vec<Hit<'a>> {
+    beats_of(score, selection, |entry| entry.played)
+}
+
+fn beats_of<'a>(
+    score: &'a Score,
+    selection: &Resolved,
+    bar: impl Fn(&TimelineBar<'a>) -> &'a Bar,
+) -> Vec<Hit<'a>> {
     let mut hits = Vec::new();
     for &staff_id in &selection.staves {
         let Some((_, staff)) = staff_of(score, staff_id) else {
             continue;
         };
         for entry in score.staff_timeline(staff) {
-            let length = entry.time_signature.bar_length();
+            let length = entry.length;
             if entry.start >= selection.end || entry.start + length <= selection.start {
                 continue;
             }
-            for voice in &entry.bar.voices {
+            for voice in &bar(&entry).voices {
                 if selection.voices & (1 << voice.slot) == 0 {
                     continue;
                 }

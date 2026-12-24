@@ -2872,6 +2872,7 @@ name = "io-midi"
 version = "0.0.0"
 dependencies = [
  "fingering",
+ "io-gp",
  "model",
  "playback",
  "proptest",
@@ -4514,6 +4515,7 @@ dependencies = [
  "model",
  "proptest",
  "technique",
+ "testgen",
  "timing",
 ]
 

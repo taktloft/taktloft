@@ -121,6 +121,11 @@ pub enum Smufl {
     StringsUpBow,
     TimeSigCommon,
     TimeSigCutCommon,
+    FermataAbove,
+    FermataShortAbove,
+    FermataLongAbove,
+    Repeat1Bar,
+    Repeat2Bars,
 }
 
 /// Every [`Smufl`] glyph with its SMuFL name and code point, in the order of the enum.
@@ -234,6 +239,11 @@ pub const SMUFL_GLYPHS: &[(Smufl, &str, u32)] = &[
     (Smufl::StringsUpBow, "stringsUpBow", 0xE612),
     (Smufl::TimeSigCommon, "timeSigCommon", 0xE08A),
     (Smufl::TimeSigCutCommon, "timeSigCutCommon", 0xE08B),
+    (Smufl::FermataAbove, "fermataAbove", 0xE4C0),
+    (Smufl::FermataShortAbove, "fermataShortAbove", 0xE4C4),
+    (Smufl::FermataLongAbove, "fermataLongAbove", 0xE4C6),
+    (Smufl::Repeat1Bar, "repeat1Bar", 0xE500),
+    (Smufl::Repeat2Bars, "repeat2Bars", 0xE501),
 ];
 
 /// Characters drawn from a text font. Their glyph numbers follow the SMuFL glyphs, in the

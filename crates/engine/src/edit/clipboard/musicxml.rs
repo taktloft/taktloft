@@ -58,6 +58,7 @@ fn bar(source: &ClipStaff, clef: Clef, from: Rational, to: Rational, ids: &mut I
         beats: filled(list, from, to, ids),
     });
     Bar {
+        simile: None,
         clef,
         voices: voices.filter(|v| !v.beats.is_empty()).collect(),
     }
@@ -97,6 +98,8 @@ fn song(score: &Score, selection: &Selection, clip: &Clip) -> Option<Score> {
                     jumps: Vec::new(),
                     double_bar: false,
                     free_time: false,
+                    fermatas: Vec::new(),
+                    pickup: false,
                     ..score.master_bars.get(first + index)?.properties()
                 };
                 MasterBar::with_properties(id, part)

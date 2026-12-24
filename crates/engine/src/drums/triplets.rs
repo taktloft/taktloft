@@ -63,11 +63,15 @@ pub(crate) const STRAIGHT: u8 = 1;
 
 /// The division of every beat of a bar, from its notes in every voice (empty for a bar without
 /// triplet beats).
-pub(crate) fn divisions(bar: &model::Bar, time: &timing::TimeSignature) -> Vec<u8> {
+pub(crate) fn divisions(
+    bar: &model::Bar,
+    time: &timing::TimeSignature,
+    length: Rational,
+) -> Vec<u8> {
     if !has_beats(time) {
         return Vec::new();
     }
-    let count = quotient(time.bar_length(), beat_length()).unwrap_or(0);
+    let count = quotient(length, beat_length()).unwrap_or(0);
     let beats: Vec<(Rational, Beat)> = voice_slots(bar)
         .into_iter()
         .flat_map(|slot| voice_beats(bar, slot))

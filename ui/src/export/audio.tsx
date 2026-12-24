@@ -10,6 +10,7 @@ import { For, type JSX } from "solid-js";
 import type { AudioExportRequest, AudioFormat } from "../bridge/transport";
 import { m } from "../i18n";
 import type { FormatOptions, OptionsProps } from "./choices";
+import { barNumber } from "../barnumbers";
 
 type Range = "song" | "selection" | "loop";
 
@@ -85,7 +86,7 @@ export function audioRequest(kept: FormatOptions, name: string, bars: Pick<Optio
 
 export function AudioOptions(props: OptionsProps): JSX.Element {
   const now = () => audioChoices(props.value);
-  const bars = (span: [number, number]) => ({ first: span[0] + 1, last: span[1] + 1 });
+  const bars = (span: [number, number]) => ({ first: barNumber(span[0]), last: barNumber(span[1]) });
   const ranges = (): [Range, string, boolean][] => [
     ["song", m.exportAudioWhole(), true],
     ["selection", props.selection ? m.exportAudioSelection(bars(props.selection)) : m.exportAudioNoSelection(), props.selection !== null],

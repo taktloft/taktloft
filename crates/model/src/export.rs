@@ -34,6 +34,8 @@ pub enum ExportIssue {
     /// The note a trill goes to, if it is more than a whole tone away.
     Trills,
     RingBreaks,
+    /// Fermatas where no beat starts.
+    Fermatas,
     Automation,
     /// The master volume and its changes.
     MasterVolume,

@@ -155,6 +155,8 @@ impl Converter {
             },
             double_bar: false,
             free_time: false,
+            fermatas: Vec::new(),
+            pickup: false,
         }
     }
 
@@ -205,6 +207,7 @@ impl Converter {
         for (index, bar) in bars.iter().enumerate() {
             let measure = track.measures.get(index);
             converted.push(Bar {
+                simile: None,
                 clef: match measure.map(|m| m.clef) {
                     _ if drums => model::Clef::Neutral,
                     Some(Clef::Bass) => model::Clef::Bass,

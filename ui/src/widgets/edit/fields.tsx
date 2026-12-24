@@ -153,7 +153,8 @@ export function SelectField(props: {
  *  text must not press the first button). */
 export function Toggles(props: {
   label: string;
-  items: Array<{ text: string; title: string; pressed: boolean; onToggle: () => void }>;
+  /** `glyph`: the text is a sign of the music font. */
+  items: Array<{ text: string; title: string; pressed: boolean; onToggle: () => void; glyph?: boolean }>;
 }) {
   return (
     <div class="edit-row" role="group" aria-label={props.label}>
@@ -162,7 +163,9 @@ export function Toggles(props: {
         <For each={props.items}>
           {(item) => (
             <button type="button" aria-pressed={item.pressed} title={item.title} aria-label={item.title} onClick={() => item.onToggle()}>
-              {item.text}
+              <Show when={item.glyph} fallback={item.text}>
+                <span class="edit-glyph">{item.text}</span>
+              </Show>
             </button>
           )}
         </For>

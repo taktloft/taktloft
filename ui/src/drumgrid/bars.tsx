@@ -7,6 +7,7 @@ import { For, Show } from "solid-js";
 import { m } from "../i18n";
 import type { Ctx } from "./context";
 import { GROUP_ROW, HEAD, ROW, STRENGTH, TICKS, groupClass } from "./model";
+import { barNumber } from "../barnumbers";
 
 export function Bars(args: { ctx: Ctx }) {
   const {
@@ -24,7 +25,7 @@ export function Bars(args: { ctx: Ctx }) {
             <div
               class="drumgrid-ruler"
               data-bar={k}
-              title={m.drumGridRuler({ bar: bar().index + 1 })}
+              title={m.drumGridRuler({ bar: barNumber(bar().index) })}
               onClick={(event) => {
                 const rect = event.currentTarget.getBoundingClientRect();
                 // Screen pixels and grid pixels differ by the interface zoom.
@@ -32,7 +33,7 @@ export function Bars(args: { ctx: Ctx }) {
                 selectBeat(k, ticks, event.shiftKey);
               }}
             >
-              <span class="drumgrid-bar-number">{bar().index + 1}</span>
+              <span class="drumgrid-bar-number">{barNumber(bar().index)}</span>
               <For each={rulerBeats(k)}>
                 {(b) => (
                   <>
@@ -94,7 +95,7 @@ export function Bars(args: { ctx: Ctx }) {
                           tabIndex={isTabStop(lane.key, k, stepIndex) ? 0 : -1}
                           style={hit() ? { "--velocity": String(STRENGTH[hit()!.dynamic]) } : undefined}
                           aria-pressed={hit() !== undefined}
-                          aria-label={`${lane.label}, ${bar().index + 1}.${stepIndex + 1}${hit() ? `, ${hit()!.dynamic}` : ""}${under()}`}
+                          aria-label={`${lane.label}, ${barNumber(bar().index)}.${stepIndex + 1}${hit() ? `, ${hit()!.dynamic}` : ""}${under()}`}
                           title={hit() ? `${lane.label}: ${hit()!.dynamic}${hit()!.accent ? " >" : ""}${under()}` : undefined}
                           onFocus={() => setActive({ lane: lane.key, bar: k, step: stepIndex })}
                           onClick={(event) => press(event, lane, k, stepIndex)}

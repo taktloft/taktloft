@@ -22,6 +22,7 @@ import { curvePath, type Grid, GRIDS, type Knot, SHAPES, snap, Timeline, toPlace
 import type { AutomationData, LaneTarget, Rat, Shape } from "../bridge/automation";
 import { wheelScrollPanel } from "../wheel";
 import { asError } from "../messagestack";
+import { barIndex, barNumber, firstBarNumber } from "../barnumbers";
 
 const ROW_H = 76;
 const PAD = 9;
@@ -642,7 +643,7 @@ function AutomationPanel(props: PanelProps) {
       if (row.kind === "tempo") value = number * ((first.unit?.[0] ?? 1) / (first.unit?.[1] ?? 4)) * 4;
       else value = row.target === "trackPan" ? number / 100 : number;
     } else if (kind === "bar") {
-      const bar = Math.min(Math.max(Math.round(number) - 1, 0), tl.bars - 1);
+      const bar = Math.min(Math.max(barIndex(Math.round(number)), 0), tl.bars - 1);
       time = tl.starts[bar] + Math.min(place.offset, tl.lengths[bar]);
     } else {
       time = tl.starts[place.bar] + Math.min(Math.max((number - 1) * tl.beats[place.bar], 0), tl.lengths[place.bar]);
@@ -729,9 +730,9 @@ function AutomationPanel(props: PanelProps) {
                   <input
                     class="au-bar-field"
                     type="number"
-                    min="1"
+                    min={firstBarNumber()}
                     step="1"
-                    value={s().tl.place(s().first.time).bar + 1}
+                    value={barNumber(s().tl.place(s().first.time).bar)}
                     onChange={(e) => editField("bar", e.currentTarget.value)}
                   />
                 </label>
@@ -781,7 +782,7 @@ function AutomationPanel(props: PanelProps) {
                       const every = () => (barWidth() >= 28 ? 1 : barWidth() >= 14 ? 2 : barWidth() >= 8 ? 4 : 8);
                       return (
                         <span class="au-number" style={{ left: `${bar * barWidth()}px` }}>
-                          {bar % every() === 0 ? bar + 1 : ""}
+                          {bar % every() === 0 ? barNumber(bar) : ""}
                         </span>
                       );
                     }}
@@ -854,7 +855,7 @@ function AutomationPanel(props: PanelProps) {
                             role="slider"
                             aria-label={m.automationPointLabel({
                               lane: row.label,
-                              bar: tl().place(point().time).bar + 1,
+                              bar: barNumber(tl().place(point().time).bar),
                               shape: shapeName(point().shape),
                             })}
                             aria-valuemin={row.min}
@@ -878,7 +879,7 @@ function AutomationPanel(props: PanelProps) {
                             <Show when={anchor()}>
                               {(a) => (
                                 <text class="au-drag" x={Math.min(xOf(a().time) + 8, tl().bars * barWidth() - 80)} y={Math.max(yOf(row, a().value) - 8, 11)}>
-                                  {row.format(row.kind === "tempo" ? tempoBpm(a()) : a().value)} · {tl().place(a().time).bar + 1}
+                                  {row.format(row.kind === "tempo" ? tempoBpm(a()) : a().value)} · {barNumber(tl().place(a().time).bar)}
                                 </text>
                               )}
                             </Show>

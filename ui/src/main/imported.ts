@@ -19,7 +19,6 @@ const NAMES: Record<ImportIssue, () => string> = {
   ornaments: m.importIssueOrnaments,
   fermatas: m.importIssueFermatas,
   simileMarks: m.importIssueSimileMarks,
-  pickupBar: m.importIssuePickupBar,
   navigationMarks: m.importIssueNavigationMarks,
   slashNotation: m.importIssueSlashNotation,
   soundChanges: m.importIssueSoundChanges,

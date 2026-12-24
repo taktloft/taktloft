@@ -12,6 +12,7 @@ import { m } from "../../i18n";
 import { Row } from "./fields";
 import { useInspection } from "./inspection";
 import { asError, asWarning } from "../../messagestack";
+import { barNumber } from "../../barnumbers";
 
 /** "7/4" for a length in whole notes given as [numerator, denominator]. */
 const lengthText = (length: [number, number] | undefined): string => (length ? `${length[0]}/${length[1]}` : "");
@@ -86,7 +87,7 @@ export function MeterFields(props: { app: AppStore; meter: MeterInfo; scope: "ba
             >
               {props.meter.create.firstBar === null
                 ? m.inspectorMeterCreate()
-                : m.inspectorMeterCreateBars({ first: props.meter.create.firstBar + 1, last: (props.meter.create.lastBar ?? 0) + 1 })}
+                : m.inspectorMeterCreateBars({ first: barNumber(props.meter.create.firstBar), last: barNumber(props.meter.create.lastBar ?? 0) })}
             </button>
             <Show when={createProblem() !== null}>
               <p class="pending edit-hint" data-field="meter-why">
@@ -99,7 +100,7 @@ export function MeterFields(props: { app: AppStore; meter: MeterInfo; scope: "ba
         {(r) => (
           <>
             <p class="pending edit-hint" data-field="meter-own">
-              {m.inspectorMeterOwn({ first: r().firstBar + 1, last: r().lastBar + 1, n: r().index + 1, count: r().signatures.length })}
+              {m.inspectorMeterOwn({ first: barNumber(r().firstBar), last: barNumber(r().lastBar), n: r().index + 1, count: r().signatures.length })}
             </p>
             <Row label={m.inspectorMeterSignature()}>
               <span class="edit-pair">

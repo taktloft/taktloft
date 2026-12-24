@@ -9,6 +9,7 @@ import { type BarJson, GROOVE_TEMPLATES, type GrooveJson, type GrooveTemplateNam
 import { m } from "../../i18n";
 import { Check, SelectField, SliderField } from "./fields";
 import { change, useInspection } from "./inspection";
+import { barNumber } from "../../barnumbers";
 
 const DEFAULT_GROOVE: GrooveJson = { grid: "eighth", swingPermille: 667, template: null, amount: 100 };
 
@@ -44,7 +45,7 @@ export function GrooveFields(props: { app: AppStore }) {
         <Show when={b().grooveSection} fallback={<p class="pending">{m.inspectorGrooveNoSection()}</p>}>
           {(section) => (
             <div class="edit-fields" data-field="groove">
-              <p class="pending">{m.inspectorGrooveOf({ n: section().firstBar + 1 })}</p>
+              <p class="pending">{m.inspectorGrooveOf({ n: barNumber(section().firstBar) })}</p>
               <Check label={m.inspectorGrooveOn()} value={b().groove !== null} onCommit={(on) => set(on ? DEFAULT_GROOVE : null)} />
               <Show when={b().groove}>
                 {(g) => (

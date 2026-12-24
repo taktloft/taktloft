@@ -25,6 +25,7 @@ import {
   stopButton,
 } from "./elements";
 import { showShortcutTexts as showTexts } from "./labels";
+import { barNumber } from "../barnumbers";
 
 export function installPlayback(transport: Transport, view: ScoreView, app: AppStore) {
   let playing = false;
@@ -48,7 +49,7 @@ export function installPlayback(transport: Transport, view: ScoreView, app: AppS
     playbackStatus.textContent =
       state.state === "countIn"
         ? m.countingIn({ beat: state.beat, beats: state.beats })
-        : m.playingBar({ bar: state.bar + 1 });
+        : m.playingBar({ bar: barNumber(state.bar) });
   }
 
   let meterReset: ReturnType<typeof setTimeout> | undefined;

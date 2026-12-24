@@ -39,6 +39,7 @@ pub(crate) mod chords;
 mod collect;
 pub(crate) mod dynamics;
 pub(crate) mod feel;
+mod fermata;
 mod form;
 mod hairpins;
 mod header;
@@ -46,6 +47,7 @@ mod lyrics;
 pub(crate) mod marks;
 mod place;
 mod shapes;
+mod similes;
 mod spacing;
 mod spanners;
 mod standard;
@@ -153,6 +155,8 @@ struct ColumnBar<'a> {
     local: bool,
     start: Rational,
     end: Rational,
+    /// Where in its meter the bar starts: past 0 for a pickup bar.
+    gap: Rational,
     time_signature: TimeSignature,
     /// For local bars: whether its time signature has to be shown (the first bar of a region,
     /// or a change).
@@ -163,9 +167,10 @@ struct ColumnBar<'a> {
     wrong_length: bool,
 }
 
-/// Bit `k` set: voice `k` of the bar has beats that add up to the bar's length.
+/// Bit `k` set: voice `k` of the bar has as many beats as the bar can hold. A pickup bar can
+/// get longer up to its meter.
 fn bar_full(bar: &ColumnBar) -> u8 {
-    let length = bar.end - bar.start;
+    let length = bar.time_signature.bar_length();
     let mut full = 0;
     for voice in &bar.bar.voices {
         let fill: Rational = voice.beats.iter().map(|beat| beat.bar_fill()).sum();

@@ -7,8 +7,9 @@ use super::Result;
 use super::master_bars::offset_of;
 use super::xml::{child_named, child_text, elements, parse_attr};
 use crate::sound;
-use model::{GpSound, Id, IdGen, MasterBar};
+use model::{GpSound, Id, IdGen};
 use roxmltree::Node;
+use timing::Rational;
 
 /// A `<Sound>` of Guitar Pro 7 and 8: name, library path and RSE sound bank, pickup
 /// setting and effect chain.
@@ -134,7 +135,7 @@ pub(crate) fn strip_lanes(
     ids: &mut IdGen,
     track: Id,
     strip: &ChannelStrip,
-    master_bars: &[MasterBar],
+    lengths: &[Rational],
 ) -> Vec<model::AutomationLane> {
     use model::{AutomationTarget, CurveShape};
     let shape = |linear| {
@@ -149,10 +150,10 @@ pub(crate) fn strip_lanes(
             points
                 .iter()
                 .filter_map(|p| {
-                    let bar = master_bars.get(p.bar)?;
+                    let &length = lengths.get(p.bar)?;
                     Some(crate::automation::Change {
                         bar: p.bar,
-                        offset: offset_of(p.position, bar.time_signature.bar_length()),
+                        offset: offset_of(p.position, length),
                         value: value(p.value),
                         shape: shape(p.linear),
                     })
@@ -171,14 +172,14 @@ pub(crate) fn strip_lanes(
         AutomationTarget::TrackVolume(track),
         (0.0, shape(strip.volume_linear)),
         changes(&strip.volume_changes, &volume),
-        master_bars.len(),
+        lengths.len(),
     ));
     lanes.extend(crate::automation::lane(
         ids,
         AutomationTarget::TrackPan(track),
         (strip.pan.unwrap_or(0.0), shape(strip.pan_linear)),
         changes(&strip.pan_changes, &pan),
-        master_bars.len(),
+        lengths.len(),
     ));
     lanes
 }

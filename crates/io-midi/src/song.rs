@@ -108,6 +108,8 @@ pub(crate) fn read(file: &File, ids: &mut IdGen, report: &mut ImportReport) -> R
             triplet_feel: TripletFeel::None,
             double_bar: false,
             free_time: false,
+            fermatas: Vec::new(),
+            pickup: false,
         });
     }
     let keys = of(meta::KEY_SIGNATURE).filter_map(|&(at, _, data)| match *data {
