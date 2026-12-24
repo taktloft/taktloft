@@ -209,6 +209,13 @@ fn staff_text(track: &Track, staff: &Staff, expected: bool) -> Sung {
     };
     let mut before: [Vec<i32>; 4] = Default::default();
     for (index, bar) in staff.bars.iter().enumerate() {
+        // A tie only continues a note that sounds right before it, as in playback: a bar in
+        // which the voice is silent ends it.
+        for (slot, before) in before.iter_mut().enumerate() {
+            if !bar.voices.iter().any(|v| usize::from(v.slot) == slot) {
+                before.clear();
+            }
+        }
         for voice in &bar.voices {
             let slot = usize::from(voice.slot);
             let shows = |b: &Beat| {

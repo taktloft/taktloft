@@ -134,6 +134,32 @@ fn timewise_files_are_read() {
 }
 
 /// A pickup becomes a whole bar that begins with rests, repeats and endings stay.
+/// A bar in which a voice is silent ends its ties: the next note isn't held from before it.
+#[test]
+fn a_tie_does_not_reach_over_a_silent_bar() {
+    let attributes = attributes("");
+    let stop = "<tie type=\"stop\"/>";
+    let start = "<tie type=\"start\"/>";
+    let silent = "<note><rest measure=\"yes\"/><duration>8</duration></note>";
+    let bars = |middle: &str| {
+        let (first, last) = (note("C4", 8, start), note("C4", 8, stop));
+        song(&[part(
+            "P1",
+            &format!(
+                "<measure number=\"1\">{attributes}{first}</measure>\
+                 <measure number=\"2\">{middle}</measure><measure number=\"3\">{last}</measure>"
+            ),
+        )])
+    };
+    let tied = |xml: &str| {
+        let score = import_text(xml).unwrap().score;
+        let last = &score.tracks[0].staves[0].bars[2];
+        last.voices[0].beats[0].notes[0].tied
+    };
+    assert!(!tied(&bars(silent)));
+    assert!(tied(&bars(&note("C4", 8, &format!("{stop}{start}")))));
+}
+
 #[test]
 fn a_pickup_and_repeats() {
     let barline =
