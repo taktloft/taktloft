@@ -26,6 +26,7 @@ Each guide here explains one task from start to finish.
 - [Choose a sound for a track](/how-to/choose-a-sound/)
 - [Humanize a track](/how-to/humanize/)
 - [Save and restore](/how-to/save-and-restore/)
+- [Print and export: paper, PDF, score and parts](/how-to/print-and-export/)
 - [Export audio](/how-to/export-audio/)
 - [Work on several songs](/how-to/several-songs/)
 - [Install free instruments](/how-to/install-free-instruments/)

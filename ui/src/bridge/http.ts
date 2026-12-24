@@ -51,6 +51,9 @@ import {
   type SoundState,
 } from "./sound";
 
+/** Parameters for an address. The server reads a "+" as it is, so a space can't be one. */
+const queryText = (params: Record<string, string>): string => String(new URLSearchParams(params)).replaceAll("+", "%20");
+
 /** A choice of tracks as a parameter; none stands for all. */
 const trackParams = (tracks: number[] | null): string => (tracks ? `tracks=${tracks.join(",")}` : "");
 
@@ -417,14 +420,14 @@ export class HttpTransport implements Transport {
     return null;
   }
   async exportScore({ format, files, tracks, name, replace, options }: ScoreExportRequest): Promise<ExportStart> {
-    const query = `${new URLSearchParams({ format, files, name, replace: replace ? "1" : "0" })}&${trackParams(tracks)}`;
+    const query = `${queryText({ format, files, name, replace: replace ? "1" : "0" })}&${trackParams(tracks)}`;
     const response = await fetch(`api/export/score?${query}`, { method: "POST", body: JSON.stringify(options) });
     if (!response.ok) throw new Error(await response.text());
     return (await response.json()) as ExportStart;
   }
   async exportAudio(request: AudioExportRequest): Promise<"started" | "cancelled"> {
     // The browser has no save dialog: the files are downloaded when they are done.
-    const response = await fetch(`api/export?${new URLSearchParams(exportParams(request))}`, { method: "POST" });
+    const response = await fetch(`api/export?${queryText(exportParams(request))}`, { method: "POST" });
     if (!response.ok) throw new Error(await response.text());
     return "started";
   }

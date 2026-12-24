@@ -50,9 +50,13 @@ export async function printPages(
       const url = URL.createObjectURL(await transport.printPage(sheet.tracks, page));
       urls.push(url);
       const image = new Image();
+      const loaded = new Promise((resolve, reject) => {
+        image.onload = resolve;
+        image.onerror = () => reject(new Error(`page ${urls.length}`));
+      });
       image.src = url;
       holder.append(image);
-      await image.decode();
+      await loaded;
     }
     if (!progress(urls.length)) return false;
     document.head.append(style);

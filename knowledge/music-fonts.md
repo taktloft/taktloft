@@ -16,7 +16,7 @@ engraving defaults (line thicknesses) we use.
 font), `crates/layout/fonts/README.md`, `crates/layout/src/glyph_list.rs`,
 `crates/layout/src/column.rs` (engraving constants)
 
-**Related:** [msdf-glyph-atlas](msdf-glyph-atlas.md) (how the glyphs become an atlas),
+**Related:** [printing-and-pdf](printing-and-pdf.md) (embedding the fonts in PDF files), [msdf-glyph-atlas](msdf-glyph-atlas.md) (how the glyphs become an atlas),
 [open-source-licences](open-source-licences.md) (licence compatibility),
 [gp-file-format](gp-file-format.md) (drum staff positions from Guitar Pro files)
 
