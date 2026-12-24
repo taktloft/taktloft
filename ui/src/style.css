@@ -1314,16 +1314,17 @@ body[data-landing="true"] #workspace {
 }
 
 /* The New button's label only where the transport row has room for it (it is "New song" in
-   its tooltip either way): below 1400 layout px (data-width, #647). */
+   its tooltip either way): below 1500 layout px (data-width, #647). */
 body:is([data-width="narrow"], [data-width="medium"]) #new .button-label {
   display: none;
 }
 
-/* The time cell (#645) needs room: below 1400 px the view dropdown keeps its icon (its
+/* The time cell (#645) needs room: below 1500 px the view dropdown keeps its icon (its
  * name is the tooltip), the display's cells sit closer, the gaps and the metronome's volume
  * slider are smaller, so the transport stays on one row at 1280 px, also with a wide fallback
  * font (the UI asks for Inter; a machine without it may fall back to DejaVu Sans). */
-body:is([data-width="narrow"], [data-width="medium"]) #view-mode .button-label {
+body:is([data-width="narrow"], [data-width="medium"]) #view-mode .button-label,
+body:is([data-width="narrow"], [data-width="medium"]) #view-mode svg:last-child {
   display: none;
 }
 

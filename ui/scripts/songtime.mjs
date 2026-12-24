@@ -10,7 +10,8 @@
 //   - at the smallest and largest interface size, at a laptop's width and in small windows,
 //     the cell is whole (nothing cut off), overlaps no other cell, stays inside the window,
 //     can be clicked, and the page doesn't scroll sideways (#627, #629),
-//   - the transport stays on one row at 1280 and 1366 px wide at the default size.
+//   - the transport stays on one row from 1280 px wide at the default size, also with a wide
+//     fallback font (machines without Inter).
 // Needs `tools/devserver` with the demo song (no audio device needed).
 //
 //   node scripts/songtime.mjs [URL]
@@ -107,6 +108,8 @@ const parse = (text) => text.split(" / ").map(seconds);
 const CASES = [
   [1280, 800, 100],
   [1366, 768, 100],
+  [1400, 900, 100],
+  [1500, 900, 100],
   [1920, 1080, 100],
   [1280, 800, 80],
   [1280, 800, 200],
@@ -151,6 +154,13 @@ for (const [width, height, size] of CASES) {
   // px at the unscaled size).
   if (size === 100 && width >= 1280) {
     check(m.transportHeight <= 44 * m.zoom + 2, `${label}: the transport stays on one row (${Math.round(m.transportHeight)} px high)`);
+    const wide = await page.evaluate(() => {
+      const style = document.createElement("style");
+      style.textContent = 'html, body, button, input, select { font-family: "DejaVu Sans", Verdana, sans-serif !important; }';
+      document.head.append(style);
+      return document.querySelector("#transport").getBoundingClientRect().height;
+    });
+    check(wide <= 44 * m.zoom + 2, `${label}: also with a wide font (${Math.round(wide)} px high)`);
   }
   await page.context().close();
 }
