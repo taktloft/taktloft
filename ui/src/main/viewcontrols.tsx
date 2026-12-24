@@ -85,7 +85,7 @@ export function installViewControls(view: ScoreView, transport: Transport, app: 
     kept = { ...kept, fitted: { zoom: view.zoom, before, what } };
     remember();
   }
-  /** The view has another size (a panel opened, the window changed): pages that were fitted
+  /** The view or its pages have another size (a panel, the window, the paper): pages that were fitted
    *  are fitted again; a zoom the user set stays. */
   let later: ReturnType<typeof setTimeout> | undefined;
   view.onPagesResized = () => {

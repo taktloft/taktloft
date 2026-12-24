@@ -43,8 +43,8 @@ pages it starts with **Page width** and **Whole page**.
 When you choose one of the page views and its pages are larger than the window has room for,
 they are made smaller: to the window's width one below the other, to a whole page side by side,
 to two pages beside each other in the grid. When the room changes, for example because a panel
-opens beside them, they are fitted again; the same goes for **Page width** and **Whole page**. A
-size you set yourself stays. The next view has the size from before again, unless you zoomed in
+opens beside them, or the paper changes, they are fitted again; the same goes for **Page width** and
+**Whole page**. A size you set yourself stays. The next view has the size from before again, unless you zoomed in
 between.
 
 ## Scrolling

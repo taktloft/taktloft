@@ -143,7 +143,19 @@ check((await info()).zoom < wideZoom && (await inView()), "a panel beside fitted
 await besides(false);
 await page.waitForTimeout(300);
 check(Math.abs((await info()).zoom - wideZoom) < 1e-6, "and they get their size back without it", [(await info()).zoom, wideZoom]);
+// Turned paper is fitted again too, and back.
+const turn = async (landscape) => {
+  await page.evaluate((on) => window.taktloft.editorApi.set({ stylesheet: { landscape: on } }), landscape);
+  await settle();
+};
+await turn(true);
+check((await info()).zoom < wideZoom && (await inView()), "landscape pages are fitted into the window", await info());
+await turn(false);
+check(Math.abs((await info()).zoom - wideZoom) < 1e-6, "and portrait ones again", [(await info()).zoom, wideZoom]);
 await page.evaluate(() => window.taktloft.view.setZoom(1.3));
+await turn(true);
+check(Math.abs((await info()).zoom - 1.3) < 1e-6, "turning the paper leaves a zoom set by hand", (await info()).zoom);
+await turn(false);
 await besides(true);
 await page.waitForTimeout(300);
 check(Math.abs((await info()).zoom - 1.3) < 1e-6, "a zoom set by hand stays", (await info()).zoom);
