@@ -34,6 +34,7 @@ fn a_cues_automation_applies_from_its_first_frame_without_a_ramp() {
         ),
         position: 0,
         at: None,
+        keep_notes: false,
         instruments: Vec::new(),
     };
     g.cue(&mut cue);
@@ -82,6 +83,7 @@ fn a_scheduled_cue_swaps_automation_at_its_frame() {
         automation: crate::Automation::once(vec![volume_lane(0, -60.0)], 1000.0),
         position: 0,
         at: Some(500),
+        keep_notes: false,
         instruments: Vec::new(),
     });
     assert!(g.schedule(cue).is_none());
@@ -123,6 +125,7 @@ fn a_scheduled_cue_swaps_instruments_at_its_frame_and_a_later_cue_keeps_them() {
     g.set_playing(true);
     let swap = Box::new(Cue {
         at: Some(500),
+        keep_notes: false,
         instruments: vec![NewInstrument {
             track: 1,
             instrument: Box::new(Level(0.25)),
@@ -165,6 +168,7 @@ fn cue_swaps_sequences_and_moves() {
         automation: Default::default(),
         position: 50,
         at: None,
+        keep_notes: false,
         instruments: Vec::new(),
     };
     g.cue(&mut cue);
@@ -181,4 +185,25 @@ fn cue_swaps_sequences_and_moves() {
     assert_eq!(l[149], 0.25);
     assert_eq!(l[150], 0.0);
     assert_eq!(g.position(), 250);
+}
+
+#[test]
+fn a_new_start_calls_off_a_cue_that_still_waits() {
+    let mut g = mixed(Arc::new(Mixer::new(3)));
+    let cue = |at, db| Cue {
+        automation: crate::Automation::once(vec![volume_lane(MASTER, db)], 1000.0),
+        at,
+        ..Cue::default()
+    };
+    assert!(g.schedule(Box::new(cue(Some(100), -60.0))).is_none());
+    g.cue(&mut cue(None, 0.0));
+    g.set_playing(true);
+    let (mut l, mut r) = (vec![0.0; 200], vec![0.0; 200]);
+    g.render(&mut l, &mut r);
+    assert!(l[199] > 0.0, "{}", l[199]);
+    assert!(g.take_applied().is_none());
+    // The next one takes its place, and it comes back to be freed.
+    assert!(g.schedule(Box::new(cue(Some(300), -60.0))).is_some());
+    g.render(&mut l, &mut r);
+    assert_eq!(l[199], 0.0);
 }

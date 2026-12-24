@@ -7,7 +7,7 @@
 
 import { createSignal, For, type JSX, onCleanup, Show } from "solid-js";
 import { Icon, type IconName } from "../icon";
-import { menuPosition } from "../menuposition";
+import { placeMenu } from "../menuposition";
 
 export interface MenuItem {
   id: string;
@@ -22,9 +22,6 @@ export interface MenuItem {
 }
 
 export type MenuEntry = MenuItem | "separator";
-
-/** The menu stays this far from the window's edges, in pixels. */
-const MARGIN = 8;
 
 export function MenuButton(props: {
   /** The button's id; the menu's is `<id>-menu`. */
@@ -44,25 +41,10 @@ export function MenuButton(props: {
   const items = () => [...(menu?.querySelectorAll<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])') ?? [])];
 
   function show(): void {
-    const win = button.ownerDocument.defaultView ?? window;
-    const zoom = Number(win.getComputedStyle(win.document.documentElement).getPropertyValue("--ui-zoom")) || 1;
-    const rect = button.getBoundingClientRect();
-    const below = menuPosition(rect, zoom);
-    setStyle({ left: `${below.left}px`, top: `${below.top}px`, "max-height": `${below.maxHeight}px` });
     setOpen(true);
     queueMicrotask(() => {
       if (!menu) return;
-      // Its size is known now: inside the window, and above the button if there is more room.
-      const size = menu.getBoundingClientRect();
-      const left = Math.max(MARGIN, Math.min(rect.left, win.innerWidth - size.width - MARGIN));
-      const roomBelow = win.innerHeight - rect.bottom - 2 - MARGIN;
-      const roomAbove = rect.top - 2 - MARGIN;
-      const up = menu.scrollHeight * zoom > roomBelow && roomAbove > roomBelow;
-      setStyle({
-        left: `${left / zoom}px`,
-        ...(up ? { bottom: `${(win.innerHeight - rect.top + 2) / zoom}px` } : { top: `${below.top}px` }),
-        "max-height": `${Math.max(0, up ? roomAbove : roomBelow) / zoom}px`,
-      });
+      setStyle(placeMenu(button, menu));
       (menu.querySelector<HTMLElement>('[aria-checked="true"]') ?? items()[0] ?? menu).focus();
     });
   }

@@ -15,6 +15,7 @@ use timing::Rational;
 use crate::guitar::{GUITAR_GAIN, GuitarInstrument};
 use crate::sounds::{Available, resolve};
 use crate::timeline::{Curves, Timeline};
+use crate::trainer::Training;
 use crate::{
     DRUM_CHANNEL, EFFECT_CHANNELS, Error, KIT_GAIN, MixState, PLUGIN_VELOCITY_POWER, PlayFrom,
     SOUNDFONT_VELOCITY_POWER, Settings, Sound,
@@ -286,14 +287,20 @@ impl Plan {
                 (occurrence, offset, Some(clock))
             }
         };
-        let speed = settings.speed.clamp(0.1, 4.0);
-        let looping = settings.looping.as_ref().and_then(|range| {
-            let first = performance.first_occurrence(range.start)?;
-            let last = (first..performance.bars.len())
-                .find(|&i| performance.bars[i].bar + 1 >= range.end)
-                .unwrap_or(performance.bars.len() - 1);
-            Some(first..last + 1)
-        });
+        let speed = settings.speed_now();
+        // The trainer needs passes to count: without a loop the whole song repeats.
+        let whole_song = settings.trainer.map(|_| 0..score.master_bars.len());
+        let looping = settings
+            .looping
+            .as_ref()
+            .or(whole_song.as_ref())
+            .and_then(|range| {
+                let first = performance.first_occurrence(range.start)?;
+                let last = (first..performance.bars.len())
+                    .find(|&i| performance.bars[i].bar + 1 >= range.end)
+                    .unwrap_or(performance.bars.len() - 1);
+                Some(first..last + 1)
+            });
         // Where the loop starts and ends in performance seconds: whole bars unless the
         // settings name places inside its first and last bar (#614).
         let loop_seconds = looping.as_ref().map(|r| {
@@ -340,8 +347,8 @@ impl Plan {
             (Some(_), Some((_, end))) if from >= end - 1e-9 => (None, None),
             other => other,
         };
-        let (count_in, count_in_length) = if settings.count_in && resumed.is_none() {
-            let (clicks, length) = performance.count_in(from_occurrence);
+        let (mut count_in, count_in_length) = if settings.count_in > 0 && resumed.is_none() {
+            let (clicks, length) = performance.count_in(from_occurrence, settings.count_in);
             let clicks: Vec<Click> = clicks
                 .into_iter()
                 .map(|c| Click {
@@ -353,6 +360,13 @@ impl Plan {
         } else {
             (Vec::new(), 0.0)
         };
+        let count_in_beats = count_in.len() as u32;
+        let count_in_beat = count_in
+            .get(1)
+            .map_or(count_in_length, |second| second.start);
+        if settings.silent_count_in {
+            count_in.clear();
+        }
         let metronome = if settings.metronome {
             let end = looping
                 .as_ref()
@@ -381,10 +395,18 @@ impl Plan {
             occurrences,
             loop_occurrences,
             origin,
-            count_in_beats: count_in.len() as u32,
-            count_in_beat: count_in
-                .get(1)
-                .map_or(count_in_length, |second| second.start),
+            count_in_beats,
+            count_in_beat,
+            bar_beats: performance.beats_of(from_occurrence),
+            training: settings
+                .trainer
+                .filter(|_| looping.is_some())
+                .map(|trainer| Training {
+                    trainer,
+                    step: trainer.at.unwrap_or(0).min(trainer.steps() - 1),
+                    passes: 0,
+                }),
+            seamless: false,
             looping: loop_seconds,
             end: origin
                 + count_in_length

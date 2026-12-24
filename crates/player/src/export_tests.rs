@@ -159,7 +159,7 @@ fn some_bars_once_with_the_metronome_and_count_in() {
     // The count-in sounds before the music does.
     assert!(peak(&click_l[..(0.2 * rate) as usize]) > 0.001);
     let count_in = performance
-        .count_in(performance.first_occurrence(1).unwrap())
+        .count_in(performance.first_occurrence(1).unwrap(), 1)
         .1;
     assert!(click_l.len() as f64 / rate >= seconds + count_in - 0.01);
 

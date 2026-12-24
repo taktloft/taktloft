@@ -39,12 +39,25 @@ import type { AmpKnobs, AmpPreset } from "./sound.gen";
 export interface PlaySettings {
   speed: number;
   metronome: boolean;
-  countIn: boolean;
+  /** How many bars are counted in (0 to 4), and whether that is only shown. */
+  countIn: number;
+  silentCountIn: boolean;
+  /** The speed trainer (`player::Trainer`), which then sets the speed; its speeds are factors. */
+  trainer?: TrainerSettings;
   /** Loop this span (see [`LoopSpan`]). */
   loop?: LoopSpan;
-  /** Music that plays goes on where it is, with these settings' loop (turning the loop on or
-   * off while playing); otherwise a play starts at the bar as usual. */
+  /** Music that plays goes on where it is, with these settings; otherwise a play starts at the
+   * bar as usual. */
   keep?: boolean;
+}
+
+export interface TrainerSettings {
+  from: number;
+  to: number;
+  step: number;
+  repeats: number;
+  /** The step to go to, from 0; without: where the trainer is, or the first. */
+  at?: number;
 }
 
 /** Where to play (#203): `device` null is the system's default, `buffer` 0 the device's own. */

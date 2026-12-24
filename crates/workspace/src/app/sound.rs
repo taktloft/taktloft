@@ -282,11 +282,11 @@ impl App {
 }
 
 /// Starts playback at master bar `bar` (0-based): at beat `beat` of it (its text ID) if
-/// given, else `offset` whole notes into it; `speed`, `metronome`, `countIn`, and
+/// given, else `offset` whole notes into it; `speed`, `metronome`, `countIn` and the other
+/// settings of `player::settings_from`, and
 /// `loopFrom..=loopTo` to loop those bars, from the beat `loopFromBeat` to the end of the
 /// beat `loopToBeat` if given (#614). With `keep`, music that plays goes on where it is with
-/// the loop given (turning the loop on or off while playing), and only otherwise starts at
-/// `bar`.
+/// the loop, the speed and the metronome given, and only otherwise starts at `bar`.
 pub fn play(app: &Arc<App>, request: &Request) -> Answer {
     let pressed = Instant::now();
     let bar = request.number("bar").unwrap_or(0.0) as usize;
@@ -335,10 +335,11 @@ pub fn play(app: &Arc<App>, request: &Request) -> Answer {
     let mut session = lock(&app.player);
     let locked = locking.elapsed();
     let font_loading = session.font_loading();
-    // `keep`: the loop was turned on or off while the music plays; it goes on where it is.
+    // `keep`: the loop, the speed or the metronome changed while the music plays; it goes on
+    // where it is.
     if request.number("keep").is_some_and(|k| k != 0.0)
         && session
-            .change_loop(&score, &settings)
+            .change_play(&score, &settings)
             .map_err(Failure::Internal)?
     {
         return Ok(Reply::Empty);
@@ -395,11 +396,13 @@ pub fn playback(app: &Arc<App>, _: &Request) -> Answer {
         app.report_audio(&session);
     }
     let meters = session.meters();
+    let practice = session.practice();
     let output = session.output_problem();
     drop(session);
     Ok(Reply::JsonText(app.with_engine(|engine| {
         player::status_json(
             status,
+            practice,
             |bar, offset| engine.playhead_x(bar, offset),
             meters.as_ref(),
             output,

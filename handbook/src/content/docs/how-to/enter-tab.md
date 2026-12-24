@@ -17,7 +17,7 @@ command, and every key is in the [shortcut reference](/reference/keyboard-shortc
 |---|---|
 | <kbd>0</kbd> … <kbd>9</kbd> | Set the fret, or add a note on an empty string |
 | <kbd>←</kbd> <kbd>→</kbd> / <kbd>↑</kbd> <kbd>↓</kbd> | Previous or next beat / string above or below |
-| <kbd>+</kbd> <kbd>-</kbd> | Shorter or longer note value |
+| <kbd>+</kbd> <kbd>-</kbd> | Shorter or longer note value (while the song plays: [faster or slower](/how-to/practise/#speed)) |
 | <kbd>.</kbd> | Dot |
 | <kbd>R</kbd> | Rest |
 | <kbd>T</kbd> | Tie to the note before; a new tied note takes its pitch and effects |
