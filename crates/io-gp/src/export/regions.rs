@@ -10,7 +10,7 @@ use timing::Rational;
 use super::fit::{Issues, NEW};
 
 /// The slides that belong to the beginning of a note.
-const SLIDES_IN: u8 = slide::IN_FROM_BELOW | slide::IN_FROM_ABOVE;
+const SLIDES_IN: u8 = slide::IN_FROM_BELOW + slide::IN_FROM_ABOVE;
 
 /// The staff's bars, one for each bar of the song.
 pub(super) fn bars(score: &Score, staff: &Staff, issues: &mut Issues) -> Vec<Bar> {

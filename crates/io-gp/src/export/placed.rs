@@ -398,6 +398,11 @@ fn midi_channels_and_solo() {
     for (track, channel) in score.tracks.iter().zip(of) {
         score.mixer.channels.push((Some(track.id), channel));
     }
+    let file = super::export(score.clone(), None, &mut |_| true);
+    let again = crate::import(&file.unwrap().unwrap()).unwrap().score;
+    let read = |(_, c): &(_, model::ChannelMix)| (c.mute, c.solo);
+    let read: Vec<_> = again.mixer.channels.iter().map(read).collect();
+    assert_eq!(read, [(true, false), (false, true)]);
     let xml = super::song::write(&fit(score, None), &mut |_| true).unwrap();
     let primary = between(&xml, "<PrimaryChannel>", "<");
     assert_eq!(

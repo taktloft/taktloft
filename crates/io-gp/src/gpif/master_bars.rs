@@ -15,9 +15,10 @@ use timing::{Rational, TimeSignature};
 /// the bar. Both are finer than any note Guitar Pro can write.
 pub(crate) fn offset_of(position: f64, bar_length: Rational) -> Rational {
     const GRID: i64 = 1920;
+    const NEAR: f64 = 0.0078125;
     let position = position.clamp(0.0, 1.0);
     let steps = position * bar_length.to_f64() * GRID as f64;
-    if (steps - steps.round()).abs() < 0.005 {
+    if (steps - steps.round()).abs() < NEAR {
         return Rational::new(steps.round() as i64, GRID);
     }
     bar_length * Rational::new((position * GRID as f64).round() as i64, GRID)
@@ -195,5 +196,25 @@ impl Importer {
             }
         }
         Ok((order, tempo))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn places_in_a_bar() {
+        // In a bar of 3/4 a step of the grid is 1/1440 of the bar.
+        let offset = |steps: f64| offset_of(steps / 1440.0, Rational::new(3, 4));
+        assert_eq!(offset(1.0), Rational::new(1, 1920));
+        assert_eq!(offset(480.0), Rational::new(1, 4));
+        assert_eq!(offset(1.005), Rational::new(1, 1920));
+        assert_eq!(offset(0.995), Rational::new(1, 1920));
+        // Not on it: a share of the bar.
+        assert_eq!(offset(1.0078125), Rational::new(1, 2560));
+        assert_eq!(offset(1.5), Rational::new(2, 2560));
+        assert_eq!(offset(2000.0), Rational::new(3, 4));
+        assert_eq!(offset(-1.0), Rational::ZERO);
     }
 }
