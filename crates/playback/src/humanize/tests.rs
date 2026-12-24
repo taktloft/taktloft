@@ -264,3 +264,27 @@ fn a_marked_strum_is_not_rolled_again() {
         .fold(0.0, f64::max);
     assert!(spread < unmarked, "{marked:?} {rolled:?}");
 }
+
+#[test]
+fn a_notes_draws_are_keyed_by_the_millisecond_of_its_beat_and_its_key() {
+    assert_eq!(Humanizer::key_of(&note(1.5, 40)), 1500 * 256 + 40);
+    let struck_early = PlayedNote {
+        strum: Some(-0.25),
+        ..note(1.25, 40)
+    };
+    assert_eq!(Humanizer::key_of(&struck_early), 1500 * 256 + 40);
+}
+
+#[test]
+fn notes_a_microsecond_apart_are_one_chord() {
+    let humanizer = Humanizer::new(&track(InstrumentKind::Fretted, 25, 100, 5)).unwrap();
+    let string = |start, string| PlayedNote {
+        string: Some(string),
+        ..note(start, 40 + 5 * string)
+    };
+    let alone = humanizer.variations(&[string(0.0, 0)])[0].shift;
+    let with = |start| humanizer.variations(&[string(0.0, 0), string(start, 1)])[0].shift;
+    // In a chord the first string is struck a little ahead.
+    assert_ne!(with(1e-6), alone);
+    assert_eq!(with(2e-6), alone);
+}

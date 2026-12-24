@@ -563,6 +563,22 @@ fn texts_of_every_version() {
         let rest = &beats(&score, 0, 0)[0];
         assert_eq!(rest.duration.value, NoteValue::Whole);
         assert!(rest.notes.is_empty());
+
+        // Five quarters need two rests: the text is on the first, and each is a beat of its own.
+        let mut w = Writer::new(version);
+        w.header(false, 0, 1, 1);
+        w.master_bar(0x03, &[5, 4], 0, false);
+        w.track("Lead", false, &GUITAR, 2);
+        w.bar(1);
+        w.bytes.extend([0x44, 0, 0]);
+        text(&mut w, "Solo");
+        w.u8(0);
+        w.end_beat();
+        w.end_bar();
+        let score = io_gp::import(&w.bytes).unwrap().score;
+        assert_eq!(texts(&score), ["Solo", ""], "{version}");
+        let rests = beats(&score, 0, 0);
+        assert_ne!(rests[0].id, rests[1].id);
     }
 }
 
