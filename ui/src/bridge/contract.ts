@@ -253,7 +253,7 @@ export interface Transport {
 export interface CopyResult {
   /** ASCII tab, for the system clipboard. */
   text: string;
-  /** The same as MusicXML, for the system clipboard next to the text. */
+  /** The same as MusicXML, for the system clipboard next to the text; empty for a large selection. */
   musicxml: string;
   bars: number;
   staves: number;
