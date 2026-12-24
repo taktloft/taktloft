@@ -39,7 +39,7 @@ buttons on the **rail** along the left edge (lit while their panel is shown) do 
   the song and its length, and the tempo, time signature and key at the cursor, **Loop**,
   **Metronome**, **Count-in** and the speed, and on the right the **View** menu, the
   [view dropdown](/getting-started/views/) and the zoom. In a window narrower than 1500 pixels (at an
-  [interface size](/getting-started/settings/#interface-size) of 100 %; 700 at 200 %),
+  [interface size](/getting-started/settings/#interface-size) of 100 %; 3000 at 200 %),
   the view dropdown shows only its icon (its name appears when you hover it) to keep the
   transport on one row.
 - **The rail** along the left edge, with a button for each panel. In a window narrower than 900
