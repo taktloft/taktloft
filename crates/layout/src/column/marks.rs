@@ -5,7 +5,7 @@
 //! staff trills, slap, pop and tap, pick strokes (down-bow and up-bow signs), fades
 //! (hairpins) and the whammy bar's curve.
 
-use model::{Beat, Fade, Note, Slap};
+use model::{Beat, Fade, Note, Slap, Switch};
 
 use super::strokes::{PICK_SIZE, pick_glyph};
 use super::techniques::Moment;
@@ -82,12 +82,18 @@ pub(crate) fn spread(centres: &[f32], widths: &[f32]) -> Vec<f32> {
 impl Builder<'_, '_> {
     /// The marks lane (trill, slap/pop/tap, fades) of a staff whose moments are `moments`.
     pub(super) fn draw_marks_lane(&mut self, moments: &[Moment], baseline: f32, width: f32) {
+        let picks = self.style().switch(Switch::PickStrokes);
         let mut labels: Vec<(f32, Label)> = Vec::new();
         for moment in moments {
             if moment.beats.iter().flat_map(|b| &b.notes).any(has_trill) {
                 labels.push((moment.x, Label::Glyph(Smufl::OrnamentTrill, TRILL_SIZE)));
             }
-            if let Some(glyph) = moment.beats.iter().find_map(|b| pick_glyph(b)) {
+            if let Some(glyph) = moment
+                .beats
+                .iter()
+                .find_map(|b| pick_glyph(b))
+                .filter(|_| picks)
+            {
                 labels.push((moment.x, Label::Glyph(glyph, PICK_SIZE)));
             }
             if let Some(text) = moment.beats.iter().find_map(|b| slap_text(b)) {

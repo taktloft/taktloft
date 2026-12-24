@@ -70,13 +70,13 @@ impl Layout {
         };
         let columns: Vec<usize> = (system.first..system.end).collect();
         self.ensure_shown(score, &columns);
-        let start = self.placed_start(system.first).map(|c| (c, 0.0));
+        let start = self.placed_start(system.first).map(|c| (c, system.indent));
         let shown = columns
             .iter()
             .filter_map(|&i| Some((self.placed_column(i)?, self.column_offset(i))));
         let columns: Vec<(Column, f32)> = start.into_iter().chain(shown).collect();
         if let Some(placement) = self.placement(index) {
-            self.draw_row(&columns, placement, system.width, at, canvas);
+            self.draw_row(&columns, placement, system.indent..system.width, at, canvas);
         }
     }
 
@@ -97,16 +97,16 @@ impl Layout {
             columns.push((self.place(column, &self.line), width));
             width += column.width;
         }
-        self.draw_row(&columns, &self.line, width, at, canvas);
+        self.draw_row(&columns, &self.line, 0.0..width, at, canvas);
         width
     }
 
-    /// One system: its staff lines, `width` long, and its columns with their x in it.
+    /// One system: its staff lines, from one x to the other, and its columns with their x in it.
     fn draw_row(
         &self,
         columns: &[(Column, f32)],
         placement: &Placement,
-        width: f32,
+        lines: Range<f32>,
         at: [f32; 2],
         canvas: &mut dyn Canvas,
     ) {
@@ -114,30 +114,44 @@ impl Layout {
         for (staff, top) in self.staves().iter().zip(placement.staff_tops()) {
             for line in 0..staff.lines {
                 let y = top + f32::from(line) * staff.line_spacing;
-                staff_lines.line(0.0, y, width, y, STAFF_LINE, color::STAFF_LINE);
+                staff_lines.line(lines.start, y, lines.end, y, STAFF_LINE, color::STAFF_LINE);
             }
         }
         let lists = std::iter::once((&staff_lines, 0.0))
             .chain(columns.iter().map(|(column, x)| (&column.display, *x)));
         for (list, x) in lists.clone() {
-            for quad in &list.quads {
-                canvas.quad(&QuadItem {
-                    x1: quad.x1 + x + at[0],
-                    y1: quad.y1 + at[1],
-                    x2: quad.x2 + x + at[0],
-                    y2: quad.y2 + at[1],
-                    ..*quad
-                });
-            }
+            draw_quads(list, [x + at[0], at[1]], canvas);
         }
         for (list, x) in lists {
-            for glyph in &list.glyphs {
-                canvas.glyph(&GlyphItem {
-                    x: glyph.x + x + at[0],
-                    y: glyph.y + at[1],
-                    ..*glyph
-                });
-            }
+            draw_glyphs(list, [x + at[0], at[1]], canvas);
         }
     }
+}
+
+fn draw_quads(list: &DisplayList, at: [f32; 2], canvas: &mut dyn Canvas) {
+    for quad in &list.quads {
+        canvas.quad(&QuadItem {
+            x1: quad.x1 + at[0],
+            y1: quad.y1 + at[1],
+            x2: quad.x2 + at[0],
+            y2: quad.y2 + at[1],
+            ..*quad
+        });
+    }
+}
+
+fn draw_glyphs(list: &DisplayList, at: [f32; 2], canvas: &mut dyn Canvas) {
+    for glyph in &list.glyphs {
+        canvas.glyph(&GlyphItem {
+            x: glyph.x + at[0],
+            y: glyph.y + at[1],
+            ..*glyph
+        });
+    }
+}
+
+/// Draws one list with its origin at `at`.
+pub(crate) fn draw_list(list: &DisplayList, at: [f32; 2], canvas: &mut dyn Canvas) {
+    draw_quads(list, at, canvas);
+    draw_glyphs(list, at, canvas);
 }

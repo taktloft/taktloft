@@ -18,11 +18,14 @@
 
 use std::ops::Range;
 
-use model::{Bar, Beat, Id, KeySignature, NotePitch, RegionProblem, Score, TimelineBar};
+use model::{
+    Bar, Beat, Choice, Id, KeySignature, NotePitch, RegionProblem, Score, Stylesheet, Switch,
+    TextStyle, TimelineBar,
+};
 use timing::{Rational, TimeSignature};
 
 use crate::display::{BarTarget, BeatTarget, DisplayList, NoteTarget, color};
-use crate::glyphs::{GlyphId, Smufl, text_glyph, text_width, time_signature_digit};
+use crate::glyphs::{GlyphId, Smufl, text_glyph, text_width, time_signature_digit, with_typeface};
 use crate::notation::{
     Spelled, articulation_glyphs, beam_count, beam_window, clef_info, drum_notehead, flag_glyph,
     harmonic_notehead, has_stem, key_alter, key_signature_positions, notehead_glyph, rest_glyph,
@@ -32,7 +35,7 @@ use crate::rows::{self, Row, Run};
 use crate::{Column, Layout, StaffKind, StaffLayout, curves, timeline};
 
 mod bar_lines;
-mod chords;
+pub(crate) mod chords;
 mod collect;
 pub(crate) mod dynamics;
 pub(crate) mod feel;
@@ -283,6 +286,11 @@ struct Group {
 /// factor, for justified systems in the page view; glyphs and fixed widths stay as they are.
 /// 1.0 is the natural layout of the horizontal view.
 pub(crate) fn lay_out(cx: &Context, index: usize, stretch: f32) -> Column {
+    let serif = cx.layout.style().choice(Choice::Font) == "serif";
+    with_typeface(serif, || lay_out_column(cx, index, stretch))
+}
+
+fn lay_out_column(cx: &Context, index: usize, stretch: f32) -> Column {
     let starts = cx.layout.starts();
     let mut builder = Builder {
         cx,
@@ -427,16 +435,30 @@ fn digits_of(number: u32) -> Vec<GlyphId> {
         .collect()
 }
 
-fn time_signature_width(ts: TimeSignature, size: f32) -> f32 {
+/// The sign that stands for a time signature, if the stylesheet asks for it: C for 4/4 and ¢
+/// for 2/2.
+fn common_time(style: &Stylesheet, ts: TimeSignature) -> Option<GlyphId> {
+    let glyph = match (ts.numerator, ts.denominator) {
+        (4, 4) => Smufl::TimeSigCommon,
+        (2, 2) => Smufl::TimeSigCutCommon,
+        _ => return None,
+    };
+    style.switch(Switch::CommonTime).then(|| glyph.into())
+}
+
+fn time_signature_width(style: &Stylesheet, ts: TimeSignature, size: f32) -> f32 {
+    if let Some(glyph) = common_time(style, ts) {
+        return glyph.width() * size;
+    }
     let width = |n: u32| -> f32 { digits_of(n).iter().map(|d| d.width() * size).sum() };
     width(u32::from(ts.numerator)).max(width(u32::from(ts.denominator)))
 }
 
 /// How far a local bar's bar line event reaches to the right: the bar line, and the time
 /// signature the bar shows after it.
-fn local_bar_reach(bar: &ColumnBar) -> f32 {
+fn local_bar_reach(style: &Stylesheet, bar: &ColumnBar) -> f32 {
     let time_width = if bar.show_time_signature {
-        time_signature_width(bar.time_signature, MUSIC) + 0.6
+        time_signature_width(style, bar.time_signature, MUSIC) + 0.6
     } else {
         0.0
     };

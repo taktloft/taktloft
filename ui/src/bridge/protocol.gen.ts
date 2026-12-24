@@ -6,7 +6,7 @@
 // is out of date.
 
 /** The version of the update the engine sends (crates/engine/src/protocol.rs); the decoder refuses any other. */
-export const UPDATE_VERSION = 8;
+export const UPDATE_VERSION = 9;
 
 /** The first byte of an editor command (crates/engine/src/edit/mod.rs). */
 export const EDIT_MARKER = 0xe0;

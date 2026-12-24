@@ -10,6 +10,11 @@ use super::*;
 /// previous bar; a change at this very bar is drawn by the column itself). Also the volta
 /// bracket if an ending continues from the previous system. No hit-test data.
 pub(crate) fn lay_out_start(cx: &Context, index: usize) -> Column {
+    let serif = cx.layout.style().choice(Choice::Font) == "serif";
+    with_typeface(serif, || start_of_system(cx, index))
+}
+
+fn start_of_system(cx: &Context, index: usize) -> Column {
     let starts = cx.layout.starts();
     let mut builder = Builder {
         cx,

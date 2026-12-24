@@ -90,7 +90,7 @@ impl<'a> Builder<'a, '_> {
                     color::REGION_BAR_LINE,
                 );
                 if show {
-                    let digits_width = time_signature_width(time_signature, MUSIC);
+                    let digits_width = time_signature_width(self.style(), time_signature, MUSIC);
                     self.draw_time_signature(
                         &staff,
                         time_signature,

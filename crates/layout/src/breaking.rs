@@ -71,9 +71,9 @@ struct Node {
     low: u32,
 }
 
-/// The factor for the elastic space of a system, and the width it gets with that.
-pub(crate) fn justify(fixed: f32, elastic: f32, width: f32, last: bool) -> (f32, f32) {
-    let cap = if last { MAX_SCALE_LAST } else { MAX_SCALE };
+/// The factor for the elastic space of a system, `cap` at most, and the width it gets with
+/// that.
+pub(crate) fn justify(fixed: f32, elastic: f32, width: f32, cap: f32) -> (f32, f32) {
     let scale = if elastic > 0.0 {
         ((width - fixed) / elastic).clamp(1.0, cap)
     } else {
@@ -92,7 +92,7 @@ fn line_cost(fixed: f32, elastic: f32, width: f32, last: bool) -> i64 {
     } else {
         let stretch = ((width - natural) / elastic.max(0.01)).max(0.0);
         if last {
-            let (_, reached) = justify(fixed, elastic, width, true);
+            let (_, reached) = justify(fixed, elastic, width, MAX_SCALE_LAST);
             let empty = (1.0 - reached / width).max(0.0);
             stretch.min(MAX_SCALE_LAST - 1.0).powi(2) + EMPTY_LAST * empty * empty
         } else {
@@ -109,15 +109,18 @@ fn line_cost(fixed: f32, elastic: f32, width: f32, last: bool) -> i64 {
 pub(crate) struct Breaker {
     /// The width of a system.
     width: f32,
+    /// The last system fills the width like the others.
+    stretch_last: bool,
     parts: Vec<Part>,
     /// Per boundary, one more than there are columns.
     nodes: Vec<Node>,
 }
 
 impl Breaker {
-    pub(crate) fn new(parts: Vec<Part>, width: f32) -> Breaker {
+    pub(crate) fn new(parts: Vec<Part>, width: f32, stretch_last: bool) -> Breaker {
         let mut breaker = Breaker {
             width,
+            stretch_last,
             nodes: Vec::with_capacity(parts.len() + 1),
             parts,
         };
@@ -135,7 +138,7 @@ impl Breaker {
 
     /// The best system that ends before column `j`, given the best breaks before it.
     fn best(&self, j: usize) -> Node {
-        let last = j == self.parts.len();
+        let last = j == self.parts.len() && !self.stretch_last;
         let (mut fixed, mut elastic) = (0.0, 0.0);
         let mut found: Option<Node> = None;
         let mut low = 0;
@@ -229,7 +232,13 @@ impl Breaker {
         let fixed = start + parts.iter().map(|p| p.fixed).sum::<f32>();
         let elastic = parts.iter().map(|p| p.elastic).sum();
         let last = line.end == self.parts.len();
-        let (scale, width) = justify(fixed, elastic, self.width, last);
+        let most = match (last, self.stretch_last) {
+            (false, _) => MAX_SCALE,
+            (true, false) => MAX_SCALE_LAST,
+            // However few bars it has.
+            (true, true) => f32::MAX,
+        };
+        let (scale, width) = justify(fixed, elastic, self.width, most);
         (start, scale, width)
     }
 }

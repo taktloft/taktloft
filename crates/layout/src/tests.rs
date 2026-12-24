@@ -149,7 +149,7 @@ fn track(ids: &mut IdGen, kind: InstrumentKind, bars: Vec<Bar>) -> Track {
 }
 
 /// A guitar playing `per_bar` quarter notes in each of `bars` 4/4 bars.
-fn guitar_score(bars: usize) -> Score {
+pub(crate) fn guitar_score(bars: usize) -> Score {
     let mut ids = IdGen::default();
     let master_bars = (0..bars).map(|_| master_bar(&mut ids, ts(4, 4))).collect();
     let content = (0..bars)

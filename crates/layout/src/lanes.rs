@@ -5,6 +5,7 @@
 //! and what decides how many a score has.
 
 use super::*;
+use crate::column::chords::ChordLook;
 
 /// Space above the first staff at least: bar numbers and section names.
 pub(super) const TOP_MARGIN: f32 = 5.0;
@@ -202,7 +203,8 @@ impl SystemShape {
                         .iter()
                         .any(|&t| !notation::target_signs(t).1.is_empty()))
         });
-        let feel = crate::column::feel::has_marks(score);
+        let feel =
+            score.stylesheet.switch(Switch::FeelMarks) && crate::column::feel::has_marks(score);
         let tempo = !score.tempo_changes.is_empty() && !score.stylesheet.switch(Switch::HideTempo);
         SystemShape {
             volta: bars.iter().any(|b| b.alternate_endings != 0),
@@ -245,7 +247,11 @@ pub(super) fn chord_kinds(chords: &[(usize, u8)], model: usize) -> u8 {
 /// Where the chords of a staff go, stacked upwards from `edge`: the baseline of the names
 /// (if any are written without a diagram), the top of the diagrams' room (their names are in
 /// the row above), and the new top edge.
-pub(super) fn stack_chords(kinds: u8, mut edge: f32) -> (Option<f32>, Option<f32>, f32) {
+pub(super) fn stack_chords(
+    kinds: u8,
+    look: &ChordLook,
+    mut edge: f32,
+) -> (Option<f32>, Option<f32>, f32) {
     let (mut name, mut diagram) = (None, None);
     if kinds & CHORD_NAME != 0 {
         edge -= CHORD_NAME_LANE;
@@ -257,7 +263,8 @@ pub(super) fn stack_chords(kinds: u8, mut edge: f32) -> (Option<f32>, Option<f32
         } else {
             0.0
         };
-        edge -= CHORD_DIAGRAM_LANE + fingering + CHORD_NAME_LANE;
+        let more_frets = (look.frets as f32 - 5.0) * crate::column::chords::FRET_GAP;
+        edge -= (CHORD_DIAGRAM_LANE + more_frets + fingering) * look.size + CHORD_NAME_LANE;
         diagram = Some(edge + CHORD_NAME_LANE);
     }
     (name, diagram, edge)
@@ -277,15 +284,14 @@ pub(super) fn chord_shape(score: &Score, options: &Options) -> Vec<(usize, u8)> 
         }
         for staff in &track.staves {
             if !staff.chords.is_empty() {
-                let diagrams = !score.stylesheet.switch(Switch::HideChordDiagrams);
-                let shows = |chord: &model::Chord| {
-                    diagrams && chord.show_diagram && chord.diagram.has_shape()
-                };
+                let look = ChordLook::above(&score.stylesheet);
+                let shows = |chord: &model::Chord| look.shows_diagram(chord);
                 let any_diagram = staff.chords.iter().any(shows);
-                let any_fingering = staff
-                    .chords
-                    .iter()
-                    .any(|c| shows(c) && c.diagram.has_fingering());
+                if !any_diagram && !look.names {
+                    model += 1;
+                    continue;
+                }
+                let any_fingering = staff.chords.iter().any(|c| shows(c) && look.has_fingers(c));
                 // What a staff with these chords can show at most.
                 let most = match (any_diagram, any_fingering) {
                     (false, _) => CHORD_NAME,
@@ -301,8 +307,8 @@ pub(super) fn chord_shape(score: &Score, options: &Options) -> Vec<(usize, u8)> 
                         continue;
                     };
                     kinds |= if !shows(chord) {
-                        CHORD_NAME
-                    } else if chord.diagram.has_fingering() {
+                        if look.names { CHORD_NAME } else { 0 }
+                    } else if look.has_fingers(chord) {
                         CHORD_DIAGRAM | CHORD_FINGERING
                     } else {
                         CHORD_DIAGRAM
@@ -311,6 +317,11 @@ pub(super) fn chord_shape(score: &Score, options: &Options) -> Vec<(usize, u8)> 
                     if kinds == most || !any_diagram {
                         break;
                     }
+                }
+                let names_repeated =
+                    look.names && score.stylesheet.choice(Choice::ChordRepeat) == "name";
+                if names_repeated && kinds != 0 {
+                    kinds |= CHORD_NAME;
                 }
                 if kinds != 0 {
                     found.push((model, kinds));
@@ -352,26 +363,35 @@ pub(super) struct Uses {
 }
 
 impl Uses {
-    pub(super) fn of(staff: &model::Staff) -> Uses {
-        Uses::of_bars(all_bars(staff))
+    pub(super) fn of(staff: &model::Staff, style: &Stylesheet) -> Uses {
+        Uses::of_bars(all_bars(staff), style)
     }
 
-    pub(super) fn of_bars<'a>(bars: impl Iterator<Item = &'a Bar>) -> Uses {
+    /// What the bars use of what the stylesheet shows.
+    pub(super) fn of_bars<'a>(bars: impl Iterator<Item = &'a Bar>, style: &Stylesheet) -> Uses {
+        let picks = style.switch(Switch::PickStrokes);
+        let hairpins = style.switch(Switch::Hairpins);
         let mut uses = Uses::default();
         for beat in bars.flat_map(Bar::beats) {
             uses.marks |= beat.marks.fade.is_some()
                 || beat.marks.slap.is_some()
-                || beat
-                    .stroke
-                    .is_some_and(|s| s.kind == model::StrokeKind::Pick);
+                || (picks
+                    && beat
+                        .stroke
+                        .is_some_and(|s| s.kind == model::StrokeKind::Pick));
             uses.whammy |= beat.marks.whammy.is_some();
             uses.text |= !beat.text.is_empty();
             uses.lyric_lines = uses.lyric_lines.max(beat.lyrics.len() as u8);
             uses.dynamics |= (!beat.notes.is_empty() && beat.dynamic != model::Dynamic::MF)
-                || beat.marks.hairpin.is_some();
+                || (hairpins && beat.marks.hairpin.is_some());
             for note in &beat.notes {
                 uses.note(note);
             }
+        }
+        uses.dynamics &= !style.switch(Switch::HideDynamics);
+        uses.text &= style.switch(Switch::FreeTexts);
+        if !style.switch(Switch::Lyrics) {
+            uses.lyric_lines = 0;
         }
         uses
     }

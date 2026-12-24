@@ -137,9 +137,11 @@ fn track_room(engine: &mut engine::Engine, request: &Request) {
     engine.set_track_room(room.ceil() as u16);
 }
 
-/// The page view with `page`, else the horizontal one.
+/// The view on paper with `paper`, the page view with `page`, else the horizontal one.
 fn view_mode(request: &Request) -> engine::ViewMode {
-    if request.flag("page") == Some(true) {
+    if request.flag("paper") == Some(true) {
+        engine::ViewMode::Paper
+    } else if request.flag("page") == Some(true) {
         engine::ViewMode::Page
     } else {
         engine::ViewMode::Horizontal

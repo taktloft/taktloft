@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What the engine shows: the layout, the two view modes and the messages that carry columns
+//! What the engine shows: the layout, the view modes and the messages that carry columns
 //! to the UI.
 
 use std::ops::Range;
@@ -48,6 +48,7 @@ impl Engine {
         self.mode = mode;
         self.page_width = width;
         self.sent = vec![false; self.layout.column_count()];
+        self.sent_pages.clear();
         self.dropped.clear();
         let score = self.document.score();
         let mut laid_out = Vec::new();
@@ -74,8 +75,12 @@ impl Engine {
                 };
                 self.layout.fit_line(0..known);
             }
-            ViewMode::Page => {
-                self.layout.set_page(score, width);
+            ViewMode::Page | ViewMode::Paper => {
+                if mode == ViewMode::Paper {
+                    self.layout.set_paper(score);
+                } else {
+                    self.layout.set_page(score, width);
+                }
                 let end = self
                     .layout
                     .systems()
@@ -88,6 +93,7 @@ impl Engine {
         for &index in &laid_out {
             self.sent[index] = true;
         }
+        self.pages_out = self.pages_to_send(&laid_out);
         let layout_time = micros(started);
         self.encode(
             FLAG_RESET | FLAG_OFFSETS,
@@ -109,7 +115,7 @@ impl Engine {
         let current = generation != 0
             && generation == self.generation
             && mode == self.mode
-            && (mode == ViewMode::Horizontal || width == self.page_width);
+            && (mode != ViewMode::Page || width == self.page_width);
         if !current {
             return self.view(width, mode);
         }
@@ -149,6 +155,7 @@ impl Engine {
         for &index in &columns {
             self.sent[index] = true;
         }
+        self.pages_out = self.pages_to_send(&columns);
         let layout_time = micros(started);
         self.encode(
             FLAG_OFFSETS,
@@ -186,9 +193,13 @@ impl Engine {
         let old = std::mem::replace(&mut self.layout, layout);
         self.layout.keep_line(&old);
         self.line_fits = false;
-        if self.mode == ViewMode::Page {
-            self.layout.set_page(self.document.score(), self.page_width);
+        let score = self.document.score();
+        match self.mode {
+            ViewMode::Horizontal => {}
+            ViewMode::Page => self.layout.set_page(score, self.page_width),
+            ViewMode::Paper => self.layout.set_paper(score),
         }
+        self.sent_pages.clear();
         self.sent = vec![false; self.layout.column_count()];
         self.generation = next_generation();
     }
@@ -214,6 +225,12 @@ impl Engine {
         // changed in it (a paste changes all of them).
         let mut laid_out_bars: Vec<model::Id> = Vec::new();
         let mut reset = false;
+        let sheets = self.layout.pages().to_vec();
+        // The title block grew or shrank; on a very high system that changes the size of
+        // all the music.
+        if flags & FLAG_TITLE != 0 && self.layout.update_opening(self.document.score()) {
+            reset = true;
+        }
         for change in changes {
             match change {
                 Change::Bar { staff, bar }
@@ -257,7 +274,7 @@ impl Engine {
             columns.clear();
             changed_natural.clear();
         }
-        if self.mode == ViewMode::Page && !changed_natural.is_empty() {
+        if self.mode != ViewMode::Horizontal && !changed_natural.is_empty() {
             columns = self.rebreak(&changed_natural);
         } else if self.mode == ViewMode::Horizontal && self.layout.fit_line(columns.iter().copied())
         {
@@ -270,6 +287,11 @@ impl Engine {
         for &index in &columns {
             self.sent[index] = true;
         }
+        self.pages_out = if self.mode == ViewMode::Paper {
+            self.changed_pages(&sheets, &columns, flags & FLAG_TITLE != 0)
+        } else {
+            Vec::new()
+        };
         (flags, columns)
     }
 
@@ -366,6 +388,7 @@ impl Engine {
             score: self.document.score(),
             layout: &self.layout,
             columns,
+            pages: &self.pages_out,
             dropped: &self.dropped,
             extras,
         });

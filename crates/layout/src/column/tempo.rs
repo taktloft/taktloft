@@ -8,7 +8,7 @@
 //! stylesheet doesn't hide them. The marks for feel and free time (`feel.rs`) stand in the
 //! same row, after the tempo of their bar's start.
 
-use model::TempoChange;
+use model::{Switch, TempoChange, TextStyle};
 use timing::Rational;
 
 use super::feel::{self, Part};
@@ -124,6 +124,9 @@ impl Builder<'_, '_> {
             .into_iter()
             .map(|mark| (mark.time, Entry::Tempo(mark)))
             .collect();
+        if !self.style().switch(Switch::FeelMarks) {
+            return entries;
+        }
         let score = self.cx.score;
         let mut marks = Vec::new();
         if feel::free_time_begins(score, self.index) {
@@ -138,7 +141,7 @@ impl Builder<'_, '_> {
 
     /// The tempo marks of this column, in time order; none when they aren't drawn.
     fn tempo_marks(&self) -> Vec<Mark> {
-        if self.cx.layout.style.switch(model::Switch::HideTempo) {
+        if self.style().switch(Switch::HideTempo) {
             return Vec::new();
         }
         let changes = &self.cx.score.tempo_changes;
@@ -186,10 +189,11 @@ impl Builder<'_, '_> {
                 .saturating_sub(1)
                 .min(x.len().saturating_sub(1));
             let start = x.get(event).copied().unwrap_or(0.0) - BEFORE_BEAT;
-            let width = match &entry {
-                Entry::Tempo(mark) => mark.width(),
-                Entry::Parts(parts) => feel::width(parts),
-            };
+            let width = self.text_size(TextStyle::Tempo, 1.0)
+                * match &entry {
+                    Entry::Tempo(mark) => mark.width(),
+                    Entry::Parts(parts) => feel::width(parts),
+                };
             pen = pen.max(start) + width + MARK_GAP;
         }
         pen
@@ -200,54 +204,61 @@ impl Builder<'_, '_> {
             return;
         };
         self.row(0, Row::Tempo);
+        let size = self.text_size(TextStyle::Tempo, 1.0);
         let mut pen = f32::MIN;
         for (time, entry) in self.tempo_row() {
-            let mut left = (self.x_at_time(x, time) - BEFORE_BEAT).max(pen);
-            let mark = match entry {
-                Entry::Tempo(mark) => mark,
-                Entry::Parts(parts) => {
-                    pen = self.draw_parts(&parts, left, baseline) + MARK_GAP;
-                    continue;
-                }
-            };
-            if !mark.text.is_empty() {
-                self.display
-                    .text(&mark.text, left, baseline, TEMPO_TEXT, color::INK);
-                left += mark.text_part();
-            }
-            let note = GlyphId::from(mark.note);
-            let bbox = note.metrics().bbox;
+            let left = (self.x_at_time(x, time) - BEFORE_BEAT).max(pen);
+            let (glyphs, quads) = (self.display.glyphs.len(), self.display.quads.len());
+            let end = self.draw_entry(entry, left, baseline);
+            self.display
+                .scale_from(glyphs, quads, [left, baseline], size);
+            pen = left + (end - left) * size + MARK_GAP;
+        }
+    }
+
+    /// Draws a mark from `left` on; returns where it ends.
+    fn draw_entry(&mut self, entry: Entry, mut left: f32, baseline: f32) -> f32 {
+        let mark = match entry {
+            Entry::Tempo(mark) => mark,
+            Entry::Parts(parts) => return self.draw_parts(&parts, left, baseline),
+        };
+        if !mark.text.is_empty() {
+            self.display
+                .text(&mark.text, left, baseline, TEMPO_TEXT, color::INK);
+            left += mark.text_part();
+        }
+        let note = GlyphId::from(mark.note);
+        let bbox = note.metrics().bbox;
+        self.display.glyph(
+            note,
+            left - bbox[0] * TEMPO_NOTE,
+            baseline,
+            TEMPO_NOTE,
+            color::INK,
+        );
+        let mut after = left + note.width() * TEMPO_NOTE;
+        if mark.dotted {
+            let dot = GlyphId::from(Smufl::MetAugmentationDot);
+            after += 0.2;
             self.display.glyph(
-                note,
-                left - bbox[0] * TEMPO_NOTE,
+                dot,
+                after - dot.metrics().bbox[0] * TEMPO_NOTE,
                 baseline,
                 TEMPO_NOTE,
                 color::INK,
             );
-            let mut after = left + note.width() * TEMPO_NOTE;
-            if mark.dotted {
-                let dot = GlyphId::from(Smufl::MetAugmentationDot);
-                after += 0.2;
-                self.display.glyph(
-                    dot,
-                    after - dot.metrics().bbox[0] * TEMPO_NOTE,
-                    baseline,
-                    TEMPO_NOTE,
-                    color::INK,
-                );
-                after += dot.width() * TEMPO_NOTE;
-            }
-            let count = format!(" = {}", mark.count);
+            after += dot.width() * TEMPO_NOTE;
+        }
+        let count = format!(" = {}", mark.count);
+        after = self
+            .display
+            .text(&count, after, baseline, TEMPO_TEXT, color::INK);
+        if let Some(ramp) = mark.ramp {
             after = self
                 .display
-                .text(&count, after, baseline, TEMPO_TEXT, color::INK);
-            if let Some(ramp) = mark.ramp {
-                after = self
-                    .display
-                    .text(ramp, after + PART_GAP, baseline, TEMPO_TEXT, color::INK);
-            }
-            pen = after + MARK_GAP;
+                .text(ramp, after + PART_GAP, baseline, TEMPO_TEXT, color::INK);
         }
+        after
     }
 }
 

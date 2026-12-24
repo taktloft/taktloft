@@ -71,8 +71,7 @@ impl Layout {
         let Some(lanes) = entry.tab.or(entry.standard).and_then(|i| self.lanes.get(i)) else {
             return false;
         };
-        let mut uses = Uses::of_bars(std::iter::once(content));
-        uses.dynamics &= !self.style.switch(Switch::HideDynamics);
+        let uses = Uses::of_bars(std::iter::once(content), &self.style);
         // The dynamics and lyrics are below the standard notation when it is shown, else below
         // the tab, and the texts above it.
         let lyric_lanes = entry.standard.or(entry.tab).and_then(|i| self.lanes.get(i));
@@ -109,24 +108,36 @@ impl Layout {
         &self.starts
     }
 
-    /// Whether the tab staff of model staff `model` draws its rhythm: always, unless the
-    /// stylesheet hides it and the staff shows standard notation above the tab.
+    /// The stylesheet the layout was made with.
+    pub(crate) fn style(&self) -> &Stylesheet {
+        &self.style
+    }
+
+    /// Whether the tab staff of model staff `model` draws its rhythm.
     pub(crate) fn tab_rhythm(&self, model: usize) -> bool {
-        !self.style.switch(Switch::HideTabRhythm)
-            || self
-                .model_staves
-                .get(model)
-                .is_none_or(|s| s.standard.is_none())
+        crate::new::tab_rhythm(&self.style, self.has_standard(model))
     }
 
-    /// Whether chords may show their fretboard diagram (the stylesheet can hide them).
-    pub(crate) fn chord_diagrams(&self) -> bool {
-        !self.style.switch(Switch::HideChordDiagrams)
+    /// Whether the tab staff of model staff `model` draws its rests: unless the stylesheet
+    /// hides them, or the standard notation above has them and the rhythm.
+    pub(crate) fn tab_rests(&self, model: usize) -> bool {
+        self.style.switch(Switch::TabRests)
+            && !(self.has_standard(model) && self.style.switch(Switch::HideTabRhythm))
     }
 
-    /// Whether bar numbers are drawn (a stylesheet switch).
-    pub(crate) fn bar_numbers(&self) -> bool {
+    /// Whether bar `index` has its number drawn in its column. With numbers at the start of a
+    /// system only, every column has one; the page view leaves out those inside a system
+    /// ([`Layout::numbers_systems`]).
+    pub(crate) fn bar_numbered(&self, index: usize) -> bool {
         self.style.switch(Switch::BarNumbers)
+            && (self.style.choice(Choice::BarNumbering) != "five"
+                || index == 0
+                || (index + 1).is_multiple_of(5))
+    }
+
+    /// Whether only the first bar of a system has a number.
+    pub(crate) fn numbers_systems(&self) -> bool {
+        self.style.choice(Choice::BarNumbering) == "system"
     }
 
     /// Whether model staff `model` shows standard notation (above its tab, if it has one).

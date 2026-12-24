@@ -127,7 +127,11 @@ impl Layout {
             self.shown[index] = None;
             changed.push(index);
         }
-        for index in self.later_dynamics(score, range, &dynamics_before) {
+        let mut later = self.later_dynamics(score, range.clone(), &dynamics_before);
+        later.extend(self.later_chords(score, range.end));
+        later.sort_unstable();
+        later.dedup();
+        for index in later {
             self.columns[index] = None;
             self.shown[index] = None;
             self.starts_cache[index] = None;
@@ -190,6 +194,23 @@ impl Layout {
             }
         }
         out
+    }
+
+    /// The next column from `end` on where a staff writes a chord, per staff with chords, if
+    /// chords look at the one before them (the stylesheet has repeated chords shorter).
+    fn later_chords(&self, score: &Score, end: usize) -> Vec<usize> {
+        if self.style.choice(Choice::ChordRepeat) == "diagram" {
+            return Vec::new();
+        }
+        self.chords
+            .iter()
+            .filter_map(|&(model, _)| {
+                let staff = &self.model_staves[model];
+                let bars = &score.tracks[staff.track].staves[staff.staff].bars;
+                (end..bars.len()).find(|&index| column::chords::last_chord(&bars[index]).is_some())
+            })
+            .filter(|&index| self.columns[index].is_some())
+            .collect()
     }
 
     /// Lays out again the columns whose tempo marks may have changed after the song's tempo
