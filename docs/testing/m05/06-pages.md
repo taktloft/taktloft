@@ -3,7 +3,7 @@
 
 # Test: views, pages, Page and style (#143, #144, #146, #150)
 
-Open `files/pages.tlft`: 32 bars for two guitars, bass and drums, with chords, lyrics, three
+Open `files/pages.tlft`: 32 bars for two guitars, bass and drums, with chords, lyrics, four
 sections and a text in bar 5.
 
 ## The view dropdown (#144)
