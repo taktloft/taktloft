@@ -208,6 +208,10 @@
 }
 
 .page-style .style-dot {
+  /* Above the margins and the choice of a place, which begin right under a label without
+     height. */
+  position: relative;
+  z-index: 1;
   width: 16px;
   min-width: 0;
   height: 16px;
