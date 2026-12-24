@@ -136,6 +136,7 @@ const besides = (show) =>
 await page.setViewportSize({ width: 1100, height: 900 });
 await page.waitForTimeout(300);
 const wideZoom = (await info()).zoom;
+check(await page.locator("#view-mode svg").first().isVisible(), "the view dropdown keeps its icon in a window with little room");
 await besides(true);
 await page.waitForTimeout(300);
 check((await info()).zoom < wideZoom && (await inView()), "a panel beside fitted pages makes them smaller", await info());

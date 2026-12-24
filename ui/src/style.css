@@ -1324,7 +1324,7 @@ body:is([data-width="narrow"], [data-width="medium"]) #new .button-label {
  * slider are smaller, so the transport stays on one row at 1280 px, also with a wide fallback
  * font (the UI asks for Inter; a machine without it may fall back to DejaVu Sans). */
 body:is([data-width="narrow"], [data-width="medium"]) #view-mode .button-label,
-body:is([data-width="narrow"], [data-width="medium"]) #view-mode svg:last-child {
+body:is([data-width="narrow"], [data-width="medium"]) #view-mode .icon-box:last-child {
   display: none;
 }
 
