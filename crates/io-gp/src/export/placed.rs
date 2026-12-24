@@ -242,6 +242,8 @@ fn strings_that_reach_the_notes() {
     let (low, high) = (guitar[0], guitar[5] + 24);
     assert_eq!(tuning_for(low, high), guitar);
     assert_eq!(tuning_for(60, 60), guitar);
+    // No notes.
+    assert_eq!(tuning_for(127, 0), guitar);
     // One lower or higher: strings a fourth apart from the lowest note.
     let fourths = |low: u8| (0..7).map(|s| low + 5 * s).collect::<Vec<_>>();
     assert_eq!(tuning_for(low - 1, high), fourths(low - 1));
@@ -275,6 +277,16 @@ fn too_many_notes_for_the_strings() {
     };
     assert!(!chord(4));
     assert!(chord(9));
+}
+
+#[test]
+fn a_low_note_gets_strings_of_its_own() {
+    let mut song = Song::default();
+    let mut staff = techniques().tracks[1].staves[0].clone();
+    staff.bars = vec![bar(&mut song, Clef::Bass, &[(0, &[(Whole, 20)])])];
+    let stringed = onto_strings(&mut staff);
+    assert_eq!(stringed.tuning, [20, 25, 30, 35, 40, 45, 50]);
+    assert!(!stringed.lost);
 }
 
 #[test]
@@ -322,4 +334,90 @@ fn the_head_of_the_file() {
     assert_eq!(key(-1), (3, 0));
     assert_eq!(key(0), (0, 3));
     assert_eq!(key(1), (0, 3));
+}
+
+/// What is between two texts, at each place.
+fn between<'a>(xml: &'a str, start: &str, end: &str) -> Vec<&'a str> {
+    let parts = xml.split(start).skip(1);
+    parts.map(|part| part.split(end).next().unwrap()).collect()
+}
+
+#[test]
+fn midi_channels_and_solo() {
+    let mut score = techniques();
+    let first = score.tracks[0].clone();
+    let drums = score.tracks.pop().unwrap();
+    // Nine guitars, then the drums.
+    score.tracks = (0..9).map(|_| first.clone()).chain([drums]).collect();
+    for (track, counter) in score.tracks.iter_mut().zip(1..) {
+        track.id = model::Id {
+            origin: 77,
+            counter,
+        };
+    }
+    let channel = |mute, solo| model::ChannelMix {
+        mute,
+        solo,
+        volume_db: 0.0,
+        pan: 0.0,
+    };
+    score.mixer = Default::default();
+    let of = [
+        channel(true, false),
+        channel(false, true),
+        channel(false, false),
+    ];
+    for (track, channel) in score.tracks.iter().zip(of) {
+        score.mixer.channels.push((Some(track.id), channel));
+    }
+    let xml = super::song::write(&fit(score, None), &mut |_| true).unwrap();
+    let primary = between(&xml, "<PrimaryChannel>", "<");
+    assert_eq!(
+        primary,
+        ["0", "2", "4", "6", "10", "12", "14", "0", "2", "9"]
+    );
+    let secondary = between(&xml, "<SecondaryChannel>", "<");
+    let expected = ["1", "3", "5", "7", "11", "13", "15", "1", "3", "9"];
+    assert_eq!(secondary, expected);
+    let ports = between(&xml, "<Port>", "<");
+    assert_eq!(ports, ["0", "0", "0", "0", "0", "0", "0", "1", "1", "0"]);
+    let states = between(&xml, "<PlaybackState>", "<");
+    assert_eq!(states[..4], ["Mute", "Solo", "Default", "Default"]);
+}
+
+#[test]
+fn what_an_instrument_with_these_strings_is_called() {
+    let name = |kind, program, strings| {
+        let mut instrument = techniques().tracks[0].instrument.clone();
+        instrument.kind = kind;
+        instrument.midi_program = program;
+        super::track::tuning_name(&instrument, strings)
+    };
+    use model::InstrumentKind::{Fretted, Pitched};
+    assert_eq!(name(Pitched, 0, 6), "Undefined");
+    let of = |program| [3, 4, 5, 6].map(|strings| name(Fretted, program, strings));
+    assert_eq!(of(33), ["Shamisen", "Bass", "Bass", "Guitar"]);
+    assert_eq!(of(105), ["Shamisen", "Banjo", "Banjo", "Guitar"]);
+}
+
+#[test]
+fn a_chord_shows_the_fingering_it_has() {
+    let fingering = |shown: bool, fingers: bool| {
+        let mut score = techniques();
+        let chord = &mut score.tracks[0].staves[0].chords[0];
+        chord.show_diagram = shown;
+        chord.diagram.barres.clear();
+        chord.diagram.fingers = match fingers {
+            true => vec![None, Some(model::Finger::Ring)],
+            false => Vec::new(),
+        };
+        let chord = chord.clone();
+        score.tracks[0].staves[0].chords = vec![chord];
+        let xml = super::song::write(&fit(score, None), &mut |_| true).unwrap();
+        let start = "name=\"ShowFingering\" type=\"bool\" value=\"";
+        between(&xml, start, "\"").contains(&"true")
+    };
+    assert!(fingering(true, true));
+    assert!(!fingering(true, false));
+    assert!(!fingering(false, true));
 }

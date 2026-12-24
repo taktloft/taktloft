@@ -64,8 +64,9 @@ pub(super) fn write_track(xml: &mut Xml, fitted: &Fitted, track: &Track, index: 
     let channel = fitted.score.mixer.channel(Some(track.id));
     let state = match channel {
         Some(channel) if channel.mute => "Mute",
-        Some(channel) if channel.solo => "Solo",
-        _ => "Default",
+        // Only tracks that are muted or solo have one here.
+        Some(_) => "Solo",
+        None => "Default",
     };
     xml.leaf("PlaybackState", state);
     let engine = if sound.soundbank.is_empty() {
@@ -274,7 +275,7 @@ fn write_lyrics(xml: &mut Xml, track: &Track) {
 }
 
 /// What Guitar Pro calls an instrument with this many strings.
-fn tuning_name(instrument: &Instrument, strings: usize) -> &'static str {
+pub(super) fn tuning_name(instrument: &Instrument, strings: usize) -> &'static str {
     match (instrument.kind, strings) {
         // No strings: how the import knows the tracks whose strings are made up.
         (InstrumentKind::Drums | InstrumentKind::Pitched, _) => "Undefined",

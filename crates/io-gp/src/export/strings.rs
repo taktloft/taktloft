@@ -64,11 +64,8 @@ fn strung(bars: &[Bar]) -> (Vec<u8>, Vec<Bar>, bool) {
     let (lowest, highest) = pitches.fold((127, 0), |(low, high), midi| {
         (midi.min(low), midi.max(high))
     });
-    let tuning = if lowest > highest {
-        model::instruments::GUITAR.to_vec()
-    } else {
-        tuning_for(lowest, highest)
-    };
+    // Without notes a guitar's, which reaches from 127 down to 0.
+    let tuning = tuning_for(lowest, highest);
     let mut bars = bars.to_vec();
     let mut stats = Stats::default();
     let mut refinger = Refinger::new(&[], 0, InstrumentKind::Fretted, &tuning, 0, 0);
