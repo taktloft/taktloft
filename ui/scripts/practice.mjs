@@ -84,6 +84,13 @@ check(await page.evaluate(() => document.activeElement?.id === "speed"), "and gi
 
 const beatOf = async () => /\w+ note/.exec(await page.locator("#statusbar").innerText())?.[0];
 const note = await poll(beatOf);
+/** The window hears of what the player does this much later, as on a slow computer. */
+const late = (u) => /\/api\/(play|pause)$/.test(u.pathname);
+await page.route(late, async (route) => {
+  const response = await route.fetch();
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  await route.fulfill({ response });
+});
 await score();
 await page.keyboard.press("Space");
 await until("it plays at the speed in BPM", (s) => s.state === "playing" && near(s.speed, 0.5));
@@ -106,6 +113,13 @@ check(!stopped, "it plays on while the slider moves");
 await until("the slider's last place is heard", (s) => near(s.speed, 1.5));
 await page.keyboard.press("Escape");
 await stop();
+await page.evaluate(() => window.taktloft.view.selectBars(2, 3));
+await page.waitForTimeout(600);
+const kept = await page.evaluate(() => window.taktloft.view.selection && window.taktloft.view.loopSpan());
+check(kept?.from.bar === 2 && kept.to.bar === 3, "bars selected right after Stop stay selected", kept);
+await page.unroute(late);
+await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
+await poll(async () => (await beatOf()) === note, { timeout: 3000 });
 await score();
 await page.keyboard.press("+");
 await poll(async () => (await beatOf()) !== note, { timeout: 3000 });
@@ -113,6 +127,8 @@ const shorter = await beatOf();
 check(!!shorter && shorter !== note, "stopped, + makes the note shorter as ever", [note, shorter]);
 check((await shown()) === "150 %", "and leaves the speed", await shown());
 await page.keyboard.press("Control+z");
+// Its answer takes the selection away: first that, then the bars to loop.
+await page.evaluate(() => window.taktloft.view.enqueue(() => null, 0));
 
 // ---- The speed trainer (#198) ----------------------------------------------------------------
 
