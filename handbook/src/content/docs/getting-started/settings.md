@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: Settings
-description: Find a setting; choose the language, the theme and the accent colour, the sizes, playback defaults and your own keyboard shortcuts.
+description: Find a setting; choose the language, the theme and the accent colour, the sizes, the audio device, playback defaults, the checks of the notation and your own keyboard shortcuts.
 sidebar:
   order: 9
 ---
@@ -67,6 +67,33 @@ draws sharply on high-density screens.
 
 Shows the column with the track names at the left of the score
 ([Track names](/getting-started/views/#track-names)). On by default.
+
+## Audio
+
+Where Taktloft plays, kept for this computer. **Play a test sound** plays a few notes there. You
+can change all of it while the music plays: it goes on from the same place.
+
+- **Device:** **System default** follows the computer's output; a device you choose stays chosen.
+  If it isn't connected, Taktloft says so and plays on the default until it is back.
+- **Buffer size:** leave it on **Automatic** unless you hear crackling (choose a larger one) or
+  notes sound late after you press a key (choose a smaller one).
+- **Driver**, on Windows: **WASAPI, shared** plays next to other programs. **WASAPI, exclusive**
+  reacts faster, but no other program can play on that device while Taktloft uses it. If another
+  program holds the device, Taktloft says so and shares it.
+
+In a browser, these are the devices of the computer Taktloft runs on.
+
+## Notation checks
+
+The topic **Notation** switches the red marks in the score on and off. They only point
+something out: Taktloft never changes the notes, and print and export leave the marks out.
+
+- **Bars that are too full or too short:** the bar line after the bar is red if its beats don't
+  fill the time signature exactly. The first bar may be short (a pickup), and so may a bar in
+  free time.
+- **Notes the instrument can't play:** a fret above the 24th on a guitar, a bass or a banjo, or a
+  pitch outside the range of an acoustic instrument, such as a violin's note below its lowest
+  string. Synthesizers and voices have no limit.
 
 ## Status bar
 

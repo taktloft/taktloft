@@ -11,6 +11,8 @@
 // the shell and the panels, because the View menu, the layouts, the search and the track
 // headers read it too (#377).
 
+import type { OutputChoice } from "../bridge/transport";
+import { audioOutput, BUFFER_SIZES, bufferLabel, canBeExclusive, DEFAULT_DEVICE, deviceOptions, parseDevice } from "./audiooutput";
 import { createSignal } from "solid-js";
 import { languageSetting, m, systemLanguage } from "../i18n";
 import { shortcutLabel } from "../shortcuts";
@@ -105,14 +107,16 @@ export function applyUiSize(percent: number): void {
 // ---- The settings -----------------------------------------------------------------------------
 
 /** The topics of the list at the left, and the groups with a heading inside each (settings.json). */
-export type SettingTopic = "general" | "appearance" | "playback" | "statusbar" | "instruments" | "shortcuts";
+export type SettingTopic = "general" | "appearance" | "audio" | "playback" | "notation" | "statusbar" | "instruments" | "shortcuts";
 export type SettingGroup =
   | "language"
   | "updates"
   | "interface"
   | "score"
+  | "output"
   | "metronome"
   | "start"
+  | "checks"
   | "tips"
   | "cursorFields"
   | "selectionFields"
@@ -236,6 +240,31 @@ const BEHAVIOUR: Record<string, Behaviour> = {
     load: loadScoreSize,
     save: saveScoreSize,
   },
+  outputDevice: {
+    type: "choice",
+    options: () => deviceOptions(audioOutput(), settingValue("outputDevice")),
+    load: () => {
+      const value = stored("outputDevice");
+      return value !== null && parseDevice(value) ? value : DEFAULT_DEVICE;
+    },
+    save: (value) => store("outputDevice", value === DEFAULT_DEVICE ? null : value),
+  },
+  outputDriver: {
+    type: "choice",
+    shown: canBeExclusive,
+    options: () => [
+      { value: "shared", label: () => m.audioDriverShared() },
+      { value: "exclusive", label: () => m.audioDriverExclusive() },
+    ],
+    load: () => (stored("outputDriver") === "exclusive" ? "exclusive" : "shared"),
+    save: (value) => store("outputDriver", value === "exclusive" ? value : null),
+  },
+  outputBuffer: {
+    type: "number",
+    options: () => BUFFER_SIZES.map((n) => ({ value: n, label: () => bufferLabel(n, audioOutput()?.sampleRate) })),
+    load: () => storedNumber("outputBuffer", (n) => BUFFER_SIZES.includes(n), 0),
+    save: (value) => store("outputBuffer", value === 0 ? null : String(value)),
+  },
   metronomeVolume: {
     type: "range",
     min: -60,
@@ -327,6 +356,15 @@ export function onSetting<T>(id: string, fn: (value: T) => void): () => void {
   set.add(fn as (value: never) => void);
   listeners.set(id, set);
   return () => set.delete(fn as (value: never) => void);
+}
+
+/** Where to play, as the settings say. */
+export function outputChoice(): OutputChoice {
+  return {
+    device: parseDevice(settingValue<string>("outputDevice")),
+    exclusive: settingValue<string>("outputDriver") === "exclusive",
+    buffer: settingValue<number>("outputBuffer"),
+  };
 }
 
 // ---- Opening the settings ---------------------------------------------------------------------

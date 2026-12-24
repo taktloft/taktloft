@@ -6,10 +6,11 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use audio::{Engine, Graph, Mixer, NewInstrument, Output, OutputRequest};
+use audio::{Engine, Graph, Insert, Mixer, NewInstrument, Output, OutputRequest};
 use model::Score;
 use synth::SoundFont;
 
+use crate::output::OutputState;
 use crate::plan::{
     Origin, Plan, Recued, build_track, mixer_for, preset_switches, swappable, tracks,
 };
@@ -25,11 +26,15 @@ pub struct Player {
     pub(crate) font: Arc<SoundFont>,
     /// The drum kit drum tracks play on, once it has loaded.
     pub(crate) kit: Option<Arc<sampler::Kit>>,
-    request: OutputRequest,
-    engine: Option<Engine>,
+    pub(crate) request: OutputRequest,
+    /// The output that opened last (`output.rs`).
+    pub(crate) output: Option<OutputState>,
+    pub(crate) engine: Option<Engine>,
+    /// The test sound's engine, until the song's opens again.
+    pub(crate) test: Option<Engine>,
     sample_rate: f64,
     /// What plays each graph track, to know when the graph must be rebuilt.
-    instruments: Vec<Sound>,
+    pub(crate) instruments: Vec<Sound>,
     /// The latency of each instrument in frames (the amps'), to compensate in the sequences.
     latencies: Vec<usize>,
     timeline: Option<Timeline>,
@@ -40,7 +45,7 @@ pub struct Player {
     /// The plugin inserts of the song; kept across plays and graph rebuilds.
     pub(crate) inserts: Inserts,
     /// How the music playing now was started, to cue it again after an edit.
-    active: Option<(PlayFrom, Settings)>,
+    pub(crate) active: Option<(PlayFrom, Settings)>,
     /// A timeline cued ([`Player::recue`]) that takes over when the engine's position reaches
     /// its frame.
     next: Option<(Timeline, u64)>,
@@ -57,7 +62,9 @@ impl Player {
             font,
             kit: None,
             request,
+            output: None,
             engine: None,
+            test: None,
             sample_rate: 48_000.0,
             instruments: Vec::new(),
             latencies: Vec::new(),
@@ -193,7 +200,7 @@ impl Player {
         if self.engine.is_some() {
             return Ok(self.sample_rate as u32);
         }
-        Ok(Output::open(&self.request).map_or(FALLBACK_RATE, |o| o.sample_rate()))
+        Ok(self.output_rate().unwrap_or(FALLBACK_RATE))
     }
 
     /// Puts plugin `info` at `index` of the chain of `track` (0-based, or [`audio::MASTER`]),
@@ -377,28 +384,34 @@ impl Player {
 
     /// Stops the engine and parks the inserts of its graph.
     pub(crate) fn release_engine(&mut self) {
+        if let Some(test) = self.test.take() {
+            let _ = test.stop();
+        }
         let Some(engine) = self.engine.take() else {
             return;
         };
         self.mixer = None;
         match engine.stop_with_removed() {
-            Ok((mut graph, removed)) => {
-                for insert in removed {
-                    self.inserts.returned(insert);
-                }
-                for (_, insert) in graph.take_inserts() {
-                    self.inserts.park(insert);
-                }
-                // Instrument plugins go back to their host; the other instruments are freed.
-                for (track, instrument) in graph.take_instruments() {
-                    if matches!(self.instruments.get(track), Some(Sound::Plugin { .. })) {
-                        self.inserts.park_instrument(track, instrument);
-                    }
-                }
-            }
+            Ok((graph, removed)) => self.park_graph(graph, removed),
             // The audio thread didn't answer: its graph, and the plugins' processors, are
             // gone.
             Err(_) => self.inserts.clear(),
+        }
+    }
+
+    /// Keeps the plugins and amps of a graph that doesn't play any more.
+    fn park_graph(&mut self, mut graph: Graph, removed: Vec<Insert>) {
+        for insert in removed {
+            self.inserts.returned(insert);
+        }
+        for (_, insert) in graph.take_inserts() {
+            self.inserts.park(insert);
+        }
+        // Instrument plugins go back to their host; the other instruments are freed.
+        for (track, instrument) in graph.take_instruments() {
+            if matches!(self.instruments.get(track), Some(Sound::Plugin { .. })) {
+                self.inserts.park_instrument(track, instrument);
+            }
         }
     }
 
@@ -442,7 +455,7 @@ impl Player {
         } else if self.mix.tracks.len() != instruments.len() {
             self.mix = initial_mix(score);
         }
-        if self.engine.is_none() || instruments != self.instruments {
+        if self.engine.is_none() || instruments != self.instruments || self.output_stale() {
             self.start_engine(&instruments)?;
         }
         Ok(())
@@ -475,7 +488,7 @@ impl Player {
         } else if self.mix.tracks.len() != plan.instruments.len() {
             self.mix = initial_mix(score);
         }
-        if self.engine.is_none() || plan.instruments != self.instruments {
+        if self.engine.is_none() || plan.instruments != self.instruments || self.output_stale() {
             self.start_engine(&plan.instruments)?;
         }
         let started = Instant::now();
@@ -727,13 +740,13 @@ impl Player {
         timeline.status(t)
     }
 
-    fn start_engine(&mut self, instruments: &[Sound]) -> Result<(), Error> {
-        // The old graph's instruments are freed here, on this thread; its inserts are kept.
-        self.release_engine();
-        let started = Instant::now();
-        let output = Output::open(&self.request)?;
-        eprintln!("audio output: {}", output.description());
-        self.times.device = started.elapsed();
+    /// Starts the graph for `instruments` on `output`. The engine that ran has been released
+    /// ([`Player::start_engine`]): its instruments are freed, its inserts are parked.
+    pub(crate) fn start_engine_on(
+        &mut self,
+        output: &Output,
+        instruments: &[Sound],
+    ) -> Result<(), Error> {
         let started = Instant::now();
         let sample_rate = output.sample_rate();
         if self.inserts.rate().is_some_and(|r| r != sample_rate) {
@@ -756,18 +769,17 @@ impl Player {
         let graph = Graph::new_mixed(tracks, master, mixer.clone());
         self.times.instruments = started.elapsed();
         let started = Instant::now();
-        self.engine = match Engine::start(&output, graph) {
+        self.instruments = instruments.to_vec();
+        self.engine = match Engine::start(output, graph) {
             Ok(engine) => Some(engine),
-            Err(e) => {
-                // The graph, with the plugins' processors, went with the failed start.
-                self.inserts.clear();
-                return Err(e.into());
+            Err(failed) => {
+                self.park_graph(failed.graph, Vec::new());
+                return Err(failed.error.into());
             }
         };
         self.times.stream = started.elapsed();
         self.mixer = Some(mixer);
         self.sample_rate = f64::from(sample_rate);
-        self.instruments = instruments.to_vec();
         self.latencies = latencies;
         Ok(())
     }

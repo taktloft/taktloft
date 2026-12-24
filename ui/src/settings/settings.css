@@ -108,6 +108,22 @@
   outline-offset: 2px;
 }
 
+/* Below the audio output's settings: what is wrong with the choice, the test sound. */
+.output-extra {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.output-problem {
+  color: var(--text);
+}
+
+.output-problem:empty {
+  display: none;
+}
+
 /* The accent colour. */
 .accent-swatches {
   display: flex;

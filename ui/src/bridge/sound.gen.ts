@@ -25,6 +25,19 @@ export type MeterFrame = {
   master: [number, number];
 };
 
+/** What of the chosen output couldn't be had. */
+export type OutputProblem = {
+  /**
+   * `device`: it isn't there, the system's default plays. `exclusive`: it is shared.
+   * `buffer`: it doesn't take the buffer size and uses its own.
+   */
+  kind: "device" | "exclusive" | "buffer";
+  /** The device chosen. */
+  wanted: string;
+  /** The device that plays. */
+  device: string;
+};
+
 /**
  * Where playback is; `x` is in staff spaces from the system start (null where the bar has
  * none). While playing or counting in, `meters` (if the player reports any) adds the levels.
@@ -33,7 +46,30 @@ export type PlaybackStatus = { "state": "stopped" } | { "state": "countIn", beat
 /**
  * Seconds from the start of the song (its own time, whatever the speed).
  */
-seconds: number, x: number | null, meters?: MeterFrame, };
+seconds: number, x: number | null, meters?: MeterFrame, 
+/**
+ * The output isn't the one chosen.
+ */
+output?: OutputProblem, };
+
+/** An output device to choose. */
+export type OutputDevice = {
+  /** Names it lastingly; what is kept as the choice. */
+  id: string;
+  name: string;
+};
+
+/** The audio output's settings (#203). */
+export type AudioOutput = {
+  devices: Array<OutputDevice>;
+  /** The name of the system's default device. */
+  default: string | null;
+  /** Whether a device can play for Taktloft alone (WASAPI exclusive mode, on Windows). */
+  canBeExclusive: boolean;
+  /** The rate the output opened at, once it has. */
+  sampleRate: number | null;
+  problem: OutputProblem | null;
+};
 
 /** How the audio export goes. */
 export type AudioExportStatus = { "state": "idle" } | { "state": "running", progress: number, } | { "state": "done", files: Array<string>, } | { "state": "failed", error: string, } | { "state": "cancelled" };

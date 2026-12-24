@@ -41,6 +41,16 @@ Every setting, by its topic in the [settings](/getting-started/settings/)
 | Score size when a song opens | 100 % | The size a song's score has when it opens. <kbd>Ctrl</kbd>+<kbd>0</kbd> puts the score back to this size. |
 | Track names beside the score | On | A column at the left of the score shows which staves belong to which track, also while you scroll. |
 
+## Audio
+
+**[Output](/getting-started/settings/#audio)**
+
+| Setting | Default | What it does |
+|---|---|---|
+| Device | System default |  |
+| Driver (on Windows) | WASAPI, shared | Exclusive reacts faster, but no other program can play on the device while Taktloft uses it. |
+| Buffer size | Automatic | Smaller reacts faster, larger avoids crackling. |
+
 ## Playback
 
 **[Metronome](/getting-started/settings/#playback)**
@@ -55,6 +65,15 @@ Every setting, by its topic in the [settings](/getting-started/settings/)
 |---|---|---|
 | Count-in when playback starts | Off |  |
 | Speed when Taktloft starts | 100 % | The transport bar changes the speed and the count-in only until Taktloft closes; here they are remembered for the next start. |
+
+## Notation
+
+**[Warn about](/getting-started/settings/#notation-checks)**
+
+| Setting | Default | What it does |
+|---|---|---|
+| Bars that are too full or too short | On | Their bar line is red. |
+| Notes the instrument can’t play | On | They are red in the score, never changed. |
 
 ## Status bar
 

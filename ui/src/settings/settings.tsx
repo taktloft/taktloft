@@ -40,6 +40,7 @@ import { findCommands, ShortcutEditor } from "../shortcut-editor";
 import type { PanelDefinition } from "../shell/registry";
 import { shortcutLabel } from "../shortcuts";
 import { ACCENT_PRESETS, type Accent, type AccentPreset, DEFAULT_ACCENT, isPreset, oklchHex } from "../theme";
+import { OutputExtra } from "./audio";
 import { TopicPanel } from "../widgets/topics";
 
 // ---- The view ---------------------------------------------------------------------------------
@@ -239,6 +240,7 @@ showGroupWhen("instruments", hasDownloadOffers); // Only where there are any (no
 /** What a group shows below its settings. */
 const EXTRA: Partial<Record<SettingGroup, () => JSX.Element>> = {
   updates: () => <UpdatePanel />,
+  output: () => <OutputExtra />,
   instruments: () => <InstrumentDownloads />,
   shortcuts: () => <ShortcutEditor />,
 };

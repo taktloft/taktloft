@@ -367,7 +367,10 @@ pub fn collect(docs: &Path, dir: &Path, out: &mut Vec<String>) -> Result<()> {
 
 /// The app's messages in a language: `ui/messages/<locale>.json` and the files of single topics
 /// beside it, `<topic>.<locale>.json` (listed in `ui/project.inlang/settings.json`).
-pub(crate) fn catalog(ui: &Path, locale: &str) -> Result<serde_json::Map<String, serde_json::Value>> {
+pub(crate) fn catalog(
+    ui: &Path,
+    locale: &str,
+) -> Result<serde_json::Map<String, serde_json::Value>> {
     let whole = format!("{locale}.json");
     let topic = format!(".{whole}");
     let mut all = serde_json::Map::new();

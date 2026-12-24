@@ -165,6 +165,12 @@ export abstract class ViewRelayout extends ViewTabs {
     }
   }
 
+  /** The engine draws something differently now: a new view of the same place. Before the
+   * first view: nothing. */
+  async refresh(): Promise<void> {
+    if (this.system) await this.restart(this.anchorBar(), true);
+  }
+
   /** Starts a new view of the current mode and width, scrolled to `bar`; with `keep`, the
    * horizontal view stays where it is scrolled to. `arrived` runs before the new view shows. */
   private restart(bar: number, keep = false, arrived?: () => void): Promise<void> {

@@ -44,6 +44,7 @@ pub const COMMANDS: &[Command] = &[
     worker("view", view),
     worker("columns", columns),
     worker("tracks", tracks),
+    worker("set_checks", set_checks),
     // Songs and tabs
     worker("start_file", songs::start_file),
     quick("songs", songs::songs),
@@ -87,6 +88,9 @@ pub const COMMANDS: &[Command] = &[
     worker("pause", sound::pause),
     quick("beat_at", sound::beat_at),
     worker("playback", sound::playback),
+    worker("audio_output", sound::audio_output),
+    worker("set_audio_output", sound::set_audio_output),
+    worker("test_sound", sound::test_sound),
     worker("mixer", sound::mixer),
     worker("set_mixer", sound::set_mixer),
     worker("plugins", sound::plugins),
@@ -137,9 +141,20 @@ fn atlas(_: &Arc<App>, _: &Request) -> Answer {
     Ok(Reply::Bytes(engine::protocol::atlas()))
 }
 
-/// The room each track needs beside its name (`room`, staff spaces; #571): the layout
-/// starts again if it changed.
-fn track_room(engine: &mut engine::Engine, request: &Request) {
+/// What the score marks as probably wrong (#203) from the next view on, in every song.
+fn set_checks(app: &Arc<App>, request: &Request) -> Answer {
+    let on = |name| request.flag(name).unwrap_or(true);
+    *super::lock(&app.checks) = engine::Checks {
+        bars: on("bars"),
+        notes: on("notes"),
+    };
+    Ok(Reply::Empty)
+}
+
+/// The room each track needs beside its name (`room`, staff spaces; #571) and what the score
+/// marks (#203): the layout starts again if one changed.
+fn prepare_view(app: &App, engine: &mut engine::Engine, request: &Request) {
+    engine.set_checks(*super::lock(&app.checks));
     let room = request.number("room").unwrap_or(0.0).clamp(0.0, 200.0);
     engine.set_track_room(room.ceil() as u16);
 }
@@ -163,7 +178,7 @@ fn view(app: &Arc<App>, request: &Request) -> Answer {
     let mode = view_mode(request);
     let keep = request.number("keep").map(|g| g as u32);
     Ok(Reply::Bytes(app.with_engine(|engine| {
-        track_room(engine, request);
+        prepare_view(app, engine, request);
         match keep {
             Some(generation) => engine.resume(generation, width, mode),
             None => engine.view(width, mode),
@@ -187,7 +202,7 @@ fn tracks(app: &Arc<App>, request: &Request) -> Answer {
     let tracks = request.numbers("tracks");
     Ok(Reply::Bytes(app.with_engine(|engine| {
         engine.show_tracks(tracks);
-        track_room(engine, request);
+        prepare_view(app, engine, request);
         engine.view(width, mode)
     })?))
 }
