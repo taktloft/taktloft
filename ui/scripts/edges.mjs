@@ -290,9 +290,12 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
     // for texts has one to offer (#138).
     await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
     await page.evaluate(() => window.taktloft.editorApi.set({ beatEffects: { stroke: "brushDown", text: "with distortion" } }, true));
-    // The row for any tuplet is open (#181).
-    const tuplet = page.getByRole("button", { name: /^Any tuplet/ }).first();
-    if (await tuplet.count()) await tuplet.evaluate((el) => el.click());
+    // The Edit panel with the row for any tuplet open (#181).
+    const openTuplet = async () => {
+      const tile = page.locator('button[aria-expanded="false"][aria-label^="Any tuplet"]');
+      if (await tile.count()) await tile.first().evaluate((el) => el.click());
+    };
+    await openTuplet();
     await checkPart(page, `${label} default layout`, null, stress);
     if (shots) await page.screenshot({ path: `${shots}/${label}.png` });
 
@@ -304,6 +307,7 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
       const visible = await page.evaluate((p) => window.taktloft.dock.isVisible(p), id);
       check(visible, where, "the panel shows");
       if (visible) {
+        await openTuplet();
         await checkPart(page, where, null, stress);
         if (shots) await page.screenshot({ path: `${shots}/${label}-${id}.png` });
       }
