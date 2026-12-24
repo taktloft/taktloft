@@ -412,23 +412,44 @@ impl Performance {
         clicks
     }
 
-    /// A one-bar count-in before occurrence `from`: the clicks (in seconds, starting at 0) and
-    /// how long it lasts. It uses the time signature and tempo at `from`
-    /// (a fermata there doesn't slow it down). Before a pickup bar it
-    /// is longer by what the pickup leaves out of its bar, so the pickup comes on its beat: one
-    /// quarter before 4/4 is counted in with "1 2 3 4 1 2 3".
-    pub fn count_in(&self, from: usize) -> (Vec<Click>, f64) {
+    /// The metronome's beats in the bar of occurrence `occurrence`, and how long one is.
+    fn meter(&self, occurrence: usize) -> (u32, Rational) {
+        self.bars
+            .get(occurrence)
+            .and_then(|o| self.beats.get(o.bar))
+            .copied()
+            .unwrap_or((4, Rational::new(1, 4)))
+    }
+
+    /// How many beats the metronome gives the bar of occurrence `occurrence`.
+    pub fn beats_of(&self, occurrence: usize) -> u32 {
+        self.meter(occurrence).0
+    }
+
+    /// The metronome's beat at `cursor`, from 1, and how many its bar has. A pickup bar has the
+    /// last beats of a whole one.
+    pub fn beat_at(&self, cursor: &Cursor) -> (u32, u32) {
+        let (count, unit) = self.meter(cursor.occurrence);
+        // A position from seconds may be a hair before its beat.
+        let offset = cursor.offset + self.gap(cursor.bar).to_f64() + 1e-6;
+        let beat = (offset / unit.to_f64()) as u32;
+        (beat.min(count - 1) + 1, count)
+    }
+
+    /// A count-in of `bars` bars before occurrence `from`: the clicks (in seconds, starting at
+    /// 0) and how long it lasts. It uses the time signature and tempo at `from` (a fermata there
+    /// doesn't slow it down). Before a pickup bar it is longer by what the pickup leaves out of
+    /// its bar, so the pickup comes on its beat: one quarter before 4/4 is counted in with
+    /// "1 2 3 4 1 2 3".
+    pub fn count_in(&self, from: usize, bars: u32) -> (Vec<Click>, f64) {
         let Some(occurrence) = self.bars.get(from) else {
             return (Vec::new(), 0.0);
         };
-        let (count, unit) = self
-            .beats
-            .get(occurrence.bar)
-            .copied()
-            .unwrap_or((4, Rational::new(1, 4)));
+        let (count, unit) = self.meter(from);
         let beat = unit.to_f64() * 240.0 / self.tempo.written_qpm(occurrence.start);
-        let beats = f64::from(count) + self.gap(occurrence.bar).to_f64() / unit.to_f64();
-        let clicks = (0..2 * count)
+        let gap = self.gap(occurrence.bar).to_f64() / unit.to_f64();
+        let beats = f64::from(bars * count) + gap;
+        let clicks = (0..(bars + 1) * count)
             .take_while(|&k| f64::from(k) < beats - 1e-9)
             .map(|k| Click {
                 start: f64::from(k) * beat,

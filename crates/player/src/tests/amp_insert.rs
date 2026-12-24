@@ -100,6 +100,7 @@ fn amped_graph(
         automation: Default::default(),
         position: 0,
         at: None,
+        keep_notes: false,
         instruments: Vec::new(),
     });
     graph.set_playing(true);

@@ -282,6 +282,7 @@ fn a_scheduled_cue_swaps_at_its_frame_without_allocating() {
         automation: Default::default(),
         position: 0,
         at: None,
+        keep_notes: false,
         instruments: Vec::new(),
     });
     graph.set_playing(true);
@@ -307,6 +308,7 @@ fn a_scheduled_cue_swaps_at_its_frame_without_allocating() {
         automation: Default::default(),
         position: 0,
         at: Some(at),
+        keep_notes: false,
         instruments: Vec::new(),
     }));
     let total = 2 * rate as usize;

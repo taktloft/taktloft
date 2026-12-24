@@ -143,6 +143,7 @@ pub fn render(
         automation: plan.automation(f64::from(sample_rate)),
         position: 0,
         at: None,
+        keep_notes: false,
         instruments: Vec::new(),
     };
     graph.cue(&mut cue);

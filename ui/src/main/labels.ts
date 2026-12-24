@@ -3,13 +3,11 @@
 
 // The texts and icons of the title bar, the transport row and the status bar.
 
-import { SPEEDS, settingValue } from "../app/settings";
 import { m } from "../i18n";
 import { iconSvg, setIconButton } from "../icon";
 import { shortcutLabel } from "../shortcuts";
 import {
   backButton,
-  countInBox,
   dropOverlay,
   exportButton,
   loopButton,
@@ -17,7 +15,6 @@ import {
   redoButton,
   saveAsButton,
   saveButton,
-  speedSelect,
   status,
   stopButton,
   themeButton,
@@ -41,14 +38,8 @@ export function labelControls(): void {
   setIconButton(backButton, "skip-back", m.back());
   setIconButton(playButton, "play", m.play());
   setIconButton(stopButton, "square", m.stop());
-  speedSelect.title = m.speed();
-  for (const percent of SPEEDS) {
-    speedSelect.add(new Option(`${percent} %`, String(percent / 100), false, percent === settingValue<number>("speed")));
-  }
   document.getElementById("metronome-label")!.textContent = m.metronome();
   document.getElementById("metronome-icon")!.innerHTML = iconSvg("metronome");
-  document.getElementById("count-in-label")!.textContent = m.countIn();
-  countInBox.checked = settingValue<boolean>("countIn");
   setIconButton(loopButton, "repeat", m.loop(), m.loop());
   dropOverlay.textContent = m.dropHint();
   setIconButton(saveButton, "save", m.save());

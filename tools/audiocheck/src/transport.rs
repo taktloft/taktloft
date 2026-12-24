@@ -244,7 +244,9 @@ pub(crate) fn transport(args: TransportArgs) -> Result<()> {
     let settings = player::Settings {
         speed: args.speed,
         metronome: args.metronome,
-        count_in: args.count_in,
+        count_in: u32::from(args.count_in),
+        silent_count_in: false,
+        trainer: None,
         looping,
         loop_start: 0.0,
         loop_end: None,
@@ -289,7 +291,7 @@ pub(crate) fn transport(args: TransportArgs) -> Result<()> {
         let status = player.status();
         let line = match status {
             player::Status::Stopped => "stopped".to_string(),
-            player::Status::CountIn { beat, beats } => format!("count-in {beat}/{beats}"),
+            player::Status::CountIn { beat, beats, .. } => format!("count-in {beat}/{beats}"),
             player::Status::Playing(c) => format!(
                 "bar {} (occurrence {}), {:.3} whole notes in",
                 c.bar + 1,

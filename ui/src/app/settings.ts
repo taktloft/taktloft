@@ -16,6 +16,7 @@ import { audioOutput, BUFFER_SIZES, bufferLabel, canBeExclusive, DEFAULT_DEVICE,
 import { createSignal } from "solid-js";
 import { languageSetting, m, systemLanguage } from "../i18n";
 import { shortcutLabel } from "../shortcuts";
+import { FASTEST, SLOWEST } from "./practice";
 import { type Accent, loadAccent, saveAccent } from "../theme";
 import metadata from "./settings.json";
 
@@ -55,8 +56,8 @@ export const SCORE_SIZES = [50, 75, 100, 125, 150, 200, 250, 300, 400];
 export const SCORE_BASE = 0.8;
 /** Any whole percent in this range is accepted as the score size a user saved as their own. */
 const SCORE_RANGE = [25, 500] as const;
-/** The playback speeds of the transport bar, in percent. */
-export const SPEEDS = [25, 50, 75, 90, 100, 110, 125, 150];
+/** How many bars the count-in can have. */
+export const COUNT_INS = [0, 1, 2, 3, 4];
 
 /**
  * Sizes saved before #350 count from the unscaled size (100 % = 100 %); today 100 % is smaller.
@@ -115,7 +116,8 @@ export type SettingGroup =
   | "score"
   | "output"
   | "metronome"
-  | "start"
+  | "countIn"
+  | "speed"
   | "checks"
   | "tips"
   | "cursorFields"
@@ -274,10 +276,20 @@ const BEHAVIOUR: Record<string, Behaviour> = {
     load: () => storedNumber("metronomeVolume", (n) => n >= -60 && n <= 6, 0),
     save: (value) => store("metronomeVolume", String(value)),
   },
-  speed: {
+  countIn: {
     type: "number",
-    options: () => SPEEDS.map((n) => ({ value: n, label: () => percent(n) })),
-    load: () => storedNumber("speed", (n) => SPEEDS.includes(n), 100),
+    options: () => COUNT_INS.map((n) => ({ value: n, label: () => (n === 0 ? m.settingsCountInOff() : n === 1 ? m.settingsCountInOne() : m.settingsCountInMany({ bars: n })) })),
+    // "true": it was on or off before it had a number of bars.
+    load: () => (stored("countIn") === "true" ? 1 : storedNumber("countIn", (n) => COUNT_INS.includes(n), 0)),
+    save: (value) => store("countIn", value === 0 ? null : String(value)),
+  },
+  speed: {
+    type: "range",
+    min: SLOWEST,
+    max: FASTEST,
+    step: 5,
+    text: percent,
+    load: () => storedNumber("speed", (n) => n >= SLOWEST && n <= FASTEST, 100),
     save: (value) => store("speed", value === 100 ? null : String(value)),
   },
 };

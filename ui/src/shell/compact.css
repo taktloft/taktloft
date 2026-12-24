@@ -116,11 +116,7 @@ body[data-compact] #compact-lcd .lcd > div {
   display: none;
 }
 
-/* What the Desk's narrow and focus rules hide has room in the menu. */
-body[data-compact] #more-menu #metronome-volume {
-  display: inline-block;
-}
-
+/* What the Desk's focus rules hide has room in the menu. */
 body[data-compact] #more-menu #transport .file-group {
   display: inline-flex;
 }

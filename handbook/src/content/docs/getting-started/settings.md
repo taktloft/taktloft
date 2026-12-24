@@ -102,11 +102,10 @@ Whether the tips show, and which fields show at the bottom right
 
 ## Playback
 
-- **Metronome volume:** the same as the slider next to the metronome in the transport.
-- **Count-in when playback starts:** whether **Count-in** is on when Taktloft starts.
-- **Speed when Taktloft starts:** 25 % to 150 %.
-
-Count-in and speed in the transport are for the moment; Taktloft starts with these values again.
+- **Metronome** and **Count-in:** the same settings as in the transport's speed button
+  ([Practise a passage](/how-to/practise/)); changed there, they change here.
+- **Speed of a song without its own:** Taktloft remembers the speed with each song. This one, 10 %
+  to 300 %, is for songs where you haven't set a speed.
 
 ## Free instruments
 

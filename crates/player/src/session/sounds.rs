@@ -219,7 +219,7 @@ impl Session {
                         .is_some_and(|p| p.swap_sounds(score, &sounds).unwrap_or(false));
                 if !swapped {
                     let settings = Settings {
-                        count_in: false,
+                        count_in: 0,
                         ..settings
                     };
                     self.play(score, at, &settings)?;

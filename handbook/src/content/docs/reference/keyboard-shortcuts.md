@@ -70,8 +70,8 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Ctrl</kbd>+<kbd>+</kbd> | Zoom in ([More](/getting-started/settings/)) |
 | <kbd>Ctrl</kbd>+<kbd>-</kbd> | Zoom out ([More](/getting-started/settings/)) |
 | <kbd>Ctrl</kbd>+<kbd>0</kbd> | Reset the score to its default size ([More](/getting-started/settings/)) |
-| <kbd>+</kbd> | Make the note value one step shorter ([More](/how-to/enter-tab/#note-values-dots-and-tuplets)) |
-| <kbd>-</kbd> | Make the note value one step longer ([More](/how-to/enter-tab/#note-values-dots-and-tuplets)) |
+| <kbd>+</kbd> | Make the note value one step shorter; while the music plays: faster ([More](/how-to/enter-tab/#note-values-dots-and-tuplets)) |
+| <kbd>-</kbd> | Make the note value one step longer; while the music plays: slower ([More](/how-to/enter-tab/#note-values-dots-and-tuplets)) |
 | <kbd>.</kbd> | Dot the note value (again: remove the dot) ([More](/how-to/enter-tab/#note-values-dots-and-tuplets)) |
 | <kbd>Shift</kbd>+<kbd>T</kbd> | Make a triplet (again: remove it) ([More](/how-to/enter-tab/#note-values-dots-and-tuplets)) |
 | <kbd>T</kbd> | Tie the note to the one before it, or copy that note and tie it ([More](/how-to/enter-tab/#rests-ties-and-beats)) |

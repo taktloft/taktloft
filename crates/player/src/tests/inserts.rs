@@ -47,6 +47,7 @@ fn inserts_change_while_playing_without_allocating() {
         automation: Default::default(),
         position: 0,
         at: None,
+        keep_notes: false,
         instruments: Vec::new(),
     });
     graph.set_playing(true);

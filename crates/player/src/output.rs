@@ -125,7 +125,7 @@ impl Player {
                     occurrence: Some(cursor.occurrence),
                 },
                 Settings {
-                    count_in: false,
+                    count_in: 0,
                     ..settings
                 },
             )),
