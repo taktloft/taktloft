@@ -10,7 +10,7 @@ window.mk.style(`
   .u-in { display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1 1 200px; }
   .u-in select { flex: 1; min-width: 0; }
   .u-in .m-level { width: 60px; flex: none; }
-  .u-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 0 18px; margin: 6px 0; }
+  .u-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); gap: 0 18px; margin: 6px 0; }
   .u-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) 76px; align-items: center; gap: 10px; min-height: 42px; border-bottom: 1px solid var(--line); }
   .u-row b { font-size: 17px; } .u-row b small { font-size: 10px; font-weight: 500; color: var(--muted); }
   .u-track { position: relative; height: 18px; border-radius: 9px; background: linear-gradient(90deg, transparent 44%, color-mix(in srgb, var(--ok) 30%, transparent) 44% 56%, transparent 56%), var(--bg3); }
@@ -20,7 +20,8 @@ window.mk.style(`
   .u-say { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; white-space: nowrap; }
   .ok .u-say { color: var(--ok); }
   .u-idle { opacity: .45; } .u-idle i { display: none; }
-  .u-root.low .u-top { display: none; } .u-root.low { padding: 2px 44px 2px 10px; }
+  .u-root.low .u-top { display: none; } .u-root.low { position: relative; padding: 2px 44px 2px 10px; }
+  .u-more { position: absolute; right: 8px; bottom: 12px; width: 30px; height: 28px; padding: 0; } .u-root.low .mk-hint { display: none; }
   .u-root.low .u-rows { grid-template-columns: 1fr 1fr; margin: 0; gap: 0 12px; } .u-root.low .u-row { min-height: 27px; grid-template-columns: 16px minmax(0, 1fr) 40px; gap: 5px; }
   .u-root.low .u-row small, .u-root.low .u-word { display: none; } .u-root.low .u-row b { font-size: 14px; }
   .u-cols { display: flex; justify-content: center; gap: 8px; padding: 2px 6px 4px; }
@@ -40,7 +41,12 @@ const cents = (c) => (c > 0 ? `+${c}` : c < 0 ? `−${-c}` : "0");
 const say = (c, word = true) => (good(c) ? `${cents(c)} ✓` : `${cents(c)} ${c < 0 ? "↑" : "↓"}${word ? `<span class="u-word"> ${c < 0 ? "up" : "down"}</span>` : ""}`);
 const input = (open = false) => `<div class="u-in">${ICON.mic}${sel(["USB interface, input 1"], 0, open ? 'style="box-shadow:0 0 0 2px var(--primary)"' : "")}<span class="m-level" ${open ? 'style="background:var(--bg3)"' : ""}></span></div>`;
 
-const lowRoom = (root) => root.clientHeight < 160 && root.classList.add("low");
+/** In a very low panel only the strings stay; input and pitch go behind one button. */
+function lowRoom(root) {
+  if (root.clientHeight >= 160) return;
+  root.classList.add("low");
+  root.append(el('<button class="u-more" title="Input and pitch">⋯</button>'));
+}
 
 /** The headstock with a peg per string; low strings at the left, as seen from the front. */
 function headstock(w, h, only) {
@@ -83,11 +89,10 @@ const VARIANTS = {
   async a(state) {
     const wide = innerWidth >= 1000;
     const idle = state === "input";
-    const root = await borrow("mixer", "Tuner", `<div class="u-root"><div class="u-top"><b>Guitar 1</b><span style="color:var(--muted)">Standard tuning</span></div>
-      <div class="u-top">${input(idle)}</div>
+    const root = await borrow("mixer", "Tuner", `<div class="u-root"><div class="u-top"><b>Guitar 1</b><span style="color:var(--muted)">Standard tuning</span>${input(idle)}</div>
       <div class="u-rows">${GUITAR.map(([n, o, c]) => `<div class="u-row ${good(c) ? "ok" : ""} ${idle ? "u-idle" : ""}"><b>${n}<small>${o}</small></b><span class="u-track"><i style="left:${50 + c}%"></i></span><span class="u-say">${idle ? "" : say(c)}</span></div>`).join("")}</div>
       ${idle ? '<p class="mk-hint">Nothing heard yet. Play a string: the bar beside the input must move. If it doesn\'t, choose another input or check the cable.</p>' : '<p class="mk-hint">Strum all strings at once, or play one. A = 440 Hz <button class="mk-chip" style="margin-left:4px">change</button></p>'}</div>`,
-    wide ? { edge: "right", height: 340 } : { height: 330 });
+    wide ? { edge: "right", height: 340 } : { height: 240 });
     lowRoom(root);
     if (idle) {
       const s = $("select", root);
