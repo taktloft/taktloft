@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-05
+updated: 2026-12-24
 area: rust
 ---
 
@@ -67,6 +67,7 @@ compiler and a WebAssembly-only build would export WAV and FLAC only.
 | Crate | Version | Licence | Use |
 |---|---|---|---|
 | cpal | 0.18.2 | Apache-2.0 | audio output; ALSA on Linux (via `alsa` 0.11, `alsa-sys` 0.4: MIT/Apache), WASAPI/ASIO on Windows |
+| wasapi | 0.28.0 | MIT | WASAPI's exclusive mode on Windows (`audio`, #203); safe wrappers over `windows` |
 | rtrb | 0.4.1 | MIT OR Apache-2.0 | wait-free single-producer queues between main and audio thread |
 | rustysynth | 1.3.8 | MIT | SoundFont synthesizer (SF2 only); vendored in `crates/synth/vendor` with a patch that applies velocity- and key-driven modulators (#505, ADR 0010) |
 | lewton | 0.10.2 | MIT OR Apache-2.0 | Ogg Vorbis decoding for SF3 (pulls `ogg` 0.8, BSD-3-Clause) |
@@ -283,6 +284,7 @@ versions in `Cargo.lock` (`aotuv_lancer_vorbis_sys` 0.1.6, `ogg_next_sys` 0.1.5)
 - 2026-12-03: cargo-deny `wrappers` to fence a crate to its one workspace user (architecture
   check); changelog put in date order
 - 2026-12-24: linked [printing-and-pdf](printing-and-pdf.md) (`pdf-writer`, `subsetter`); the note itself was not changed.
+- 2026-12-24: `wasapi` for exclusive mode (#203)
 - 2026-12-05: ts-rs for the UI's generated API types (#376)
 - 2026-12-04: audio export encoders of #157 (hound, flacenc, mp3lame-encoder, vorbis_rs) and
   the encoders not chosen; reviewed the whole note, nothing outdated found

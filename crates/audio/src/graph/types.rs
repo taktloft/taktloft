@@ -78,7 +78,6 @@ pub enum Discard {
 }
 
 /// Messages from the main thread to the audio thread.
-#[derive(Debug)]
 pub enum Command {
     Play,
     Pause,
@@ -88,8 +87,23 @@ pub enum Command {
     Cue(Box<Cue>),
     /// Change a chain of inserts (applied between blocks, without allocating).
     Inserts(Box<InsertChange>),
+    /// The graph to play: the engine sends it when the stream has started.
+    Graph(Box<super::Graph>),
     /// Stop processing and send the graph back to the main thread.
     Shutdown,
+}
+
+impl std::fmt::Debug for Command {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Command::Play => "Play",
+            Command::Pause => "Pause",
+            Command::Cue(_) => "Cue",
+            Command::Inserts(_) => "Inserts",
+            Command::Graph(_) => "Graph",
+            Command::Shutdown => "Shutdown",
+        })
+    }
 }
 
 /// New sequences, one per track in track order, and where to start in them (frames).

@@ -5,18 +5,20 @@
 //! a [`PlaybackStatus`], see [`crate::api`]).
 
 use crate::Meters;
-use crate::api::{MeterFrame, PlaybackStatus, rounded, to_json};
+use crate::api::{MeterFrame, OutputProblem, PlaybackStatus, rounded, to_json};
 use crate::{Settings, Status};
 
 /// The status as JSON for the UI (a [`PlaybackStatus`]): `{"state":"stopped"}`,
 /// `{"state":"countIn","beat":1,"beats":4}` or
 /// `{"state":"playing","bar":3,"offset":0.25,"seconds":7.5,"x":123.5}`, with `x` from `playhead_x`
 /// (staff spaces from the system start). While playing or counting in, `meters` (if any) adds
-/// `,"meters":{"tracks":[0.1234,...],"master":[0.5,0.4]}`: the peak levels since the last poll.
+/// `,"meters":{"tracks":[0.1234,...],"master":[0.5,0.4]}`: the peak levels since the last poll. While playing, `output` says that the
+/// output isn't the one chosen.
 pub fn status_json(
     status: Status,
     playhead_x: impl FnOnce(usize, f64) -> Option<f32>,
     meters: Option<&Meters>,
+    output: Option<OutputProblem>,
 ) -> String {
     let meters = meters.map(|m| MeterFrame {
         tracks: m.tracks.iter().map(|v| rounded(*v, 4)).collect(),
@@ -37,6 +39,7 @@ pub fn status_json(
                 .filter(|x| x.is_finite())
                 .map(|x| rounded(x, 3)),
             meters,
+            output,
         },
     })
 }
@@ -76,17 +79,17 @@ mod tests {
     fn status_json_adds_the_meters_while_playing_and_counting_in() {
         let status = Status::CountIn { beat: 1, beats: 4 };
         assert_eq!(
-            read(status_json(status, |_, _| None, Some(&meters()))),
+            read(status_json(status, |_, _| None, Some(&meters()), None)),
             serde_json::json!({"state": "countIn", "beat": 1, "beats": 4,
                 "meters": {"tracks": [0.1, 0.5], "master": [0.25, 1.0]}})
         );
         assert_eq!(
-            status_json(status, |_, _| None, None),
+            status_json(status, |_, _| None, None, None),
             r#"{"state":"countIn","beat":1,"beats":4}"#
         );
         // Stopped has no meters, even if some are passed.
         assert_eq!(
-            status_json(Status::Stopped, |_, _| None, Some(&meters())),
+            status_json(Status::Stopped, |_, _| None, Some(&meters()), None),
             r#"{"state":"stopped"}"#
         );
     }
@@ -103,14 +106,25 @@ mod tests {
             status_json(
                 Status::Playing(cursor),
                 |bar, _| Some(bar as f32 * 10.5),
+                None,
                 None
             ),
             r#"{"state":"playing","bar":3,"offset":0.25,"seconds":7.5,"x":31.5}"#
         );
         // A bar the layout doesn't have: no x, but the key stays (the UI reads null).
         assert_eq!(
-            status_json(Status::Playing(cursor), |_, _| None, Some(&meters())),
+            status_json(Status::Playing(cursor), |_, _| None, Some(&meters()), None),
             r#"{"state":"playing","bar":3,"offset":0.25,"seconds":7.5,"x":null,"meters":{"tracks":[0.1,0.5],"master":[0.25,1.0]}}"#
+        );
+        // Not on the output the user chose (#203).
+        let problem = OutputProblem {
+            kind: "device",
+            wanted: "Headphones".to_string(),
+            device: "Speakers".to_string(),
+        };
+        assert_eq!(
+            status_json(Status::Playing(cursor), |_, _| None, None, Some(problem)),
+            r#"{"state":"playing","bar":3,"offset":0.25,"seconds":7.5,"x":null,"output":{"kind":"device","wanted":"Headphones","device":"Speakers"}}"#
         );
     }
 }

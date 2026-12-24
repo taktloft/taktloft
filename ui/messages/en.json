@@ -1445,9 +1445,6 @@
   "settingsStatusBar": "Status bar",
   "settingsStatusTips": "Show tips",
   "settingsStatusTipsHint": "Keys and mouse gestures for where you are, at the bottom left.",
-  "settingsStatusFields": "Fields of the overview at the bottom right",
-  "statusGroupCursor": "Cursor",
-  "statusGroupSelection": "Selection",
   "statusOverview": "Cursor and selection",
   "statusShowAll": "Show all fields",
   "statusFieldTrack": "Track",
@@ -1533,5 +1530,6 @@
   "tipFineDrag": "{keys}+drag for fine steps",
   "tipRemovePoint": "{keys} remove it",
   "tipDragTiles": "drag to select",
-  "tipTriplets": "{keys} triplets"
+  "tipTriplets": "{keys} triplets",
+  "statusGroupSelection": "Selection"
 }

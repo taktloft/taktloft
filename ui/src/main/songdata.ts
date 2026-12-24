@@ -5,7 +5,7 @@
 // JSON value per subject for the file's path. This reads the subjects the UI writes, with a
 // fallback for anything another version may have written.
 
-import type { SongData } from "../bridge/songs";
+import { PLACE_KEY, type SessionState, type SongData, type SongPlace } from "../bridge/songs";
 import { asViewMode, type ViewMode } from "../bridge/viewmodes";
 
 /** The key of the view a song was last shown in. */
@@ -44,6 +44,36 @@ export function songView(data: SongData, opened?: unknown): SongView {
     typeof zoom === "number" && typeof before === "number" && zoom > 0 && before > 0 ? { fitted: { zoom, before, ...asked } } : {};
   if (mode !== "horizontal") return { mode, last: mode, ...fitted };
   return { mode, last: last && last !== "horizontal" ? last : FIRST_VIEW.last };
+}
+
+/** Where the song was left: what its open song has, else what `PLACE_KEY` remembers; null for
+ *  the start of the song. The cursor's bar and beat may be gone from the file since: the view
+ *  checks that. */
+export function songPlace(state: SessionState | null): SongPlace | null {
+  if (!state) return null;
+  if (state.view) return state.view;
+  const kept = state.data[PLACE_KEY];
+  if (typeof kept !== "object" || kept === null) return null;
+  const { x, y, cursor, tracks } = kept as Record<string, unknown>;
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+  return {
+    x: x as number,
+    y: y as number,
+    cursor: asCursor(cursor),
+    tracks: Array.isArray(tracks) && tracks.every((t) => Number.isInteger(t) && t >= 0) ? (tracks as number[]) : null,
+  };
+}
+
+function asCursor(kept: unknown): SongPlace["cursor"] {
+  if (typeof kept !== "object" || kept === null) return null;
+  const { staff, bar, beat, voice, string } = kept as Record<string, unknown>;
+  const known =
+    typeof staff === "string" &&
+    typeof bar === "string" &&
+    (beat === null || typeof beat === "string") &&
+    Number.isInteger(voice) &&
+    Number.isInteger(string);
+  return known ? (kept as SongPlace["cursor"]) : null;
 }
 
 /** How the pages are fitted, unless the user zoomed since. `now` is the zoom shown. */

@@ -147,7 +147,7 @@ impl<'a> Builder<'a, '_> {
 
             for (head, &offset) in all.iter().zip(&offsets) {
                 self.display
-                    .glyph(head.glyph, offset, y_of(head.position), MUSIC, color::INK);
+                    .glyph(head.glyph, offset, y_of(head.position), MUSIC, head.role);
             }
             left = left.min(head_left);
             right = right.max(head_right);
@@ -346,10 +346,17 @@ impl<'a> Builder<'a, '_> {
         let flag = GlyphId::from(Smufl::Flag8thUp);
         let mut x = left - 0.4;
         for beat in graces.iter().rev() {
-            let mut written: Vec<(i32, Spelled)> = beat
+            let mut written: Vec<(i32, Spelled, u8)> = beat
                 .notes
                 .iter()
-                .filter_map(|n| self.written(model, bar, n.pitch))
+                .filter_map(|n| {
+                    let (position, spelled) = self.written(model, bar, n.pitch)?;
+                    Some((
+                        position,
+                        spelled,
+                        self.note_role(model, n.pitch, color::INK),
+                    ))
+                })
                 .collect();
             if written.is_empty() {
                 continue;
@@ -358,9 +365,9 @@ impl<'a> Builder<'a, '_> {
             let head_x = x - flag.width() * GRACE - head_width + STEM;
             let highest = written[0].0;
             let lowest = written[written.len() - 1].0;
-            for &(position, spelled) in &written {
+            for &(position, spelled, role) in &written {
                 self.display
-                    .glyph(head, head_x, y_of(position), GRACE, color::INK);
+                    .glyph(head, head_x, y_of(position), GRACE, role);
                 if spelled.alter != key_alter(key, spelled.diatonic.rem_euclid(7)) {
                     let glyph = match spelled.alter {
                         2 => Smufl::AccidentalDoubleSharp,

@@ -379,20 +379,73 @@ pub fn pause(app: &Arc<App>, _: &Request) -> Answer {
 /// call while playing. Asked on every frame while playing.
 pub fn playback(app: &Arc<App>, _: &Request) -> Answer {
     let mut session = lock(&app.player);
+    if session.output_lost() {
+        // The device is gone: the music goes on, on the system's default one (#203).
+        drop(session);
+        let score = app.score()?;
+        session = lock(&app.player);
+        if let Err(error) = session.recover_output(&score) {
+            app.playing.store(false, Ordering::Relaxed);
+            return Err(Failure::Internal(error));
+        }
+    }
     let status = session.status();
     if status == player::Status::Stopped {
         app.playing.store(false, Ordering::Relaxed);
         app.report_audio(&session);
     }
     let meters = session.meters();
+    let output = session.output_problem();
     drop(session);
     Ok(Reply::JsonText(app.with_engine(|engine| {
         player::status_json(
             status,
             |bar, offset| engine.playhead_x(bar, offset),
             meters.as_ref(),
+            output,
         )
     })?))
+}
+
+/// The output devices, the one that plays and what is wrong with the choice, as JSON
+/// (`player::api::AudioOutput`).
+pub fn audio_output(app: &Arc<App>, _: &Request) -> Answer {
+    Ok(Reply::JsonText(lock(&app.player).audio_output_json()))
+}
+
+/// Plays on the device `id` (named `name`; the system's default without) from now on, with a
+/// buffer of `buffer` frames (the device's own without) and, on Windows, `exclusive`ly. Music
+/// that plays goes on from where it is. The UI keeps the choice and sends it at its start.
+/// Answers like `audio_output`.
+pub fn set_audio_output(app: &Arc<App>, request: &Request) -> Answer {
+    let text = |name| request.text(name).filter(|t| !t.is_empty());
+    let id = text("id");
+    let choice = player::OutputChoice {
+        name: id.is_some().then(|| text("name")).flatten(),
+        id,
+        exclusive: request.flag("exclusive").unwrap_or(false),
+        buffer_frames: request
+            .number("buffer")
+            .filter(|n| (16.0..=16_384.0).contains(n))
+            .map(|n| n as u32),
+    };
+    let score = app.score()?;
+    let mut session = lock(&app.player);
+    session
+        .set_output(&score, choice)
+        .map_err(Failure::Internal)?;
+    Ok(Reply::JsonText(session.audio_output_json()))
+}
+
+/// Plays a few notes on the chosen output; refused while music plays. Answers like
+/// `audio_output`.
+pub fn test_sound(app: &Arc<App>, _: &Request) -> Answer {
+    let mut session = lock(&app.player);
+    if session.status() != player::Status::Stopped {
+        return Err(Failure::Busy("the music is playing".into()));
+    }
+    session.test_sound().map_err(Failure::Internal)?;
+    Ok(Reply::JsonText(session.audio_output_json()))
 }
 
 /// The beat of voice `voice` of staff `staff` (text ID) that plays `offset` whole notes into

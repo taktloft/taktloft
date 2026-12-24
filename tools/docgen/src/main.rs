@@ -28,6 +28,7 @@ mod architecture;
 mod diagram;
 mod layers;
 mod pages;
+mod settings;
 mod sound_types;
 mod trailers;
 mod translations;

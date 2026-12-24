@@ -76,6 +76,8 @@ ttf-parser = "0.25"
 # Audio and plugins (spike S3, ADR 0002). On Linux, cpal always links ALSA, so building
 # needs the ALSA development package (libasound2-dev / alsa-lib-devel).
 cpal = "0.18"
+# WASAPI's exclusive mode, which cpal doesn't have (crates/audio/src/exclusive.rs; #203).
+wasapi = "0.28"
 # Real-time priority for the audio threads on Windows and macOS (MMCSS, Mach; ADR 0002).
 # Linux does it itself (crates/audio/src/realtime.rs): SCHED_FIFO, else rtkit over D-Bus
 # with `dbus`, the crate Tauri already links on Linux (libdbus; #321).

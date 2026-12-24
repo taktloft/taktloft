@@ -67,7 +67,17 @@ function swallowKeyup(event: KeyboardEvent): void {
   win.addEventListener("keyup", handler, true);
 }
 
-export function ShortcutEditor(): JSX.Element {
+/** The commands with `query` in their name or keys (all without one). */
+export function findCommands(query: string): readonly ShortcutCommand[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return shortcutCommands();
+  return shortcutCommands().filter(
+    ({ id }) => commandName(id).toLowerCase().includes(q) || keysOf(id).some((k) => keyLabel(k).toLowerCase().includes(q) || k.toLowerCase().includes(q)),
+  );
+}
+
+/** `only`: the commands the settings' search found, without the editor's own search and buttons. */
+export function ShortcutEditor(props: { only?: string }): JSX.Element {
   const [query, setQuery] = createSignal("");
   const [recording, setRecordingState] = createSignal<Recording | null>(null);
   const [conflict, setConflict] = createSignal<Conflict | null>(null);
@@ -78,17 +88,10 @@ export function ShortcutEditor(): JSX.Element {
   const say = (text: string, error = false) => setStatus({ text, error });
   const keysText = (id: string) => shortcutLabels(id).join(", ") || m.shortcutNone();
 
-  const matches = (command: ShortcutCommand): boolean => {
-    const q = query().trim().toLowerCase();
-    if (!q) return true;
-    if (commandName(command.id).toLowerCase().includes(q)) return true;
-    return keysOf(command.id).some((k) => keyLabel(k).toLowerCase().includes(q) || k.toLowerCase().includes(q));
-  };
-  const groups = createMemo(() =>
-    SHORTCUT_CONTEXTS.map((context) => ({ context, commands: shortcutCommands().filter((c) => c.context === context && matches(c)) })).filter(
-      (g) => g.commands.length > 0,
-    ),
-  );
+  const groups = createMemo(() => {
+    const found = findCommands(props.only ?? query());
+    return SHORTCUT_CONTEXTS.map((context) => ({ context, commands: found.filter((c) => c.context === context) })).filter((g) => g.commands.length > 0);
+  });
 
   function focusCommand(id: string, selector = ".shortcut-key, .shortcut-add"): void {
     queueMicrotask(() => root.querySelector<HTMLElement>(`[data-command="${id}"] :is(${selector})`)?.focus());
@@ -218,46 +221,48 @@ export function ShortcutEditor(): JSX.Element {
   return (
     <div class="shortcut-editor" ref={root}>
       <p class="setting-hint">{m.shortcutsHint()}</p>
-      <div class="shortcut-tools">
-        <input
-          type="search"
-          id="shortcut-search"
-          data-setting-control="shortcuts"
-          placeholder={m.shortcutsSearch()}
-          aria-label={m.shortcutsSearch()}
-          value={query()}
-          onInput={(e) => setQuery(e.currentTarget.value)}
-        />
-        <button
-          type="button"
-          id="shortcuts-reset-all"
-          onClick={() => {
-            stop();
-            setConflict(null);
-            resetAllKeys();
-            say(m.shortcutsResetAllDone());
-          }}
-        >
-          {m.shortcutsResetAll()}
-        </button>
-        <button type="button" id="shortcuts-export" onClick={exportFile}>
-          {m.shortcutsExport()}
-        </button>
-        <button type="button" id="shortcuts-import" onClick={() => importInput.click()}>
-          {m.shortcutsImport()}
-        </button>
-        <input
-          ref={importInput}
-          type="file"
-          accept=".json,application/json"
-          hidden
-          onChange={(e) => {
-            const file = e.currentTarget.files?.[0];
-            e.currentTarget.value = "";
-            if (file) void importFile(file);
-          }}
-        />
-      </div>
+      <Show when={props.only === undefined}>
+        <div class="shortcut-tools">
+          <input
+            type="search"
+            id="shortcut-search"
+            data-setting-control="shortcuts"
+            placeholder={m.shortcutsSearch()}
+            aria-label={m.shortcutsSearch()}
+            value={query()}
+            onInput={(e) => setQuery(e.currentTarget.value)}
+          />
+          <button
+            type="button"
+            id="shortcuts-reset-all"
+            onClick={() => {
+              stop();
+              setConflict(null);
+              resetAllKeys();
+              say(m.shortcutsResetAllDone());
+            }}
+          >
+            {m.shortcutsResetAll()}
+          </button>
+          <button type="button" id="shortcuts-export" onClick={exportFile}>
+            {m.shortcutsExport()}
+          </button>
+          <button type="button" id="shortcuts-import" onClick={() => importInput.click()}>
+            {m.shortcutsImport()}
+          </button>
+          <input
+            ref={importInput}
+            type="file"
+            accept=".json,application/json"
+            hidden
+            onChange={(e) => {
+              const file = e.currentTarget.files?.[0];
+              e.currentTarget.value = "";
+              if (file) void importFile(file);
+            }}
+          />
+        </div>
+      </Show>
       <p class="shortcut-status" role="status" aria-live="polite" data-error={String(status()?.error ?? false)}>
         {status()?.text ?? ""}
       </p>
@@ -267,7 +272,7 @@ export function ShortcutEditor(): JSX.Element {
       <For each={groups()}>
         {(group) => (
           <section class="shortcut-group" data-context={group.context}>
-            <h3>{CONTEXT_NAMES[group.context]()}</h3>
+            <h4>{CONTEXT_NAMES[group.context]()}</h4>
             <Show when={!group.commands[0].customizable && group.commands.every((c) => !c.customizable)}>
               <p class="setting-hint">{m.shortcutsFixed()}</p>
             </Show>
