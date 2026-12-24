@@ -114,8 +114,8 @@ fn small_notes(score: &Score) -> Vec<usize> {
 fn a_feel_is_written_where_it_changes_and_so_is_the_way_back() {
     let mut score = guitar_score(5);
     assert_eq!(small_notes(&score), [0; 5]);
-    for bar in 1..3 {
-        score.master_bars[bar].triplet_feel = TripletFeel::Triplet8th;
+    for bar in &mut score.master_bars[1..3] {
+        bar.triplet_feel = TripletFeel::Triplet8th;
     }
     assert_eq!(small_notes(&score), [0, 4, 0, 4, 0]);
     // A groove goes before the bars' own feel; the triplet's swing is the same feel.
@@ -147,8 +147,8 @@ fn free_time_is_written_once_and_the_meter_again_after_it() {
     let mut score = guitar_score(5);
     let plain = all_columns(&score);
     assert!(plain.system_lanes().tempo.is_none());
-    for bar in 1..3 {
-        score.master_bars[bar].free_time = true;
+    for bar in &mut score.master_bars[1..3] {
+        bar.free_time = true;
     }
     assert!(plain.system_lanes_outdated(&score));
     let layout = all_columns(&score);
