@@ -151,11 +151,21 @@ impl Importer {
                 }
             },
         };
+        let mut effects = template.effects.clone();
+        if let NotePitch::Fretted { string, fret } = pitch {
+            let open = context.tuning.get(usize::from(string)).copied();
+            effects.trill = effects.trill.and_then(|trill| {
+                let own = template
+                    .midi
+                    .map_or(i32::from(open?) + i32::from(fret), i32::from);
+                u8::try_from(i32::from(fret) + i32::from(trill) - own).ok()
+            });
+        }
         Some(Note {
             id: self.ids.next_id(),
             pitch,
             tied: template.tied,
-            effects: template.effects.clone(),
+            effects,
         })
     }
 }

@@ -285,42 +285,36 @@ fn mixer_start_values() {
     }
 }
 
-/// The beat marks of every beat of the first staff, with the notes' trills.
-fn marks_of(score: &model::Score) -> (Vec<model::BeatMarks>, usize) {
+/// The beat marks of every beat of the first staff, with the notes that have a trill.
+fn marks_of(score: &model::Score) -> (Vec<model::BeatMarks>, Vec<(model::NotePitch, u8)>) {
     let staff = &score.tracks[0].staves[0];
     let beats = || staff.bars.iter().flat_map(|bar| bar.beats());
     let marks = beats().map(|b| b.marks.clone()).collect();
     let trills = beats()
         .flat_map(|b| &b.notes)
-        .filter(|n| n.effects.trill.is_some())
-        .count();
+        .filter_map(|n| n.effects.trill.map(|trill| (n.pitch, trill)))
+        .collect();
     (marks, trills)
 }
 
+/// Three files of the same song. Guitar Pro 5 stores the repeated note value and the fret a
+/// trill goes to themselves, the others a fraction and a MIDI note (#743).
 #[test]
-fn tremolo_picking_fades_whammy_and_slaps_are_imported() {
-    use model::{Fade, Slap};
-    let (marks, trills) = marks_of(&import("gp/effects.gp"));
-    let slashes: Vec<u8> = marks
-        .iter()
-        .map(|m| m.tremolo_picking)
-        .filter(|&s| s > 0)
-        .collect();
-    // GPIF names 1/8, 1/4 and 1/2 of the beat; the slashes are those of the note value.
-    assert_eq!(slashes, [3, 1, 2]);
+fn tremolo_picking_and_trills_are_the_same_in_every_version() {
+    for file in ["gp5/effects.gp5", "gpx/effects.gpx", "gp/effects.gp"] {
+        let (marks, trills) = marks_of(&import(file));
+        let slashes = marks.iter().map(|m| m.tremolo_picking);
+        let slashes: Vec<u8> = slashes.filter(|&s| s > 0).collect();
+        assert_eq!(slashes, [3, 2, 1], "{file}");
+        let note = model::NotePitch::Fretted { string: 4, fret: 2 };
+        assert_eq!(trills, [(note, 2)], "{file}");
+    }
+}
 
-    // The Guitar Pro 5 file has the same three marks (in its own order; its tremolo picking
-    // is stored as the note value directly): the mapping above covers the same set.
-    let (gp5, _) = marks_of(&import("gp5/effects.gp5"));
-    let gp5_slashes: Vec<u8> = gp5
-        .iter()
-        .map(|m| m.tremolo_picking)
-        .filter(|&s| s > 0)
-        .collect();
-    let mut sorted = gp5_slashes.clone();
-    sorted.sort();
-    assert_eq!(sorted, [1, 2, 3]);
-    assert_eq!(trills, 1);
+#[test]
+fn fades_whammy_and_slaps_are_imported() {
+    use model::{Fade, Slap};
+    let (marks, _) = marks_of(&import("gp/effects.gp"));
     assert!(marks.iter().any(|m| m.fade == Some(Fade::In)));
     assert!(marks.iter().any(|m| m.slap == Some(Slap::Slap)));
     assert!(marks.iter().any(|m| m.slap == Some(Slap::Pop)));
@@ -333,7 +327,7 @@ fn tremolo_picking_fades_whammy_and_slaps_are_imported() {
     // about the whammy bar.
     let (marks, trills) = marks_of(&import("gp5/trills.gp5"));
     assert!(marks.iter().any(|m| m.tremolo_picking > 0));
-    assert_eq!(trills, 1);
+    assert_eq!(trills.len(), 1);
     let (marks, _) = marks_of(&import("gp5/tremolo.gp5"));
     assert!(marks.iter().any(|m| m.whammy.is_some()));
 }
