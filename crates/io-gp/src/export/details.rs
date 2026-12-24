@@ -439,7 +439,8 @@ fn instruments_drums_and_effects() {
         writeln!(text, "drum {name:?} ({midi_note}): {}, {a:?}", element.name).unwrap();
     }
     for (element, articulation) in drums::all() {
-        writeln!(text, "{}: {:?}", element.name, articulation.0).unwrap();
+        let symbol = articulation.symbol();
+        writeln!(text, "{} {symbol:?}: {:?}", element.name, articulation.0).unwrap();
     }
     for effect in ["A01", "A05", "A10", "E03", "E30", "I01", "M01", "M03"] {
         let id = format!("{effect}_Name");

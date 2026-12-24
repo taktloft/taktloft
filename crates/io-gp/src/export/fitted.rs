@@ -172,6 +172,8 @@ fn trills_go_to_notes_that_can_be_heard() {
 fn a_pitch_that_midi_has_not() {
     let fitted = |midi| {
         changed(|s| {
+            s.tracks[1].instrument.kind = InstrumentKind::Pitched;
+            s.tracks[1].staves[0].tuning.clear();
             let beat = &mut s.tracks[1].staves[0].bars[0].voices[0].beats[0];
             beat.notes.truncate(1);
             beat.notes[0].pitch = NotePitch::Pitched { midi };
@@ -459,10 +461,8 @@ fn strums_say_how_long_and_how_early_they_are() {
 
 #[test]
 fn a_kind_of_instrument_without_strings_has_none() {
-    let fitted = fit(techniques(), None);
-    let kinds = fitted.score.tracks.iter().map(|t| {
-        let kind = t.instrument.kind;
-        (kind == InstrumentKind::Fretted) == !t.staves[0].tuning.is_empty()
-    });
-    assert!(kinds.into_iter().all(|same| same));
+    // As MusicXML files have them: a piano of pitches, here with a tuning all the same.
+    let fitted = changed(|s| s.tracks[1].instrument.kind = InstrumentKind::Pitched);
+    let strings = fitted.score.tracks.iter().map(|t| t.staves[0].tuning.len());
+    assert_eq!(strings.collect::<Vec<_>>(), [6, 0, 0]);
 }
