@@ -30,7 +30,7 @@ const SHAPES = { start: { size: [1100, 760], start: true } };
 // Set → per mock-up what is opened; the first state is also shown in every edge case.
 const SETS = {
   settings: { a: ["audio", "checks", "shortcuts", "docked", "start"], b: ["audio", "checks", "shortcuts", "docked", "start"], c: ["open", "typed", "shortcuts", "start"] },
-  notation: { a: ["note", "bar"], b: ["note", "bar"], c: ["note", "bar"] },
+  notation: { a: ["note", "bar"], b: ["note", "bar", "tuplet"], c: ["note", "bar"] },
   practice: { a: ["open", "playing", "focus"], b: ["open", "playing", "focus"], c: ["open", "playing", "focus"] },
   instruments: { a: ["fretboard", "keyboard", "drums", "left"], b: ["fretboard", "keyboard", "drums"], c: ["fretboard", "drums"] },
   tuner: { a: ["play", "input"], b: ["play", "one"], c: ["play", "bass"] },

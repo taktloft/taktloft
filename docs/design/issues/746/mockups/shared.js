@@ -25,8 +25,8 @@ const glyph = (code, size = 20, up = 0) => `<span class="m-glyph" style="font-si
 const pen = (inner) => `<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
 const ICON = {
   globe: pen('<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20"/>'),
-  look: pen('<circle cx="13.5" cy="6.5" r=".8"/><circle cx="17.5" cy="10.5" r=".8"/><circle cx="8.5" cy="7.5" r=".8"/><circle cx="6.5" cy="12.5" r=".8"/><path d="M12 2a10 10 0 0 0 0 20c1.7 0 2.4-1.700 1.300-2.900-1-1.200-.2-3.100 1.500-3.100H17a5 5 0 0 0 5-5c0-5-4.500-9-10-9Z"/>'),
-  sound: pen('<path d="M11 5 6 9H2v6h4l5 4zM15.500 8.500a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>'),
+  look: pen('<circle cx="13.5" cy="6.5" r=".8"/><circle cx="17.5" cy="10.5" r=".8"/><circle cx="8.5" cy="7.5" r=".8"/><circle cx="6.5" cy="12.5" r=".8"/><path d="M12 2a10 10 0 0 0 0 20c1.7 0 2.4-1.7 1.3-2.9-1-1.2-.2-3.1 1.5-3.100H17a5 5 0 0 0 5-5c0-5-4.5-9-10-9Z"/>'),
+  sound: pen('<path d="M11 5 6 9H2v6h4l5 4zM15.5 8.500a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>'),
   score: pen('<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'),
   keys: pen('<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M18 13h.01M9 13h6"/>'),
   mic: pen('<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/>'),
@@ -72,4 +72,32 @@ function scrollHome() {
   v.x = 0;
   v.y = 0;
   v.requestDraw();
+}
+
+const measure = document.createElement("canvas").getContext("2d");
+/** A music symbol (Bravura) as a drawing cut to its own outline, so it sits in the middle. */
+function sign(codes, size = 22) {
+  const text = [codes].flat().map((c) => String.fromCodePoint(c)).join("");
+  measure.font = "100px Bravura";
+  const b = measure.measureText(text);
+  const [x, y] = [-b.actualBoundingBoxLeft - 2, -b.actualBoundingBoxAscent - 2];
+  const [w, h] = [b.actualBoundingBoxRight + b.actualBoundingBoxLeft + 4, b.actualBoundingBoxAscent + b.actualBoundingBoxDescent + 4];
+  return `<svg class="m-sign" viewBox="${x} ${y} ${w} ${h}" width="${(w * size) / 100}" height="${(h * size) / 100}"><text font-family="Bravura" font-size="100" fill="currentColor">${text}</text></svg>`;
+}
+/** Resolves when the music font can be measured. */
+const fontReady = () => document.fonts.load("100px Bravura", "\uE050");
+
+/** Keeps a popover beside an anchor and inside the window. */
+function beside(anchor, html, width) {
+  const z = zoomOf();
+  const a = anchor.getBoundingClientRect();
+  const p = el(`<div class="mk-pop" style="width:${Math.min(width, innerWidth / z - 12)}px">${html}</div>`);
+  document.body.append(p);
+  const r = p.getBoundingClientRect();
+  const right = a.right + 6 + r.width < innerWidth;
+  const top = Math.max(6, Math.min(right ? a.top - 8 : a.bottom + 4, innerHeight - r.height - 6));
+  p.style.left = `${Math.max(6, right ? a.right + 6 : Math.min(a.left, innerWidth - r.width - 6)) / z}px`;
+  p.style.top = `${top / z}px`;
+  p.style.maxHeight = `${(innerHeight - top - 6) / z}px`;
+  return p;
 }
