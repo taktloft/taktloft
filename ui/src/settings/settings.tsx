@@ -1,41 +1,46 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The settings (issue #96, #93): a panel of the dock ("settings"), closed by default, that
+// The settings (issue #96, #93, #745): a panel of the dock ("settings"), closed by default, that
 // opens floating over the window (the gear in the title bar, Ctrl+,) and can be docked like
 // any panel. On the start page, where the dock is out of sight, the same view opens as a
-// dialog. Sections: General (the language), Appearance (theme, accent colour, sizes),
-// Playback (metronome volume, count-in, speed), Free instruments (downloads.tsx: Surge XT
-// installed or not, Download and Remove), Updates (updates.tsx; only in the desktop app) and
-// Keyboard shortcuts (shortcut-editor.tsx).
+// dialog. The topics are at the left (a list at the top in a narrow panel), a search over all
+// settings and shortcuts above them (widgets/topics.tsx, like Page and style).
 //
-// Every setting is one entry of `SETTINGS`: id, section, label and description (message
-// functions), type, default, how it is stored and how it is applied. The list is exported so
-// a search over every setting and command can enumerate it; `focusSetting(id)` opens the
-// settings at a setting's control. All settings are remembered in localStorage (in the
-// desktop app too: it is the webview's storage), under the keys the app used before.
+// The settings, their groups and topics are app/settings.json and app/settings.ts; a group with
+// more than settings (the downloads, the shortcuts, ...) has it in `EXTRA`.
 
 import "./settings.css";
-import { For, type JSX, Match, onCleanup, onMount, Show, Switch } from "solid-js";
+import { createMemo, For, type JSX, Match, onCleanup, Show, Switch } from "solid-js";
 import { render } from "solid-js/web";
 import { hasDownloadOffers, InstrumentDownloads } from "../downloads";
 import {
-  SETTING_SECTIONS,
+  groupShown,
   type LanguageSetting,
+  searchSettings,
+  SETTING_GROUPS,
+  SETTING_TOPICS,
   type SettingDefinition,
+  type SettingGroup,
   SETTINGS,
-  settingsRoots,
   setSetting,
+  setSettingsQuery,
+  setSettingsTopic,
+  settingShown,
+  settingsQuery,
+  settingsRoots,
+  settingsTopic,
   settingValue,
+  showGroupWhen,
 } from "../app/settings";
-import { CURSOR_FIELDS, SELECTION_FIELDS, type StatusFieldDefinition } from "../app/statusbar";
 import { Icon } from "../icon";
 import { hasUpdates, UpdatePanel } from "../updates";
 import { m, runningLanguage, systemLanguage } from "../i18n";
-import { ShortcutEditor } from "../shortcut-editor";
+import { findCommands, ShortcutEditor } from "../shortcut-editor";
 import type { PanelDefinition } from "../shell/registry";
 import { shortcutLabel } from "../shortcuts";
 import { ACCENT_PRESETS, type Accent, type AccentPreset, DEFAULT_ACCENT, isPreset, oklchHex } from "../theme";
+import { TopicPanel } from "../widgets/topics";
 
 // ---- The view ---------------------------------------------------------------------------------
 
@@ -173,7 +178,9 @@ function SettingControl(props: { def: SettingDefinition }): JSX.Element {
       <Match when={def.type === "toggle"}>
         <input
           type="checkbox"
+          class="style-switch"
           id={controlId}
+          aria-describedby={def.description ? `setting-hint-${def.id}` : undefined}
           data-setting-control={def.id}
           checked={settingValue<boolean>(def.id)}
           onChange={(e) => setSetting(def.id, e.currentTarget.checked)}
@@ -224,61 +231,88 @@ function SettingRow(props: { def: SettingDefinition }): JSX.Element {
   );
 }
 
-/** The status bar (#723): the tips, then the overview's fields in two columns. */
-function StatusBarSettings(): JSX.Element {
-  const row = (id: string) => <SettingRow def={SETTINGS.find((s) => s.id === id)!} />;
-  const column = (title: string, fields: readonly StatusFieldDefinition[]) => (
-    <div class="setting-column" role="group" aria-label={title}>
-      <h3>{title}</h3>
-      <For each={fields}>{(field) => row(field.setting)}</For>
-    </div>
-  );
-  return (
-    <>
-      {row("statusTips")}
-      <p class="setting-subheading">{m.settingsStatusFields()}</p>
-      <div class="setting-columns">
-        {column(m.statusGroupCursor(), CURSOR_FIELDS)}
-        {column(m.statusGroupSelection(), SELECTION_FIELDS)}
-      </div>
-    </>
-  );
+// ---- The groups -------------------------------------------------------------------------------
+
+showGroupWhen("updates", hasUpdates); // Only where the host updates itself (not in a browser, #252).
+showGroupWhen("instruments", hasDownloadOffers); // Only where there are any (not on macOS, #383).
+
+/** What a group shows below its settings. */
+const EXTRA: Partial<Record<SettingGroup, () => JSX.Element>> = {
+  updates: () => <UpdatePanel />,
+  instruments: () => <InstrumentDownloads />,
+  shortcuts: () => <ShortcutEditor />,
+};
+
+interface ShownGroup {
+  id: SettingGroup;
+  title: string;
+  settings: SettingDefinition[];
+  /** Also what `EXTRA` has (not when the search found only some of the settings). */
+  whole: boolean;
+  /** Only the shortcuts with this in their name or keys. */
+  commands?: string;
+}
+
+const settingsOf = (group: SettingGroup) => SETTINGS.filter((s) => s.group === group && settingShown(s));
+
+function groupsOfTopic(topic: string): ShownGroup[] {
+  return SETTING_GROUPS.filter((g) => g.topic === topic && groupShown(g.id)).map((g) => ({
+    id: g.id,
+    title: g.title(),
+    settings: settingsOf(g.id),
+    whole: true,
+  }));
+}
+
+function groupsFound(query: string): ShownGroup[] {
+  const found = searchSettings(query);
+  return SETTING_GROUPS.flatMap((g): ShownGroup[] => {
+    const settings = found.get(g.id);
+    const topic = SETTING_TOPICS.find((t) => t.id === g.topic)?.title() ?? "";
+    const title = `${topic} › ${g.title()}`;
+    if (settings) return [{ id: g.id, title, settings: settings === "all" ? settingsOf(g.id) : settings, whole: settings === "all" }];
+    if (g.id === "shortcuts" && findCommands(query).length > 0) return [{ id: g.id, title, settings: [], whole: false, commands: query }];
+    return [];
+  });
 }
 
 /** The settings, as the panel and the dialog show them. */
 export function SettingsView(): JSX.Element {
-  let root!: HTMLDivElement;
-  onMount(() => settingsRoots.add(root));
-  onCleanup(() => settingsRoots.delete(root));
+  // A child's `ref` comes after this component's onMount, so the root is registered there.
+  let root: HTMLDivElement | undefined;
+  onCleanup(() => root && settingsRoots.delete(root));
+  const topics = () => SETTING_TOPICS.filter((t) => SETTING_GROUPS.some((g) => g.topic === t.id && groupShown(g.id)));
+  const query = () => settingsQuery().trim();
+  const groups = createMemo(() => (query() ? groupsFound(query()) : groupsOfTopic(settingsTopic())));
   return (
-    <div class="settings" ref={root}>
-      <For each={SETTING_SECTIONS}>
-        {(section) => (
-          // Free instruments to download (#383): only where there are any (not on macOS).
-          // Updates (#252): only where the host updates itself (not in a browser).
-          <Show when={(section.id !== "instruments" || hasDownloadOffers()) && (section.id !== "updates" || hasUpdates())}>
-            <section class="settings-section" data-section={section.id} aria-labelledby={`settings-${section.id}`}>
-              <h2 id={`settings-${section.id}`}>{section.title()}</h2>
-              <Switch fallback={<For each={SETTINGS.filter((s) => s.section === section.id)}>{(def) => <SettingRow def={def} />}</For>}>
-                <Match when={section.id === "statusbar"}>
-                  <StatusBarSettings />
-                </Match>
-                <Match when={section.id === "shortcuts"}>
-                  <ShortcutEditor />
-                </Match>
-                <Match when={section.id === "instruments"}>
-                  <InstrumentDownloads />
-                </Match>
-                <Match when={section.id === "updates"}>
-                  <For each={SETTINGS.filter((s) => s.section === section.id)}>{(def) => <SettingRow def={def} />}</For>
-                  <UpdatePanel />
-                </Match>
-              </Switch>
-            </section>
-          </Show>
+    <TopicPanel
+      class="settings"
+      ref={(element) => {
+        root = element;
+        settingsRoots.add(element);
+      }}
+      topics={topics()}
+      topic={settingsTopic()}
+      onTopic={setSettingsTopic}
+      query={settingsQuery()}
+      onQuery={setSettingsQuery}
+      listLabel={m.settingsTopics()}
+      searchLabel={m.settingsSearch()}
+    >
+      <p class="pending" role="status">
+        {query() && groups().length === 0 ? m.settingsNothingFound({ query: query() }) : ""}
+      </p>
+      <For each={groups()}>
+        {(group) => (
+          <section class="settings-section" data-section={group.id} aria-labelledby={`settings-${group.id}`}>
+            <h3 id={`settings-${group.id}`}>{group.title}</h3>
+            <For each={group.settings}>{(def) => <SettingRow def={def} />}</For>
+            <Show when={group.whole}>{EXTRA[group.id]?.()}</Show>
+            <Show when={group.commands}>{(text) => <ShortcutEditor only={text()} />}</Show>
+          </section>
         )}
       </For>
-    </div>
+    </TopicPanel>
   );
 }
 
@@ -311,7 +345,7 @@ export const settingsPanel: PanelDefinition = {
   shortcut: "panelSettings",
   global: true,
   rail: false,
-  float: { width: 560, height: 640 },
+  float: { width: 760, height: 640 },
   component: () => <SettingsView />,
 };
 
@@ -355,6 +389,6 @@ export function toggleSettingsDialog(onChange: () => void): void {
   });
   dialog = element;
   element.showModal();
-  element.querySelector<HTMLElement>("[data-setting-control]")?.focus();
+  element.querySelector<HTMLElement>(".style-search input")?.focus();
   onChange();
 }

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "settingsTopics": "Themen",
+  "settingsSearch": "Einstellungen durchsuchen",
+  "settingsNothingFound": "Keine Einstellung und kein Tastenkürzel enthält „{query}“.",
+  "settingsTopicInstruments": "Instrumente",
+  "settingsTopicShortcuts": "Tastenkürzel",
+  "settingsGroupInterface": "Oberfläche",
+  "settingsGroupScore": "Partitur",
+  "settingsGroupMetronome": "Metronom",
+  "settingsGroupStart": "Beim Start von Taktloft",
+  "settingsGroupTips": "Tipps",
+  "settingsGroupCursorFields": "Felder für den Cursor",
+  "settingsGroupSelectionFields": "Felder für eine Auswahl"
+}

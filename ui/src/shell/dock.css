@@ -103,6 +103,35 @@ body[data-layout="focus"] .dockview-theme-taktloft .dv-resize-container {
   display: none;
 }
 
+/* The edges and corners that resize a floating panel: the panel covers dockview's inside the
+   box, so they reach 6 px out of it. */
+.dockview-theme-taktloft .dv-resize-container {
+  & > .dv-resize-handle-left,
+  & > .dv-resize-handle-right {
+    width: 10px;
+  }
+  & > .dv-resize-handle-top,
+  & > .dv-resize-handle-bottom {
+    height: 10px;
+  }
+  & > :is(.dv-resize-handle-topleft, .dv-resize-handle-topright, .dv-resize-handle-bottomleft, .dv-resize-handle-bottomright) {
+    width: 14px;
+    height: 14px;
+  }
+  & > :is(.dv-resize-handle-left, .dv-resize-handle-topleft, .dv-resize-handle-bottomleft) {
+    left: -6px;
+  }
+  & > :is(.dv-resize-handle-right, .dv-resize-handle-topright, .dv-resize-handle-bottomright) {
+    right: -6px;
+  }
+  & > :is(.dv-resize-handle-top, .dv-resize-handle-topleft, .dv-resize-handle-topright) {
+    top: -6px;
+  }
+  & > :is(.dv-resize-handle-bottom, .dv-resize-handle-bottomleft, .dv-resize-handle-bottomright) {
+    bottom: -6px;
+  }
+}
+
 /* Corner handles (corners.ts): where a vertical and a horizontal splitter meet, a small square
    with the four-way cursor drags both. It lights up like a splitter. */
 .tl-corner-layer {

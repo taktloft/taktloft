@@ -1,0 +1,50 @@
+{
+  "topics": [
+    {"id": "general", "title": "settingsGeneral"},
+    {"id": "appearance", "title": "settingsAppearance"},
+    {"id": "playback", "title": "settingsPlayback"},
+    {"id": "statusbar", "title": "settingsStatusBar"},
+    {"id": "instruments", "title": "settingsTopicInstruments"},
+    {"id": "shortcuts", "title": "settingsTopicShortcuts"}
+  ],
+  "groups": [
+    {"id": "language", "topic": "general", "title": "settingsLanguage", "docs": "/getting-started/settings/#language"},
+    {"id": "updates", "topic": "general", "title": "settingsUpdates", "docs": "/getting-started/settings/#updates", "only": "installed"},
+    {"id": "interface", "topic": "appearance", "title": "settingsGroupInterface", "docs": "/getting-started/settings/#theme"},
+    {"id": "score", "topic": "appearance", "title": "settingsGroupScore", "docs": "/getting-started/settings/#score-size-when-a-song-opens"},
+    {"id": "metronome", "topic": "playback", "title": "settingsGroupMetronome", "docs": "/getting-started/settings/#playback"},
+    {"id": "start", "topic": "playback", "title": "settingsGroupStart", "docs": "/getting-started/settings/#playback"},
+    {"id": "tips", "topic": "statusbar", "title": "settingsGroupTips", "docs": "/getting-started/status-bar/"},
+    {"id": "cursorFields", "topic": "statusbar", "title": "settingsGroupCursorFields", "docs": "/getting-started/status-bar/"},
+    {"id": "selectionFields", "topic": "statusbar", "title": "settingsGroupSelectionFields", "docs": "/getting-started/status-bar/"},
+    {"id": "instruments", "topic": "instruments", "title": "settingsInstruments", "docs": "/how-to/install-free-instruments/"},
+    {"id": "shortcuts", "topic": "shortcuts", "title": "settingsShortcuts", "docs": "/getting-started/settings/#keyboard-shortcuts"}
+  ],
+  "settings": [
+    {"id": "language", "group": "language", "label": "settingsLanguage", "hint": "settingsLanguageHint", "default": "system", "shown": "languageSystem"},
+    {"id": "checkUpdates", "group": "updates", "label": "settingsCheckUpdates", "hint": "settingsCheckUpdatesHint", "default": true},
+    {"id": "prereleases", "group": "updates", "label": "settingsPrereleases", "hint": "settingsPrereleasesHint", "default": false},
+    {"id": "theme", "group": "interface", "label": "settingsTheme", "default": "system", "shown": "themeSystem"},
+    {"id": "accent", "group": "interface", "label": "settingsAccent", "hint": "settingsAccentHint", "default": "red", "shown": "accentRed"},
+    {"id": "uiSize", "group": "interface", "label": "settingsUiSize", "hint": "settingsUiSizeHint", "default": 100, "unit": "%"},
+    {"id": "scoreSize", "group": "score", "label": "settingsScoreSize", "hint": "settingsHint", "default": 100, "unit": "%", "key": "zoomReset"},
+    {"id": "trackHeaders", "group": "score", "label": "settingsTrackHeaders", "hint": "settingsTrackHeadersHint", "default": true},
+    {"id": "metronomeVolume", "group": "metronome", "label": "metronomeVolume", "default": 0, "unit": "dB"},
+    {"id": "countIn", "group": "start", "label": "settingsCountIn", "default": false},
+    {"id": "speed", "group": "start", "label": "settingsSpeed", "hint": "settingsPlaybackHint", "default": 100, "unit": "%"},
+    {"id": "statusTips", "group": "tips", "label": "settingsStatusTips", "hint": "settingsStatusTipsHint", "default": true},
+    {"id": "statusTrack", "group": "cursorFields", "label": "statusFieldTrack", "default": true},
+    {"id": "statusBar", "group": "cursorFields", "label": "statusFieldBar", "default": true},
+    {"id": "statusBeat", "group": "cursorFields", "label": "statusFieldBeat", "default": true},
+    {"id": "statusNote", "group": "cursorFields", "label": "statusFieldNote", "default": true},
+    {"id": "statusValue", "group": "cursorFields", "label": "statusFieldValue", "default": true},
+    {"id": "statusVoice", "group": "cursorFields", "label": "statusFieldVoice", "default": true},
+    {"id": "statusFill", "group": "cursorFields", "label": "statusFieldFill", "default": false},
+    {"id": "statusBars", "group": "selectionFields", "label": "statusFieldBars", "default": true},
+    {"id": "statusBeats", "group": "selectionFields", "label": "statusFieldBeats", "default": true},
+    {"id": "statusNotes", "group": "selectionFields", "label": "statusFieldNotes", "default": true},
+    {"id": "statusTracks", "group": "selectionFields", "label": "statusFieldTracks", "default": true},
+    {"id": "statusRange", "group": "selectionFields", "label": "statusFieldRange", "default": true},
+    {"id": "statusLength", "group": "selectionFields", "label": "statusFieldLength", "default": true}
+  ]
+}

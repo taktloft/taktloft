@@ -2,19 +2,24 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: Settings
-description: Choose the language, the theme and the accent colour, the sizes, playback defaults and your own keyboard shortcuts.
+description: Find a setting; choose the language, the theme and the accent colour, the sizes, playback defaults and your own keyboard shortcuts.
 sidebar:
   order: 9
 ---
 
-Press <kbd>Ctrl</kbd>+<kbd>,</kbd> or click the gear at the right end of the title bar. Every
-change applies at once and is remembered. The settings come in groups: **General**,
-**Appearance**, **Status bar**, **Playback**, **Free instruments** and **Updates** (in the
-installed app), and **Keyboard shortcuts**.
+Press <kbd>Ctrl</kbd>+<kbd>,</kbd> or click the gear at the right end of the title bar. Choose
+a topic at the left, or type what you look for into **Search settings**: it looks through every
+topic and the keyboard shortcuts, and <kbd>Esc</kbd> clears it. Every change applies at once
+and is remembered on this computer. The [settings reference](/reference/settings/) lists every
+setting with its default.
 
-The settings are a panel: they float over the score, and you can dock them like any panel
-([Move a panel](/getting-started/panels/#move-a-panel)). The gear or <kbd>Ctrl</kbd>+<kbd>,</kbd>
-in the settings closes them.
+The settings are a panel that floats over the score. Drag an edge or a corner to resize it; it
+opens at that size again. You can also dock it like any panel
+([Move a panel](/getting-started/panels/#move-a-panel)); where it is narrow, the topics are a
+list at the top. The gear or <kbd>Ctrl</kbd>+<kbd>,</kbd> in the settings closes them.
+
+With the keyboard, <kbd>↑</kbd> and <kbd>↓</kbd> go through the topics and <kbd>Enter</kbd>
+opens one. <kbd>Ctrl</kbd>+<kbd>K</kbd> finds a setting by its name and opens it.
 
 ## Language
 
@@ -90,8 +95,8 @@ automatically** and **Also offer pre-releases**
 
 ## Keyboard shortcuts
 
-Every shortcut, grouped by where it works. Type in the search field to find a command by name
-or by key, such as `loop` or `ctrl+s`.
+The topic **Shortcuts** has every shortcut, grouped by where it works. Search for a command by
+its name or its key, such as `loop` or `ctrl+s`.
 
 - **Change a key:** click it and press the new keys. <kbd>Esc</kbd> cancels;
   <kbd>Backspace</kbd> or <kbd>Delete</kbd> removes the key.

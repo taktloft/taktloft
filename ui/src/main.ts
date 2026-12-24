@@ -45,9 +45,11 @@ import {
   loadScoreSize,
   loadUiSize,
   onSetting,
+  SETTING_TOPICS,
   SETTINGS,
   setSetting,
   setSettingsOpener,
+  setSettingsTopic,
 } from "./app/settings";
 import { SettingsButton, settingsDialogOpen, settingsPanel, toggleSettingsDialog } from "./settings/settings";
 import { shortcutCommands } from "./shortcuts";
@@ -449,7 +451,7 @@ const harness = {
   /** The colour engine, for the contrast sweep in scripts/layout.mjs. */
   theme: { tokens: themeTokens, contrastChecks, oklchHex },
   /** The settings and the shortcuts (scripts/settings.mjs). */
-  settings: { SETTINGS, focusSetting, shortcutCommands, setSetting },
+  settings: { SETTINGS, SETTING_TOPICS, focusSetting, shortcutCommands, setSetting, showTopic: setSettingsTopic },
   benchKeys: (count: number) => benchKeys(view, transport, count),
   benchIpc: (rounds?: number) => benchIpc(transport, rounds),
   firstPage: 0,

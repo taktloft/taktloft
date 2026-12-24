@@ -12,7 +12,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { launchBrowser } from "./browser.mjs";
+import { launchBrowser, settingsTopic } from "./browser.mjs";
 
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8327/";
 const browser = await launchBrowser({
@@ -135,9 +135,10 @@ await page.keyboard.press("Escape");
 
 await page.click("#settings");
 await page.waitForSelector(".settings");
+await settingsTopic(page, "instruments");
 const row = page.locator('[data-download-setting="surge-xt"]');
 await row.waitFor({ timeout: 5000 }).catch(() => undefined);
-check("the settings list the free instruments", (await page.locator('.settings-section[data-section="instruments"] h2').textContent()) === "Free instruments");
+check("the settings list the free instruments", (await page.locator('.settings-section[data-section="instruments"] h3').textContent()) === "Free instruments");
 check("Surge XT installed, with its version", /Installed \(version 1\.3\.4\)/.test(await row.innerText()), await row.innerText());
 await row.locator(".download-remove").click();
 check("Remove takes it away", await waitFor(async () => !(await offer()).installed));

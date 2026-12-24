@@ -14,7 +14,7 @@
 //
 // On Windows, CHROMIUM can name Edge (msedge.exe), the engine of WebView2.
 
-import { launchBrowser } from "./browser.mjs";
+import { launchBrowser, settingsTopic } from "./browser.mjs";
 
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
 const shotsAt = process.argv.indexOf("--shots");
@@ -167,6 +167,7 @@ for (const size of SIZES) {
   // The gear opens the settings, floating inside the window, and closes them again.
   await click(page, "#settings");
   await page.waitForSelector(".settings", { timeout: 3000 }).catch(() => undefined);
+  await settingsTopic(page, "appearance");
   const settings = await box(page, ".settings");
   check(settings !== null, `${label}: the gear opens the settings`);
   if (settings) check(inside(settings), `${label}: the settings are inside the window`);
@@ -213,7 +214,8 @@ for (const size of SIZES) {
 {
   const page = await open(100);
   await click(page, "#settings");
-  await page.waitForSelector("#setting-uiSize");
+  await page.waitForSelector(".settings");
+  await settingsTopic(page, "appearance");
   await page.selectOption("#setting-uiSize", "150");
   check((await zoomOf(page)) === "1.35", `choosing 150 % applies at once (--ui-zoom ${await zoomOf(page)})`);
   check((await page.evaluate(() => localStorage.getItem("uiSize"))) === "150", "and is stored");
