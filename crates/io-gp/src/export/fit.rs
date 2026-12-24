@@ -333,6 +333,10 @@ fn fit_chord(chord: &mut Chord, issues: &mut Issues) {
         *finger = finger.filter(|_| fret.is_some());
     }
     for &barre in old.barres.iter().filter(|&&b| b > 0) {
+        if barres(&frets, &fingers).contains(&barre) {
+            // A finger has it already.
+            continue;
+        }
         let on_it = || frets.iter().map(move |&fret| fret == Some(barre));
         let free = fingers.iter().zip(on_it());
         if free.filter(|&(finger, on)| on && finger.is_none()).count() < 2 {

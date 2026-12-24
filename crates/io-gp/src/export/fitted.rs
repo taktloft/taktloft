@@ -320,6 +320,9 @@ fn a_barre_is_a_finger_on_several_strings() {
     assert_eq!(diagram([1, 3, 2, 1], vec![], 1), barre);
     let three = (vec![index, ring, index, index], vec![1], true);
     assert_eq!(diagram([1, 3, 1, 1], vec![none, ring], 1), three);
+    // Another finger has it already: the other strings keep theirs open.
+    let other = (vec![ring, ring, none, none], vec![1], true);
+    assert_eq!(diagram([1, 1, 1, 1], vec![ring, ring], 1), other);
     // On one string, or on open ones, it is none.
     let lost = (vec![], vec![], false);
     assert_eq!(diagram([1, 3, 3, 2], vec![], 1), lost);
