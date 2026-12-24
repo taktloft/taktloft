@@ -14,7 +14,7 @@
 
 mod reads;
 
-use model::{Duration, Dynamic, Id, NoteValue, Tuplet};
+use model::{Duration, Dynamic, Id, NoteValue, Ratio, Tuplet};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 use ts_rs::TS;
@@ -158,6 +158,9 @@ pub struct DurationJson {
     pub dots: u8,
     #[serde(default)]
     pub tuplet: Option<[u8; 2]>,
+    /// The tuplet that `tuplet` is inside of (#181): `[5, 4]` for a triplet in a quintuplet.
+    #[serde(default)]
+    pub outer_tuplet: Option<[u8; 2]>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, TS)]
@@ -767,6 +770,7 @@ pub fn duration_json(d: Duration) -> DurationJson {
         value: VALUE_NAMES[d.value as usize].into(),
         dots: d.dots,
         tuplet: d.tuplet.map(|t| [t.actual, t.normal]),
+        outer_tuplet: d.tuplet.and_then(|t| t.outer).map(|t| [t.actual, t.normal]),
     }
 }
 
@@ -780,10 +784,24 @@ pub fn parse_duration(d: &DurationJson) -> Result<Duration, Error> {
     if d.dots > 3 {
         return Err(Error::Request("too many dots".into()));
     }
-    let tuplet = match d.tuplet {
-        Some([actual, normal]) if actual >= 2 && normal >= 1 => Some(Tuplet::new(actual, normal)),
-        Some(_) => return Err(Error::Request("not a tuplet".into())),
-        None => None,
+    let ratio = |pair: Option<[u8; 2]>| match pair {
+        Some([actual, normal]) if actual >= 2 && normal >= 1 => {
+            Ok(Some(Ratio::new(actual, normal)))
+        }
+        Some(_) => Err(Error::Request("not a tuplet".into())),
+        None => Ok(None),
+    };
+    let tuplet = match (ratio(d.tuplet)?, ratio(d.outer_tuplet)?) {
+        (None, None) => None,
+        (Some(inner), outer) => Some(Tuplet {
+            outer,
+            ..Tuplet::new(inner.actual, inner.normal)
+        }),
+        (None, Some(_)) => {
+            return Err(Error::Request(
+                "an outer tuplet without an inner one".into(),
+            ));
+        }
     };
     Ok(Duration {
         value,

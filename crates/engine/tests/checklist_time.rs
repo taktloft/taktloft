@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The songs of `docs/testing/m06/02-time.md`: [`song`] has a pickup bar (#399), simile signs
-//! (#179) and fermatas (#175), as a Taktloft, a Guitar Pro and a MusicXML file.
+//! (#179) and fermatas (#175), as a Taktloft, a Guitar Pro and a MusicXML file; the tuplets
+//! (#181) have three files of their own.
 //!
 //! After a change, write the files again and check the steps:
 //!
@@ -20,6 +21,8 @@ use timing::Rational;
 
 #[path = "fixtures/m05_song.rs"]
 mod m05_song;
+#[path = "fixtures/tuplets.rs"]
+mod tuplets;
 
 const FILES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/testing/m06/files/");
 
@@ -151,12 +154,13 @@ fn update(name: &str, made: impl FnOnce() -> Vec<u8>) -> Vec<u8> {
     std::fs::read(&path).unwrap()
 }
 
-#[test]
-fn the_taktloft_file_is_the_song() {
-    let made = Engine::from_score(song()).unwrap();
-    let file = update("time.tlft", || {
+/// Writes a song's Taktloft file, if asked, and compares it.
+fn taktloft_file(name: &str, song: Score) {
+    let title = song.meta.title.clone();
+    let made = Engine::from_score(song).unwrap();
+    let file = update(name, || {
         let out = NativeOut {
-            title: &song().meta.title,
+            title: &title,
             level: FORMAT_LEVEL,
             snapshot: &made.document().snapshot().unwrap(),
             ..Default::default()
@@ -167,20 +171,50 @@ fn the_taktloft_file_is_the_song() {
     assert!(opened.document().score() == made.document().score());
 }
 
+/// The same for its Guitar Pro and MusicXML files; answers those.
+fn other_files(name: &str, song: &Score) -> [Vec<u8>; 2] {
+    let gp = update(&format!("{name}.gp"), || {
+        let file = io_gp::export(song.clone(), None, &mut |_| true);
+        file.unwrap().unwrap()
+    });
+    let musicxml = update(&format!("{name}.musicxml"), || {
+        let staves = io_musicxml::Staves::Shown;
+        let file = io_musicxml::export(song.clone(), None, staves, &mut |_| true);
+        file.unwrap().into_bytes()
+    });
+    [gp, musicxml]
+}
+
+#[test]
+fn the_taktloft_files_are_the_songs() {
+    taktloft_file("time.tlft", song());
+    taktloft_file("tuplets.tlft", tuplets::score());
+}
+
+/// The note values of every bar are the same in the other two files.
+#[test]
+fn the_other_files_have_the_same_tuplets() {
+    let song = tuplets::score();
+    let values = |score: &Score| -> Vec<Vec<Duration>> {
+        let bars = score.tracks[0].staves[0].bars.iter();
+        bars.map(|b| b.voices[0].beats.iter().map(|b| b.duration).collect())
+            .collect()
+    };
+    for bar in values(&song) {
+        let length = bar.iter().map(|d| d.length());
+        assert_eq!(length.fold(Rational::ZERO, |a, b| a + b), Rational::ONE);
+    }
+    for file in other_files("tuplets", &song) {
+        let (opened, _) = Engine::from_bytes(&file).unwrap();
+        assert_eq!(values(opened.document().score()), values(&song));
+    }
+}
+
 /// What the steps look at also comes out of the other two files.
 #[test]
 fn the_other_files_have_the_same_marks() {
-    let gp = update("time.gp", || {
-        let file = io_gp::export(song(), None, &mut |_| true);
-        file.unwrap().unwrap()
-    });
-    let musicxml = update("time.musicxml", || {
-        let staves = io_musicxml::Staves::Shown;
-        let file = io_musicxml::export(song(), None, staves, &mut |_| true);
-        file.unwrap().into_bytes()
-    });
     let song = song();
-    for file in [gp, musicxml] {
+    for file in other_files("time", &song) {
         let (opened, _) = Engine::from_bytes(&file).unwrap();
         let score = opened.document().score();
         assert_eq!(score.bar_length(0), Rational::new(1, 4));

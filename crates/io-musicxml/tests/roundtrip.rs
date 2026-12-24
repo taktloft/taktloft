@@ -60,6 +60,11 @@ fn tidy(score: &mut Score) {
                         voice.beats.retain_mut(|beat| {
                             let tuplet = beat.duration.tuplet.filter(|_| tuplets);
                             beat.duration.tuplet = tuplet.filter(|t| t.actual != t.normal);
+                            if let Some(tuplet) = &mut beat.duration.tuplet {
+                                // Grace notes have no brackets that say which two it is in.
+                                let outer = tuplet.outer.filter(|_| beat.grace.is_none());
+                                tuplet.outer = outer.filter(|t| t.actual != t.normal);
+                            }
                             if !tuplets {
                                 beat.duration.dots = 0;
                             }

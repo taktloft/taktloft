@@ -124,7 +124,7 @@ impl Ratio {
     }
 
     /// How long a note is in it, as a share of what it is without.
-    fn factor(self) -> Rational {
+    pub(crate) fn factor(self) -> Rational {
         Rational::new(i64::from(self.normal), i64::from(self.actual))
     }
 

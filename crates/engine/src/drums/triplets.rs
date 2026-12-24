@@ -34,7 +34,7 @@ pub(crate) fn has_beats(time: &timing::TimeSignature) -> bool {
 
 /// Whether a tuplet is a triplet (3:2, or 6:4 as Guitar Pro writes 16th triplets).
 pub(crate) fn is_triplet(tuplet: Tuplet) -> bool {
-    matches!((tuplet.actual, tuplet.normal), (3, 2) | (6, 4))
+    tuplet.outer.is_none() && matches!((tuplet.actual, tuplet.normal), (3, 2) | (6, 4))
 }
 
 /// Whether a note at `onset` of a beat with `tuplet` can stand on a grid cell: straight values

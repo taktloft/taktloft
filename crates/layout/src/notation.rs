@@ -8,7 +8,7 @@
 //! it, 8 the bottom line of a five-line staff; negative is above the staff. A step is half a
 //! staff space, so a position's y is `position * 0.5` below the top line.
 
-use model::{Bar, Bend, Clef, DirectionJump, DirectionTarget, KeySignature, NoteValue, Tuplet};
+use model::{Bar, Bend, Clef, DirectionJump, DirectionTarget, KeySignature, NoteValue};
 use timing::{Rational, TimeSignature};
 
 use crate::glyphs::Smufl;
@@ -392,38 +392,6 @@ pub fn target_signs(target: DirectionTarget) -> (&'static [Smufl], &'static str)
     }
 }
 
-/// Splits a voice's beats into tuplet groups. `beats` holds each beat's tuplet and written
-/// length (value and dots, without the tuplet); returns index ranges. A group is a run of
-/// beats with the same tuplet that is complete: its written lengths add up to `actual` times
-/// a plain note value at least as long as its first beat's (3 eighths, eighth + quarter,
-/// 3 quarters, eighth + eighth + quarter + quarter, …). The beats of a run that never
-/// completes form one group.
-pub fn tuplet_groups(beats: &[(Option<Tuplet>, Rational)]) -> Vec<std::ops::Range<usize>> {
-    let mut groups = Vec::new();
-    let mut k = 0;
-    while k < beats.len() {
-        let Some(tuplet) = beats[k].0 else {
-            k += 1;
-            continue;
-        };
-        let start = k;
-        let first = beats[k].1;
-        let mut total = Rational::ZERO;
-        while k < beats.len() && beats[k].0 == Some(tuplet) {
-            total += beats[k].1;
-            k += 1;
-            let unit = total * Rational::new(1, i64::from(tuplet.actual.max(1)));
-            let fraction = unit.num() == 1 && (unit.den() as u64).is_power_of_two();
-            let multiple = unit.den() == 1 && (unit.num() as u64).is_power_of_two();
-            if (fraction || multiple) && unit >= first {
-                break;
-            }
-        }
-        groups.push(start..k);
-    }
-    groups
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -535,34 +503,5 @@ mod tests {
         assert_eq!(volta_label(0b11), "1., 2.");
         assert_eq!(volta_label(0b111), "1.\u{2013}3.");
         assert_eq!(volta_label(0b11101), "1., 3.\u{2013}5.");
-    }
-
-    #[test]
-    fn tuplet_grouping() {
-        let triplet = Some(Tuplet::new(3, 2));
-        let eighth = Rational::new(1, 8);
-        let quarter = Rational::new(1, 4);
-        // Six triplet eighths: two groups.
-        let beats = vec![(triplet, eighth); 6];
-        assert_eq!(tuplet_groups(&beats), vec![0..3, 3..6]);
-        // Eighth + quarter, then a plain quarter.
-        let beats = vec![(triplet, eighth), (triplet, quarter), (None, quarter)];
-        assert_eq!(tuplet_groups(&beats), vec![0..2]);
-        // A quarter-note triplet with an eighth pair inside.
-        let beats = vec![
-            (triplet, quarter),
-            (triplet, eighth),
-            (triplet, eighth),
-            (triplet, quarter),
-        ];
-        assert_eq!(tuplet_groups(&beats), vec![0..4]);
-        // Two eighths and two quarters: three quarters, one group.
-        let beats = vec![
-            (triplet, eighth),
-            (triplet, eighth),
-            (triplet, quarter),
-            (triplet, quarter),
-        ];
-        assert_eq!(tuplet_groups(&beats), vec![0..4]);
     }
 }

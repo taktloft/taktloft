@@ -54,6 +54,7 @@ mod simile;
 mod spelling;
 mod stylesheet;
 mod track;
+mod tuplets;
 
 pub use automation::{
     AutomationLane, AutomationPoint, AutomationTarget, CurveShape, EXPONENTIAL_STEEPNESS,
@@ -96,6 +97,7 @@ pub use track::{
     DrumGroup, DrumLane, DrumLanes, DrumPiece, GpSound, Humanize, Instrument, InstrumentKind,
     Notation, Pickup, Track,
 };
+pub use tuplets::{TupletGroup, tuplet_groups};
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Score {

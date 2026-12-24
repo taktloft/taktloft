@@ -18,8 +18,8 @@ use model::{
     DrumLanes, DrumPiece, Duration, Dynamic, Fade, Fermata, FermataKind, Finger, GpSound, Grace,
     Groove, GrooveTemplate, Hairpin, Harmonic, Humanize, Id, IdGen, Instrument, InstrumentKind,
     KeySignature, MAX_MARGIN_MM, MAX_STRUM_EARLY, MasterBar, MasterBarProperties, Meta, Notation,
-    Note, NoteEffects, NotePitch, NoteValue, Paper, Pickup, STAFF_SIZE_MM, Score, Section, Simile,
-    Slap, Staff, Stroke, StrokeDirection, StrokeKind, StyleField, StyleValue, Stylesheet,
+    Note, NoteEffects, NotePitch, NoteValue, Paper, Pickup, Ratio, STAFF_SIZE_MM, Score, Section,
+    Simile, Slap, Staff, Stroke, StrokeDirection, StrokeKind, StyleField, StyleValue, Stylesheet,
     SwingGrid, TempoChange, Track, TripletFeel, Tuplet, Voice, set_fermata,
 };
 use proptest::collection::vec;
@@ -72,16 +72,26 @@ const NOTE_VALUES: [NoteValue; 11] = [
     NoteValue::TwoHundredFiftySixth,
 ];
 
+/// A tuplet, now and then inside another one.
+pub fn tuplet() -> impl Strategy<Value = Tuplet> {
+    let ratio = || (2u8..=9, 1u8..=8).prop_map(|(actual, normal)| Ratio::new(actual, normal));
+    let outer = option::weighted(0.3, ratio());
+    (ratio(), outer).prop_map(|(own, outer)| Tuplet {
+        outer,
+        ..Tuplet::new(own.actual, own.normal)
+    })
+}
+
 pub fn duration() -> impl Strategy<Value = Duration> {
     (
         select(NOTE_VALUES.to_vec()),
         0u8..=2,
-        option::weighted(0.3, (2u8..=9, 1u8..=8)),
+        option::weighted(0.3, tuplet()),
     )
         .prop_map(|(value, dots, tuplet)| Duration {
             value,
             dots,
-            tuplet: tuplet.map(|(actual, normal)| Tuplet::new(actual, normal)),
+            tuplet,
         })
 }
 

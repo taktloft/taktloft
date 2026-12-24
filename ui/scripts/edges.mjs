@@ -290,6 +290,9 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
     // for texts has one to offer (#138).
     await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
     await page.evaluate(() => window.taktloft.editorApi.set({ beatEffects: { stroke: "brushDown", text: "with distortion" } }, true));
+    // The row for any tuplet is open (#181).
+    const tuplet = page.getByRole("button", { name: /^Any tuplet/ }).first();
+    if (await tuplet.count()) await tuplet.evaluate((el) => el.click());
     await checkPart(page, `${label} default layout`, null, stress);
     if (shots) await page.screenshot({ path: `${shots}/${label}.png` });
 

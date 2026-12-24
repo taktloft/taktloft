@@ -8,8 +8,8 @@ use std::fmt::Display;
 
 use model::{
     Beat, Bend, Clef, Duration, Dynamic, Fade, Grace, Hairpin, Id, InstrumentKind, KeySignature,
-    Note, NotePitch, NoteValue, Score, Simile, Slap, Staff, StrokeDirection, StrokeKind, Track,
-    spell,
+    Note, NotePitch, NoteValue, Ratio, Score, Simile, Slap, Staff, StrokeDirection, StrokeKind,
+    Track, spell,
 };
 
 use super::beats::TICKS;
@@ -180,10 +180,12 @@ fn write_rhythm(xml: &mut Xml, id: usize, rhythm: &Duration) {
             xml.empty("AugmentationDot", &[("count", &rhythm.dots)]);
         }
         if let Some(tuplet) = rhythm.tuplet {
-            xml.empty(
-                "PrimaryTuplet",
-                &[("num", &tuplet.actual), ("den", &tuplet.normal)],
-            );
+            let mut ratio =
+                |name, r: Ratio| xml.empty(name, &[("num", &r.actual), ("den", &r.normal)]);
+            ratio("PrimaryTuplet", tuplet.outermost());
+            if tuplet.outer.is_some() {
+                ratio("SecondaryTuplet", tuplet.inner());
+            }
         }
     });
 }

@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use io_musicxml::xml::{Node, attribute, child, children, content, text};
 use io_musicxml::{Xml, parse, techniques};
-use model::{ImportIssue, ImportReport};
+use model::{ImportIssue, ImportReport, Ratio};
 use timing::Rational;
 
 use crate::chord::{Curve, Event, Grace, NATURAL, Note};
@@ -463,10 +463,12 @@ impl PartWriter<'_> {
                     xml.empty("dot", &[]);
                 }
             }
-            if let Some((actual, normal)) = event.tuplet {
+            if let Some(tuplet) = event.tuplet {
+                let outer = tuplet.outer.unwrap_or(Ratio::new(1, 1));
+                let both = |a: u8, b: u8| u32::from(a) * u32::from(b);
                 xml.inside("time-modification", &[], |xml| {
-                    xml.text("actual-notes", actual);
-                    xml.text("normal-notes", normal);
+                    xml.text("actual-notes", both(tuplet.actual, outer.actual));
+                    xml.text("normal-notes", both(tuplet.normal, outer.normal));
                 });
             }
         };
@@ -476,9 +478,12 @@ impl PartWriter<'_> {
                 xml.empty("rest", &[]);
                 around(xml, &|_| {});
                 xml.text("staff", staff + 1);
+                xml.start("notations", &[]);
+                nested(xml, event);
                 if let Some(shape) = event.play.fermata {
-                    xml.inside("notations", &[], |xml| xml.text("fermata", shape));
+                    xml.text("fermata", shape);
                 }
+                xml.end();
                 lyrics(xml, event);
                 xml.end();
             }
@@ -610,9 +615,34 @@ fn lyrics(xml: &mut Xml, event: &Event) {
 
 // ---- How it is played ------------------------------------------------------------------------
 
+/// Which two tuplets a note is in: brackets over it alone say that, for the import.
+fn nested(xml: &mut Xml, event: &Event) {
+    let Some((own, outer)) = event.tuplet.and_then(|t| Some((t.inner(), t.outer?))) else {
+        return;
+    };
+    for (number, ratio) in [("1", outer), ("2", own)] {
+        xml.inside("tuplet", &[("type", "start"), ("number", number)], |xml| {
+            for (name, notes) in [
+                ("tuplet-actual", ratio.actual),
+                ("tuplet-normal", ratio.normal),
+            ] {
+                xml.inside(name, &[], |xml| {
+                    xml.text("tuplet-number", notes);
+                });
+            }
+        });
+    }
+    for number in ["2", "1"] {
+        xml.empty("tuplet", &[("type", "stop"), ("number", number)]);
+    }
+}
+
 fn notations(xml: &mut Xml, event: &Event, note: &Note, first: bool) {
     let play = &event.play;
     xml.start("notations", &[]);
+    if first {
+        nested(xml, event);
+    }
     if let Some(shape) = play.fermata.filter(|_| first) {
         xml.text("fermata", shape);
     }
