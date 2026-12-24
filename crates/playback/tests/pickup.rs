@@ -46,15 +46,40 @@ fn the_metronome_accents_the_first_full_bar() {
 #[test]
 fn the_count_in_goes_on_until_the_pickups_beat() {
     let performance = Performance::compile(&song());
-    let (clicks, length) = performance.count_in(0);
+    let (clicks, length) = performance.count_in(0, 1);
     let (at, accents) = heard(&clicks);
     close(&at, &[0.0, 0.5, 1.0, 1.5, 2.0, 2.5]);
     assert_eq!(accents, [0, 4], "1 2 3 4 1 2");
     assert!((length - 3.0).abs() < 1e-9);
     // Later in the song it is one bar.
-    let (clicks, length) = performance.count_in(1);
+    let (clicks, length) = performance.count_in(1, 1);
     assert_eq!(clicks.len(), 4);
     assert!((length - 2.0).abs() < 1e-9);
+}
+
+#[test]
+fn more_bars_of_count_in_end_at_the_pickups_beat_too() {
+    let performance = Performance::compile(&song());
+    for bars in 1..=4 {
+        let (at, accents) = heard(&performance.count_in(0, bars).0);
+        let every: Vec<f64> = (0..4 * bars + 2).map(|k| f64::from(k) * 0.5).collect();
+        close(&at, &every);
+        let ones: Vec<usize> = (0..=bars as usize).map(|bar| 4 * bar).collect();
+        assert_eq!(accents, ones);
+        let length = performance.count_in(0, bars).1;
+        assert!((length - 2.0 * f64::from(bars) - 1.0).abs() < 1e-9);
+    }
+}
+
+#[test]
+fn the_pickup_has_the_last_beats_of_its_bar() {
+    let beat_at = |performance: &Performance, seconds: f64| {
+        performance.beat_at(&performance.locate(seconds).unwrap())
+    };
+    let performance = Performance::compile(&song());
+    let beats = [0.0, 0.4, 0.5, 1.0, 1.5, 2.9].map(|t| beat_at(&performance, t).0);
+    assert_eq!(beats, [3, 3, 4, 1, 2, 4]);
+    assert_eq!(beat_at(&performance, 0.0).1, 4);
 }
 
 #[test]
@@ -65,7 +90,7 @@ fn a_pickup_off_the_beat_comes_after_the_last_click() {
     bar.beats.truncate(1);
     bar.beats[0].duration.value = model::NoteValue::Eighth;
     let performance = Performance::compile(&score);
-    let (clicks, length) = performance.count_in(0);
+    let (clicks, length) = performance.count_in(0, 1);
     assert_eq!(clicks.len(), 8, "1 2 3 4 1 2 3 4");
     assert!((length - 3.75).abs() < 1e-9);
     // No click falls on the pickup itself: beat 4 is before it.

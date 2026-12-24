@@ -4,13 +4,11 @@
 // The mixer, the metronome's volume and the plugin inserts of the song in front.
 
 import { reconcile } from "solid-js/store";
-import { onSetting, setSetting, settingValue } from "../app/settings";
+import { onSetting, settingValue } from "../app/settings";
 import type { AppStore } from "../app/store";
 import type { MixChange, Transport } from "../bridge/transport";
 import { m } from "../i18n";
 import type { createInsertsController } from "../inserts";
-import { dbText } from "../tracks";
-import { metronomeVolume } from "./elements";
 import type { ShowMessage } from "../messagestackview";
 
 export function installMixing(
@@ -52,27 +50,12 @@ export function installMixing(
     }
   }
 
-  // The same setting as in the settings (settings.tsx): the slider here and there go together.
   let metronomeDb = settingValue<number>("metronomeVolume");
 
-  /** The metronome volume's slider in the transport row. */
-  function installMetronomeVolume(): void {
-    function showMetronomeVolume(): void {
-      metronomeVolume.value = String(metronomeDb);
-      metronomeVolume.setAttribute("aria-valuetext", dbText(metronomeDb));
-      metronomeVolume.title = `${m.metronomeVolume()}: ${dbText(metronomeDb)}`;
-    }
-    onSetting<number>("metronomeVolume", (db) => {
-      metronomeDb = db;
-      showMetronomeVolume();
-      void transport.setMixer(null, { metronome: db }).catch(() => undefined);
-    });
-    const setMetronomeDb = (db: number) => setSetting("metronomeVolume", db);
-    metronomeVolume.setAttribute("aria-label", m.metronomeVolume());
-    showMetronomeVolume();
-    metronomeVolume.addEventListener("input", () => setMetronomeDb(Number(metronomeVolume.value)));
-    metronomeVolume.addEventListener("dblclick", () => setMetronomeDb(0));
-  }
+  onSetting<number>("metronomeVolume", (db) => {
+    metronomeDb = db;
+    void transport.setMixer(null, { metronome: db }).catch(() => undefined);
+  });
 
   /** Loads the song's inserts; says which saved plugins are no longer installed. */
   async function refreshInserts(): Promise<void> {
@@ -81,5 +64,5 @@ export function installMixing(
     if (missing.length > 0) showMessage(m.insertsMissing({ names: missing.join(", ") }), { kind: "warn", sticky: true });
   }
 
-  return { changeMix, refreshMixer, refreshInserts, installMetronomeVolume };
+  return { changeMix, refreshMixer, refreshInserts };
 }

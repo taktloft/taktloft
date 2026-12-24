@@ -117,8 +117,12 @@ pub struct Cue {
     /// Swap the sequences in while the music plays, without moving the position: when the
     /// graph's position reaches `at` frames (at once if it is past), at that exact frame.
     /// The sequences are in the position's own frames (frame `at` is where they start), so
-    /// `position` is not used. Notes are released at the swap.
+    /// `position` is not used. Notes are released at the swap, unless `keep_notes`.
     pub at: Option<u64>,
+    /// With `at`: what sounds rings on, as where a sequence goes back to its loop's start. For
+    /// sequences that go on from the end of the old ones' loop, where these have ended their
+    /// notes themselves.
+    pub keep_notes: bool,
     /// New instruments for some tracks, swapped in with the sequences (the sound of a track
     /// changes while the music plays). The old ones travel back in the cue, to be freed on
     /// the main thread.

@@ -88,7 +88,7 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
   const canvas = document.getElementById("score") as HTMLCanvasElement;
   const dropOverlay = document.getElementById("drop-overlay") as HTMLElement;
   const holder = document.getElementById("score-holder");
-  const scoreExtras = ["score-scroll-x", "score-scroll-y", "follow-playback", "track-headers-host", "no-webgl"]
+  const scoreExtras = ["score-scroll-x", "score-scroll-y", "follow-playback", "track-headers-host", "no-webgl", "countdown"]
     .map((id) => document.getElementById(id))
     .filter((element) => element !== null);
   const elements = new Map<string, HTMLElement>();

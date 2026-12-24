@@ -76,9 +76,13 @@
 //! POST /api/automation/set         {"op": "add"|"set"|"put"|"remove", …} → update (one undo
 //!                                  step; 422 as above); music that plays is cued again
 //! GET  /api/sections               the song's sections: JSON
-//! POST /api/play?bar=B[&beat=ID|&offset=O]&speed=S&metronome=0|1&countIn=0|1[&keep=1][&loopFrom=A[&loopFromBeat=ID]&loopTo=B[&loopToBeat=ID]]
+//! POST /api/play?bar=B[&beat=ID|&offset=O]&speed=S&metronome=0|1&countIn=0..4[&silentCountIn=1][&keep=1][&loopFrom=A[&loopFromBeat=ID]&loopTo=B[&loopToBeat=ID]]
 //!                                  plays from master bar B (0-based): from beat ID of it
-//!                                  (its first pass), or O whole notes into it
+//!                                  (its first pass), or O whole notes into it; keep=1: the
+//!                                  music that plays goes on with these settings instead.
+//!                                  &trainerFrom=S&trainerTo=S&trainerStep=S&trainerRepeats=N
+//!                                  [&trainerAt=K] turns the speed trainer on (K: its step,
+//!                                  0-based)
 //! POST /api/pause
 //! GET  /api/beat-at?bar=B&offset=O&staff=ID&voice=V   the beat of that voice that plays O
 //!                                  whole notes into bar B: {"beat":"ID"} or {"beat":null}

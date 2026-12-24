@@ -152,7 +152,7 @@ await page.evaluate(() => window.taktloft.dock.api.getPanel("settings").group.ap
 await page.waitForSelector(".settings .style-subject");
 check("docked narrow the topics are a list at the top", (await page.$$(".settings .style-nav")).length === 0);
 await page.selectOption(".settings .style-subject", "playback");
-check("which changes the topic", (await headings()).join("|") === "Metronome|When Taktloft starts", await headings());
+check("which changes the topic", (await headings()).join("|") === "Metronome|Count-in|Speed", await headings());
 await page.evaluate(() => window.taktloft.dock.moveTo("settings", "float"));
 check("and float again", (await floating()) === "float");
 
@@ -202,13 +202,18 @@ await page.selectOption("#setting-uiSize", "100");
 
 await settingsTopic(page, "playback");
 await page.locator("#setting-metronomeVolume").fill("-12");
-check("the metronome volume goes to the transport bar", (await page.inputValue("#metronome-volume")) === "-12");
-await page.check("#setting-countIn");
-check("count-in: the transport bar follows", await page.isChecked("#count-in"));
-await page.uncheck("#setting-countIn");
-await page.selectOption("#setting-speed", "75");
-check("the speed: the transport bar follows", (await page.inputValue("#speed")) === "0.75");
-await page.selectOption("#setting-speed", "100");
+await page.check("#setting-metronome");
+check("the metronome: the transport bar follows", await page.isChecked("#metronome"));
+await page.uncheck("#setting-metronome");
+await page.selectOption("#setting-countIn", "2");
+await page.locator("#setting-speed").fill("75");
+check("the speed: the transport bar follows", (await page.textContent("#speed .practice-percent")) === "75 %");
+await page.click("#speed");
+check("the practice menu has the metronome's volume", (await page.inputValue("#metronome-volume")) === "-12");
+check("and the count-in", (await page.getAttribute('#count-in [data-value="2"]', "aria-checked")) === "true");
+await page.keyboard.press("Escape");
+await page.selectOption("#setting-countIn", "0");
+await page.locator("#setting-speed").fill("100");
 
 // ---- Keyboard shortcuts --------------------------------------------------------------------
 
@@ -346,7 +351,7 @@ check("in its topic", (await headings()).join("|") === "Interface|Score", await 
 await page.evaluate(() => window.taktloft.settings.focusSetting("shortcuts"));
 await page.waitForFunction(() => document.activeElement?.id === "shortcut-search", null, { timeout: 3000 }).catch(() => undefined);
 check("or at the shortcuts", (await page.evaluate(() => document.activeElement?.id)) === "shortcut-search");
-check("every setting is listed for the search", (await page.evaluate(() => window.taktloft.settings.SETTINGS.map((s) => s.id).join(","))) === "language,checkUpdates,prereleases,theme,accent,uiSize,scoreSize,trackHeaders,outputDevice,outputDriver,outputBuffer,metronomeVolume,countIn,speed,checkBars,checkNotes,statusTips,statusTrack,statusBar,statusBeat,statusNote,statusValue,statusVoice,statusFill,statusBars,statusBeats,statusNotes,statusTracks,statusRange,statusLength");
+check("every setting is listed for the search", (await page.evaluate(() => window.taktloft.settings.SETTINGS.map((s) => s.id).join(","))) === "language,checkUpdates,prereleases,theme,accent,uiSize,scoreSize,trackHeaders,outputDevice,outputDriver,outputBuffer,metronome,metronomeVolume,beatLights,countIn,silentCountIn,countdown,speed,checkBars,checkNotes,statusTips,statusTrack,statusBar,statusBeat,statusNote,statusValue,statusVoice,statusFill,statusBars,statusBeats,statusNotes,statusTracks,statusRange,statusLength");
 
 // ---- Language (#93) -------------------------------------------------------------------------
 
