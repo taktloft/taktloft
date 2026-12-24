@@ -91,7 +91,7 @@ MuseScore 4 ran here: what it saves is known from those files only.
 ## Open questions
 
 - Files saved by MuseScore 4 itself: does it write what its code and reference files say? (The owner's
-  test, `docs/testing/m05/09-musescore-gp.md`.)
+  test, `docs/testing/m05/README.md`.)
 
 ## Changelog
 
