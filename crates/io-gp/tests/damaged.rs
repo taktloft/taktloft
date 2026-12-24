@@ -145,3 +145,18 @@ fn files_that_end_early_give_errors() {
         }
     }
 }
+
+/// The smallest number in every place, where a count from 1 is made one from 0.
+#[test]
+fn the_smallest_number_in_any_place_never_panics() {
+    let file = fixtures()
+        .into_iter()
+        .filter(|file| file[1..31].windows(5).any(|w| w == b"v5.10"))
+        .min_by_key(Vec::len)
+        .unwrap();
+    for at in 31..file.len() - 4 {
+        let mut damaged = file.clone();
+        damaged[at..at + 4].copy_from_slice(&i32::MIN.to_le_bytes());
+        check(&damaged);
+    }
+}
