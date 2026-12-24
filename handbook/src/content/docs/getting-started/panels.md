@@ -38,7 +38,7 @@ buttons on the **rail** along the left edge (lit while their panel is shown) do 
 - **The transport:** open and save, undo and redo, **Play**, a display with the bar, the time in
   the song and its length, and the tempo, time signature and key at the cursor, **Loop**,
   **Metronome**, **Count-in** and the speed, and on the right the **View** menu, the
-  [view dropdown](/getting-started/views/) and the zoom. In a window narrower than 1400 pixels (at an
+  [view dropdown](/getting-started/views/) and the zoom. In a window narrower than 1500 pixels (at an
   [interface size](/getting-started/settings/#interface-size) of 100 %; 700 at 200 %),
   the view dropdown shows only its icon (its name appears when you hover it) to keep the
   transport on one row.
