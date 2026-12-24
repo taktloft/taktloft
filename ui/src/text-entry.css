@@ -5,6 +5,7 @@
 .text-entry {
   position: fixed;
   z-index: 20;
+  width: max-content;
   max-width: calc(100vw - 8px);
   max-height: calc(100vh - 8px);
   display: flex;
@@ -33,6 +34,8 @@
 }
 
 .text-entry-below {
+  /* The interface size; the field is as big as the score's texts. */
+  zoom: var(--ui-zoom);
   max-width: 100%;
   box-sizing: border-box;
   padding: 4px;

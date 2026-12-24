@@ -45,8 +45,10 @@ Every tile has a key in the score (hover over it to see it). From top to bottom:
   bar dive and dip.
 - **Pitch:** a string up or down, a semitone, an octave
   ([Move and transpose notes](/how-to/enter-tab/#move-and-transpose-notes)).
-- **Details,** shown when they matter: the kind of slide, accent and harmonic, the **Bend**
-  ([Edit bends](/how-to/edit-bends/)), and the folded rows **Whammy bar**, **Chord**
+- **Details,** shown when they matter: the strum's length and position
+  ([Strokes](/how-to/enter-tab/#strokes)), the kind of slide, accent and harmonic, the **Bend**
+  ([Edit bends](/how-to/edit-bends/)), and the folded rows **Whammy bar**, **Text**
+  ([Text above a beat](/how-to/text-and-free-time/#text-above-a-beat)), **Chord**
   ([Chord diagrams](/how-to/chord-diagrams/)) and **Lyrics** ([Lyrics](/how-to/lyrics/)).
 
 At the end slot of a bar the tab shows the ghost rest there
@@ -55,12 +57,15 @@ At the end slot of a bar the tab shows the ghost rest there
 ## The Bar tab
 
 - **Actions:** **Insert** a bar before the cursor's, **Delete** it, **Dupl.** (duplicate).
-- **Time signature** (with **Presets**), **key signature** and minor, and **A change reaches**:
+- **Time signature** (with **Presets**), **Free time**
+  ([Free time](/how-to/text-and-free-time/#free-time)), **key signature** and minor, and **A change reaches**:
   up to the next change, or only this bar.
 - **Tempo** (× removes a tempo change) and **Tempo text** ("Allegro"; [Tempo marks](/how-to/automation/#tempo-marks-in-the-score)).
+- **Text on beat 1** ([Text above a beat](/how-to/text-and-free-time/#text-above-a-beat)).
 - **Section** name and letter; empty, they remove the section.
 - **Repeats and endings**, marks and jumps ([Repeats, endings and jumps](/how-to/repeats-and-jumps/)),
-  double bar and **triplet feel**.
+  double bar and **triplet feel** with its mark
+  ([The triplet feel of a bar](/how-to/swing-and-grooves/#the-triplet-feel-of-a-bar)).
 - Folded: **Groove** ([Swing and grooves](/how-to/swing-and-grooves/)) and **Meter of this
   track** ([Different meters per track](/how-to/polymeter/)).
 

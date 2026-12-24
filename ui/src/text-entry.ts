@@ -75,14 +75,16 @@ export function installTextEntry(view: ScoreView, showMessage: ShowMessage): Tex
     input.style.fontSize = `${size}px`;
     // Wide enough for its text, and for the hint under it.
     input.style.width = `${Math.max(9, Math.min(36, input.value.length + 2))}ch`;
-    const width = panel.offsetWidth;
-    const height = panel.offsetHeight;
-    const left = box.left + place.x - 9;
-    const top = box.top + place.y - size * 0.96 - 3;
+    const wide = input.getBoundingClientRect().width;
+    const width = Math.max(wide, below.getBoundingClientRect().width);
     const within = (at: number, length: number, end: number) => Math.max(EDGE, Math.min(at, end - length - EDGE));
-    const right = Math.min(window.innerWidth, Math.max(box.right, width + 2 * EDGE));
-    panel.style.left = `${Math.max(within(left, width, right), Math.min(box.left, right - width - EDGE))}px`;
-    panel.style.top = `${within(Math.max(top, box.top), height, window.innerHeight)}px`;
+    // The field stays at its beat, also where what is below it has to go to the left.
+    const field = within(Math.max(box.left, box.left + place.x - 9), wide, window.innerWidth);
+    const left = within(field, width, window.innerWidth);
+    const top = Math.max(box.top, box.top + place.y - size * 0.96 - 3);
+    input.style.marginLeft = `${field - left}px`;
+    panel.style.left = `${left}px`;
+    panel.style.top = `${within(top, panel.offsetHeight, window.innerHeight)}px`;
   }
 
   function offer(): void {

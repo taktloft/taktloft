@@ -120,6 +120,24 @@ await page.keyboard.press("Control+z");
 await settled();
 check("one undo brings it back", (await texts()).length === 2, await texts());
 
+// In the page view too: the pointer finds the text, and the field lies on it.
+await page.keyboard.press("v");
+await page.waitForFunction(() => window.taktloft.view.isPage && window.taktloft.view.columns.get(1)?.texts.length === 2);
+await page.keyboard.press("Shift+X");
+await page.waitForFunction((f) => document.querySelector(f)?.value === "clean", FIELD);
+const found = await page.evaluate((f) => {
+  const { view } = window.taktloft;
+  const box = view.canvas.getBoundingClientRect();
+  const field = document.querySelector(f).getBoundingClientRect();
+  const cursor = view.textAt(field.left + 14 - box.left, field.top + field.height / 2 - box.top);
+  return cursor && [cursor.column, cursor.beat?.join()];
+}, FIELD);
+check("the page view has the field on the text", JSON.stringify(found) === JSON.stringify(await page.evaluate(() => [1, window.taktloft.view.cursor.beat?.join()])), found);
+await page.keyboard.press("Escape");
+await page.keyboard.press("v");
+await page.waitForFunction(() => !window.taktloft.view.isPage && window.taktloft.view.columns.get(2));
+await settled();
+
 // A click elsewhere keeps what was typed, and the cursor goes where the click was.
 await page.keyboard.press("Shift+X");
 await type("dry");
