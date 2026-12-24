@@ -45,7 +45,7 @@ window.mk.style(`
   .m-h { margin: 14px 0 4px; font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
   .m-h:first-child { margin-top: 4px; }
   .m-level { display: block; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--success) 58%, var(--bg3) 58%); }
-  .style-switch { position: relative; flex: none; width: 32px; height: 18px; margin: 0; border-radius: 9px; background: var(--border-strong); appearance: none; }
+  .style-switch { position: relative; flex: none; width: 32px !important; height: 18px !important; margin: 0; border: 0; border-radius: 9px; background: var(--border-strong); appearance: none; }
   .style-switch::after { content: ""; position: absolute; left: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; }
   .style-switch:checked { background: var(--primary); }
   .style-switch:checked::after { left: 16px; }
@@ -100,4 +100,48 @@ function beside(anchor, html, width) {
   p.style.top = `${top / z}px`;
   p.style.maxHeight = `${(innerHeight - top - 6) / z}px`;
   return p;
+}
+
+/** A panel of its own for a mock-up: borrows the place and tab of one that exists. */
+async function borrow(id, title, html, { height, edge } = {}) {
+  const dock = window.taktloft.dock;
+  // In a small window a panel is a sheet; the settings' is the one without a tab of its own.
+  dock.show(compact() ? "settings" : id);
+  await wait(600);
+  let content;
+  if (compact()) {
+    content = $(".settings").parentElement;
+  } else {
+    if (edge) dock.moveTo(id, edge);
+    await wait(200);
+    const group = dock.api.getPanel(id).group;
+    if (height) group.api.setSize(edge === "right" ? { width: height } : { height });
+    await wait(500);
+    const tab = $(".dv-active-tab .dv-default-tab-content", group.element);
+    if (tab) tab.textContent = title;
+    content = $(".tl-panel", group.element);
+  }
+  for (const c of content.children) c.style.display = "none";
+  const root = el(html);
+  content.append(root);
+  document.activeElement?.blur();
+  return root;
+}
+
+/** Where things are in the score, in window pixels: the x of a bar, and the canvas. */
+function score() {
+  const v = window.taktloft.view;
+  const r = v.canvas.getBoundingClientRect();
+  const s = v.scale * (r.width / v.canvas.clientWidth);
+  return { r, bar: (n, inside = 0) => r.x + (v.offsets[n] + inside) * s, s };
+}
+
+/** Over the score, cut to it: window pixels, measured from the score's corner. */
+function overlay() {
+  const { r } = score();
+  const host = $("#score").parentElement;
+  const h = host.getBoundingClientRect();
+  const o = el(`<div style="position:absolute;overflow:hidden;pointer-events:none;z-index:4;left:${r.x - h.x}px;top:${r.y - h.y}px;width:${r.width}px;height:${r.height}px"></div>`);
+  host.append(o);
+  return o;
 }
