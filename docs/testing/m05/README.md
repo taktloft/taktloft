@@ -152,8 +152,8 @@ Choose **Continuous scroll** in the dropdown right of **View**.
 - [ ] **Pages, one below the other:** page 1 has the title, the subtitle, "The Loft Mice" and who wrote
       words and music above the notes. Every page has the copyright at the bottom left and "1/10", "2/10"
       … in the centre.
-- [ ] Go to page 7 and type a fret, undo it, drag a selection over two lines, and play: everything works
-      as in the horizontal line, and the page follows the playback.
+- [ ] Page 7 (bars 23–34): click a note in bar 25, type a fret, undo it. Drag from bar 25 into bar 28, one
+      line further down: the selection spans both lines. Play from bar 33: the pages follow the playback.
 - [ ] **Remembered:** leave this song in the grid. Open `import-midi.mid`: it starts as the horizontal
       line. Quit Taktloft, start it and open the test song: it is in the grid.
 
@@ -164,12 +164,13 @@ Show **Pages, one below the other** and choose **Page and style…** in the same
 - [ ] The panel opens at the right. The pages get smaller if they have to, so that none is cut off;
       close the panel, and they have their old size. The button in the Edit panel's **Song** tab opens it
       too.
-- [ ] **Page:** *Letter*, then *Landscape*, then a top margin of 40. A dot stands beside each of the
-      three. Click the margins' dot: the margin is 15 again. Undo everything: A4, portrait, no dots.
+- [ ] **Page:** *Letter*, then *Landscape* (the wider pages are fitted into the window again), then a
+      top margin of 40. A dot stands beside each of the three. Click the margins' dot: the margin is 15 again. Undo everything: A4, portrait, no dots.
 - [ ] **Header, footer:** click into the header's **Centre**, then on **Title**: the title stands at the
       top of page 2, not of page 1. *Header on page 1 too* adds it there.
-- [ ] **Spacing:** drag *Between systems* to the right: the lines on page 6 move apart. *Track names* →
-      *Every system*.
+- [ ] **Spacing:** drag *Between systems* all the way to the right: the second line of page 6 no longer
+      fits and moves to the next page. *Track names* → *Every system*: short names stand before every
+      line, not only the first. Undo both.
 - [ ] **Text, fonts:** *Noto Serif* changes all texts; *Section names* to 150 % only those.
 - [ ] **Notation:** *C for 4/4, cut C for 2/2* changes bar 1 and bar 39. Switch *Dynamics*, *Lyrics* and
       *Free text* off and on.
