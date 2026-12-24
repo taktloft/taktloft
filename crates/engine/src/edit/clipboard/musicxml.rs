@@ -223,8 +223,16 @@ fn own_bars(
     })
 }
 
-/// The clip that was copied from `selection` as a MusicXML document.
+/// The most beats a copy also writes as MusicXML (#758). A copy has to have it ready, wanted or
+/// not, and a thousand beats take about 5 ms; whoever wants more in another program saves a file.
+pub(in crate::edit) const MOST_BEATS: usize = 1000;
+
+/// The clip that was copied from `selection` as a MusicXML document; none if it is a large one.
 pub(crate) fn write(score: &Score, selection: &Selection, clip: &Clip) -> Option<String> {
+    let voices = clip.staves.iter().flat_map(|s| &s.voices);
+    if voices.map(Vec::len).sum::<usize>() > MOST_BEATS {
+        return None;
+    }
     let song = song(score, selection, clip)?;
     io_musicxml::export(song, None, Staves::Shown, &mut |_| true)
 }

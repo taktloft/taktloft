@@ -4,8 +4,8 @@
 //! One song with every notation TuxGuitar has, in each version of its format (`files/README.md`).
 
 use model::{
-    Beat, Bend, Clef, Dynamic, Fade, Grace, InstrumentKind, Note, NotePitch, NoteValue, Score,
-    Slap, StrokeDirection, StrokeKind, TripletFeel, articulation, slide,
+    Beat, Bend, Clef, Dynamic, Fade, Grace, ImportIssue, InstrumentKind, Note, NotePitch,
+    NoteValue, Score, Slap, StrokeDirection, StrokeKind, TripletFeel, articulation, slide,
 };
 use timing::Rational;
 
@@ -347,5 +347,45 @@ fn a_text_stands_on_its_beat() {
             .filter(|(_, text)| !text.is_empty())
             .collect();
         assert_eq!(texts, [(10, "the end")], "{version}");
+    }
+}
+
+/// The binary formats keep mute and solo in the flags of a track (version 1.0: in a byte of
+/// their own) and the effects behind the channel's balance. The example song has none of them,
+/// so the guitar's bytes are changed here.
+#[test]
+fn mute_solo_and_effects_in_the_binary_formats() {
+    let find = |file: &[u8], part: &[u8]| file.windows(part.len()).rposition(|w| w == part);
+    let mut name = vec![6];
+    name.extend("Guitar".encode_utf16().flat_map(u16::to_be_bytes));
+    for version in ["1.0", "1.1", "1.2", "1.3", "1.5"] {
+        let path = format!(
+            "{}/tests/files/song-{version}.tg",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let original = std::fs::read(path).unwrap();
+        // Program, volume, balance, then no chorus, reverb, phaser or tremolo.
+        let sound = find(&original, &[27, 110, 40, 0, 0, 0, 0]).unwrap();
+        let track = find(&original, &name).unwrap() - 1;
+        let flags = if version == "1.0" { sound - 3 } else { track };
+        for (bits, mute, solo) in [(0x01, false, true), (0x02, true, false)] {
+            let mut file = original.clone();
+            file[flags] |= bits;
+            let import = io_tuxguitar::import(&file).unwrap();
+            assert!(import.report.is_empty());
+            let score = &import.score;
+            let [(Some(id), mix)] = score.mixer.channels[..] else {
+                panic!("{version}: {:?}", score.mixer.channels);
+            };
+            assert_eq!(id, score.tracks[0].id);
+            assert_eq!((mix.mute, mix.solo), (mute, solo), "{version}");
+        }
+        for effect in 3..7 {
+            let mut file = original.clone();
+            file[sound + effect] = 1;
+            let report = io_tuxguitar::import(&file).unwrap().report;
+            let found: Vec<_> = report.iter().collect();
+            assert_eq!(found, [(ImportIssue::TrackEffects, 1)], "{version}");
+        }
     }
 }

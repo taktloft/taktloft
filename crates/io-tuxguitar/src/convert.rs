@@ -4,8 +4,9 @@
 //! From TuxGuitar's song to the [`model`] types.
 
 use model::{
-    Bar, GpSound, IdGen, ImportIssue, ImportReport, Instrument, InstrumentKind, KeySignature,
-    MasterBar, Meta, Notation, Score, Section, Staff, TempoChange, TripletFeel, apply_lyrics_text,
+    Bar, ChannelMix, GpSound, IdGen, ImportIssue, ImportReport, Instrument, InstrumentKind,
+    KeySignature, MasterBar, Meta, Notation, Score, Section, Staff, TempoChange, TripletFeel,
+    apply_lyrics_text, db_from_gp_fader,
 };
 use timing::{Rational, TimeSignature};
 
@@ -92,8 +93,18 @@ impl Converter {
             }
         }
         for track in &song.tracks {
-            let track = self.track(song, track, &score.master_bars);
-            score.tracks.push(track);
+            let converted = self.track(song, track, &score.master_bars);
+            if track.mute || track.solo {
+                let sound = &converted.instrument.gp_sound;
+                let mix = ChannelMix {
+                    volume_db: sound.mixer_volume.map_or(0.0, db_from_gp_fader),
+                    pan: sound.mixer_pan.unwrap_or(0.0),
+                    mute: track.mute,
+                    solo: track.solo,
+                };
+                score.mixer.channels.push((Some(converted.id), mix));
+            }
+            score.tracks.push(converted);
         }
         score
     }
@@ -171,6 +182,9 @@ impl Converter {
 
     fn track(&mut self, song: &Song, track: &Track, bars: &[MasterBar]) -> model::Track {
         let channel = song.channels.iter().find(|c| c.id == track.channel);
+        if channel.is_some_and(|c| c.effects) {
+            self.report.add(ImportIssue::TrackEffects);
+        }
         let drums = is_percussion(song, track);
         // Notes sound `offset` semitones higher. Up is a capo; down can only be a tuning.
         let lower = if drums { 0 } else { track.offset.min(0) };

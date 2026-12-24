@@ -85,6 +85,11 @@ impl Reader<'_> {
         self.text(length)
     }
 
+    /// Whether one of chorus, reverb, phaser and tremolo is on.
+    fn channel_effects(&mut self) -> Result<bool> {
+        Ok(self.take::<4>()? != [0; 4])
+    }
+
     fn color(&mut self) -> Result<[u8; 3]> {
         self.take()
     }
@@ -154,8 +159,8 @@ impl Binary<'_> {
             program: r.byte()?,
             volume: r.byte()?,
             balance: r.byte()?,
+            effects: r.channel_effects()?,
         };
-        r.take::<4>()?; // chorus, reverb, phaser, tremolo
         r.short_text()?; // the name
         for _ in 0..r.short()? {
             r.short_text()?;
@@ -177,8 +182,8 @@ impl Binary<'_> {
             program: r.signed()?,
             volume: r.signed()?,
             balance: r.signed()?,
+            effects: r.channel_effects()?,
         });
-        r.take::<4>()?; // chorus, reverb, phaser, tremolo
         Ok(id)
     }
 
@@ -229,12 +234,13 @@ impl Binary<'_> {
             ..Track::default()
         };
         // Bits for solo, mute and lyrics; version 1.0 has solo and mute in a byte of their own.
-        let has_lyrics = if self.minor == 0 {
-            self.reader.u8()?;
-            flags & 0x01 != 0
+        let (sound, has_lyrics) = if self.minor == 0 {
+            (self.reader.u8()?, flags & 0x01 != 0)
         } else {
-            flags & 0x04 != 0
+            (flags, flags & 0x04 != 0)
         };
+        track.solo = sound & 0x01 != 0;
+        track.mute = sound & 0x02 != 0;
         track.channel = if self.minor >= 3 {
             self.reader.short()?
         } else {

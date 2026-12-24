@@ -112,18 +112,11 @@ pub(crate) fn read(file: &File, ids: &mut IdGen, report: &mut ImportReport) -> R
             pickup: false,
         });
     }
-    for &(at, _, data) in of(meta::KEY_SIGNATURE) {
-        let &[accidentals, minor, ..] = data else {
-            continue;
-        };
-        let key = KeySignature {
-            accidentals: (accidentals as i8).clamp(-7, 7),
-            minor: minor == 1,
-        };
-        for bar in song.master.iter_mut().skip(nearest(&song.bars, ruler, at)) {
-            bar.key_signature = key;
-        }
-    }
+    let keys = of(meta::KEY_SIGNATURE).filter_map(|&(at, _, data)| match *data {
+        [accidentals, minor, ..] => Some((at, accidentals as i8, minor == 1)),
+        _ => None,
+    });
+    song.set_keys(keys);
     for &(at, _, data) in of(meta::MARKER) {
         let name = text(data).trim().to_string();
         let first_bar = nearest(&song.bars, ruler, at);
@@ -211,6 +204,27 @@ fn nearest(bars: &[BarAt], ruler: Ruler, at: Fine) -> usize {
 }
 
 impl Song {
+    /// Key signatures (time, accidentals, minor) in the order of their times. Each holds until
+    /// the next one. The bars are gone through once, however many there are.
+    fn set_keys(&mut self, keys: impl Iterator<Item = (Fine, i8, bool)>) {
+        let mut done = 0;
+        let mut key = KeySignature::default();
+        let mut fill = |from: &mut usize, to: usize, key: KeySignature| {
+            for bar in self.master.iter_mut().take(to).skip(*from) {
+                bar.key_signature = key;
+            }
+            *from = to.max(*from);
+        };
+        for (at, accidentals, minor) in keys {
+            fill(&mut done, nearest(&self.bars, self.ruler, at), key);
+            key = KeySignature {
+                accidentals: accidentals.clamp(-7, 7),
+                minor,
+            };
+        }
+        fill(&mut done, usize::MAX, key);
+    }
+
     /// The bar and the offset in it of a time in the file, on a fine grid; `None` behind the
     /// last bar.
     pub fn place(&self, at: Fine) -> Option<(usize, Rational)> {
@@ -405,6 +419,26 @@ mod tests {
             .map(|b| b.key_signature.accidentals)
             .collect();
         assert_eq!(keys, [0, -2, -2]);
+    }
+
+    /// Every bar is written once, not once per key signature before it: with 5,000 bars and
+    /// 300,000 key signatures that would take minutes.
+    #[test]
+    fn many_key_signatures_are_no_work() {
+        let bar = 4 * 96;
+        let keys: Vec<[u8; 2]> = (0..300_000u32).map(|k| [(k % 8) as u8, 0]).collect();
+        let metas: Vec<(u64, u8, &[u8])> = keys
+            .iter()
+            .enumerate()
+            .map(|(k, key)| (k as u64 / 60 * bar, 0x59, &key[..]))
+            .collect();
+        let (found, _) = song(96, 5_000 * bar, &metas);
+        assert_eq!(found.master.len(), 5_000);
+        for (index, bar) in found.master.iter().enumerate() {
+            // The last of the bar's 60.
+            let expected = (index * 60 + 59) % 8;
+            assert_eq!(bar.key_signature.accidentals, expected as i8, "{index}");
+        }
     }
 
     #[test]

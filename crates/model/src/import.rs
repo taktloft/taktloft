@@ -40,6 +40,8 @@ pub enum ImportIssue {
     TremoloBar,
     /// Key signatures that differ from track to track: a song has one.
     TrackKeys,
+    /// Effects of a track's MIDI channel: chorus, reverb, phaser, tremolo.
+    TrackEffects,
     // Guessed.
     /// Drum sounds the kit has no piece for.
     DrumSounds,

@@ -659,6 +659,7 @@
   "importIssueGraceBends": "bends of grace notes",
   "importIssueTremoloBar": "tremolo bar dives",
   "importIssueTrackKeys": "key signatures of single tracks",
+  "importIssueTrackEffects": "chorus, reverb, phaser and tremolo of tracks",
   "importIssueDrumSounds": "drum sounds",
   "importIssueRhythm": "rhythms",
   "importIssuePitches": "pitches",

@@ -28,6 +28,21 @@ const NAMES: Record<ExportIssue, () => string> = {
   unplayableNotes: m.exportIssueUnplayableNotes,
 };
 
+/** How many characters without a glyph are named; the others are only counted. */
+const NAMED = 5;
+
+/** What the window says about characters that the pages show as "?". */
+export function missingText(characters: ReadonlySet<string>, locale: string): string {
+  if (characters.size === 0) return "";
+  // An accent of its own needs something to stand on.
+  const all = [...characters].map((c) => c.replace(/^\p{M}/u, "\u25cc$&"));
+  // "and 1 more" is no shorter than the character itself.
+  const named = all.length > NAMED + 1 ? all.slice(0, NAMED) : all;
+  const rest = all.length - named.length;
+  const list = rest > 0 ? [...named, m.exportMissingMore({ count: rest })] : named;
+  return m.exportMissing({ list: new Intl.ListFormat(locale).format(list) });
+}
+
 export function issuesText(report: ExportReport, locale: string): string {
   const list = (issues: ExportIssue[]) => new Intl.ListFormat(locale).format(issues.map((issue) => NAMES[issue]()));
   const parts: string[] = [];

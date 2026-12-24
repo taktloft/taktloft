@@ -88,6 +88,8 @@
   "exportMidiNote": "For DAWs and other music programs: the notes as they are played, with repeats and jumps written out and techniques as notes and pitch bends. Strings and frets, chord names and marks are not in a MIDI file.",
   "exportChanged": "Written in another form: {list}.",
   "exportLeftOut": "Not in the file: {list}.",
+  "exportMissing": "Shown as “?”, because Taktloft’s fonts don’t have them: {list}.",
+  "exportMissingMore": "{count} more",
   "exportIssueMeterRegions": "bars of single tracks (cut at the song’s bar lines, with ties)",
   "exportIssueHarmonics": "the kinds of artificial harmonics (all become “artificial”)",
   "exportIssueOverfullBars": "notes behind the end of their bar",

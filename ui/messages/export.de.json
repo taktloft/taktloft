@@ -88,6 +88,8 @@
   "exportMidiNote": "Für DAWs und andere Musikprogramme: die Noten, wie sie gespielt werden, mit ausgeschriebenen Wiederholungen und Sprüngen und Spieltechniken als Noten und Pitch-Bends. Saiten und Bünde, Akkordnamen und Zeichen stehen nicht in einer MIDI-Datei.",
   "exportChanged": "In anderer Form in der Datei: {list}.",
   "exportLeftOut": "Nicht in der Datei: {list}.",
+  "exportMissing": "Als „?“ dargestellt, weil sie in Taktlofts Schriften fehlen: {list}.",
+  "exportMissingMore": "{count} weitere",
   "exportIssueMeterRegions": "Takte einzelner Spuren (an den Taktstrichen des Songs geteilt, mit Haltebögen)",
   "exportIssueHarmonics": "die Arten künstlicher Flageoletts (alle werden „künstlich“)",
   "exportIssueOverfullBars": "Noten hinter dem Ende ihres Takts",

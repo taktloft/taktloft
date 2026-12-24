@@ -29,6 +29,7 @@ const NAMES: Record<ImportIssue, () => string> = {
   graceBends: m.importIssueGraceBends,
   tremoloBar: m.importIssueTremoloBar,
   trackKeys: m.importIssueTrackKeys,
+  trackEffects: m.importIssueTrackEffects,
   drumSounds: m.importIssueDrumSounds,
   rhythm: m.importIssueRhythm,
   pitches: m.importIssuePitches,
