@@ -38,6 +38,8 @@ fn every_format_opens_and_says_what_is_missing() {
     // Written by MuseScore.
     let duo = ["Voice", "Piano"].map(String::from).to_vec();
     assert_eq!(open("import-musicxml.mxl"), (duo, vec![]));
+    let two = ["Guitar", "Drums"].map(String::from).to_vec();
+    assert_eq!(open("import-musescore-3.mscz"), (two, vec![]));
     let drums = ["Drums", "Congas"].map(String::from).to_vec();
     assert_eq!(open("import-guitar-pro-6-drums.gpx"), (drums, vec![]));
 }
@@ -103,6 +105,7 @@ fn the_import_extensions_agree() {
     let others = [io_tuxguitar::EXTENSION].into_iter();
     let others = others
         .chain(io_midi::EXTENSIONS)
+        .chain(io_mscz::EXTENSIONS)
         .chain(io_musicxml::EXTENSIONS);
     let mut read: Vec<&str> = formats.copied().chain(others).collect();
     read.sort_unstable();

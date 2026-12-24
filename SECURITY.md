@@ -20,7 +20,7 @@ project, so there is no guaranteed response time.
 
 Taktloft opens files from other people and loads plugins, so the interesting cases are:
 
-- A crafted song file (`.tlft`, `.gp`, `.gpx`, `.gp5`, `.gp4`, `.gp3`, `.tg`, `.mid`, `.musicxml`, `.mxl`) that crashes the app, hangs it, reads
+- A crafted song file (`.tlft`, `.gp`, `.gpx`, `.gp5`, `.gp4`, `.gp3`, `.tg`, `.mid`, `.mscz`, `.musicxml`, `.mxl`) that crashes the app, hangs it, reads
   or writes files it shouldn't, or runs code.
 - Problems in how Taktloft hosts plugins, downloads sounds or instruments, or handles
   its own data folder.

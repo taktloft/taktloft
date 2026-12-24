@@ -37,6 +37,8 @@ pub enum ImportIssue {
     AudioTracks,
     /// Bends of grace notes.
     GraceBends,
+    /// How far a tremolo bar goes: the file only says that it is used.
+    TremoloBar,
     /// Key signatures that differ from track to track: a song has one.
     TrackKeys,
     // Guessed.

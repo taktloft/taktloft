@@ -22,6 +22,7 @@ model = { path = "crates/model" }
 fingering = { path = "crates/fingering" }
 io-gp = { path = "crates/io-gp" }
 io-midi = { path = "crates/io-midi" }
+io-mscz = { path = "crates/io-mscz" }
 io-musicxml = { path = "crates/io-musicxml" }
 io-native = { path = "crates/io-native" }
 io-tuxguitar = { path = "crates/io-tuxguitar" }

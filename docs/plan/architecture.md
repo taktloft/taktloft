@@ -157,7 +157,7 @@ are added, removed or reordered).
 | SVG / PNG | – | M05 #153 | |
 | Audio (WAV/FLAC/MP3/OGG) | M11 #245, #275 | ✔ M05 #157 | AIFF #397 |
 | ASCII tab | clipboard ✔, files #156 | clipboard ✔, files #156 | |
-| MuseScore `.mscz` | M05 #160 | – | |
+| MuseScore 3 and 4 `.mscz` | ✔ | – | said again as MusicXML and read as that (`crates/io-mscz`, #160) |
 | PowerTab, TablEdit | M05 #159 | – | |
 | TuxGuitar `.tg` | M05 #165 | – | |
 | DAWproject | – | M13 #286 | |

@@ -14,13 +14,16 @@ use crate::measures::Piece;
 use crate::write::Xml;
 
 /// Text of `<other-technical>` for marks MusicXML has no element for; the import knows them.
-pub(crate) mod other {
+pub mod other {
     pub const SLAP: &str = "slap";
     pub const POP: &str = "pop";
     pub const FADE_IN: &str = "fade in";
     pub const FADE_OUT: &str = "fade out";
     pub const VOLUME_SWELL: &str = "volume swell";
     pub const BRUSH: &str = "brush";
+    /// Before the kind of a harmonic and the frets from the fretting finger to where the
+    /// string is touched: `harmonic Pinch 7`. Only read, from other importers.
+    pub const HARMONIC: &str = "harmonic ";
 }
 
 /// The names of the note values, longest first.

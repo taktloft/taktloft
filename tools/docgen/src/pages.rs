@@ -115,6 +115,8 @@ fn file_formats(lang: Lang) -> Page {
     }
     let tuxguitar = io_tuxguitar::EXTENSION;
     writeln!(text, "| TuxGuitar | `.{tuxguitar}` | {opens} |").unwrap();
+    let musescore = io_mscz::EXTENSIONS.map(|e| format!("`.{e}`")).join(", ");
+    writeln!(text, "| MuseScore 3, 4 | {musescore} | {opens} |").unwrap();
     let both = if lang == Lang::En {
         "**Opens and exports**"
     } else {
@@ -427,7 +429,7 @@ mod tests {
         let page = file_formats(Lang::En);
         assert!(
             page.text
-                .contains("| Guitar Pro 7 and 8 | `.gp` | **Opens** |")
+                .contains("| Guitar Pro 7 and 8 | `.gp` | **Opens**, exports (experimental) |")
         );
         assert!(page.text.contains("| Guitar Pro 3 | `.gp3` | **Opens** |"));
         assert_eq!(page.text.matches("\n| Guitar Pro").count(), FORMATS.len());

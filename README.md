@@ -45,7 +45,7 @@ for that whole way, written for bands:
   versions, plus a free viewer for band mates who only want to read and listen. The code is open
   source; people pay for the hosting, not for features.
 - **Opens your files.** Guitar Pro 3 to 8 (`.gp3`, `.gp4`, `.gp5`,
-  `.gpx`, `.gp`), TuxGuitar (`.tg`), MIDI and MusicXML files are imported; Taktloft never
+  `.gpx`, `.gp`), TuxGuitar (`.tg`), MIDI, MuseScore (`.mscz`) and MusicXML files are imported; Taktloft never
   changes the original ([coming from Guitar Pro](https://docs.taktloft.com/next/coming-from-guitar-pro/);
   what is still to come: [Guitar Pro parity](https://docs.taktloft.com/next/coming-from-guitar-pro/parity/)).
   Songs are saved in Taktloft's own format, `.tlft`.
@@ -124,6 +124,7 @@ start the devserver with `--soundfont apps/desktop/sounds/MuseScore_General.sf3`
 | `crates/io-gp` | Guitar Pro 3–8 import (`.gp3`, `.gp4`, `.gp5`, `.gpx`, `.gp`) and export (`.gp`) |
 | `crates/io-tuxguitar` | TuxGuitar import (`.tg`) |
 | `crates/io-midi` | MIDI import and export (`.mid`) |
+| `crates/io-mscz` | MuseScore 3 and 4 import (`.mscz`) |
 | `crates/io-musicxml` | MusicXML import and export (`.musicxml`, `.mxl`), also for the clipboard |
 | `crates/fingering` | Strings and frets for pitches |
 | `crates/audio` | Audio engine: device output (cpal), processing graph, transport, load statistics |

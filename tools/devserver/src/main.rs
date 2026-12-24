@@ -185,7 +185,7 @@ use workspace::{RecentFiles, SessionDir, SongData};
 #[derive(Parser)]
 #[command(about = "Serves the UI and the engine over HTTP for browser tests")]
 struct Args {
-    /// A Taktloft song or a file it imports (Guitar Pro, TuxGuitar, MIDI, MusicXML); without one, the start page
+    /// A Taktloft song or a file it imports (Guitar Pro, TuxGuitar, MIDI, MuseScore, MusicXML); without one, the start page
     /// (or the demo song with `--demo`).
     file: Option<PathBuf>,
     /// Without a file: start with the demo song open instead of the start page (tests,

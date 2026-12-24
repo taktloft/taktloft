@@ -181,7 +181,13 @@ fn technical(group: Node, marks: &mut Marks, report: &mut ImportReport) {
                 other::FADE_OUT => marks.fade = Some(Fade::Out),
                 other::VOLUME_SWELL => marks.fade = Some(Fade::VolumeSwell),
                 other::BRUSH => {}
-                _ => report.add(ImportIssue::Ornaments),
+                text => match (
+                    text.strip_prefix(other::HARMONIC),
+                    &mut marks.effects.harmonic,
+                ) {
+                    (Some(text), Some(harmonic)) => exact_harmonic(text, harmonic),
+                    _ => report.add(ImportIssue::Ornaments),
+                },
             },
             "string" | "fret" | "bend" | "open-string" => {}
             "fingering" | "pluck" | "thumb-position" => report.add(ImportIssue::Fingering),
@@ -192,6 +198,22 @@ fn technical(group: Node, marks: &mut Marks, report: &mut ImportReport) {
         && harmonic.kind == "Natural"
     {
         harmonic.fret = f32::from(fret);
+    }
+}
+
+/// What [`other::HARMONIC`] says of a harmonic.
+fn exact_harmonic(text: &str, harmonic: &mut Harmonic) {
+    let Some((kind, fret)) = text.split_once(' ') else {
+        return;
+    };
+    let known = ["Artificial", "Feedback", "Natural", "Pinch", "Semi", "Tap"];
+    if let (true, Ok(fret)) = (known.contains(&kind), fret.parse::<f32>()) {
+        harmonic.kind = kind.to_string();
+        harmonic.fret = if fret.is_finite() {
+            fret.clamp(0.0, 36.0)
+        } else {
+            12.0
+        };
     }
 }
 

@@ -17,5 +17,6 @@ Taktloft speichert Songs in einem eigenen Format und öffnet sie mit allem, was 
 | Guitar Pro 4 | `.gp4` | **Öffnet** |
 | Guitar Pro 3 | `.gp3` | **Öffnet** |
 | TuxGuitar | `.tg` | **Öffnet** |
+| MuseScore 3, 4 | `.mscz`, `.mscx` | **Öffnet** |
 | MIDI | `.mid`, `.midi` | **Öffnet und exportiert** |
 | MusicXML | `.musicxml`, `.mxl`, `.xml` | **Öffnet und exportiert** |

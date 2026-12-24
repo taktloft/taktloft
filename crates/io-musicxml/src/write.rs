@@ -3,7 +3,7 @@
 
 //! A small XML writer: elements in the order they are written, indented, with escaped text.
 
-pub(crate) struct Xml {
+pub struct Xml {
     out: String,
     open: Vec<&'static str>,
     /// Whether the innermost element has only text or nothing so far.
@@ -115,6 +115,11 @@ impl Xml {
             }
             xml.bare = false;
         });
+    }
+
+    /// How long the text is so far.
+    pub fn size(&self) -> usize {
+        self.out.len()
     }
 
     pub fn finish(mut self) -> String {
