@@ -27,7 +27,7 @@ export type ImportReport = {
 };
 
 /** A kind of content an import left out or guessed (`model::ImportIssue`). */
-export type ImportIssue = "notes" | "lyrics" | "fingering" | "octaveMarks" | "slurs" | "beatVibrato" | "rasgueado" | "wah" | "ornaments" | "fermatas" | "simileMarks" | "pickupBar" | "navigationMarks" | "slashNotation" | "soundChanges" | "effectChanges" | "partialCapo" | "transposition" | "audioTracks" | "graceBends" | "trackKeys" | "drumSounds" | "rhythm" | "pitches" | "tempo";
+export type ImportIssue = "notes" | "lyrics" | "fingering" | "octaveMarks" | "slurs" | "beatVibrato" | "rasgueado" | "wah" | "ornaments" | "fermatas" | "simileMarks" | "pickupBar" | "navigationMarks" | "slashNotation" | "soundChanges" | "effectChanges" | "partialCapo" | "transposition" | "audioTracks" | "graceBends" | "trackKeys" | "drumSounds" | "rhythm" | "pitches" | "tempo" | "pedal";
 
 /** The songs of the window, one per tab, in tab order. */
 export type SongTabs = {
@@ -84,3 +84,14 @@ export type PrintLayout = {
 
 /** What came of asking for an export of the notes. */
 export type ExportStart = { "state": "started" } | { "state": "cancelled" } | { "state": "exist", files: Array<string>, };
+
+/**
+ * What of the notes a file format can't hold as it is (`model::ExportIssue`): `changed` is in
+ * the file in another form, `left_out` isn't.
+ */
+export type ExportReport = {
+  changed: Array<ExportIssue>;
+  left_out: Array<ExportIssue>;
+};
+
+export type ExportIssue = "meterRegions" | "harmonics" | "overfullBars" | "tempoRamps" | "grooves" | "strumLengths" | "trills" | "ringBreaks" | "automation";

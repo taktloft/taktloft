@@ -151,8 +151,8 @@ are added, removed or reordered).
 | GP5 | ✔ | – | |
 | GP3, GP4 | M05 #158 | – | |
 | Native `.tlft` | ✔ | ✔ | ZIP: manifest + CRDT snapshot + content-addressed blobs; format level; autosave journal ([ADR 0007](../adr/0007-native-file-format.md)) |
-| MusicXML 4 | M05 #155 | M05 #155 | meter regions on the shared grid with ties |
-| MIDI (SMF) | M05 #154 | M05 #154 | round-trip tested |
+| MusicXML 4 | ✔ | ✔ | meter regions on the shared grid with ties |
+| MIDI (SMF) | ✔ | ✔ | round-trip tested; repeats written out |
 | PDF / print | – | M05 #151, #152 | |
 | SVG / PNG | – | M05 #153 | |
 | Audio (WAV/FLAC/MP3/OGG) | M11 #245, #275 | ✔ M05 #157 | AIFF #397 |

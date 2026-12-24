@@ -16,6 +16,8 @@ clap.workspace = true
 # The UI's TypeScript types of the engine's API (#376).
 engine.workspace = true
 io-gp.workspace = true
+io-midi.workspace = true
+io-musicxml.workspace = true
 io-native.workspace = true
 io-tuxguitar.workspace = true
 # The UI's TypeScript types of the player's answers (#444), the downloads' and the workspace's

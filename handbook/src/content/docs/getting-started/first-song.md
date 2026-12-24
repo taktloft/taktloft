@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: Open a song and edit it
-description: Open a song, a Guitar Pro or a TuxGuitar file, choose the tracks to show and change a note.
+description: Open a song or the file of another program, choose the tracks to show and change a note.
 sidebar:
   order: 2
 ---
@@ -10,7 +10,7 @@ sidebar:
 ## Open a song
 
 Press <kbd>Ctrl</kbd>+<kbd>O</kbd> (or click the folder button at the left of the transport) and
-choose a Taktloft song (`.tlft`), a Guitar Pro file or a TuxGuitar file
+choose a Taktloft song (`.tlft`) or a Guitar Pro, TuxGuitar, MIDI or MusicXML file
 ([all formats](/reference/file-formats/)). You can also drop a file on the window, or pick one of
 your recent songs with the **Recent** button next to the folder button.
 
@@ -22,6 +22,9 @@ Taktloft song next to it ([Save and restore](/how-to/save-and-restore/)).
 When a file of another program holds something Taktloft can't take over, such as fingerings, or
 something it had to guess, a message lists it right after opening. No message means that
 Taktloft found nothing of the kind.
+
+A MIDI file has only keys and times, so Taktloft chooses the note values, strings and frets. If the
+file was played by hand and not entered on a grid, the message asks you to check the rhythms.
 
 ## Change a note
 

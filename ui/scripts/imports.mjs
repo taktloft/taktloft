@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Taktloft contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Files of other programs (#158, #163, #165): Open… and dropping take them, each in a tab of its
+// Files of other programs (#154, #155, #158, #163, #165): Open… and dropping take them, each in a tab of its
 // own, and a message says what the import left out, only when there is something. Needs
 // `tools/devserver` with the demo song.
 //
@@ -61,8 +61,10 @@ check("the message names what is missing", (await said.catch(() => null)) !== nu
 for (const name of ["import-guitar-pro-4.gp4", "import-tuxguitar.tg", "import-tuxguitar-1.2.tg"]) {
   check(`${name} opens`, await open(name, band));
 }
+check("a MIDI file opens", await open("import-midi.mid", band));
+check("a MusicXML file from MuseScore opens", await open("import-musicxml.mxl", "Voice,Piano"));
 const tabs = await page.evaluate(() => document.querySelectorAll("#song-tabs [role=tab]").length);
-check("each file has a tab of its own", tabs >= 5, tabs);
+check("each file has a tab of its own", tabs >= 7, tabs);
 
 // Dropping a file on the window is the same.
 const bytes = [...readFileSync(join(files, "import-tuxguitar.tg"))];

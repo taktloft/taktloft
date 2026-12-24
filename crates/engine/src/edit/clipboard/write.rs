@@ -17,7 +17,7 @@ use crate::edit::selection::master_of;
 use crate::edit::{CursorRef, EditCommand, Outcome, Problem, Selection};
 
 use super::merge::merge;
-use super::{Clip, ClipStaff, ClipTarget, INSERT, MERGE, NONE_ID, same_text};
+use super::{Clip, ClipStaff, ClipTarget, INSERT, MERGE, NONE_ID, musicxml, same_text};
 
 mod grow;
 
@@ -28,13 +28,18 @@ pub(crate) fn paste(
     command: &EditCommand,
 ) -> Result<Outcome, Error> {
     let cursor = command.cursor;
-    // Which clip: ours, or one another window wrote as text.
+    // Which clip: ours, or one another window or a notation program wrote as text.
     let foreign;
+    let mut kits = None;
     let source: &Clip = match &command.text {
         Some(text) if clip.as_ref().is_none_or(|own| !same_text(&own.text, text)) => {
-            foreign = Clip::from_text(text);
+            let own = Clip::from_text(text).map(|clip| (clip, Vec::new()));
+            foreign = own.or_else(|| musicxml::read(text));
             match &foreign {
-                Some(clip) => clip,
+                Some((clip, found)) => {
+                    kits = Some(found).filter(|kits| !kits.is_empty());
+                    clip
+                }
                 None => {
                     return Ok(Outcome::stopped(Problem::ClipboardEmpty, "", cursor));
                 }
@@ -118,6 +123,14 @@ pub(crate) fn paste(
         }
         return Ok(outcome);
     }
+    let fitted;
+    let source = match kits {
+        Some(kits) => {
+            fitted = musicxml::fit_drums(source, kits, doc.score(), &pairs);
+            &fitted
+        }
+        None => source,
+    };
     let here =
         locate(doc.score(), cursor.staff, cursor.bar).ok_or(Error::NotFound("bar", cursor.bar))?;
     let t0 = here.start

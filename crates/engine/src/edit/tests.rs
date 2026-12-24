@@ -7,6 +7,7 @@ mod automation_clips;
 mod codec;
 mod copy_paste;
 mod lyric_clips;
+mod musicxml_clips;
 mod paste_convert;
 mod paste_drums;
 mod paste_fill;

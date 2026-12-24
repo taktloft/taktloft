@@ -65,8 +65,10 @@ make in the score itself, with the keys or the mouse, copies the staves it shows
 of it goes onto the staves you see below the cursor.
 
 Taktloft also puts the notes on the system clipboard as ASCII tab, so you can paste them into
-a text. Pasting back into Taktloft uses the exact copy; if you copied a text in another program
-since, <kbd>Ctrl</kbd>+<kbd>V</kbd> says there is nothing to paste. Reading ASCII tab is on the
+a text, and as MusicXML beside it (`application/vnd.recordare.musicxml+xml`) for programs that look
+for that. Pasting back into Taktloft uses the exact copy. If you copied the text of a MusicXML
+document in another program since, its notes are pasted at the cursor; with any other text,
+<kbd>Ctrl</kbd>+<kbd>V</kbd> says there is nothing to paste. Reading ASCII tab is on the
 roadmap ([#156](https://github.com/taktloft/taktloft/issues/156)).
 
 ## Paste modes

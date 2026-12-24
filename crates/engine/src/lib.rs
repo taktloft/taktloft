@@ -49,6 +49,8 @@ pub mod typescript;
 mod view;
 
 pub use edit::MAX_FRET;
+/// The writers of other programs' formats, for the exports of the window "Print and export".
+pub use {io_midi, io_musicxml};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -56,6 +58,10 @@ pub enum Error {
     Import(#[from] io_gp::Error),
     #[error(transparent)]
     TuxGuitar(#[from] io_tuxguitar::Error),
+    #[error(transparent)]
+    Midi(#[from] io_midi::Error),
+    #[error(transparent)]
+    MusicXml(#[from] io_musicxml::Error),
     #[error(transparent)]
     Document(#[from] document::Error),
     #[error(transparent)]
@@ -116,8 +122,9 @@ pub enum Opened {
 
 /// The file name extensions of what [`Engine::from_bytes`] imports, without the dot, in the
 /// order the open dialogs list them. The UI has the same list (`ui/src/bridge/songs.ts`).
-pub const IMPORT_EXTENSIONS: [&str; 6] =
-    ["gp", "gpx", "gp5", "gp4", "gp3", io_tuxguitar::EXTENSION];
+pub const IMPORT_EXTENSIONS: [&str; 11] = [
+    "gp", "gpx", "gp5", "gp4", "gp3", "tg", "mid", "midi", "musicxml", "mxl", "xml",
+];
 
 /// How long opening took, in milliseconds.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

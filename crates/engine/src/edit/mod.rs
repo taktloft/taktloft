@@ -66,7 +66,7 @@ mod text;
 mod transpose;
 
 pub use clipboard::Clip;
-pub(crate) use clipboard::copy;
+pub(crate) use clipboard::{copy, musicxml::write as clip_musicxml};
 pub(crate) use cursor::locate;
 pub(crate) use entry::{DYNAMICS, NOTE_VALUES, new_beat, note_at};
 pub use paste::{PasteOptions, PasteWhat};

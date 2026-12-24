@@ -143,6 +143,8 @@
 //!                                  their size (JSON, `workspace::answers::PrintLayout`)
 //! GET  /api/print/page?tracks=0,2&page=N   one of them (0-based) as an SVG drawing
 //! POST /api/print/done             the pages aren't needed any more
+//! GET  /api/export/issues?format=musicxml&tracks=0,2   what of them the format can't hold
+//!                                  as it is (JSON, `workspace::answers::ExportReport`)
 //! POST /api/export/score?format=pdf&files=one|parts|both&tracks=0,2&name=N&replace=1   writes
 //!                                  the notes into the same folder; the body are the format's
 //!                                  own options (JSON). Answers with an `ExportStart`; then as
@@ -183,7 +185,7 @@ use workspace::{RecentFiles, SessionDir, SongData};
 #[derive(Parser)]
 #[command(about = "Serves the UI and the engine over HTTP for browser tests")]
 struct Args {
-    /// A Taktloft, Guitar Pro or TuxGuitar file (.tlft, .gp3, .gp4, .gp5, .gpx, .gp, .tg); without one, the start page
+    /// A Taktloft song or a file it imports (Guitar Pro, TuxGuitar, MIDI, MusicXML); without one, the start page
     /// (or the demo song with `--demo`).
     file: Option<PathBuf>,
     /// Without a file: start with the demo song open instead of the start page (tests,
@@ -434,6 +436,7 @@ const ROUTES: &[(&str, &str, &str)] = &[
     ("GET", "/api/print", "print_layout"),
     ("GET", "/api/print/page", "print_page"),
     ("POST", "/api/print/done", "print_done"),
+    ("GET", "/api/export/issues", "export_issues"),
     ("POST", "/api/export/score", "export_score"),
     ("POST", "/api/export", "export_audio"),
     ("GET", "/api/export/status", "export_status"),

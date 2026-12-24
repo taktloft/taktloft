@@ -33,3 +33,15 @@ impl ExportIssue {
         self < ExportIssue::OverfullBars
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn changed_kinds_come_before_those_left_out() {
+        assert!(ExportIssue::Harmonics.is_change());
+        assert!(!ExportIssue::OverfullBars.is_change());
+        assert!(!ExportIssue::Automation.is_change());
+    }
+}

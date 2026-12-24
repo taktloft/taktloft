@@ -166,3 +166,89 @@ fn the_preview_follows_the_song() {
     run(&app, "print_done", json!({})).unwrap();
     assert!(lock(&app.printouts).0.is_empty());
 }
+
+/// The bytes of the file that this request writes.
+fn exported(app: &Arc<App>, format: &str, extra: Value) -> Vec<u8> {
+    let mut args = json!({ "format": format, "files": "one", "name": "Demo" });
+    for (key, value) in extra.as_object().unwrap() {
+        args[key] = value.clone();
+    }
+    let started = json(run(app, "export_score", args).unwrap());
+    assert_eq!(started["state"], "started");
+    let status = wait(app);
+    assert_eq!(status["state"], "done", "{status}");
+    std::fs::read(&app.export_files()[0]).unwrap()
+}
+
+#[test]
+fn notes_for_other_programs() {
+    let app = app("export-notes", true);
+    let tracks = |file: &[u8]| -> Vec<(String, usize)> {
+        let (engine, _) = engine::Engine::from_bytes(file).unwrap();
+        let tracks = &engine.document().score().tracks;
+        tracks
+            .iter()
+            .map(|t| (t.name.clone(), t.staves.len()))
+            .collect()
+    };
+    let some = json!({ "tracks": "0,2" });
+    let named = [("Guitar 1".to_string(), 1), ("Bass".to_string(), 1)];
+    let midi = exported(&app, "midi", some.clone());
+    assert!(midi.starts_with(b"MThd"));
+    assert_eq!(tracks(&midi), named);
+    let xml = exported(&app, "musicxml", some);
+    assert_eq!(tracks(&xml), named);
+    let has = |file: &[u8], text: &str| String::from_utf8_lossy(file).contains(text);
+    assert!(has(&xml, "<fret>"));
+    // Its options: which staves, and packed or not.
+    let standard = exported(
+        &app,
+        "musicxml",
+        json!({ "options": "{\"staves\":\"standard\"}" }),
+    );
+    assert!(!has(&standard, "<sign>TAB</sign>"));
+    let tab = exported(
+        &app,
+        "musicxml",
+        json!({ "tracks": "0", "options": "{\"staves\":\"tab\"}" }),
+    );
+    assert!(has(&tab, "<sign>TAB</sign>") && !has(&tab, "<sign>G</sign>"));
+    let packed = exported(
+        &app,
+        "musicxml",
+        json!({ "options": "{\"compressed\":true}" }),
+    );
+    assert!(packed.starts_with(b"PK"));
+    assert_eq!(app.export_files()[0].extension().unwrap(), "mxl");
+    assert_eq!(tracks(&packed).len(), 4);
+}
+
+#[test]
+fn what_a_format_cannot_hold_is_said_before() {
+    let app = app("export-issues", true);
+    let ask = |format: &str| json(run(&app, "export_issues", json!({ "format": format })).unwrap());
+    let of = |tracks: &str| {
+        let args = json!({ "format": "musicxml", "tracks": tracks });
+        json(run(&app, "export_issues", args).unwrap())
+    };
+    let nothing = json!({ "changed": [], "left_out": [] });
+    assert_eq!(ask("pdf"), nothing);
+    // One of the demo's tracks has bars of its own.
+    let cut = json!({ "changed": ["meterRegions"], "left_out": [] });
+    assert_eq!(ask("musicxml"), cut);
+    let own: Vec<Value> = ["0", "1", "2", "3"].map(of).into();
+    assert_eq!(own.iter().filter(|r| **r == cut).count(), 1);
+    assert_eq!(own.iter().filter(|r| **r == nothing).count(), 3);
+    use model::ExportIssue;
+    let found = [
+        ExportIssue::Automation,
+        ExportIssue::MeterRegions,
+        ExportIssue::Harmonics,
+    ];
+    let report = ExportReport::from(&BTreeSet::from(found));
+    assert_eq!(
+        serde_json::to_value(report).unwrap(),
+        json!({ "changed": ["meterRegions", "harmonics"], "left_out": ["automation"] })
+    );
+    assert!(run(&app, "export_issues", json!({ "format": "docx" })).is_err());
+}

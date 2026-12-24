@@ -1421,6 +1421,8 @@ dependencies = [
  "downloads",
  "engine",
  "io-gp",
+ "io-midi",
+ "io-musicxml",
  "io-native",
  "io-tuxguitar",
  "player",
