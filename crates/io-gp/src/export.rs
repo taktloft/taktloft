@@ -21,6 +21,8 @@ mod instruments;
 mod links;
 mod mix;
 mod music;
+#[cfg(test)]
+mod placed;
 mod regions;
 mod song;
 mod strings;

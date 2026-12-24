@@ -21,7 +21,7 @@ const FRETS: i32 = 24;
 const STRINGS: i32 = 7;
 
 /// Strings that reach every note from `lowest` to `highest`: a guitar's if they do.
-fn tuning_for(lowest: u8, highest: u8) -> Vec<u8> {
+pub(super) fn tuning_for(lowest: u8, highest: u8) -> Vec<u8> {
     let guitar = model::instruments::GUITAR;
     let (low, high) = (i32::from(lowest), i32::from(highest));
     let reaches = |open: &u8| i32::from(*open) + FRETS >= high;

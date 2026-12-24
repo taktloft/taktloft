@@ -25,6 +25,7 @@ pub(super) fn bars(score: &Score, staff: &Staff, issues: &mut Issues) -> Vec<Bar
     }
     issues.add(ExportIssue::MeterRegions, true);
     let starts = score.master_bar_starts();
+    let song_end = starts.last().copied().unwrap_or(Rational::ZERO);
     let index_at = |at: Rational| starts.partition_point(|&s| s <= at).saturating_sub(1);
     // The bars of the regions start empty.
     for (index, bar) in score.master_bars.iter().enumerate() {
@@ -38,12 +39,14 @@ pub(super) fn bars(score: &Score, staff: &Staff, issues: &mut Issues) -> Vec<Bar
         if let Some(bar) = out.get_mut(index_at(local.start)) {
             bar.clef = local.bar.clef;
         }
-        let end = local.start + local.time_signature.bar_length();
+        // Bars that go on behind the song's last one have no bar to be in.
+        let end = (local.start + local.time_signature.bar_length()).min(song_end);
         for voice in &local.bar.voices {
             let mut at = local.start;
             for beat in &voice.beats {
                 if at >= end && !(at == end && beat.grace.is_some()) {
                     issues.add(ExportIssue::OverfullBars, !beat.is_rest());
+                    at += beat.bar_fill();
                     continue;
                 }
                 let written = at + beat.bar_fill();
@@ -53,13 +56,13 @@ pub(super) fn bars(score: &Score, staff: &Staff, issues: &mut Issues) -> Vec<Bar
                 loop {
                     let index = index_at(from).min(count.saturating_sub(1));
                     let bar_end = starts.get(index + 1).copied().unwrap_or(until);
-                    let to = until.min(bar_end.max(from));
+                    let to = until.min(bar_end);
                     let start = starts.get(index).copied().unwrap_or(from);
                     if let Some(bar) = out.get_mut(index) {
                         let beats = voice_at(bar, voice.slot, from - start);
                         cut(beat, to - from, (from == at, to >= until), beats);
                     }
-                    if to >= until || index + 1 >= count {
+                    if to >= until {
                         break;
                     }
                     from = to;
@@ -106,7 +109,7 @@ fn rest(duration: Duration) -> Beat {
 }
 
 /// Note values that make up `length`, or come as close to it as they can.
-fn values(length: Rational, tuplet: Option<model::Tuplet>) -> Vec<Duration> {
+pub(super) fn values(length: Rational, tuplet: Option<model::Tuplet>) -> Vec<Duration> {
     let of = |tuplet| Duration::decompose(length, tuplet);
     of(tuplet).or_else(|| of(None)).unwrap_or_else(|| {
         let step = Rational::new(1, 256);
