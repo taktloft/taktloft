@@ -32,6 +32,11 @@ include!("src/glyph_list.rs");
 /// per staff space; text is drawn smaller and needs fewer.
 const MUSIC_PX_PER_EM: f64 = 64.0;
 const TEXT_PX_PER_EM: f64 = 48.0;
+/// The characters outside [`COMMON`] are many and seldom: smaller cells keep the atlas, which
+/// the UI loads at every start, small.
+const RARE_PX_PER_EM: f64 = 32.0;
+/// Western and Central European letters, Greek and Cyrillic as they are written today.
+const COMMON: [std::ops::RangeInclusive<u32>; 3] = [0x20..=0x17F, 0x370..=0x3FF, 0x400..=0x45F];
 /// Width of the distance range in atlas pixels: the field covers ±2 pixels around an edge.
 /// The shader needs the same number (`DISTANCE_RANGE`).
 const RANGE: f64 = 4.0;
@@ -39,7 +44,8 @@ const RANGE: f64 = 4.0;
 const PADDING: u32 = 3;
 /// Empty pixels between cells, so that sampling one glyph never picks up its neighbour.
 const GAP: u32 = 1;
-const ATLAS_WIDTH: u32 = 1024;
+/// Every GPU that can do WebGL 2 takes textures of 2048 pixels, and in practice of 4096.
+const ATLAS_WIDTH: u32 = 2048;
 
 const BRAVURA: &str = "fonts/Bravura.otf";
 /// The text fonts, as many as `TEXT_FACES`.
@@ -86,7 +92,13 @@ fn main() {
     for face in 1..faces.len() {
         for &(first, last) in TEXT_RANGES {
             for code in first..=last {
-                sources.push((face, char::from_u32(code).unwrap(), TEXT_PX_PER_EM));
+                let common = COMMON.iter().any(|range| range.contains(&code));
+                let px_per_em = if common {
+                    TEXT_PX_PER_EM
+                } else {
+                    RARE_PX_PER_EM
+                };
+                sources.push((face, char::from_u32(code).unwrap(), px_per_em));
             }
         }
     }

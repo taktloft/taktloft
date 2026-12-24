@@ -27,7 +27,7 @@ export type ImportReport = {
 };
 
 /** A kind of content an import left out or guessed (`model::ImportIssue`). */
-export type ImportIssue = "notes" | "lyrics" | "fingering" | "octaveMarks" | "slurs" | "beatVibrato" | "rasgueado" | "wah" | "ornaments" | "fermatas" | "simileMarks" | "pickupBar" | "navigationMarks" | "slashNotation" | "soundChanges" | "effectChanges" | "partialCapo" | "transposition" | "audioTracks" | "graceBends" | "tremoloBar" | "trackKeys" | "drumSounds" | "rhythm" | "pitches" | "tempo" | "pedal";
+export type ImportIssue = "notes" | "lyrics" | "fingering" | "octaveMarks" | "slurs" | "beatVibrato" | "rasgueado" | "wah" | "ornaments" | "fermatas" | "simileMarks" | "pickupBar" | "navigationMarks" | "slashNotation" | "soundChanges" | "effectChanges" | "partialCapo" | "transposition" | "audioTracks" | "graceBends" | "tremoloBar" | "trackKeys" | "trackEffects" | "drumSounds" | "rhythm" | "pitches" | "tempo" | "pedal";
 
 /** The songs of the window, one per tab, in tab order. */
 export type SongTabs = {
@@ -80,6 +80,8 @@ export type PrintLayout = {
   /** The paper's size in millimetres. */
   width: number;
   height: number;
+  /** The characters in the texts that no font has: `?` is drawn for them. */
+  missing: Array<string>;
 };
 
 /** What came of asking for an export of the notes. */

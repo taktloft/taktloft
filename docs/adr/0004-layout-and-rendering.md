@@ -101,10 +101,12 @@ Facts used here, with sources: [`knowledge/tauri-webview.md`](../../knowledge/ta
 9. **Glyphs from an MSDF atlas made at build time.** Bravura 1.482 for music, Noto Sans
    SemiBold (or Noto Serif SemiBold, a setting of the song, #146) for tab numbers and text, all
    SIL OFL, committed unchanged in
-   `crates/layout/fonts/` with their licences. `crates/layout/build.rs` turns the 67 SMuFL
-   glyphs and the Latin-1 characters into multi-channel signed distance fields with `fdsm`
-   (pure Rust, MIT) and packs them into a 1024 × 512 RGB atlas (16 px per staff space, range
-   4 px). Generating takes about a second, so it can't happen when the app starts. The atlas
+   `crates/layout/fonts/` with their licences. `crates/layout/build.rs` turns the SMuFL
+   glyphs and the text characters (Latin, Greek, Cyrillic, #756) into multi-channel signed
+   distance fields with `fdsm` (pure Rust, MIT) and packs them into a 2048 × 1920 RGB atlas
+   (16 px per staff space, range 4 px; sizes and times:
+   [note](../../knowledge/msdf-glyph-atlas.md)). Generating takes seconds, so it can't happen
+   when the app starts. The atlas
    is a graphic made from the fonts, not a modified font (OFL FAQ 1.1). The glyph list is one
    file included by both the build script and the crate, so numbers can't drift. Glyph
    metrics for layout come from the same build step.
@@ -290,9 +292,10 @@ out in 4.8 / 36 ms on 16 threads.
   of it a deep copy of the score for the player, `Workspace::for_player`) and the panels
   rebuilding for the song (≈ 45 ms). `Player::prepare` no longer compiles the whole song to
   find the instruments (≈ 115 ms on that song, with the player locked).
-- **Text outside Latin-1** (section and track names, lyrics in other scripts) has no glyphs in
-  the atlas yet and shows "?". M1 decides: glyphs generated on demand in the engine, or text
-  drawn another way.
+- **Text in scripts the bundled fonts don't have** (Chinese, Japanese, Korean, emoji, …) shows
+  "?"; the window *Print and export* names the characters (#756). They need another font, and
+  glyphs generated on demand in the engine or text drawn another way: far too many for an atlas
+  made at build time.
 - **Layout needs no cache yet.** Plan §11 proposed caching bar layouts by content hash;
   laying out a whole column again is fast enough. **Page view (2026-11-16):** still no cache
   of bar layouts: the natural columns are the cache; a width change breaks again (cheap) and

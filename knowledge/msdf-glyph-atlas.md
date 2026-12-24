@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-11
+updated: 2026-12-24
 area: notation, rust, tooling
 ---
 
@@ -8,9 +8,9 @@ area: notation, rust, tooling
 **Summary:** Glyphs are drawn from an atlas of multi-channel signed distance fields, which
 stay sharp at any zoom. `fdsm` 0.8 (MIT, pure Rust) generates them; it takes about one second
 for 191 glyphs on one core, so the atlas is made at build time, not when the app starts. Our
-atlas holds 258 glyphs (67 SMuFL, the rest Latin-1 text) in 1024 × 512 RGB pixels at 16
-pixels per staff space for music and 48 pixels per em for text, with a distance range of
-4 pixels. The shader is msdfgen's: median of the three channels, scaled by the range in
+atlas holds the SMuFL symbols and, in two fonts, Latin, Greek and Cyrillic text in 2048 × 1920
+RGB pixels: 16 pixels per staff space for music, 48 pixels per em for text (32 for rare
+characters), with a distance range of 4 pixels. The shader is msdfgen's: median of the three channels, scaled by the range in
 screen pixels.
 
 **Used by:** [ADR 0004](../docs/adr/0004-layout-and-rendering.md), `crates/layout/build.rs`,
@@ -37,8 +37,13 @@ screen pixels.
 - Speed: 191 glyphs (Bravura at 12 px per staff space, Noto Sans ASCII at 40 px per em,
   4 px range) take about 1.0 s on one core of the VM in a release build, 1.07 s with error
   correction. **verified**: own measurement (throwaway probe), 2026-11-11
-- In `build.rs` with 4 threads, the full atlas (258 glyphs, 16 px per staff space) adds a
-  few seconds to a clean build. **verified**: own observation, 2026-11-11
+- What more scripts cost (#756; build script on 4 threads in a debug build, UI against the
+  devserver). Latin-1 and Latin Extended-A in two fonts: 1024 × 1152, 3.5 MB, made in 1.7 s.
+  With Greek, Cyrillic, Vietnamese, currencies and other signs: 2048 × 1920, 11.8 MB (3.8 MB
+  gzipped), 4.5 s; loading takes the UI 45 ms plus 9 ms for the texture. All at 48 px per em
+  would be 2048 × 2880. **verified**: own measurement, 2026-12-24
+- 32 px per em is sharp for the bundled text fonts also at 500 % (Vietnamese, with two accents
+  on a letter). **verified**: screenshots, 2026-12-24
 
 ### Shader (msdfgen README)
 
@@ -71,11 +76,13 @@ screen pixels.
 
 ## Open questions
 
-- Text in scripts outside Latin-1 needs glyphs generated on demand (in a background thread,
-  cached) or another text path. To decide in M1 (ADR 0004).
+- Scripts that the bundled fonts don't have (Chinese, Japanese, Korean) need glyphs generated on
+  demand (in a background thread, cached) or another text path (ADR 0004).
 - Whether 16 px per staff space is enough at small zoom on low-DPI screens (thin flag strokes);
   looked fine on 1× and 2× screenshots.
 
 ## Changelog
 
+- 2026-12-24: size and times of the atlas with Greek and Cyrillic (#756); its outdated size
+  corrected
 - 2026-11-11: created in spike S2

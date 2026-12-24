@@ -35,6 +35,16 @@ For words that go with the tempo ("Allegro"), use the
 [tempo text](/how-to/automation/#tempo-marks-in-the-score); for the name of a part, a
 [section](/how-to/arrange-sections/); for sung words, [lyrics](/how-to/lyrics/).
 
+## Letters and signs
+
+The score shows Latin letters with all their accents (also Vietnamese), Greek and Cyrillic, ♯, ♭
+and ♮, currencies such as €, and signs such as ™, № and ½. This goes for every text in the score:
+titles, lyrics, chord and section names, track names.
+
+Other scripts, such as Chinese, Japanese, Korean, Arabic and Hebrew, and emoji are shown as `?`.
+The song keeps what you typed, and the window
+[Print and export](/how-to/print-and-export/) names the characters before you print or save a PDF.
+
 ## Free time
 
 Tick **Free time (no meter)** in the Edit panel's **Bar** tab for a bar that is played freely,

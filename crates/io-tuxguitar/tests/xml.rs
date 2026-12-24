@@ -260,3 +260,50 @@ fn unknown_drums() {
     assert_eq!(track.staves[0].capo_fret, 0);
     assert_eq!(issues(&import), [(ImportIssue::DrumSounds, 1)]);
 }
+
+/// A small file whose elements would fill gigabytes of memory (#757): they are only counted up
+/// to a limit.
+#[test]
+fn millions_of_empty_elements_are_refused() {
+    let song = "<TuxGuitarFile><TGSong><TGMeasureHeader/></TGSong>";
+    let many = |count: usize| {
+        let content = format!("{song}{}</TuxGuitarFile>", "<b/>".repeat(count));
+        import(&file(Some("TuxGuitar_file_format 2.0"), &content))
+    };
+    assert!(many(1_000).is_ok());
+    assert!(matches!(many(4_100_000), Err(Error::Damaged(why)) if why.contains("limit")));
+}
+
+#[test]
+fn mute_solo_and_effects_of_a_channel() {
+    let track = |channel: u8, state: &str| {
+        format!("<TGTrack><channelId>{channel}</channelId>{state}{STRINGS}<TGMeasure/></TGTrack>")
+    };
+    let channel = |id: u8, effects: &str| {
+        format!(
+            "<TGChannel><id>{id}</id><volume>127</volume><balance>1</balance>{effects}</TGChannel>"
+        )
+    };
+    let none = "<chorus>0</chorus><reverb>0</reverb><phaser>0</phaser><tremolo>0</tremolo>";
+    let import = song(&format!(
+        "{}{}{}<TGMeasureHeader/>{}{}{}{}",
+        channel(1, none),
+        channel(2, "<reverb>40</reverb>"),
+        channel(3, "<tremolo>1</tremolo>"),
+        track(1, "<soloMute>mute</soloMute>"),
+        track(2, ""),
+        track(3, "<soloMute>solo</soloMute>"),
+        track(1, ""),
+    ));
+    let score = &import.score;
+    let mix = |k: usize| score.mixer.channel(Some(score.tracks[k].id));
+    let (muted, solo) = (mix(0).unwrap(), mix(2).unwrap());
+    assert_eq!((muted.mute, muted.solo), (true, false));
+    assert_eq!((solo.mute, solo.solo), (false, true));
+    // Volume and pan stay those of the file.
+    assert_eq!(muted.volume_db, model::db_from_gp_fader(1.0));
+    assert_eq!(muted.pan, -1.0);
+    assert!(mix(1).is_none() && mix(3).is_none());
+    // Two tracks, one message.
+    assert_eq!(issues(&import), [(ImportIssue::TrackEffects, 2)]);
+}

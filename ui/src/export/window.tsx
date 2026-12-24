@@ -23,7 +23,7 @@ import { Icon } from "../icon";
 import { audioRequest, audioStart } from "./audio";
 import { type Choices, CHOICES_KEY, choicesFrom, type Files, type FormatOptions, pagesFrom, paperName, type Sheet, sheets } from "./choices";
 import { FORMATS, formatOf } from "./formats";
-import { issuesText } from "./issues";
+import { issuesText, missingText } from "./issues";
 import { Preview, type SheetPage } from "./preview";
 import { printPages } from "./printing";
 
@@ -122,6 +122,8 @@ function Window(props: { deps: ExportDeps; start: Choices; closed(focus: boolean
   const layouts = new Map<string, PrintLayout>();
   const [pages, setPages] = createSignal<SheetPage[]>([]);
   const [paper, setPaper] = createSignal<PrintLayout | null>(null);
+  /** The characters that the pages of all sheets show as "?". */
+  const [missing, setMissing] = createSignal<ReadonlySet<string>>(new Set());
   /** Whether every sheet's pages are counted. */
   const [counted, setCounted] = createSignal(false);
   const [problem, setProblem] = createSignal<string | null>(null);
@@ -140,6 +142,7 @@ function Window(props: { deps: ExportDeps; start: Choices; closed(focus: boolean
     setCounted(false);
     setProblem(null);
     const found: SheetPage[] = [];
+    const without = new Set<string>();
     try {
       for (const sheet of list) {
         const key = keyOf(sheet);
@@ -147,10 +150,12 @@ function Window(props: { deps: ExportDeps; start: Choices; closed(focus: boolean
         layouts.set(key, layout);
         if (mine !== asked) return;
         setPaper(layout);
+        for (const character of layout.missing) without.add(character);
         for (let page = 0; page < layout.pages; page++) found.push({ sheet, page, count: layout.pages });
         if (sheet === list[0]) setPages([...found]);
       }
       if (list.length !== 1) setPages(found);
+      setMissing(without);
       setCounted(true);
     } catch (error) {
       if (mine === asked) setProblem(String(error));
@@ -491,6 +496,9 @@ function Window(props: { deps: ExportDeps; start: Choices; closed(focus: boolean
                     {m.exportPageStyle()}
                   </button>
                 </fieldset>
+              </Show>
+              <Show when={format().pages && chosen().length > 0 && missingText(missing(), runningLanguage())}>
+                {(text) => <p class="export-note" id="export-missing">{text()}</p>}
               </Show>
               <Show when={issues()}>
                 <p class="export-note" id="export-issues">{issues()}</p>

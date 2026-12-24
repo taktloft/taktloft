@@ -90,7 +90,7 @@ impl Engine {
     }
 
     /// Copies a selection (in the binary form of [`edit`]) into this window's clipboard and
-    /// answers with JSON: `{"text": "<ASCII tab>", "musicxml": "<the same as MusicXML>", "bars": n, "staves": n, "kinds": [instrument kind
+    /// answers with JSON: `{"text": "<ASCII tab>", "musicxml": "<the same as MusicXML; empty for a large selection>", "bars": n, "staves": n, "kinds": [instrument kind
     /// of each clip staff: 0 fretted, 1 drums, 2 pitched], "pieces": [{"piece": kit index, "name":
     /// text}] (the drum pieces the clip uses)}`. Text and MusicXML are for
     /// the system clipboard; pasting it back into this window pastes the exact copy.
