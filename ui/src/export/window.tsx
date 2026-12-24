@@ -205,7 +205,7 @@ function Window(props: { deps: ExportDeps; start: Choices; closed(focus: boolean
       return goOn;
     };
     const done = await printPages(transport, list, size, progress);
-    if (done) dialog.close();
+    if (done) close();
     else setWork({ kind: "choose" });
   }
 
@@ -263,11 +263,22 @@ function Window(props: { deps: ExportDeps; start: Choices; closed(focus: boolean
     remember();
     (format().kind === "print" ? print() : save(replace)).catch(fail).finally(() => (busy = false));
   }
+  let closed = false;
+  /** Closes it for good at once: the dialog's own event comes a little later, and a Ctrl+P in
+   *  between would find the window still there. */
+  function close(): void {
+    if (closed) return;
+    closed = true;
+    remember();
+    asked++;
+    dialog.close();
+    props.closed(focusScore);
+  }
   function cancel(): void {
     const now = work();
     if (now.kind === "running") now.cancel();
     else if (now.kind === "exist") setWork({ kind: "choose" });
-    else dialog.close();
+    else close();
   }
   // What was pressed is gone when the window goes on to something else: the focus stays inside.
   createEffect(
@@ -323,15 +334,10 @@ function Window(props: { deps: ExportDeps; start: Choices; closed(focus: boolean
       aria-labelledby="export-title"
       onCancel={(event) => {
         // Esc while something runs stops that; the window stays.
-        if (work().kind === "choose" || work().kind === "done" || work().kind === "failed") return;
         event.preventDefault();
         cancel();
       }}
-      onClose={() => {
-        remember();
-        asked++;
-        props.closed(focusScore);
-      }}
+      onClose={close}
       onKeyDown={(event) => {
         // Enter does it from any field; a button keeps its own meaning.
         if (event.key !== "Enter" || (event.target as Element).tagName === "BUTTON") return;
@@ -345,7 +351,7 @@ function Window(props: { deps: ExportDeps; start: Choices; closed(focus: boolean
           <select class="export-format-select" aria-label={m.exportFormats()} disabled={!choosing()} onChange={(event) => setChoices("format", event.currentTarget.value)}>
             <For each={FORMATS}>{(entry) => <option value={entry.id} selected={entry === format()}>{entry.label()}</option>}</For>
           </select>
-          <button type="button" id="export-close" class="icon-button" aria-label={m.exportClose()} title={m.exportClose()} disabled={work().kind === "running"} onClick={() => dialog.close()}>
+          <button type="button" id="export-close" class="icon-button" aria-label={m.exportClose()} title={m.exportClose()} disabled={work().kind === "running"} onClick={() => close()}>
             <Icon name="x" />
           </button>
         </header>
@@ -459,7 +465,7 @@ function Window(props: { deps: ExportDeps; start: Choices; closed(focus: boolean
                     id="export-page-style"
                     onClick={() => {
                       focusScore = false;
-                      dialog.close();
+                      close();
                       openPageStyle();
                     }}
                   >

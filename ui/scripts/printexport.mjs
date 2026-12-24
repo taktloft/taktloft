@@ -155,6 +155,14 @@ check("and names them", (await dialog.locator(".export-state li").count()) === 3
 await page.keyboard.press("Escape");
 check("Esc goes back to the choices", await waitFor(() => files("both").isVisible()));
 await close();
+await page.locator("#score").focus();
+await page.keyboard.press("Control+p");
+await dialog.waitFor({ state: "visible", timeout: 5000 });
+await page.keyboard.press("Escape");
+await page.keyboard.press("Control+p");
+check("Ctrl+P right after Esc opens it again", await waitFor(() => dialog.isVisible(), 3000));
+await dialog.locator("#export-format-pdf").click();
+await close();
 
 // ---- The button, the page settings ----------------------------------------------------------
 
