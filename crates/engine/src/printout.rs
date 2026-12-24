@@ -40,6 +40,12 @@ impl Printout {
         [width, height]
     }
 
+    /// The characters in the texts that no font has: the pages show `?` for them.
+    pub fn missing_characters(&self) -> Vec<char> {
+        let found = self.layout.missing_characters(&self.score);
+        found.into_iter().collect()
+    }
+
     /// Page `page` as an SVG drawing; `None` if there is no such page.
     pub fn svg(&mut self, page: usize) -> Option<String> {
         if page >= self.page_count() {

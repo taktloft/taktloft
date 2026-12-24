@@ -3,6 +3,7 @@
 
 //! The main song of the test checklist (#729): `docs/testing/m05/files/m05-test-song.tlft` is
 //! the song that `fixtures/m05_song.rs` makes, and has what the checklist's steps look at.
+//! `letters.tlft` is [`letters`].
 //!
 //! After a change of the song, write the file again and check the steps in
 //! `docs/testing/m05/README.md`:
@@ -13,20 +14,58 @@
 
 use engine::native::{FORMAT_LEVEL, NativeOut, write};
 use engine::{Engine, Opened};
-use model::{Dynamic, Hairpin, MAX_STRUM_EARLY, StrokeKind, TripletFeel};
+use model::{Dynamic, Hairpin, MAX_STRUM_EARLY, Meta, Score, StrokeKind, TripletFeel};
 use timing::Rational;
 
 #[path = "fixtures/m05_song.rs"]
 mod m05_song;
 
-const FILE: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../docs/testing/m05/files/m05-test-song.tlft"
-);
+const FILES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/testing/m05/files/");
 
 #[test]
-fn the_file_is_the_song() {
-    let made = Engine::from_score(m05_song::score()).unwrap();
+fn the_files_are_the_songs() {
+    is_in_file(m05_song::score(), "m05-test-song.tlft");
+    is_in_file(letters(), "letters.tlft");
+}
+
+/// The first bars of the guitar with texts in many scripts (#756). The Chinese characters are
+/// the only ones that can't be drawn.
+fn letters() -> Score {
+    const BARS: usize = 4;
+    let mut song = m05_song::score();
+    song.master_bars.truncate(BARS);
+    song.tracks.truncate(1);
+    song.tempo_changes.truncate(1);
+    song.sections.truncate(1);
+    song.sections[0].name = "Припев".into();
+    song.meta = Meta {
+        title: "Größe № 5 – Ωκεανός 海".into(),
+        subtitle: "F♯, B♭ and C♮ for 3 €".into(),
+        artist: "Čeněk Żółć, Đặng Thị Ơn, Дмитрий Щукин".into(),
+        ..Meta::default()
+    };
+    let staff = &mut song.tracks[0].staves[0];
+    staff.bars.truncate(BARS);
+    let names = [("Em", "F♯m7"), ("C", "B♭")];
+    for (old, new) in names {
+        let mut chords = staff.chords.iter_mut();
+        chords.find(|c| c.name == old).unwrap().name = new.into();
+    }
+    let words = ["При-", "вет,", "μου-", "σι-", "κή,", "tiếng", "Việt", "歌"];
+    let mut words = words.iter();
+    for bar in &mut staff.bars {
+        for beat in &mut bar.voices[0].beats {
+            beat.text.clear();
+            beat.lyrics = words.next().map(|w| w.to_string()).into_iter().collect();
+        }
+    }
+    staff.bars[2].voices[0].beats[0].text = "αργά, медленно, ½ ♯".into();
+    song
+}
+
+fn is_in_file(score: Score, name: &str) {
+    let path = format!("{FILES}{name}");
+    let made = Engine::from_score(score).unwrap();
     let song = made.document().score();
     if std::env::var_os("TAKTLOFT_UPDATE_SONG").is_some() {
         let file = write(&NativeOut {
@@ -35,13 +74,13 @@ fn the_file_is_the_song() {
             snapshot: &made.document().snapshot().unwrap(),
             ..Default::default()
         });
-        std::fs::write(FILE, file.unwrap()).unwrap();
+        std::fs::write(&path, file.unwrap()).unwrap();
     }
-    let (opened, kind) = Engine::from_bytes(&std::fs::read(FILE).unwrap()).unwrap();
+    let (opened, kind) = Engine::from_bytes(&std::fs::read(&path).unwrap()).unwrap();
     assert!(matches!(kind, Opened::Native));
     assert!(
         opened.document().score() == song,
-        "the file isn't the song of the code: see the head of this test"
+        "{name} isn't the song of the code: see the head of this test"
     );
 }
 
@@ -115,4 +154,11 @@ fn the_song_has_what_the_steps_look_at() {
         assert_eq!(held.marks.hairpin, Some(Hairpin::Crescendo));
         assert!(held.notes.iter().all(|n| n.tied == (bar == 34)));
     }
+}
+
+/// The step about letters says that only these two are shown as `?`.
+#[test]
+fn two_letters_have_no_glyph() {
+    let printout = engine::printout::Printout::new(letters(), None);
+    assert_eq!(printout.missing_characters(), ['歌', '海']);
 }

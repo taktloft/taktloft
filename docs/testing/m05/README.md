@@ -203,6 +203,10 @@ Subject **Chords**, page 1 in sight:
       name at the top left, and lines and pages of its own.
 - [ ] The same again into the same folder: Taktloft lists the files and asks. <kbd>Esc</kbd>: nothing is
       changed.
+- [ ] **Letters (#756):** open `letters.tlft`. You can read German, Greek, Vietnamese and Russian words,
+      №, ½ and €, and the chords F♯m7 and B♭; the last sung syllable is `?`. <kbd>Ctrl</kbd>+<kbd>P</kbd>:
+      in the preview the title ends with `?`, and the window says that 歌 and 海 are shown as "?". The
+      same under **PDF**; both still work. Go back to the test song.
 - [ ] Untick both guitars and the strings, **One file with all of them**: a score of bass and drums.
 - [ ] **Audio** (also <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd>), **MP3**, **Export…**: the file sounds
       as the song does here.

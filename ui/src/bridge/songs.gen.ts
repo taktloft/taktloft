@@ -80,6 +80,8 @@ export type PrintLayout = {
   /** The paper's size in millimetres. */
   width: number;
   height: number;
+  /** The characters in the texts that no font has: `?` is drawn for them. */
+  missing: Array<string>;
 };
 
 /** What came of asking for an export of the notes. */

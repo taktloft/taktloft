@@ -236,16 +236,37 @@ pub const SMUFL_GLYPHS: &[(Smufl, &str, u32)] = &[
     (Smufl::TimeSigCutCommon, "timeSigCutCommon", 0xE08B),
 ];
 
-/// Characters drawn from a text font: printable ASCII, Latin-1, Latin Extended-A (names and
-/// titles), dashes, quotation marks and the ellipsis. Their glyph numbers follow the SMuFL
-/// glyphs, in the order of these ranges: first all of Noto Sans SemiBold, then all of Noto
-/// Serif SemiBold ([`TEXT_FACES`]).
+/// Characters drawn from a text font. Their glyph numbers follow the SMuFL glyphs, in the
+/// order of these ranges: first all of Noto Sans SemiBold, then all of Noto Serif SemiBold
+/// ([`TEXT_FACES`]). Both fonts have the same characters; the few of a range they lack have a
+/// number, but no glyph.
 pub const TEXT_RANGES: &[(u32, u32)] = &[
+    // ASCII, Latin-1, Latin Extended-A and B.
     (0x20, 0x7E),
-    (0xA0, 0x17F),
-    (0x2013, 0x2014),
-    (0x2018, 0x201E),
-    (0x2026, 0x2026),
+    (0xA0, 0x24F),
+    // Greek, Cyrillic.
+    (0x370, 0x3FF),
+    (0x400, 0x52F),
+    // More Latin (Vietnamese, Welsh), Greek with all accents.
+    (0x1E00, 0x1EFF),
+    (0x1F00, 0x1FFF),
+    // Spaces, dashes, quotation marks and other punctuation; raised and lowered digits.
+    (0x2000, 0x205F),
+    (0x2070, 0x209C),
+    // Currencies, № ℗ ℠ ™ Ω, fractions, minus.
+    (0x20A0, 0x20C0),
+    (0x2116, 0x2117),
+    (0x2120, 0x2122),
+    (0x2126, 0x2126),
+    (0x2150, 0x215F),
+    (0x2212, 0x2212),
+];
+
+/// Characters of texts that the text fonts lack and Bravura has.
+pub const TEXT_SMUFL: &[(char, Smufl)] = &[
+    ('\u{266D}', Smufl::AccidentalFlat),
+    ('\u{266E}', Smufl::AccidentalNatural),
+    ('\u{266F}', Smufl::AccidentalSharp),
 ];
 
 /// How many text fonts the atlas has.
