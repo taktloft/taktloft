@@ -110,33 +110,35 @@ pub(crate) struct Sheets {
 /// `gap` between them. `opening` is what the first page has above its first system.
 fn paginate(style: &Stylesheet, frame: &Frame, opening: f32, heights: &[f32]) -> Vec<Sheet> {
     let gap = style.amount(Amount::SystemGap);
-    let mut sheets = vec![Sheet {
+    let mut sheets = Vec::new();
+    let mut sheet = Sheet {
         systems: 0..0,
         tops: Vec::new(),
-    }];
+    };
     let mut y = frame.first_top + opening;
     for (k, &height) in heights.iter().enumerate() {
-        let sheet = sheets.last_mut().expect("there is a first sheet");
         let full = y + height > frame.bottom + 1e-3;
         // Only a first page with a high opening can be left without music.
         if full && (!sheet.tops.is_empty() || (k == 0 && opening > 0.0)) {
             y = frame.top;
-            sheets.push(Sheet {
-                systems: k..k + 1,
-                tops: vec![y],
-            });
-        } else {
-            sheet.systems.end = k + 1;
-            sheet.tops.push(y);
+            sheets.push(std::mem::replace(
+                &mut sheet,
+                Sheet {
+                    systems: k..k,
+                    tops: Vec::new(),
+                },
+            ));
         }
+        sheet.systems.end = k + 1;
+        sheet.tops.push(y);
         y += height + gap;
     }
     if style.switch(Switch::SpreadSystems) {
-        let last = sheets.len() - 1;
-        for sheet in &mut sheets[..last] {
-            spread(sheet, frame, heights);
+        for full in &mut sheets {
+            spread(full, frame, heights);
         }
     }
+    sheets.push(sheet);
     sheets
 }
 
