@@ -9,7 +9,7 @@ use std::collections::{BTreeSet, HashMap};
 
 use model::{
     ChannelMix, Chord, ChordDiagram, DrumPiece, ExportIssue, Finger, GpSound, Groove, Id,
-    InstrumentKind, Meta, Mixer, Notation, Score, SwingGrid, TempoChange, Track, TripletFeel,
+    InstrumentKind, Meta, Notation, Score, SwingGrid, TempoChange, Track, TripletFeel,
 };
 use timing::Rational;
 
