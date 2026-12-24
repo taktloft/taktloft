@@ -80,9 +80,6 @@
     "TS18048": 2,
     "TS2532": 3
   },
-  "src/exportaudio.ts": {
-    "TS2532": 1
-  },
   "src/inspector/inspector.tsx": {
     "TS2345": 2
   },

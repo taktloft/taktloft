@@ -76,6 +76,7 @@ const TESTS = {
   "ringbreak.mjs": { args: ["--demo"], seconds: 20 },
   "playback.mjs": { args: ["--demo"], seconds: 20 },
   "pluginwindows.mjs": { args: ["--demo"], seconds: 10 },
+  "printexport.mjs": { args: ["--demo"], seconds: 15 },
   "scroll.mjs": { args: ["--demo"], seconds: 25 },
   "search.mjs": { args: ["--demo"], seconds: 15 },
   "trackswitchplay.mjs": { args: ["--demo"], seconds: 30 },

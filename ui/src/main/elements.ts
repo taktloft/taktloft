@@ -23,4 +23,4 @@ export const playbackStatus = document.getElementById("playback")!;
 export const dropOverlay = document.getElementById("drop-overlay")!;
 export const saveButton = document.getElementById("save") as HTMLButtonElement;
 export const saveAsButton = document.getElementById("save-as") as HTMLButtonElement;
-export const exportAudioButton = document.getElementById("export-audio") as HTMLButtonElement;
+export const exportButton = document.getElementById("print-export") as HTMLButtonElement;

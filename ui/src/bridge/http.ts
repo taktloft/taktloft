@@ -13,12 +13,15 @@ import { listenForFileDrops } from "./filedrops";
 import { type Id, idText, parseIdText } from "./protocol";
 import { NO_UPDATES, type UpdateState } from "./updates";
 import {
+  type ExportStart,
   fixTabs,
   IMPORT_EXTENSIONS,
   OpenFailure,
   type OpenProblem,
+  type PrintLayout,
   type RecentFile,
   type SaveResult,
+  type ScoreExportRequest,
   type SessionState,
   type SongData,
   type SongInfo,
@@ -47,6 +50,9 @@ import {
   type SoundFontPresets,
   type SoundState,
 } from "./sound";
+
+/** A choice of tracks as a parameter; none stands for all. */
+const trackParams = (tracks: number[] | null): string => (tracks ? `tracks=${tracks.join(",")}` : "");
 
 export class HttpTransport implements Transport {
   readonly name = "http";
@@ -393,6 +399,28 @@ export class HttpTransport implements Transport {
   }
   async downloadAnswer(id: string, answer: DownloadAnswer): Promise<DownloadState> {
     return this.downloadRequest("answer", id, `&answer=${answer}`);
+  }
+  async printLayout(tracks: number[] | null): Promise<PrintLayout> {
+    const response = await fetch(`api/print?${trackParams(tracks)}`);
+    if (!response.ok) throw new Error(await response.text());
+    return (await response.json()) as PrintLayout;
+  }
+  async printPage(tracks: number[] | null, page: number): Promise<Blob> {
+    const response = await fetch(`api/print/page?page=${page}&${trackParams(tracks)}`);
+    if (!response.ok) throw new Error(await response.text());
+    return new Blob([await response.arrayBuffer()], { type: "image/svg+xml" });
+  }
+  async printDone(): Promise<void> {
+    await fetch("api/print/done", { method: "POST" });
+  }
+  async printWindow(): Promise<boolean | null> {
+    return null;
+  }
+  async exportScore({ format, files, tracks, name, replace, options }: ScoreExportRequest): Promise<ExportStart> {
+    const query = `${new URLSearchParams({ format, files, name, replace: replace ? "1" : "0" })}&${trackParams(tracks)}`;
+    const response = await fetch(`api/export/score?${query}`, { method: "POST", body: JSON.stringify(options) });
+    if (!response.ok) throw new Error(await response.text());
+    return (await response.json()) as ExportStart;
   }
   async exportAudio(request: AudioExportRequest): Promise<"started" | "cancelled"> {
     // The browser has no save dialog: the files are downloaded when they are done.

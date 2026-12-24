@@ -11,9 +11,9 @@ use tauri::AppHandle;
 
 /// Prints the main window on paper of this size in millimetres, after the system's dialog.
 /// Answers whether it was printed (`false`: cancelled) once the pages may go; an error says why
-/// it failed.
+/// it failed. `None`: the page has to print itself here.
 #[tauri::command(async)]
-pub fn print_window(app: AppHandle, width: f64, height: f64) -> Result<bool, String> {
+pub fn print_window(app: AppHandle, width: f64, height: f64) -> Result<Option<bool>, String> {
     imp::print(&app, width, height)
 }
 
@@ -53,7 +53,7 @@ mod imp {
         setup
     }
 
-    pub fn print(app: &AppHandle, width: f64, height: f64) -> Result<bool, String> {
+    pub fn print(app: &AppHandle, width: f64, height: f64) -> Result<Option<bool>, String> {
         let window = app.get_webview_window("main").ok_or("no window")?;
         let (send, answer) = mpsc::channel();
         window
@@ -85,13 +85,13 @@ mod imp {
                 }
             })
             .map_err(|e| e.to_string())?;
-        answer.recv().map_err(|e| e.to_string())?
+        answer.recv().map_err(|e| e.to_string())?.map(Some)
     }
 }
 
 #[cfg(not(target_os = "linux"))]
 mod imp {
-    pub fn print(_: &tauri::AppHandle, _: f64, _: f64) -> Result<bool, String> {
-        Err("the page prints itself here".into())
+    pub fn print(_: &tauri::AppHandle, _: f64, _: f64) -> Result<Option<bool>, String> {
+        Ok(None)
     }
 }

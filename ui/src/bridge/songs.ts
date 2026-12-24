@@ -43,7 +43,23 @@ export interface StartFile {
 }
 
 // The answers about songs are generated from the workspace's Rust types (#458): songs.gen.ts.
-export type { LastSessionKind, LastSessionSong, LastSessionSongs, RecentFile, SongInfo } from "./songs.gen";
+/** What to write the notes as (`export_score`, #152). */
+export interface ScoreExportRequest {
+  /** The format's name in the engine (`FORMATS` in crates/workspace/src/app/export.rs). */
+  format: string;
+  /** One file with all tracks, one per track, or both. */
+  files: "one" | "parts" | "both";
+  /** Indices of the tracks; null: all. */
+  tracks: number[] | null;
+  /** The song's part of the file names, without extension. */
+  name: string;
+  /** Replace the files the last answer said exist, in the folder chosen then. */
+  replace: boolean;
+  /** The format's own options. */
+  options: unknown;
+}
+
+export type { ExportStart, LastSessionKind, LastSessionSong, LastSessionSongs, PrintLayout, RecentFile, SongInfo } from "./songs.gen";
 import type { ViewMode } from "./viewmodes";
 import type { SongInfo, SongTabs as SongTabsAnswer } from "./songs.gen";
 

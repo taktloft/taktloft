@@ -16,6 +16,7 @@
     "test:keyboard": "node scripts/keyboard.mjs",
     "test:blankscore": "node scripts/blankscore.mjs",
     "test:audioexport": "node scripts/audioexport.mjs",
+    "test:printexport": "node scripts/printexport.mjs",
     "test:editing": "node scripts/editing.mjs",
     "test:addtrack": "node scripts/addtrack.mjs",
     "test:changeinstrument": "node scripts/changeinstrument.mjs",
