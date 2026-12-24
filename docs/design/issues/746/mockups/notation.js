@@ -3,12 +3,14 @@
 
 // Set 2 (#205, #728 and M06's notation issues): the Edit panel with real music symbols.
 // A everything visible as small signs, B one row per topic with the rest behind an arrow,
-// C the panel shows only what the selection has, and new signs are typed at the cursor.
+// C the panel shows only what the selection has, and new signs are typed at the cursor, D is B
+// with more signs in view: the most used first, only the rare ones behind the arrow.
 
 window.mk.style(`
   .n-root { container-type: inline-size; padding: 0 10px 14px; color: var(--text); }
   .inspector:not([data-shape="column"]) .n-root { flex: 1; min-width: 0; height: 100%; box-sizing: border-box; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(225px, 100%), 1fr)); gap: 0 16px; align-content: start; }
   .inspector:not([data-shape="column"]) .n-root > .edit-crumbs { grid-column: 1 / -1; }
+  .inspector:not([data-shape="column"]) .n-d > .n-tiles { grid-column: 1 / -1; }
   .n-group { padding-top: 9px; }
   .n-group > h2 { display: flex; justify-content: space-between; margin: 0 0 5px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
   .n-tiles { display: grid; grid-template-columns: repeat(var(--n, 7), minmax(0, 1fr)); gap: 4px; }
@@ -83,6 +85,7 @@ const S = {
   segno: () => sign(0xe047, 18), segno2: () => sign(0xe04a, 18) , coda: () => sign(0xe048, 17), coda2: () => sign(0xe049, 17), fine: () => word("Fine"), jump: () => word("D.C."),
   g: () => sign(0xe050, 18), g8: () => sign(0xe052, 17), f: () => sign(0xe062, 20), f8: () => sign(0xe064, 18), c: () => sign(0xe05c, 18), c4: () => sign(0xe05c, 18),
   sharp: () => sign(0xe262, 20), time: () => `<span style="display:grid;justify-items:center">${sign([0xe081, 0xe082], 21)}${sign(0xe088, 21)}</span>`,
+  common: () => `<span style="display:grid;justify-items:center">${sign(0xe084, 21)}${sign(0xe084, 21)}</span>`,
   s1: () => word("S↑"),
 };
 const icon = { copy: pen('<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16V5a2 2 0 0 1 2-2h11"/>'), cut: pen('<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.5 15.500M14 14l6 6M8.5 8.5 12 12"/>'), paste: pen('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 2h6v4H9z"/>') };
@@ -105,7 +108,15 @@ const two = (value) => `<input class="n-two" type="text" value="${value}">`;
 const tempo = `<div class="n-f"><span>Tempo</span><input class="n-two" type="text" value="112"><input type="text" placeholder="e.g. Allegro"></div>
   <div class="n-f"><span>Section</span><input class="n-two" type="text" value="A"><input type="text" value="Intro"></div>`;
 /** The bar's signatures as they look on the staff. */
-const signatures = (cls = "") => `<div class="n-tiles" style="--n:3">${[S.g8(), S.sharp(), S.time()].map((s, i) => `<button class="tall ${cls && i === 2 ? cls : ""}" title="${["Clef", "Key signature", "Time signature"][i]}"><span class="n-staff">${s}</span></button>`).join("")}</div>`;
+const signatures = (cls = "", timeFirst = false) => {
+  const list = [S.g8(), S.sharp(), timeFirst ? S.common() : S.time()].map((s, i) => `<button class="tall ${cls && i === 2 ? cls : ""}" title="${["Clef", "Key signature", "Time signature"][i]}"><span class="n-staff">${s}</span></button>`);
+  return `<div class="n-tiles" style="--n:3">${(timeFirst ? list.reverse() : list).join("")}</div>`;
+};
+/** D's techniques, the most used by a guitarist writing tab first; 13 fit beside the arrow. */
+const USED = [["pm", "Palm mute"], ["hp", "Hammer-on, pull-off"], ["slide", "Slide"], ["bend", "Bend"], ["vib", "Vibrato"], ["ring", "Let ring"], ["dead", "Dead note"],
+  ["ghost", "Ghost note"], ["harm", "Harmonic"], ["pinch", "Pinch harmonic"], ["tap", "Tapping"], ["trem", "Tremolo picking"], ["whammy", "Whammy bar"],
+  ["legSlide", "Legato slide"], ["release", "Bend release"], ["pre", "Pre-bend"], ["wide", "Wide vibrato"], ["art", "Artificial harmonic"], ["legato", "Legato slur"], ["stop", "Ring break"], ["dip", "Whammy dip"],
+  ["quarterW", "Whammy, quarter tone"], ["scrape", "Pick scrape"], ["golpe", "Golpe, finger"], ["golpeT", "Golpe, thumb"]];
 
 async function panel(tab, html) {
   if (compact() || !$(".inspector")) window.taktloft.dock.show("inspector");
@@ -179,6 +190,35 @@ const VARIANTS = {
         <div class="n-line">${["4/4", "3/4", "6/8", "12/8", "5/4", "7/8"].map((t) => `<button class="mk-chip">${t}</button>`).join("")}</div>
         <div class="n-line">${check("Free time (no meter)")}</div><div class="mk-sep"></div><div class="n-line">Reaches ${sel(["up to the next change", "only this bar"], 0, 'style="flex:1"')}</div>`, 270);
     }
+  },
+
+  async d(state) {
+    if (state === "bar") {
+      await panel("bar", `${crumbs("bar")}${barActions}
+        ${group("Time, key, clef", signatures("", true))}
+        ${check("Pickup bar", false)}
+        ${group("Repeats", tiles(8, ["rs", "re", raw("1."), raw("2."), raw("3."), "sim1", "sim2", MORE]))}
+        ${group("Section, tempo, feel", tempo.split("\n").reverse().join("") + `<div class="n-f"><span>Feel</span>${sel(["None"])}</div>`)}
+        ${group("Signs and jumps", tiles(7, ["dbl", "segno", "coda", raw(word("D.S.")), raw(word("D.C.")), "fine", MORE]))}<div style="height:8px"></div>
+        ${fold("Text on beat 1")}${fold("Groove")}${fold("Meter of this track")}`);
+      return;
+    }
+    const root = await panel("note", `${crumbs("note")}${actions}
+      ${group("Note values", tiles(8, ["whole", "half", "quarter", "eighth", "n16", "n32", "rest", "dot", "tie", raw(S.t(3)), raw(S.t(6)), raw(S.t(5)), "dots", "own", "slash", MORE], ["eighth"]))}
+      ${group("Technique", tiles(7, [...USED.slice(0, 13).map(([k]) => k), MORE], ["pm"]), "technique")}
+      ${group("Strum", tiles(7, ["down", "up", "brushDown", "brushUp", "arpDown", "arpUp", MORE]))}
+      ${group("Marks", tiles(8, ["accent", "stacc", "cresc", "dim", "fermata", "va", "trill", MORE]))}
+      ${group("Dynamics", tiles(8, DYN_ALL))}
+      ${group("Voice", voices)}
+      ${group("Pitch", pitch)}<div style="height:10px"></div>
+      ${fold("Bend and whammy", "None")}${fold("Text")}${fold("Chord", "E5")}${fold("Lyrics")}`);
+    root.classList.add("n-d");
+    $(".inspector").scrollTop = 0;
+    if (state === "note") return;
+    const more = $('[data-id="technique"] .more', root);
+    more.classList.add("open");
+    if (room().h < 700) more.scrollIntoView({ block: "center" });
+    beside(more, `<div class="mk-cap">Technique</div>${named(USED.slice(0, 13), "pm")}<div class="mk-sep"></div>${named(USED.slice(13))}`, 400);
   },
 
   async c(state) {
