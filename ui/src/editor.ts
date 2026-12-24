@@ -30,6 +30,9 @@ export interface EditorHooks {
    * goes on from there. */
   clickedPlace(): void;
   toggleLoop(): void;
+  /** The keys of the note value (+ and −) while the music plays: faster (1) or slower (-1).
+   * False when nothing plays: then they are the note value's. */
+  changeSpeed(direction: -1 | 1): boolean;
   toggleView(): void;
   /** The commands of the views and page zooms; false if `id` is another one. */
   viewCommand(id: string): boolean;
@@ -491,6 +494,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
     if (!action) return;
     if (hooks.startShown?.() && action.kind !== "newSong" && action.kind !== "reopenSong" && action.kind !== "open") return;
     event.preventDefault();
+    if (action.kind === "edit" && (action.code === "Shorter" || action.code === "Longer") && hooks.changeSpeed(action.code === "Shorter" ? 1 : -1)) return;
     if (action.kind === "digit") typeDigit(digitOf(event), event.timeStamp);
     else perform(action, event.timeStamp, event.repeat);
   }

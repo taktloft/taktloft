@@ -618,9 +618,9 @@ impl Player {
             .map(|track| self.inserts.latency(track))
             .collect();
         let started = std::time::Instant::now();
-        let now = engine.position() as f64 / rate;
+        let now = position(engine) as f64 / rate;
         let current = match &self.next {
-            Some((next, at)) if engine.position() >= *at => next,
+            Some((next, at)) if position(engine) >= *at => next,
             _ => match &self.timeline {
                 Some(timeline) => timeline,
                 None => return Ok(Recued::No),
@@ -635,7 +635,7 @@ impl Player {
         let mut settings = settings.clone();
         let wanted = settings.trainer;
         for attempt in 0..3 {
-            let at = engine.position() + (margin * rate) as u64;
+            let at = position(engine) + (margin * rate) as u64;
             let clock = at as f64 / rate;
             // The timeline in force at `at`: a re-cue that hasn't taken effect yet may be it.
             let timeline = match &self.next {
@@ -761,11 +761,10 @@ impl Player {
         if self.timeline.is_none() {
             return Status::Stopped;
         }
-        let position = engine.position();
         let Some(timeline) = &self.timeline else {
             return Status::Stopped;
         };
-        let t = position as f64 / self.sample_rate - engine.output_latency();
+        let t = position(engine) as f64 / self.sample_rate - engine.output_latency();
         if timeline.looping.is_none() && t >= timeline.end {
             engine.pause();
             self.timeline = None;
@@ -826,4 +825,10 @@ impl Drop for Player {
         // Plugins are deactivated on this side, with their processors back from the engine.
         self.release_engine();
     }
+}
+
+/// Where the music is, in frames. Until the first block after a play the engine still tells
+/// where the music before it was: that is the start.
+pub(crate) fn position(engine: &Engine) -> u64 {
+    engine.first_sound().map_or(0, |_| engine.position())
 }

@@ -3,7 +3,9 @@
 
 // Playing, pausing, stopping and looping, the buttons for it, and following the playhead.
 
+import { reconcile } from "solid-js/store";
 import { setMusicPlaying, tellOutputProblem } from "../app/audiooutput";
+import { onSetting, setSetting, settingValue } from "../app/settings";
 import type { AppStore } from "../app/store";
 import type { Id } from "../bridge/protocol";
 import type { PlaybackStatus, Transport } from "../bridge/transport";
@@ -15,16 +17,19 @@ import type { Cursor, ScoreView, SelectionState } from "../view";
 import {
   backButton,
   canvas,
-  countInBox,
   loopButton,
   metronomeBox,
   playbackStatus,
   playButton,
-  speedSelect,
   status,
   stopButton,
 } from "./elements";
 import { showShortcutTexts as showTexts } from "./labels";
+import { createLatest } from "./latest";
+import { installPractice } from "./practice";
+
+/** A slider that moves changes the speed of the music at most this often, in ms. */
+const CHANGE_MS = 120;
 
 export function installPlayback(transport: Transport, view: ScoreView, app: AppStore) {
   let playing = false;
@@ -92,7 +97,8 @@ export function installPlayback(transport: Transport, view: ScoreView, app: AppS
         view.followPlayhead();
         view.requestDraw();
       }
-      app.set("playback", "status", state);
+      // Not merged: the trainer's step goes when the trainer is off.
+      app.set("playback", "status", reconcile(state));
       if (state.state === "playing") tellOutputProblem(state.output);
       // The engine reports the peak levels since the last poll while playing (an older one
       // doesn't: then there are no meters).
@@ -125,9 +131,7 @@ export function installPlayback(transport: Transport, view: ScoreView, app: AppS
       await transport.play(
         bar,
         {
-          speed: Number(speedSelect.value),
-          metronome: metronomeBox.checked,
-          countIn: countInBox.checked,
+          ...practice.playSettings(keep),
           loop: loop ?? undefined,
           keep,
         },
@@ -143,12 +147,36 @@ export function installPlayback(transport: Transport, view: ScoreView, app: AppS
     if (!playing) {
       playing = true;
       setMusicPlaying(true);
-      app.set("playback", { playing: true, speed: Number(speedSelect.value) });
+      app.set("playback", "playing", true);
       showPlayback(null);
       void follow();
     }
     return true;
   }
+
+  /** The speed, the trainer, the metronome or the count-in changed: music that plays goes on
+   * with it. */
+  async function change(): Promise<void> {
+    if (!playing) return;
+    const at = lastPosition;
+    const start = at ? { bar: at.bar, beat: null } : playStart();
+    const loop = view.looping ? view.loopSpan() : null;
+    try {
+      await transport.play(start.bar, { ...practice.playSettings(true), loop: loop ?? undefined, keep: true }, start.beat);
+    } catch (error) {
+      status.textContent = m.playError({ message: String(error) });
+    }
+    // Stopped meanwhile: it stays so.
+    if (!playing) await transport.pause();
+  }
+  const changeSoon = createLatest(change, CHANGE_MS);
+  const practice = installPractice(transport, app, () => {
+    if (playing) changeSoon();
+  });
+
+  metronomeBox.checked = settingValue<boolean>("metronome");
+  onSetting<boolean>("metronome", (on) => (metronomeBox.checked = on));
+  metronomeBox.addEventListener("change", () => setSetting("metronome", metronomeBox.checked));
 
   /** Space and the play button: plays from the cursor (see `playStart`); while playing,
    * pauses with the cursor on the beat that was playing. */
@@ -185,6 +213,7 @@ export function installPlayback(transport: Transport, view: ScoreView, app: AppS
    * voice), so the next Space goes on from there. The selection goes (but not a loop's). */
   async function pausePlay(): Promise<void> {
     const at = lastPosition;
+    practice.paused();
     stopped();
     await transport.pause();
     if (!at) return;
@@ -198,6 +227,7 @@ export function installPlayback(transport: Transport, view: ScoreView, app: AppS
   /** Stop: the music stops, and the cursor (and selection) go back to where the play started. */
   async function stopPlay(): Promise<void> {
     const place = startPlace;
+    practice.startOver();
     stopped();
     await transport.pause();
     if (place === "song") await toSongStart();
@@ -240,6 +270,7 @@ export function installPlayback(transport: Transport, view: ScoreView, app: AppS
   async function toggleLoop(): Promise<void> {
     view.looping = !view.looping;
     loopButton.setAttribute("aria-pressed", String(view.looping));
+    app.set("playback", "looping", view.looping);
     view.requestDraw();
     if (playing) {
       // Where the music is, if the engine can't go on from there (it was counting in).
@@ -255,5 +286,5 @@ export function installPlayback(transport: Transport, view: ScoreView, app: AppS
     canvas.focus();
   });
 
-  return { isPlaying: () => playing, stopped, togglePlay, playFromCursor, playOrStop, stopPlay, toggleLoop };
+  return { practice, isPlaying: () => playing, stopped, togglePlay, playFromCursor, playOrStop, stopPlay, toggleLoop };
 }

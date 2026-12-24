@@ -12,7 +12,7 @@
 use std::ops::RangeInclusive;
 
 use crate::plan::{Origin, Plan};
-use crate::player::Player;
+use crate::player::{Player, position};
 use crate::timeline::Timeline;
 use crate::{Error, Settings};
 
@@ -210,7 +210,7 @@ impl Player {
             return Ok(());
         }
         let margin = ((self.recue_cost * 1.5 + 0.03) * rate) as u64;
-        let Some((trainer, at)) = timeline.next_step(rate, engine.position() + margin) else {
+        let Some((trainer, at)) = timeline.next_step(rate, position(engine) + margin) else {
             return Ok(());
         };
         let Some(occurrence) = timeline.loop_occurrences.as_ref().map(|o| o.start) else {
@@ -246,7 +246,7 @@ impl Player {
 
     /// The timeline cued last takes over once the music has reached it.
     pub(crate) fn take_over(&mut self) {
-        let Some(position) = self.engine.as_ref().map(audio::Engine::position) else {
+        let Some(position) = self.engine.as_ref().map(position) else {
             return;
         };
         let Some((timeline, _)) = self.next.take_if(|(_, at)| position >= *at) else {
@@ -265,7 +265,7 @@ impl Player {
     pub fn practice(&self) -> Option<Practice> {
         let engine = self.engine.as_ref()?;
         let timeline = self.timeline.as_ref()?;
-        let t = engine.position() as f64 / self.sample_rate - engine.output_latency();
+        let t = position(engine) as f64 / self.sample_rate - engine.output_latency();
         Some(timeline.practice(t, self.sample_rate))
     }
 }

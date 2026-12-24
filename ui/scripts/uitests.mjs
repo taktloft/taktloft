@@ -76,6 +76,7 @@ const TESTS = {
   "pageview.mjs": { args: [], seconds: 20 },
   "panels.mjs": { args: ["--demo"], seconds: 40 },
   "ringbreak.mjs": { args: ["--demo"], seconds: 20 },
+  "practice.mjs": { args: ["--demo", "--fake-audio"], seconds: 30 },
   "playback.mjs": { args: ["--demo"], seconds: 20 },
   "pluginwindows.mjs": { args: ["--demo"], seconds: 10 },
   "printexport.mjs": { args: ["--demo"], seconds: 15 },

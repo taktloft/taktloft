@@ -500,3 +500,24 @@ fn a_change_during_the_count_in_counts_again() {
     });
     assert_eq!(player.active().unwrap().0, PlayFrom::bar(1));
 }
+
+#[test]
+fn a_new_play_starts_at_its_start_from_the_first_look_on() {
+    let score = score("gp5/repeat-close.gp5");
+    let mut player = player();
+    let fast = Settings {
+        speed: 3.0,
+        ..soundfont()
+    };
+    player.play(&score, 0, &fast).unwrap();
+    until(
+        &mut player,
+        |status, _| matches!(status, Status::Playing(c) if c.seconds > 1.0),
+    );
+    player.pause();
+    player.play(&score, 0, &fast).unwrap();
+    match player.status() {
+        Status::Playing(cursor) => assert!(cursor.seconds < 0.5, "{cursor:?}"),
+        other => panic!("{other:?}"),
+    }
+}

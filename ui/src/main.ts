@@ -83,11 +83,9 @@ import { installCursorFollow, installGhostRest } from "./main/cursor";
 import {
   canvas,
   exportButton,
-  countInBox,
   redoButton,
   saveAsButton,
   saveButton,
-  speedSelect,
   status,
   undoButton,
   zoomIn,
@@ -97,6 +95,7 @@ import { labelControls } from "./main/labels";
 import { installMessages, problemText } from "./main/messages";
 import { installMixing } from "./main/mixing";
 import { installPlayback } from "./main/playback";
+import { BeatLights, Countdown, PracticeButton } from "./main/practicemenu";
 import { songPlace } from "./main/songdata";
 import { installSongs } from "./main/songs";
 import { installStatusBar } from "./main/statusbar";
@@ -165,7 +164,7 @@ const app = createAppStore(transport, actions, inserts, {
   viewMode: "horizontal",
   staffMm: null,
 });
-const { changeMix, refreshMixer, refreshInserts, installMetronomeVolume } = installMixing(transport, app, inserts, (text, options) =>
+const { changeMix, refreshMixer, refreshInserts } = installMixing(transport, app, inserts, (text, options) =>
   showMessage(text, options),
 );
 
@@ -228,6 +227,7 @@ const session = installSession(view, transport, {
   confirmAll: () => confirmAll(),
   tabName: () => songTabs().songs.find((s) => s.id === songTabs().active)?.name ?? "",
   anyDirty: () => songTabs().songs.some((s) => s.dirty),
+  leaving: () => practice.flush(),
 });
 
 // ---- Settings (settings.tsx): a panel, or a dialog over the start page ----------------------
@@ -275,10 +275,6 @@ onSetting<number>("scoreSize", (percent) => {
   app.set("ui", "scoreSize", percent);
   view.setZoom(defaultZoom);
 });
-onSetting<boolean>("countIn", (on) => (countInBox.checked = on));
-onSetting<number>("speed", (percent) => {
-  speedSelect.value = String(percent / 100);
-});
 // Where the sound comes out (#203): the player starts with the system's default output.
 installAudioOutput(transport, showMessage);
 const chooseOutput = () => void chooseAudioOutput(outputChoice());
@@ -304,7 +300,7 @@ view.onStatus = () => {
 // ---- Playback (main/playback.ts) ----------------------------------------------------------
 
 const playback = installPlayback(transport, view, app);
-const { togglePlay, playFromCursor, playOrStop, stopPlay, toggleLoop } = playback;
+const { practice, togglePlay, playFromCursor, playOrStop, stopPlay, toggleLoop } = playback;
 
 // ---- Songs (main/songs.ts) ----------------------------------------------------------------
 
@@ -327,7 +323,10 @@ const songs = installSongs({
   refreshMixer,
   refreshInserts,
   showZoom: viewControls.showZoom,
-  adoptView: viewControls.adopt,
+  adoptView: (state) => {
+    viewControls.adopt(state);
+    practice.adopt(state);
+  },
   setDefaultZoom: (zoom) => (defaultZoom = zoom),
   ready: firstPage,
 });
@@ -350,7 +349,6 @@ view.onSystem = (system) => {
   }
 };
 
-installMetronomeVolume();
 void refreshMixer();
 void refreshInserts();
 
@@ -367,6 +365,11 @@ const editor = installEditor(view, transport, {
   playOrStop: () => void playOrStop(),
   clickedPlace: () => void playFromCursor(),
   toggleLoop: () => void toggleLoop(),
+  changeSpeed: (direction) => {
+    if (!playback.isPlaying()) return false;
+    practice.nudge(direction);
+    return true;
+  },
   toggleView: () => viewControls.toggle(),
   viewCommand: (id) => viewControls.run(id),
   chooseSong: () => void chooseSong(),
@@ -419,6 +422,11 @@ dock.api.onDidAddPopoutGroup(({ window: popup }) => statusBar.watch(popup.docume
 
 installGhostRest(view);
 render(() => createComponent(Lcd, { app }), document.getElementById("lcd-holder")!);
+render(
+  () => [createComponent(PracticeButton, { app, view, transport, practice }), createComponent(BeatLights, { app })],
+  document.getElementById("practice-holder")!,
+);
+render(() => createComponent(Countdown, { app }), document.getElementById("countdown")!);
 installCompactLayout(dock, {
   resize: () => view.resize(),
   focusScore: () => app.actions.focusScore(),
@@ -502,6 +510,7 @@ async function start(): Promise<void> {
   // decide what the first page is.
   const state = await transport.sessionState().catch(() => null);
   viewControls.adopt(state);
+  practice.adopt(state);
   if (state?.view) {
     view.zoom = viewZoom(state.view);
     viewControls.showZoom();
