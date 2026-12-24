@@ -12,11 +12,14 @@ import { type Id, idText, parseIdText } from "./protocol";
 import type { UpdateState } from "./updates";
 import { kindArguments, type LayoutKind } from "./viewmodes";
 import {
+  type ExportStart,
   fixTabs,
   OpenFailure,
   type OpenProblem,
+  type PrintLayout,
   type RecentFile,
   type SaveResult,
+  type ScoreExportRequest,
   type SessionState,
   type SongData,
   type SongInfo,
@@ -308,6 +311,22 @@ export class TauriTransport implements Transport {
   }
   async downloadAnswer(id: string, answer: DownloadAnswer): Promise<DownloadState> {
     return this.downloadCommand("download_answer", { id, answer });
+  }
+  async printLayout(tracks: number[] | null): Promise<PrintLayout> {
+    return (await this.tauri.core.invoke("print_layout", { tracks })) as PrintLayout;
+  }
+  async printPage(tracks: number[] | null, page: number): Promise<Blob> {
+    const svg = (await this.tauri.core.invoke("print_page", { tracks, page })) as ArrayBuffer;
+    return new Blob([svg], { type: "image/svg+xml" });
+  }
+  async printDone(): Promise<void> {
+    await this.tauri.core.invoke("print_done");
+  }
+  async printWindow(width: number, height: number): Promise<boolean | null> {
+    return (await this.tauri.core.invoke("print_window", { width, height })) as boolean | null;
+  }
+  async exportScore(request: ScoreExportRequest): Promise<ExportStart> {
+    return (await this.tauri.core.invoke("export_score", { ...request })) as ExportStart;
   }
   async exportAudio(request: AudioExportRequest): Promise<"started" | "cancelled"> {
     return (await this.tauri.core.invoke("export_audio", { options: exportParams(request) })) as "started" | "cancelled";

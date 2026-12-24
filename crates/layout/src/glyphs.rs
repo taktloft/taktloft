@@ -48,6 +48,14 @@ include!(concat!(env!("OUT_DIR"), "/glyph_table.rs"));
 /// pixels.
 pub static ATLAS_RGB: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/atlas.rgb"));
 
+/// The font files the glyphs come from, to embed in a file that is drawn with them: Bravura,
+/// then the text fonts. All three are under the SIL Open Font License, which allows that.
+pub static FONT_FILES: [&[u8]; 1 + TEXT_FACES as usize] = [
+    include_bytes!("../fonts/Bravura.otf"),
+    include_bytes!("../fonts/NotoSans-SemiBold.ttf"),
+    include_bytes!("../fonts/NotoSerif-SemiBold.ttf"),
+];
+
 /// A glyph's number in the atlas.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct GlyphId(pub u16);
@@ -68,6 +76,31 @@ impl GlyphId {
         GLYPH_OUTLINES[usize::from(self.0)]
     }
 
+    /// The font the glyph is from (its place in [`FONT_FILES`]) and its number in there.
+    pub fn in_font(self) -> (usize, u16) {
+        let font = match usize::from(self.0).checked_sub(SMUFL_GLYPHS.len()) {
+            None => 0,
+            Some(index) => 1 + index / face_glyphs() as usize,
+        };
+        (font, FONT_GLYPHS[usize::from(self.0)])
+    }
+
+    /// The character the glyph is drawn for: a text character, or the code point SMuFL gives
+    /// the music symbol.
+    pub fn character(self) -> char {
+        if let Some((_, _, code)) = SMUFL_GLYPHS.get(usize::from(self.0)) {
+            return char::from_u32(*code).unwrap_or('?');
+        }
+        let mut index = (u32::from(self.0) - SMUFL_GLYPHS.len() as u32) % face_glyphs();
+        for &(first, last) in TEXT_RANGES {
+            if index <= last - first {
+                return char::from_u32(first + index).unwrap_or('?');
+            }
+            index -= last - first + 1;
+        }
+        '?'
+    }
+
     /// A name for the glyph that is a valid XML ID: a music symbol's SMuFL name, or `u` and
     /// the code point of a character (`serif` and the code point in Noto Serif).
     pub fn name(self) -> String {
@@ -76,14 +109,7 @@ impl GlyphId {
         }
         let index = u32::from(self.0) - SMUFL_GLYPHS.len() as u32;
         let face = if index < face_glyphs() { "u" } else { "serif" };
-        let mut index = index % face_glyphs();
-        for &(first, last) in TEXT_RANGES {
-            if index <= last - first {
-                return format!("{face}{:04x}", first + index);
-            }
-            index -= last - first + 1;
-        }
-        format!("glyph{}", self.0)
+        format!("{face}{:04x}", u32::from(self.character()))
     }
 
     /// Width of the outline in em.
@@ -233,6 +259,22 @@ mod tests {
         );
         assert_eq!(text_glyph('♩'), text_glyph('?'));
         assert!(text_width("12") > text_width("1"));
+    }
+
+    #[test]
+    fn a_glyph_knows_its_font_and_character() {
+        let clef = GlyphId::from(Smufl::GClef);
+        assert_eq!(clef.character(), '\u{E050}');
+        assert_eq!(clef.in_font().0, 0);
+        assert_ne!(clef.in_font().1, 0);
+        for character in [' ', 'a', '\u{17F}', '\u{2026}'] {
+            assert_eq!(text_glyph(character).character(), character);
+            assert_eq!(text_glyph(character).in_font().0, 1);
+            let serif = with_typeface(true, || text_glyph(character));
+            assert_eq!(serif.character(), character);
+            assert_eq!(serif.in_font().0, 2);
+            assert_ne!(serif.in_font().1, 0, "{character:?}");
+        }
     }
 
     #[test]

@@ -38,6 +38,7 @@ mod open;
 mod overview;
 mod pages;
 mod positions;
+pub mod printout;
 pub mod protocol;
 mod session;
 mod status;

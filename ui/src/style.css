@@ -1040,91 +1040,6 @@ input:focus-visible,
   margin-top: 4px;
 }
 
-/* The audio export (#157), styled like paste special. */
-.audio-export {
-  width: min(30em, calc(100vw - 32px));
-  max-height: calc(100vh - 32px);
-  padding: 16px 20px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--panel);
-  color: var(--text);
-}
-
-.audio-export::backdrop {
-  background: rgb(0 0 0 / 40%);
-}
-
-.audio-export h2 {
-  margin: 0 0 8px;
-  font-size: 15px;
-}
-
-.audio-export-form,
-.audio-export-options,
-.audio-export-running {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.audio-export [hidden] {
-  display: none;
-}
-
-.audio-export fieldset {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 0;
-  padding: 6px 10px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
-
-.audio-export label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.audio-export label:has(input:disabled) {
-  color: var(--muted);
-}
-
-.audio-export-row,
-.audio-export-clicks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-}
-
-.audio-export-note,
-.audio-export-list {
-  margin: 0;
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.audio-export-list {
-  padding-left: 1.2em;
-}
-
-.audio-export-state {
-  margin: 0;
-}
-
-.audio-export progress {
-  width: 100%;
-}
-
-.audio-export-buttons {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 4px;
-}
-
 /* The tabs of the open songs, in the title bar: the song in front is a raised tab joined to
    the transport row below it. */
 #song-tabs {
@@ -1409,7 +1324,7 @@ body:is([data-width="narrow"], [data-width="medium"]) #new .button-label {
  * slider are smaller, so the transport stays on one row at 1280 px, also with a wide fallback
  * font (the UI asks for Inter; a machine without it may fall back to DejaVu Sans). */
 body:is([data-width="narrow"], [data-width="medium"]) #view-mode .button-label,
-body:is([data-width="narrow"], [data-width="medium"]) #view-mode svg:last-child {
+body:is([data-width="narrow"], [data-width="medium"]) #view-mode .icon-box:last-child {
   display: none;
 }
 

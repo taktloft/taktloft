@@ -57,5 +57,8 @@ How the page view breaks a song into systems and stacks them; part of
     `draw_page(score, page, at, canvas)` draws a whole page on any `drawing::Canvas`, for the
     golden drawings and for print and PDF (#151). The UI only places the sheets on the desk (below
     each other, side by side, grid; `ui/src/view/`): three arrangements of one `ViewMode::Paper`.
+  - *Print and PDF (#151, #152):* `engine::printout` lays out a choice of tracks on paper of its
+    own and draws its pages as SVG (the preview, and what the webview prints) or with
+    `crates/pdf` as a file; both are the same `draw_page`. The palette is black on white.
   - *An edit* moves only the systems and page texts that change; page breaks are cheap sums over
     system heights, so they are always done for the whole song.

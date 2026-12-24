@@ -73,3 +73,14 @@ export type RecentFile = {
   /** False when the file is gone. */
   exists: boolean;
 };
+
+/** The pages of a song or some of its tracks, for print and its preview. */
+export type PrintLayout = {
+  pages: number;
+  /** The paper's size in millimetres. */
+  width: number;
+  height: number;
+};
+
+/** What came of asking for an export of the notes. */
+export type ExportStart = { "state": "started" } | { "state": "cancelled" } | { "state": "exist", files: Array<string>, };

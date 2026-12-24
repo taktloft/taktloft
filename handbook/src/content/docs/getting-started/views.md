@@ -42,8 +42,10 @@ pages it starts with **Page width** and **Whole page**.
 
 When you choose one of the page views and its pages are larger than the window has room for,
 they are made smaller: to the window's width one below the other, to a whole page side by side,
-to two pages beside each other in the grid. The next view has the size from before again, unless
-you zoomed in between.
+to two pages beside each other in the grid. When the room changes, for example because a panel
+opens beside them, they are fitted again; the same goes for **Page width** and **Whole page**. A
+size you set yourself stays. The next view has the size from before again, unless you zoomed in
+between.
 
 ## Scrolling
 
@@ -84,8 +86,8 @@ tracks together are higher than a page, the music is drawn smaller, so that a li
 some tracks for larger notes
 ([Choose which tracks to show](/getting-started/first-song/#choose-which-tracks-to-show)).
 
-Printing and PDF files are on the roadmap
-([#151](https://github.com/taktloft/taktloft/issues/151)).
+To put the pages on paper or into a PDF file, press <kbd>Ctrl</kbd>+<kbd>P</kbd>
+([Print and export](/how-to/print-and-export/)).
 
 ## Track names
 

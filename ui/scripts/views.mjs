@@ -125,6 +125,33 @@ await page.mouse.wheel(0, 400);
 await page.waitForTimeout(200);
 check((await info()).y > now.y, "the wheel goes down the grid");
 
+// Opening a panel beside fitted pages fits them again; a zoom set by hand stays.
+await choose("pages");
+const inView = async () => {
+  const v = await info();
+  return v.paper.width * v.scale <= v.wide;
+};
+const besides = (show) =>
+  page.evaluate((on) => (on ? window.taktloft.dock.show("pagestyle", true) : window.taktloft.dock.hide("pagestyle")), show);
+await page.setViewportSize({ width: 1100, height: 900 });
+await page.waitForTimeout(300);
+const wideZoom = (await info()).zoom;
+check(await page.locator("#view-mode svg").first().isVisible(), "the view dropdown keeps its icon in a window with little room");
+await besides(true);
+await page.waitForTimeout(300);
+check((await info()).zoom < wideZoom && (await inView()), "a panel beside fitted pages makes them smaller", await info());
+await besides(false);
+await page.waitForTimeout(300);
+check(Math.abs((await info()).zoom - wideZoom) < 1e-6, "and they get their size back without it", [(await info()).zoom, wideZoom]);
+await page.evaluate(() => window.taktloft.view.setZoom(1.3));
+await besides(true);
+await page.waitForTimeout(300);
+check(Math.abs((await info()).zoom - 1.3) < 1e-6, "a zoom set by hand stays", (await info()).zoom);
+await besides(false);
+await page.evaluate(() => window.taktloft.view.setZoom(1));
+await page.setViewportSize({ width: 1500, height: 1000 });
+await choose("grid");
+
 await choose("horizontal");
 now = await info();
 check(Math.abs(now.zoom - 1) < 1e-6 && now.paper === null, "the line has the zoom it had before the pages were fitted", now.zoom);

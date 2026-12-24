@@ -24,7 +24,7 @@ import { m, startLanguage } from "./i18n";
 import { drumGridPanel, setDrumGridApi } from "./drumgrid/drumgrid";
 import { ProblemError } from "./bridge/api";
 import { installEditor, problemText as editProblemText } from "./editor";
-import { installAudioExport } from "./exportaudio";
+import { installExport } from "./export/window";
 import { installLyricsEntry } from "./lyrics";
 import { installTextEntry } from "./text-entry";
 import { createEditorApi, editorApi, setEditorApi } from "./editor-api";
@@ -77,7 +77,7 @@ import { ScoreView } from "./view";
 import { installCursorFollow, installGhostRest } from "./main/cursor";
 import {
   canvas,
-  exportAudioButton,
+  exportButton,
   countInBox,
   redoButton,
   saveAsButton,
@@ -117,9 +117,10 @@ saveAsButton.addEventListener("click", () => {
   void session.save(true);
   canvas.focus();
 });
-// File → Export → Audio (#157): the dialog asks what and how, the engine renders.
-const audioExport = installAudioExport({
+// Print and export (#152): the window asks what and how, the engine draws, writes and renders.
+const exportWindow = installExport({
   transport,
+  tracks: () => view.system?.tracks ?? [],
   selectedBars: () => view.selectedBars(),
   loopBars: () => (view.looping ? view.selectedBars() : null),
   songName: () => view.system?.title ?? "",
@@ -128,7 +129,7 @@ const audioExport = installAudioExport({
   },
   done: () => canvas.focus(),
 });
-exportAudioButton.addEventListener("click", () => void audioExport.open());
+exportButton.addEventListener("click", () => void exportWindow.open());
 
 // ---- The app store and the dock ------------------------------------------------------------
 
@@ -362,7 +363,7 @@ const editor = installEditor(view, transport, {
   enterLyrics: () => lyricsEntry.open(),
   enterText: () => textEntry.open(),
   editBend: () => void openCurveEditor({ kind: "bend", showMessage }),
-  exportAudio: () => void audioExport.open(),
+  openExport: (format) => void exportWindow.open(format),
   trackCommand: (id) => {
     const action = TRACK_COMMANDS[id];
     if (action) void runTrackAction(app, action);

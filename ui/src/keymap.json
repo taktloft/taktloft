@@ -41,6 +41,8 @@
   {"id": "open", "context": "score", "keys": ["Ctrl+O"], "action": {"kind": "open"}, "docs": "/getting-started/first-song/"},
   {"id": "save", "context": "score", "keys": ["Ctrl+S"], "action": {"kind": "save"}, "docs": "/how-to/save-and-restore/"},
   {"id": "saveAs", "context": "score", "keys": ["Ctrl+Shift+S"], "action": {"kind": "saveAs"}, "docs": "/how-to/save-and-restore/"},
+  {"id": "print", "context": "score", "keys": ["Ctrl+P"], "action": {"kind": "command", "id": "print"}, "docs": "/how-to/print-and-export/"},
+  {"id": "exportPdf", "context": "score", "keys": [], "action": {"kind": "command", "id": "exportPdf"}, "docs": "/how-to/print-and-export/#save-as-pdf"},
   {"id": "exportAudio", "context": "score", "keys": ["Ctrl+Shift+E"], "action": {"kind": "command", "id": "exportAudio"}, "docs": "/how-to/export-audio/"},
   {"id": "newSong", "context": "score", "keys": ["Ctrl+N", "Ctrl+T"], "action": {"kind": "newSong"}, "docs": "/how-to/several-songs/"},
   {"id": "closeSong", "context": "score", "keys": ["Ctrl+W", "Ctrl+F4"], "action": {"kind": "closeSong"}, "docs": "/how-to/several-songs/"},

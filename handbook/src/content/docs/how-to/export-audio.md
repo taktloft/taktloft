@@ -11,11 +11,11 @@ automation. It renders the song faster than it plays, without the audio device.
 
 ## Export the song
 
-1. Click **Export audio** (the button with a file and headphones, next to **Save as…**) or press
-   <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd>. The search finds it too: type "export".
-2. Choose the **Format** and its **Quality**:
+1. Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd>, or choose **Audio** in the window
+   [Print and export](/how-to/print-and-export/).
+2. Choose the **File type** and its **Quality**:
 
-   | Format | Quality | What it is for |
+   | File type | Quality | What it is for |
    |---|---|---|
    | WAV | 16-bit (CD), 24-bit, 32-bit float | Uncompressed; for other music programs and further work |
    | FLAC | 16-bit (CD), 24-bit | Lossless and about half the size of WAV |
@@ -30,8 +30,9 @@ automation. It renders the song faster than it plays, without the audio device.
 6. Click **Export…**, and choose where to save the file and its name.
 
 A progress bar shows how far it is; **Cancel** (or <kbd>Esc</kbd>) stops the export and removes
-what it had written. When it is done, the dialog lists the files; **Close** goes back to the
-score. Music that was playing stops when the export starts.
+what it had written. When it is done, the window lists the files; **Close** goes back to the
+score. Music that was playing stops when the export starts. Your choices are remembered for the
+song.
 
 The file goes on for as long as the last notes ring: two seconds after the last bar, and longer
 while a reverb or delay still sounds (up to ten seconds more).

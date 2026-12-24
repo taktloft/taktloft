@@ -24,6 +24,13 @@ pub const LIGHT: Palette = [
     "#8a8a92", "#d0312d", "#7a5ab8",
 ];
 
+/// Black on paper, for print, PDF and their preview: the music as printed music has it, with
+/// the colours only where they mean something (sections, bar numbers, overfull bars).
+pub const PAPER: Palette = [
+    "#000000", "#000000", "#000000", "#000000", "#000000", "#b4472f", "#1f5fae", "#ffffff",
+    "#6e6e76", "#d0312d", "#7a5ab8",
+];
+
 /// Collects the shapes; [`Svg::finish`] makes the file.
 pub struct Svg {
     palette: Palette,

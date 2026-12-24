@@ -1,0 +1,188 @@
+// SPDX-FileCopyrightText: 2026 Taktloft contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The window "Print and export" (#152, #151, #149) in a real browser, against
+// `tools/devserver --demo`: Ctrl+P, the preview and its pages, a choice of tracks, printing
+// (Chromium's own PDF of what would go to the printer: paper size, number of pages, no
+// pictures), PDF files for the score and every part with the question before files are
+// replaced, and the choices remembered for the song. The audio export has audioexport.mjs.
+//
+//   node scripts/printexport.mjs [URL]
+
+import { readFileSync } from "node:fs";
+import { launchBrowser } from "./browser.mjs";
+
+const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8328/";
+const browser = await launchBrowser({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+
+let failed = 0;
+function check(what, ok, detail) {
+  console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok || detail === undefined ? "" : `: ${JSON.stringify(detail)}`}`);
+  if (!ok) failed++;
+}
+
+const errors = [];
+const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
+const page = await context.newPage();
+page.on("pageerror", (e) => errors.push(e.message));
+const waitFor = async (test, ms = 20000) => {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (await test()) return true;
+    await page.waitForTimeout(50);
+  }
+  return false;
+};
+
+const withDemo = new URL(url);
+withDemo.searchParams.set("demo", "");
+await page.goto(withDemo.href);
+await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
+
+const dialog = page.locator("dialog.export-window");
+const tracks = dialog.locator('input[name="export-track"]');
+const files = (value) => dialog.locator(`input[name="export-files"][value="${value}"]`);
+const pageName = () => dialog.locator("#export-page-name").innerText();
+const action = dialog.locator("#export-start");
+const allPages = async () => Number(/\d+/.exec(await dialog.locator('label:has(input[name="export-pages"][value="all"])').innerText())?.[0] ?? 0);
+const open = async (key) => {
+  await page.locator("#score").focus();
+  await page.keyboard.press(key);
+  await dialog.waitFor({ state: "visible", timeout: 5000 });
+};
+const close = async () => {
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "detached", timeout: 3000 });
+};
+
+// ---- Ctrl+P and the preview -----------------------------------------------------------------
+
+await open("Control+p");
+const selected = () => dialog.locator('[role="tab"][aria-selected="true"]').innerText();
+check("Ctrl+P opens it at Print", (await selected()).trim() === "Print", await selected());
+check("the button that prints has the focus", await action.evaluate((b) => b === document.activeElement));
+check("all four tracks, one score", (await tracks.count()) === 4 && (await tracks.evaluateAll((t) => t.every((x) => x.checked))) && (await files("one").isChecked()));
+check("the pages are counted", await waitFor(async () => (await allPages()) > 1));
+const scorePages = await allPages();
+check("the first page shows", (await pageName()) === `Page 1 of ${scorePages}`, await pageName());
+check("as a drawing", await waitFor(() => dialog.locator(".export-page img").evaluate((i) => i.complete && i.naturalWidth > 0)));
+check("on A4", (await dialog.locator("#export-paper").innerText()) === "A4, portrait");
+await dialog.locator("#export-next").click();
+check("the next page", await waitFor(async () => (await pageName()) === `Page 2 of ${scorePages}`));
+
+// ---- Parts ----------------------------------------------------------------------------------
+
+await tracks.nth(1).uncheck();
+await tracks.nth(3).uncheck();
+await files("both").check();
+await waitFor(async () => /^Score/.test(await pageName()));
+check("the score of two tracks and both parts", await waitFor(async () => (await allPages()) > 2));
+const total = await allPages();
+for (let k = 0; k < total; k++) if (await dialog.locator("#export-next").isEnabled()) await dialog.locator("#export-next").click();
+check("the last page is the last part's", /^Bass, page (\d+) of \1$/.test(await pageName()), await pageName());
+await files("parts").check();
+check("only the parts are fewer pages", await waitFor(async () => (await allPages()) < total));
+await tracks.nth(0).uncheck();
+await tracks.nth(2).uncheck();
+check("no track: nothing to print", await action.isDisabled());
+await tracks.nth(2).check();
+check("one track is a part", await waitFor(async () => /^Bass, page/.test(await pageName())), await pageName());
+
+// ---- Printing -------------------------------------------------------------------------------
+
+const partPages = await allPages();
+/** What the print window would get, as Chromium's PDF; the window is answered afterwards. */
+async function printed() {
+  await page.evaluate(() => {
+    window.askedToPrint = false;
+    window.print = () => (window.askedToPrint = true);
+  });
+  await action.click();
+  if (!(await waitFor(() => page.evaluate(() => window.askedToPrint)))) return null;
+  const pdf = (await page.pdf({ preferCSSPageSize: true })).toString("latin1");
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  return { pages: (pdf.match(/\/Type \/Page\b(?!s)/g) ?? []).length, boxes: [...new Set(pdf.match(/\/MediaBox \[[^\]]*\]/g))], pictures: /\/Subtype \/Image/.test(pdf) };
+}
+const all = await printed();
+check("prints every page of the part, and no other", all?.pages === partPages, { all, partPages });
+check("on A4 without scaling", all?.boxes.length === 1 && /594\.9\d* 841\.9|595\.\d* 841\.\d*|594\.\d* 84[12]/.test(all.boxes[0]), all?.boxes);
+check("as lines and shapes, not as a picture", all?.pictures === false);
+check("then the window closes", await waitFor(async () => !(await dialog.isVisible())));
+check("and nothing of it stays in the page", (await page.locator("#print-pages").count()) === 0);
+
+await open("Control+p");
+check("the tracks are remembered", (await tracks.evaluateAll((t) => t.map((x) => x.checked).join())) === "false,false,true,false");
+await waitFor(async () => (await allPages()) === partPages);
+await dialog.locator("#export-pages-range").fill("99");
+check("a page that isn't there", (await action.isDisabled()) && (await dialog.locator("#export-pages-range").getAttribute("aria-invalid")) === "true");
+await dialog.locator("#export-pages-range").fill("2");
+const one = await printed();
+check("prints only the pages asked for", one?.pages === 1, one);
+await waitFor(async () => !(await dialog.isVisible()));
+
+// ---- PDF files ------------------------------------------------------------------------------
+
+await open("Control+p");
+await dialog.locator("#export-format-print").focus();
+await page.keyboard.press("ArrowDown");
+check("the arrow keys go through the formats", (await selected()).trim() === "PDF", await selected());
+await tracks.nth(0).check();
+await files("both").check();
+check("the button says how many files", (await action.innerText()) === "Save 3 PDF files…", await action.innerText());
+const downloads = [];
+page.on("download", (d) => downloads.push(d));
+const state = dialog.locator("#export-state");
+const done = async () => /Done/.test(await state.innerText().catch(() => ""));
+await action.click();
+// Files of an earlier run may be there.
+await waitFor(async () => (await done()) || (await action.innerText().catch(() => "")) === "Replace");
+if (!(await done())) await action.click();
+check("writes them", await waitFor(done), await state.innerText().catch(() => null));
+const names = await dialog.locator(".export-state li").allInnerTexts();
+check("the score and a part per track", names.join("|") === "Demo.pdf|Demo - Guitar 1.pdf|Demo - Bass.pdf", names);
+check("the browser gets them", await waitFor(() => downloads.length === 3), downloads.length);
+if (downloads.length > 0) {
+  const bytes = readFileSync(await downloads[0].path()).toString("latin1");
+  check("a PDF with its fonts", bytes.startsWith("%PDF-") && /\/FontFile[23]/.test(bytes) && !/\/Subtype \/Image/.test(bytes));
+}
+await dialog.locator("#export-cancel").click();
+
+await open("Control+p");
+await dialog.locator("#export-format-pdf").click();
+await action.click();
+check("asks before it replaces files", await waitFor(async () => (await action.innerText()) === "Replace"));
+check("and names them", (await dialog.locator(".export-state li").count()) === 3);
+await page.keyboard.press("Escape");
+check("Esc goes back to the choices", await waitFor(() => files("both").isVisible()));
+await close();
+await page.locator("#score").focus();
+await page.keyboard.press("Control+p");
+await dialog.waitFor({ state: "visible", timeout: 5000 });
+await page.keyboard.press("Escape");
+await page.keyboard.press("Control+p");
+check("Ctrl+P right after Esc opens it again", await waitFor(() => dialog.isVisible(), 3000));
+await dialog.locator("#export-format-pdf").click();
+await close();
+
+// ---- The button, the page settings ----------------------------------------------------------
+
+await page.locator("#print-export").click();
+await dialog.waitFor({ state: "visible", timeout: 5000 });
+check("the button opens it where it was left", (await selected()).trim() === "PDF", await selected());
+check("with its files", await files("both").isChecked());
+await dialog.locator("#export-page-style").click();
+check("Page and style… opens that panel instead", (await waitFor(() => page.locator(".style-body").first().isVisible())) && !(await dialog.isVisible()));
+
+await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
+await page.reload();
+await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
+const kept = await page.evaluate(async () => (await (await fetch("api/song-data")).json()).print);
+check("the choices are the song's data", kept?.format === "pdf" && kept.files === "both" && kept.without.length === 2, kept);
+
+check("no page errors", errors.length === 0, errors);
+await browser.close();
+if (failed > 0) {
+  console.log(`${failed} check(s) failed`);
+  process.exit(1);
+}
+console.log("print and export: all checks passed");

@@ -7,7 +7,8 @@
 //! a small RGB image from which the UI's shader draws the glyph sharp at any size. The
 //! fields are packed into one image (`atlas.rgb` in `OUT_DIR`), and their metrics into a
 //! Rust table (`glyph_table.rs`) that `src/glyphs.rs` includes. The table also has every
-//! glyph's outline, for drawing in vector formats (`src/svg.rs`).
+//! glyph's outline and its number in its font, for drawing in vector formats (`src/svg.rs`,
+//! `crates/pdf`).
 //!
 //! Generating takes about a second on one core, far too slow for starting the app, so it
 //! happens here, once per build. Threads speed it up.
@@ -177,6 +178,16 @@ fn main() {
         writeln!(table, "    &[{}],", outline(&faces[face], character)).unwrap();
     }
     writeln!(table, "];").unwrap();
+    let ids: Vec<u16> = sources
+        .iter()
+        .map(|&(face, character, _)| faces[face].glyph_index(character).map_or(0, |id| id.0))
+        .collect();
+    writeln!(
+        table,
+        "pub static FONT_GLYPHS: [u16; {}] = {ids:?};",
+        ids.len()
+    )
+    .unwrap();
 
     let out = std::env::var("OUT_DIR").unwrap();
     std::fs::write(Path::new(&out).join("atlas.rgb"), atlas).unwrap();

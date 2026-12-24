@@ -19,7 +19,7 @@ Highest layer first. A crate's normal and build dependencies on our own crates m
 | core | score, sound, infrastructure, foundation | `engine`, `player` |
 | sound | infrastructure, foundation | `amp`, `guitar`, `plugins`, `sampler`, `synth` |
 | infrastructure | foundation | `audio`, `downloads`, `io-audio` |
-| score | foundation (and itself) | `document`, `io-gp`, `io-native`, `io-tuxguitar`, `layout`, `playback` |
+| score | foundation (and itself) | `document`, `io-gp`, `io-native`, `io-tuxguitar`, `layout`, `pdf`, `playback` |
 | foundation | nothing (and itself) | `model`, `technique`, `testgen`, `timing` |
 
 Narrower rules, for single crates:
@@ -63,7 +63,7 @@ Every crate with the crates of ours that it uses.
 
 | Crate | What it is | Uses |
 |---|---|---|
-| [`engine`](../crates/engine) | The engine behind the UI: document, layout and the binary command protocol (spike S2) | `document`, `io-gp`, `io-native`, `io-tuxguitar`, `layout`, `model`, `playback`, `timing` |
+| [`engine`](../crates/engine) | The engine behind the UI: document, layout and the binary command protocol (spike S2) | `document`, `io-gp`, `io-native`, `io-tuxguitar`, `layout`, `model`, `pdf`, `playback`, `timing` |
 | [`player`](../crates/player) | The transport: plays a score on the audio device and reports the play position | `amp`, `audio`, `guitar`, `io-audio`, `model`, `playback`, `plugins`, `sampler`, `synth`, `timing` |
 
 ### sound
@@ -93,6 +93,7 @@ Every crate with the crates of ours that it uses.
 | [`io-native`](../crates/io-native) | Taktloft's own file format: the container (ZIP with manifest, snapshot and blobs) and the autosave journal | `document`, `model` |
 | [`io-tuxguitar`](../crates/io-tuxguitar) | Reads TuxGuitar files (.tg) into the model types | `model`, `timing` |
 | [`layout`](../crates/layout) | Horizontal score layout with time-aligned spacing, display lists and the glyph atlas (spike S2) | `model`, `timing` |
+| [`pdf`](../crates/pdf) | Score pages as a PDF file: vector drawing, embedded font subsets, text that can be searched | `layout` |
 | [`playback`](../crates/playback) | The playback compiler: score to timed notes, with repeats, jumps and the tempo map | `model`, `technique`, `timing` |
 
 ### foundation
@@ -111,7 +112,7 @@ The folders of `ui/src` in layers, highest first ([`ui/README.md`](../ui/README.
 | Layer | Folders and files | May use |
 |---|---|---|
 | entry | `main.ts`, `focus.tsx`, `lcd.tsx`, `songtabs.tsx`, `trackheaders.tsx`, `landing.tsx`, `open.tsx`, `main/` | panels, widgets, shell, core, bridge, base |
-| panels | `inspector/`, `mixer/`, `automation/`, `overview/`, `drumgrid/`, `pagestyle/`, `search/`, `settings/` | widgets, shell, core, bridge, base |
+| panels | `inspector/`, `mixer/`, `automation/`, `overview/`, `drumgrid/`, `pagestyle/`, `export/`, `search/`, `settings/` | widgets, shell, core, bridge, base |
 | widgets | `widgets/` | shell, core, bridge, base |
 | shell | `shell/` | core, bridge, base |
 | core | `app/`, `view/` | bridge, base |

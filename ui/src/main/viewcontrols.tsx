@@ -17,7 +17,7 @@ import { Icon, type IconName } from "../icon";
 import { shortcutLabel } from "../shortcuts";
 import type { ScoreView } from "../view";
 import { MenuButton, type MenuEntry } from "../widgets/popupmenu";
-import { FIRST_VIEW, ownZoom, type SongView, songView, VIEW_KEY, viewAfter } from "./songdata";
+import { FIRST_VIEW, ownZoom, refittedZoom, type SongView, songView, stillFitted, VIEW_KEY, viewAfter } from "./songdata";
 
 const VIEWS: Record<ViewMode, { icon: IconName; label: () => string; short: () => string }> = {
   horizontal: { icon: "view-line", label: () => m.viewHorizontal(), short: () => m.viewShortHorizontal() },
@@ -74,12 +74,31 @@ export function installViewControls(view: ScoreView, transport: Transport, app: 
     remember();
     const mine = kept;
     void view.setMode(next, zoom, FIT[next]).then(() => {
-      if (kept !== mine || view.zoom >= zoom) return;
+      if (kept !== mine || !FIT[next]) return;
       kept = { ...kept, fitted: { zoom: view.zoom, before: zoom } };
       remember();
     });
   }
-  const fit = (what: "width" | "page") => view.setZoom(view.zoomToFit(what));
+  function fit(what: "width" | "page"): void {
+    const before = ownZoom(kept, view.zoom);
+    view.setZoom(view.zoomToFit(what));
+    kept = { ...kept, fitted: { zoom: view.zoom, before, what } };
+    remember();
+  }
+  /** The view has another size (a panel opened, the window changed): pages that were fitted
+   *  are fitted again; a zoom the user set stays. */
+  let later: ReturnType<typeof setTimeout> | undefined;
+  view.onPagesResized = () => {
+    const fitted = stillFitted(kept, view.zoom);
+    const what = fitted?.what ?? FIT[kept.mode];
+    if (!fitted || !what || view.canvas.clientWidth === 0) return;
+    const zoom = refittedZoom(fitted, view.zoomToFit(what));
+    if (Math.abs(zoom - view.zoom) < 1e-6) return;
+    view.setZoom(zoom, 0, 0);
+    kept = { ...kept, fitted: { ...fitted, zoom: view.zoom } };
+    clearTimeout(later);
+    later = setTimeout(remember, 300);
+  };
   const isPaper = () => mode() !== "horizontal" && mode() !== "page";
 
   const viewEntries = (): MenuEntry[] => [
@@ -139,6 +158,7 @@ export function installViewControls(view: ScoreView, transport: Transport, app: 
     choose,
     toggle: () => choose(mode() === "horizontal" ? kept.last : "horizontal"),
     adopt(state) {
+      clearTimeout(later);
       show(songView(state?.data ?? {}, state?.view?.mode));
       view.mode = mode();
     },

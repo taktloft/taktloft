@@ -210,6 +210,12 @@ results.push({
   ok: blocked.f5 && blocked.ctrlR && blocked.ctrlShiftR && blocked.ctrlP && blocked.ctrlF && blocked.ctrlU && blocked.altLeft,
   now: blocked,
 });
+// Ctrl+P is Taktloft's own print window instead (#151).
+const printing = page.locator("dialog.export-window");
+const printOpens = await printing.waitFor({ state: "visible", timeout: 5000 }).then(() => true, () => false);
+results.push({ name: "Ctrl+P opens Print and export instead", ok: printOpens });
+await page.keyboard.press("Escape");
+await printing.waitFor({ state: "detached", timeout: 5000 }).catch(() => undefined);
 results.push({ name: "AltGr+F (types a character) is not blocked", ok: !blocked.altGrF, now: blocked });
 results.push({ name: "the score has no browser context menu", ok: blocked.score, now: blocked });
 results.push({ name: "a text field keeps its context menu", ok: !blocked.inField, now: blocked });

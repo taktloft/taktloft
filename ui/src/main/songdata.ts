@@ -11,13 +11,21 @@ import { asViewMode, type ViewMode } from "../bridge/viewmodes";
 /** The key of the view a song was last shown in. */
 export const VIEW_KEY = "view";
 
+export interface Fitted {
+  zoom: number;
+  before: number;
+  /** The user asked for a page's width or a whole page (the zoom's menu). Without it, the
+   *  arrangement of the pages was fitted, which only makes them smaller. */
+  what?: "width" | "page";
+}
+
 /** The view a song is shown in, and the one V switches to from the horizontal line. */
 export interface SongView {
   mode: ViewMode;
   last: Exclude<ViewMode, "horizontal">;
-  /** The pages were made smaller to fit the view: the zoom they got, and the one before, which
-   *  the next view gets back if the user didn't zoom since. */
-  fitted?: { zoom: number; before: number };
+  /** The pages were fitted into the view: the zoom they got, and the one before, which the next
+   *  view gets back if the user didn't zoom since. */
+  fitted?: Fitted;
 }
 
 /** The view of a song nothing is remembered about. */
@@ -30,16 +38,29 @@ export function songView(data: SongData, opened?: unknown): SongView {
   const view = typeof kept === "object" && kept !== null ? (kept as Record<string, unknown>) : {};
   const mode = asViewMode(view.mode) ?? asViewMode(opened) ?? FIRST_VIEW.mode;
   const last = asViewMode(view.last);
-  const { zoom, before } = (view.fitted ?? {}) as Record<string, unknown>;
-  const fitted = typeof zoom === "number" && typeof before === "number" && zoom > 0 && before > 0 ? { fitted: { zoom, before } } : {};
+  const { zoom, before, what } = (view.fitted ?? {}) as Record<string, unknown>;
+  const asked: Pick<Fitted, "what"> = what === "width" || what === "page" ? { what } : {};
+  const fitted: Pick<SongView, "fitted"> =
+    typeof zoom === "number" && typeof before === "number" && zoom > 0 && before > 0 ? { fitted: { zoom, before, ...asked } } : {};
   if (mode !== "horizontal") return { mode, last: mode, ...fitted };
   return { mode, last: last && last !== "horizontal" ? last : FIRST_VIEW.last };
 }
 
+/** How the pages are fitted, unless the user zoomed since. `now` is the zoom shown. */
+export function stillFitted(view: SongView, now: number): Fitted | null {
+  return view.fitted && Math.abs(view.fitted.zoom - now) < 1e-6 ? view.fitted : null;
+}
+
 /** The zoom the next view starts from: the user's, not one that only fitted pages into the
- *  view. `now` is the zoom shown. */
+ *  view. */
 export function ownZoom(view: SongView, now: number): number {
-  return view.fitted && Math.abs(view.fitted.zoom - now) < 1e-6 ? view.fitted.before : now;
+  return stillFitted(view, now)?.before ?? now;
+}
+
+/** The zoom fitted pages get when the view has another size; `fits`: the one at which they
+ *  fit now. */
+export function refittedZoom(fitted: Fitted, fits: number): number {
+  return fitted.what ? fits : Math.min(fitted.before, fits);
 }
 
 /** The view after the user chose `mode`. */

@@ -17,6 +17,9 @@ import { isTouchpadWheel, wheelDeltaY, wheelFromNames, wheelPixels, wheelScroll 
 import { asDone, asWarning } from "./messagestack";
 import type { ShowMessage } from "./messagestackview";
 
+/** The commands that open the window "Print and export", and the format each opens it at. */
+const EXPORT_COMMANDS: Readonly<Record<string, string>> = { print: "print", exportPdf: "pdf", exportAudio: "audio" };
+
 export interface EditorHooks {
   /** Space: plays from the cursor, or pauses (the cursor stays where the music was). */
   togglePlay(): void;
@@ -52,8 +55,8 @@ export interface EditorHooks {
   enterText(): void;
   /** Opens the bend editor for the note at the cursor (or the selected notes). */
   editBend(): void;
-  /** Opens the audio export dialog. */
-  exportAudio(): void;
+  /** Opens the window "Print and export" at a format. */
+  openExport(format: string): void;
   /** Does an action to the track at the cursor: add a track above or below it, move it, remove
    * it (#575); `id` is the keymap command (`TRACK_COMMANDS`). */
   trackCommand(id: string): void;
@@ -465,7 +468,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
         else if (action.id === "enterText") hooks.enterText();
         else if (action.id === "editBend") hooks.editBend();
         else if (action.id === "pasteSpecial") void copying.then(() => pasteSpecial.open());
-        else if (action.id === "exportAudio") hooks.exportAudio();
+        else if (action.id in EXPORT_COMMANDS) hooks.openExport(EXPORT_COMMANDS[action.id]!);
         else if (!hooks.viewCommand(action.id)) hooks.trackCommand(action.id);
         break;
     }

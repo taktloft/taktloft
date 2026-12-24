@@ -368,9 +368,20 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
       await page.waitForTimeout(100);
     }
 
-    // The dialogs: the audio export (Ctrl+Shift+E) and the Add Track dialog (from the search).
-    await page.evaluate(() => document.getElementById("score").focus());
-    await checkDialog(page, `${label} audio export`, "dialog.audio-export", () => page.keyboard.press("Control+Shift+E"));
+    // The dialogs: print and export at each of its formats, and the Add Track dialog (from
+    // the search).
+    for (const [what, open] of [
+      ["print", () => page.keyboard.press("Control+p")],
+      ["audio export", () => page.keyboard.press("Control+Shift+E")],
+      ["PDF export", async () => {
+        await page.keyboard.press("Control+p");
+        await page.locator("#export-format-pdf").evaluate((tab) => tab.click());
+        await page.locator('input[name="export-files"][value="both"]').check();
+      }],
+    ]) {
+      await page.evaluate(() => document.getElementById("score").focus());
+      await checkDialog(page, `${label} ${what}`, "dialog.export-window", open);
+    }
     await page.evaluate(() => document.getElementById("score").focus());
     await checkDialog(page, `${label} add track`, "dialog.add-track", async () => {
       await page.keyboard.press("Shift+F4");
@@ -474,14 +485,14 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
       if (shots) await page.screenshot({ path: `${shots}/${label}-messages.png` });
       await page.evaluate(() => document.getElementById("score").focus());
       await page.keyboard.press("Control+Shift+E");
-      await page.locator("dialog.audio-export").waitFor({ state: "visible", timeout: 5000 }).catch(() => undefined);
+      await page.locator("dialog.export-window").waitFor({ state: "visible", timeout: 5000 }).catch(() => undefined);
       await page.waitForTimeout(150);
-      const inDialog = await page.evaluate(() => !!document.querySelector("dialog.audio-export .message-stack"));
+      const inDialog = await page.evaluate(() => !!document.querySelector("dialog.export-window .message-stack"));
       check(inDialog, `${where} over a dialog`, "the stack moves into the modal dialog");
       check(await inside(), `${where} over a dialog`, "the stack is inside the window");
       await checkPart(page, `${where} over a dialog`, ".message-stack", true);
       await page.keyboard.press("Escape");
-      await page.locator("dialog.audio-export").waitFor({ state: "hidden", timeout: 3000 }).catch(() => undefined);
+      await page.locator("dialog.export-window").waitFor({ state: "hidden", timeout: 3000 }).catch(() => undefined);
       await page.waitForTimeout(150);
       check(await page.evaluate(() => document.querySelector(".message-stack")?.parentElement === document.body), where, "and back into the page when the dialog closes");
       await page.evaluate(() => document.querySelectorAll(".message-stack .msg-close").forEach((button) => button.click()));
