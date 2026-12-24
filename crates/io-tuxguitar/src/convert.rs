@@ -144,6 +144,7 @@ impl Converter {
             },
             double_bar: false,
             free_time: false,
+            fermatas: Vec::new(),
             pickup: false,
         }
     }

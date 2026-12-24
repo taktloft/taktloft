@@ -36,6 +36,9 @@ pub(super) const TEXT_LANE: f32 = 1.4;
 /// Free text above a staff.
 pub(super) const FREE_TEXT_LANE: f32 = 2.0;
 pub(super) const FREE_TEXT_BASELINE: f32 = 1.4;
+/// Fermatas above a staff.
+pub(super) const FERMATA_LANE: f32 = 2.2;
+pub(super) const FERMATA_BASELINE: f32 = 1.8;
 pub(super) const VOLTA_LANE: f32 = 2.0;
 pub(super) const DIRECTION_LANE: f32 = 2.6;
 /// Distance between the rows of a lane of directions.
@@ -92,6 +95,9 @@ pub struct Lanes {
     /// Free text on the beats: its baseline, above everything else that belongs to the staff
     /// alone. It is above the upper of the two when a staff is drawn as notation and tab.
     pub text: Option<f32>,
+    /// Fermatas: the bottom of the signs, under the free text. Every staff has them, as `text`
+    /// on the upper of its two drawn ones.
+    pub fermata: Option<f32>,
     /// Dynamics (ppp … fff) and hairpins, below the staff that also has the lyrics, right
     /// under its notes: the baseline of the marks. `None` when the staff has none to show, or
     /// the stylesheet hides them ([`Switch::HideDynamics`]).
@@ -116,6 +122,7 @@ impl Lanes {
             &mut self.bend,
             &mut self.marks,
             &mut self.whammy,
+            &mut self.fermata,
             &mut self.text,
             &mut self.dynamics,
             &mut self.lyrics,
@@ -165,6 +172,8 @@ pub struct SystemLanes {
     pub tempo: Option<f32>,
     /// Whether the song has feel or free time marks: they need more room.
     pub feel: bool,
+    /// Whether the staves have room for fermatas ([`Lanes::fermata`]).
+    pub fermatas: bool,
     /// Chords of the first staff shown as a name only: the baseline of the name.
     pub chord_name: Option<f32>,
     /// Chords shown with a fretboard diagram: y of the top of the diagram's room; its name is
@@ -183,6 +192,7 @@ pub(super) struct SystemShape {
     pub(super) section: bool,
     pub(super) tempo: bool,
     pub(super) feel: bool,
+    pub(super) fermatas: bool,
     /// The shown staves with chords and the kinds they show: see [`chord_shape`].
     pub(super) chords: Vec<(usize, u8)>,
 }
@@ -216,6 +226,7 @@ impl SystemShape {
             section: !score.sections.is_empty(),
             tempo: tempo || feel,
             feel,
+            fermatas: bars.iter().any(|b| !b.fermatas.is_empty()),
             chords: chord_shape(score, options),
         }
     }
@@ -232,6 +243,7 @@ impl SystemShape {
             section: lanes.section.is_some(),
             tempo: lanes.tempo.is_some(),
             feel: lanes.feel,
+            fermatas: lanes.fermatas,
             chords: chords.to_vec(),
         }
     }

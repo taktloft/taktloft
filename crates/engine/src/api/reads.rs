@@ -228,6 +228,9 @@ pub struct BeatsJson {
     pub tremolo_picking: Tri<u8>,
     /// A ring break on the beat (#697).
     pub ring_break: Tri<bool>,
+    /// The fermata where the beat starts, where the last one starts for a selection (#175).
+    #[ts(type = "FermataName | null")]
+    pub fermata: Option<&'static str>,
     pub stroke: Tri<Option<&'static str>>,
     /// The strums among the beats; null when there is none (#367).
     pub strum: Option<StrumJson>,

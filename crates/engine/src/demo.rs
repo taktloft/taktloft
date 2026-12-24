@@ -45,6 +45,7 @@ pub fn score() -> Score {
             triplet_feel: TripletFeel::None,
             double_bar: false,
             free_time: false,
+            fermatas: Vec::new(),
             pickup: false,
         })
         .collect();
@@ -190,6 +191,7 @@ pub fn blank(track: &str) -> Score {
             triplet_feel: TripletFeel::None,
             double_bar: false,
             free_time: false,
+            fermatas: Vec::new(),
             pickup: false,
         })
         .collect();

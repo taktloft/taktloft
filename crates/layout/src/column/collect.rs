@@ -171,6 +171,9 @@ impl<'a> Builder<'a, '_> {
         for slot in &self.slots {
             self.events.push((slot.onset, EVENT_BEATS));
         }
+        for fermata in self.fermatas() {
+            self.events.push((self.t0 + fermata.offset, EVENT_BEATS));
+        }
         for bar in &self.bars {
             if bar.local && bar.start > self.t0 && bar.start < self.t1 {
                 self.events.push((bar.start, EVENT_BAR_LINE));

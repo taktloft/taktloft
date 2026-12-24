@@ -12,7 +12,7 @@
 //!
 //! 1. [`unroll`] expands repeats, alternate endings and jumps (D.C., D.S., Coda, Fine) into
 //!    the order bars are played in: the *performance* timeline of plan §10.1.
-//! 2. [`tempo`] builds the tempo map on that timeline, with ramps.
+//! 2. [`tempo`] builds the tempo map on that timeline, with ramps and fermatas.
 //! 3. [`compile`](Performance::compile) walks every track through the occurrences and
 //!    performs the notes: ties, triplet feel, grace notes, dynamics and hairpins ([`hairpin`]),
 //!    accents, staccato, palm mutes, dead and ghost notes, let ring. A staff with meter regions plays their local
@@ -51,7 +51,7 @@ pub use curve::NoteCurve;
 pub use groove::BarFeel;
 pub use humanize::{Humanizer, Variation};
 pub use once::{Once, bars_once};
-pub use tempo::{TempoMap, TempoPoint};
+pub use tempo::{Held, TempoMap, TempoPoint};
 pub use unroll::{Occurrence, play_order, unroll};
 // Moved to `technique` (#465), which the guitar engine shares; kept here for the callers.
 pub use technique::{curve, harmonic, repeat};

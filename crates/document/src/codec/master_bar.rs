@@ -3,15 +3,18 @@
 
 //! Master bars and the sections that start at them.
 
-use super::tables::{DIRECTION_JUMPS, DIRECTION_TARGETS, SWING_GRIDS, TRIPLET_FEELS};
+use super::tables::{
+    DIRECTION_JUMPS, DIRECTION_TARGETS, FERMATA_KINDS, SWING_GRIDS, TRIPLET_FEELS,
+};
 use super::{DecodeError, Reader, Result, Writer};
-use model::{Groove, GrooveTemplate, Id, KeySignature, MasterBar};
+use model::{Fermata, Groove, GrooveTemplate, Id, KeySignature, MasterBar, set_fermata};
 use timing::Rational;
 
 /// Format version of master bars: version 2 added the groove of the section that starts there.
 /// Only a bar whose section has a groove is written as version 2, so an older build refuses
 /// exactly those bars as too new instead of dropping the groove. Version 3 added a second
-/// byte of flags at the end; only a pickup bar is written as version 3.
+/// byte of flags at the end, for a pickup bar and fermatas; only a bar with one of them is
+/// written as version 3.
 const MASTER_BAR_VERSION: u8 = 3;
 const MASTER_BAR_VERSION_GROOVE: u8 = 2;
 
@@ -27,6 +30,10 @@ const HAS_GROOVE: u8 = 1 << 6;
 
 // The second byte of flags (master bar version 3).
 const PICKUP: u8 = 1 << 0;
+/// The fermatas follow: how many, then each one's kind, Guitar Pro length and position.
+const FERMATAS: u8 = 1 << 1;
+/// The Guitar Pro length of a fermata that has none.
+const NO_LENGTH: u8 = u8::MAX;
 
 /// The section that starts at a master bar. It is stored with the bar, so it moves with it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -39,7 +46,7 @@ pub struct SectionMark {
 
 pub fn encode_master_bar(bar: &MasterBar, section: Option<&SectionMark>) -> Vec<u8> {
     let groove = section.and_then(|s| s.groove);
-    let version = if bar.pickup {
+    let version = if bar.pickup || !bar.fermatas.is_empty() {
         MASTER_BAR_VERSION
     } else if groove.is_some() {
         MASTER_BAR_VERSION_GROOVE
@@ -99,7 +106,24 @@ pub fn encode_master_bar(bar: &MasterBar, section: Option<&SectionMark>) -> Vec<
         }
     }
     if version >= MASTER_BAR_VERSION {
-        w.u8(PICKUP);
+        let mut more = 0;
+        if bar.pickup {
+            more |= PICKUP;
+        }
+        if !bar.fermatas.is_empty() {
+            more |= FERMATAS;
+        }
+        w.u8(more);
+        if !bar.fermatas.is_empty() {
+            // One per position: more than 255 can't be drawn, let alone played.
+            let fermatas = bar.fermatas.iter().take(usize::from(u8::MAX));
+            w.u8(fermatas.len() as u8);
+            for fermata in fermatas {
+                w.u8(fermata.kind as u8);
+                w.u8(fermata.gp_length.unwrap_or(NO_LENGTH));
+                w.rational(fermata.offset);
+            }
+        }
     }
     w.bytes
 }
@@ -176,6 +200,21 @@ pub fn decode_master_bar(bytes: &[u8]) -> Result<(MasterBar, Option<SectionMark>
     } else {
         0
     };
+    let mut fermatas = Vec::new();
+    if more & FERMATAS != 0 {
+        for _ in 0..r.u8()? {
+            let kind = r.lookup(&FERMATA_KINDS)?;
+            let length = r.u8()?;
+            let offset = r.rational()?;
+            let gp_length = (length != NO_LENGTH).then_some(length);
+            let fermata = Fermata {
+                offset,
+                kind,
+                gp_length,
+            };
+            set_fermata(&mut fermatas, fermata);
+        }
+    }
     r.finish()?;
     let bar = MasterBar {
         id,
@@ -193,6 +232,7 @@ pub fn decode_master_bar(bytes: &[u8]) -> Result<(MasterBar, Option<SectionMark>
         double_bar: flags & DOUBLE_BAR != 0,
         free_time: flags & FREE_TIME != 0,
         pickup: more & PICKUP != 0,
+        fermatas,
     };
     Ok((bar, section))
 }
@@ -225,6 +265,7 @@ mod tests {
             double_bar: true,
             free_time: true,
             pickup: false,
+            fermatas: Vec::new(),
         };
         let section = SectionMark {
             id: id(6),
@@ -275,7 +316,7 @@ mod tests {
         let bytes = encode_master_bar(&plain, None);
         assert_eq!(decode_master_bar(&bytes), Ok((plain.clone(), None)));
 
-        // Only a pickup bar needs version 3.
+        // Only a pickup bar or a fermata needs version 3.
         let pickup = MasterBar {
             pickup: true,
             ..plain
@@ -284,6 +325,31 @@ mod tests {
         assert_eq!(bytes[0], 3);
         assert_eq!(decode_master_bar(&bytes), Ok((pickup.clone(), None)));
         let bytes = encode_master_bar(&pickup, Some(&grooved));
-        assert_eq!(decode_master_bar(&bytes), Ok((pickup, Some(grooved))));
+        assert_eq!(
+            decode_master_bar(&bytes),
+            Ok((pickup.clone(), Some(grooved)))
+        );
+        let long = Fermata::new(Rational::new(3, 4), FermataKind::Long);
+        let held = MasterBar {
+            pickup: false,
+            fermatas: vec![
+                Fermata {
+                    offset: Rational::new(1, 12),
+                    kind: FermataKind::Short,
+                    gp_length: Some(100),
+                },
+                long,
+            ],
+            ..pickup.clone()
+        };
+        let bytes = encode_master_bar(&held, None);
+        assert_eq!(bytes[0], 3);
+        assert_eq!(decode_master_bar(&bytes), Ok((held.clone(), None)));
+        let both = MasterBar {
+            pickup: true,
+            ..held
+        };
+        let bytes = encode_master_bar(&both, None);
+        assert_eq!(decode_master_bar(&bytes), Ok((both, None)));
     }
 }

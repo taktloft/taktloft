@@ -9,16 +9,17 @@ use model::{
     LocalBar, MasterBar, MeterRegion, Notation, Note, NoteEffects, NotePitch, NoteValue, Score,
     Staff, Track, TripletFeel, Tuplet, Voice,
 };
-use timing::TimeSignature;
+use timing::{Rational, TimeSignature};
 
 use crate::display::{color, quad_kind};
-use crate::glyphs::{Smufl, text_glyph};
-use crate::{Layout, Options, StaffKind};
+use crate::glyphs::{GlyphId, Smufl, text_glyph};
+use crate::{Column, Layout, Options, StaffKind};
 
 mod chords;
 mod columns;
 mod corpus;
 mod dynamics;
+mod fermatas;
 mod hairpins;
 mod lanes;
 mod lyrics;
@@ -97,6 +98,7 @@ fn master_bar(ids: &mut IdGen, time_signature: TimeSignature) -> MasterBar {
         triplet_feel: TripletFeel::None,
         double_bar: false,
         free_time: false,
+        fermatas: Vec::new(),
         pickup: false,
     }
 }

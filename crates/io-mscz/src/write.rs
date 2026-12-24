@@ -462,6 +462,9 @@ impl PartWriter<'_> {
                 xml.empty("rest", &[]);
                 around(xml, &|_| {});
                 xml.text("staff", staff + 1);
+                if let Some(shape) = event.play.fermata {
+                    xml.inside("notations", &[], |xml| xml.text("fermata", shape));
+                }
                 lyrics(xml, event);
                 xml.end();
             }
@@ -596,6 +599,9 @@ fn lyrics(xml: &mut Xml, event: &Event) {
 fn notations(xml: &mut Xml, event: &Event, note: &Note, first: bool) {
     let play = &event.play;
     xml.start("notations", &[]);
+    if let Some(shape) = play.fermata.filter(|_| first) {
+        xml.text("fermata", shape);
+    }
     if note.tied {
         xml.empty("tied", &[("type", "stop")]);
     }

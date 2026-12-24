@@ -679,3 +679,27 @@ fn a_pickup_bar_is_imported() {
     // Other files have none.
     assert!(!import("gp/notes.gp").is_pickup(0));
 }
+
+/// Fermatas (#175) are on the bar, at a place that the file gives in quarter notes.
+#[test]
+fn fermatas_are_imported() {
+    use model::FermataKind::{Long, Medium, Short};
+    let score = import("gp/fermata.gp");
+    let sixteenths = |bar: usize| -> Vec<_> {
+        let fermatas = score.master_bars[bar].fermatas.iter();
+        fermatas
+            .map(|f| {
+                let place = f.offset * timing::Rational::integer(16);
+                assert_eq!(place.den(), 1);
+                (place.num(), f.kind, f.gp_length.unwrap())
+            })
+            .collect()
+    };
+    let same = |kind, lengths: [u8; 5]| -> Vec<_> {
+        let places = [0, 2, 4, 8, 12].into_iter().zip(lengths);
+        places.map(|(at, length)| (at, kind, length)).collect()
+    };
+    assert_eq!(sixteenths(0), same(Short, [0, 0, 26, 50, 100]));
+    assert_eq!(sixteenths(1), same(Medium, [0, 50, 26, 50, 100]));
+    assert_eq!(sixteenths(2), same(Long, [100, 100, 50, 21, 0]));
+}

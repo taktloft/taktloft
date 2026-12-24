@@ -17,7 +17,7 @@ use crate::drums::drum_key;
 use crate::groove::BarFeel;
 use crate::hairpin::{self, Ramp};
 use crate::staff::StaffBars;
-use crate::tempo::{TempoMap, TempoPoint};
+use crate::tempo::{Held, TempoMap, TempoPoint};
 use crate::unroll::{Occurrence, play_order};
 use crate::{harmonic, repeat, strum};
 
@@ -266,7 +266,7 @@ impl BarTimes {
                 });
             }
         }
-        let tempo = TempoMap::new(&points);
+        let tempo = TempoMap::new(&points).held(&holds(score, &bars));
         let mut bar_seconds: Vec<f64> = bars.iter().map(|o| tempo.seconds(o.start)).collect();
         bar_seconds.push(tempo.seconds(bars.last().map_or(Rational::ZERO, |o| o.end())));
         BarTimes {
@@ -290,6 +290,20 @@ impl BarTimes {
                 .seconds(occurrence.start + offset.min(occurrence.length)),
         )
     }
+}
+
+/// Where fermatas hold the music in bars as they are played: every time they are played.
+pub(crate) fn holds(score: &Score, bars: &[Occurrence]) -> Vec<Held> {
+    bars.iter()
+        .flat_map(|occurrence| {
+            let holds = score.holds(occurrence.bar).into_iter();
+            holds.map(|hold| Held {
+                start: occurrence.start + hold.start,
+                end: occurrence.start + hold.end,
+                stretch: hold.stretch.to_f64(),
+            })
+        })
+        .collect()
 }
 
 impl Performance {
@@ -399,7 +413,8 @@ impl Performance {
     }
 
     /// A one-bar count-in before occurrence `from`: the clicks (in seconds, starting at 0) and
-    /// how long it lasts. It uses the time signature and tempo at `from`. Before a pickup bar it
+    /// how long it lasts. It uses the time signature and tempo at `from`
+    /// (a fermata there doesn't slow it down). Before a pickup bar it
     /// is longer by what the pickup leaves out of its bar, so the pickup comes on its beat: one
     /// quarter before 4/4 is counted in with "1 2 3 4 1 2 3".
     pub fn count_in(&self, from: usize) -> (Vec<Click>, f64) {
@@ -411,7 +426,7 @@ impl Performance {
             .get(occurrence.bar)
             .copied()
             .unwrap_or((4, Rational::new(1, 4)));
-        let beat = unit.to_f64() * 240.0 / self.tempo.qpm(occurrence.start);
+        let beat = unit.to_f64() * 240.0 / self.tempo.written_qpm(occurrence.start);
         let beats = f64::from(count) + self.gap(occurrence.bar).to_f64() / unit.to_f64();
         let clicks = (0..2 * count)
             .take_while(|&k| f64::from(k) < beats - 1e-9)

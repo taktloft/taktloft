@@ -5,9 +5,10 @@
 
 use std::fmt::Display;
 
-use model::{DirectionJump, DirectionTarget, MasterBar, Score, TempoChange, TripletFeel};
+use model::{DirectionJump, DirectionTarget, Fermata, MasterBar, Score, TempoChange, TripletFeel};
+use timing::Rational;
 
-use super::fit::{Fitted, TEMPO_UNITS, position};
+use super::fit::{DEFAULT_FERMATA_LENGTH, Fitted, TEMPO_UNITS, position};
 use super::music::Music;
 use super::track::write_track;
 use super::xml::Xml;
@@ -188,11 +189,28 @@ fn write_master_bars(xml: &mut Xml, score: &Score, staves: usize) {
         if let Some(feel) = feel_name(bar.triplet_feel) {
             xml.leaf("TripletFeel", feel);
         }
+        if !bar.fermatas.is_empty() {
+            xml.node("Fermatas", &[], |xml| {
+                for fermata in &bar.fermatas {
+                    write_fermata(xml, fermata);
+                }
+            });
+        }
         // The bars are numbered staff by staff.
         xml.leaf("Bars", list((0..staves).map(|staff| staff * count + index)));
         xml.end();
     }
     xml.end();
+}
+
+fn write_fermata(xml: &mut Xml, fermata: &Fermata) {
+    let quarters = fermata.offset * Rational::integer(4);
+    let length = fermata.gp_length.unwrap_or(DEFAULT_FERMATA_LENGTH);
+    xml.node("Fermata", &[], |xml| {
+        xml.leaf("Type", format!("{:?}", fermata.kind));
+        xml.leaf("Offset", format!("{}/{}", quarters.num(), quarters.den()));
+        xml.leaf("Length", f64::from(length) / 100.0);
+    });
 }
 
 fn write_repeats(xml: &mut Xml, bar: &MasterBar) {

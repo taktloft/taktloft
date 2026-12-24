@@ -8,7 +8,7 @@
 //! channel. Ramps of the tempo and curves of bends, fades and automation are written as small
 //! steps, because MIDI only knows steps.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use model::{Id, Score, Track};
 use playback::automation::{Knot, Target, value_at, value_before};
@@ -216,28 +216,26 @@ impl Exporter<'_> {
     }
 
     fn write_tempo(&self, out: &mut Events) {
-        let mut last = None;
-        let mut set = |position: Rational, always: bool| {
-            let microseconds = (60e6 / self.tempo().qpm(position)).round();
-            let microseconds = microseconds.clamp(1.0, f64::from(0xFF_FFFF)) as u32;
-            if last.replace(microseconds) != Some(microseconds) || always {
-                let [_, data @ ..] = microseconds.to_be_bytes();
-                out.meta(ticks(position), meta::TEMPO, data);
-            }
-        };
-        set(Rational::ZERO, false);
-        // Every change as it is played, with whether it leads to the next one.
+        // Every change as it is played, with whether it leads to the next one, and where a
+        // fermata begins and ends.
         let mut changes: Vec<(Rational, bool)> = Vec::new();
+        // Where the tempo is written, and whether that is worth an event even if it is the same
+        // as before.
+        let mut places = BTreeMap::from([(Rational::ZERO, false)]);
         for occurrence in &self.performance.bars {
             let here = self.score.tempo_changes.iter();
             changes.extend(
                 here.filter(|c| c.bar == occurrence.bar)
                     .map(|c| (occurrence.start + c.offset, c.ramp_to_next)),
             );
+            for hold in self.score.holds(occurrence.bar) {
+                places.insert(occurrence.start + hold.start, false);
+                places.insert(occurrence.start + hold.end, false);
+            }
         }
         for (index, &(position, ramp)) in changes.iter().enumerate() {
             // Where a ramp starts is worth an event even if the tempo is the same so far.
-            set(position, ramp && position > Rational::ZERO);
+            *places.entry(position).or_default() |= ramp && position > Rational::ZERO;
             let Some(&(next, _)) = changes.get(index + 1) else {
                 continue;
             };
@@ -249,8 +247,17 @@ impl Exporter<'_> {
             let step = Rational::new(1, if long { 16 } else { 64 });
             let mut at = position + step;
             while at < next {
-                set(at, false);
+                places.entry(at).or_default();
                 at += step;
+            }
+        }
+        let mut last = None;
+        for (position, always) in places {
+            let microseconds = (60e6 / self.tempo().qpm(position)).round();
+            let microseconds = microseconds.clamp(1.0, f64::from(0xFF_FFFF)) as u32;
+            if last.replace(microseconds) != Some(microseconds) || always {
+                let [_, data @ ..] = microseconds.to_be_bytes();
+                out.meta(ticks(position), meta::TEMPO, data);
             }
         }
     }

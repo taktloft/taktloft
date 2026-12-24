@@ -37,6 +37,7 @@ mod beat;
 mod chord;
 mod duration;
 mod export;
+mod fermata;
 mod groove;
 mod ids;
 mod import;
@@ -61,6 +62,7 @@ pub use chord::{
     name_from_pitches,
 };
 pub use export::ExportIssue;
+pub use fermata::{Fermata, FermataKind, Hold, set_fermata};
 pub use groove::{Groove, GrooveTemplate, SwingGrid, TemplateStep, TemplateTable};
 pub use import::{ImportIssue, ImportReport};
 pub use lyrics::{MAX_LYRIC_LINES, apply_lyrics_text, lyric_line, set_lyric_line, split_lyrics};

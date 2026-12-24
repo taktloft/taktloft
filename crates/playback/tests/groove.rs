@@ -63,6 +63,7 @@ fn score(
             triplet_feel,
             double_bar: false,
             free_time: false,
+            fermatas: Vec::new(),
             pickup: false,
         })
         .collect();

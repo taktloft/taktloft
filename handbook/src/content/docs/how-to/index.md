@@ -21,6 +21,7 @@ Each guide here explains one task from start to finish.
 - [Swing and grooves](/how-to/swing-and-grooves/)
 - [Different meters per track (polymeter)](/how-to/polymeter/)
 - [Pickup bars](/how-to/pickup-bars/)
+- [Fermatas](/how-to/fermatas/)
 - [Repeats, endings and jumps](/how-to/repeats-and-jumps/)
 - [Add a track](/how-to/add-a-track/)
 - [Change the strings and the tuning](/how-to/change-the-tuning/)

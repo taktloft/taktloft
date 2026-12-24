@@ -8,9 +8,11 @@ mod common;
 use common::{PIANO, beats, chord, end, file, first, guitar, issues, note, start};
 use io_mscz::{Error, import};
 use model::{
-    Bend, DirectionJump, Fade, Grace, Hairpin, ImportIssue, NotePitch, Slap, StrokeDirection,
-    StrokeKind, slide,
+    Bend, DirectionJump, Fade, FermataKind, Grace, Hairpin, ImportIssue, NotePitch, Slap,
+    StrokeDirection, StrokeKind, slide,
 };
+
+use timing::Rational;
 
 const WHOLE_REST: &str =
     "<Rest><durationType>measure</durationType><duration>4/4</duration></Rest>";
@@ -234,6 +236,36 @@ fn slurs_on_a_string_are_hammer_ons() {
 }
 
 #[test]
+fn fermatas() {
+    let sign = |name: &str| format!("<Fermata><subtype>{name}</subtype></Fermata>");
+    let half = |fret| chord("half", &note(2, fret, ""));
+    let rest = "<Rest><durationType>half</durationType></Rest>";
+    let bar = sign("fermataShortAbove") + &half(5) + &sign("fermataLongBelow") + rest;
+    // Before version 3, and one over the bar line at the end.
+    let old = "<Articulation><subtype>ufermata</subtype></Articulation>";
+    let second = chord("whole", &(old.to_string() + &note(2, 5, ""))) + &sign("fermataAbove");
+    let song = guitar("4.40", &[&bar, &second]);
+    let found: Vec<Vec<_>> = song
+        .score
+        .master_bars
+        .iter()
+        .map(|b| b.fermatas.iter().map(|f| (f.offset, f.kind)).collect())
+        .collect();
+    let half = Rational::new(1, 2);
+    assert_eq!(
+        found,
+        [
+            vec![
+                (Rational::ZERO, FermataKind::Short),
+                (half, FermataKind::Long)
+            ],
+            vec![(Rational::ZERO, FermataKind::Medium)],
+        ]
+    );
+    assert_eq!(issues(&song), [(ImportIssue::Fermatas, 1)]);
+}
+
+#[test]
 fn marks_of_chords() {
     let song = |content: &str| guitar("4.40", &[&chord("whole", content)]);
     let marked = |subtype: &str| {
@@ -250,10 +282,6 @@ fn marks_of_chords() {
     let stroke = |subtype| beat(subtype).stroke.unwrap().direction;
     assert_eq!(stroke("stringsUpBow"), StrokeDirection::Up);
     assert_eq!(stroke("stringsDownBow"), StrokeDirection::Down);
-    assert_eq!(
-        issues(&marked("ufermataAbove")),
-        [(ImportIssue::Fermatas, 1)]
-    );
     assert_eq!(
         issues(&marked("ornamentMordent")),
         [(ImportIssue::Ornaments, 1)]

@@ -38,7 +38,7 @@ Every tile has a key in the score (hover over it to see it). From top to bottom:
   **−** and **+** make the note shorter or longer.
 - **Voice** 1 to 4, and **Strum** ([Strokes](/how-to/enter-tab/#strokes)).
 - **Dynamics:** *ppp* to *fff*, **Crescendo** and **Decrescendo**
-  ([Dynamics](/how-to/enter-tab/#dynamics)).
+  ([Dynamics](/how-to/enter-tab/#dynamics)), and the three [fermatas](/how-to/fermatas/).
 - **Technique:** palm mute, let ring, dead note, ghost note, hammer-on or pull-off, slide, bend,
   vibrato, accent, harmonic and tremolo picking. **More…** shows the rest: tapping, staccato,
   tenuto, heavy accent, artificial and pinch harmonic, legato slide, pre-bend, release, whammy

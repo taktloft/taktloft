@@ -323,6 +323,8 @@ impl Reader<'_> {
         let mut whammy: Curve = Vec::new();
         // Grace notes after their main note are written before it.
         let mut after: Vec<Event> = Vec::new();
+        // It stands before what it is over.
+        let mut fermata = None;
         for element in elements(node) {
             let place = Place { measure: index, at };
             match element.tag_name().name() {
@@ -343,6 +345,7 @@ impl Reader<'_> {
                     }
                     if grace.is_none() {
                         event.play.whammy = std::mem::take(&mut whammy);
+                        event.play.fermata = fermata.take().or(event.play.fermata);
                         at = add(at, event.length)?;
                     }
                     self.push(index, voice, event);
@@ -354,7 +357,8 @@ impl Reader<'_> {
                     }
                 }
                 "Rest" => {
-                    let event = self.rest(place, element, &tuplets)?;
+                    let mut event = self.rest(place, element, &tuplets)?;
+                    event.play.fermata = fermata.take();
                     at = add(at, event.length)?;
                     self.push(index, voice, event);
                 }
@@ -363,6 +367,7 @@ impl Reader<'_> {
                     let count = number::<usize>(element, "subtype").unwrap_or(1);
                     self.repeats.push((index, count.clamp(1, 4)));
                 }
+                "Fermata" => fermata = Some(chord::fermata(text(element, "subtype"))),
                 "TremoloBar" => whammy = chord::curve(element),
                 "Clef" => {
                     let kind = text(element, "concertClefType").to_string();
@@ -373,6 +378,10 @@ impl Reader<'_> {
                 "Spanner" => self.spanner(place, voice, element),
                 _ => self.around(place, voice, element),
             }
+        }
+        // One over the bar line.
+        if fermata.is_some() {
+            self.report.add(ImportIssue::Fermatas);
         }
         Ok(())
     }
@@ -602,7 +611,6 @@ impl Reader<'_> {
                 self.report.add(ImportIssue::SoundChanges);
                 Mark::Words(text::of(node))
             }
-            "Fermata" => return self.report.add(ImportIssue::Fermatas),
             _ => return,
         };
         self.mark(place, voice, mark);

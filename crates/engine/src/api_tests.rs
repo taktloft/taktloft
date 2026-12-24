@@ -9,6 +9,7 @@ mod change_instrument;
 mod chords;
 mod drum_grid;
 mod effects;
+mod fermatas;
 mod inspect;
 mod instruments;
 mod lyrics;

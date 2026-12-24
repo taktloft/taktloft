@@ -11,7 +11,7 @@
 // (inspector/note-tab.tsx) and the focus layout's edit bar (focus.tsx) show them.
 
 import { For, type JSX } from "solid-js";
-import type { Changes, DurationJson, Inspection, Tri } from "../bridge/api";
+import type { Changes, DurationJson, FermataName, Inspection, Tri } from "../bridge/api";
 import type { EditorHandle } from "../editor";
 import { editorApi } from "../editor-api";
 import type { IconName } from "../icon";
@@ -190,6 +190,23 @@ const hairpin = (name: "crescendo" | "decrescendo", label: () => string, glyph: 
   set: (on) => ({ beatEffects: { hairpin: on ? name : null } }),
 });
 
+/** Fermatas (#175) are on the bar, where the beat starts, and all tracks wait there; so there is
+ *  one state, not one per beat. */
+const fermata = (name: FermataName, label: () => string, glyph: string, more?: Partial<Item>): Item => ({
+  label,
+  glyph,
+  run: () => undefined,
+  state: (d) => (beats(d) ? beats(d)?.fermata === name : undefined),
+  set: (on) => ({ beatEffects: { fermata: on ? name : null } }),
+  ...more,
+});
+
+const fermatas: Item[] = [
+  fermata("medium", () => m.cmdFermata(), "\uE4C0", { span: 2, shortcut: "fermata" }),
+  fermata("short", () => m.paletteFermataShort(), "\uE4C4"),
+  fermata("long", () => m.paletteFermataLong(), "\uE4C6"),
+];
+
 const dynamics: Item[] = [
   ...DYNAMICS.map(
     (name, a): Item => ({
@@ -201,6 +218,7 @@ const dynamics: Item[] = [
   ),
   hairpin("crescendo", () => m.paletteCrescendo(), "\uE53E"),
   hairpin("decrescendo", () => m.paletteDecrescendo(), "\uE53F"),
+  ...fermatas,
 ];
 
 const fx = (id: string, label: () => string, text: () => string, more?: Partial<Item>): Item => ({

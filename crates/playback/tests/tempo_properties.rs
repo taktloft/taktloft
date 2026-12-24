@@ -4,7 +4,7 @@
 //! Property tests (#636): the tempo map's conversions between musical time and seconds are
 //! monotonic and invert each other, for any tempo changes, constant or ramped.
 
-use playback::tempo::{TempoMap, TempoPoint};
+use playback::tempo::{Held, TempoMap, TempoPoint};
 use proptest::collection::vec;
 use proptest::prelude::*;
 use timing::Rational;
@@ -22,6 +22,24 @@ fn point() -> impl Strategy<Value = TempoPoint> {
 /// 1/96 whole notes (sixteenth-note triplets and 64ths fit).
 fn position() -> impl Strategy<Value = Rational> {
     (-192i64..2400).prop_map(|k| Rational::new(k, 96))
+}
+
+/// Fermatas on the first bars, in order and without overlaps.
+fn holds() -> impl Strategy<Value = Vec<Held>> {
+    let hold = (0i64..24, 1i64..24, 2u32..=6);
+    vec(hold, 0..=4).prop_map(|holds| {
+        let mut at = 0;
+        let place = |(gap, length, halves)| {
+            let start = at + gap;
+            at = start + length;
+            Held {
+                start: Rational::new(start, 24),
+                end: Rational::new(at, 24),
+                stretch: f64::from(halves) / 2.0,
+            }
+        };
+        holds.into_iter().map(place).collect()
+    })
 }
 
 /// Close enough for floats: the conversions go through logarithms and exponentials.
@@ -53,9 +71,10 @@ proptest! {
     #[test]
     fn later_positions_are_later_in_seconds(
         points in vec(point(), 0..=6),
+        holds in holds(),
         mut positions in vec(position(), 2..=8),
     ) {
-        let map = TempoMap::new(&points);
+        let map = TempoMap::new(&points).held(&holds);
         positions.sort();
         positions.dedup();
         for pair in positions.windows(2) {
@@ -68,10 +87,11 @@ proptest! {
     #[test]
     fn seconds_and_positions_invert_each_other(
         points in vec(point(), 0..=6),
+        holds in holds(),
         position in position(),
         tenths in 0u32..6000,
     ) {
-        let map = TempoMap::new(&points);
+        let map = TempoMap::new(&points).held(&holds);
         let seconds = map.seconds(position);
         let back = map.position(seconds);
         prop_assert!(close(back, position.to_f64()), "{position} → {seconds} s → {back}");
@@ -83,5 +103,30 @@ proptest! {
         // The rounding to a millionth of a whole note costs at most this much time.
         let slack = 240.0 / 20.0 * 1e-6;
         prop_assert!((again - seconds).abs() <= slack, "{seconds} s → {position} → {again} s");
+    }
+
+    /// A fermata adds its share of the time written under it, and moves what follows by that;
+    /// the written tempo stays.
+    #[test]
+    fn a_fermata_adds_time_only_where_it_is(
+        points in vec(point(), 0..=6),
+        holds in holds(),
+        position in position(),
+    ) {
+        let plain = TempoMap::new(&points);
+        let map = plain.clone().held(&holds);
+        let added: f64 = holds
+            .iter()
+            .filter(|h| h.start < position)
+            .map(|h| {
+                let written = plain.seconds(h.end.min(position)) - plain.seconds(h.start);
+                (h.stretch - 1.0) * written
+            })
+            .sum();
+        prop_assert!(close(map.seconds(position), plain.seconds(position) + added));
+        prop_assert!(close(map.written_qpm(position), plain.qpm(position)));
+        let inside = holds.iter().find(|h| h.start <= position && position < h.end);
+        let stretch = inside.map_or(1.0, |h| h.stretch);
+        prop_assert!(close(map.qpm(position) * stretch, plain.qpm(position)));
     }
 }

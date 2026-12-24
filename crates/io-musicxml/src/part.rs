@@ -233,7 +233,7 @@ impl Reader<'_> {
                 "attributes" => self.attributes(element)?,
                 "direction" => self.direction(element),
                 "harmony" => self.harmony(element),
-                "barline" => self.song.barline(index, element),
+                "barline" => self.song.barline(index, element, self.report),
                 "sound" => {
                     self.sound_changes(element);
                     let at = self.cursor;
@@ -424,6 +424,13 @@ impl Reader<'_> {
         if !chord {
             self.last = Some((at, grace.is_some()));
             self.advance(length)?;
+        }
+        if grace.is_none() {
+            let signs = children(node, "notations").flat_map(|n| children(n, "fermata"));
+            for sign in signs {
+                self.song
+                    .fermata(self.index, (at, at + length), content(sign));
+            }
         }
         let key = (staff, text(node, "voice").to_string());
         let heard = self.heard(node, length.is_zero() && grace.is_none())?;

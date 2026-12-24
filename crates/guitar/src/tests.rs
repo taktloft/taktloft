@@ -754,6 +754,7 @@ fn section_score(beats: Vec<model::Beat>, groove: Option<model::Groove>) -> mode
             triplet_feel: TripletFeel::None,
             double_bar: false,
             free_time: false,
+            fermatas: Vec::new(),
             pickup: false,
         }],
         sections: vec![model::Section {

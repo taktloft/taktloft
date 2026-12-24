@@ -223,6 +223,7 @@ pub(super) fn beats_json(beats: &[Beat]) -> BeatsJson {
         rest: tri(beats.iter().map(Beat::is_rest)),
         tremolo_picking: tri(beats.iter().map(|b| b.marks.tremolo_picking)),
         ring_break: tri(beats.iter().map(|b| b.marks.ring_break)),
+        fermata: None,
         stroke: tri(beats.iter().map(|b| stroke_name(b.stroke))),
         strum: strum_json(beats),
         text: tri(beats.iter().map(|b| b.text.clone())),

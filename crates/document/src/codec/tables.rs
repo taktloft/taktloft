@@ -5,8 +5,8 @@
 
 use model::CurveShape;
 use model::{
-    Clef, DirectionJump, DirectionTarget, DrumGroup, Dynamic, Finger, Grace, InstrumentKind,
-    NoteValue, Pickup, SwingGrid, TripletFeel,
+    Clef, DirectionJump, DirectionTarget, DrumGroup, Dynamic, FermataKind, Finger, Grace,
+    InstrumentKind, NoteValue, Pickup, SwingGrid, TripletFeel,
 };
 
 pub(super) const NOTE_VALUES: [NoteValue; 11] = [
@@ -29,6 +29,9 @@ pub(super) const CURVE_SHAPES: [CurveShape; 4] = [
     CurveShape::Exponential,
     CurveShape::SCurve,
 ];
+
+pub(super) const FERMATA_KINDS: [FermataKind; 3] =
+    [FermataKind::Short, FermataKind::Medium, FermataKind::Long];
 
 pub(super) const GRACES: [Grace; 2] = [Grace::BeforeBeat, Grace::OnBeat];
 

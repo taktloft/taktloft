@@ -240,6 +240,12 @@ fn api() -> String {
     );
     union(
         &mut out,
+        "A fermata: the triangle, the round sign, the square one.",
+        "FermataName",
+        FERMATA_NAMES,
+    );
+    union(
+        &mut out,
         "A navigation mark on a bar.",
         "TargetName",
         TARGET_NAMES,

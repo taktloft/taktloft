@@ -39,6 +39,7 @@ pub(crate) mod chords;
 mod collect;
 pub(crate) mod dynamics;
 pub(crate) mod feel;
+mod fermata;
 mod form;
 mod hairpins;
 mod header;

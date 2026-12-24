@@ -179,6 +179,7 @@ fn song() -> impl Strategy<Value = Score> {
                     triplet_feel: TripletFeel::None,
                     double_bar: false,
                     free_time: false,
+                    fermatas: Vec::new(),
                     pickup: false,
                 });
                 staff.bars.push(Bar {

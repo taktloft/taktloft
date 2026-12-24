@@ -170,6 +170,8 @@ pub(crate) struct Play {
     pub vibrato: bool,
     /// Under a slur that goes on.
     pub slurred: bool,
+    /// The shape of the fermata over it, as MusicXML names it.
+    pub fermata: Option<&'static str>,
 }
 
 /// A rest (without notes) or a chord.
@@ -276,6 +278,18 @@ fn ornament(subtype: &str, play: &mut Play, report: &mut ImportReport) {
     }
 }
 
+/// The shape MusicXML has for a fermata, whose names changed from version to version.
+pub(crate) fn fermata(subtype: &str) -> &'static str {
+    let name = subtype.to_ascii_lowercase();
+    if name.contains("short") {
+        "angled"
+    } else if name.contains("long") {
+        "square"
+    } else {
+        "normal"
+    }
+}
+
 fn articulation(subtype: &str, play: &mut Play, report: &mut ImportReport) {
     match subtype {
         "Slap" => return play.other.push(techniques::SLAP),
@@ -292,7 +306,8 @@ fn articulation(subtype: &str, play: &mut Play, report: &mut ImportReport) {
         _ => {}
     }
     if subtype.contains("ermata") {
-        return report.add(ImportIssue::Fermatas);
+        play.fermata = Some(fermata(subtype));
+        return;
     }
     let Some(name) = subtype.strip_prefix("artic") else {
         return ornament(subtype, play, report);

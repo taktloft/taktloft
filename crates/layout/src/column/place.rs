@@ -38,6 +38,7 @@ impl<'a> Builder<'a, '_> {
         self.draw_links(x, width, &runs);
         self.draw_tuplets(x, &runs);
         self.draw_techniques(x, width);
+        self.draw_fermatas(x);
         self.draw_chords(x);
         self.draw_dynamics(x);
         self.draw_hairpins(x);

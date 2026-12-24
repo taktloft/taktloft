@@ -14,6 +14,9 @@ export type NoteValueName = "long" | "doubleWhole" | "whole" | "half" | "quarter
 export const DYNAMIC_NAMES = ["ppp", "pp", "p", "mp", "mf", "f", "ff", "fff"] as const;
 export type DynamicName = (typeof DYNAMIC_NAMES)[number];
 
+/** A fermata: the triangle, the round sign, the square one. */
+export type FermataName = "short" | "medium" | "long";
+
 /** A navigation mark on a bar. */
 export type TargetName = "coda" | "doubleCoda" | "segno" | "segnoSegno" | "fine";
 
@@ -262,6 +265,11 @@ export type PartialBeatFx = {
   tremoloPicking?: number | null;
   /** A ring break on the beat (#697). */
   ringBreak?: boolean | null;
+  /**
+   * A fermata where the beat starts, `null` for none (#175). A selection has one, on its last
+   * beat.
+   */
+  fermata?: FermataName | null;
   stroke?: string | null;
   /**
    * How long the strum takes from its first string to its last, in ticks of 960 a quarter
@@ -845,6 +853,8 @@ export type BeatsJson = {
   tremoloPicking: Tri<number>;
   /** A ring break on the beat (#697). */
   ringBreak: Tri<boolean>;
+  /** The fermata where the beat starts, where the last one starts for a selection (#175). */
+  fermata: FermataName | null;
   stroke: Tri<string | null>;
   /** The strums among the beats; null when there is none (#367). */
   strum: StrumJson | null;

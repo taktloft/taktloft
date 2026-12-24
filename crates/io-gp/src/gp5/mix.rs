@@ -186,6 +186,7 @@ mod locate_tests {
                 triplet_feel: TripletFeel::None,
                 double_bar: false,
                 free_time: false,
+                fermatas: Vec::new(),
                 pickup: false,
             })
             .collect()

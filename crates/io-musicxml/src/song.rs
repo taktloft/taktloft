@@ -4,9 +4,11 @@
 //! What all parts of a file share: the measures with their time and key, repeats, jumps,
 //! sections, tempo and swing. Programs write it into one part or into all of them.
 
+use std::collections::BTreeMap;
+
 use model::{
-    DirectionJump, DirectionTarget, Groove, IdGen, ImportIssue, ImportReport, KeySignature,
-    MasterBar, NoteValue, Section, SwingGrid, TempoChange, TripletFeel, one_line,
+    DirectionJump, DirectionTarget, Fermata, FermataKind, Groove, IdGen, ImportIssue, ImportReport,
+    KeySignature, MasterBar, NoteValue, Section, SwingGrid, TempoChange, TripletFeel, one_line,
 };
 use timing::{Rational, TimeSignature};
 
@@ -39,6 +41,8 @@ struct Measure {
     tempos: Vec<Tempo>,
     section: Option<(String, String)>,
     swing: Option<Swing>,
+    /// By where they are: what kind, and where the first note under one of them ends.
+    fermatas: BTreeMap<Rational, (FermataKind, Rational)>,
     /// How long the longest part of it is.
     length: Rational,
     /// It isn't counted: a pickup, or a part of a measure.
@@ -88,6 +92,7 @@ impl Default for Measure {
             tempos: Vec::new(),
             section: None,
             swing: None,
+            fermatas: BTreeMap::new(),
             length: Rational::ZERO,
             implicit: false,
         }
@@ -187,7 +192,23 @@ impl Song {
         }
     }
 
-    pub fn barline(&mut self, index: usize, node: Node) {
+    /// A fermata over a note that is `from` here `to` there.
+    pub fn fermata(&mut self, index: usize, (from, to): (Rational, Rational), shape: &str) {
+        let kind = match shape {
+            "angled" | "double-angled" | "half-curve" => FermataKind::Short,
+            "square" | "double-square" => FermataKind::Long,
+            _ => FermataKind::Medium,
+        };
+        if let Some(measure) = self.measures.get_mut(index) {
+            let (_, end) = measure.fermatas.entry(from).or_insert((kind, to));
+            *end = to.min(*end);
+        }
+    }
+
+    pub fn barline(&mut self, index: usize, node: Node, report: &mut ImportReport) {
+        if child(node, "fermata").is_some() {
+            report.add(ImportIssue::Fermatas);
+        }
         let Some(measure) = self.measures.get_mut(index) else {
             return;
         };
@@ -410,6 +431,7 @@ impl Song {
                 });
             }
             bars.lengths.push(last);
+            let fermatas = held(measure.fermatas, self.ours);
             swings.push(swing);
             if let Some((letter, name)) = measure.section {
                 bars.sections.push(Section {
@@ -435,6 +457,7 @@ impl Song {
                 double_bar: measure.double_bar,
                 free_time: free,
                 pickup,
+                fermatas,
             });
         }
         // A swing that no feel is needs a section that has it from its start to its end.
@@ -452,6 +475,20 @@ impl Song {
         }
         bars
     }
+}
+
+/// The fermatas of a bar. A long note is held where the others' last note is: only that one
+/// counts then, except in our own files, which say where each one is.
+fn held(signs: BTreeMap<Rational, (FermataKind, Rational)>, ours: bool) -> Vec<Fermata> {
+    let places: Vec<Rational> = signs.keys().copied().collect();
+    let mut fermatas = Vec::with_capacity(signs.len());
+    for (offset, (kind, end)) in signs {
+        let later = places.iter().any(|&p| p > offset && p < end);
+        if ours || !later {
+            fermatas.push(Fermata::new(offset, kind));
+        }
+    }
+    fermatas
 }
 
 /// A time signature for a bar of this length, with the beats of `like` if possible.

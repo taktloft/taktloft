@@ -108,6 +108,7 @@ pub(crate) fn read(file: &File, ids: &mut IdGen, report: &mut ImportReport) -> R
             triplet_feel: TripletFeel::None,
             double_bar: false,
             free_time: false,
+            fermatas: Vec::new(),
             pickup: false,
         });
     }

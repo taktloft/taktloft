@@ -55,10 +55,12 @@ fn rests(durations: Vec<Duration>) -> Vec<Beat> {
 }
 
 /// Takes away the rests before the first note and after the last one, as far as every voice has
-/// them. A bar that isn't full already was written as a pickup, so its rests stay.
-pub(super) fn without_filler(score: &Score) -> Vec<Op> {
+/// them. A bar that isn't full already was written as a pickup, so its rests stay. With it, how
+/// far that moves the notes.
+pub(super) fn without_filler(score: &Score) -> (Vec<Op>, Rational) {
+    let stays = (Vec::new(), Rational::ZERO);
     let Some(full) = score.master_bars.first() else {
-        return Vec::new();
+        return stays;
     };
     let full = full.time_signature.bar_length();
     let voices: Vec<_> = first_bar(score)
@@ -67,10 +69,10 @@ pub(super) fn without_filler(score: &Score) -> Vec<Op> {
     let from = voices.iter().map(|(_, _, (from, _))| *from).min();
     let to = voices.iter().map(|(_, _, (_, to))| *to).max();
     let (Some(from), Some(to)) = (from, to) else {
-        return Vec::new();
+        return stays;
     };
     if voices.iter().all(|(_, v, _)| v.length() < full) {
-        return Vec::new();
+        return stays;
     }
     let mut ops = Vec::new();
     for (voice, v, _) in voices {
@@ -98,8 +100,9 @@ pub(super) fn without_filler(score: &Score) -> Vec<Op> {
             at = end;
         }
     }
-    ops.extend(tempo_moved(score, Rational::ZERO - from));
-    ops
+    let by = Rational::ZERO - from;
+    ops.extend(tempo_moved(score, by));
+    (ops, by)
 }
 
 /// The tempo changes inside the first bar, moved by `by` like the notes; one at the bar's start
@@ -117,17 +120,19 @@ fn tempo_moved(score: &Score, by: Rational) -> impl Iterator<Item = Op> {
         })
 }
 
-/// Puts rests in front of the pickup, so that its notes stay before the next bar line.
-pub(super) fn filled_up(score: &Score) -> Vec<Op> {
+/// Puts rests in front of the pickup, so that its notes stay before the next bar line. With it,
+/// how far that moves the notes.
+pub(super) fn filled_up(score: &Score) -> (Vec<Op>, Rational) {
+    let stays = (Vec::new(), Rational::ZERO);
     let Some(master) = score.master_bars.first() else {
-        return Vec::new();
+        return stays;
     };
     let time = master.time_signature;
     let gap = score.pickup_gap(0);
     let filler = rests_between(Rational::ZERO, gap, pulse_of(&time))
         .or_else(|| Duration::decompose(gap, None));
     let Some(filler) = filler.filter(|_| !gap.is_zero()) else {
-        return Vec::new();
+        return stays;
     };
     let ops = first_bar(score)
         // A voice that rests for the whole bar does so already.
@@ -137,5 +142,5 @@ pub(super) fn filled_up(score: &Score) -> Vec<Op> {
             before: v.beats.first().map(|b| b.id),
             beats: rests(filler.clone()),
         });
-    ops.chain(tempo_moved(score, gap)).collect()
+    (ops.chain(tempo_moved(score, gap)).collect(), gap)
 }

@@ -73,6 +73,7 @@ fn master_bar(ids: &mut IdGen, time_signature: TimeSignature) -> MasterBar {
         triplet_feel: TripletFeel::None,
         double_bar: false,
         free_time: false,
+        fermatas: Vec::new(),
         pickup: false,
     }
 }

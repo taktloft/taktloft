@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Taktloft contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// What stretches, shortens or repeats time in the edit panel: the pickup bar (#399). Needs
+// What stretches, shortens or repeats time in the edit panel: the pickup bar (#399) and
+// fermatas (#175). Needs
 // `tools/devserver --demo`.
 //
 //   node scripts/time.mjs [URL] [--shots DIR]
@@ -59,6 +60,33 @@ await pickup.uncheck();
 check("unticking makes it a bar like the others", (await bar()).pickup === false);
 check("and bar 1 again", await titled("Bar 1"));
 check("and as wide as before", Math.abs((await widthOf(0)) - wide) < 0.5, [wide, await widthOf(0)]);
+
+// ---- Fermatas ------------------------------------------------------------------------------------
+await goTo(1);
+await page.locator("#score").focus();
+const fermata = async () => {
+  await settled();
+  return page.evaluate(async () => (await window.taktloft.editorApi.inspect(true)).beats.fermata);
+};
+const seconds = () => page.evaluate(async () => (await window.taktloft.editorApi.inspect(true)).timing.songSeconds);
+check("a beat starts without a fermata", (await fermata()) === null);
+const before = await seconds();
+await page.keyboard.press("Shift+H");
+check("Shift+H sets one", (await fermata()) === "medium");
+const held = await seconds();
+check("the song takes longer", held > before, [before, held]);
+await tab("note");
+const tile = (name) => page.getByRole("button", { name });
+const pressed = (name) => poll(async () => (await tile(name).getAttribute("aria-pressed")) === "true");
+check("the Note tab shows it", await pressed(/^Fermata/));
+await tile(/^Long fermata/).click();
+check("another length takes its place", (await fermata()) === "long");
+check("and is longer", (await seconds()) > held);
+check("the Note tab follows", (await pressed(/^Long fermata/)) && !(await pressed(/^Fermata/)));
+await shot("fermata");
+await tile(/^Long fermata/).click();
+check("a second click takes it away", (await fermata()) === null);
+check("and the song is as long as before", (await seconds()) === before);
 
 await browser.close();
 const failed = results.filter((ok) => !ok).length;

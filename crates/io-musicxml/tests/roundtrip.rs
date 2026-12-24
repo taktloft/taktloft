@@ -125,6 +125,29 @@ fn tidy(score: &mut Score) {
     }
 }
 
+/// Leaves the fermatas that are over a beat: only notes and rests can have them.
+fn fermatas_on_beats(score: &mut Score) {
+    for index in 0..score.master_bars.len() {
+        let length = score.bar_length(index);
+        let mut starts = Vec::new();
+        for staff in score.tracks.iter().flat_map(|t| &t.staves) {
+            let voices = &staff.bars[index].voices;
+            if voices.iter().all(|v| v.beats.is_empty()) {
+                starts.push(Rational::ZERO);
+            }
+            for voice in voices {
+                let mut at = Rational::ZERO;
+                for beat in &voice.beats {
+                    starts.extend(beat.grace.is_none().then_some(at));
+                    at += beat.bar_fill();
+                }
+            }
+        }
+        let fermatas = &mut score.master_bars[index].fermatas;
+        fermatas.retain(|f| f.offset < length && starts.contains(&f.offset));
+    }
+}
+
 fn rest_like(beat: &Beat) -> Beat {
     let mut rest = Beat::rest(beat.id, beat.properties());
     rest.grace = None;
@@ -393,6 +416,10 @@ fn compare(score: &Score, back: &Score) {
         assert_eq!(targets(a), targets(b));
         assert_eq!(a.jumps, b.jumps);
         assert_eq!(a.triplet_feel, b.triplet_feel);
+        let fermatas = |b: &model::MasterBar| -> Vec<_> {
+            b.fermatas.iter().map(|f| (f.offset, f.kind)).collect()
+        };
+        assert_eq!(fermatas(a), fermatas(b));
         assert_eq!(a.double_bar && a.repeat_end.is_none(), b.double_bar);
     }
     assert_eq!(score.is_pickup(0), back.is_pickup(0));
@@ -446,6 +473,7 @@ proptest! {
     #[test]
     fn a_song_comes_back(mut score in testgen::score()) {
         tidy(&mut score);
+        fermatas_on_beats(&mut score);
         compare(&score, &read(&write(&score)));
     }
 

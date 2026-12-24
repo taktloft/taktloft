@@ -55,6 +55,7 @@ mod automation;
 mod clipboard;
 mod cursor;
 mod entry;
+pub(crate) mod fermata;
 mod lyrics;
 mod paste;
 mod selection;

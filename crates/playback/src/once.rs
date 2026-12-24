@@ -10,6 +10,7 @@ use std::ops::Range;
 use model::Score;
 use timing::Rational;
 
+use crate::compile::holds;
 use crate::{Occurrence, TempoMap, TempoPoint};
 
 /// The bars of a range as occurrences on a timeline that starts at 0, and the tempo there.
@@ -58,7 +59,7 @@ pub fn bars_once(score: &Score, bars: Range<usize>) -> Once {
         }
     }
     Once {
+        tempo: TempoMap::new(&points).held(&holds(score, &occurrences)),
         bars: occurrences,
-        tempo: TempoMap::new(&points),
     }
 }

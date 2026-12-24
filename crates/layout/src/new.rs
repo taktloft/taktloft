@@ -108,6 +108,13 @@ impl Layout {
                     text = Some(y + FREE_TEXT_BASELINE);
                     y += FREE_TEXT_LANE;
                 }
+                // The fermatas are right above the staff's own marks.
+                let mut fermata = None;
+                if shape.fermatas {
+                    first_edge.get_or_insert(y);
+                    fermata = Some(y + FERMATA_BASELINE);
+                    y += FERMATA_LANE;
+                }
                 if show_standard {
                     // The skyline: how far the song's notes reach beyond the lines.
                     let (reach_above, reach_below) = if kind == InstrumentKind::Drums {
@@ -148,6 +155,7 @@ impl Layout {
                     let mut staff_lanes = staff_lanes;
                     staff_lanes.shift(top - above);
                     staff_lanes.text = text.take();
+                    staff_lanes.fermata = fermata.take();
                     staff_lanes.chord_name = chord_lanes.chord_name.take();
                     staff_lanes.chord_diagram = chord_lanes.chord_diagram.take();
                     // Lyrics go below the standard notation when it is shown (below the
@@ -193,6 +201,7 @@ impl Layout {
                     y = tab.bottom() + if rhythm { BELOW_TAB } else { BELOW_TAB_PLAIN };
                     let mut staff_lanes = staff_lanes;
                     staff_lanes.text = text.take();
+                    staff_lanes.fermata = fermata.take();
                     staff_lanes.chord_name = chord_lanes.chord_name.take();
                     staff_lanes.chord_diagram = chord_lanes.chord_diagram.take();
                     if entry.standard.is_none() && uses.dynamics {
@@ -217,7 +226,10 @@ impl Layout {
 
         // Lanes above the first staff, stacked upwards from what it needs itself; then
         // everything moves down to make room for them.
-        let mut system = SystemLanes::default();
+        let mut system = SystemLanes {
+            fermatas: shape.fermatas,
+            ..SystemLanes::default()
+        };
         let first_top = staves.first().map_or(0.0, |s| s.top);
         let first_lanes = lanes.first().copied().unwrap_or_default();
         // The bar number sits just above the staff, or above its lanes.
