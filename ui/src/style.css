@@ -1404,11 +1404,11 @@ body:is([data-width="narrow"], [data-width="medium"]) #new .button-label {
   display: none;
 }
 
-/* The time cell (#645) needs room: below 1400 px the Page view button keeps its icon (its
+/* The time cell (#645) needs room: below 1400 px the view dropdown keeps its icon (its
  * name is the tooltip), the display's cells sit closer, the gaps and the metronome's volume
  * slider are smaller, so the transport stays on one row at 1280 px, also with a wide fallback
  * font (the UI asks for Inter; a machine without it may fall back to DejaVu Sans). */
-body:is([data-width="narrow"], [data-width="medium"]) #page-view .button-label {
+body:is([data-width="narrow"], [data-width="medium"]) #view-mode .button-label {
   display: none;
 }
 

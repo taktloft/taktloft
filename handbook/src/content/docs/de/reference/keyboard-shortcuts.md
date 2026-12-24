@@ -42,7 +42,14 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Strg</kbd>+<kbd>A</kbd> | Den ganzen Song auswählen, alle Notensysteme ([Mehr](/de/how-to/copy-and-paste/)) |
 | <kbd>Esc</kbd> | Auswahl aufheben ([Mehr](/de/how-to/copy-and-paste/)) |
 | <kbd>L</kbd> | Vom ersten bis zum letzten gewählten Ton wiederholen, sonst das ganze Stück; nochmal zum Beenden ([Mehr](/de/getting-started/play/)) |
-| <kbd>V</kbd> | Zwischen horizontaler Ansicht und Seitenansicht wechseln ([Mehr](/de/getting-started/views/)) |
+| <kbd>V</kbd> | Zwischen der waagerechten Zeile und der zuletzt benutzten Ansicht wechseln ([Mehr](/de/getting-started/views/)) |
+| – | Ansicht: waagerechte Zeile ([Mehr](/de/getting-started/views/)) |
+| – | Ansicht: fortlaufend ([Mehr](/de/getting-started/views/)) |
+| – | Ansicht: Seiten untereinander ([Mehr](/de/getting-started/views/)) |
+| – | Ansicht: Seiten nebeneinander ([Mehr](/de/getting-started/views/)) |
+| – | Ansicht: Seiten als Raster ([Mehr](/de/getting-started/views/)) |
+| – | Auf Seitenbreite zoomen (auf Seiten) ([Mehr](/de/getting-started/views/)) |
+| – | Auf die ganze Seite zoomen (auf Seiten) ([Mehr](/de/getting-started/views/)) |
 | <kbd>F</kbd> | Während der Wiedergabe: zurück zum Wiedergabe-Cursor springen und wieder mitscrollen ([Mehr](/de/getting-started/play/)) |
 | <kbd>Strg</kbd>+<kbd>O</kbd> | Einen Song öffnen ([Mehr](/de/getting-started/first-song/)) |
 | <kbd>Strg</kbd>+<kbd>S</kbd> | Den Song speichern ([Mehr](/de/how-to/save-and-restore/)) |
@@ -146,6 +153,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>F9</kbd> | Die Spurübersicht zeigen und fokussieren, oder ausblenden, wenn sie den Fokus hat ([Mehr](/de/getting-started/panels/)) |
 | <kbd>Strg</kbd>+<kbd>,</kbd> | Die Einstellungen zeigen und fokussieren, oder ausblenden, wenn sie den Fokus haben ([Mehr](/de/getting-started/settings/)) |
 | <kbd>F4</kbd> | Die Automationsspuren zeigen und fokussieren, oder ausblenden, wenn sie den Fokus haben ([Mehr](/de/how-to/automation/)) |
+| – | Seite und Stil zeigen und den Fokus dorthin setzen, oder ausblenden, wenn der Fokus dort ist ([Mehr](/how-to/page-and-style/)) |
 | <kbd>Umschalt</kbd>+<kbd>F1</kbd> | Den Reiter Note des Bereichs Bearbeiten zeigen ([Mehr](/de/getting-started/inspector/)) |
 | <kbd>Umschalt</kbd>+<kbd>F2</kbd> | Den Reiter Takt des Bereichs Bearbeiten zeigen ([Mehr](/de/getting-started/inspector/)) |
 | <kbd>Umschalt</kbd>+<kbd>F3</kbd> | Den Reiter Spur des Bereichs Bearbeiten zeigen ([Mehr](/de/getting-started/inspector/)) |

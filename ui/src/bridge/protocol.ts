@@ -33,6 +33,7 @@ export {
   FLAG_TITLE,
   GLYPH_BYTES,
   NOTE_BYTES,
+  PAGE,
   QUAD_BYTES,
   START,
   UPDATE_VERSION,
@@ -124,14 +125,32 @@ export interface SystemInfo {
   end: number;
   /** Width of the clefs and key before the first column; the first system has none. */
   startWidth: number;
+  /** How far the staves are moved in for the names of the tracks (part of `startWidth`; on paper). */
+  indent: number;
   /** Width of the whole system. */
   width: number;
   height: number;
   /** The top line of each drawn staff, from the system's top. */
   staffTops: number[];
-  /** World y of its top (`stackSystems`), and its staves there (`stavesIn`). */
+  /** World position of its top left corner (`stackSystems`, `arrangePages`), and its staves there
+   * (`stavesIn`). */
   top: number;
+  left: number;
+  /** On paper: its top from the top of its page. */
+  topOnPage: number;
   staves?: Staff[];
+}
+
+/** The pages of the view on paper; lengths in staff spaces. */
+export interface Paper {
+  width: number;
+  height: number;
+  /** How many millimetres a staff space is. */
+  spaceMm: number;
+  /** Left edge of the systems on a page. */
+  left: number;
+  /** Each page: the system after its last one, and its place in the world (`arrangePages`). */
+  pages: { end: number; x: number; y: number }[];
 }
 
 export interface Beat {
@@ -218,6 +237,10 @@ export interface Update {
   offsets: Float32Array | null;
   /** With the offsets: the systems of the page view, none in the horizontal view. */
   systems: SystemInfo[] | null;
+  /** With the offsets: the space between two systems of the page view, and the pages on paper
+   * (null in the other views). */
+  systemGap: number;
+  paper: Paper | null;
   /** With the offsets, in the horizontal view: its height and each drawn staff's top line. */
   line: { height: number; staffTops: number[] } | null;
   /** Columns that look different now and aren't in `columns`: to be fetched again when needed. */
@@ -345,6 +368,8 @@ export function decodeUpdate(buffer: ArrayBuffer): Update {
   let offsets: Float32Array | null = null;
   let systems: SystemInfo[] | null = null;
   let line: Update["line"] = null;
+  let systemGap = 0;
+  let paper: Paper | null = null;
   const dropped: number[] = [];
   if (flags & FLAG_OFFSETS) {
     const count = r.u32();
@@ -363,10 +388,18 @@ export function decodeUpdate(buffer: ArrayBuffer): Update {
       const first = r.u32();
       const end = r.u32();
       const startWidth = r.f32();
+      const indent = r.f32();
       const width = r.f32();
-      systems.push({ first, end, startWidth, width, top: 0, ...placement() });
+      systems.push({ first, end, startWidth, indent, width, top: 0, left: 0, topOnPage: 0, ...placement() });
     }
     if (systemCount === 0) line = placement();
+    systemGap = r.f32();
+    const pageCount = r.u32();
+    if (pageCount > 0) {
+      paper = { width: r.f32(), height: r.f32(), spaceMm: r.f32(), left: r.f32(), pages: [] };
+      for (let k = 0; k < pageCount; k++) paper.pages.push({ end: r.u32(), x: 0, y: 0 });
+      for (const info of systems) info.topOnPage = r.f32();
+    }
     for (let n = r.u32(); n > 0; n--) dropped.push(r.u32());
   }
 
@@ -442,7 +475,7 @@ export function decodeUpdate(buffer: ArrayBuffer): Update {
     problem = { code, detail: r.string() };
   }
   const title = flags & FLAG_TITLE ? r.string() : null;
-  return { flags, generation, timings, system, offsets, systems, line, dropped, columns, cursor, selection, problem, title };
+  return { flags, generation, timings, system, offsets, systems, systemGap, paper, line, dropped, columns, cursor, selection, problem, title };
 }
 
 function decodeSelection(r: Reader): SelectionRef {

@@ -41,6 +41,9 @@ export const FLAG_DIRTY = 256;
 /** Added to a column index: the start of the system that begins with that column (clefs and key signature in the page view). */
 export const START = 0x80000000;
 
+/** Added to a page's number: the column with that page's own texts (title block, chord list, header and footer). */
+export const PAGE = 0x40000000;
+
 /** Bytes per glyph item (crates/layout/src/display.rs). */
 export const GLYPH_BYTES = 16;
 

@@ -6,9 +6,7 @@
 
 import { type ColumnData, sameId, type TextTarget } from "../bridge/protocol";
 import type { Cursor } from "./types";
-import { PAGE_MARGIN } from "./constants";
 import { ViewCursor } from "./cursor";
-import { systemAt } from "./systems";
 
 /** Above and below its baseline, how far a click still means the text (staff spaces). */
 const ABOVE = 1.6;
@@ -25,11 +23,11 @@ export abstract class ViewTexts extends ViewCursor {
     let x = this.x + cssX / this.scale;
     let shown: number[];
     if (this.isPage) {
-      const k = systemAt(this.systems, y);
+      const k = this.systemAt(x, y);
       const system = this.systems[k];
       if (!system) return null;
       y -= this.systemTop(k);
-      x -= PAGE_MARGIN;
+      x -= this.systemLeft(k);
       shown = Array.from({ length: system.end - system.first }, (_, n) => system.first + n);
     } else {
       shown = [this.columnAt(x)];
@@ -58,7 +56,7 @@ export abstract class ViewTexts extends ViewCursor {
     const y = own?.y ?? this.textLine(column, beat.staff, k);
     const x = (this.offsets[column.index] ?? 0) + (own?.x0 ?? beat.x - BEFORE_BEAT);
     return {
-      x: (x + (this.isPage ? PAGE_MARGIN : 0) - this.x) * this.scale,
+      x: (x + this.systemLeft(k) - this.x) * this.scale,
       y: (y + this.systemTop(k) - this.y) * this.scale,
       space: this.scale,
     };

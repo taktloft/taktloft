@@ -544,6 +544,13 @@ fn protocol() -> String {
         "START",
         format!("0x{:08x}", protocol::START),
     );
+    constant(
+        &mut out,
+        "Added to a page's number: the column with that page's own texts (title block, chord \
+         list, header and footer).",
+        "PAGE",
+        format!("0x{:08x}", protocol::PAGE),
+    );
     let sizes = [
         ("GLYPH_BYTES", GLYPH_ITEM_BYTES, "glyph"),
         ("QUAD_BYTES", QUAD_ITEM_BYTES, "quad"),
