@@ -78,6 +78,7 @@ pub fn print_layout(app: &Arc<App>, request: &Request) -> Answer {
         pages: printout.page_count(),
         width,
         height,
+        missing: printout.missing_characters(),
     })
 }
 

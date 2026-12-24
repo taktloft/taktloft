@@ -85,9 +85,12 @@ impl GlyphId {
         (font, FONT_GLYPHS[usize::from(self.0)])
     }
 
-    /// The character the glyph is drawn for: a text character, or the code point SMuFL gives
-    /// the music symbol.
+    /// The character the glyph is drawn for: a text character (also for ♯, ♭ and ♮), or the
+    /// code point SMuFL gives the music symbol.
     pub fn character(self) -> char {
+        if let Some((sign, _)) = TEXT_SMUFL.iter().find(|(_, g)| GlyphId::from(*g) == self) {
+            return *sign;
+        }
         if let Some((_, _, code)) = SMUFL_GLYPHS.get(usize::from(self.0)) {
             return char::from_u32(*code).unwrap_or('?');
         }
@@ -150,23 +153,85 @@ pub fn with_typeface<T>(serif: bool, f: impl FnOnce() -> T) -> T {
     f()
 }
 
-/// The glyph of a text character in the font at hand ([`with_typeface`]). Characters outside
-/// the atlas are drawn as `?`.
-pub fn text_glyph(character: char) -> GlyphId {
+/// The glyph of a text character in the font at hand ([`with_typeface`]); `None` if there is
+/// none.
+fn drawable(character: char) -> Option<GlyphId> {
     let code = u32::from(character);
     let mut index = SMUFL_GLYPHS.len() as u32 + FACE.get() * face_glyphs();
     for &(first, last) in TEXT_RANGES {
         if (first..=last).contains(&code) {
-            return GlyphId((index + code - first) as u16);
+            index += code - first;
+            return (FONT_GLYPHS[index as usize] != 0).then_some(GlyphId(index as u16));
         }
         index += last - first + 1;
     }
-    text_glyph('?')
+    let sign = TEXT_SMUFL.iter().find(|(c, _)| *c == character);
+    sign.map(|(_, sign)| (*sign).into())
+}
+
+/// The glyph of a text character in the font at hand ([`with_typeface`]). Characters without
+/// one are drawn as `?`.
+pub fn text_glyph(character: char) -> GlyphId {
+    drawable(character).unwrap_or_else(|| text_glyph('?'))
+}
+
+/// Accidentals in a text are this much larger than on a staff that is one em high: beside
+/// the bold letters they would look small and thin. Then they are as high as a `b`.
+const SIGN_SIZE: f32 = 1.25;
+/// Room at both sides of an accidental in a text, in em: as a music symbol it has none.
+const SIGN_ROOM: f32 = 0.04;
+
+/// How a character stands in a line of text. Lengths in em.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct TextGlyph {
+    pub glyph: GlyphId,
+    /// The glyph's size, as a share of the text's.
+    pub size: f32,
+    /// From the pen to the glyph's origin.
+    pub left: f32,
+    /// From the baseline up to the glyph's origin.
+    pub up: f32,
+    /// How far the pen moves.
+    pub advance: f32,
+    /// Whether the character is drawn as itself, not as `?`.
+    pub known: bool,
+}
+
+/// A character of a line of text. An accidental comes from the music font, where it is centred
+/// on its note: here a ♭ stands on the baseline, ♯ and ♮ are centred on the capital letters.
+pub fn in_text(character: char) -> TextGlyph {
+    let found = drawable(character);
+    let glyph = found.unwrap_or_else(|| text_glyph('?'));
+    let metrics = glyph.metrics();
+    let known = found.is_some();
+    if usize::from(glyph.0) >= SMUFL_GLYPHS.len() {
+        return TextGlyph {
+            glyph,
+            size: 1.0,
+            left: 0.0,
+            up: 0.0,
+            advance: metrics.advance,
+            known,
+        };
+    }
+    let [_, bottom, _, top] = metrics.bbox.map(|v| v * SIGN_SIZE);
+    TextGlyph {
+        glyph,
+        size: SIGN_SIZE,
+        left: SIGN_ROOM,
+        up: if character == '♭' {
+            -bottom
+        } else {
+            (text_glyph('H').metrics().bbox[3] - top - bottom) / 2.0
+        },
+        advance: metrics.advance * SIGN_SIZE + 2.0 * SIGN_ROOM,
+        known,
+    }
 }
 
 /// Width of a line of text in em, from the advances (no kerning).
 pub fn text_width(text: &str) -> f32 {
-    text.chars().map(|c| text_glyph(c).metrics().advance).sum()
+    text.chars().map(|c| in_text(c).advance).sum()
 }
 
 /// The glyph of a time signature digit.
@@ -258,6 +323,10 @@ mod tests {
             text_glyph('a').metrics().advance
         );
         assert_eq!(text_glyph('♩'), text_glyph('?'));
+        assert_eq!(text_glyph('語'), text_glyph('?'));
+        // In a range, but not in the fonts.
+        assert_eq!(text_glyph('\u{378}'), text_glyph('?'));
+        assert!(!in_text('\u{378}').known && in_text('?').known);
         assert!(text_width("12") > text_width("1"));
     }
 
@@ -267,7 +336,9 @@ mod tests {
         assert_eq!(clef.character(), '\u{E050}');
         assert_eq!(clef.in_font().0, 0);
         assert_ne!(clef.in_font().1, 0);
-        for character in [' ', 'a', '\u{17F}', '\u{2026}'] {
+        for character in [
+            ' ', 'a', '\u{17F}', 'ș', 'Ω', 'ж', 'ế', '€', '™', '\u{2026}',
+        ] {
             assert_eq!(text_glyph(character).character(), character);
             assert_eq!(text_glyph(character).in_font().0, 1);
             let serif = with_typeface(true, || text_glyph(character));
@@ -275,6 +346,50 @@ mod tests {
             assert_eq!(serif.in_font().0, 2);
             assert_ne!(serif.in_font().1, 0, "{character:?}");
         }
+    }
+
+    /// Everything somebody writes in Greek or Cyrillic.
+    #[test]
+    fn whole_alphabets_are_there() {
+        for serif in [false, true] {
+            with_typeface(serif, || {
+                let letters = ('Α'..='Ρ')
+                    .chain('Σ'..='ώ')
+                    .chain('Ѐ'..='џ')
+                    .chain('Ạ'..='ỹ');
+                for c in letters.chain("€£¥₴₽™№²⁴½′″−‰".chars()) {
+                    let drawn = in_text(c);
+                    assert!(drawn.known && drawn.glyph.character() == c, "{c}");
+                    assert!(!drawn.glyph.outline().is_empty(), "{c}");
+                }
+            });
+        }
+    }
+
+    #[test]
+    fn accidentals_in_a_text_are_as_high_as_letters() {
+        let (capital, b) = (text_glyph('F'), text_glyph('b'));
+        let [capital, b] = [capital, b].map(|g| g.metrics().bbox[3]);
+        for (c, sign) in [
+            ('♭', Smufl::AccidentalFlat),
+            ('♮', Smufl::AccidentalNatural),
+            ('♯', Smufl::AccidentalSharp),
+        ] {
+            let drawn = in_text(c);
+            assert!(drawn.known);
+            assert_eq!(drawn.glyph, sign.into());
+            assert_eq!(drawn.glyph.character(), c);
+            let [left, bottom, right, top] = drawn.glyph.metrics().bbox.map(|v| v * drawn.size);
+            let (below, above) = (-drawn.up - bottom, drawn.up + top - capital);
+            if c == '♭' {
+                assert_eq!(below, 0.0);
+            } else {
+                assert!((below - above).abs() < 1e-6, "{c}: {below}, {above}");
+            }
+            assert!((drawn.up + top - b).abs() < 0.05, "{c}");
+            assert!(drawn.left + left > 0.0 && drawn.left + right < drawn.advance);
+        }
+        assert_eq!(text_width("F♯"), text_width("F") + in_text('♯').advance);
     }
 
     #[test]
@@ -312,7 +427,7 @@ mod tests {
             text_width("Will")
         );
         // The last glyph of the atlas is the last character of the last font.
-        let last = with_typeface(true, || text_glyph('\u{2026}'));
+        let last = with_typeface(true, || text_glyph('\u{2212}'));
         assert_eq!(usize::from(last.0) + 1, GLYPH_METRICS.len());
     }
 }

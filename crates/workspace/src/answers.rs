@@ -71,6 +71,7 @@ pub enum ImportIssue {
     GraceBends,
     TremoloBar,
     TrackKeys,
+    TrackEffects,
     DrumSounds,
     Rhythm,
     Pitches,
@@ -104,6 +105,7 @@ impl From<model::ImportIssue> for ImportIssue {
             Issue::GraceBends => ImportIssue::GraceBends,
             Issue::TremoloBar => ImportIssue::TremoloBar,
             Issue::TrackKeys => ImportIssue::TrackKeys,
+            Issue::TrackEffects => ImportIssue::TrackEffects,
             Issue::DrumSounds => ImportIssue::DrumSounds,
             Issue::Rhythm => ImportIssue::Rhythm,
             Issue::Pitches => ImportIssue::Pitches,
@@ -170,12 +172,14 @@ pub struct RecentFileEntry {
 }
 
 /// The pages of a song or some of its tracks, for print and its preview.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, TS)]
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
 pub struct PrintLayout {
     pub pages: usize,
     /// The paper's size in millimetres.
     pub width: f32,
     pub height: f32,
+    /// The characters in the texts that no font has: `?` is drawn for them.
+    pub missing: Vec<char>,
 }
 
 /// What of the notes a file format can't hold as it is (`model::ExportIssue`): `changed` is in

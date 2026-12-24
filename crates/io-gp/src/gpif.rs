@@ -32,7 +32,7 @@ use model::{
     Bar, BeatMarks, ChannelMix, Chord, Clef, Duration, Dynamic, Grace, Id, IdGen, InstrumentKind,
     Meta, NoteEffects, Score, Section, Stroke, Track,
 };
-use roxmltree::{Document, Node};
+use roxmltree::{Document, Node, ParsingOptions};
 
 use crate::{Error, FileInfo, Import};
 use master_bars::build_tempo_changes;
@@ -42,9 +42,22 @@ use xml::{child_text, elements, format_error, gpif_id, missing};
 
 type Result<T> = std::result::Result<T, Error>;
 
+/// Upper limit for the elements and texts of a score: a guard against small files that unpack to
+/// millions of empty elements, each of which takes memory (#757). The largest score we know, 28
+/// tracks with 200,000 notes as Taktloft exports it, has 15 million.
+const MAX_NODES: u32 = 24_000_000;
+
+fn parse_xml(xml: &str, nodes_limit: u32) -> Result<Document<'_>> {
+    let options = ParsingOptions {
+        nodes_limit,
+        ..ParsingOptions::default()
+    };
+    Ok(Document::parse_with_options(xml, options)?)
+}
+
 /// Imports a score from GPIF XML (the contents of `Content/score.gpif`).
 pub fn import_gpif(xml: &str) -> Result<Import> {
-    let doc = Document::parse(xml)?;
+    let doc = parse_xml(xml, MAX_NODES)?;
     let root = doc.root_element();
     if !root.has_tag_name("GPIF") {
         return Err(format_error(format!(
@@ -361,4 +374,21 @@ fn read_meta(node: Node) -> Meta {
     }
     // The rest of <Score> is page layout (headers, footers, zoom, systems per line), which
     // belongs to printing (M4).
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn more_elements_than_the_limit_are_refused() {
+        // The document itself, <GPIF> and three elements in it.
+        let xml = "<GPIF><A/><A/><A/></GPIF>";
+        assert!(parse_xml(xml, 5).is_ok());
+        let error = parse_xml(xml, 4).unwrap_err();
+        assert!(matches!(
+            error,
+            Error::Xml(roxmltree::Error::NodesLimitReached)
+        ));
+    }
 }

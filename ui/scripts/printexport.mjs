@@ -10,7 +10,7 @@
 //   node scripts/printexport.mjs [URL]
 
 import { readFileSync } from "node:fs";
-import { launchBrowser } from "./browser.mjs";
+import { fileChoosers, launchBrowser } from "./browser.mjs";
 
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8328/";
 const browser = await launchBrowser({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
@@ -24,6 +24,7 @@ function check(what, ok, detail) {
 const errors = [];
 const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
 const page = await context.newPage();
+const choosers = fileChoosers(page);
 page.on("pageerror", (e) => errors.push(e.message));
 const waitFor = async (test, ms = 20000) => {
   const end = Date.now() + ms;
@@ -69,6 +70,8 @@ check("as a drawing", await waitFor(() => dialog.locator(".export-page img").eva
 check("on A4", (await dialog.locator("#export-paper").innerText()) === "A4, portrait");
 await dialog.locator("#export-next").click();
 check("the next page", await waitFor(async () => (await pageName()) === `Page 2 of ${scorePages}`));
+
+check("nothing about missing characters: the demo song has none", (await dialog.locator("#export-missing").count()) === 0);
 
 // ---- Parts ----------------------------------------------------------------------------------
 
@@ -228,6 +231,25 @@ await page.reload();
 await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
 const kept = await page.evaluate(async () => (await (await fetch("api/song-data")).json()).print);
 check("the choices are the song's data", kept?.format === "pdf" && kept.files === "both" && kept.without.length === 2, kept);
+
+// ---- Characters that can't be drawn (#756) --------------------------------------------------
+
+const chooser = choosers.next();
+await page.evaluate(() => window.taktloft.view.settled());
+await page.locator("#score").focus();
+await page.keyboard.press("Control+o");
+await (await chooser).setFiles(new URL("../../docs/testing/m05/files/letters.tlft", import.meta.url).pathname);
+await page.waitForFunction(() => document.querySelector('#song-tabs [role=tab][aria-selected="true"]')?.textContent.includes("letters"), null, { timeout: 10000 });
+await page.evaluate(() => window.taktloft.view.settled());
+await open("Control+p");
+const missing = dialog.locator("#export-missing");
+check("the characters without a glyph are named", await waitFor(async () => (await missing.count()) === 1 && /: 歌 and 海\.$/.test(await missing.innerText())));
+check("and printing is still possible", await action.isEnabled());
+await dialog.locator("#export-format-pdf").click();
+check("for a PDF too", await missing.isVisible());
+await dialog.locator("#export-format-midi").click();
+check("not for a file without pages", (await missing.count()) === 0);
+await close();
 
 check("no page errors", errors.length === 0, errors);
 await browser.close();

@@ -7,7 +7,7 @@
 use std::io::{Cursor, Read};
 use std::str::FromStr;
 
-use roxmltree::Node;
+use roxmltree::{Document, Node, ParsingOptions};
 use timing::Rational;
 
 use crate::song::{
@@ -20,8 +20,11 @@ const VERSION_FILE: &str = "version.txt";
 const VERSION_PREFIX: &str = "TuxGuitar_file_format";
 const CONTENT_FILE: &str = "content.xml";
 
-/// Upper limit for the unpacked song: a guard against archives that unpack to gigabytes.
-const MAX_CONTENT_BYTES: u64 = 256 * 1024 * 1024;
+/// Upper limits for the unpacked song and for its elements and texts: a guard against archives
+/// that unpack to gigabytes, or to millions of empty elements. A song with 200,000 notes has at
+/// most 3 million.
+const MAX_CONTENT_BYTES: u64 = 128 * 1024 * 1024;
+const MAX_NODES: u32 = 4_000_000;
 
 /// The unit of `<preciseStart>`: so many in a whole note.
 const WHOLE: i64 = 11_531_520;
@@ -54,7 +57,12 @@ pub(crate) fn read(file: &[u8], version: &str) -> Result<Song> {
 }
 
 pub(crate) fn read_content(content: &str) -> Result<Song> {
-    let document = roxmltree::Document::parse(content).map_err(|e| damaged(e.to_string()))?;
+    let options = ParsingOptions {
+        nodes_limit: MAX_NODES,
+        ..ParsingOptions::default()
+    };
+    let document =
+        Document::parse_with_options(content, options).map_err(|e| damaged(e.to_string()))?;
     let song = child(document.root_element(), "TGSong").ok_or_else(|| damaged("no song in it"))?;
     read_song(song)
 }
@@ -115,6 +123,12 @@ fn read_song(node: Node) -> Result<Song> {
             program: child_number(node, "program")?.unwrap_or(0),
             volume: child_number(node, "volume")?.unwrap_or(127),
             balance: child_number(node, "balance")?.unwrap_or(64),
+            effects: ["chorus", "reverb", "phaser", "tremolo"]
+                .into_iter()
+                .map(|name| child_number(node, name))
+                .collect::<Result<Vec<_>>>()?
+                .into_iter()
+                .any(|value| value.unwrap_or(0) != 0),
         });
     }
     let mut last = Header::default();
@@ -169,6 +183,8 @@ fn read_track(node: Node) -> Result<Track> {
         name: text(node, "name"),
         channel: child_number(node, "channelId")?.unwrap_or(0),
         offset: child_number(node, "offset")?.unwrap_or(0),
+        solo: text(node, "soloMute") == "solo",
+        mute: text(node, "soloMute") == "mute",
         ..Track::default()
     };
     if let Some(color) = child(node, "color") {

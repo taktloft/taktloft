@@ -385,6 +385,7 @@
   "importIssueGraceBends": "Bendings von Vorschlagsnoten",
   "importIssueTremoloBar": "Bewegungen des Vibratohebels",
   "importIssueTrackKeys": "Tonarten einzelner Spuren",
+  "importIssueTrackEffects": "Chorus, Hall, Phaser und Tremolo von Spuren",
   "importIssueDrumSounds": "Schlagzeugklänge",
   "importIssueRhythm": "Rhythmen",
   "importIssuePitches": "Tonhöhen",

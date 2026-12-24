@@ -13,6 +13,7 @@
 //! would then be higher than a page: a system can't be divided, so all the music gets as much
 //! smaller as it takes, and nothing is lost at the bottom of a page.
 
+use std::collections::BTreeSet;
 use std::ops::Range;
 
 use model::{Amount, Score, Stylesheet, Switch};
@@ -306,6 +307,19 @@ impl Layout {
             self.draw_names(score, index, [frame.left, *top], &mut list);
         }
         list
+    }
+
+    /// The characters in the texts of the pages that are drawn as `?`, because no font has
+    /// them. Those that can't be seen anyway (control characters, what picks the look of an
+    /// emoji) don't count.
+    pub fn missing_characters(&self, score: &Score) -> BTreeSet<char> {
+        let music = (0..self.column_count()).filter_map(|k| self.column(k));
+        let mut found: BTreeSet<char> = music.flat_map(|c| &c.display.missing).copied().collect();
+        for page in 0..self.pages().len() {
+            found.extend(self.page_text(score, page).missing);
+        }
+        found.retain(|c| !c.is_control() && !matches!(c, '\u{FE00}'..='\u{FE0F}' | '\u{FEFF}'));
+        found
     }
 
     /// Draws page `page` with its top left corner at `at`: its texts and its systems.
