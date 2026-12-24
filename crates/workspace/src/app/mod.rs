@@ -17,7 +17,7 @@ use std::time::Instant;
 
 use serde_json::{Map, Value};
 
-use crate::{LastSession, RecentFiles, SessionDir, Tabs, Workspace};
+use crate::{LastSession, RecentFiles, SessionDir, SongData, Tabs, Workspace};
 
 mod request;
 mod songs;
@@ -112,6 +112,7 @@ pub struct App {
     player: Mutex<player::Session>,
     start: Mutex<StartInfo>,
     recent: OnceLock<RecentFiles>,
+    song_data: OnceLock<SongData>,
     session: OnceLock<SessionDir>,
     /// Where the old per-song settings files are (read once for Guitar Pro songs).
     settings: OnceLock<PathBuf>,
@@ -178,6 +179,7 @@ impl App {
             player: Mutex::new(session),
             start: Mutex::new(StartInfo::default()),
             recent: OnceLock::new(),
+            song_data: OnceLock::new(),
             session: OnceLock::new(),
             settings: OnceLock::new(),
             downloads: OnceLock::new(),
@@ -202,6 +204,11 @@ impl App {
     /// The recent files list. Set once.
     pub fn set_recent(&self, recent: RecentFiles) {
         let _ = self.recent.set(recent);
+    }
+
+    /// What is remembered about each song for the person using it. Set once.
+    pub fn set_song_data(&self, data: SongData) {
+        let _ = self.song_data.set(data);
     }
 
     /// The session folder (autosave journal, open songs and view). Set once, before `start`.

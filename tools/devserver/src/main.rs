@@ -30,6 +30,8 @@
 //!                                  stylesheet (JSON), or empty: the tabs
 //! GET  /api/recent                 the songs opened or saved last (`--session-dir`):
 //!                                  [{"path","name","folder","opened","exists"}]
+//! GET  /api/song-data              what is remembered about the song: `{"view": …}`
+//! POST /api/song-data?key=K        remembers the body (JSON) about it under K
 //! POST /api/recent/forget?path=P   takes P out of the list; answers with the list
 //! POST /api/open-recent?path=P     opens P, if it is in the list (404 otherwise; 422 as
 //!                                  /api/open)
@@ -168,7 +170,7 @@ mod updates;
 use clap::Parser;
 use serde_json::{Map, Value};
 use workspace::app::{App, Failure, Host, Options, Reply, Request, SaveAsk, SaveKind};
-use workspace::{RecentFiles, SessionDir};
+use workspace::{RecentFiles, SessionDir, SongData};
 
 #[derive(Parser)]
 #[command(about = "Serves the UI and the engine over HTTP for browser tests")]
@@ -330,6 +332,7 @@ fn main() -> Result<()> {
     if let Some(dir) = session_dir {
         // The songs opened or saved last are kept in the session folder (none without one).
         app.set_recent(RecentFiles::new(dir.path().join("recent.json")));
+        app.set_song_data(SongData::new(dir.path().join("song-data.json")));
         app.set_session_dir(dir);
     }
     if let Some(error) = app.start(args.file.as_deref(), args.demo) {
@@ -375,6 +378,8 @@ const ROUTES: &[(&str, &str, &str)] = &[
     ("POST", "/api/save", "save"),
     ("GET", "/api/session", "session_state"),
     ("POST", "/api/view-state", "set_view_state"),
+    ("GET", "/api/song-data", "song_data"),
+    ("POST", "/api/song-data", "set_song_data"),
     ("POST", "/api/edit", "edit"),
     ("POST", "/api/copy", "copy"),
     ("GET", "/api/editor-info", "editor_info"),
