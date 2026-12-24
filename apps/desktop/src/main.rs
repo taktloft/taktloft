@@ -62,6 +62,7 @@ use workspace::{IMPORT_EXTENSIONS, RecentFiles, SessionDir, SongData};
 mod browser;
 mod instruments;
 mod leftovers;
+mod print;
 mod releases;
 mod software_rendering;
 mod updates;
@@ -519,6 +520,7 @@ fn main() -> ExitCode {
         read_clipboard,
         close_popout,
         report,
+        print::print_window,
         software_rendering::software_rendering,
         updates::update_state,
         updates::update_check,
