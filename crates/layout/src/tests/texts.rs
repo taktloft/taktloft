@@ -165,6 +165,17 @@ fn free_time_is_written_once_and_the_meter_again_after_it() {
     assert_eq!([meters[1], meters[2], meters[4]], [0; 3]);
 }
 
+#[test]
+fn free_time_in_the_first_bar_hides_its_meter() {
+    let mut score = guitar_score(3);
+    score.master_bars[0].free_time = true;
+    let layout = all_columns(&score);
+    let four = Smufl::TimeSig4;
+    let meters = [0, 1, 2].map(|bar| glyph_count(layout.column(bar).unwrap(), four));
+    // Notation and tab, two digits each.
+    assert_eq!(meters, [0, 4, 0]);
+}
+
 /// Hiding the tempo marks leaves the marks for feel and free time.
 #[test]
 fn the_feel_stays_when_the_tempo_is_hidden() {
