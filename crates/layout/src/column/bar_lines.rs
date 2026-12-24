@@ -24,12 +24,8 @@ impl<'a> Builder<'a, '_> {
             .collect();
         for (k, staff) in layout.staves.iter().enumerate() {
             let model = usize::from(staff.model);
-            let overfull = self.bars.iter().any(|b| b.model == model && b.overfull);
-            let role = if overfull {
-                color::ERROR
-            } else {
-                color::BAR_LINE
-            };
+            let wrong = self.bars.iter().any(|b| b.model == model && b.wrong_length);
+            let role = if wrong { color::ERROR } else { color::BAR_LINE };
             // A grand staff's bar lines go on to the next staff (issue #142), unless only
             // one of them has a line here.
             let bottom = if crosses.get(k + 1) == Some(&crosses[k]) {

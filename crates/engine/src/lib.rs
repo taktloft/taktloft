@@ -49,6 +49,7 @@ pub mod typescript;
 mod view;
 
 pub use edit::MAX_FRET;
+pub use layout::Checks;
 /// The writers of other programs' formats, for the exports of the window "Print and export".
 pub use {io_gp, io_midi, io_musicxml};
 

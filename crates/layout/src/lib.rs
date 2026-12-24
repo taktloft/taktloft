@@ -124,6 +124,33 @@ pub struct ModelStaff {
     pub octave_up: bool,
 }
 
+/// What the score marks as probably wrong (#203), in the colour [`display::color::ERROR`].
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Checks {
+    /// Bars with more or fewer beats than their time signature has (their bar line). Not the
+    /// song's first bar when it is short (a pickup), a bar of rests or a short bar in free time.
+    pub bars: bool,
+    /// Notes the track's instrument can't play ([`model::can_play`]).
+    pub notes: bool,
+}
+
+impl Default for Checks {
+    fn default() -> Checks {
+        Checks {
+            bars: true,
+            notes: true,
+        }
+    }
+}
+
+impl Checks {
+    /// No marks: for paper and pictures.
+    pub const NONE: Checks = Checks {
+        bars: false,
+        notes: false,
+    };
+}
+
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct Options {
     /// The tracks shown (indices into the score's tracks), or `None` for all. Hidden tracks
@@ -134,6 +161,7 @@ pub struct Options {
     /// begins to where the next track's begins: a shorter track gets empty room below it. The
     /// UI asks for it so the controls beside a track's name fit (#571); 0 for none.
     pub track_room: u16,
+    pub checks: Checks,
 }
 
 impl Options {

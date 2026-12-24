@@ -82,6 +82,7 @@ impl<'a> Builder<'a, '_> {
                 } else {
                     (number, color::TAB_NUMBER)
                 };
+                let role = self.note_role(usize::from(staff.model), note.pitch, role);
                 let width = text_width(&label) * TAB_TEXT;
                 self.display.rect(
                     -width / 2.0 - 0.1,
@@ -188,7 +189,7 @@ impl<'a> Builder<'a, '_> {
         let mut x = left - 0.3;
         for grace in slot.graces.iter().rev() {
             let mut width_max = 0.0f32;
-            let labels: Vec<(f32, String)> = grace
+            let labels: Vec<(f32, String, u8)> = grace
                 .notes
                 .iter()
                 .filter_map(|note| match note.pitch {
@@ -200,7 +201,9 @@ impl<'a> Builder<'a, '_> {
                             fret.to_string()
                         };
                         width_max = width_max.max(text_width(&label) * TAB_GRACE);
-                        Some((y, label))
+                        let role =
+                            self.note_role(usize::from(staff.model), note.pitch, color::TAB_NUMBER);
+                        Some((y, label, role))
                     }
                     _ => None,
                 })
@@ -210,7 +213,7 @@ impl<'a> Builder<'a, '_> {
             }
             let centre = x - width_max / 2.0 - 0.1;
             let digit = text_glyph('0').metrics().bbox[3] * TAB_GRACE;
-            for (y, label) in labels {
+            for (y, label, role) in labels {
                 let width = text_width(&label) * TAB_GRACE;
                 self.display.rect(
                     centre - width / 2.0 - 0.08,
@@ -224,7 +227,7 @@ impl<'a> Builder<'a, '_> {
                     centre - width / 2.0,
                     y + digit / 2.0,
                     TAB_GRACE,
-                    color::TAB_NUMBER,
+                    role,
                 );
             }
             x = centre - width_max / 2.0 - 0.35;

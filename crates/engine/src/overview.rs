@@ -28,7 +28,7 @@ fn filled(score: &Score, track: &Track) -> String {
         // A bar with a simile sign plays the notes of the bar it repeats.
         for (index, slot) in bars.iter_mut().enumerate() {
             let sign = score.simile(staff, index).is_some();
-            *slot |= sign && score.played_bar(staff, index).is_some_and(plays);
+            *slot |= sign && plays(score.played_bar(staff, index));
         }
         for region in &staff.regions {
             let (Some(first), Some(last)) = (

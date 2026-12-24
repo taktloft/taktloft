@@ -58,7 +58,46 @@ pub enum PlaybackStatus {
         #[serde(skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         meters: Option<MeterFrame>,
+        /// The output isn't the one chosen.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        output: Option<OutputProblem>,
     },
+}
+
+/// An output device to choose.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct OutputDevice {
+    /// Names it lastingly; what is kept as the choice.
+    pub id: String,
+    pub name: String,
+}
+
+/// What of the chosen output couldn't be had.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct OutputProblem {
+    /// `device`: it isn't there, the system's default plays. `exclusive`: it is shared.
+    /// `buffer`: it doesn't take the buffer size and uses its own.
+    #[ts(type = "\"device\" | \"exclusive\" | \"buffer\"")]
+    pub kind: &'static str,
+    /// The device chosen.
+    pub wanted: String,
+    /// The device that plays.
+    pub device: String,
+}
+
+/// The audio output's settings (#203).
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioOutput {
+    pub devices: Vec<OutputDevice>,
+    /// The name of the system's default device.
+    pub default: Option<String>,
+    /// Whether a device can play for Taktloft alone (WASAPI exclusive mode, on Windows).
+    pub can_be_exclusive: bool,
+    /// The rate the output opened at, once it has.
+    pub sample_rate: Option<u32>,
+    pub problem: Option<OutputProblem>,
 }
 
 /// How the audio export goes.

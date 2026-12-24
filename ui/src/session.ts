@@ -7,7 +7,7 @@
 
 import { m } from "./i18n";
 import type { ScoreView } from "./view";
-import type { Transport } from "./bridge/transport";
+import { PLACE_KEY, type SongPlace, type Transport } from "./bridge/transport";
 import { asDone, asError } from "./messagestack";
 import type { ShowMessage } from "./messagestackview";
 
@@ -38,12 +38,16 @@ export interface SessionHandle {
   confirmUnsaved(): Promise<Decision>;
   /** Sends the view to the host now (it does so once a second on its own). */
   sendView(): Promise<void>;
+  /** The song goes to the back or away: sends its view and remembers its place now. */
+  leave(): Promise<void>;
   /** While another song comes to the front, the view isn't sent (it would go to the wrong
    * song) and the dirty mark isn't asked for. */
   hold(on: boolean): void;
 }
 
 const SYNC_MS = 1000;
+/** How long the view rests before the song's place is remembered. */
+const PLACE_MS = 2000;
 
 export function installSession(view: ScoreView, transport: Transport, hooks: SessionHooks): SessionHandle {
   let lastView = "";
@@ -70,11 +74,26 @@ export function installSession(view: ScoreView, transport: Transport, hooks: Ses
     const text = JSON.stringify(state);
     if (text === lastView) return;
     lastView = text;
+    const { x, y, cursor, tracks } = state;
+    place = { x, y, cursor, tracks };
+    clearTimeout(placeTimer);
+    placeTimer = setTimeout(() => void keepPlace(), PLACE_MS);
     try {
       await transport.setViewState(state);
     } catch {
       lastView = "";
     }
+  }
+
+  /** The song's place is remembered with its file once the view rests for a moment, not with
+   * every step of a scroll. */
+  let placeTimer: ReturnType<typeof setTimeout> | undefined;
+  let place: SongPlace | null = null;
+  async function keepPlace(): Promise<void> {
+    clearTimeout(placeTimer);
+    const value = place;
+    place = null;
+    if (value) await transport.setSongData(PLACE_KEY, value).catch(() => undefined); // Only for next time.
   }
 
   async function save(asNew: boolean): Promise<boolean> {
@@ -159,11 +178,16 @@ export function installSession(view: ScoreView, transport: Transport, hooks: Ses
     void refreshDirty();
   }, SYNC_MS);
 
+  async function leave(): Promise<void> {
+    await sendView();
+    await keepPlace();
+  }
+
   function hold(on: boolean): void {
     held = on;
     // The next view is sent whatever the last one was: it is another song's.
     if (!on) lastView = "";
   }
 
-  return { save, refreshDirty, confirmUnsaved, sendView, hold };
+  return { save, refreshDirty, confirmUnsaved, sendView, leave, hold };
 }

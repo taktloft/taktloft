@@ -15,6 +15,7 @@ use crate::display::{color, quad_kind};
 use crate::glyphs::{GlyphId, Smufl, text_glyph};
 use crate::{Column, Layout, Options, StaffKind};
 
+mod checks;
 mod chords;
 mod columns;
 mod corpus;

@@ -442,6 +442,23 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
       await page.evaluate(() => window.taktloft.dock.hide("pagestyle"));
       await page.waitForTimeout(100);
     }
+    // The settings (#745): every topic and a search, in the panel and in the start page's dialog.
+    const topics = await page.evaluate(() => window.taktloft.settings.SETTING_TOPICS.map((t) => t.id));
+    await page.evaluate(() => window.taktloft.dock.show("settings", true));
+    await page.waitForTimeout(250);
+    for (const topic of topics) {
+      await page.evaluate((id) => window.taktloft.settings.showTopic(id), topic);
+      await page.waitForTimeout(80);
+      await checkPart(page, `${label} settings: ${topic}`, ".settings", stress);
+      if (shots) await page.screenshot({ path: `${shots}/${label}-settings-${topic}.png` });
+    }
+    await page.fill(".settings .style-search input", "speed");
+    await page.waitForTimeout(80);
+    await checkPart(page, `${label} settings: search`, ".settings", stress);
+    if (shots) await page.screenshot({ path: `${shots}/${label}-settings-search.png` });
+    await page.fill(".settings .style-search input", "");
+    await page.evaluate(() => window.taktloft.dock.hide("settings"));
+    await page.waitForTimeout(100);
     // The compact layout's ⋯ menu (#647): the rest of the toolbar, every control reachable.
     if (await page.evaluate(() => document.body.dataset.compact === "true")) {
       await checkDialog(page, `${label} compact menu`, "#more-menu", () => page.click("#more", { timeout: 3000 }));
@@ -506,7 +523,10 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
     await page.evaluate(() => {
       document.body.dataset.landing = "true";
     });
-    await checkDialog(page, `${label} settings dialog`, "#settings-dialog[open]", () => page.click("#settings", { timeout: 3000 }));
+    for (const topic of topics) {
+      await page.evaluate((id) => window.taktloft.settings.showTopic(id), topic);
+      await checkDialog(page, `${label} settings dialog ${topic}`, "#settings-dialog[open]", () => page.click("#settings", { timeout: 3000 }));
+    }
     await page.evaluate(() => {
       document.body.dataset.landing = "false";
     });

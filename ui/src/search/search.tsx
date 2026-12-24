@@ -23,9 +23,8 @@ import { Icon } from "../icon";
 import { m } from "../i18n";
 import { type EditTab, showEditTab } from "../app/edit-tab";
 import type { SectionInfo } from "../bridge/protocol";
-import { SETTING_SECTIONS, SETTINGS } from "../app/settings";
+import { SETTING_GROUPS, SETTING_TOPICS, settingShown, SETTINGS } from "../app/settings";
 import { openPageStyle, STYLE_GROUPS, subjectTitle } from "../app/stylesheet";
-import { hasUpdates } from "../updates";
 import { panelDefinitions } from "../shell/registry";
 import { commandName, matchesCommand, shortcutCommands, shortcutLabel } from "../shortcuts";
 import { barIndex, barNumber } from "../barnumbers";
@@ -225,16 +224,16 @@ function settingResults(hooks: SearchHooks): SearchResult[] {
       run: () => (s.run ? s.run(hooks) : openEditSetting(hooks, s)),
     };
   });
-  // The Updates settings only exist where the app updates itself (updates.tsx).
-  const preferences = SETTINGS.filter((s) => s.section !== "updates" || hasUpdates()).map((s) => {
-    const section = SETTING_SECTIONS.find((x) => x.id === s.section)?.title() ?? "";
-    const detail = `${m.settings()} › ${section}`;
+  const preferences = SETTINGS.filter(settingShown).map((s) => {
+    const group = SETTING_GROUPS.find((x) => x.id === s.group);
+    const topic = SETTING_TOPICS.find((x) => x.id === group?.topic);
+    const detail = `${m.settings()} › ${topic?.title() ?? ""}`;
     return {
       key: `preference:${s.id}`,
       group: "preferences" as const,
       label: s.label(),
       detail,
-      terms: lower(`${s.label()} ${s.description?.() ?? ""} ${detail}`),
+      terms: lower(`${s.label()} ${group?.title() ?? ""} ${s.description?.() ?? ""} ${detail}`),
       run: () => hooks.focusPreference(s.id),
     };
   });

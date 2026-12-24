@@ -27,6 +27,7 @@ mod humanize;
 mod inserts;
 mod kit;
 mod mixer;
+mod output;
 mod presets;
 mod recue;
 mod session;

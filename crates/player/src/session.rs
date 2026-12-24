@@ -10,6 +10,7 @@ mod inserts;
 mod json;
 mod kit;
 mod mixer;
+mod output;
 mod sounds;
 mod tracks;
 

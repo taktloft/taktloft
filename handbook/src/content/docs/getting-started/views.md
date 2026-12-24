@@ -26,9 +26,10 @@ notation shows ([Page and style](/how-to/stylesheet/)).
 
 ## Every song has its own view
 
-Taktloft remembers the view of each song for you and opens it that way again. A song you open
-for the first time starts as the horizontal line. The view is not part of the song: choosing
-another one doesn't mark the song as changed, and someone you send it to sees it in their own.
+Taktloft remembers how you left each song and opens it that way again: the view, the zoom, the
+tracks shown, the place you had scrolled to and the cursor. A song you open for the first time
+starts at its beginning as the horizontal line. None of this is part of the song: it doesn't mark
+the song as changed, and someone you send it to sees it in their own way.
 
 Songs are recognised by where their file is, like the recent songs. **Save as** takes the view
 along; a file you move or rename outside Taktloft starts as the horizontal line again.

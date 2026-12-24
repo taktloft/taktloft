@@ -14,12 +14,14 @@ export type {
   AmpPreset,
   AmpSettings,
   AudioExportStatus,
+  AudioOutput,
   InsertInfo,
   InsertState,
   InstrumentEntry,
   InstrumentPlugin,
   MeterFrame,
   MixState,
+  OutputProblem,
   PlaybackStatus,
   PluginEntry,
   PluginList,
@@ -43,6 +45,13 @@ export interface PlaySettings {
   /** Music that plays goes on where it is, with these settings' loop (turning the loop on or
    * off while playing); otherwise a play starts at the bar as usual. */
   keep?: boolean;
+}
+
+/** Where to play (#203): `device` null is the system's default, `buffer` 0 the device's own. */
+export interface OutputChoice {
+  device: { id: string; name: string } | null;
+  exclusive: boolean;
+  buffer: number;
 }
 
 /**

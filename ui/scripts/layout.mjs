@@ -9,7 +9,7 @@
 //
 //   node scripts/layout.mjs [URL]
 
-import { launchBrowser } from "./browser.mjs";
+import { launchBrowser, settingsTopic } from "./browser.mjs";
 
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
 const browser = await launchBrowser({
@@ -203,6 +203,7 @@ const root = (name) => page.evaluate((n) => document.documentElement.style.getPr
 const red = await root("--primary");
 check(red !== "", "the accent is applied on start");
 await page.click("#settings");
+await settingsTopic(page, "appearance");
 check((await page.locator('[data-accent="red"]').getAttribute("aria-checked")) === "true", "red is the default accent");
 await page.click('[data-accent="blue"]');
 check((await root("--primary")) !== red, "blue changes the colours at once");

@@ -112,6 +112,7 @@ pub(crate) fn play(args: PlayArgs) -> Result<()> {
             device: args.device.clone(),
             sample_rate: args.rate,
             buffer_frames: args.buffer,
+            ..OutputRequest::default()
         })?;
         println!("device: {}", output.description());
         Some(output)
@@ -383,7 +384,7 @@ fn play_live(
     main_loop: &mut MainLoop,
     plugins: &mut [Plugin],
 ) -> Result<Graph> {
-    let mut engine = Engine::start(output, graph)?;
+    let mut engine = Engine::start(output, graph).map_err(audio::Error::from)?;
     let sample_rate = engine.sample_rate();
     engine.play();
     let mut editors = 0;
