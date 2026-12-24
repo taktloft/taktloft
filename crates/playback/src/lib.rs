@@ -52,6 +52,6 @@ pub use groove::BarFeel;
 pub use humanize::{Humanizer, Variation};
 pub use once::{Once, bars_once};
 pub use tempo::{TempoMap, TempoPoint};
-pub use unroll::{Occurrence, unroll};
+pub use unroll::{Occurrence, play_order, unroll};
 // Moved to `technique` (#465), which the guitar engine shares; kept here for the callers.
 pub use technique::{curve, harmonic, repeat};

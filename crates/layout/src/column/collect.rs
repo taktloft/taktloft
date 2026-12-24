@@ -17,7 +17,7 @@ impl<'a> Builder<'a, '_> {
                         model,
                         master.id,
                         false,
-                        self.t0,
+                        (self.t0, self.t1 - self.t0),
                         master.time_signature,
                         false,
                         bar,
@@ -25,7 +25,7 @@ impl<'a> Builder<'a, '_> {
                 }
                 Some(timeline) => {
                     for (k, entry) in timeline.iter().enumerate() {
-                        let end = entry.start + entry.time_signature.bar_length();
+                        let end = entry.start + entry.length;
                         let overlaps = entry.start < self.t1 && end > self.t0;
                         if !(overlaps || entry.start == self.t0) {
                             continue;
@@ -38,7 +38,7 @@ impl<'a> Builder<'a, '_> {
                             model,
                             entry.id,
                             entry.region.is_some(),
-                            entry.start,
+                            (entry.start, entry.length),
                             entry.time_signature,
                             show,
                             entry.bar,
@@ -62,23 +62,22 @@ impl<'a> Builder<'a, '_> {
         model: usize,
         id: Id,
         local: bool,
-        start: Rational,
+        (start, length): (Rational, Rational),
         time_signature: TimeSignature,
         show_time_signature: bool,
         bar: &'a Bar,
     ) {
-        let length = time_signature.bar_length();
         let voices = bar.voices.iter().filter(|v| !v.beats.is_empty()).count();
-        let overfull = bar
-            .voices
-            .iter()
-            .any(|voice| voice.beats.iter().map(Beat::bar_fill).sum::<Rational>() > length);
+        // Also in a pickup bar, whose length follows its beats, the meter is the limit.
+        let full = time_signature.bar_length();
+        let overfull = bar.voices.iter().any(|voice| voice.length() > full);
         self.bars.push(ColumnBar {
             model,
             id,
             local,
             start,
             end: start + length,
+            gap: full - length,
             time_signature,
             show_time_signature,
             bar,
@@ -149,7 +148,7 @@ impl<'a> Builder<'a, '_> {
                             beat,
                             onset: t,
                             event: 0,
-                            window: floor_div(t - bar.start, window),
+                            window: floor_div(t - bar.start + bar.gap, window),
                             graces: std::mem::take(&mut graces),
                             previous,
                             next,

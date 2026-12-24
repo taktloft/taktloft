@@ -85,7 +85,7 @@ pub(crate) fn measures<'a>(score: &Score, staff: &'a Staff) -> (Vec<Measure<'a>>
         if let Some(measure) = found.get_mut(first) {
             measure.clef = placed.bar.clef;
         }
-        let bar_end = placed.start + placed.time_signature.bar_length();
+        let bar_end = placed.start + placed.length;
         for voice in &placed.bar.voices {
             let mut at = placed.start;
             for beat in &voice.beats {

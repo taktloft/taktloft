@@ -9,6 +9,8 @@
   "textUsedBefore": "Texte in diesem Song",
   "problemNoBeat": "Hier ist kein Schlag, auf den ein Text passt.",
   "barFreeTime": "Freies Tempo (ohne Takt)",
+  "barPickup": "Auftakt",
+  "barPickupHint": "Das Stück beginnt mit einem Teil eines Takts: Dieser Takt ist nur so lang wie seine Noten, und Takt 1 ist der danach",
   "barText": "Text auf Schlag 1",
   "strumLength": "Dauer des Anschlags",
   "strumNatural": "natürlich",

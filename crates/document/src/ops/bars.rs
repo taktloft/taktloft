@@ -204,6 +204,7 @@ impl Document {
             triplet_feel: TripletFeel::None,
             double_bar: false,
             free_time: false,
+            pickup: false,
         };
         Ok(self.insert_master_bars(before, vec![properties])?[0])
     }

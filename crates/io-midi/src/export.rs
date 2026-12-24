@@ -14,7 +14,7 @@ use model::{Id, Score, Track};
 use playback::automation::{Knot, Target, value_at, value_before};
 use playback::staff::StaffBars;
 use playback::{NoteCurve, Occurrence, Part, Performance, PlayedNote, TempoMap};
-use timing::Rational;
+use timing::{Rational, TimeSignature};
 
 use crate::channels::{Channels, Sounding, needs_own, place, share_out};
 use crate::smf::{BEND_CENTER, DRUM_CHANNEL, Event, File, Kind, control, meta, write};
@@ -185,12 +185,14 @@ impl Exporter<'_> {
             out.meta(0, meta::COPYRIGHT, song.copyright.trim());
         }
         let mut last = (None, None);
+        let pickup = pickup_time(self.score);
         for occurrence in &self.performance.bars {
             let at = ticks(occurrence.start);
             let Some(bar) = self.score.master_bars.get(occurrence.bar) else {
                 continue;
             };
-            let time = bar.time_signature;
+            let own = pickup.filter(|_| occurrence.bar == 0);
+            let time = own.unwrap_or(bar.time_signature);
             if last.0.replace(time) != Some(time) {
                 let power = time.denominator.max(1).ilog2() as u8;
                 // The metronome's clicks in 24ths of a quarter note, and 32nds in a quarter.
@@ -512,6 +514,22 @@ fn bend_range(part: &Part) -> f64 {
         w if w <= middle => middle,
         _ => wide,
     }
+}
+
+/// The time signature a pickup bar has in the file: as long as the bar, so that the next one
+/// begins where it should. `None` without a pickup, or for a length no time signature has.
+fn pickup_time(score: &Score) -> Option<TimeSignature> {
+    let full = score.master_bars.first()?.time_signature;
+    let length = score.bar_length(0);
+    let denominator = full.denominator.max(u8::try_from(length.den()).ok()?);
+    let numerator = length * Rational::integer(denominator.into());
+    let numerator = u8::try_from(numerator.num())
+        .ok()
+        .filter(|_| numerator.den() == 1)?;
+    (score.is_pickup(0) && denominator.is_power_of_two()).then_some(TimeSignature {
+        numerator,
+        denominator,
+    })
 }
 
 /// The volume controller for decibels, the way back of [`model::db_from_gp_fader`].

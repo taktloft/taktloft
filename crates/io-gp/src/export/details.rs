@@ -317,6 +317,7 @@ pub(super) fn techniques() -> Score {
         triplet_feel: TripletFeel::None,
         double_bar: false,
         free_time: false,
+        pickup: false,
     };
     let mut master_bars = vec![master(&mut song), master(&mut song), master(&mut song)];
     master_bars[0].repeat_start = true;

@@ -12,6 +12,7 @@ mod effects;
 mod inspect;
 mod instruments;
 mod lyrics;
+mod pickup;
 mod restring;
 mod status;
 mod staves;

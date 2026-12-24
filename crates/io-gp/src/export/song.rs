@@ -117,6 +117,9 @@ fn write_meta(xml: &mut Xml, score: &Score) {
 
 fn write_master_track(xml: &mut Xml, score: &Score) {
     xml.node("MasterTrack", &[], |xml| {
+        if score.is_pickup(0) {
+            xml.empty("Anacrusis", &[]);
+        }
         xml.leaf("Tracks", list(0..score.tracks.len()));
         xml.node("Automations", &[], |xml| {
             for change in &score.tempo_changes {
@@ -134,14 +137,14 @@ fn write_master_track(xml: &mut Xml, score: &Score) {
 }
 
 fn write_tempo(xml: &mut Xml, score: &Score, change: &TempoChange) {
-    let Some(bar) = score.master_bars.get(change.bar) else {
+    if change.bar >= score.master_bars.len() {
         return;
-    };
+    }
     let place = Automation {
         kind: "Tempo",
         linear: change.ramp_to_next,
         bar: change.bar,
-        position: position(change.offset, bar.time_signature.bar_length()),
+        position: position(change.offset, score.bar_length(change.bar)),
         visible: true,
     };
     let own = (change.beat_unit.num(), change.beat_unit.den());

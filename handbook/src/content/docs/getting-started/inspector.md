@@ -60,6 +60,7 @@ At the end slot of a bar the tab shows the ghost rest there
 - **Time signature** (with **Presets**), **Free time**
   ([Free time](/how-to/text-and-free-time/#free-time)), **key signature** and minor, and **A change reaches**:
   up to the next change, or only this bar.
+- **Pickup bar**, in the first bar only ([Pickup bars](/how-to/pickup-bars/)).
 - **Tempo** (× removes a tempo change) and **Tempo text** ("Allegro"; [Tempo marks](/how-to/automation/#tempo-marks-in-the-score)).
 - **Text on beat 1** ([Text above a beat](/how-to/text-and-free-time/#text-above-a-beat)).
 - **Section** name and letter; empty, they remove the section.

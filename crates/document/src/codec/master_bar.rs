@@ -10,8 +10,10 @@ use timing::Rational;
 
 /// Format version of master bars: version 2 added the groove of the section that starts there.
 /// Only a bar whose section has a groove is written as version 2, so an older build refuses
-/// exactly those bars as too new instead of dropping the groove.
-const MASTER_BAR_VERSION: u8 = 2;
+/// exactly those bars as too new instead of dropping the groove. Version 3 added a second
+/// byte of flags at the end; only a pickup bar is written as version 3.
+const MASTER_BAR_VERSION: u8 = 3;
+const MASTER_BAR_VERSION_GROOVE: u8 = 2;
 
 // Master bar flags.
 const REPEAT_START: u8 = 1 << 0;
@@ -22,6 +24,9 @@ const HAS_SECTION: u8 = 1 << 4;
 const MINOR_KEY: u8 = 1 << 5;
 /// Master bar version 2: the section has a groove (written after the section's name).
 const HAS_GROOVE: u8 = 1 << 6;
+
+// The second byte of flags (master bar version 3).
+const PICKUP: u8 = 1 << 0;
 
 /// The section that starts at a master bar. It is stored with the bar, so it moves with it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -34,8 +39,10 @@ pub struct SectionMark {
 
 pub fn encode_master_bar(bar: &MasterBar, section: Option<&SectionMark>) -> Vec<u8> {
     let groove = section.and_then(|s| s.groove);
-    let version = if groove.is_some() {
+    let version = if bar.pickup {
         MASTER_BAR_VERSION
+    } else if groove.is_some() {
+        MASTER_BAR_VERSION_GROOVE
     } else {
         1
     };
@@ -91,6 +98,9 @@ pub fn encode_master_bar(bar: &MasterBar, section: Option<&SectionMark>) -> Vec<
             w.u8(groove.amount);
         }
     }
+    if version >= MASTER_BAR_VERSION {
+        w.u8(PICKUP);
+    }
     w.bytes
 }
 
@@ -102,7 +112,7 @@ pub fn master_bar_id(bytes: &[u8]) -> Result<Id> {
 }
 
 pub fn decode_master_bar(bytes: &[u8]) -> Result<(MasterBar, Option<SectionMark>)> {
-    let mut r = Reader::with_versions(bytes, "master bar", MASTER_BAR_VERSION)?.0;
+    let (mut r, version) = Reader::with_versions(bytes, "master bar", MASTER_BAR_VERSION)?;
     let id = r.id()?;
     let time_signature = r.time_signature()?;
     let accidentals = r.u8()? as i8;
@@ -161,6 +171,11 @@ pub fn decode_master_bar(bytes: &[u8]) -> Result<(MasterBar, Option<SectionMark>
     } else {
         None
     };
+    let more = if version >= MASTER_BAR_VERSION {
+        r.u8()?
+    } else {
+        0
+    };
     r.finish()?;
     let bar = MasterBar {
         id,
@@ -177,6 +192,7 @@ pub fn decode_master_bar(bytes: &[u8]) -> Result<(MasterBar, Option<SectionMark>
         triplet_feel,
         double_bar: flags & DOUBLE_BAR != 0,
         free_time: flags & FREE_TIME != 0,
+        pickup: more & PICKUP != 0,
     };
     Ok((bar, section))
 }
@@ -208,6 +224,7 @@ mod tests {
             triplet_feel: TripletFeel::Scottish16th,
             double_bar: true,
             free_time: true,
+            pickup: false,
         };
         let section = SectionMark {
             id: id(6),
@@ -256,6 +273,17 @@ mod tests {
             ..bar
         };
         let bytes = encode_master_bar(&plain, None);
-        assert_eq!(decode_master_bar(&bytes), Ok((plain, None)));
+        assert_eq!(decode_master_bar(&bytes), Ok((plain.clone(), None)));
+
+        // Only a pickup bar needs version 3.
+        let pickup = MasterBar {
+            pickup: true,
+            ..plain
+        };
+        let bytes = encode_master_bar(&pickup, None);
+        assert_eq!(bytes[0], 3);
+        assert_eq!(decode_master_bar(&bytes), Ok((pickup.clone(), None)));
+        let bytes = encode_master_bar(&pickup, Some(&grooved));
+        assert_eq!(decode_master_bar(&bytes), Ok((pickup, Some(grooved))));
     }
 }

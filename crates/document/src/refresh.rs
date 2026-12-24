@@ -247,14 +247,16 @@ impl Document {
         self.reload_automation()
     }
 
-    /// The master bars are the same ones as before: a changed time or key signature moves
-    /// everything ([`Change::MasterBars`]); any other change concerns its own bar only.
+    /// The master bars are the same ones as before: a changed time or key signature or a pickup
+    /// bar moves everything ([`Change::MasterBars`]); any other change concerns its own bar only.
     fn report_master_bar_changes(
         &mut self,
         master_bars: &[model::MasterBar],
         sections: &[Section],
     ) {
-        let mut reset = false;
+        // A pickup bar more or less moves every bar and its number.
+        let pickup = |bars: &[model::MasterBar]| bars.first().is_some_and(|b| b.pickup);
+        let mut reset = pickup(master_bars) != pickup(&self.score.master_bars);
         let mut changed = Vec::new();
         for (new, old) in master_bars.iter().zip(&self.score.master_bars) {
             if new.time_signature != old.time_signature || new.key_signature != old.key_signature {

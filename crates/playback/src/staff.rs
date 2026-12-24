@@ -55,7 +55,7 @@ impl<'a> StaffBars<'a> {
             };
             slot.push(PlacedBar {
                 offset: entry.start - starts[master],
-                length: entry.time_signature.bar_length(),
+                length: entry.length,
                 time_signature: entry.time_signature,
                 bar: entry.bar,
             });
@@ -112,6 +112,7 @@ mod tests {
                 triplet_feel: TripletFeel::None,
                 double_bar: false,
                 free_time: false,
+                pickup: false,
             })
             .collect();
         let region = MeterRegion {

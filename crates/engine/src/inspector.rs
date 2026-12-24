@@ -5,6 +5,7 @@
 //! JSON, and the changes the inspector and the edit palette make, each one undo step.
 
 mod effects;
+mod pickup;
 mod plan;
 mod read;
 mod strings;

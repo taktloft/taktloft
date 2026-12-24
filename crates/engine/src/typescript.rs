@@ -533,6 +533,11 @@ fn protocol() -> String {
             protocol::FLAG_DIRTY,
             "The document changed since it was last saved.",
         ),
+        (
+            "FLAG_PICKUP",
+            protocol::FLAG_PICKUP,
+            "The first bar is a pickup bar: bar numbers start at 0.",
+        ),
     ];
     for (name, value, doc) in flags {
         constant(&mut out, doc, name, value.to_string());

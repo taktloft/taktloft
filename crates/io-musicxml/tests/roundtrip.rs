@@ -37,7 +37,12 @@ fn tidy(score: &mut Score) {
         // A swing of its own may need a section to begin, so it is not what this compares.
         section.groove = None;
     }
-    let bars = score.master_bars.clone();
+    let mut lengths = score.bar_lengths();
+    if score.is_pickup(0) {
+        // A pickup bar whose voices agree on a length that notes can have.
+        let units = (lengths[0] * Rational::integer(32)).to_f64().floor() as i64;
+        lengths[0] = Rational::new(units.max(1), 32);
+    }
     for track in &mut score.tracks {
         let kind = track.instrument.kind;
         // Two pieces that are the same in everything are one.
@@ -45,11 +50,10 @@ fn tidy(score: &mut Score) {
             piece.name = format!("{} {index}", piece.name.trim());
         }
         for staff in &mut track.staves {
-            for (bar, master) in staff.bars.iter_mut().zip(&bars) {
+            for (bar, &length) in staff.bars.iter_mut().zip(&lengths) {
                 if bar.clef == Clef::Neutral && kind != InstrumentKind::Drums {
                     bar.clef = Clef::Treble;
                 }
-                let length = master.time_signature.bar_length();
                 for voice in &mut bar.voices {
                     voice.beats.retain(|b| b.grace.is_none() || !b.is_rest());
                     let whole = voice.beats.clone();
@@ -370,10 +374,10 @@ fn compare(score: &Score, back: &Score) {
         assert_eq!(plain(a.get(field)), b.get(field), "{field:?}");
     }
     assert_eq!(score.master_bars.len(), back.master_bars.len());
-    for (a, b) in score.master_bars.iter().zip(&back.master_bars) {
-        if a.free_time {
-            assert!(b.free_time);
-            assert_eq!(a.time_signature.bar_length(), b.time_signature.bar_length());
+    for (index, (a, b)) in score.master_bars.iter().zip(&back.master_bars).enumerate() {
+        assert_eq!(a.free_time, b.free_time);
+        if a.free_time || score.is_pickup(index) {
+            assert_eq!(score.bar_length(index), back.bar_length(index));
         } else {
             assert_eq!(a.time_signature, b.time_signature);
         }
@@ -391,6 +395,7 @@ fn compare(score: &Score, back: &Score) {
         assert_eq!(a.triplet_feel, b.triplet_feel);
         assert_eq!(a.double_bar && a.repeat_end.is_none(), b.double_bar);
     }
+    assert_eq!(score.is_pickup(0), back.is_pickup(0));
     let sections = |score: &Score| -> Vec<(usize, String)> {
         let text = |s: &model::Section| one_line(&format!("{} {}", s.letter, s.name));
         let all = score.sections.iter().map(|s| (s.first_bar, text(s)));
@@ -447,7 +452,11 @@ proptest! {
     /// Voices that are too long or too short, and rhythms no program writes: what is read once
     /// stays as it is.
     #[test]
-    fn any_song_settles(score in testgen::score()) {
+    fn any_song_settles(mut score in testgen::score()) {
+        // A pickup bar has a length notes can have, or nothing says where the song goes on.
+        if (score.bar_length(0) * Rational::integer(32)).den() != 1 {
+            score.master_bars[0].pickup = false;
+        }
         let once = read(&write(&score));
         for staff in once.tracks.iter().flat_map(|t| &t.staves) {
             assert_eq!(staff.bars.len(), once.master_bars.len());

@@ -115,6 +115,7 @@ const CASES: &[Case] = &[
     file("key-signatures", "gp/key-signatures.gp"),
     file("lyrics", "gp/beat-lyrics.gp"),
     file("octaves", "gp/ottavia.gp"),
+    file("pickup", "gp/anacrusis.gp"),
     file("repeats", "gp/repeat-close-alternate-endings.gp"),
     file("slides", "gp/slides.gp"),
     file("strokes", "gp/strokes.gp"),

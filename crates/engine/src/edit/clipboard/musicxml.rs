@@ -97,6 +97,7 @@ fn song(score: &Score, selection: &Selection, clip: &Clip) -> Option<Score> {
                     jumps: Vec::new(),
                     double_bar: false,
                     free_time: false,
+                    pickup: false,
                     ..score.master_bars.get(first + index)?.properties()
                 };
                 MasterBar::with_properties(id, part)

@@ -65,12 +65,12 @@ pub(crate) struct Rest {
     pub texts: Vec<String>,
 }
 
-/// The song's bars, and where the content of each one starts: a pickup begins with silence.
+/// The song's bars.
 pub(crate) struct Bars {
     pub master: Vec<MasterBar>,
     pub tempo: Vec<TempoChange>,
     pub sections: Vec<Section>,
-    pub starts: Vec<Rational>,
+    pub lengths: Vec<Rational>,
 }
 
 impl Default for Measure {
@@ -346,14 +346,14 @@ impl Song {
         measure.swing(node);
     }
 
-    /// The song's bars. A pickup is a whole bar that starts with rests; other parts of a
-    /// measure are bars of their own length.
-    pub fn bars(self, ids: &mut IdGen, report: &mut ImportReport) -> Bars {
+    /// The song's bars. Apart from a pickup, a part of a measure is a bar with a time signature
+    /// of its own.
+    pub fn bars(self, ids: &mut IdGen) -> Bars {
         let mut bars = Bars {
             master: Vec::with_capacity(self.measures.len()),
             tempo: Vec::new(),
             sections: Vec::new(),
-            starts: Vec::with_capacity(self.measures.len()),
+            lengths: Vec::with_capacity(self.measures.len()),
         };
         let mut time = TimeSignature {
             numerator: 4,
@@ -370,13 +370,18 @@ impl Song {
             swing = measure.swing.or(swing);
             let full = time.bar_length();
             let length = measure.length;
-            let mut start = Rational::ZERO;
             let mut own = time;
             let short = !length.is_zero() && length < full && (measure.implicit || free);
-            if short && index == 0 && !free {
-                start = full - length;
-                report.add(ImportIssue::PickupBar);
-            } else if short || length > full {
+            // A first measure that isn't counted. It is as long as its notes and rests, which
+            // fill the measure.
+            let fits = length <= full || free;
+            let pickup = index == 0 && measure.implicit && !length.is_zero() && fits;
+            if pickup && free {
+                // Free time says no meter: one that holds it.
+                let quarters = (length * Rational::integer(4)).to_f64().ceil() as i64;
+                let holds = || signature(Rational::new(quarters, 4), time);
+                own = signature(length, time).or_else(holds).unwrap_or(time);
+            } else if !pickup && (short || length > full) {
                 own = signature(length, time).unwrap_or(time);
             }
             let first = index == 0 && measure.tempos.first().is_none_or(|t| !t.at.is_zero());
@@ -388,20 +393,15 @@ impl Song {
                 text: String::new(),
                 written: false,
             });
-            let last = own.bar_length();
+            let last = if pickup { length } else { own.bar_length() };
             for tempo in usual.into_iter().chain(measure.tempos) {
-                let at = if tempo.at.is_zero() {
-                    tempo.at
-                } else {
-                    tempo.at + start
-                };
-                if at > last {
+                if tempo.at > last {
                     continue;
                 }
                 bars.tempo.push(TempoChange {
                     id: ids.next_id(),
                     bar: index,
-                    offset: at,
+                    offset: tempo.at,
                     quarters_per_minute: tempo.quarters,
                     beats_per_minute: tempo.beats,
                     beat_unit: tempo.unit,
@@ -409,6 +409,7 @@ impl Song {
                     text: tempo.text,
                 });
             }
+            bars.lengths.push(last);
             swings.push(swing);
             if let Some((letter, name)) = measure.section {
                 bars.sections.push(Section {
@@ -433,8 +434,8 @@ impl Song {
                     .unwrap_or_default(),
                 double_bar: measure.double_bar,
                 free_time: free,
+                pickup,
             });
-            bars.starts.push(start);
         }
         // A swing that no feel is needs a section that has it from its start to its end.
         let firsts: Vec<usize> = bars.sections.iter().map(|s| s.first_bar).collect();
@@ -454,7 +455,7 @@ impl Song {
 }
 
 /// A time signature for a bar of this length, with the beats of `like` if possible.
-fn signature(length: Rational, like: TimeSignature) -> Option<TimeSignature> {
+pub(crate) fn signature(length: Rational, like: TimeSignature) -> Option<TimeSignature> {
     let denominators = [like.denominator, 4, 8, 16, 32];
     denominators.into_iter().find_map(|denominator| {
         let beats = length * Rational::integer(denominator.into());

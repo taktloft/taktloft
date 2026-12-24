@@ -182,6 +182,8 @@ pub struct BarJson {
     pub triplet_feel: &'static str,
     pub double_bar: bool,
     pub free_time: bool,
+    /// The song starts with this bar, a pickup (#399). Its number in the score is 0.
+    pub pickup: bool,
     /// The text above the bar's first beat, in the cursor's staff and voice; null when the bar
     /// has no beat that could carry one (#138).
     pub text: Option<String>,

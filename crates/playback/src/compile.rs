@@ -18,7 +18,7 @@ use crate::groove::BarFeel;
 use crate::hairpin::{self, Ramp};
 use crate::staff::StaffBars;
 use crate::tempo::{TempoMap, TempoPoint};
-use crate::unroll::{Occurrence, unroll};
+use crate::unroll::{Occurrence, play_order};
 use crate::{harmonic, repeat, strum};
 
 /// A note as played: when, how long, which key, how hard.
@@ -89,6 +89,8 @@ pub struct Performance {
     pub automation: Vec<AutomationCurve>,
     /// Time signature beats of each master bar, for the metronome: (beats, beat length).
     beats: Vec<(u32, Rational)>,
+    /// How much of its meter the first bar leaves out, as a pickup bar.
+    pickup_gap: Rational,
 }
 
 /// Where the playhead is.
@@ -249,7 +251,7 @@ pub struct BarTimes {
 
 impl BarTimes {
     pub fn of(score: &Score) -> BarTimes {
-        let bars = unroll(&score.master_bars);
+        let bars = play_order(score);
         let mut points = Vec::new();
         for occurrence in &bars {
             for change in score
@@ -330,6 +332,7 @@ impl Performance {
             parts,
             automation,
             beats,
+            pickup_gap: score.pickup_gap(0),
         }
     }
 
@@ -359,15 +362,30 @@ impl Performance {
         self.bars.iter().position(|o| o.bar == bar)
     }
 
-    /// The metronome clicks of occurrences `range`, in seconds.
+    /// Where in its meter master bar `bar` starts: past 0 for a pickup bar.
+    fn gap(&self, bar: usize) -> Rational {
+        if bar == 0 {
+            self.pickup_gap
+        } else {
+            Rational::ZERO
+        }
+    }
+
+    /// The metronome clicks of occurrences `range`, in seconds. In a pickup bar they are those
+    /// of the end of a whole bar.
     pub fn metronome(&self, range: std::ops::Range<usize>) -> Vec<Click> {
         let mut clicks = Vec::new();
         for occurrence in self.bars.get(range).unwrap_or_default() {
             let Some(&(count, unit)) = self.beats.get(occurrence.bar) else {
                 continue;
             };
+            let gap = self.gap(occurrence.bar);
             for k in 0..count {
-                let position = occurrence.start + unit * Rational::integer(i64::from(k));
+                let beat = unit * Rational::integer(i64::from(k));
+                if beat < gap {
+                    continue;
+                }
+                let position = occurrence.start + beat - gap;
                 if position >= occurrence.end() {
                     break;
                 }
@@ -381,7 +399,9 @@ impl Performance {
     }
 
     /// A one-bar count-in before occurrence `from`: the clicks (in seconds, starting at 0) and
-    /// how long it lasts. It uses the time signature and tempo at `from`.
+    /// how long it lasts. It uses the time signature and tempo at `from`. Before a pickup bar it
+    /// is longer by what the pickup leaves out of its bar, so the pickup comes on its beat: one
+    /// quarter before 4/4 is counted in with "1 2 3 4 1 2 3".
     pub fn count_in(&self, from: usize) -> (Vec<Click>, f64) {
         let Some(occurrence) = self.bars.get(from) else {
             return (Vec::new(), 0.0);
@@ -392,13 +412,15 @@ impl Performance {
             .copied()
             .unwrap_or((4, Rational::new(1, 4)));
         let beat = unit.to_f64() * 240.0 / self.tempo.qpm(occurrence.start);
-        let clicks = (0..count)
+        let beats = f64::from(count) + self.gap(occurrence.bar).to_f64() / unit.to_f64();
+        let clicks = (0..2 * count)
+            .take_while(|&k| f64::from(k) < beats - 1e-9)
             .map(|k| Click {
                 start: f64::from(k) * beat,
-                accent: k == 0,
+                accent: k % count == 0,
             })
             .collect();
-        (clicks, f64::from(count) * beat)
+        (clicks, beats * beat)
     }
 }
 

@@ -69,7 +69,7 @@ pub(crate) fn bar_span(score: &Score, bar: Id) -> Option<(Rational, Rational)> {
         }
         for entry in score.staff_timeline(staff) {
             if entry.id == bar {
-                return Some((entry.start, entry.start + entry.time_signature.bar_length()));
+                return Some((entry.start, entry.start + entry.length));
             }
         }
     }
@@ -137,7 +137,7 @@ pub(crate) fn beats_in<'a>(score: &'a Score, selection: &Resolved) -> Vec<Hit<'a
             continue;
         };
         for entry in score.staff_timeline(staff) {
-            let length = entry.time_signature.bar_length();
+            let length = entry.length;
             if entry.start >= selection.end || entry.start + length <= selection.start {
                 continue;
             }

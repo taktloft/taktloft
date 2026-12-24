@@ -11,8 +11,8 @@ use document::{Change, Document};
 use layout::{Layout, Options};
 
 use crate::protocol::{
-    Extras, FLAG_CAN_REDO, FLAG_CAN_UNDO, FLAG_DIRTY, FLAG_OFFSETS, FLAG_RESET, FLAG_TITLE,
-    Timings, Update, encode_update, set_total,
+    Extras, FLAG_CAN_REDO, FLAG_CAN_UNDO, FLAG_DIRTY, FLAG_OFFSETS, FLAG_PICKUP, FLAG_RESET,
+    FLAG_TITLE, Timings, Update, encode_update, set_total,
 };
 use crate::{Engine, OpenTimings, ViewMode, micros, next_generation};
 
@@ -231,6 +231,10 @@ impl Engine {
         if flags & FLAG_TITLE != 0 && self.layout.update_opening(self.document.score()) {
             reset = true;
         }
+        // A beat more or less in a pickup bar: every bar after it starts elsewhere.
+        if self.layout.starts_outdated(self.document.score()) {
+            reset = true;
+        }
         for change in changes {
             match change {
                 Change::Bar { staff, bar }
@@ -375,6 +379,9 @@ impl Engine {
         }
         if self.document.can_redo() {
             flags |= FLAG_CAN_REDO;
+        }
+        if self.document.score().is_pickup(0) {
+            flags |= FLAG_PICKUP;
         }
         let mut message = encode_update(&Update {
             flags,

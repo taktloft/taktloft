@@ -78,7 +78,8 @@ pub(super) fn fit(mut score: Score, tracks: Option<&[usize]>) -> Fitted {
         fit_track(track, &mut stringed, &mut issues);
     }
     let strips = mix::fit(&mut score, &mut issues);
-    for bar in &mut score.master_bars {
+    for (index, bar) in score.master_bars.iter_mut().enumerate() {
+        bar.pickup &= index == 0;
         bar.repeat_end = bar.repeat_end.map(|count| count.max(1));
     }
     Fitted {
@@ -152,10 +153,11 @@ fn fit_sections(score: &mut Score, issues: &mut Issues) {
 /// needs one and Taktloft plays 120 without it.
 fn fit_tempo(score: &mut Score) {
     let bars = &score.master_bars;
+    let lengths = score.bar_lengths();
     score.tempo_changes.retain(|c| c.bar < bars.len());
     for change in &mut score.tempo_changes {
-        if let Some(bar) = bars.get(change.bar) {
-            change.offset = place(change.offset, bar.time_signature.bar_length());
+        if let Some(&length) = lengths.get(change.bar) {
+            change.offset = place(change.offset, length);
         }
         let unit = TEMPO_UNITS
             .map(|(n, d)| Rational::new(n, d))

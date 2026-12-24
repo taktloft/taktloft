@@ -24,6 +24,7 @@ mod lanes;
 mod lyrics;
 mod notation;
 mod page;
+mod pickup;
 mod placement;
 mod regions;
 mod staves;
@@ -96,6 +97,7 @@ fn master_bar(ids: &mut IdGen, time_signature: TimeSignature) -> MasterBar {
         triplet_feel: TripletFeel::None,
         double_bar: false,
         free_time: false,
+        pickup: false,
     }
 }
 

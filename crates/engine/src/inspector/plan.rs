@@ -16,6 +16,7 @@ use crate::edit::{self, CursorRef, Problem, Selection};
 use crate::{Error, MAX_FRET, tracks};
 
 use super::effects::{apply_beat_fx, apply_note_fx, drop_strings, refret};
+use super::pickup;
 use super::read::{parse_groove, track_of};
 use super::strings;
 use super::{parse_color, parse_feel, parse_jump, parse_list, parse_target, rejected};
@@ -245,6 +246,19 @@ pub(super) fn plan(
         }
         if let Some(v) = bar.free_time {
             properties.free_time = v;
+        }
+        if let Some(on) = bar.pickup
+            && on != properties.pickup
+        {
+            if id != score.master_bars[0].id {
+                return Err(Error::Request("only the first bar can be a pickup".into()));
+            }
+            properties.pickup = on;
+            ops.extend(if on {
+                pickup::without_filler(score)
+            } else {
+                pickup::filled_up(score)
+            });
         }
         if let Some(text) = &bar.text {
             let content = edit::locate(score, cursor.staff, cursor.bar).map(|here| here.bar);

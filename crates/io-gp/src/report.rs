@@ -27,7 +27,6 @@ const KINDS: &[(&str, ImportIssue)] = &[
     ("GPIF/AudioTracks", ImportIssue::AudioTracks),
     ("MasterBar/Directions", ImportIssue::NavigationMarks),
     ("MasterBar/Fermatas", ImportIssue::Fermatas),
-    ("MasterTrack/Anacrusis", ImportIssue::PickupBar),
     ("Note/Fingering", ImportIssue::Fingering),
     ("Note/LeftFingering", ImportIssue::Fingering),
     ("Note/Ornament", ImportIssue::Ornaments),

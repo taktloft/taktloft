@@ -10,6 +10,7 @@ import { createMemo, Show } from "solid-js";
 import type { AppStore } from "./app/store";
 import { m } from "./i18n";
 import { useInspection } from "./widgets/edit-sections";
+import { barNumber } from "./barnumbers";
 
 const MAJOR = ["C♭", "G♭", "D♭", "A♭", "E♭", "B♭", "F", "C", "G", "D", "A", "E", "B", "F♯", "C♯"];
 const MINOR = ["A♭", "E♭", "B♭", "F", "C", "G", "D", "A", "E", "B", "F♯", "C♯", "G♯", "D♯", "A♯"];
@@ -34,12 +35,12 @@ export function Lcd(props: { app: AppStore }) {
   const inspection = useInspection(true);
   const bar = () => inspection()?.bar ?? null;
   const status = () => props.app.state.playback.status;
-  const barNumber = () => {
+  const shownBar = () => {
     const s = status();
-    if (s.state === "playing") return String(s.bar + 1);
+    if (s.state === "playing") return String(barNumber(s.bar));
     if (s.state === "countIn") return `${s.beat}/${s.beats}`;
     const b = bar();
-    return b ? String(b.index + 1) : "–";
+    return b ? String(barNumber(b.index)) : "–";
   };
   // Where in the song: the playhead while it plays, else the cursor's beat (the song's own time,
   // not the clock time: the speed does not change it).
@@ -62,7 +63,7 @@ export function Lcd(props: { app: AppStore }) {
     <div class="lcd num" role="group" aria-label={m.lcdLabel()} data-playing={String(status().state !== "stopped")}>
       <div class="lcd-bar">
         <small>{status().state === "countIn" ? m.lcdCountIn() : m.lcdBar()}</small>
-        <b>{barNumber()}</b>
+        <b>{shownBar()}</b>
       </div>
       <div class="lcd-time" title={m.lcdTimeHint()}>
         <small>{m.lcdTime()}</small>

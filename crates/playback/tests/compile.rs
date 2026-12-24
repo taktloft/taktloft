@@ -207,6 +207,7 @@ fn a_notes_own_dynamic_sets_its_velocity() {
             triplet_feel: TripletFeel::None,
             double_bar: false,
             free_time: false,
+            pickup: false,
         }],
         tracks: vec![Track {
             drum_lanes: None,

@@ -359,10 +359,7 @@ impl<'a> Part<'a> {
             .flat_map(|m| m.voices.iter().flatten());
         let times = pieces.flat_map(|p| [p.at, p.length]);
         let tempo = score.tempo_changes.iter().map(|c| c.offset);
-        let bars = score
-            .master_bars
-            .iter()
-            .map(|b| b.time_signature.bar_length());
+        let bars = score.bar_lengths().into_iter();
         Part {
             divisions: divisions(bars.chain(tempo).chain(times)),
             links: track.staves.iter().map(|s| Links::of(score, s)).collect(),
@@ -394,13 +391,18 @@ impl<'a> Part<'a> {
             let Some(bar) = self.score.master_bars.get(index) else {
                 break;
             };
-            xml.start("measure", &[("number", &(index + 1).to_string())]);
+            let number = self.score.bar_number(index).to_string();
+            let mut attributes = vec![("number", number.as_str())];
+            if self.score.is_pickup(index) {
+                attributes.push(("implicit", "yes"));
+            }
+            xml.start("measure", &attributes);
             self.write_left(xml, index);
             self.write_attributes(xml, index, &mut last);
             if self.index == 0 {
                 self.write_song(xml, index, &mut last);
             }
-            let end = self.units(bar.time_signature.bar_length());
+            let end = self.units(self.score.bar_length(index));
             let mut cursor = 0;
             for (staff, written) in self.written.iter().enumerate() {
                 let measure = self.measures.get(written.source).and_then(|m| m.get(index));

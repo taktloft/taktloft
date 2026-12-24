@@ -302,6 +302,7 @@ impl Gp5<'_> {
             triplet_feel,
             double_bar: flags & 0x80 != 0,
             free_time: false,
+            pickup: false,
         });
         Ok(())
     }

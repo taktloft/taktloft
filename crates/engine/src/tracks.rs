@@ -172,7 +172,7 @@ pub fn merge_staves(score: &Score, track: &Track, stats: &mut Stats) -> Result<V
                 if !merge_voice(&mut merged, voice) {
                     return Err(Error::Rejected(
                         Problem::CannotMerge,
-                        (index + 1).to_string(),
+                        score.bar_number(index).to_string(),
                     ));
                 }
             }

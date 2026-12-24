@@ -36,6 +36,7 @@ import {
   whammyKindLabel,
 } from "../widgets/edit-sections";
 import { SectionLine, useEditLayout } from "./line";
+import { barNumber } from "../barnumbers";
 
 function remembered(key: string): boolean {
   try {
@@ -82,7 +83,7 @@ export function Breadcrumb(props: { app: AppStore; data: Inspection | null; leve
     const selected = editorApi().selectedTrackBars();
     if (target && "selection" in target && selected) {
       const [first, last] = selected.bars;
-      const bars = first === last ? m.editCrumbBar({ n: first + 1 }) : m.editCrumbBars({ first: first + 1, last: last + 1 });
+      const bars = first === last ? m.editCrumbBar({ n: barNumber(first) }) : m.editCrumbBars({ first: barNumber(first), last: barNumber(last) });
       const counts =
         props.level === "note" && d.beats
           ? [m.editCrumbBeats({ count: d.beats.count }), ...(d.notes ? [m.editCrumbNotes({ count: d.notes.count })] : [])]
@@ -90,7 +91,7 @@ export function Breadcrumb(props: { app: AppStore; data: Inspection | null; leve
       return [[bars, ...counts].join(" · ")];
     }
     const out = [track];
-    if (d.bar) out.push(m.editCrumbBar({ n: d.bar.index + 1 }));
+    if (d.bar) out.push(m.editCrumbBar({ n: barNumber(d.bar.index) }));
     if (props.level === "note" && target && "cursor" in target) out.push(m.editCrumbVoice({ n: target.cursor.voice + 1 }));
     return out.filter((p) => p !== "");
   };

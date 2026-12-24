@@ -47,7 +47,7 @@ pub(super) fn bars(score: &Score, staff: &Staff, issues: &mut Issues) -> Vec<Bar
             bar.clef = local.bar.clef;
         }
         // Bars that go on behind the region's last one have no bar to be in.
-        let end = local.start + local.time_signature.bar_length();
+        let end = local.start + local.length;
         let end = region_end(local.region).map_or(end, |last| end.min(last));
         for voice in &local.bar.voices {
             let mut at = local.start;

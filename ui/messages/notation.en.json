@@ -9,6 +9,8 @@
   "textUsedBefore": "Texts in this song",
   "problemNoBeat": "There is no beat here to write a text on.",
   "barFreeTime": "Free time (no meter)",
+  "barPickup": "Pickup bar",
+  "barPickupHint": "The song starts with a part of a bar: this bar is only as long as its notes, and bar 1 is the one after it",
   "barText": "Text on beat 1",
   "strumLength": "Strum length",
   "strumNatural": "natural",

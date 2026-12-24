@@ -68,6 +68,8 @@ pub struct TimelineBar<'a> {
     /// Where the bar starts, in whole notes from the beginning of the song as written
     /// (repeats not unrolled).
     pub start: Rational,
+    /// How long the bar is: its time signature's length, less for a pickup bar.
+    pub length: Rational,
     pub time_signature: TimeSignature,
     pub bar: &'a Bar,
 }
@@ -91,8 +93,8 @@ impl Score {
         let mut starts = Vec::with_capacity(self.master_bars.len() + 1);
         let mut position = Rational::ZERO;
         starts.push(position);
-        for bar in &self.master_bars {
-            position += bar.time_signature.bar_length();
+        for index in 0..self.master_bars.len() {
+            position += self.bar_length(index);
             starts.push(position);
         }
         starts
@@ -194,6 +196,7 @@ impl Score {
                         id: local.id,
                         region: Some(p.region.id),
                         start,
+                        length: local.time_signature.bar_length(),
                         time_signature: local.time_signature,
                         bar: &local.bar,
                     });
@@ -213,6 +216,7 @@ impl Score {
                 id: master.id,
                 region: None,
                 start: starts[index],
+                length: starts[index + 1] - starts[index],
                 time_signature: master.time_signature,
                 bar,
             });
@@ -223,7 +227,7 @@ impl Score {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::{
         Clef, IdGen, Instrument, InstrumentKind, KeySignature, MasterBar, Section, Track,
@@ -250,6 +254,7 @@ mod tests {
             triplet_feel: TripletFeel::None,
             double_bar: false,
             free_time: false,
+            pickup: false,
         }
     }
 
@@ -261,7 +266,7 @@ mod tests {
     }
 
     /// A score with one track, one staff and `bars` master bars of 4/4.
-    fn score_in_four_four(ids: &mut IdGen, bars: usize) -> Score {
+    pub(crate) fn score_in_four_four(ids: &mut IdGen, bars: usize) -> Score {
         let master_bars: Vec<MasterBar> = (0..bars)
             .map(|_| master_bar(ids, signature(4, 4)))
             .collect();

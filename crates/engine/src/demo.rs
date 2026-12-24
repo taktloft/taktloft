@@ -45,6 +45,7 @@ pub fn score() -> Score {
             triplet_feel: TripletFeel::None,
             double_bar: false,
             free_time: false,
+            pickup: false,
         })
         .collect();
     let sections = [
@@ -189,6 +190,7 @@ pub fn blank(track: &str) -> Score {
             triplet_feel: TripletFeel::None,
             double_bar: false,
             free_time: false,
+            pickup: false,
         })
         .collect();
     let mut guitar = fretted_track(&mut ids, track, [40, 45, 50, 55, 59, 64]);

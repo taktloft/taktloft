@@ -10,6 +10,7 @@ import { m } from "../../i18n";
 import { FeelMark } from "./feelmark";
 import { Check, keepTyped, Row, SelectField, TextField, Toggles } from "./fields";
 import { change, useInspection } from "./inspection";
+import { barNumber } from "../../barnumbers";
 
 const KEYS: Array<[string, string]> = Array.from({ length: 15 }, (_, k): [string, string] => {
   const accidentals = k - 7;
@@ -41,7 +42,7 @@ export function BarFields(props: { app: AppStore }) {
     <Show when={bar()} fallback={<p class="pending">{m.inspectorNoTarget()}</p>}>
       {(b) => (
         <div class="edit-fields">
-          <p class="edit-bar-title">{m.inspectorBarNumber({ n: b().index + 1 })}</p>
+          <p class="edit-bar-title">{m.inspectorBarNumber({ n: barNumber(b().index) })}</p>
           <Row label={m.inspectorTimeSignature()}>
             <span class="edit-pair edit-time">
               <input
@@ -106,6 +107,9 @@ export function BarFields(props: { app: AppStore }) {
             ]}
             onCommit={(v) => setScope(v as "bar" | "untilNextChange")}
           />
+          <Show when={b().index === 0}>
+            <Check label={m.barPickup()} title={m.barPickupHint()} value={b().pickup} onCommit={(pickup) => void change(props.app, { bar: { pickup } })} />
+          </Show>
           <Row label={m.inspectorTempo()}>
             <span class="edit-pair">
               <input

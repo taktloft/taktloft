@@ -520,12 +520,14 @@ fn other_instruments_keep_their_pitches() {
         )
     );
     let piano = import(file("3.01", PIANO, &staff).as_bytes()).unwrap();
-    // The pickup bar is filled up with rests before the note.
+    // The pickup bar is as long as its note.
+    assert!(piano.score.is_pickup(0));
+    assert_eq!(piano.score.bar_length(0).to_f64(), 0.25);
     let sung = beats(&piano.score, 0).last().unwrap();
     assert_eq!(sung.notes[0].pitch, NotePitch::Pitched { midi: 61 });
     assert_eq!(sung.lyrics, ["", "la"]);
     assert_eq!(piano.score.master_bars[0].key_signature.accidentals, 2);
-    assert_eq!(issues(&piano), [(ImportIssue::PickupBar, 1)]);
+    assert_eq!(issues(&piano), []);
     assert!(piano.score.tracks[0].staves[0].bars[1].voices.is_empty());
 
     // A trumpet in B flat: written in D, it sounds in C. MuseScore 4 says how it sounds.

@@ -123,7 +123,7 @@ pub fn master_bar_properties() -> impl Strategy<Value = MasterBarProperties> {
         subsequence(jumps, 0..=2),
         select(feels),
         any::<bool>(),
-        any::<bool>(),
+        (any::<bool>(), any::<bool>()),
     )
         .prop_map(
             |(
@@ -136,7 +136,7 @@ pub fn master_bar_properties() -> impl Strategy<Value = MasterBarProperties> {
                 jumps,
                 triplet_feel,
                 double_bar,
-                free_time,
+                (free_time, pickup),
             )| MasterBarProperties {
                 time_signature,
                 key_signature: KeySignature { accidentals, minor },
@@ -148,6 +148,7 @@ pub fn master_bar_properties() -> impl Strategy<Value = MasterBarProperties> {
                 triplet_feel,
                 double_bar,
                 free_time,
+                pickup,
             },
         )
 }

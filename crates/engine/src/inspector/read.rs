@@ -162,6 +162,7 @@ pub(super) fn bar_json(score: &Score, index: usize, cursor: &CursorRef) -> BarJs
         triplet_feel: FEEL_NAMES[bar.triplet_feel as usize],
         double_bar: bar.double_bar,
         free_time: bar.free_time,
+        pickup: score.is_pickup(index),
         text: edit::locate(score, cursor.staff, cursor.bar)
             .and_then(|here| edit::first_beat(here.bar, cursor.voice))
             .map(|(_, beat)| beat.text.clone()),

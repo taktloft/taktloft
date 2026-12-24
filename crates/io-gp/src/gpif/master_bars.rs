@@ -27,11 +27,11 @@ pub(crate) fn offset_of(position: f64, bar_length: Rational) -> Rational {
 pub(super) fn build_tempo_changes(
     im: &mut Importer,
     raw: &[RawTempo],
-    master_bars: &[MasterBar],
+    lengths: &[Rational],
 ) -> Result<Vec<TempoChange>> {
     let mut changes = Vec::with_capacity(raw.len());
     for tempo in raw {
-        let Some(master_bar) = master_bars.get(tempo.bar) else {
+        let Some(&length) = lengths.get(tempo.bar) else {
             im.warn("tempo change after the last bar (ignored)");
             continue;
         };
@@ -52,7 +52,7 @@ pub(super) fn build_tempo_changes(
                 Rational::new(1, 4)
             }
         };
-        let offset = offset_of(tempo.position, master_bar.time_signature.bar_length());
+        let offset = offset_of(tempo.position, length);
         changes.push(TempoChange {
             id: im.ids.next_id(),
             bar: tempo.bar,
@@ -90,6 +90,7 @@ impl Importer {
             triplet_feel: TripletFeel::None,
             double_bar: false,
             free_time: false,
+            pickup: false,
         };
         let mut section = None;
         let mut bar_ids = Vec::new();
@@ -164,6 +165,7 @@ impl Importer {
         for child in elements(node) {
             match child.tag_name().name() {
                 "Tracks" => order = Some(id_list(text(child))?),
+                "Anacrusis" => self.pickup = true,
                 "Automations" => {
                     for automation in elements(child) {
                         let kind = child_text(automation, "Type").unwrap_or_default();

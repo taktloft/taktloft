@@ -664,3 +664,18 @@ fn the_notation_of_each_track_is_imported() {
         );
     }
 }
+
+/// A pickup bar (#399) is as long as its beats, and what follows starts right after it.
+#[test]
+fn a_pickup_bar_is_imported() {
+    let score = import("gp/anacrusis.gp");
+    assert!(score.is_pickup(0));
+    let time = score.master_bars[0].time_signature;
+    assert_eq!((time.numerator, time.denominator), (4, 4));
+    let length = score.bar_length(0);
+    assert!(length < time.bar_length());
+    assert_eq!(score.master_bar_starts()[1], length);
+    assert!(score.master_bars.iter().skip(1).all(|b| !b.pickup));
+    // Other files have none.
+    assert!(!import("gp/notes.gp").is_pickup(0));
+}

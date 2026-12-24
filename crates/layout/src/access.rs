@@ -125,14 +125,21 @@ impl Layout {
             && !(self.has_standard(model) && self.style.switch(Switch::HideTabRhythm))
     }
 
-    /// Whether bar `index` has its number drawn in its column. With numbers at the start of a
+    /// Whether the song's pickup bar is no longer as long as when this was laid out.
+    pub fn starts_outdated(&self, score: &Score) -> bool {
+        (self.starts.get(1)).is_some_and(|&first| first != score.bar_length(0))
+    }
+
+    /// Whether the bar with this number has it drawn in its column; a pickup bar (number 0)
+    /// has none. With numbers at the start of a
     /// system only, every column has one; the page view leaves out those inside a system
     /// ([`Layout::numbers_systems`]).
-    pub(crate) fn bar_numbered(&self, index: usize) -> bool {
+    pub(crate) fn bar_numbered(&self, number: usize) -> bool {
         self.style.switch(Switch::BarNumbers)
+            && number > 0
             && (self.style.choice(Choice::BarNumbering) != "five"
-                || index == 0
-                || (index + 1).is_multiple_of(5))
+                || number == 1
+                || number.is_multiple_of(5))
     }
 
     /// Whether only the first bar of a system has a number.

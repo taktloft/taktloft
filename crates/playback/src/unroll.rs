@@ -22,7 +22,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use model::{DirectionJump, DirectionTarget, MasterBar};
+use model::{DirectionJump, DirectionTarget, MasterBar, Score};
 use timing::Rational;
 
 /// One bar as played.
@@ -241,7 +241,22 @@ impl State<'_> {
     }
 }
 
-/// The bars in the order they are played.
+/// A score's bars in the order they are played, a pickup bar at its own length.
+pub fn play_order(score: &Score) -> Vec<Occurrence> {
+    let mut bars = unroll(&score.master_bars);
+    if score.is_pickup(0) {
+        let mut position = Rational::ZERO;
+        for occurrence in &mut bars {
+            occurrence.length = score.bar_length(occurrence.bar);
+            occurrence.start = position;
+            position = occurrence.end();
+        }
+    }
+    bars
+}
+
+/// The bars in the order they are played, each as long as its time signature says. Use
+/// [`play_order`] for a score, which may start with a pickup bar.
 pub fn unroll(bars: &[MasterBar]) -> Vec<Occurrence> {
     let mut out = Vec::with_capacity(bars.len());
     if bars.is_empty() {
@@ -410,6 +425,7 @@ mod tests {
             triplet_feel: TripletFeel::None,
             double_bar: false,
             free_time: false,
+            pickup: false,
         }
     }
 

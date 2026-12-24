@@ -11,8 +11,8 @@ mod text;
 mod write;
 
 use model::{
-    AutomationTarget, Beat, Chord, CurveShape, Id, InstrumentKind, MasterBar, MasterBarProperties,
-    NotePitch, Score, Tempo,
+    AutomationTarget, Beat, Chord, CurveShape, Id, InstrumentKind, MasterBarProperties, NotePitch,
+    Score, Tempo,
 };
 use timing::Rational;
 
@@ -55,6 +55,24 @@ pub struct Clip {
     /// track lands on a track. Any other clip goes onto the staves the UI shows. Only for a
     /// clip copied in this window (the text form doesn't carry it).
     pub whole_tracks: bool,
+}
+
+impl Clip {
+    /// Where each bar of a clip of whole bars starts and how long it is. A copied pickup bar is
+    /// shorter than its time signature; the bar lines say where it ends.
+    pub(crate) fn bar_spans(&self) -> Vec<(Rational, Rational)> {
+        let mut at = Rational::ZERO;
+        let spans = self.master.iter().enumerate().map(|(i, properties)| {
+            let from = at;
+            at = match self.bar_lines.get(i) {
+                Some(&line) => line,
+                None if i + 1 == self.master.len() => self.length,
+                None => from + properties.time_signature.bar_length(),
+            };
+            (from, at - from)
+        });
+        spans.collect()
+    }
 }
 
 /// Which lane a clip's automation points belong to.
@@ -154,9 +172,12 @@ pub(crate) fn copy(score: &Score, selection: &Selection) -> Result<Clip, Problem
     {
         start = starts[range.start];
         end = starts[range.end];
-        master = score.master_bars[range.clone()]
-            .iter()
-            .map(MasterBar::properties)
+        master = range
+            .clone()
+            .map(|bar| MasterBarProperties {
+                pickup: score.is_pickup(bar),
+                ..score.master_bars[bar].properties()
+            })
             .collect();
         for change in &score.tempo_changes {
             if range.contains(&change.bar) {

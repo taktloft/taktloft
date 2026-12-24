@@ -27,7 +27,7 @@ pub fn bars_once(score: &Score, bars: Range<usize>) -> Once {
     let mut occurrences = Vec::with_capacity(bars.len());
     let mut position = Rational::ZERO;
     for bar in bars.clone() {
-        let length = score.master_bars[bar].time_signature.bar_length();
+        let length = score.bar_length(bar);
         occurrences.push(Occurrence {
             bar,
             pass: 1,

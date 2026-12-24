@@ -533,6 +533,7 @@ fn automation_lanes_round_trip_through_a_file() {
         triplet_feel: TripletFeel::None,
         double_bar: false,
         free_time: false,
+        pickup: false,
     };
     let mut score = Score {
         master_bars: vec![bar(1), bar(2)],

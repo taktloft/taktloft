@@ -368,6 +368,8 @@ pub struct PartialBarJson {
     pub double_bar: Option<bool>,
     /// No meter from here to the next bar without it (#139).
     pub free_time: Option<bool>,
+    /// Makes the song's first bar a pickup bar, or a whole bar again; refused elsewhere.
+    pub pickup: Option<bool>,
     /// The text above the bar's first beat, in the target's staff and voice (#138).
     pub text: Option<String>,
 }

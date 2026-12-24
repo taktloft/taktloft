@@ -332,6 +332,8 @@ export type PartialBarJson = {
   doubleBar?: boolean | null;
   /** No meter from here to the next bar without it (#139). */
   freeTime?: boolean | null;
+  /** Makes the song's first bar a pickup bar, or a whole bar again; refused elsewhere. */
+  pickup?: boolean | null;
   /** The text above the bar's first beat, in the target's staff and voice (#138). */
   text?: string | null;
 };
@@ -802,6 +804,8 @@ export type BarJson = {
   tripletFeel: TripletFeel;
   doubleBar: boolean;
   freeTime: boolean;
+  /** The song starts with this bar, a pickup (#399). Its number in the score is 0. */
+  pickup: boolean;
   /**
    * The text above the bar's first beat, in the cursor's staff and voice; null when the bar
    * has no beat that could carry one (#138).

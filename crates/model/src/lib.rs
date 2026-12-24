@@ -47,6 +47,7 @@ mod meta;
 mod meter;
 mod mix;
 mod note;
+mod pickup;
 mod spelling;
 mod stylesheet;
 mod track;

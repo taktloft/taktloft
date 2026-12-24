@@ -209,16 +209,21 @@ pub fn import_gpif(xml: &str) -> Result<Import> {
             }
         }
     }
-    for track in &tracks {
+    score.tracks = tracks;
+    // The first bar's length is known only now if it is a pickup bar.
+    if let Some(first) = score.master_bars.first_mut() {
+        first.pickup = im.pickup;
+    }
+    let lengths = score.bar_lengths();
+    for track in &score.tracks {
         if let Some(strip) = im.strips.remove(&track.id) {
-            let lanes = strip_lanes(&mut im.ids, track.id, &strip, &score.master_bars);
+            let lanes = strip_lanes(&mut im.ids, track.id, &strip, &lengths);
             score.automation.extend(lanes);
         }
     }
-    score.tracks = tracks;
     score.mixer.channels = std::mem::take(&mut im.channels);
     score.mixer.channels.sort_by_key(|&(track, _)| track);
-    score.tempo_changes = build_tempo_changes(&mut im, &raw_tempo, &score.master_bars)?;
+    score.tempo_changes = build_tempo_changes(&mut im, &raw_tempo, &lengths)?;
 
     info.not_imported = im.not_imported;
     info.warnings = im.warnings;
@@ -331,6 +336,8 @@ struct Importer {
     strips: HashMap<Id, ChannelStrip>,
     /// The mixer channels of the tracks that are muted or solo.
     channels: Vec<(Option<Id>, ChannelMix)>,
+    /// Whether the first bar is a pickup bar.
+    pickup: bool,
     not_imported: BTreeMap<String, usize>,
     warnings: BTreeMap<String, usize>,
 }

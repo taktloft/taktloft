@@ -32,6 +32,7 @@ fn master_bar(counter: u32) -> MasterBar {
         triplet_feel: TripletFeel::None,
         double_bar: false,
         free_time: false,
+        pickup: false,
     }
 }
 

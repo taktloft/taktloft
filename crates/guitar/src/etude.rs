@@ -158,6 +158,7 @@ pub fn score() -> Score {
             triplet_feel: TripletFeel::None,
             double_bar: false,
             free_time: false,
+            pickup: false,
         })
         .collect();
     let mut tracks = vec![

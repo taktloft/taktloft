@@ -63,6 +63,7 @@ fn score(
             triplet_feel,
             double_bar: false,
             free_time: false,
+            pickup: false,
         })
         .collect();
     let staff_bars = (0..bars.len())
