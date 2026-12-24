@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! What the song reads answer, as typed structs (#458): the open song, the tabs, the songs of
-//! the last session and the recent files. They are serialized to JSON for the hosts, and the
+//! the last session, the recent files, and what print and export say. They are serialized to JSON for the hosts, and the
 //! UI's TypeScript types are generated from them into `ui/src/bridge/songs.gen.ts`
 //! (`crate::typescript`), so the UI can't drift from them.
 
@@ -161,4 +161,26 @@ pub struct RecentFileEntry {
     pub opened: u64,
     /// False when the file is gone.
     pub exists: bool,
+}
+
+/// The pages of a song or some of its tracks, for print and its preview.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, TS)]
+pub struct PrintLayout {
+    pub pages: usize,
+    /// The paper's size in millimetres.
+    pub width: f32,
+    pub height: f32,
+}
+
+/// What came of asking for an export of the notes.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase", tag = "state")]
+pub enum ExportStart {
+    Started,
+    /// The user chose no file or folder.
+    Cancelled,
+    /// These files are in the folder already: ask, then send the request with `replace`.
+    Exist {
+        files: Vec<String>,
+    },
 }

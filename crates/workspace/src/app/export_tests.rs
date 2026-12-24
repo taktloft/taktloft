@@ -1,0 +1,168 @@
+// SPDX-FileCopyrightText: 2026 Taktloft contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+use serde_json::json;
+
+use super::*;
+use crate::app::tests::{app, json, run};
+
+fn names(parts: &[Part]) -> Vec<&str> {
+    parts.iter().map(|part| part.name.as_str()).collect()
+}
+
+#[test]
+fn files_are_named_after_the_song_and_the_track() {
+    let tracks: Vec<String> = ["Guitar", "guitar ", "", "AC/DC", "Guitar"]
+        .map(String::from)
+        .into();
+    let both = parts("Song", &tracks, None, "both");
+    assert_eq!(
+        names(&both),
+        [
+            "Song",
+            "Song - Guitar",
+            "Song - guitar (2)",
+            "Song - 3",
+            "Song - AC_DC",
+            "Song - Guitar (3)",
+        ]
+    );
+    assert_eq!(both[0].tracks, None);
+    assert_eq!(both[4].tracks, Some(vec![3]));
+    let one = parts("Song", &tracks, Some(vec![0, 3, 9]), "one");
+    assert_eq!(names(&one), ["Song"]);
+    assert_eq!(one[0].tracks, Some(vec![0, 3]));
+    let each = parts("Song", &tracks, Some(vec![0, 3]), "parts");
+    assert_eq!(names(&each), ["Song - Guitar", "Song - AC_DC"]);
+    // One track is one file, however the files are asked for.
+    for files in ["one", "parts", "both"] {
+        let single = parts("Song", &tracks, Some(vec![3]), files);
+        assert_eq!(names(&single), ["Song - AC_DC"], "{files}");
+        let whole = parts("Song", &tracks[..1], None, files);
+        assert_eq!(names(&whole), ["Song"], "{files}");
+        assert_eq!(whole[0].tracks, None);
+    }
+    assert!(parts("Song", &tracks, Some(vec![]), "both").is_empty());
+}
+
+#[test]
+fn only_a_missing_extension_is_added() {
+    let named = |name: &str| with_extension(PathBuf::from(name), "pdf");
+    assert_eq!(named("Song"), PathBuf::from("Song.pdf"));
+    assert_eq!(named("Song v1.2"), PathBuf::from("Song v1.2.pdf"));
+    assert_eq!(named("Song.PDF"), PathBuf::from("Song.PDF"));
+}
+
+/// Waits for the export and answers its status.
+fn wait(app: &Arc<App>) -> Value {
+    loop {
+        let status = json(run(app, "export_status", json!({})).unwrap());
+        if status["state"] != "running" {
+            return status;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}
+
+#[test]
+fn a_pdf_of_the_score_and_of_every_track() {
+    let app = app("export-pdf", true);
+    let ask = |extra: Value| {
+        let mut args = json!({ "format": "pdf", "files": "both", "name": "Demo", "tracks": "0,2" });
+        for (key, value) in extra.as_object().unwrap() {
+            args[key] = value.clone();
+        }
+        json(run(&app, "export_score", args).unwrap())
+    };
+    assert_eq!(ask(json!({})), json!({ "state": "started" }));
+    let status = wait(&app);
+    assert_eq!(status["state"], "done", "{status}");
+    let files = app.export_files();
+    let written: Vec<String> = files.iter().map(|f| crate::app::file_name(f)).collect();
+    assert_eq!(
+        written,
+        ["Demo.pdf", "Demo - Guitar 1.pdf", "Demo - Bass.pdf"]
+    );
+    for file in &files {
+        assert!(std::fs::read(file).unwrap().starts_with(b"%PDF-"));
+    }
+    // Again: nothing is replaced without asking.
+    std::fs::write(&files[2], "mine").unwrap();
+    std::fs::remove_file(&files[0]).unwrap();
+    let exist = json!({ "state": "exist", "files": ["Demo - Guitar 1.pdf", "Demo - Bass.pdf"] });
+    assert_eq!(ask(json!({})), exist);
+    assert_eq!(std::fs::read(&files[2]).unwrap(), b"mine");
+    assert!(!files[0].exists());
+    assert_eq!(
+        ask(json!({ "replace": true })),
+        json!({ "state": "started" })
+    );
+    assert_eq!(wait(&app)["state"], "done");
+    assert!(std::fs::read(&files[2]).unwrap().starts_with(b"%PDF-"));
+    // The answer held for that one time.
+    assert_eq!(ask(json!({ "replace": true })), exist_all());
+    // One file goes where the save dialog says.
+    assert_eq!(ask(json!({ "files": "one" }))["state"], "started");
+    assert_eq!(wait(&app)["files"].as_array().unwrap().len(), 1);
+}
+
+fn exist_all() -> Value {
+    json!({ "state": "exist", "files": ["Demo.pdf", "Demo - Guitar 1.pdf", "Demo - Bass.pdf"] })
+}
+
+#[test]
+fn a_request_that_makes_no_sense_is_refused() {
+    let app = app("export-refused", true);
+    for args in [
+        json!({ "format": "docx" }),
+        json!({ "format": "pdf", "tracks": "17" }),
+    ] {
+        let answer = run(&app, "export_score", args);
+        assert!(matches!(answer, Err(Failure::Invalid(_))), "{answer:?}");
+    }
+}
+
+#[test]
+fn a_cancelled_export_makes_no_files() {
+    let score = engine::demo::score();
+    let progress = Progress::default();
+    progress.cancel.store(true, Ordering::Relaxed);
+    let parts = parts("Demo", &["a".into(), "b".into()], None, "one");
+    let outcome = write_files(&score, &FORMATS[0], &parts, &Value::Null, &progress);
+    assert!(matches!(outcome, Err(player::Error::Cancelled)));
+    progress.cancel.store(false, Ordering::Relaxed);
+    let files = write_files(&score, &FORMATS[0], &parts, &Value::Null, &progress).unwrap();
+    assert_eq!(files.len(), 1);
+    assert_eq!(progress.fraction(), 1.0);
+}
+
+#[test]
+fn the_preview_follows_the_song() {
+    let app = app("print-preview", true);
+    let layout =
+        |tracks: Value| json(run(&app, "print_layout", json!({ "tracks": tracks })).unwrap());
+    let all = layout(Value::Null);
+    let bass = layout(json!([2]));
+    assert_eq!(
+        (&all["width"], &all["height"]),
+        (&json!(210.0), &json!(297.0))
+    );
+    assert!(bass["pages"].as_u64() < all["pages"].as_u64());
+    let page = |n: u64| run(&app, "print_page", json!({ "tracks": [2], "page": n }));
+    let Ok(Reply::Bytes(svg)) = page(0) else {
+        panic!("a page is bytes");
+    };
+    assert!(svg.starts_with(b"<svg"));
+    assert!(matches!(
+        page(bass["pages"].as_u64().unwrap()),
+        Err(Failure::NotFound(_))
+    ));
+    assert_eq!(lock(&app.printouts).0.len(), 2);
+    // Another state of the song: the old pages are gone.
+    let edit = json!({ "op": "add", "target": "masterVolume" });
+    run(&app, "automation_set", json!({ "request": edit })).unwrap();
+    layout(Value::Null);
+    assert_eq!(lock(&app.printouts).0.len(), 1);
+    run(&app, "print_done", json!({})).unwrap();
+    assert!(lock(&app.printouts).0.is_empty());
+}

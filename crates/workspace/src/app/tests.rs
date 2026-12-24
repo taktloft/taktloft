@@ -22,9 +22,13 @@ impl Host for TestHost {
             None => Err(Failure::NeedsName(ask.suggested.to_string())),
         }
     }
+
+    fn export_folder(&self, _: Option<&Path>) -> Result<Option<PathBuf>, Failure> {
+        Ok(Some(self.dir.clone()))
+    }
 }
 
-fn app(name: &str, demo: bool) -> Arc<App> {
+pub(super) fn app(name: &str, demo: bool) -> Arc<App> {
     let dir = std::env::temp_dir().join(format!("taktloft-app-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -39,12 +43,12 @@ fn app(name: &str, demo: bool) -> Arc<App> {
     app
 }
 
-fn run(app: &Arc<App>, name: &str, args: Value) -> Result<Reply, Failure> {
+pub(super) fn run(app: &Arc<App>, name: &str, args: Value) -> Result<Reply, Failure> {
     let args: Map<String, Value> = args.as_object().cloned().unwrap_or_default();
     call(app, name, &Request::new(&args, &[]))
 }
 
-fn json(reply: Reply) -> Value {
+pub(super) fn json(reply: Reply) -> Value {
     match reply {
         Reply::JsonText(text) => serde_json::from_str(&text).unwrap(),
         Reply::Value(value) => value,

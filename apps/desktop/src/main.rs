@@ -129,7 +129,7 @@ impl Host for DesktopHost {
         }
     }
 
-    /// The save dialog, for a song or an audio export.
+    /// The save dialog, for a song or an export.
     fn save_path(&self, ask: &SaveAsk<'_>) -> Result<Option<PathBuf>, Failure> {
         let app = self
             .handle
@@ -150,6 +150,22 @@ impl Host for DesktopHost {
             dialog = dialog.set_parent(&window);
         }
         Ok(dialog.blocking_save_file().and_then(|p| p.into_path().ok()))
+    }
+
+    fn export_folder(&self, start: Option<&Path>) -> Result<Option<PathBuf>, Failure> {
+        let app = self
+            .handle
+            .get()
+            .ok_or_else(|| Failure::Internal("no window yet".into()))?;
+        let mut dialog = app.dialog().file();
+        if let Some(dir) = start {
+            dialog = dialog.set_directory(dir);
+        }
+        if let Some(window) = app.get_webview_window("main") {
+            dialog = dialog.set_parent(&window);
+        }
+        let folder = dialog.blocking_pick_folder();
+        Ok(folder.and_then(|p| p.into_path().ok()))
     }
 }
 

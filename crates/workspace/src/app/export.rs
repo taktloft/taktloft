@@ -1,0 +1,395 @@
+// SPDX-FileCopyrightText: 2026 Taktloft contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! What leaves Taktloft (the window "Print and export", #152): the pages for print and their
+//! preview, the notes as files (PDF, …), and the audio export.
+//!
+//! Print and preview ask for the pages of a choice of tracks ([`print_layout`]) and then for
+//! one page after the other as an SVG drawing ([`print_page`]). Files are written by a job on
+//! a thread of its own, the audio export's or [`export_score`]'s: [`export_status`] says how
+//! it goes, [`export_cancel`] stops it.
+//!
+//! A new file format for the notes is one entry of [`FORMATS`].
+
+use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
+
+use engine::printout::Printout;
+use model::Score;
+use player::export::{Job, Progress, file_safe};
+use serde_json::Value;
+
+use super::{App, Failure, Reply, Request, SaveAsk, SaveKind, lock};
+use crate::answers::{ExportStart, PrintLayout};
+
+type Answer = Result<Reply, Failure>;
+
+/// Another export is running: one at a time.
+fn free(app: &App) -> Result<(), Failure> {
+    if lock(&app.export).as_ref().is_some_and(Job::is_running) {
+        return Err(Failure::Busy("an export is running".into()));
+    }
+    Ok(())
+}
+
+fn value(answer: impl serde::Serialize) -> Answer {
+    serde_json::to_value(answer)
+        .map(Reply::Value)
+        .map_err(|e| Failure::Internal(e.to_string()))
+}
+
+// ---- Pages (#151) ---------------------------------------------------------------------------
+
+/// The pages laid out last, so that turning them doesn't lay out the song again.
+#[derive(Default)]
+pub struct Printouts(Vec<(PagesKey, Arc<Mutex<Printout>>)>);
+
+/// Which pages: the song, its state, and the tracks (none: all).
+type PagesKey = (String, u64, Option<Vec<usize>>);
+
+/// How many choices of tracks are kept: the score and the parts next to the one shown.
+const KEPT: usize = 4;
+
+fn printout(app: &App, request: &Request) -> Result<Arc<Mutex<Printout>>, Failure> {
+    let tracks = request.numbers("tracks");
+    let key = app.with_song(|song| (song.id().to_string(), song.engine.revision(), tracks))?;
+    if let Some((_, found)) = lock(&app.printouts).0.iter().find(|(k, _)| *k == key) {
+        return Ok(Arc::clone(found));
+    }
+    let made = Arc::new(Mutex::new(Printout::new(app.score()?, key.2.clone())));
+    let kept = &mut lock(&app.printouts).0;
+    kept.retain(|(k, _)| (&k.0, k.1) == (&key.0, key.1) && *k != key);
+    kept.truncate(KEPT - 1);
+    kept.insert(0, (key, Arc::clone(&made)));
+    Ok(made)
+}
+
+/// How many pages the tracks `tracks` (all without it) have, and how large they are.
+pub fn print_layout(app: &Arc<App>, request: &Request) -> Answer {
+    let printout = printout(app, request)?;
+    let printout = lock(&printout);
+    let [width, height] = printout.page_mm();
+    value(PrintLayout {
+        pages: printout.page_count(),
+        width,
+        height,
+    })
+}
+
+/// Page `page` (0-based) of the tracks `tracks` as an SVG drawing.
+pub fn print_page(app: &Arc<App>, request: &Request) -> Answer {
+    let page = request.number("page").unwrap_or(0.0) as usize;
+    let printout = printout(app, request)?;
+    let svg = lock(&printout).svg(page);
+    svg.map(|svg| Reply::Bytes(svg.into_bytes()))
+        .ok_or_else(|| Failure::NotFound(format!("there is no page {page}")))
+}
+
+/// Forgets the pages: nobody looks at them any more.
+pub fn print_done(app: &Arc<App>, _: &Request) -> Answer {
+    lock(&app.printouts).0.clear();
+    Ok(Reply::Empty)
+}
+
+// ---- The notes as files (#152) --------------------------------------------------------------
+
+/// A file format for the notes.
+struct Format {
+    /// What the UI calls it, and the files' extension.
+    name: &'static str,
+    extension: &'static str,
+    /// Its name in the save dialog.
+    label: &'static str,
+    write: Write,
+}
+
+/// Makes a file with the tracks at these indices (`None`: all) and the options the UI sent.
+/// It says how far it is (0 to 1); when that answers `false`, it stops and returns `None`.
+type Write = fn(
+    score: Score,
+    tracks: Option<Vec<usize>>,
+    options: &Value,
+    progress: &mut dyn FnMut(f64) -> bool,
+) -> Result<Option<Vec<u8>>, String>;
+
+const FORMATS: &[Format] = &[Format {
+    name: "pdf",
+    extension: "pdf",
+    label: "PDF",
+    write: |score, tracks, _, progress| {
+        let mut printout = Printout::new(score, tracks);
+        let count = printout.page_count().max(1) as f64;
+        printout
+            .pdf(|done| progress(done as f64 / count))
+            .map_err(|e| e.to_string())
+    },
+}];
+
+/// A file to write: its name without extension, and its tracks.
+#[derive(Debug, PartialEq)]
+struct Part {
+    name: String,
+    tracks: Option<Vec<usize>>,
+}
+
+/// The files for the chosen tracks of a song: one with all of them (`files` is `one`), one per
+/// track (`parts`), or `both`. `song` is the first part of their names.
+fn parts(song: &str, names: &[String], chosen: Option<Vec<usize>>, files: &str) -> Vec<Part> {
+    let mut chosen = chosen.unwrap_or_else(|| (0..names.len()).collect());
+    chosen.retain(|&track| track < names.len());
+    let mut found: Vec<Part> = Vec::new();
+    let mut add = |name: String, tracks: Vec<usize>| {
+        let name = file_safe(&name);
+        // Two tracks can have the same name; files that differ only in case are one file on
+        // Windows.
+        let taken = |n: &str| {
+            found
+                .iter()
+                .any(|part| part.name.to_lowercase() == n.to_lowercase())
+        };
+        let name = (2..)
+            .map(|k| format!("{name} ({k})"))
+            .find(|n| !taken(n))
+            .filter(|_| taken(&name))
+            .unwrap_or(name);
+        let tracks = (tracks.len() < names.len()).then_some(tracks);
+        found.push(Part { name, tracks });
+    };
+    if files != "parts" && chosen.len() > 1 {
+        add(song.to_string(), chosen.clone());
+    }
+    if files != "one" || chosen.len() == 1 {
+        for &track in &chosen {
+            let name = names[track].trim();
+            let name = match name {
+                _ if names.len() == 1 => song.to_string(),
+                "" => format!("{song} - {}", track + 1),
+                name => format!("{song} - {name}"),
+            };
+            add(name, vec![track]);
+        }
+    }
+    found
+}
+
+/// Starts writing the song as `format`: the tracks `tracks` (all without it), as `files` says
+/// ([`parts`]), named after `name`; `options` are the format's own. Asks the host for the file
+/// first, or for a folder if there are several; answers an [`ExportStart`]. If some of the
+/// files exist in the folder, it names them and writes nothing: the same request with
+/// `replace` then goes on with that folder.
+pub fn export_score(app: &Arc<App>, request: &Request) -> Answer {
+    free(app)?;
+    let format = request.text("format").unwrap_or_default();
+    let format = FORMATS
+        .iter()
+        .find(|f| f.name == format)
+        .ok_or_else(|| Failure::Invalid(format!("unknown format {format:?}")))?;
+    let options: Value = serde_json::from_str(&request.json_text("options")).unwrap_or_default();
+    let (score, home) = app.with_song(|song| {
+        let home = song.file().and_then(Path::parent).map(Path::to_path_buf);
+        (song.engine.document().score().clone(), home)
+    })?;
+    let names: Vec<String> = score.tracks.iter().map(|t| t.name.clone()).collect();
+    let song = request.text("name").unwrap_or_default();
+    let song = Some(song.trim())
+        .filter(|n| !n.is_empty())
+        .unwrap_or("song");
+    let files = request.text("files").unwrap_or_default();
+    let parts = parts(song, &names, request.numbers("tracks"), &files);
+    let paths: Vec<PathBuf> = match &parts[..] {
+        [] => return Err(Failure::Invalid("no tracks".into())),
+        [part] => {
+            let ask = SaveAsk {
+                kind: SaveKind::Export,
+                suggested: &part.name,
+                chosen: Some(&part.name),
+                extension: format.extension,
+                label: format.label,
+                folder: home.as_deref(),
+            };
+            let Some(path) = app.host.save_path(&ask)? else {
+                return value(ExportStart::Cancelled);
+            };
+            vec![with_extension(path, format.extension)]
+        }
+        parts => {
+            let asked = lock(&app.export_folder).take();
+            let replace = asked.filter(|_| request.flag("replace") == Some(true));
+            let known = replace.is_some();
+            let Some(folder) = (match replace {
+                Some(folder) => Some(folder),
+                None => app.host.export_folder(home.as_deref())?,
+            }) else {
+                return value(ExportStart::Cancelled);
+            };
+            let file = |part: &Part| format!("{}.{}", part.name, format.extension);
+            let exist: Vec<String> = parts
+                .iter()
+                .map(file)
+                .filter(|name| folder.join(name).exists())
+                .collect();
+            if !known && !exist.is_empty() {
+                let answer = ExportStart::Exist { files: exist };
+                *lock(&app.export_folder) = Some(folder);
+                return value(answer);
+            }
+            parts.iter().map(|part| folder.join(file(part))).collect()
+        }
+    };
+    let job = Job::new();
+    *lock(&app.export) = Some(job.clone());
+    let app = Arc::clone(app);
+    std::thread::spawn(move || {
+        let started = Instant::now();
+        let outcome = write_files(&score, format, &parts, &options, &job.progress)
+            .and_then(|files| save_files(paths, &files));
+        match &outcome {
+            Ok(files) => app.print(&format!(
+                "export: {} {} file(s) in {:.2} s",
+                files.len(),
+                format.label,
+                started.elapsed().as_secs_f64()
+            )),
+            Err(e) => app.print(&format!("export: {e}")),
+        }
+        job.finish(outcome);
+    });
+    value(ExportStart::Started)
+}
+
+/// `path` with the extension, unless it has it. (`Path::with_extension` would take ".2" from
+/// "Song v1.2".)
+fn with_extension(path: PathBuf, extension: &str) -> PathBuf {
+    if path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case(extension))
+    {
+        return path;
+    }
+    let mut name = path.into_os_string();
+    name.push(".");
+    name.push(extension);
+    name.into()
+}
+
+/// How finely the progress of a file is counted.
+const STEPS: f64 = 1000.0;
+
+/// Makes all files before any is saved, so that a cancelled export changes nothing.
+fn write_files(
+    score: &Score,
+    format: &Format,
+    parts: &[Part],
+    options: &Value,
+    progress: &Progress,
+) -> Result<Vec<Vec<u8>>, player::Error> {
+    let total = parts.len() as f64 * STEPS;
+    progress.total.store(total as u64, Ordering::Relaxed);
+    let mut files = Vec::with_capacity(parts.len());
+    for (index, part) in parts.iter().enumerate() {
+        let mut goes_on = |fraction: f64| {
+            let done = (index as f64 + fraction) * STEPS;
+            progress.done.store(done as u64, Ordering::Relaxed);
+            !progress.cancel.load(Ordering::Relaxed)
+        };
+        let file = (format.write)(score.clone(), part.tracks.clone(), options, &mut goes_on)
+            .map_err(player::Error::Export)?;
+        files.push(file.ok_or(player::Error::Cancelled)?);
+    }
+    Ok(files)
+}
+
+fn save_files(paths: Vec<PathBuf>, files: &[Vec<u8>]) -> Result<Vec<PathBuf>, player::Error> {
+    for (path, bytes) in paths.iter().zip(files) {
+        engine::native::write_atomic(path, bytes)
+            .map_err(|e| player::Error::Export(format!("{}: {e}", path.display())))?;
+    }
+    Ok(paths)
+}
+
+// ---- Audio (#157) ---------------------------------------------------------------------------
+
+/// Starts an audio export of the open song (the parameters of `player::export::request_from`,
+/// in `options` or at the top, and `name`, the file name to suggest). Asks the host where to
+/// save it first; answers `"cancelled"` if the user didn't say, else `"started"`. The export
+/// renders on a thread of its own, with the player: `export_status` says how it goes,
+/// `export_cancel` stops it. The music stops.
+pub fn export_audio(app: &Arc<App>, request: &Request) -> Answer {
+    free(app)?;
+    let option = |name: &str| match request.grouped("options", name)? {
+        Value::String(text) => Some(text.clone()),
+        other => Some(other.to_string()),
+    };
+    let (export, file_options, metronome_name) = player::export::request_from(option)?;
+    let (score, file) = app.with_song(|song| {
+        (
+            song.engine.document().score().clone(),
+            song.file().map(Path::to_path_buf),
+        )
+    })?;
+    let extension = file_options.format.extension();
+    let name = option("name");
+    let suggested = name
+        .as_deref()
+        .map(str::trim)
+        .filter(|n| !n.is_empty())
+        .unwrap_or("song");
+    let label = file_options.format.label();
+    let ask = SaveAsk {
+        kind: SaveKind::Export,
+        suggested,
+        chosen: name.as_deref(),
+        extension,
+        label,
+        folder: file.as_deref().and_then(Path::parent),
+    };
+    let Some(path) = app.host.save_path(&ask)? else {
+        return Ok(Reply::Value(Value::String("cancelled".into())));
+    };
+    let target = player::export::Target {
+        path: path.with_extension(extension),
+        options: file_options,
+        metronome_name,
+    };
+    let job = Job::new();
+    *lock(&app.export) = Some(job.clone());
+    app.playing.store(false, Ordering::Relaxed);
+    let app = Arc::clone(app);
+    std::thread::spawn(move || {
+        let started = Instant::now();
+        let outcome = lock(&app.player).export_audio(&score, &export, &target, &job.progress);
+        match &outcome {
+            Ok(files) => app.print(&format!(
+                "export: {} file(s) in {:.2} s",
+                files.len(),
+                started.elapsed().as_secs_f64()
+            )),
+            Err(e) => app.print(&format!("export: {e}")),
+        }
+        job.finish(outcome);
+    });
+    Ok(Reply::Value(Value::String("started".into())))
+}
+
+/// How the export goes, as JSON (`Job::status_json`; `{"state":"idle"}`
+/// when none has run).
+pub fn export_status(app: &Arc<App>, _: &Request) -> Answer {
+    Ok(Reply::JsonText(lock(&app.export).as_ref().map_or_else(
+        || player::export::IDLE_JSON.to_string(),
+        Job::status_json,
+    )))
+}
+
+/// Cancels the export; nothing of it stays.
+pub fn export_cancel(app: &Arc<App>, _: &Request) -> Answer {
+    if let Some(job) = lock(&app.export).as_ref() {
+        job.cancel();
+    }
+    Ok(Reply::Empty)
+}
+
+#[cfg(test)]
+#[path = "export_tests.rs"]
+mod tests;

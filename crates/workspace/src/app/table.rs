@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use super::{App, Failure, Reply, Request, songs, sound};
+use super::{App, Failure, Reply, Request, export, songs, sound};
 
 type Answer = Result<Reply, Failure>;
 
@@ -106,10 +106,14 @@ pub const COMMANDS: &[Command] = &[
     worker("download_cancel", sound::download_cancel),
     worker("download_remove", sound::download_remove),
     worker("download_answer", sound::download_answer),
-    // Audio export
-    worker("export_audio", sound::export_audio),
-    quick("export_status", sound::export_status),
-    quick("export_cancel", sound::export_cancel),
+    // Print and export
+    worker("print_layout", export::print_layout),
+    worker("print_page", export::print_page),
+    quick("print_done", export::print_done),
+    worker("export_score", export::export_score),
+    worker("export_audio", export::export_audio),
+    quick("export_status", export::export_status),
+    quick("export_cancel", export::export_cancel),
 ];
 
 /// The command named `name`.

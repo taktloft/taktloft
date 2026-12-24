@@ -41,5 +41,7 @@ pub fn decls() -> Vec<Decl> {
     decl::<LastSessionSong>(&mut decls, &cfg);
     decl::<LastSessionSongs>(&mut decls, &cfg);
     decl::<RecentFileEntry>(&mut decls, &cfg);
+    decl::<PrintLayout>(&mut decls, &cfg);
+    decl::<ExportStart>(&mut decls, &cfg);
     decls
 }

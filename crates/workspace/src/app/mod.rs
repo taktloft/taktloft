@@ -7,7 +7,7 @@
 //! turn those into their own answers (an IPC value or error, an HTTP status and body).
 //!
 //! [`App`] holds what the commands work on: the song in front and the other tabs, the player,
-//! the session folder, the recent files, the downloads and the audio export. What only a host
+//! the session folder, the recent files, the downloads, print and export. What only a host
 //! can do (the save dialog, printing measurements) goes through [`Host`].
 
 use std::path::{Path, PathBuf};
@@ -19,6 +19,7 @@ use serde_json::{Map, Value};
 
 use crate::{LastSession, RecentFiles, SessionDir, SongData, Tabs, Workspace};
 
+mod export;
 mod request;
 mod songs;
 mod sound;
@@ -34,8 +35,11 @@ pub const NATIVE_EXTENSION: &str = engine::native::EXTENSION;
 pub trait Host: Send + Sync {
     /// Prints a line: measurements and messages (the app also appends them to its report).
     fn print(&self, line: &str);
-    /// Where to save a song or an audio export: `Ok(None)` if the user cancelled.
+    /// Where to save a song or an export: `Ok(None)` if the user cancelled.
     fn save_path(&self, ask: &SaveAsk<'_>) -> Result<Option<PathBuf>, Failure>;
+    /// The folder for an export of several files, starting in `start`: `Ok(None)` if the user
+    /// cancelled.
+    fn export_folder(&self, start: Option<&Path>) -> Result<Option<PathBuf>, Failure>;
 }
 
 /// What is saved.
@@ -120,8 +124,13 @@ pub struct App {
     downloads: OnceLock<downloads::Downloads>,
     /// The songs of the last session the start page offers, until they are restored.
     last: Mutex<LastSession>,
-    /// The audio export running or done last (#157). It holds the player while it renders.
+    /// The export running or done last (#152, #157). An audio export holds the player while it
+    /// renders.
     export: Mutex<Option<player::export::Job>>,
+    /// The folder chosen for an export that has to ask before it replaces files there.
+    export_folder: Mutex<Option<PathBuf>>,
+    /// The pages of the print preview.
+    printouts: Mutex<export::Printouts>,
     /// Whether music plays, so an edit has to be cued into it.
     playing: AtomicBool,
     /// The number of the latest edit; only the latest is cued into the music.
@@ -185,6 +194,8 @@ impl App {
             downloads: OnceLock::new(),
             last: Mutex::new(LastSession::default()),
             export: Mutex::new(None),
+            export_folder: Mutex::new(None),
+            printouts: Mutex::new(export::Printouts::default()),
             playing: AtomicBool::new(false),
             latest_edit: AtomicU64::new(0),
             latest_open: AtomicU64::new(0),
@@ -246,7 +257,7 @@ impl App {
         self.recent.get().is_some_and(|r| r.contains(path))
     }
 
-    /// The files of the finished audio export (none while it runs or if it failed).
+    /// The files of the finished export (none while it runs or if it failed).
     pub fn export_files(&self) -> Vec<PathBuf> {
         lock(&self.export)
             .as_ref()

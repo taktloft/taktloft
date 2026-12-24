@@ -17,6 +17,7 @@ io-native.workspace = true
 io-tuxguitar.workspace = true
 layout.workspace = true
 model.workspace = true
+pdf.workspace = true
 playback.workspace = true
 serde.workspace = true
 serde_json.workspace = true

@@ -16,7 +16,11 @@ fn on_paper(score: &Score) -> Layout {
 
 /// The lines of text on a page, from top to bottom.
 fn lines(score: &Score, page: usize) -> Vec<String> {
-    let list = on_paper(score).page_text(score, page);
+    lines_of(&on_paper(score), score, page)
+}
+
+fn lines_of(layout: &Layout, score: &Score, page: usize) -> Vec<String> {
+    let list = layout.page_text(score, page);
     let mut found: Vec<(f32, String)> = Vec::new();
     for item in &list.glyphs {
         let Some(c) = (' '..'\u{180}').find(|&c| crate::glyphs::text_glyph(c) == item.glyph) else {
@@ -72,6 +76,32 @@ fn a_tuning_that_is_not_the_usual_one_is_written() {
     assert!(lines(&score, 0).contains(&"Tuning:DADGBE,Capo:fret3WordsbyPoet".to_string()));
     score.stylesheet.set_switch(Switch::ShowTuning, false);
     assert!(!lines(&score, 0).iter().any(|line| line.contains("Tuning")));
+}
+
+#[test]
+fn a_part_has_the_name_of_its_track() {
+    let mut score = titled();
+    score.meta = Meta::default();
+    score.tracks[0].name = "Lead".into();
+    let mut second = score.tracks[0].clone();
+    second.name = "Rhythm".into();
+    let part = |score: &Score, tracks: Vec<usize>| {
+        let options = Options {
+            tracks: Some(tracks),
+            ..Options::default()
+        };
+        let mut layout = Layout::new(score, options);
+        layout.set_paper(score);
+        lines_of(&layout, score, 0)
+    };
+    // The only track of a song needs no name.
+    assert!(part(&score, vec![0]).is_empty());
+    score.tracks.push(second);
+    assert_eq!(part(&score, vec![1]), ["Rhythm"]);
+    score.tracks[1].staves[0].capo_fret = 2;
+    assert_eq!(part(&score, vec![1]), ["Rhythm", "Capo:fret2"]);
+    score.stylesheet.set_choice(Choice::TrackNames, "never");
+    assert_eq!(part(&score, vec![1]), ["Capo:fret2"]);
 }
 
 #[test]

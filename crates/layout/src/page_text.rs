@@ -139,6 +139,18 @@ fn tuning_lines(layout: &Layout, score: &Score) -> Vec<String> {
         .collect()
 }
 
+/// The name of the track whose part this is: the only one shown of several. Its systems have
+/// no names beside them.
+fn part_name(layout: &Layout, score: &Score) -> Option<String> {
+    let tracks = layout.track_staves();
+    let alone = tracks.len() == 1 && score.tracks.len() > 1;
+    let named = alone && layout.style().choice(Choice::TrackNames) != "never";
+    let name = score.tracks[tracks.first().filter(|_| named)?.0]
+        .name
+        .trim();
+    (!name.is_empty()).then(|| name.to_string())
+}
+
 /// Who wrote the song.
 fn credit_lines(meta: &Meta) -> Vec<String> {
     let (words, music) = (meta.words.trim(), meta.music.trim());
@@ -196,7 +208,8 @@ fn title_block(list: &mut DisplayList, layout: &Layout, score: &Score, width: f3
             Vec::new()
         }
     };
-    let left = shown(Switch::ShowTuning, tuning_lines(layout, score));
+    let mut left = shown(Switch::ShowTuning, tuning_lines(layout, score));
+    left.splice(..0, part_name(layout, score));
     let right = shown(Switch::ShowCredits, credit_lines(meta));
     let most = if left.is_empty() || right.is_empty() {
         width

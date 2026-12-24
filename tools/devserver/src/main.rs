@@ -139,6 +139,14 @@
 //! POST /api/downloads/answer?id=ID&answer=ask|later|never   what was said when asked at start
 //!                                  each answers with the offers as GET does (400 with a
 //!                                  message if it can't be done)
+//! GET  /api/print?tracks=0,2       the pages of these tracks (all without it): how many, and
+//!                                  their size (JSON, `workspace::answers::PrintLayout`)
+//! GET  /api/print/page?tracks=0,2&page=N   one of them (0-based) as an SVG drawing
+//! POST /api/print/done             the pages aren't needed any more
+//! POST /api/export/score?format=pdf&files=one|parts|both&tracks=0,2&name=N&replace=1   writes
+//!                                  the notes into the same folder; the body are the format's
+//!                                  own options (JSON). Answers with an `ExportStart`; then as
+//!                                  with an audio export
 //! POST /api/export?format=F&…&name=N  starts an audio export of the open song (the parameters
 //!                                  of `player::export::request_from`) into the save folder's
 //!                                  `export` (N: the file name, without extension); the music
@@ -272,11 +280,16 @@ impl Host for DevHost {
                     "" => "song",
                     name => name,
                 };
-                let dir = self.save_dir.join("export");
-                std::fs::create_dir_all(&dir).map_err(|e| Failure::Internal(e.to_string()))?;
-                Ok(Some(dir.join(format!("{name}.{}", ask.extension))))
+                let folder = self.export_folder(None)?;
+                Ok(folder.map(|dir| dir.join(format!("{name}.{}", ask.extension))))
             }
         }
+    }
+
+    fn export_folder(&self, _: Option<&Path>) -> Result<Option<PathBuf>, Failure> {
+        let dir = self.save_dir.join("export");
+        std::fs::create_dir_all(&dir).map_err(|e| Failure::Internal(e.to_string()))?;
+        Ok(Some(dir))
     }
 }
 
@@ -418,6 +431,10 @@ const ROUTES: &[(&str, &str, &str)] = &[
     ("POST", "/api/downloads/cancel", "download_cancel"),
     ("POST", "/api/downloads/remove", "download_remove"),
     ("POST", "/api/downloads/answer", "download_answer"),
+    ("GET", "/api/print", "print_layout"),
+    ("GET", "/api/print/page", "print_page"),
+    ("POST", "/api/print/done", "print_done"),
+    ("POST", "/api/export/score", "export_score"),
     ("POST", "/api/export", "export_audio"),
     ("GET", "/api/export/status", "export_status"),
     ("POST", "/api/export/cancel", "export_cancel"),
