@@ -27,6 +27,7 @@ import { SETTING_GROUPS, SETTING_TOPICS, settingShown, SETTINGS } from "../app/s
 import { openPageStyle, STYLE_GROUPS, subjectTitle } from "../app/stylesheet";
 import { panelDefinitions } from "../shell/registry";
 import { commandName, matchesCommand, shortcutCommands, shortcutLabel } from "../shortcuts";
+import { barIndex, barNumber } from "../barnumbers";
 
 export type SearchGroup = "recent" | "goto" | "lyrics" | "commands" | "settings" | "preferences" | "panels" | "tracks";
 
@@ -289,7 +290,7 @@ function sectionResults(hooks: SearchHooks): SearchResult[] {
       key: `section:${section.firstBar}`,
       group: "goto" as const,
       label,
-      detail: m.editCrumbBar({ n: section.firstBar + 1 }),
+      detail: m.editCrumbBar({ n: barNumber(section.firstBar) }),
       terms: lower(`${label} ${m.inspectorSection()}`),
       run: () => hooks.goTo(hooks.cursorAt()?.track ?? 0, section.firstBar),
     };
@@ -304,13 +305,14 @@ function barResult(hooks: SearchHooks, query: string): SearchResult | null {
   const barWord = lower(m.editTabBar());
   if (words !== "" && !barWord.startsWith(lower(words)) && !"bar".startsWith(lower(words))) return null;
   const n = Number(match[1]);
-  if (n < 1 || n > hooks.barCount()) return null;
+  const bar = barIndex(n);
+  if (bar < 0 || bar >= hooks.barCount()) return null;
   return {
     key: `bar:${n}`,
     group: "goto",
     label: m.searchGoToBar({ n }),
     terms: "",
-    run: () => hooks.goTo(hooks.cursorAt()?.track ?? 0, n - 1),
+    run: () => hooks.goTo(hooks.cursorAt()?.track ?? 0, bar),
   };
 }
 
@@ -324,7 +326,7 @@ function lyricResults(hooks: SearchHooks, lyrics: LyricText[], words: string[]):
       key: `lyrics:${l.track}:${l.bar}:${l.line}`,
       group: "lyrics" as const,
       label: l.text,
-      detail: `${m.editCrumbBar({ n: l.bar + 1 })} · ${tracks[l.track]?.name ?? ""}`,
+      detail: `${m.editCrumbBar({ n: barNumber(l.bar) })} · ${tracks[l.track]?.name ?? ""}`,
       terms: lower(l.text),
       run: () => hooks.goTo(l.track, l.bar),
     }));

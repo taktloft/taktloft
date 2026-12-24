@@ -4,8 +4,8 @@
 //! The `<note>` elements of a beat, with their marks.
 
 use model::{
-    Bend, Dynamic, Fade, Grace, KeySignature, NoteEffects, NotePitch, NoteValue, Slap, Stroke,
-    StrokeDirection, StrokeKind, articulation, slide,
+    Bend, Dynamic, Fade, FermataKind, Grace, KeySignature, NoteEffects, NotePitch, NoteValue, Slap,
+    Stroke, StrokeDirection, StrokeKind, articulation, slide,
 };
 use timing::Rational;
 
@@ -93,6 +93,7 @@ pub(crate) struct BeatContext<'a> {
     pub voice: usize,
     pub key: KeySignature,
     pub bracket: Bracket,
+    pub fermata: Option<FermataKind>,
     pub syllables: &'a [Syllable],
 }
 
@@ -121,8 +122,11 @@ pub(crate) fn write_beat(
         xml.empty("rest", &[]);
         xml.text("duration", (staff.units)(piece.length));
         write_value(xml, piece, staff, context, None);
-        if context.bracket != Bracket::default() {
-            xml.inside("notations", &[], |xml| write_bracket(xml, context.bracket));
+        if context.bracket != Bracket::default() || context.fermata.is_some() {
+            xml.inside("notations", &[], |xml| {
+                write_bracket(xml, context.bracket);
+                write_fermata(xml, context.fermata);
+            });
         }
         write_syllables(xml, context.syllables);
         xml.end();
@@ -131,6 +135,16 @@ pub(crate) fn write_beat(
     for (index, note) in beat.notes.iter().enumerate() {
         write_note(xml, piece, staff, context, (index, note));
     }
+}
+
+pub(crate) fn write_fermata(xml: &mut Xml, kind: Option<FermataKind>) {
+    let shape = match kind {
+        None => return,
+        Some(FermataKind::Short) => "angled",
+        Some(FermataKind::Medium) => "normal",
+        Some(FermataKind::Long) => "square",
+    };
+    xml.text("fermata", shape);
 }
 
 fn write_note(
@@ -192,6 +206,7 @@ fn write_note(
         write_slides(xml, &starts, "start");
         if head.is_some() {
             write_bracket(xml, context.bracket);
+            write_fermata(xml, context.fermata);
         }
         write_ornaments(xml, piece, note);
         write_technical(xml, piece, staff, note, head.is_some(), &starts, &stops);

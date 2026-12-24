@@ -8,7 +8,8 @@ use std::fmt::Display;
 
 use model::{
     Beat, Bend, Clef, Duration, Dynamic, Fade, Grace, Hairpin, Id, InstrumentKind, KeySignature,
-    Note, NotePitch, NoteValue, Score, Slap, Staff, StrokeDirection, StrokeKind, Track, spell,
+    Note, NotePitch, NoteValue, Score, Simile, Slap, Staff, StrokeDirection, StrokeKind, Track,
+    spell,
 };
 
 use super::beats::TICKS;
@@ -108,6 +109,9 @@ impl<'a> Music<'a> {
             let id = next(&mut self.counts.bars);
             self.bars.node("Bar", &[("id", &id)], |xml| {
                 xml.leaf("Clef", clef_name(bar.clef));
+                if let Some(simile) = bar.simile {
+                    xml.leaf("SimileMark", simile_name(simile));
+                }
                 xml.leaf("Voices", list(slots));
             });
         }
@@ -135,6 +139,14 @@ impl<'a> Music<'a> {
                 write_rhythm(xml, id, rhythm);
             }
         });
+    }
+}
+
+fn simile_name(simile: Simile) -> &'static str {
+    match simile {
+        Simile::Single => "Simple",
+        Simile::DoubleFirst => "FirstOfDouble",
+        Simile::DoubleSecond => "SecondOfDouble",
     }
 }
 

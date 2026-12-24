@@ -91,6 +91,7 @@ const TESTS = {
   "statusbar.mjs": { args: ["--demo"], seconds: 15 },
   "stylesheet.mjs": { args: ["--demo"], seconds: 25 },
   "tabs.mjs": { own: true, seconds: 25 },
+  "time.mjs": { args: ["--demo"], seconds: 15 },
   "trackmenu.mjs": { args: ["--demo"], seconds: 25 },
   "transport.mjs": { args: ["--demo"], seconds: 20 },
   "tuning.mjs": { args: ["--demo"], seconds: 25 },

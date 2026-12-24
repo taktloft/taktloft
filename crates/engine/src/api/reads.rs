@@ -182,6 +182,11 @@ pub struct BarJson {
     pub triplet_feel: &'static str,
     pub double_bar: bool,
     pub free_time: bool,
+    /// The simile sign of the bar in the cursor's staff (#179).
+    #[ts(type = "SimileName | null")]
+    pub simile: Option<&'static str>,
+    /// The song starts with this bar, a pickup (#399). Its number in the score is 0.
+    pub pickup: bool,
     /// The text above the bar's first beat, in the cursor's staff and voice; null when the bar
     /// has no beat that could carry one (#138).
     pub text: Option<String>,
@@ -226,6 +231,9 @@ pub struct BeatsJson {
     pub tremolo_picking: Tri<u8>,
     /// A ring break on the beat (#697).
     pub ring_break: Tri<bool>,
+    /// The fermata where the beat starts, where the last one starts for a selection (#175).
+    #[ts(type = "FermataName | null")]
+    pub fermata: Option<&'static str>,
     pub stroke: Tri<Option<&'static str>>,
     /// The strums among the beats; null when there is none (#367).
     pub strum: Option<StrumJson>,

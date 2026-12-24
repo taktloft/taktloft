@@ -5,6 +5,8 @@
 // Don't edit: change the Rust side and write it again. `./build.sh check` fails when this file
 // is out of date.
 
+import type { StylesheetChange, StylesheetJson } from "./stylesheet.gen";
+
 // ---- Names (crates/engine/src/api.rs, automation.rs, techniques.rs and the model) ----
 
 /** A note value. */
@@ -13,6 +15,12 @@ export type NoteValueName = "long" | "doubleWhole" | "whole" | "half" | "quarter
 /** The dynamics, softest first. */
 export const DYNAMIC_NAMES = ["ppp", "pp", "p", "mp", "mf", "f", "ff", "fff"] as const;
 export type DynamicName = (typeof DYNAMIC_NAMES)[number];
+
+/** A simile sign: for one bar or for two. */
+export type SimileName = "single" | "double";
+
+/** A fermata: the triangle, the round sign, the square one. */
+export type FermataName = "short" | "medium" | "long";
 
 /** A navigation mark on a bar. */
 export type TargetName = "coda" | "doubleCoda" | "segno" | "segnoSegno" | "fine";
@@ -61,84 +69,6 @@ export const WHAMMY_AMOUNTS = [50, 100, 150, 200, 250] as const;
 
 /** How many times a repeated range can be played (the engine's limit). */
 export const MAX_REPEAT = 32;
-
-/** The paper sizes. */
-export const PAPER_NAMES = ["a4", "a3", "a5", "letter", "legal", "tabloid", "custom"] as const;
-export type PaperName = (typeof PAPER_NAMES)[number];
-
-/** The song's stylesheet (issue #145): page, margins and staff size in millimetres, header and footer texts with %TITLE%-style fields, distances in staff spaces, text sizes in percent, the notation switches and the settings with a few named values. */
-export type StylesheetJson = {
-  paper: PaperName;
-  landscape: boolean;
-  marginTop: number;
-  marginBottom: number;
-  marginLeft: number;
-  marginRight: number;
-  staffSize: number;
-  headerLeft: string;
-  headerCenter: string;
-  headerRight: string;
-  footerLeft: string;
-  footerCenter: string;
-  footerRight: string;
-  hideTabRhythm: boolean;
-  hideChordDiagrams: boolean;
-  hideDynamics: boolean;
-  hideTempo: boolean;
-  barNumbers: boolean;
-  showTitle: boolean;
-  showArtist: boolean;
-  showCredits: boolean;
-  showTuning: boolean;
-  headerFirstPage: boolean;
-  stretchLastSystem: boolean;
-  spreadSystems: boolean;
-  commonTime: boolean;
-  sectionFrame: boolean;
-  tabRests: boolean;
-  tabStems: boolean;
-  tabClef: boolean;
-  flatBeams: boolean;
-  feelMarks: boolean;
-  hairpins: boolean;
-  freeTexts: boolean;
-  lyrics: boolean;
-  pickStrokes: boolean;
-  legatoLetters: boolean;
-  techniqueLines: boolean;
-  chordNames: boolean;
-  chordFingers: boolean;
-  chordOpenMuted: boolean;
-  trackNames: "first" | "every" | "never";
-  barNumbering: "every" | "system" | "five";
-  chordPlace: "above" | "list" | "both";
-  chordSize: "small" | "medium" | "large";
-  chordListSize: "small" | "medium" | "large";
-  chordFrets: "4" | "5" | "6";
-  chordRepeat: "diagram" | "name" | "nothing";
-  font: "sans" | "serif";
-  paperWidth: number;
-  paperHeight: number;
-  systemGap: number;
-  trackDistance: number;
-  staffDistance: number;
-  sizeTitle: number;
-  sizeCredits: number;
-  sizeHeaderFooter: number;
-  sizeTrackNames: number;
-  sizeSections: number;
-  sizeTempo: number;
-  sizeBarNumbers: number;
-  sizeChords: number;
-  sizeFreeText: number;
-  sizeLyrics: number;
-};
-
-/** A change of the stylesheet: the settings it sets; `null` takes one back to its default. */
-export type StylesheetChange = { [K in keyof StylesheetJson]?: StylesheetJson[K] | null };
-
-/** The stylesheet of a song that sets nothing. */
-export const STYLE_DEFAULTS: StylesheetJson = {"barNumbering":"every","barNumbers":true,"chordFingers":true,"chordFrets":"5","chordListSize":"medium","chordNames":true,"chordOpenMuted":true,"chordPlace":"above","chordRepeat":"diagram","chordSize":"medium","commonTime":false,"feelMarks":true,"flatBeams":false,"font":"sans","footerCenter":"%PAGE%/%PAGES%","footerLeft":"%COPYRIGHT%","footerRight":"","freeTexts":true,"hairpins":true,"headerCenter":"","headerFirstPage":false,"headerLeft":"","headerRight":"","hideChordDiagrams":false,"hideDynamics":false,"hideTabRhythm":false,"hideTempo":false,"landscape":false,"legatoLetters":true,"lyrics":true,"marginBottom":15.0,"marginLeft":15.0,"marginRight":15.0,"marginTop":15.0,"paper":"a4","paperHeight":297.0,"paperWidth":210.0,"pickStrokes":true,"sectionFrame":false,"showArtist":true,"showCredits":true,"showTitle":true,"showTuning":true,"sizeBarNumbers":100.0,"sizeChords":100.0,"sizeCredits":100.0,"sizeFreeText":100.0,"sizeHeaderFooter":100.0,"sizeLyrics":100.0,"sizeSections":100.0,"sizeTempo":100.0,"sizeTitle":100.0,"sizeTrackNames":100.0,"spreadSystems":false,"staffDistance":4.5,"staffSize":7.0,"stretchLastSystem":false,"systemGap":4.0,"tabClef":true,"tabRests":true,"tabStems":true,"techniqueLines":true,"trackDistance":6.0,"trackNames":"first"};
 
 // ---- Requests (crates/engine/src/api.rs) ----
 
@@ -262,6 +192,11 @@ export type PartialBeatFx = {
   tremoloPicking?: number | null;
   /** A ring break on the beat (#697). */
   ringBreak?: boolean | null;
+  /**
+   * A fermata where the beat starts, `null` for none (#175). A selection has one, on its last
+   * beat.
+   */
+  fermata?: FermataName | null;
   stroke?: string | null;
   /**
    * How long the strum takes from its first string to its last, in ticks of 960 a quarter
@@ -332,6 +267,13 @@ export type PartialBarJson = {
   doubleBar?: boolean | null;
   /** No meter from here to the next bar without it (#139). */
   freeTime?: boolean | null;
+  /** Makes the song's first bar a pickup bar, or a whole bar again; refused elsewhere. */
+  pickup?: boolean | null;
+  /**
+   * The simile sign (#179) of the target's bars in its staves, in place of their notes;
+   * `null` takes the signs away.
+   */
+  simile?: SimileName | null;
   /** The text above the bar's first beat, in the target's staff and voice (#138). */
   text?: string | null;
 };
@@ -802,6 +744,10 @@ export type BarJson = {
   tripletFeel: TripletFeel;
   doubleBar: boolean;
   freeTime: boolean;
+  /** The simile sign of the bar in the cursor's staff (#179). */
+  simile: SimileName | null;
+  /** The song starts with this bar, a pickup (#399). Its number in the score is 0. */
+  pickup: boolean;
   /**
    * The text above the bar's first beat, in the cursor's staff and voice; null when the bar
    * has no beat that could carry one (#138).
@@ -841,6 +787,8 @@ export type BeatsJson = {
   tremoloPicking: Tri<number>;
   /** A ring break on the beat (#697). */
   ringBreak: Tri<boolean>;
+  /** The fermata where the beat starts, where the last one starts for a selection (#175). */
+  fermata: FermataName | null;
   stroke: Tri<string | null>;
   /** The strums among the beats; null when there is none (#367). */
   strum: StrumJson | null;

@@ -105,11 +105,11 @@ impl<'a> Builder<'a, '_> {
         // Bar number and section name above the first staff.
         let lanes = layout.system_lanes();
         if !layout.staves.is_empty() {
-            if layout.bar_numbered(self.index) {
+            let number = score.bar_number(self.index);
+            if layout.bar_numbered(number) {
                 self.row(0, Row::BarNumber);
-                let number = (self.index + 1).to_string();
                 self.display.text(
-                    &number,
+                    &number.to_string(),
                     0.3,
                     lanes.bar_number,
                     self.text_size(TextStyle::BarNumbers, BAR_NUMBER_SIZE),

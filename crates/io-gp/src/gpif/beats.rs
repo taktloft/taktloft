@@ -8,10 +8,10 @@ use super::parse::{direction, parse_dynamic, parse_note_value};
 use super::xml::{
     child_named, elements, format_error, gpif_id, id_list, missing, parse_attr, text,
 };
-use super::{BarTemplate, BeatTemplate, Importer, Result};
+use super::{BarTemplate, BeatTemplate, Importer, Result, SIMILE};
 use model::{
-    BeatMarks, Bend, Clef, Duration, Dynamic, Fade, Grace, Hairpin, Slap, Stroke, StrokeKind,
-    Tuplet,
+    BeatMarks, Bend, Clef, Duration, Dynamic, Fade, Grace, Hairpin, Simile, Slap, Stroke,
+    StrokeKind, Tuplet,
 };
 use roxmltree::Node;
 use std::collections::HashMap;
@@ -262,6 +262,7 @@ impl Importer {
     pub(super) fn read_bar(&mut self, node: Node) -> Result<BarTemplate> {
         let mut bar = BarTemplate {
             clef: Clef::default(),
+            simile: None,
             voices: Vec::new(),
         };
         for child in elements(node) {
@@ -276,6 +277,18 @@ impl Importer {
                         other => {
                             self.skip(format!("Bar/Clef {other}"));
                             Clef::Treble
+                        }
+                    }
+                }
+                "SimileMark" => {
+                    bar.simile = match text(child) {
+                        "Simple" => Some(Simile::Single),
+                        "FirstOfDouble" => Some(Simile::DoubleFirst),
+                        "SecondOfDouble" => Some(Simile::DoubleSecond),
+                        "None" | "" => None,
+                        _ => {
+                            self.skip(SIMILE.to_string());
+                            None
                         }
                     }
                 }

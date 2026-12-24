@@ -5,9 +5,11 @@
 
 use super::Result;
 use super::xml::{child_text, format_error, parse};
-use model::{DirectionJump, DirectionTarget, Dynamic, NoteValue, StrokeDirection, TripletFeel};
+use model::{
+    DirectionJump, DirectionTarget, Dynamic, FermataKind, NoteValue, StrokeDirection, TripletFeel,
+};
 use roxmltree::Node;
-use timing::TimeSignature;
+use timing::{Rational, TimeSignature};
 
 pub(super) fn parse_note_value(text: &str) -> Result<NoteValue> {
     Ok(match text {
@@ -74,6 +76,22 @@ pub(super) fn parse_triplet_feel(text: &str) -> Option<TripletFeel> {
         "Scottish16th" => TripletFeel::Scottish16th,
         _ => return None,
     })
+}
+
+pub(super) fn parse_fermata(text: &str) -> Option<FermataKind> {
+    Some(match text {
+        "Short" => FermataKind::Short,
+        "Medium" => FermataKind::Medium,
+        "Long" => FermataKind::Long,
+        _ => return None,
+    })
+}
+
+/// A fraction ("1/2").
+pub(super) fn parse_fraction(text: &str) -> Option<Rational> {
+    let (num, den) = text.split_once('/')?;
+    let (num, den): (i32, i32) = (num.trim().parse().ok()?, den.trim().parse().ok()?);
+    (den > 0).then(|| Rational::new(num.into(), den.into()))
 }
 
 pub(super) fn parse_target(text: &str) -> Option<DirectionTarget> {

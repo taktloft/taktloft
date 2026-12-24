@@ -117,8 +117,8 @@ Every track shows tab, standard notation or both ([Track tab](/getting-started/i
 drums show a drum staff. Most marks can be hidden in
 [Page and style](/how-to/stylesheet/#notation). Besides the notes the score draws:
 
-- **Form:** repeat signs with "×3", endings ("1.", "2."), Segno, Coda, D.C., D.S. and Fine,
-  section names, tempo marks, triplet feels and grooves, free time.
+- **Form:** repeat signs with "×3", endings ("1.", "2."), simile signs, Segno, Coda, D.C., D.S. and Fine,
+  section names, tempo marks, triplet feels and grooves, free time, fermatas.
 - **Techniques:** tuplet brackets, grace notes, ties and slurs, hammer-ons and pull-offs ("H", "P"), slides, bends ("full",
   "½") and whammy bar dips, vibrato, palm mute (P.M.), let ring, harmonics, dead notes (x), ghost
   notes in brackets, accents, tremolo picking, trills ("tr"), slap, pop and tap ("S", "P", "T"),
@@ -130,5 +130,5 @@ drums show a drum staff. Most marks can be hidden in
 Marks keep clear of the notes and of each other: labels in one row move apart, very high and low
 notes push what is above and below them away, and a section name is shortened when the next
 section starts soon. In the horizontal line the staves move apart only where something would
-collide, and then stay there while you edit. The Guitar Pro marks still to come (fermatas,
-fingering, wah and others) are on the roadmap: [Guitar Pro parity](/coming-from-guitar-pro/parity/).
+collide, and then stay there while you edit. The Guitar Pro marks still to come (fingering,
+wah and others) are on the roadmap: [Guitar Pro parity](/coming-from-guitar-pro/parity/).

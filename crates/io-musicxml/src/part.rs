@@ -8,12 +8,13 @@ use std::collections::BTreeMap;
 
 use model::{
     ChordDiagram, Clef, Duration, Dynamic, Grace, Hairpin, ImportIssue, ImportReport, KeySignature,
-    NoteValue, Tuplet, articulation,
+    NoteValue, Simile, Tuplet, articulation,
 };
 use timing::Rational;
 
 use crate::marks::{self, Lines, Marks};
 use crate::notes::TYPES;
+use crate::similes::Running;
 use crate::song::Song;
 use crate::xml::{Node, attribute, child, children, content, elements, number, text};
 use crate::{Result, damaged, directions, harmony};
@@ -95,6 +96,8 @@ pub(crate) struct PartMeasure {
     pub marks: Vec<Mark>,
     pub clefs: Vec<Clef>,
     pub key: KeySignature,
+    /// The simile signs by staff; staves without any can be missing.
+    pub similes: Vec<Option<Simile>>,
 }
 
 /// The strings of a staff, lowest first.
@@ -125,6 +128,7 @@ struct Reader<'s> {
     next_clefs: Vec<Option<Clef>>,
     key: KeySignature,
     lines: Lines,
+    similes: Running,
     // In the measure:
     index: usize,
     cursor: Rational,
@@ -155,6 +159,7 @@ pub(crate) fn read(
         next_clefs: Vec::new(),
         key: KeySignature::default(),
         lines: Lines::default(),
+        similes: Running::default(),
         index: 0,
         cursor: Rational::ZERO,
         end: Rational::ZERO,
@@ -233,7 +238,7 @@ impl Reader<'_> {
                 "attributes" => self.attributes(element)?,
                 "direction" => self.direction(element),
                 "harmony" => self.harmony(element),
-                "barline" => self.song.barline(index, element),
+                "barline" => self.song.barline(index, element, self.report),
                 "sound" => {
                     self.sound_changes(element);
                     let at = self.cursor;
@@ -245,6 +250,7 @@ impl Reader<'_> {
         let mut measure = std::mem::take(&mut self.measure);
         measure.clefs.clone_from(&self.clefs);
         measure.key = self.key;
+        measure.similes = self.similes.signs(index, self.report);
         self.data.measures.push(measure);
         self.song.length(index, self.end, implicit);
         Ok(())
@@ -357,10 +363,17 @@ impl Reader<'_> {
             self.strings(details);
         }
         for style in children(node, "measure-style") {
-            for kind in elements(style).filter(|k| k.attribute("type") != Some("stop")) {
+            let starts = |node: Node| node.attribute("type") != Some("stop");
+            for kind in elements(style) {
                 match kind.tag_name().name() {
-                    "measure-repeat" | "beat-repeat" => self.report.add(ImportIssue::SimileMarks),
-                    "slash" => self.report.add(ImportIssue::SlashNotation),
+                    "measure-repeat" => {
+                        let staff = attribute::<usize>(style, "number");
+                        let staff = staff.map(|staff| staff.clamp(1, MAX_STAVES) - 1);
+                        let count = self.clefs.len().max(staff.map_or(0, |staff| staff + 1));
+                        self.similes.read(kind, staff, count, self.index);
+                    }
+                    "beat-repeat" if starts(kind) => self.report.add(ImportIssue::SimileMarks),
+                    "slash" if starts(kind) => self.report.add(ImportIssue::SlashNotation),
                     _ => {}
                 }
             }
@@ -424,6 +437,13 @@ impl Reader<'_> {
         if !chord {
             self.last = Some((at, grace.is_some()));
             self.advance(length)?;
+        }
+        if grace.is_none() {
+            let signs = children(node, "notations").flat_map(|n| children(n, "fermata"));
+            for sign in signs {
+                self.song
+                    .fermata(self.index, (at, at + length), content(sign));
+            }
         }
         let key = (staff, text(node, "voice").to_string());
         let heard = self.heard(node, length.is_zero() && grace.is_none())?;

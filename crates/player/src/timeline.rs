@@ -95,6 +95,8 @@ pub(crate) struct Timeline {
     pub(crate) origin: f64,
     pub(crate) count_in: f64,
     pub(crate) count_in_beats: u32,
+    /// How long one of its beats lasts; the last one is shorter before some pickup bars.
+    pub(crate) count_in_beat: f64,
     pub(crate) speed: f64,
     /// Looped range in performance seconds.
     pub(crate) looping: Option<(f64, f64)>,
@@ -131,8 +133,7 @@ impl Timeline {
     pub(crate) fn status(&self, t: f64) -> Status {
         let t_local = t - self.origin;
         if t_local < self.count_in {
-            let beat_length = self.count_in / f64::from(self.count_in_beats.max(1));
-            let beat = (t_local.max(0.0) / beat_length) as u32 + 1;
+            let beat = (t_local.max(0.0) / self.count_in_beat) as u32 + 1;
             return Status::CountIn {
                 beat: beat.min(self.count_in_beats),
                 beats: self.count_in_beats,

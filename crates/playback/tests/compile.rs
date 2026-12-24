@@ -207,6 +207,8 @@ fn a_notes_own_dynamic_sets_its_velocity() {
             triplet_feel: TripletFeel::None,
             double_bar: false,
             free_time: false,
+            fermatas: Vec::new(),
+            pickup: false,
         }],
         tracks: vec![Track {
             drum_lanes: None,
@@ -230,6 +232,7 @@ fn a_notes_own_dynamic_sets_its_velocity() {
                 tuning: vec![40, 45, 50, 55, 59, 64],
                 capo_fret: 0,
                 bars: vec![Bar {
+                    simile: None,
                     clef: Clef::Treble,
                     voices: vec![Voice { slot: 0, beats }],
                 }],

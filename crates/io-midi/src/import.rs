@@ -60,19 +60,38 @@ pub fn import(file: &[u8]) -> Result<Import> {
     let Importer {
         report, automation, ..
     } = importer;
-    Ok(Import {
-        score: Score {
-            meta: song_info(&file),
-            master_bars: song.master,
-            sections: song.sections,
-            tempo_changes: song.tempo,
-            automation,
-            tracks,
-            mixer: Default::default(),
-            stylesheet: Default::default(),
-        },
-        report,
-    })
+    let mut score = Score {
+        meta: song_info(&file),
+        master_bars: song.master,
+        sections: song.sections,
+        tempo_changes: song.tempo,
+        automation,
+        tracks,
+        mixer: Default::default(),
+        stylesheet: Default::default(),
+    };
+    find_pickup(&mut score);
+    Ok(Import { score, report })
+}
+
+/// MIDI has no pickup bars: a first bar shorter than the second one is what programs write for
+/// one, as long as there are notes in it.
+fn find_pickup(score: &mut Score) {
+    let [first, second, ..] = score.master_bars.as_mut_slice() else {
+        return;
+    };
+    let (own, next) = (first.time_signature, second.time_signature);
+    let bars = score.tracks.iter().flat_map(|t| &t.staves);
+    let mut beats = bars.filter_map(|s| s.bars.first()).flat_map(|b| b.beats());
+    if own.bar_length() >= next.bar_length() || beats.all(|b| b.is_rest()) {
+        return;
+    }
+    (first.time_signature, first.pickup) = (next, true);
+    if score.bar_length(0) != own.bar_length()
+        && let Some(first) = score.master_bars.first_mut()
+    {
+        (first.time_signature, first.pickup) = (own, false);
+    }
 }
 
 /// The first chunk names the song, if it isn't an instrument's.
@@ -343,6 +362,7 @@ impl Importer<'_> {
             .bars
             .iter()
             .map(|_| Bar {
+                simile: None,
                 clef,
                 voices: Vec::new(),
             })

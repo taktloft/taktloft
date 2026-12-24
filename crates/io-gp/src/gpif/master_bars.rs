@@ -3,10 +3,13 @@
 
 //! Reading master bars and the master track (tempo, order of the tracks).
 
-use super::parse::{parse_jump, parse_target, parse_time_signature, parse_triplet_feel};
+use super::parse::{
+    parse_fermata, parse_fraction, parse_jump, parse_target, parse_time_signature,
+    parse_triplet_feel,
+};
 use super::xml::{child_text, elements, id_list, parse, parse_attr, text};
 use super::{Importer, RawTempo, Result};
-use model::{KeySignature, MasterBar, TempoChange, TripletFeel};
+use model::{Fermata, KeySignature, MasterBar, TempoChange, TripletFeel, set_fermata};
 use roxmltree::Node;
 use timing::{Rational, TimeSignature};
 
@@ -24,14 +27,26 @@ pub(crate) fn offset_of(position: f64, bar_length: Rational) -> Rational {
     bar_length * Rational::new((position * GRID as f64).round() as i64, GRID)
 }
 
+/// A fermata; its place is given in quarter notes, its length as a share. `None` if its kind or
+/// place can't be read.
+fn read_fermata(node: Node) -> Option<Fermata> {
+    let quarters = parse_fraction(child_text(node, "Offset")?)?;
+    let length = child_text(node, "Length").and_then(|l| l.parse::<f64>().ok());
+    Some(Fermata {
+        offset: quarters * Rational::new(1, 4),
+        kind: parse_fermata(child_text(node, "Type")?)?,
+        gp_length: length.map(|l| (l * 100.0).round().clamp(0.0, 100.0) as u8),
+    })
+}
+
 pub(super) fn build_tempo_changes(
     im: &mut Importer,
     raw: &[RawTempo],
-    master_bars: &[MasterBar],
+    lengths: &[Rational],
 ) -> Result<Vec<TempoChange>> {
     let mut changes = Vec::with_capacity(raw.len());
     for tempo in raw {
-        let Some(master_bar) = master_bars.get(tempo.bar) else {
+        let Some(&length) = lengths.get(tempo.bar) else {
             im.warn("tempo change after the last bar (ignored)");
             continue;
         };
@@ -52,7 +67,7 @@ pub(super) fn build_tempo_changes(
                 Rational::new(1, 4)
             }
         };
-        let offset = offset_of(tempo.position, master_bar.time_signature.bar_length());
+        let offset = offset_of(tempo.position, length);
         changes.push(TempoChange {
             id: im.ids.next_id(),
             bar: tempo.bar,
@@ -90,9 +105,12 @@ impl Importer {
             triplet_feel: TripletFeel::None,
             double_bar: false,
             free_time: false,
+            fermatas: Vec::new(),
+            pickup: false,
         };
         let mut section = None;
         let mut bar_ids = Vec::new();
+        let mut fermatas = Vec::new();
         for child in elements(node) {
             match child.tag_name().name() {
                 "Time" => bar.time_signature = parse_time_signature(text(child))?,
@@ -146,9 +164,17 @@ impl Importer {
                 },
                 "DoubleBar" => bar.double_bar = true,
                 "FreeTime" => bar.free_time = true,
+                "Fermatas" => fermatas.extend(elements(child).map(read_fermata)),
                 // Beaming rules and display scale: layout, made by our own layout.
                 "XProperties" => {}
                 other => self.skip(format!("MasterBar/{other}")),
+            }
+        }
+        let length = bar.time_signature.bar_length();
+        for fermata in fermatas {
+            match fermata.filter(|f| f.offset >= Rational::ZERO && f.offset < length) {
+                Some(fermata) => set_fermata(&mut bar.fermatas, fermata),
+                None => self.skip("MasterBar/Fermatas/Fermata".to_string()),
             }
         }
         Ok((bar, section, bar_ids))
@@ -164,6 +190,7 @@ impl Importer {
         for child in elements(node) {
             match child.tag_name().name() {
                 "Tracks" => order = Some(id_list(text(child))?),
+                "Anacrusis" => self.pickup = true,
                 "Automations" => {
                     for automation in elements(child) {
                         let kind = child_text(automation, "Type").unwrap_or_default();

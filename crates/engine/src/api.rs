@@ -286,6 +286,11 @@ pub struct PartialBeatFx {
     pub tremolo_picking: Option<u8>,
     /// A ring break on the beat (#697).
     pub ring_break: Option<bool>,
+    /// A fermata where the beat starts, `null` for none (#175). A selection has one, on its last
+    /// beat.
+    #[serde(default, deserialize_with = "double_option")]
+    #[ts(optional, type = "FermataName | null")]
+    pub fermata: Option<Option<String>>,
     #[serde(default, deserialize_with = "double_option")]
     pub stroke: Option<Option<String>>,
     /// How long the strum takes from its first string to its last, in ticks of 960 a quarter
@@ -368,6 +373,13 @@ pub struct PartialBarJson {
     pub double_bar: Option<bool>,
     /// No meter from here to the next bar without it (#139).
     pub free_time: Option<bool>,
+    /// Makes the song's first bar a pickup bar, or a whole bar again; refused elsewhere.
+    pub pickup: Option<bool>,
+    /// The simile sign (#179) of the target's bars in its staves, in place of their notes;
+    /// `null` takes the signs away.
+    #[serde(default, deserialize_with = "double_option")]
+    #[ts(optional, type = "SimileName | null")]
+    pub simile: Option<Option<String>>,
     /// The text above the bar's first beat, in the target's staff and voice (#138).
     pub text: Option<String>,
 }
@@ -710,6 +722,10 @@ pub const VALUE_NAMES: [&str; 11] = [
 pub const DYNAMIC_NAMES: [&str; 8] = ["ppp", "pp", "p", "mp", "mf", "f", "ff", "fff"];
 
 /// The names of [`model::DirectionTarget`] in the inspector's JSON, in the enum's order.
+/// The simile signs: over one bar or over two (#179).
+pub const SIMILE_NAMES: [&str; 2] = ["single", "double"];
+/// The fermatas, in the order of [`model::FermataKind`].
+pub const FERMATA_NAMES: [&str; 3] = ["short", "medium", "long"];
 pub const TARGET_NAMES: [&str; 5] = ["coda", "doubleCoda", "segno", "segnoSegno", "fine"];
 
 /// The names of [`model::DirectionJump`] in the inspector's JSON, in the enum's order.

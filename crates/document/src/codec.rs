@@ -41,8 +41,8 @@ pub use tempo::{
     encode_tempo,
 };
 pub use track::{
-    decode_bar_properties, decode_color, decode_drum_groups, decode_drum_lanes, decode_id,
-    decode_ids, decode_instrument, decode_tuning, encode_bar_properties, encode_color,
+    BarProperties, decode_bar_properties, decode_color, decode_drum_groups, decode_drum_lanes,
+    decode_id, decode_ids, decode_instrument, decode_tuning, encode_bar_properties, encode_color,
     encode_drum_groups, encode_drum_lanes, encode_id, encode_ids, encode_instrument, encode_tuning,
 };
 

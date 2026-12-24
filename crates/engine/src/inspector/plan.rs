@@ -16,9 +16,13 @@ use crate::edit::{self, CursorRef, Problem, Selection};
 use crate::{Error, MAX_FRET, tracks};
 
 use super::effects::{apply_beat_fx, apply_note_fx, drop_strings, refret};
+use super::pickup;
 use super::read::{parse_groove, track_of};
 use super::strings;
-use super::{parse_color, parse_feel, parse_jump, parse_list, parse_target, rejected};
+use super::{
+    parse_color, parse_feel, parse_fermata, parse_jump, parse_list, parse_simile, parse_target,
+    rejected,
+};
 
 /// The master bars a signature change reaches: the target's, and with `UntilNextChange` the
 /// ones after it that had the same value, up to the first that differs.
@@ -151,6 +155,12 @@ pub(super) fn plan(
             }
         }
     }
+    if let Some(kind) = ch.beat_effects.as_ref().and_then(|fx| fx.fermata.as_ref()) {
+        let kind = kind.as_deref().map(parse_fermata).transpose()?;
+        let place = edit::fermata::place(score, cursor, selection)
+            .ok_or_else(|| rejected(Problem::NoBeat, ""))?;
+        ops.push(edit::fermata::set(score, place, kind));
+    }
     if let Some(fx) = &ch.note_effects {
         let notes = edit::target_notes(score, cursor, selection);
         if notes.is_empty() {
@@ -245,6 +255,30 @@ pub(super) fn plan(
         }
         if let Some(v) = bar.free_time {
             properties.free_time = v;
+        }
+        if let Some(on) = bar.pickup
+            && on != properties.pickup
+        {
+            if id != score.master_bars[0].id {
+                return Err(Error::Request("only the first bar can be a pickup".into()));
+            }
+            properties.pickup = on;
+            let (moves, by) = if on {
+                pickup::without_filler(score)
+            } else {
+                pickup::filled_up(score)
+            };
+            ops.extend(moves);
+            // The fermatas stay over their beats; one over a rest that goes, goes.
+            for fermata in &mut properties.fermatas {
+                fermata.offset += by;
+            }
+            properties.fermatas.retain(|f| f.offset >= Rational::ZERO);
+        }
+        if let Some(sign) = &bar.simile {
+            let sign = sign.as_deref().map(parse_simile).transpose()?;
+            let signs = edit::simile::set(score, cursor, selection, sign);
+            ops.extend(signs.map_err(|problem| rejected(problem, ""))?);
         }
         if let Some(text) = &bar.text {
             let content = edit::locate(score, cursor.staff, cursor.bar).map(|here| here.bar);

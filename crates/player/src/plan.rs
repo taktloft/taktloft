@@ -382,6 +382,9 @@ impl Plan {
             loop_occurrences,
             origin,
             count_in_beats: count_in.len() as u32,
+            count_in_beat: count_in
+                .get(1)
+                .map_or(count_in_length, |second| second.start),
             looping: loop_seconds,
             end: origin
                 + count_in_length

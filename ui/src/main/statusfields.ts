@@ -7,6 +7,7 @@
 import { CURSOR_FIELDS, type CursorFieldId, SELECTION_FIELDS, type SelectionFieldId } from "../app/statusbar";
 import type { DurationJson, StatusCursor, StatusInfo, StatusNote } from "../bridge/api";
 import { m } from "../i18n";
+import { barNumber } from "../barnumbers";
 
 export interface StatusField {
   id: CursorFieldId | SelectionFieldId;
@@ -72,7 +73,7 @@ function cursorField(id: CursorFieldId, info: StatusInfo, cursor: StatusCursor):
       if (!info.track) return null;
       return { id, caption: "", value: info.track.name || m.trackUnnamed({ number: info.track.index + 1 }) };
     case "bar":
-      return { id, caption: m.statusFieldBar(), value: m.statusOfN({ n: String(info.bar + 1), total: String(info.bars) }) };
+      return { id, caption: m.statusFieldBar(), value: m.statusOfN({ n: String(barNumber(info.bar)), total: String(barNumber(info.bars - 1)) }) };
     case "beat": {
       const value = cursor.beat === null ? m.statusBeatEnd() : m.statusOfN({ n: String(cursor.beat), total: String(cursor.beats) });
       return { id, caption: m.statusFieldBeat(), value };
@@ -93,8 +94,8 @@ function selectionField(id: SelectionFieldId, info: StatusInfo): StatusField | n
   if (!selection) return null;
   switch (id) {
     case "bars": {
-      const first = selection.firstBar + 1;
-      const last = selection.lastBar + 1;
+      const first = barNumber(selection.firstBar);
+      const last = barNumber(selection.lastBar);
       const count = last - first + 1;
       const value = count === 1 ? m.statusOneBar({ bar: first }) : m.statusBarRange({ count, first, last });
       return { id, caption: m.statusFieldBars(), value };

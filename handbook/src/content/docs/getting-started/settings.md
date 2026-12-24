@@ -89,8 +89,8 @@ The topic **Notation** switches the red marks in the score on and off. They only
 something out: Taktloft never changes the notes, and print and export leave the marks out.
 
 - **Bars that are too full or too short:** the bar line after the bar is red if its beats don't
-  fill the time signature exactly. The first bar may be short (a pickup), and so may a bar in
-  free time.
+  fill the time signature exactly. A [pickup bar](/how-to/pickup-bars/) may be short, and so may a
+  bar in free time.
 - **Notes the instrument can't play:** a fret above the 24th on a guitar, a bass or a banjo, or a
   pitch outside the range of an acoustic instrument, such as a violin's note below its lowest
   string. Synthesizers and voices have no limit.

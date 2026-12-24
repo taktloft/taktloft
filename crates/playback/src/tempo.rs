@@ -7,7 +7,7 @@
 //! Tempo is piecewise constant or ramps linearly from one change to the next. A ramp is linear
 //! in musical time (the tempo rises by the same amount every beat), which makes both
 //! directions closed-form: the time spent over a span is the integral of 1/tempo, a
-//! logarithm.
+//! logarithm. A fermata holds the music by a factor over its span ([`TempoMap::held`]).
 
 use timing::Rational;
 
@@ -35,6 +35,8 @@ struct Segment {
     seconds: f64,
     from_qpm: f64,
     to_qpm: f64,
+    /// How many times as long as the tempo says it lasts: 1 except under a fermata.
+    stretch: f64,
 }
 
 impl Segment {
@@ -42,11 +44,38 @@ impl Segment {
         self.length.is_finite() && (self.to_qpm - self.from_qpm).abs() > 1e-9
     }
 
+    /// The two parts of the segment before and after `x` whole notes into it; the second one's
+    /// start in seconds is set later.
+    fn split(self, x: Rational) -> (Segment, Segment) {
+        let at = x.to_f64();
+        let qpm = self.written_qpm_at(at);
+        let before = Segment {
+            length: at,
+            to_qpm: qpm,
+            ..self
+        };
+        let after = Segment {
+            start: self.start + x,
+            length: self.length - at,
+            from_qpm: qpm,
+            ..self
+        };
+        (before, after)
+    }
+
     /// Seconds from the segment start to `x` whole notes into it. Before the start (a
     /// count-in before the first segment) the tempo is the segment's first: a ramp doesn't
     /// reach back (#636: extending it gave no time, or not a number).
     fn seconds_at(&self, x: f64) -> f64 {
-        if !self.ramps() || x < 0.0 {
+        if x < 0.0 {
+            // A fermata doesn't reach back either.
+            return x * WHOLE_AT_ONE_QPM / self.from_qpm;
+        }
+        self.stretch * self.unheld_seconds_at(x)
+    }
+
+    fn unheld_seconds_at(&self, x: f64) -> f64 {
+        if !self.ramps() {
             return x * WHOLE_AT_ONE_QPM / self.from_qpm;
         }
         let slope = (self.to_qpm - self.from_qpm) / self.length;
@@ -56,7 +85,11 @@ impl Segment {
 
     /// Whole notes from the segment start after `t` seconds (inverse of `seconds_at`).
     fn position_at(&self, t: f64) -> f64 {
-        if !self.ramps() || t < 0.0 {
+        if t < 0.0 {
+            return t * self.from_qpm / WHOLE_AT_ONE_QPM;
+        }
+        let t = t / self.stretch;
+        if !self.ramps() {
             return t * self.from_qpm / WHOLE_AT_ONE_QPM;
         }
         let slope = (self.to_qpm - self.from_qpm) / self.length;
@@ -64,12 +97,21 @@ impl Segment {
         (qpm - self.from_qpm) / slope
     }
 
-    fn qpm_at(&self, x: f64) -> f64 {
+    fn written_qpm_at(&self, x: f64) -> f64 {
         if !self.ramps() {
             return self.from_qpm;
         }
         self.from_qpm + (self.to_qpm - self.from_qpm) * x / self.length
     }
+}
+
+/// A stretch of the performance timeline that a fermata holds.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Held {
+    pub start: Rational,
+    pub end: Rational,
+    /// How many times as long as the tempo says it lasts.
+    pub stretch: f64,
 }
 
 /// Converts between performance time and seconds.
@@ -122,11 +164,55 @@ impl TempoMap {
                 seconds,
                 from_qpm: p.qpm,
                 to_qpm,
+                stretch: 1.0,
             };
             if length.is_finite() {
                 seconds += segment.seconds_at(length);
             }
             segments.push(segment);
+        }
+        TempoMap { segments }
+    }
+
+    /// The map with the music held in these places (in order, without overlaps): there it
+    /// takes longer than its tempo says.
+    pub fn held(self, holds: &[Held]) -> TempoMap {
+        if holds.is_empty() {
+            return self;
+        }
+        let mut segments = Vec::with_capacity(self.segments.len() + 2 * holds.len());
+        for mut segment in self.segments {
+            for hold in holds {
+                let end = segment.start.to_f64() + segment.length;
+                if hold.end <= segment.start || hold.start.to_f64() >= end {
+                    continue;
+                }
+                if hold.start > segment.start {
+                    let (before, rest) = segment.split(hold.start - segment.start);
+                    segments.push(before);
+                    segment = rest;
+                }
+                let held = Segment {
+                    stretch: hold.stretch,
+                    ..segment
+                };
+                if hold.end.to_f64() >= end {
+                    segment = held;
+                    break;
+                }
+                let (inside, _) = held.split(hold.end - segment.start);
+                let (_, rest) = segment.split(hold.end - segment.start);
+                segments.push(inside);
+                segment = rest;
+            }
+            segments.push(segment);
+        }
+        let mut seconds = 0.0;
+        for segment in &mut segments {
+            segment.seconds = seconds;
+            if segment.length.is_finite() {
+                seconds += segment.seconds_at(segment.length);
+            }
         }
         TempoMap { segments }
     }
@@ -150,10 +236,19 @@ impl TempoMap {
         s.start.to_f64() + s.position_at(seconds - s.seconds)
     }
 
-    /// Quarter notes per minute at `position`.
+    /// Quarter notes per minute at `position` as written, whether or not a fermata holds the
+    /// music there.
+    pub fn written_qpm(&self, position: Rational) -> f64 {
+        let s = self.segment_at(position);
+        s.written_qpm_at((position - s.start).to_f64())
+    }
+
+    /// Quarter notes per minute at `position` as they sound: under a fermata fewer than
+    /// written.
     pub fn qpm(&self, position: Rational) -> f64 {
         let s = self.segment_at(position);
-        s.qpm_at((position - s.start).to_f64())
+        let stretch = if position < s.start { 1.0 } else { s.stretch };
+        self.written_qpm(position) / stretch
     }
 }
 

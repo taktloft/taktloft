@@ -70,9 +70,23 @@ fn a_bar_with_too_many_or_too_few_beats_has_a_red_bar_line() {
 
 #[test]
 fn a_pickup_a_rest_and_free_time_may_be_short() {
-    // The first bar may be short, but not too full.
-    assert_eq!(red_bars(&quarters(&[1, 4]), BARS), [0_usize; 0]);
-    assert_eq!(red_bars(&quarters(&[5, 4]), BARS), [0]);
+    // A first bar may be short as a pickup bar only, and then not too full either.
+    assert_eq!(red_bars(&quarters(&[1, 4]), BARS), [0]);
+    let pickup = |beats| {
+        let mut score = quarters(&[beats, 4]);
+        score.master_bars[0].pickup = true;
+        score
+    };
+    assert_eq!(red_bars(&pickup(1), BARS), [0_usize; 0]);
+    assert_eq!(red_bars(&pickup(5), BARS), [0]);
+    // A track that stops before the longest one is fine.
+    let mut two = pickup(1);
+    let mut longer = pickup(2).tracks.remove(0);
+    let mut ids = IdGen::new(7);
+    longer.id = ids.next_id();
+    longer.staves[0].id = ids.next_id();
+    two.tracks.push(longer);
+    assert_eq!(red_bars(&two, BARS), [0_usize; 0]);
 
     let mut score = quarters(&[4, 3, 3, 5]);
     score.tracks[0].staves[0].bars[1].voices[0]
@@ -82,6 +96,25 @@ fn a_pickup_a_rest_and_free_time_may_be_short() {
     score.master_bars[2].free_time = true;
     score.master_bars[3].free_time = true;
     assert_eq!(red_bars(&score, BARS), [3]);
+}
+
+#[test]
+fn simile_signs_and_whole_tuplets_are_not_marked() {
+    let mut score = quarters(&[4, 0, 0, 0, 6, 5]);
+    let bars = &mut score.tracks[0].staves[0].bars;
+    bars[1].simile = Some(model::Simile::Single);
+    bars[2].simile = Some(model::Simile::DoubleFirst);
+    bars[3].simile = Some(model::Simile::DoubleSecond);
+    // Six quarters in the time of four fill the bar, five don't.
+    for bar in &mut bars[4..] {
+        for beat in &mut bar.voices[0].beats {
+            beat.duration.tuplet = Some(model::Tuplet {
+                actual: 3,
+                normal: 2,
+            });
+        }
+    }
+    assert_eq!(red_bars(&score, BARS), [5]);
 }
 
 #[test]
