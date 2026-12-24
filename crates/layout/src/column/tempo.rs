@@ -250,13 +250,14 @@ impl Builder<'_, '_> {
             after += dot.width() * TEMPO_NOTE;
         }
         let count = format!(" = {}", mark.count);
-        after = self
+        after += self
             .display
             .text(&count, after, baseline, TEMPO_TEXT, color::INK);
         if let Some(ramp) = mark.ramp {
-            after = self
+            after += PART_GAP;
+            after += self
                 .display
-                .text(ramp, after + PART_GAP, baseline, TEMPO_TEXT, color::INK);
+                .text(ramp, after, baseline, TEMPO_TEXT, color::INK);
         }
         after
     }

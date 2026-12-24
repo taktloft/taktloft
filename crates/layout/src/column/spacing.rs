@@ -18,6 +18,8 @@ impl<'a> Builder<'a, '_> {
             _ => None,
         };
         let time = match previous {
+            // Free time has no meter.
+            None if master.free_time => None,
             // Where free time ends, the meter is written again.
             Some(p)
                 if p.time_signature == master.time_signature

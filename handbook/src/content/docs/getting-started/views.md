@@ -43,8 +43,8 @@ pages it starts with **Page width** and **Whole page**.
 When you choose one of the page views and its pages are larger than the window has room for,
 they are made smaller: to the window's width one below the other, to a whole page side by side,
 to two pages beside each other in the grid. When the room changes, for example because a panel
-opens beside them, they are fitted again; the same goes for **Page width** and **Whole page**. A
-size you set yourself stays. The next view has the size from before again, unless you zoomed in
+opens beside them, or the paper changes, they are fitted again; the same goes for **Page width** and
+**Whole page**. A size you set yourself stays. The next view has the size from before again, unless you zoomed in
 between.
 
 ## Scrolling
@@ -117,13 +117,13 @@ drums show a drum staff. Most marks can be hidden in
 [Page and style](/how-to/stylesheet/#notation). Besides the notes the score draws:
 
 - **Form:** repeat signs with "×3", endings ("1.", "2."), Segno, Coda, D.C., D.S. and Fine,
-  section names, tempo marks.
-- **Techniques:** ties and slurs, hammer-ons and pull-offs ("H", "P"), slides, bends ("full",
+  section names, tempo marks, triplet feels and grooves, free time.
+- **Techniques:** tuplet brackets, grace notes, ties and slurs, hammer-ons and pull-offs ("H", "P"), slides, bends ("full",
   "½") and whammy bar dips, vibrato, palm mute (P.M.), let ring, harmonics, dead notes (x), ghost
   notes in brackets, accents, tremolo picking, trills ("tr"), slap, pop and tap ("S", "P", "T"),
   strokes and arpeggios.
 - **Dynamics:** *ppp* to *fff*, crescendo and decrescendo hairpins, fades and volume swells.
-- **Text:** tuplet brackets, grace notes, chord names and diagrams
+- **Text:** [text above a beat](/how-to/text-and-free-time/), chord names and diagrams
   ([Chord diagrams](/how-to/chord-diagrams/)) and lyrics ([Lyrics](/how-to/lyrics/)).
 
 Marks keep clear of the notes and of each other: labels in one row move apart, very high and low

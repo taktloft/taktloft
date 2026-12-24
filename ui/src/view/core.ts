@@ -115,7 +115,7 @@ export abstract class ViewCore {
 
   /** Called after every zoom change (the toolbar shows the zoom). */
   onZoom: () => void = () => undefined;
-  /** The view got another size, with pages in it: fitted ones are fitted again. */
+  /** The view or its pages got another size: fitted pages are fitted again. */
   onPagesResized: () => void = () => undefined;
   /** The pages changed (or there are none any more). */
   onPaper: () => void = () => undefined;

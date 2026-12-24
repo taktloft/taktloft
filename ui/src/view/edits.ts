@@ -56,7 +56,7 @@ export abstract class ViewEdits extends ViewDraw {
       const buffer = await this.transport.edit(command instanceof Uint8Array ? command : encodeEdit(command));
       const response = performance.now();
       const update = decodeUpdate(buffer);
-      this.apply(update);
+      this.applyEdit(update);
       after?.();
       this.drawNow();
       const drawn = performance.now();

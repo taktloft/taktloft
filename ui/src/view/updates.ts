@@ -100,6 +100,15 @@ export abstract class ViewUpdates extends ViewTexts {
     if (update.cursor || update.selection || update.flags & FLAG_RESET) this.notifyTarget();
   }
 
+  /** An edit's update. Where it gave the pages another size (the paper, its orientation, the
+   * staff height), fitted pages are fitted again. */
+  protected applyEdit(update: Update): void {
+    const before = this.paper;
+    this.apply(update);
+    const now = this.paper;
+    if (before && now && (before.width !== now.width || before.height !== now.height)) this.onPagesResized();
+  }
+
   /** The horizontal view: where its staves are. Their places are part of `system` there. */
   private placeLine(system: System, line: { height: number; staffTops: number[] }): void {
     if (system.height === line.height && system.staves.every((s, k) => s.top === line.staffTops[k])) return;
@@ -231,7 +240,7 @@ export abstract class ViewUpdates extends ViewTexts {
   /** Applies an update the engine sent for a request that wasn't an edit command (inspector
    * and drum grid writes): the same as the answer to an edit. */
   applyExternal(buffer: ArrayBuffer): void {
-    this.apply(decodeUpdate(buffer));
+    this.applyEdit(decodeUpdate(buffer));
     this.drawNow();
   }
 
