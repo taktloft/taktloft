@@ -15,16 +15,21 @@ use timing::{Rational, TimeSignature};
 
 /// Where in a bar something is, from its position as a fraction of the bar: on a grid of 1/1920
 /// of a whole note if it is there as exactly as the file can say it, else on one of 1/1920 of
-/// the bar. Both are finer than any note Guitar Pro can write.
+/// the bar. Both are finer than any note Guitar Pro can write. The answer is a fixed point: its
+/// own position gives it again, also in a pickup bar of any length (#765).
 pub(crate) fn offset_of(position: f64, bar_length: Rational) -> Rational {
     const GRID: i64 = 1920;
     const NEAR: f64 = 0.0078125;
     let position = position.clamp(0.0, 1.0);
-    let steps = position * bar_length.to_f64() * GRID as f64;
-    if (steps - steps.round()).abs() < NEAR {
-        return Rational::new(steps.round() as i64, GRID);
-    }
-    bar_length * Rational::new((position * GRID as f64).round() as i64, GRID)
+    let on_grid = |offset: f64| {
+        let steps = offset * GRID as f64;
+        let near = (steps - steps.round()).abs() < NEAR;
+        near.then(|| Rational::new(steps.round() as i64, GRID))
+    };
+    on_grid(position * bar_length.to_f64()).unwrap_or_else(|| {
+        let share = bar_length * Rational::new((position * GRID as f64).round() as i64, GRID);
+        on_grid(share.to_f64()).unwrap_or(share)
+    })
 }
 
 /// A fermata; its place is given in quarter notes, its length as a share. `None` if its kind or
@@ -243,5 +248,29 @@ mod tests {
         assert_eq!(offset(1.5), Rational::new(2, 2560));
         assert_eq!(offset(2000.0), Rational::new(3, 4));
         assert_eq!(offset(-1.0), Rational::ZERO);
+    }
+
+    #[test]
+    fn a_place_stays_where_it_is_when_read_again() {
+        // 346283/327680 is a share of this bar, and almost 2029/1920 (#765).
+        let length = Rational::new(346283, 1024);
+        let share = 6.0 / 1920.0;
+        assert_eq!(
+            length * Rational::new(6, 1920),
+            Rational::new(346283, 327680)
+        );
+        // Just beside the share: too far from the grid itself, but the share isn't.
+        let beside = share + 0.01 / 1920.0 / length.to_f64();
+        assert_eq!(offset_of(beside, length), Rational::new(2029, 1920));
+        assert_eq!(offset_of(share, length), Rational::new(2029, 1920));
+    }
+
+    proptest::proptest! {
+        #[test]
+        fn any_place_is_a_fixed_point(position in 0.0..=1.0, num in 1i64..4096, den in 0u32..12) {
+            let length = Rational::new(num, 1 << den);
+            let once = offset_of(position, length);
+            proptest::prop_assert_eq!(offset_of(once.to_f64() / length.to_f64(), length), once);
+        }
     }
 }
