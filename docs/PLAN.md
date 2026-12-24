@@ -279,12 +279,12 @@ families with first choices, licences and issues (#207–#233): [`plan/sound.md`
 
 ## 13. File formats
 
-GP7/8 `.gp`, GP6 `.gpx` and GP3–5 are read (GP3/GP4 #158); `.gp` is written (experimental, #161). The native
+GP3–8 (#158), MuseScore (#160) and TuxGuitar (#165) are read; `.gp` is written (experimental, #161). The native
 **`.tlft`** is a ZIP: manifest, CRDT snapshot, content-addressed blobs, a format level, an
 autosave journal ([ADR 0007](adr/0007-native-file-format.md)). MIDI and MusicXML 4 are
-read and written (#154, #155). M05 adds PDF/print, SVG/PNG, audio export and more importers;
+read and written (#154, #155); PDF, print (#151, #152) and audio (#157) written; SVG/PNG #153;
 DAWproject is M13. Testing: private corpus, alphaTab's files as fixtures, fuzzing (#170), round
-trips, golden images (#169). Full table: [`plan/architecture.md`](plan/architecture.md).
+trips, golden images (#169). Table: [`plan/architecture.md`](plan/architecture.md).
 
 ## 14. Collaboration (M10, M12) and 15. DAW features (M13)
 
