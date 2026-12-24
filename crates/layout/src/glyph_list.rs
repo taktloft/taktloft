@@ -119,6 +119,8 @@ pub enum Smufl {
     MetAugmentationDot,
     StringsDownBow,
     StringsUpBow,
+    TimeSigCommon,
+    TimeSigCutCommon,
 }
 
 /// Every [`Smufl`] glyph with its SMuFL name and code point, in the order of the enum.
@@ -230,9 +232,21 @@ pub const SMUFL_GLYPHS: &[(Smufl, &str, u32)] = &[
     (Smufl::MetAugmentationDot, "metAugmentationDot", 0xECB7),
     (Smufl::StringsDownBow, "stringsDownBow", 0xE610),
     (Smufl::StringsUpBow, "stringsUpBow", 0xE612),
+    (Smufl::TimeSigCommon, "timeSigCommon", 0xE08A),
+    (Smufl::TimeSigCutCommon, "timeSigCutCommon", 0xE08B),
 ];
 
-/// Characters drawn from the text font (Noto Sans SemiBold): printable ASCII, Latin-1 and the
-/// en dash (alternate endings "1.–3."). Their glyph numbers follow the SMuFL glyphs, in the
-/// order of these ranges.
-pub const TEXT_RANGES: &[(u32, u32)] = &[(0x20, 0x7E), (0xA0, 0xFF), (0x2013, 0x2013)];
+/// Characters drawn from a text font: printable ASCII, Latin-1, Latin Extended-A (names and
+/// titles), dashes, quotation marks and the ellipsis. Their glyph numbers follow the SMuFL
+/// glyphs, in the order of these ranges: first all of Noto Sans SemiBold, then all of Noto
+/// Serif SemiBold ([`TEXT_FACES`]).
+pub const TEXT_RANGES: &[(u32, u32)] = &[
+    (0x20, 0x7E),
+    (0xA0, 0x17F),
+    (0x2013, 0x2014),
+    (0x2018, 0x201E),
+    (0x2026, 0x2026),
+];
+
+/// How many text fonts the atlas has.
+pub const TEXT_FACES: u32 = 2;

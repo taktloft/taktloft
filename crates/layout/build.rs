@@ -41,7 +41,11 @@ const GAP: u32 = 1;
 const ATLAS_WIDTH: u32 = 1024;
 
 const BRAVURA: &str = "fonts/Bravura.otf";
-const TEXT_FONT: &str = "fonts/NotoSans-SemiBold.ttf";
+/// The text fonts, as many as `TEXT_FACES`.
+const TEXT_FONTS: [&str; 2] = [
+    "fonts/NotoSans-SemiBold.ttf",
+    "fonts/NotoSerif-SemiBold.ttf",
+];
 
 /// One glyph's distance field and metrics. Lengths in em, y upwards (font convention).
 struct Generated {
@@ -59,14 +63,18 @@ struct Generated {
 fn main() {
     println!("cargo::rerun-if-changed=src/glyph_list.rs");
     println!("cargo::rerun-if-changed={BRAVURA}");
-    println!("cargo::rerun-if-changed={TEXT_FONT}");
+    for font in TEXT_FONTS {
+        println!("cargo::rerun-if-changed={font}");
+    }
 
     let bravura = std::fs::read(BRAVURA).expect("Bravura is in fonts/");
-    let text = std::fs::read(TEXT_FONT).expect("the text font is in fonts/");
-    let faces = [
-        Face::parse(&bravura, 0).expect("Bravura parses"),
-        Face::parse(&text, 0).expect("the text font parses"),
-    ];
+    let text = TEXT_FONTS.map(|font| std::fs::read(font).expect("the text fonts are in fonts/"));
+    let mut faces = vec![Face::parse(&bravura, 0).expect("Bravura parses")];
+    faces.extend(
+        text.iter()
+            .map(|font| Face::parse(font, 0).expect("a text font parses")),
+    );
+    assert_eq!(faces.len(), 1 + TEXT_FACES as usize);
 
     // (face, character, pixels per em) for every glyph, in glyph-number order.
     let mut sources: Vec<(usize, char, f64)> = Vec::new();
@@ -74,9 +82,11 @@ fn main() {
         assert_eq!(*glyph as usize, index, "{name} is out of order");
         sources.push((0, char::from_u32(*code).unwrap(), MUSIC_PX_PER_EM));
     }
-    for &(first, last) in TEXT_RANGES {
-        for code in first..=last {
-            sources.push((1, char::from_u32(code).unwrap(), TEXT_PX_PER_EM));
+    for face in 1..faces.len() {
+        for &(first, last) in TEXT_RANGES {
+            for code in first..=last {
+                sources.push((face, char::from_u32(code).unwrap(), TEXT_PX_PER_EM));
+            }
         }
     }
 
@@ -117,7 +127,7 @@ fn main() {
         x += glyph.width + GAP;
         shelf_height = shelf_height.max(glyph.height);
     }
-    let atlas_height = (y + shelf_height + GAP).next_power_of_two();
+    let atlas_height = (y + shelf_height + GAP).next_multiple_of(64);
 
     let mut atlas = vec![0u8; (ATLAS_WIDTH * atlas_height * 3) as usize];
     for (glyph, &(gx, gy)) in generated.iter().zip(&positions) {
@@ -176,7 +186,7 @@ fn main() {
 /// A glyph's outline as Rust source: `PathCommand`s in font units.
 fn outline(face: &Face, character: char) -> String {
     // `glyphs::OUTLINE_UNITS_PER_EM`.
-    assert_eq!(face.units_per_em(), 1000, "both fonts have 1,000 units");
+    assert_eq!(face.units_per_em(), 1000, "every font has 1,000 units");
     let mut out = Outline(String::new());
     if let Some(id) = face.glyph_index(character) {
         face.outline_glyph(id, &mut out);

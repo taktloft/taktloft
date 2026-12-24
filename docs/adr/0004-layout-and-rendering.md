@@ -99,7 +99,8 @@ Facts used here, with sources: [`knowledge/tauri-webview.md`](../../knowledge/ta
    matters: with 860 KB batches an edit typed during loading waited up to 11 ms behind one.
 
 9. **Glyphs from an MSDF atlas made at build time.** Bravura 1.482 for music, Noto Sans
-   SemiBold for tab numbers and text, both SIL OFL, committed unchanged in
+   SemiBold (or Noto Serif SemiBold, a setting of the song, #146) for tab numbers and text, all
+   SIL OFL, committed unchanged in
    `crates/layout/fonts/` with their licences. `crates/layout/build.rs` turns the 67 SMuFL
    glyphs and the Latin-1 characters into multi-channel signed distance fields with `fdsm`
    (pure Rust, MIT) and packs them into a 1024 × 512 RGB atlas (16 px per staff space, range
