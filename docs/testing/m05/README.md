@@ -222,6 +222,9 @@ out or guessed stays until you close it; close it before you open the next file.
       and slide in bar 2, "P.M." and "let ring" in bar 3; chords, strums and the words "One two three four"
       in bars 5–6 (they repeat with two endings), a second voice in bar 7, "the end" over bar 10.
       <kbd>Ctrl</kbd>+<kbd>S</kbd> asks for a name for a `.tlft` file; the `.tg` file stays as it is.
+- [ ] **`import-tuxguitar-reverb.tg`** (#757), the same song with a muted bass and reverb on the guitar: the
+      **M** of the bass is on, and a message says: "Not in the song, because Taktloft can't take it over:
+      chorus, reverb, phaser and tremolo of tracks."
 - [ ] **`import-tuxguitar-1.2.tg`**, the old format: the same song.
 - [ ] **`import-guitar-pro-4.gp4`** (#158): the same song, with one voice in bar 7.
 - [ ] **`import-guitar-pro-3.gp3`** (#158): the same notes with fewer marks. A message says: "Not in the

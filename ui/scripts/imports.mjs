@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Taktloft contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Files of other programs (#154, #155, #158, #163, #165): Open… and dropping take them, each in a tab of its
+// Files of other programs (#154, #155, #158, #163, #165, #757): Open… and dropping take them, each in a tab of its
 // own, and a message says what the import left out, only when there is something. Needs
 // `tools/devserver` with the demo song.
 //
@@ -61,6 +61,11 @@ check("the message names what is missing", (await said.catch(() => null)) !== nu
 for (const name of ["import-guitar-pro-4.gp4", "import-tuxguitar.tg", "import-tuxguitar-1.2.tg"]) {
   check(`${name} opens`, await open(name, band));
 }
+check("a TuxGuitar file with reverb opens", await open("import-tuxguitar-reverb.tg", band));
+const effects = page.getByText("chorus, reverb, phaser and tremolo of tracks").first();
+check("the message names the effects", (await effects.waitFor({ timeout: 5000 }).catch(() => null)) !== null);
+const muted = await page.evaluate(async () => (await (await fetch("api/mixer")).json()).tracks.map((t) => t.mute).join());
+check("and the bass is muted", muted === "false,true,false", muted);
 check("a MIDI file opens", await open("import-midi.mid", band));
 check("a MusicXML file from MuseScore opens", await open("import-musicxml.mxl", "Voice,Piano"));
 check("a MuseScore file opens", await open("import-musescore-3.mscz", "Guitar,Drums"));

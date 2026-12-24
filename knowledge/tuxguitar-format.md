@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-23
+updated: 2026-12-24
 area: formats
 ---
 
@@ -41,6 +41,10 @@ song written by hand, saved by that code in all six versions, imports alike from
   General MIDI note.
 - **Harmonics:** `data` is an index into the frets 12, 9, 5, 7, 4, 3 above the note.
 - **Track offset:** semitones added to the sound: up is a capo, down a lower tuning.
+- **Mute and solo:** in format 2.0 `<soloMute>` of a track, "solo" or "mute"; in the binary formats
+  bits 0x01 (solo) and 0x02 (mute) of the track's flags, in 1.0 of the byte in front of its channel.
+  Chorus, reverb, phaser and tremolo are channel values, 0 without the effect. **verified**:
+  `TGSongReaderImpl`, `TGStream` (all versions) and `TGChannel` on `master`, read 2026-12-24
 - **Strum:** the value is a note length; TuxGuitar waits an eighth of it from string to string.
 
 ## Open questions
@@ -50,4 +54,5 @@ song written by hand, saved by that code in all six versions, imports alike from
 
 ## Changelog
 
+- 2026-12-24: mute, solo and channel effects (#757)
 - 2026-12-23: created for the import (#165)
