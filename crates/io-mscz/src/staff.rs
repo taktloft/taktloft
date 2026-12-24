@@ -525,7 +525,11 @@ impl Reader<'_> {
                 let kind: u8 = line.and_then(|l| number(l, "subtype")).unwrap_or(0);
                 self.wedges += 1;
                 let number = self.wedges;
-                self.mark(place, voice, Mark::Wedge(Some(kind.is_multiple_of(2)), number));
+                self.mark(
+                    place,
+                    voice,
+                    Mark::Wedge(Some(kind.is_multiple_of(2)), number),
+                );
                 let mut end = until;
                 if end.at.is_zero() && end.measure > place.measure {
                     // At the end of the measure before.
