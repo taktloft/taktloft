@@ -487,6 +487,14 @@ fn a_beat_cut_at_a_bar_line_is_held() {
         ..Default::default()
     };
     let whole = effects.clone();
+    beat.stroke = Some(Stroke {
+        direction: StrokeDirection::Down,
+        kind: StrokeKind::Pick,
+    });
+    beat.text = "Text".to_string();
+    beat.lyrics = vec!["La".to_string()];
+    beat.marks.slap = Some(model::Slap::Pop);
+    beat.marks.ring_break = true;
     let mut pieces = Vec::new();
     let half = Rational::new(1, 2);
     cut(&beat, half, (true, false), &mut pieces);
@@ -501,6 +509,19 @@ fn a_beat_cut_at_a_bar_line_is_held() {
     };
     assert_eq!(start.notes[0].effects, first);
     assert!(!start.notes[0].tied);
+    assert_eq!(start.id, beat.id);
+    let says = |beat: &Beat| {
+        let marks = &beat.marks;
+        let texts = (beat.text.len(), beat.lyrics.len());
+        (
+            beat.stroke.is_some(),
+            texts,
+            marks.slap.is_some(),
+            marks.ring_break,
+        )
+    };
+    assert_eq!(says(start), (true, (4, 1), true, false));
+    assert_eq!(says(end), (false, (0, 0), false, true));
     let last = model::NoteEffects {
         accent_flags: 0,
         tapped: false,

@@ -36,7 +36,8 @@ fn bar(song: &mut Song, clef: Clef, voices: &[(u8, &[(NoteValue, u8)])]) -> Bar 
     Bar { clef, voices }
 }
 
-/// Lengths and pitches, `-` for a rest and `~` for a note that is held.
+/// Lengths and pitches, `-` for a rest, `~` for a note that is held and `!` for a beat
+/// that stops what rings.
 fn text(bars: &[Bar]) -> Vec<String> {
     let of = |beat: &Beat| {
         let length = beat.bar_fill();
@@ -47,7 +48,8 @@ fn text(bars: &[Bar]) -> Vec<String> {
             };
             format!("{midi}{}", if note.tied { "~" } else { "" })
         });
-        format!("{note}:{n}/{d}")
+        let end = if beat.marks.ring_break { "!" } else { "" };
+        format!("{note}:{n}/{d}{end}")
     };
     let voice = |voice: &Voice| {
         let beats: Vec<String> = voice.beats.iter().map(of).collect();
@@ -122,17 +124,16 @@ fn own_bars_are_cut_at_the_songs_bar_lines() {
             (0, &[(Half, 63), (Quarter, 64)][..]),
             (2, &[(Quarter, 0), (Quarter, 65)][..]),
         ];
-        vec![
-            (5, bar(song, Clef::Treble, &five)),
-            (3, bar(song, Clef::Alto, &three)),
-        ]
+        let mut five = bar(song, Clef::Treble, &five);
+        five.voices[0].beats[2].marks.ring_break = true;
+        vec![(5, five), (3, bar(song, Clef::Alto, &three))]
     });
     assert_eq!(
         bars,
         [
             "Bass 0[50:1/1]",
             "Treble 0[60:1/4 61:1/2 62:1/4]",
-            "Alto 0[62~:1/4 63:1/2 64:1/4] 2[-:1/4 -:1/4 65:1/4]",
+            "Alto 0[62~:1/4! 63:1/2 64:1/4] 2[-:1/4 -:1/4 65:1/4]",
             "Bass"
         ]
     );
@@ -188,6 +189,33 @@ fn notes_behind_the_end_of_their_own_bar_are_left_out() {
     // Several notes after the end, the grace note too.
     let more = run(&[(Whole, 60), (Half, 0), (Half, 61)], Some(62));
     assert_eq!(more, (lines("Bass 0[60:1/1]"), cut(over)));
+}
+
+#[test]
+fn a_voice_that_starts_late_is_filled_with_rests() {
+    let (bars, issues) = regions((1, 1), |song| {
+        let first = [(0, &[(Half, 60)][..]), (1, &[(Quarter, 61)][..])];
+        let second = [(0, &[(Half, 62)][..]), (1, &[(Eighth, 63)][..])];
+        vec![
+            (2, bar(song, Clef::Bass, &first)),
+            (2, bar(song, Clef::Bass, &second)),
+        ]
+    });
+    let second = "Bass 0[60:1/2 62:1/2] 1[61:1/4 -:1/4 63:1/8]";
+    assert_eq!(bars[1], second);
+    assert_eq!(issues, BTreeSet::from([ExportIssue::MeterRegions]));
+}
+
+#[test]
+fn own_bars_that_are_longer_leave_the_next_bar_alone() {
+    let (bars, issues) = regions((1, 1), |song| {
+        let six = [(Half, 60), (Half, 61), (Half, 62)];
+        vec![(6, bar(song, Clef::Bass, &[(0, &six)]))]
+    });
+    let second = "Bass 0[60:1/2 61:1/2]";
+    assert_eq!(bars, ["Bass 0[50:1/1]", second, "Bass 0[52:1/1]", "Bass"]);
+    let both = [ExportIssue::MeterRegions, ExportIssue::OverfullBars];
+    assert_eq!(issues, BTreeSet::from(both));
 }
 
 #[test]

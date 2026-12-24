@@ -4,10 +4,13 @@
 //! The bars of a staff that has bars of its own (a meter region), cut at the bar lines of the
 //! song: a beat that goes across one becomes tied beats.
 
-use model::{Bar, Beat, Clef, Duration, ExportIssue, NoteEffects, Score, Staff, Voice, slide};
+use model::{Bar, Beat, Clef, Duration, ExportIssue, Id, NoteEffects, Score, Staff, Voice, slide};
 use timing::Rational;
 
 use super::fit::{Issues, NEW};
+
+/// The slides that belong to the beginning of a note.
+const SLIDES_IN: u8 = slide::IN_FROM_BELOW | slide::IN_FROM_ABOVE;
 
 /// The staff's bars, one for each bar of the song.
 pub(super) fn bars(score: &Score, staff: &Staff, issues: &mut Issues) -> Vec<Bar> {
@@ -25,7 +28,11 @@ pub(super) fn bars(score: &Score, staff: &Staff, issues: &mut Issues) -> Vec<Bar
     }
     issues.add(ExportIssue::MeterRegions, true);
     let starts = score.master_bar_starts();
-    let song_end = starts.last().copied().unwrap_or(Rational::ZERO);
+    let region_end = |id: Option<Id>| {
+        let region = staff.regions.iter().find(|r| Some(r.id) == id)?;
+        let mut bars = starts.iter().skip(1).zip(&score.master_bars);
+        bars.find_map(|(&end, bar)| (bar.id == region.last_bar).then_some(end))
+    };
     let index_at = |at: Rational| starts.partition_point(|&s| s <= at).saturating_sub(1);
     // The bars of the regions start empty.
     for (index, bar) in score.master_bars.iter().enumerate() {
@@ -39,8 +46,9 @@ pub(super) fn bars(score: &Score, staff: &Staff, issues: &mut Issues) -> Vec<Bar
         if let Some(bar) = out.get_mut(index_at(local.start)) {
             bar.clef = local.bar.clef;
         }
-        // Bars that go on behind the song's last one have no bar to be in.
-        let end = (local.start + local.time_signature.bar_length()).min(song_end);
+        // Bars that go on behind the region's last one have no bar to be in.
+        let end = local.start + local.time_signature.bar_length();
+        let end = region_end(local.region).map_or(end, |last| end.min(last));
         for voice in &local.bar.voices {
             let mut at = local.start;
             for beat in &voice.beats {
@@ -81,15 +89,10 @@ fn voice_at(bar: &mut Bar, slot: u8, at: Rational) -> &mut Vec<Beat> {
         let beats = Vec::new();
         bar.voices.insert(place, Voice { slot, beats });
     }
-    let index = place.min(bar.voices.len() - 1);
     #[expect(clippy::indexing_slicing, reason = "the voice was put there above")]
-    let beats = &mut bar.voices[index].beats;
+    let beats = &mut bar.voices[place].beats;
     let filled: Rational = beats.iter().map(Beat::bar_fill).sum();
-    if filled < at {
-        for duration in values(at - filled, None) {
-            beats.push(rest(duration));
-        }
-    }
+    beats.extend(values(at - filled, None).into_iter().map(rest));
     beats
 }
 
@@ -120,7 +123,7 @@ pub(super) fn values(length: Rational, tuplet: Option<model::Tuplet>) -> Vec<Dur
 
 /// Puts `length` of a beat into `out`; `(first, last)` says which ends of it these are.
 pub(super) fn cut(beat: &Beat, length: Rational, (first, last): (bool, bool), out: &mut Vec<Beat>) {
-    if (first && last && length == beat.bar_fill()) || beat.grace.is_some() {
+    if length == beat.bar_fill() {
         out.push(beat.clone());
         return;
     }
@@ -149,7 +152,7 @@ pub(super) fn cut(beat: &Beat, length: Rational, (first, last): (bool, bool), ou
             }
             if !last {
                 note.effects.hammer_pull = false;
-                note.effects.slide_flags &= slide::IN_FROM_BELOW | slide::IN_FROM_ABOVE;
+                note.effects.slide_flags &= SLIDES_IN;
             }
         }
         out.push(piece);
@@ -162,7 +165,7 @@ fn held(effects: &NoteEffects) -> NoteEffects {
         accent_flags: 0,
         tapped: false,
         bend: None,
-        slide_flags: effects.slide_flags & !(slide::IN_FROM_BELOW | slide::IN_FROM_ABOVE),
+        slide_flags: effects.slide_flags & !SLIDES_IN,
         ..effects.clone()
     }
 }
