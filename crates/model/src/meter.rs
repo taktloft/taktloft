@@ -122,6 +122,10 @@ impl Score {
     /// Everything that is wrong with the staff's meter regions, as (region ID, problem).
     /// Empty when all regions fit.
     pub fn region_problems(&self, staff: &Staff) -> Vec<(Id, RegionProblem)> {
+        // Most staves: without this, layout would add up the whole song for each of them.
+        if staff.regions.is_empty() {
+            return Vec::new();
+        }
         let mut problems = Vec::new();
         let placed = self.placed_regions(staff);
         for region in &staff.regions {
