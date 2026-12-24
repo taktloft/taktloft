@@ -5,7 +5,7 @@
 
 import { createSignal, For, Show } from "solid-js";
 import type { AppStore } from "../../app/store";
-import { type BarJson, JUMP_NAMES, type JumpName, MAX_REPEAT, TARGET_NAMES, type TargetName, type TripletFeel } from "../../bridge/api";
+import { type BarJson, JUMP_NAMES, type JumpName, MAX_REPEAT, type SimileName, TARGET_NAMES, type TargetName, type TripletFeel } from "../../bridge/api";
 import { m } from "../../i18n";
 import { FeelMark } from "./feelmark";
 import { Check, keepTyped, Row, SelectField, TextField, Toggles } from "./fields";
@@ -33,6 +33,12 @@ const SIGNATURES: Array<[number, number]> = [
 ];
 
 const FEELS: TripletFeel[] = ["none", "triplet8th", "triplet16th", "dotted8th", "dotted16th", "scottish8th", "scottish16th"];
+
+/** The simile signs (#179) and their glyphs in the music font. */
+const SIMILES: Array<{ name: SimileName; glyph: string }> = [
+  { name: "single", glyph: "\uE500" },
+  { name: "double", glyph: "\uE501" },
+];
 
 export function BarFields(props: { app: AppStore }) {
   const data = useInspection();
@@ -201,6 +207,16 @@ export function BarFields(props: { app: AppStore }) {
               title: m.inspectorEndingPass({ pass }),
               pressed: (b().alternateEndings & (1 << (pass - 1))) !== 0,
               onToggle: () => void change(props.app, { bar: { alternateEndings: b().alternateEndings ^ (1 << (pass - 1)) } }),
+            }))}
+          />
+          <Toggles
+            label={m.barSimile()}
+            items={SIMILES.map(({ name, glyph }) => ({
+              text: glyph,
+              glyph: true,
+              title: name === "single" ? m.barSimileSingle() : m.barSimileDouble(),
+              pressed: b().simile === name,
+              onToggle: () => void change(props.app, { bar: { simile: b().simile === name ? null : name } }),
             }))}
           />
           <Toggles

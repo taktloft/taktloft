@@ -24,5 +24,11 @@
   "strumBefore": "{percent} % before the beat",
   "strumOnBeat": "on the beat",
   "strumStarts": "starts on the beat",
-  "strumEnds": "last string sounds on the beat"
+  "strumEnds": "last string sounds on the beat",
+  "barSimile": "Repeat the bars before",
+  "barSimileSingle": "Simile sign: this bar repeats the one before, in place of its notes",
+  "barSimileDouble": "Double simile sign: this bar and the next repeat the two before, in place of their notes",
+  "problemSimileFirst": "There are no bars before this one to repeat.",
+  "problemSimileLast": "A double simile sign needs this bar and the one after it.",
+  "problemSimileRegion": "The track has a time signature of its own here, so a simile sign can't stand in this bar."
 }

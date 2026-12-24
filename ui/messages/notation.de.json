@@ -24,5 +24,11 @@
   "strumBefore": "{percent} % vor dem Schlag",
   "strumOnBeat": "auf dem Schlag",
   "strumStarts": "beginnt auf dem Schlag",
-  "strumEnds": "letzte Saite klingt auf dem Schlag"
+  "strumEnds": "letzte Saite klingt auf dem Schlag",
+  "barSimile": "Takte davor wiederholen",
+  "barSimileSingle": "Faulenzer: Dieser Takt wiederholt den davor, statt seiner Noten",
+  "barSimileDouble": "Doppelter Faulenzer: Dieser und der nächste Takt wiederholen die zwei davor, statt ihrer Noten",
+  "problemSimileFirst": "Vor diesem Takt gibt es keine Takte zum Wiederholen.",
+  "problemSimileLast": "Ein doppelter Faulenzer braucht diesen Takt und den danach.",
+  "problemSimileRegion": "Die Spur hat hier eine eigene Taktart, deshalb kann in diesem Takt kein Faulenzer stehen."
 }

@@ -1,9 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Taktloft contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// What stretches, shortens or repeats time in the edit panel: the pickup bar (#399) and
-// fermatas (#175). Needs
-// `tools/devserver --demo`.
+// What stretches, shortens or repeats time in the edit panel: the pickup bar (#399),
+// fermatas (#175) and simile signs (#179). Needs `tools/devserver --demo`.
 //
 //   node scripts/time.mjs [URL] [--shots DIR]
 
@@ -87,6 +86,40 @@ await shot("fermata");
 await tile(/^Long fermata/).click();
 check("a second click takes it away", (await fermata()) === null);
 check("and the song is as long as before", (await seconds()) === before);
+
+// ---- Simile signs --------------------------------------------------------------------------------
+await goTo(2);
+await page.locator("#score").focus();
+await tab("bar");
+const sign = (name) => page.getByRole("button", { name });
+const single = sign(/^Simile sign/);
+const double = sign(/^Double simile sign/);
+const isPressed = (button) => poll(async () => (await button.getAttribute("aria-pressed")) === "true");
+check("a bar starts without a sign", (await bar()).simile === null);
+await single.click();
+check("the single sign is set", (await bar()).simile === "single");
+check("its button is pressed", await isPressed(single));
+check("the song is as long as before", (await seconds()) === before);
+await shot("simile");
+await double.click();
+check("the double sign takes its place", (await bar()).simile === "double");
+check("and only its button is pressed", (await isPressed(double)) && (await single.getAttribute("aria-pressed")) === "false");
+await shot("simile-double");
+await goTo(3);
+check("the next bar is its other half", (await bar()).simile === "double");
+await double.click();
+check("a second click takes it away", (await bar()).simile === null);
+await goTo(2);
+check("with its other half", (await bar()).simile === null);
+await single.click();
+await page.locator("#score").focus();
+await page.keyboard.press("5");
+check("a note typed into the bar ends the sign", (await bar()).simile === null);
+await goTo(0);
+await tab("bar");
+await single.click();
+check("the first bar can't have one", (await bar()).simile === null);
+check("and says why", await poll(async () => (await page.locator("body").innerText()).includes("There are no bars before this one to repeat.")));
 
 await browser.close();
 const failed = results.filter((ok) => !ok).length;

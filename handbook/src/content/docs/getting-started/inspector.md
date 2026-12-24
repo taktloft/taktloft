@@ -64,7 +64,7 @@ At the end slot of a bar the tab shows the ghost rest there
 - **Tempo** (× removes a tempo change) and **Tempo text** ("Allegro"; [Tempo marks](/how-to/automation/#tempo-marks-in-the-score)).
 - **Text on beat 1** ([Text above a beat](/how-to/text-and-free-time/#text-above-a-beat)).
 - **Section** name and letter; empty, they remove the section.
-- **Repeats and endings**, marks and jumps ([Repeats, endings and jumps](/how-to/repeats-and-jumps/)),
+- **Repeats and endings**, simile signs, marks and jumps ([Repeats, endings and jumps](/how-to/repeats-and-jumps/)),
   double bar and **triplet feel** with its mark
   ([The triplet feel of a bar](/how-to/swing-and-grooves/#the-triplet-feel-of-a-bar)).
 - Folded: **Groove** ([Swing and grooves](/how-to/swing-and-grooves/)) and **Meter of this
