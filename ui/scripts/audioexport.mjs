@@ -50,7 +50,7 @@ await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 
 
 const dialog = page.locator("dialog.export-window");
 const button = page.locator("#print-export");
-check("the toolbar has Print and export", /PDF or audio/.test((await button.getAttribute("title")) ?? ""), await button.getAttribute("title"));
+check("the toolbar has Print and export", /PDF, MusicXML, MIDI or audio/.test((await button.getAttribute("title")) ?? ""), await button.getAttribute("title"));
 
 // ---- The dialog -----------------------------------------------------------------------------
 
