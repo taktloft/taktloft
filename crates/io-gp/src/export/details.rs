@@ -28,7 +28,7 @@ use super::{drums, instruments as sounds, issues};
 
 /// Builds the song: every object gets an ID of its own.
 #[derive(Default)]
-struct Song {
+pub(super) struct Song {
     ids: IdGen,
 }
 
@@ -43,7 +43,7 @@ fn bend(middle: f32, end: f32) -> Bend {
 }
 
 impl Song {
-    fn note(&mut self, pitch: NotePitch, change: impl FnOnce(&mut NoteEffects)) -> Note {
+    pub(super) fn note(&mut self, pitch: NotePitch, change: impl FnOnce(&mut NoteEffects)) -> Note {
         let mut effects = NoteEffects::default();
         change(&mut effects);
         Note {
@@ -63,7 +63,7 @@ impl Song {
         vec![self.note(NotePitch::Fretted { string, fret }, change)]
     }
 
-    fn beat(&mut self, value: NoteValue, notes: Vec<Note>) -> Beat {
+    pub(super) fn beat(&mut self, value: NoteValue, notes: Vec<Note>) -> Beat {
         Beat {
             id: self.ids.next_id(),
             duration: Duration {
@@ -297,7 +297,7 @@ fn drum_kit(song: &mut Song) -> Track {
 }
 
 /// Three bars with about everything in them.
-fn techniques() -> Score {
+pub(super) fn techniques() -> Score {
     let mut song = Song::default();
     let master = |song: &mut Song| MasterBar {
         id: song.ids.next_id(),
@@ -438,6 +438,9 @@ fn instruments_drums_and_effects() {
         ) = (piece, articulation.0);
         writeln!(text, "drum {name:?} ({midi_note}): {}, {a:?}", element.name).unwrap();
     }
+    for (element, articulation) in drums::all() {
+        writeln!(text, "{}: {:?}", element.name, articulation.0).unwrap();
+    }
     for effect in ["A01", "A05", "A10", "E03", "E30", "I01", "M01", "M03"] {
         let id = format!("{effect}_Name");
         writeln!(text, "effect {id}: {}", sounds::effect_settings(&id)).unwrap();
@@ -490,7 +493,7 @@ fn what_is_shown_of_each_track() {
 }
 
 /// The first beat of the guitar.
-fn first(score: &mut Score) -> &mut Beat {
+pub(super) fn first(score: &mut Score) -> &mut Beat {
     &mut score.tracks[0].staves[0].bars[0].voices[0].beats[0]
 }
 

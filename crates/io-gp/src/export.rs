@@ -15,6 +15,8 @@ mod beats;
 mod details;
 mod drums;
 mod fit;
+#[cfg(test)]
+mod fitted;
 mod instruments;
 mod links;
 mod mix;
@@ -87,7 +89,7 @@ fn pack(score: &Score, xml: &str) -> Result<Vec<u8>, zip::result::ZipError> {
 fn part_configuration(score: &Score) -> Vec<u8> {
     let flags = score.tracks.iter().map(|track| {
         let notation = track.notation;
-        u8::from(notation.standard) | u8::from(notation.tab) << 1
+        u8::from(notation.standard) + 2 * u8::from(notation.tab)
     });
     let flags: Vec<u8> = flags.collect();
     let views = std::iter::once(flags.as_slice()).chain(flags.chunks(1));

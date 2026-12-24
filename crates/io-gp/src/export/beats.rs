@@ -108,24 +108,22 @@ pub(super) fn one_middle(bend: &Bend) -> (Bend, bool) {
     if bend.middle1.1 == bend.middle2.1 {
         return (*bend, true);
     }
-    let points = bend.points();
-    let of = |origin, middle: [(f32, f32); 2], destination| Bend {
+    let of = |origin, middle, destination| Bend {
         origin,
-        middle1: middle[0],
-        middle2: middle[1],
+        middle1: middle,
+        middle2: middle,
         destination,
     };
-    const NONE: [(f32, f32); 2] = [(0.0, 0.0); 2];
-    let candidate = match points[..] {
-        [a, z] => of(a, NONE, z),
-        [a, m, z] => of(a, [m, m], z),
+    let same = match bend.points()[..] {
+        [a, z] => Some(of(a, (a.0, 0.0), z)),
+        [a, m, z] if m.0 < z.0 => Some(of(a, m, z)),
         // A stretch without a change at either end needs no point of its own.
-        [a, m, n, z] if a.1 == m.1 => of(m, [n, n], z),
-        [a, m, n, z] if n.1 == z.1 => of(a, [m, m], n),
-        _ => *bend,
+        [a, m, n, z] if a.1 == m.1 => Some(of(m, n, z)),
+        [a, m, n, z] if n.1 == z.1 => Some(of(a, m, n)),
+        _ => None,
     };
-    if candidate.middle1.1 == candidate.middle2.1 && same_curve(&candidate, bend) {
-        return (candidate, true);
+    if let Some(same) = same {
+        return (same, true);
     }
     // The one that is further from where the curve starts says more about it.
     let start = bend.origin.1;
@@ -141,23 +139,6 @@ pub(super) fn one_middle(bend: &Bend) -> (Bend, bool) {
         ..*bend
     };
     (fitted, false)
-}
-
-/// Whether two curves are the same at every point of either.
-fn same_curve(a: &Bend, b: &Bend) -> bool {
-    let (a, b) = (a.semitone_points(), b.semitone_points());
-    let at = |points: &[(f64, f64)], x: f64| {
-        let after = points.iter().position(|p| p.0 >= x);
-        let after = after.and_then(|i| points.get(i));
-        let before = points.iter().rev().find(|p| p.0 < x);
-        match (before, after) {
-            (Some(a), Some(b)) => a.1 + (b.1 - a.1) * (x - a.0) / (b.0 - a.0),
-            (Some(p), None) | (None, Some(p)) => p.1,
-            (None, None) => 0.0,
-        }
-    };
-    let mut places = a.iter().chain(&b).map(|p| p.0);
-    places.all(|x| (at(&a, x) - at(&b, x)).abs() < 1e-6)
 }
 
 /// Notes the instrument has: each on a string or piece it has.

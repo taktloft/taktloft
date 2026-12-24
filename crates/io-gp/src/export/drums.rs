@@ -61,13 +61,15 @@ impl Articulation {
     }
 }
 
+/// Every drum with every way to play it.
+pub(super) fn all() -> impl Iterator<Item = (&'static Element, Articulation)> {
+    let of = |e: &'static Element| e.articulations.iter().map(move |a| (e, *a));
+    ELEMENTS.iter().flat_map(of)
+}
+
 /// What Guitar Pro says about a piece: the drum with its name, else one with its sound, else a
 /// snare.
 pub(super) fn find(piece: &DrumPiece) -> (&'static Element, Articulation) {
-    let all = || {
-        let of = |e: &'static Element| e.articulations.iter().map(move |a| (e, *a));
-        ELEMENTS.iter().flat_map(of)
-    };
     let score = |(_, a): &(&Element, Articulation)| {
         let (name, line, _, _, _, _, _, midi) = a.0;
         // The name says more than the sound, the sound more than the line.
