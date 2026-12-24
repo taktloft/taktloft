@@ -30,6 +30,8 @@ pub enum ImportIssue {
     SoundChanges,
     EffectChanges,
     PartialCapo,
+    /// The piano's sustain pedal.
+    Pedal,
     /// Written pitches of a transposing instrument.
     Transposition,
     AudioTracks,

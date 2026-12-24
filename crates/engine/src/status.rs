@@ -192,7 +192,7 @@ fn sounding(staff: &Staff, note: &Note) -> Option<u8> {
     if note.effects.dead {
         return None;
     }
-    let midi = edit::fingering::midi_of(&staff.tuning, staff.capo_fret, note.pitch)?;
+    let midi = fingering::midi_of(&staff.tuning, staff.capo_fret, note.pitch)?;
     u8::try_from(midi).ok()
 }
 
