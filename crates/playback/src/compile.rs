@@ -380,25 +380,43 @@ impl Performance {
         clicks
     }
 
-    /// A one-bar count-in before occurrence `from`: the clicks (in seconds, starting at 0) and
-    /// how long it lasts. It uses the time signature and tempo at `from`.
-    pub fn count_in(&self, from: usize) -> (Vec<Click>, f64) {
+    /// The metronome's beats in the bar of occurrence `occurrence`, and how long one is.
+    fn meter(&self, occurrence: usize) -> (u32, Rational) {
+        self.bars
+            .get(occurrence)
+            .and_then(|o| self.beats.get(o.bar))
+            .copied()
+            .unwrap_or((4, Rational::new(1, 4)))
+    }
+
+    /// How many beats the metronome gives the bar of occurrence `occurrence`.
+    pub fn beats_of(&self, occurrence: usize) -> u32 {
+        self.meter(occurrence).0
+    }
+
+    /// The metronome's beat at `cursor`, from 1, and how many its bar has.
+    pub fn beat_at(&self, cursor: &Cursor) -> (u32, u32) {
+        let (count, unit) = self.meter(cursor.occurrence);
+        // A position from seconds may be a hair before its beat.
+        let beat = ((cursor.offset + 1e-6) / unit.to_f64()) as u32;
+        (beat.min(count - 1) + 1, count)
+    }
+
+    /// A count-in of `bars` bars before occurrence `from`: the clicks (in seconds, starting at
+    /// 0) and how long it lasts. It uses the time signature and tempo at `from`.
+    pub fn count_in(&self, from: usize, bars: u32) -> (Vec<Click>, f64) {
         let Some(occurrence) = self.bars.get(from) else {
             return (Vec::new(), 0.0);
         };
-        let (count, unit) = self
-            .beats
-            .get(occurrence.bar)
-            .copied()
-            .unwrap_or((4, Rational::new(1, 4)));
+        let (count, unit) = self.meter(from);
         let beat = unit.to_f64() * 240.0 / self.tempo.qpm(occurrence.start);
-        let clicks = (0..count)
+        let clicks = (0..bars * count)
             .map(|k| Click {
                 start: f64::from(k) * beat,
-                accent: k == 0,
+                accent: k % count == 0,
             })
             .collect();
-        (clicks, f64::from(count) * beat)
+        (clicks, f64::from(bars * count) * beat)
     }
 }
 

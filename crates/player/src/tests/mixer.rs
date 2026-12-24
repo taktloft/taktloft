@@ -50,6 +50,7 @@ fn mixer_changes_are_heard_without_allocating() {
         automation: Default::default(),
         position: 0,
         at: None,
+        keep_notes: false,
         instruments: Vec::new(),
     });
     graph.set_playing(true);

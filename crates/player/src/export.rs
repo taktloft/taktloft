@@ -121,7 +121,7 @@ impl Player {
         let settings = Settings {
             speed: 1.0,
             metronome: request.metronome,
-            count_in: request.count_in,
+            count_in: u32::from(request.count_in),
             looping: None,
             ..settings.clone()
         };
@@ -185,6 +185,7 @@ impl Player {
             automation: plan.automation(rate_f),
             position: 0,
             at: None,
+            keep_notes: false,
             instruments: Vec::new(),
         };
         graph.cue(&mut cue);

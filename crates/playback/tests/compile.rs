@@ -145,9 +145,57 @@ fn metronome_and_count_in() {
     let accents = clicks.iter().filter(|c| c.accent).count();
     assert_eq!(accents, performance.bars.len());
     assert!(clicks.windows(2).all(|w| w[0].start < w[1].start));
-    let (count_in, length) = performance.count_in(0);
+    let (count_in, length) = performance.count_in(0, 1);
     assert!(!count_in.is_empty() && count_in[0].accent && count_in[0].start == 0.0);
     assert!(count_in.last().unwrap().start < length);
+
+    // Two bars: the first again, with its accent.
+    let (two, both) = performance.count_in(0, 2);
+    let beats = performance.beats_of(0) as usize;
+    assert_eq!((count_in.len(), two.len()), (beats, 2 * beats));
+    assert!((both - 2.0 * length).abs() < 1e-9);
+    for (one, again) in count_in.iter().zip(&two[beats..]) {
+        assert!((again.start - one.start - length).abs() < 1e-9);
+        assert_eq!(one.accent, again.accent);
+    }
+    assert_eq!(two.iter().filter(|c| c.accent).count(), 2);
+    let none = performance.count_in(performance.bars.len(), 1);
+    assert_eq!(none, (Vec::new(), 0.0));
+}
+
+#[test]
+fn the_metronomes_beat_goes_with_the_playhead() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../io-gp/tests/alphatab/gp");
+    let score = io_gp::import(&std::fs::read(dir.join("time-signatures.gp")).unwrap())
+        .unwrap()
+        .score;
+    let performance = Performance::compile(&score);
+    for (occurrence, bar) in performance.bars.iter().enumerate() {
+        let clicks = performance.metronome(occurrence..occurrence + 1);
+        let beats = performance.beats_of(occurrence);
+        assert_eq!(beats as usize, clicks.len());
+        for (k, click) in clicks.iter().enumerate() {
+            let beat = (k as u32 + 1, beats);
+            // At the click, and until the next one.
+            let next = clicks
+                .get(k + 1)
+                .map_or(performance.bar_seconds[occurrence + 1], |c| c.start);
+            for seconds in [click.start, next - 1e-4] {
+                let cursor = performance.locate(seconds + 1e-9).unwrap();
+                assert_eq!(cursor.bar, bar.bar);
+                assert_eq!(
+                    performance.beat_at(&cursor),
+                    beat,
+                    "{seconds} s in bar {occurrence}"
+                );
+            }
+        }
+    }
+    // A place past the bar's end is on its last beat.
+    let mut cursor = performance.locate(0.0).unwrap();
+    cursor.offset = 100.0;
+    let beats = performance.beats_of(0);
+    assert_eq!(performance.beat_at(&cursor), (beats, beats));
 }
 
 #[test]

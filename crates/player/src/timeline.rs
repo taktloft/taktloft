@@ -15,6 +15,7 @@ use playback::automation::{Target as AutomationTarget, window};
 use playback::{Click, Cursor, Performance};
 use timing::Rational;
 
+use crate::trainer::Training;
 use crate::{CONTROL_STEP, EFFECT_CHANNELS, EFFECT_RELEASE, Status};
 use crate::{guitar, guitar_score};
 
@@ -94,7 +95,9 @@ pub(crate) struct Timeline {
     /// 0 for a play, the frame a re-cue takes effect at for a re-cue.
     pub(crate) origin: f64,
     pub(crate) count_in: f64,
+    /// The count-in's beats, all of them, and how many a bar has.
     pub(crate) count_in_beats: u32,
+    pub(crate) bar_beats: u32,
     pub(crate) speed: f64,
     /// Looped range in performance seconds.
     pub(crate) looping: Option<(f64, f64)>,
@@ -103,6 +106,11 @@ pub(crate) struct Timeline {
     pub(crate) stop: Option<f64>,
     /// Seconds on the sequences' clock after which playback stops (without a loop).
     pub(crate) end: f64,
+    /// Where the speed trainer is.
+    pub(crate) training: Option<Training>,
+    /// It goes on from a pass of the same loop, whose sequence has already played what an amp's
+    /// latency asks for ahead of the first beat ([`guitar::sequence_events`]).
+    pub(crate) seamless: bool,
 }
 
 /// How much of a note must be left at the play position for it to be picked up there.
@@ -115,6 +123,8 @@ impl Timeline {
     pub(crate) fn performance_seconds(&self, t: f64) -> f64 {
         let t = t - self.origin - self.count_in;
         match self.looping {
+            // What is heard is a little behind the clock: still the pass before this timeline.
+            Some((_, end)) if self.seamless && t < 0.0 => end + t * self.speed,
             Some((start, end)) => {
                 let intro = (start - self.from) / self.speed;
                 let section = (end - start) / self.speed;
@@ -130,15 +140,19 @@ impl Timeline {
 
     pub(crate) fn status(&self, t: f64) -> Status {
         let t_local = t - self.origin;
-        if t_local < self.count_in {
+        if self.count_in > 0.0 && t_local < self.count_in {
             let beat_length = self.count_in / f64::from(self.count_in_beats.max(1));
-            let beat = (t_local.max(0.0) / beat_length) as u32 + 1;
+            let beat = (t_local.max(0.0) / beat_length) as u32;
+            let beat = beat.min(self.count_in_beats.saturating_sub(1));
+            let beats = self.bar_beats.max(1);
             return Status::CountIn {
-                beat: beat.min(self.count_in_beats),
-                beats: self.count_in_beats,
+                beat: beat % beats + 1,
+                beats,
+                bar: beat / beats + 1,
+                bars: self.count_in_beats.div_ceil(beats),
             };
         }
-        let seconds = self.performance_seconds(t);
+        let seconds = self.performance_seconds(t).max(0.0);
         match self.performance.locate(seconds) {
             Some(cursor) => Status::Playing(cursor),
             // During the tail after the last bar, the cursor stays at the end.
@@ -588,45 +602,40 @@ impl Timeline {
             return Sequence::default();
         };
         let base = frame(self.at(self.from));
+        // What can't start early any more, because the music goes on from here, starts here.
+        let earliest = if self.seamless || self.origin <= 0.0 {
+            0
+        } else {
+            base
+        };
         let levels = self.fade_levels(part_notes, part_curves, sample_rate);
         let mut events: guitar::StringEvents =
             part.iter().map(|&(f, s, a)| (f + base, s, a)).collect();
-        let lead = lead as u64;
-        match self.looping {
-            None => {
-                guitar::sequence_events(strings, &events, &levels, base + part_frames, None, lead)
-            }
-            Some((start, end)) if self.starts_inside_loop() => {
-                let end_frame = frame(self.at(end));
-                let Some(loop_bars) = self.loop_occurrences.clone() else {
-                    return Sequence::default();
-                };
-                events.retain(|e| e.0 < end_frame);
-                let length = end_frame + frame((end - start) / self.speed);
-                if let Some((section, _)) =
-                    self.guitar_part(score, track, sample_rate, loop_bars, start)
-                {
-                    events.extend(section.iter().map(|&(f, s, a)| (f + end_frame, s, a)));
-                }
-                events.retain(|e| e.0 < length);
-                guitar::sequence_events(
-                    strings,
-                    &events,
-                    &levels,
-                    length,
-                    Some((length, end_frame)),
-                    lead,
-                )
-            }
-            Some((start, end)) => guitar::sequence_events(
-                strings,
-                &events,
-                &levels,
-                base + part_frames,
-                Some((frame(self.at(end)), frame(self.at(start)))),
-                lead,
-            ),
+        let at = guitar::Ahead {
+            lead: lead as u64,
+            earliest,
+        };
+        let frames = base + part_frames;
+        let Some(((start, end), (length, wrap))) = self.looping.zip(self.loop_frames(sample_rate))
+        else {
+            return guitar::sequence_events(strings, &events, &levels, frames, None, at);
+        };
+        if !self.starts_inside_loop() {
+            let looping = Some((length, wrap));
+            return guitar::sequence_events(strings, &events, &levels, frames, looping, at);
         }
+        // The rest of the section, then the whole of it as its own copy, which is repeated.
+        let Some(loop_bars) = self.loop_occurrences.clone() else {
+            return Sequence::default();
+        };
+        debug_assert!(end > start);
+        events.retain(|e| e.0 < wrap);
+        if let Some((section, _)) = self.guitar_part(score, track, sample_rate, loop_bars, start) {
+            events.extend(section.iter().map(|&(f, s, a)| (f + wrap, s, a)));
+        }
+        events.retain(|e| e.0 < length);
+        let looping = Some((length, wrap));
+        guitar::sequence_events(strings, &events, &levels, length, looping, at)
     }
 
     /// Count-in and metronome clicks as notes.

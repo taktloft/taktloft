@@ -5,17 +5,19 @@
 //! a [`PlaybackStatus`], see [`crate::api`]).
 
 use crate::Meters;
-use crate::api::{MeterFrame, OutputProblem, PlaybackStatus, rounded, to_json};
-use crate::{Settings, Status};
+use crate::api::{MeterFrame, OutputProblem, PlaybackStatus, TrainerStatus, rounded, to_json};
+use crate::{Practice, Settings, Status, Trainer};
 
 /// The status as JSON for the UI (a [`PlaybackStatus`]): `{"state":"stopped"}`,
-/// `{"state":"countIn","beat":1,"beats":4}` or
-/// `{"state":"playing","bar":3,"offset":0.25,"seconds":7.5,"x":123.5}`, with `x` from `playhead_x`
+/// `{"state":"countIn","beat":1,"beats":4,"bar":1,"bars":2,"speed":1.0}` or
+/// `{"state":"playing","bar":3,"offset":0.25,"seconds":7.5,"x":123.5,"beat":2,"beats":4,"speed":1.0}`
+/// (`practice`, with `"trainer":{"step":1,"steps":9,"pass":1,"passes":2}` if there is one), with `x` from `playhead_x`
 /// (staff spaces from the system start). While playing or counting in, `meters` (if any) adds
 /// `,"meters":{"tracks":[0.1234,...],"master":[0.5,0.4]}`: the peak levels since the last poll. While playing, `output` says that the
 /// output isn't the one chosen.
 pub fn status_json(
     status: Status,
+    practice: Option<Practice>,
     playhead_x: impl FnOnce(usize, f64) -> Option<f32>,
     meters: Option<&Meters>,
     output: Option<OutputProblem>,
@@ -24,11 +26,38 @@ pub fn status_json(
         tracks: m.tracks.iter().map(|v| rounded(*v, 4)).collect(),
         master: [rounded(m.master[0], 4), rounded(m.master[1], 4)],
     });
+    let Practice {
+        speed,
+        beat,
+        beats,
+        trainer,
+    } = practice.unwrap_or(Practice {
+        speed: 1.0,
+        beat: 1,
+        beats: 1,
+        trainer: None,
+    });
+    let speed = rounded(speed, 4);
+    let trainer = trainer.map(|t| TrainerStatus {
+        step: t.step,
+        steps: t.steps,
+        pass: t.pass,
+        passes: t.passes,
+    });
     to_json(&match status {
         Status::Stopped => PlaybackStatus::Stopped,
-        Status::CountIn { beat, beats } => PlaybackStatus::CountIn {
+        Status::CountIn {
             beat,
             beats,
+            bar,
+            bars,
+        } => PlaybackStatus::CountIn {
+            beat,
+            beats,
+            bar,
+            bars,
+            speed,
+            trainer,
             meters,
         },
         Status::Playing(cursor) => PlaybackStatus::Playing {
@@ -38,13 +67,19 @@ pub fn status_json(
             x: playhead_x(cursor.bar, cursor.offset)
                 .filter(|x| x.is_finite())
                 .map(|x| rounded(x, 3)),
+            beat,
+            beats,
+            speed,
+            trainer,
             meters,
             output,
         },
     })
 }
 
-/// Settings from the UI's parameters: `speed` (a factor), `metronome` and `countIn` (0 or 1),
+/// Settings from the UI's parameters: `speed` (a factor), `metronome` (0 or 1), `countIn` (how
+/// many bars) and `silentCountIn` (0 or 1), the speed trainer's `trainerFrom`, `trainerTo` and
+/// `trainerStep` (factors), `trainerRepeats` and `trainerAt` (the step to go to, from 0),
 /// `loopFrom` and `loopTo` (master bars, first and last, 0-based).
 pub fn settings_from(param: impl Fn(&str) -> Option<f64>) -> Settings {
     let looping = match (param("loopFrom"), param("loopTo")) {
@@ -53,8 +88,18 @@ pub fn settings_from(param: impl Fn(&str) -> Option<f64>) -> Settings {
     };
     Settings {
         speed: param("speed").filter(|s| *s > 0.0).unwrap_or(1.0),
+        trainer: param("trainerFrom")
+            .zip(param("trainerTo"))
+            .map(|(from, to)| Trainer {
+                from,
+                to,
+                step: param("trainerStep").unwrap_or(0.05),
+                repeats: param("trainerRepeats").map_or(1, |n| n.clamp(1.0, 99.0) as u32),
+                at: param("trainerAt").map(|n| n as u32),
+            }),
         metronome: param("metronome").is_some_and(|v| v != 0.0),
-        count_in: param("countIn").is_some_and(|v| v != 0.0),
+        count_in: param("countIn").map_or(0, |n| n.clamp(0.0, 4.0) as u32),
+        silent_count_in: param("silentCountIn").is_some_and(|v| v != 0.0),
         looping,
         ..Settings::default()
     }
@@ -77,19 +122,30 @@ mod tests {
 
     #[test]
     fn status_json_adds_the_meters_while_playing_and_counting_in() {
-        let status = Status::CountIn { beat: 1, beats: 4 };
+        let status = Status::CountIn {
+            beat: 1,
+            beats: 4,
+            bar: 2,
+            bars: 2,
+        };
         assert_eq!(
-            read(status_json(status, |_, _| None, Some(&meters()), None)),
-            serde_json::json!({"state": "countIn", "beat": 1, "beats": 4,
+            read(status_json(
+                status,
+                None,
+                |_, _| None,
+                Some(&meters()),
+                None
+            )),
+            serde_json::json!({"state": "countIn", "beat": 1, "beats": 4, "bar": 2, "bars": 2, "speed": 1.0,
                 "meters": {"tracks": [0.1, 0.5], "master": [0.25, 1.0]}})
         );
         assert_eq!(
-            status_json(status, |_, _| None, None, None),
-            r#"{"state":"countIn","beat":1,"beats":4}"#
+            status_json(status, None, |_, _| None, None, None),
+            r#"{"state":"countIn","beat":1,"beats":4,"bar":2,"bars":2,"speed":1.0}"#
         );
         // Stopped has no meters, even if some are passed.
         assert_eq!(
-            status_json(Status::Stopped, |_, _| None, Some(&meters()), None),
+            status_json(Status::Stopped, None, |_, _| None, Some(&meters()), None),
             r#"{"state":"stopped"}"#
         );
     }
@@ -102,19 +158,37 @@ mod tests {
             offset: 0.25,
             seconds: 7.5,
         };
+        let practice = Practice {
+            speed: 0.7,
+            beat: 3,
+            beats: 4,
+            trainer: Some(crate::TrainerPlace {
+                step: 3,
+                steps: 9,
+                pass: 2,
+                passes: 2,
+            }),
+        };
         assert_eq!(
             status_json(
                 Status::Playing(cursor),
+                Some(practice),
                 |bar, _| Some(bar as f32 * 10.5),
                 None,
                 None
             ),
-            r#"{"state":"playing","bar":3,"offset":0.25,"seconds":7.5,"x":31.5}"#
+            r#"{"state":"playing","bar":3,"offset":0.25,"seconds":7.5,"x":31.5,"beat":3,"beats":4,"speed":0.7,"trainer":{"step":3,"steps":9,"pass":2,"passes":2}}"#
         );
         // A bar the layout doesn't have: no x, but the key stays (the UI reads null).
         assert_eq!(
-            status_json(Status::Playing(cursor), |_, _| None, Some(&meters()), None),
-            r#"{"state":"playing","bar":3,"offset":0.25,"seconds":7.5,"x":null,"meters":{"tracks":[0.1,0.5],"master":[0.25,1.0]}}"#
+            status_json(
+                Status::Playing(cursor),
+                Some(practice),
+                |_, _| None,
+                Some(&meters()),
+                None
+            ),
+            r#"{"state":"playing","bar":3,"offset":0.25,"seconds":7.5,"x":null,"beat":3,"beats":4,"speed":0.7,"trainer":{"step":3,"steps":9,"pass":2,"passes":2},"meters":{"tracks":[0.1,0.5],"master":[0.25,1.0]}}"#
         );
         // Not on the output the user chose (#203).
         let problem = OutputProblem {
@@ -123,8 +197,52 @@ mod tests {
             device: "Speakers".to_string(),
         };
         assert_eq!(
-            status_json(Status::Playing(cursor), |_, _| None, None, Some(problem)),
-            r#"{"state":"playing","bar":3,"offset":0.25,"seconds":7.5,"x":null,"output":{"kind":"device","wanted":"Headphones","device":"Speakers"}}"#
+            status_json(
+                Status::Playing(cursor),
+                Some(practice),
+                |_, _| None,
+                None,
+                Some(problem)
+            ),
+            r#"{"state":"playing","bar":3,"offset":0.25,"seconds":7.5,"x":null,"beat":3,"beats":4,"speed":0.7,"trainer":{"step":3,"steps":9,"pass":2,"passes":2},"output":{"kind":"device","wanted":"Headphones","device":"Speakers"}}"#
         );
+    }
+
+    #[test]
+    fn settings_come_from_the_uis_parameters() {
+        let of = |given: &[(&str, f64)]| {
+            settings_from(|name| given.iter().find(|(n, _)| *n == name).map(|(_, v)| *v))
+        };
+        assert_eq!(of(&[]), Settings::default());
+        let all = of(&[
+            ("speed", 0.6),
+            ("metronome", 1.0),
+            ("countIn", 2.0),
+            ("silentCountIn", 1.0),
+            ("trainerFrom", 0.6),
+            ("trainerTo", 1.0),
+            ("trainerStep", 0.1),
+            ("trainerRepeats", 3.0),
+            ("trainerAt", 2.0),
+        ]);
+        let trainer = Trainer {
+            from: 0.6,
+            to: 1.0,
+            step: 0.1,
+            repeats: 3,
+            at: Some(2),
+        };
+        let expected = Settings {
+            speed: 0.6,
+            metronome: true,
+            count_in: 2,
+            silent_count_in: true,
+            trainer: Some(trainer),
+            ..Settings::default()
+        };
+        assert_eq!(all, expected);
+        // At most four bars are counted in.
+        assert_eq!(of(&[("countIn", 9.0)]).count_in, 4);
+        assert_eq!(of(&[("trainerFrom", 0.6)]).trainer, None);
     }
 }
