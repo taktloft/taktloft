@@ -22,6 +22,7 @@
     {"id": "tips", "topic": "statusbar", "title": "settingsGroupTips", "docs": "/getting-started/status-bar/"},
     {"id": "cursorFields", "topic": "statusbar", "title": "settingsGroupCursorFields", "docs": "/getting-started/status-bar/"},
     {"id": "selectionFields", "topic": "statusbar", "title": "settingsGroupSelectionFields", "docs": "/getting-started/status-bar/"},
+    {"id": "fretboard", "topic": "instruments", "title": "settingsGroupFretboard", "docs": "/how-to/instrument-view/#the-fretboard"},
     {"id": "instruments", "topic": "instruments", "title": "settingsInstruments", "docs": "/how-to/install-free-instruments/"},
     {"id": "shortcuts", "topic": "shortcuts", "title": "settingsShortcuts", "docs": "/getting-started/settings/#keyboard-shortcuts"}
   ],
@@ -47,6 +48,8 @@
     {"id": "checkBars", "group": "checks", "label": "settingsCheckBars", "hint": "settingsCheckBarsHint", "default": true},
     {"id": "checkNotes", "group": "checks", "label": "settingsCheckNotes", "hint": "settingsCheckNotesHint", "default": true},
     {"id": "statusTips", "group": "tips", "label": "settingsStatusTips", "hint": "settingsStatusTipsHint", "default": true},
+    {"id": "leftHanded", "group": "fretboard", "label": "settingsLeftHanded", "hint": "settingsLeftHandedHint", "default": false},
+    {"id": "fretNumbers", "group": "fretboard", "label": "settingsFretNumbers", "hint": "settingsFretNumbersHint", "default": false},
     {"id": "statusTrack", "group": "cursorFields", "label": "statusFieldTrack", "default": true},
     {"id": "statusBar", "group": "cursorFields", "label": "statusFieldBar", "default": true},
     {"id": "statusBeat", "group": "cursorFields", "label": "statusFieldBeat", "default": true},

@@ -26,6 +26,7 @@ export type TipContext =
   | "overviewName"
   | "overviewCells"
   | "overviewResize"
+  | "instrument"
   | "automationPoint"
   | "automationLane"
   | "drumTiles"
@@ -58,6 +59,7 @@ export const HOVER: ReadonlyArray<readonly [string, TipContext]> = [
   [".au-point", "automationPoint"],
   [".au-svg", "automationLane"],
   [".drumgrid-canvas", "drumTiles"],
+  [".instrument-main svg", "instrument"],
   [".song-tab", "songTab"],
   [".dv-tab", "panelTab"],
   ["#zoom-in, #zoom-out, #zoom-level", "zoom"],
@@ -76,7 +78,7 @@ export const FOCUS: ReadonlyArray<readonly [string, TipContext]> = [
   ["input, select, textarea, [contenteditable='true']", "field"],
   [".drumgrid", "drumGridKeys"],
   ['.inspector [role="toolbar"]', "paletteKeys"],
-  [".console, .overview, .inspector, .settings, .auto", "panel"],
+  [".console, .overview, .inspector, .settings, .auto, .instrument", "panel"],
 ];
 
 /** What the score offers at the cursor or for the selection. */
@@ -159,6 +161,8 @@ export function tipText(context: TipContext, key: (id: string) => string): strin
         return [m.tipDragBars(), m.tipDoubleClickBar()];
       case "overviewResize":
         return [m.tipDragNames(), m.tipReset()];
+      case "instrument":
+        return [m.tipInstrument()];
       case "automationPoint":
         return [
           m.tipDragPoint(),

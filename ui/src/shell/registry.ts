@@ -23,6 +23,8 @@ export interface PanelHandle {
   /** Shows the panel if needed, then focuses its first focusable element. */
   focus(): void;
   close(): void;
+  /** Another title on its tab, while it is open (the instrument panel says which view shows). */
+  setTitle(title: string): void;
 }
 
 export interface PanelProps {

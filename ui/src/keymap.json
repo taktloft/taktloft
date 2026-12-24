@@ -130,6 +130,7 @@
   {"id": "panelMixer", "context": "panels", "keys": ["F8"], "handledBy": "shell/commands.ts", "docs": "/getting-started/panels/"},
   {"id": "panelOverview", "context": "panels", "keys": ["F9"], "handledBy": "shell/commands.ts", "docs": "/getting-started/panels/"},
   {"id": "panelSettings", "context": "panels", "keys": ["Ctrl+,"], "handledBy": "shell/commands.ts", "docs": "/getting-started/settings/"},
+  {"id": "panelInstrument", "context": "panels", "keys": ["F3"], "handledBy": "shell/commands.ts", "docs": "/how-to/instrument-view/"},
   {"id": "panelAutomation", "context": "panels", "keys": ["F4"], "handledBy": "shell/commands.ts", "docs": "/how-to/automation/"},
   {"id": "panelPageStyle", "context": "panels", "keys": [], "handledBy": "shell/commands.ts", "docs": "/how-to/stylesheet/"},
   {"id": "editTabNote", "context": "panels", "keys": ["Shift+F1"], "handledBy": "inspector/inspector.tsx", "docs": "/getting-started/inspector/"},
