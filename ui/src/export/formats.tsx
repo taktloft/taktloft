@@ -23,6 +23,8 @@ export interface ExportFormat {
   kind: "print" | "notes" | "audio";
   /** It has pages: the window shows them, with their paper. */
   pages?: boolean;
+  /** Not proven yet: the window says so next to its name. */
+  experimental?: boolean;
   /** Its own options, below the tracks and the files. */
   Options?: Component<OptionsProps>;
   /** A sentence below the options, for example what the format can't hold for any song. What
@@ -34,6 +36,7 @@ export const FORMATS: readonly ExportFormat[] = [
   { id: "print", group: 0, icon: "printer", label: () => m.exportPrint(), kind: "print", pages: true },
   { id: "pdf", group: 0, icon: "file-text", label: () => m.exportPdf(), kind: "notes", pages: true },
   { id: "musicxml", group: 1, icon: "file-music", label: () => m.exportMusicXml(), kind: "notes", Options: MusicXmlOptions, note: () => m.exportMusicXmlNote() },
+  { id: "gp", group: 1, icon: "guitar", label: () => m.exportGp(), kind: "notes", experimental: true, note: () => m.exportGpNote() },
   { id: "midi", group: 1, icon: "music", label: () => m.exportMidi(), kind: "notes", note: () => m.exportMidiNote() },
   { id: "audio", group: 2, icon: "audio-lines", label: () => m.exportAudio(), kind: "audio", Options: AudioOptions, note: () => m.exportAudioNote() },
 ];

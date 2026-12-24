@@ -200,6 +200,14 @@ fn notes_for_other_programs() {
     assert_eq!(tracks(&xml), named);
     let has = |file: &[u8], text: &str| String::from_utf8_lossy(file).contains(text);
     assert!(has(&xml, "<fret>"));
+    // Guitar Pro's, with the frets.
+    let gp = exported(&app, "gp", json!({ "tracks": "0,2" }));
+    assert_eq!(tracks(&gp), named);
+    let (engine, _) = engine::Engine::from_bytes(&gp).unwrap();
+    let guitar = &engine.document().score().tracks[0];
+    let mut notes = guitar.staves[0].bars.iter().flat_map(|bar| bar.beats());
+    let fretted = |n: &model::Note| matches!(n.pitch, model::NotePitch::Fretted { .. });
+    assert!(notes.any(|beat| beat.notes.iter().any(fretted)));
     // Its options: which staves, and packed or not.
     let standard = exported(
         &app,
@@ -236,6 +244,7 @@ fn what_a_format_cannot_hold_is_said_before() {
     // One of the demo's tracks has bars of its own.
     let cut = json!({ "changed": ["meterRegions"], "left_out": [] });
     assert_eq!(ask("musicxml"), cut);
+    assert_eq!(ask("gp")["changed"], json!(["meterRegions"]));
     let own: Vec<Value> = ["0", "1", "2", "3"].map(of).into();
     assert_eq!(own.iter().filter(|r| **r == cut).count(), 1);
     assert_eq!(own.iter().filter(|r| **r == nothing).count(), 3);

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Reads Guitar Pro 3 to 8 files (`.gp3`, `.gp4`, `.gp5`, `.gpx`, `.gp`) into the [`model`]
-//! types.
+//! types, and writes `.gp` files ([`export()`]).
 //!
 //! A `.gp` file is a ZIP archive. The music is in `Content/score.gpif`, an XML format
 //! ("GPIF") that Guitar Pro doesn't document. What we know about it, with sources, is in
@@ -26,6 +26,7 @@ use model::Score;
 
 mod automation;
 mod container;
+mod export;
 mod gp5;
 mod gpif;
 mod gpx;
@@ -34,6 +35,7 @@ mod report;
 mod sound;
 
 pub use container::SCORE_PATH;
+pub use export::{export, issues};
 pub use gpif::import_gpif;
 
 /// The warning for a drum sound no piece of the kit plays.

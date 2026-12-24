@@ -50,7 +50,7 @@ mod view;
 
 pub use edit::MAX_FRET;
 /// The writers of other programs' formats, for the exports of the window "Print and export".
-pub use {io_midi, io_musicxml};
+pub use {io_gp, io_midi, io_musicxml};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

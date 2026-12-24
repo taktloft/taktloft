@@ -38,7 +38,7 @@ pub fn read_score_xml(file: &[u8]) -> Result<String, Error> {
 }
 
 /// Where Guitar Pro keeps which notation each track shows.
-const PARTS_PATH: &str = "Content/PartConfiguration";
+pub(crate) const PARTS_PATH: &str = "Content/PartConfiguration";
 
 /// The `PartConfiguration` entry of a `.gp` file (issue #141); `None` if it has none. It is a
 /// few bytes per track; larger entries are not read.

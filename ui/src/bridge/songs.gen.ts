@@ -94,4 +94,4 @@ export type ExportReport = {
   left_out: Array<ExportIssue>;
 };
 
-export type ExportIssue = "meterRegions" | "harmonics" | "overfullBars" | "tempoRamps" | "grooves" | "strumLengths" | "trills" | "ringBreaks" | "automation";
+export type ExportIssue = "meterRegions" | "harmonics" | "overfullBars" | "tempoRamps" | "grooves" | "strumLengths" | "trills" | "ringBreaks" | "automation" | "noteDynamics" | "bendCurves" | "chordDiagrams" | "curves" | "volumes" | "masterVolume" | "sounds" | "unplayableNotes";

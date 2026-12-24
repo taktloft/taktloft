@@ -12,7 +12,8 @@ use super::xml::{
 use super::{Importer, Result, StaffProperties};
 use crate::sound;
 use model::{
-    Chord, ChordDiagram, DrumPiece, Finger, GpSound, Id, Instrument, InstrumentKind, Staff, Track,
+    ChannelMix, Chord, ChordDiagram, DrumPiece, Finger, GpSound, Id, Instrument, InstrumentKind,
+    Staff, Track,
 };
 use roxmltree::Node;
 use std::collections::HashMap;
@@ -38,6 +39,26 @@ pub(super) fn order_tracks(
     Ok(ordered)
 }
 
+/// How the path of a sound begins that is only a General MIDI program.
+pub(crate) const GENERAL_MIDI: &str = "Midi/";
+
+/// The barres of a diagram: the frets that one finger holds on more than one string.
+pub(crate) fn barres(frets: &[Option<u8>], fingers: &[Option<Finger>]) -> Vec<u8> {
+    let mut barres = Vec::new();
+    let mut seen = Vec::new();
+    for (&fret, &finger) in frets.iter().zip(fingers) {
+        let (Some(fret @ 1..), Some(finger)) = (fret, finger) else {
+            continue;
+        };
+        if !seen.contains(&(finger, fret)) {
+            seen.push((finger, fret));
+        } else if !barres.contains(&fret) {
+            barres.push(fret);
+        }
+    }
+    barres
+}
+
 /// A chord of a `ChordCollection` (name only) or a `DiagramCollection` (name and fretboard).
 /// Frets are given relative to `baseFret`, string 0 being the lowest; a string without an
 /// entry is not played. Two positions of one finger on the same fret are a barre.
@@ -60,7 +81,7 @@ fn read_chord_item(item: Node) -> Result<Chord> {
         if fret == 0 {
             0
         } else {
-            u8::try_from(u32::from(base) + fret).unwrap_or(u8::MAX)
+            u8::try_from(u32::from(base).saturating_add(fret)).unwrap_or(u8::MAX)
         }
     };
     let strings = strings.min(16);
@@ -73,8 +94,6 @@ fn read_chord_item(item: Node) -> Result<Chord> {
         }
     }
     let mut fingers = vec![None; strings];
-    let mut barres: Vec<u8> = Vec::new();
-    let mut seen: Vec<(Finger, u8)> = Vec::new();
     if let Some(fingering) = child_named(diagram, "Fingering") {
         for position in elements(fingering).filter(|p| p.has_tag_name("Position")) {
             let finger = match position.attribute("finger") {
@@ -86,19 +105,12 @@ fn read_chord_item(item: Node) -> Result<Chord> {
                 _ => continue,
             };
             let string: usize = parse_attr(position, "string")?.unwrap_or(usize::MAX);
-            let fret = absolute(parse_attr(position, "fret")?.unwrap_or(0));
             if let Some(slot) = fingers.get_mut(string) {
                 *slot = Some(finger);
             }
-            if seen.contains(&(finger, fret)) {
-                if !barres.contains(&fret) {
-                    barres.push(fret);
-                }
-            } else {
-                seen.push((finger, fret));
-            }
         }
     }
+    let barres = barres(&frets, &fingers);
     if fingers.iter().all(Option::is_none) {
         fingers.clear();
     }
@@ -165,6 +177,7 @@ impl Importer {
         let mut track_chords = Vec::new();
         let mut percussion = false;
         let mut mixer = ChannelStrip::default();
+        let mut mixer_state = None;
         let mut lyric_lines = Vec::new();
         // Semitones between written and sounding pitch, from <Transpose> and <PartSounding>.
         let mut transpositions = Vec::new();
@@ -221,6 +234,16 @@ impl Importer {
                             child_named(sound, "MIDI").and_then(|midi| child_text(midi, "Program"))
                         {
                             track.instrument.midi_program = parse(program)?;
+                        }
+                        // Taktloft writes the SoundFont's bank with a sound of General MIDI
+                        // (export/track.rs); what the number means in others isn't known (#487).
+                        let general = child_text(sound, "Path")
+                            .is_some_and(|path| path.starts_with(GENERAL_MIDI));
+                        if let Some(bank) = child_named(sound, "MIDI")
+                            .and_then(|midi| child_text(midi, "MSB"))
+                            .filter(|_| general)
+                        {
+                            track.instrument.midi_bank = parse::<u8>(bank)?.min(127);
                         }
                         track.instrument.gp_sound = read_sound(sound);
                     }
@@ -292,6 +315,11 @@ impl Importer {
                         self.skip(format!("Track/{}", child.tag_name().name()));
                     }
                 }
+                "PlaybackState" => match text(child) {
+                    "Mute" => mixer_state = Some((true, false)),
+                    "Solo" => mixer_state = Some((false, true)),
+                    _ => {}
+                },
                 // Guitar Pro's own layout, sound engine and MIDI routing.
                 "MIDISettings"
                 | "SystemsDefautLayout"
@@ -299,7 +327,6 @@ impl Importer {
                 | "IconId"
                 | "AudioEngineState"
                 | "ForcedSound"
-                | "PlaybackState"
                 | "MidiConnection"
                 | "UseOneChannelPerString" => {}
                 other => self.skip(format!("Track/{other}")),
@@ -339,7 +366,7 @@ impl Importer {
         };
         // Guitars and basses sound an octave below their written notes, which the layout
         // already assumes; any other transposition is a transposing instrument (N13, #212).
-        let expected = if track.instrument.kind == InstrumentKind::Fretted {
+        let expected = if track.instrument.written_octave_up() {
             -12
         } else {
             0
@@ -349,7 +376,21 @@ impl Importer {
         }
         track.instrument.gp_sound.mixer_volume = mixer.volume;
         track.instrument.gp_sound.mixer_pan = mixer.pan;
+        if let Some((mute, solo)) = mixer_state {
+            let channel = ChannelMix {
+                volume_db: mixer.volume.map_or(0.0, model::db_from_gp_fader),
+                pan: mixer.pan.unwrap_or(0.0),
+                mute,
+                solo,
+            };
+            self.channels.push((Some(track.id), channel));
+        }
         self.strips.insert(track.id, mixer);
+        let general = track.instrument.gp_sound.category.starts_with(GENERAL_MIDI);
+        if track.instrument.kind == InstrumentKind::Drums && general {
+            // The kit is the program; the bank is always the drums'.
+            track.instrument.midi_bank = std::mem::take(&mut track.instrument.midi_program);
+        }
         if track.instrument.kind != InstrumentKind::Drums {
             track.instrument.drum_pieces.clear();
         } else if percussion && track.instrument.drum_pieces.is_empty() {
@@ -382,7 +423,10 @@ impl Importer {
                 "Tuning" => {
                     // Drum kits carry a dummy tuning marked <Flat/>... and all zeros.
                     let pitches = id_list(child_text(property, "Pitches").unwrap_or_default())?;
-                    if pitches.iter().any(|&p| p != 0) {
+                    // An instrument that isn't stringed: Taktloft writes its notes with strings
+                    // for Guitar Pro (export/tracks.rs), which has no others.
+                    let stringed = child_text(property, "Instrument") != Some("Undefined");
+                    if stringed && pitches.iter().any(|&p| p != 0) {
                         tuning = pitches
                             .into_iter()
                             .map(|p| u8::try_from(p).map_err(|_| bad_number(&p.to_string())))

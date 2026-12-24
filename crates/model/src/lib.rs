@@ -53,7 +53,7 @@ mod track;
 
 pub use automation::{
     AutomationLane, AutomationPoint, AutomationTarget, CurveShape, EXPONENTIAL_STEEPNESS,
-    VOLUME_MAX_DB, VOLUME_MIN_DB, db_from_gp_fader,
+    VOLUME_MAX_DB, VOLUME_MIN_DB, db_from_gp_fader, gp_fader_from_db,
 };
 pub use chord::{
     Chord, ChordDiagram, Finger, chord_from_notes, chord_qualities, diagram_from_notes,

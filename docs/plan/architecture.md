@@ -146,7 +146,7 @@ are added, removed or reordered).
 
 | Format | Read | Write | Milestone / issue |
 |---|---|---|---|
-| GP7/8 `.gp` (ZIP + GPIF) | ✔ | opt-in | write: M05 #161 |
+| GP7/8 `.gp` (ZIP + GPIF) | ✔ | experimental | the song is fitted to the format first, and what changes is said (#161); meter regions as in MusicXML |
 | GP6 `.gpx` | ✔ (drums: #163) | – | |
 | GP5 | ✔ | – | |
 | GP3, GP4 | M05 #158 | – | |

@@ -1,6 +1,6 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
-  "exportOpenTooltip": "Print the song or save it as PDF, MusicXML, MIDI or audio ({key})",
+  "exportOpenTooltip": "Print the song or save it as PDF, MusicXML, Guitar Pro, MIDI or audio ({key})",
   "exportTitle": "Print and export",
   "exportFormats": "Formats",
   "exportPrint": "Print",
@@ -98,5 +98,18 @@
   "exportIssueRingBreaks": "ring breaks",
   "exportIssueAutomation": "volume and pan curves",
   "cmdExportMusicXml": "Save the song as MusicXML for MuseScore, Dorico and other notation programs",
-  "cmdExportMidi": "Save the song as a MIDI file, for a DAW"
+  "cmdExportMidi": "Save the song as a MIDI file, for a DAW",
+  "exportGp": "Guitar Pro",
+  "exportExperimental": "experimental",
+  "exportExperimentalName": "{format} (experimental)",
+  "exportGpNote": "A file for Guitar Pro 7 and 8 (.gp). This is experimental: check the file in Guitar Pro before you rely on it, and keep the song as a Taktloft file.",
+  "cmdExportGp": "Save the song as a Guitar Pro 7 or 8 file (.gp, experimental)",
+  "exportIssueNoteDynamics": "notes of one beat that are not equally loud (they become as loud as the loudest)",
+  "exportIssueBendCurves": "bends and whammy bar moves with two heights in the middle (one of them stays)",
+  "exportIssueChordDiagrams": "some chord diagrams (another first fret or fingering)",
+  "exportIssueCurves": "curved volume and pan changes (straight lines instead)",
+  "exportIssueVolumes": "volumes above the highest of the format",
+  "exportIssueMasterVolume": "the master volume",
+  "exportIssueSounds": "plugins, chosen sounds and pickups",
+  "exportIssueUnplayableNotes": "notes without a string or a drum"
 }

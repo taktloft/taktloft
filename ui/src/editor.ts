@@ -19,7 +19,7 @@ import { asDone, asWarning } from "./messagestack";
 import type { ShowMessage } from "./messagestackview";
 
 /** The commands that open the window "Print and export", and the format each opens it at. */
-const EXPORT_COMMANDS: Readonly<Record<string, string>> = { print: "print", exportPdf: "pdf", exportMusicXml: "musicxml", exportMidi: "midi", exportAudio: "audio" };
+const EXPORT_COMMANDS: Readonly<Record<string, string>> = { print: "print", exportPdf: "pdf", exportMusicXml: "musicxml", exportGp: "gp", exportMidi: "midi", exportAudio: "audio" };
 
 export interface EditorHooks {
   /** Space: plays from the cursor, or pauses (the cursor stays where the music was). */

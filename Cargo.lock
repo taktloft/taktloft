@@ -2854,9 +2854,11 @@ dependencies = [
 name = "io-gp"
 version = "0.0.0"
 dependencies = [
+ "fingering",
  "model",
  "proptest",
  "roxmltree",
+ "testgen",
  "thiserror 2.0.21",
  "timing",
  "zip",

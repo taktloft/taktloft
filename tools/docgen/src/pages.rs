@@ -105,7 +105,13 @@ fn file_formats(lang: Lang) -> Page {
             .iter()
             .map(|e| format!("`.{e}`"))
             .collect();
-        writeln!(text, "| {name} | {} | {opens} |", extensions.join(", ")).unwrap();
+        // The one that is written (`io_gp::export`).
+        let support = match (format.extensions == ["gp"], lang) {
+            (false, _) => opens.to_string(),
+            (true, Lang::En) => format!("{opens}, exports (experimental)"),
+            (true, Lang::De) => format!("{opens}, exportiert (experimentell)"),
+        };
+        writeln!(text, "| {name} | {} | {support} |", extensions.join(", ")).unwrap();
     }
     let tuxguitar = io_tuxguitar::EXTENSION;
     writeln!(text, "| TuxGuitar | `.{tuxguitar}` | {opens} |").unwrap();

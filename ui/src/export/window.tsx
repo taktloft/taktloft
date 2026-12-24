@@ -365,7 +365,7 @@ function Window(props: { deps: ExportDeps; start: Choices; closed(focus: boolean
         <header>
           <h2 id="export-title">{m.exportTitle()}</h2>
           <select class="export-format-select" aria-label={m.exportFormats()} disabled={!choosing()} onChange={(event) => setChoices("format", event.currentTarget.value)}>
-            <For each={FORMATS}>{(entry) => <option value={entry.id} selected={entry === format()}>{entry.label()}</option>}</For>
+            <For each={FORMATS}>{(entry) => <option value={entry.id} selected={entry === format()}>{entry.experimental ? m.exportExperimentalName({ format: entry.label() }) : entry.label()}</option>}</For>
           </select>
           <button type="button" id="export-close" class="icon-button" aria-label={m.exportClose()} title={m.exportClose()} disabled={work().kind === "running"} onClick={() => close()}>
             <Icon name="x" />
@@ -387,7 +387,10 @@ function Window(props: { deps: ExportDeps; start: Choices; closed(focus: boolean
                   onClick={() => setChoices("format", entry.id)}
                 >
                   <Icon name={entry.icon} />
-                  {entry.label()}
+                  <span>
+                    {entry.label()}
+                    <Show when={entry.experimental}>{" "}<small>{m.exportExperimental()}</small></Show>
+                  </span>
                 </button>
               )}
             </For>

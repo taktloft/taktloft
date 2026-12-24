@@ -121,7 +121,7 @@ start the devserver with `--soundfont apps/desktop/sounds/MuseScore_General.sf3`
 | `crates/timing` | Exact musical time: rationals, time signatures |
 | `crates/model` | Domain types of a score (plan §9): IDs, tracks to notes, meter regions (polymeter) |
 | `crates/document` | The score as a collaborative document: CRDT store (Loro), editing operations, undo, sync, read model |
-| `crates/io-gp` | Guitar Pro 3–8 import (`.gp3`, `.gp4`, `.gp5`, `.gpx`, `.gp`) |
+| `crates/io-gp` | Guitar Pro 3–8 import (`.gp3`, `.gp4`, `.gp5`, `.gpx`, `.gp`) and export (`.gp`) |
 | `crates/io-tuxguitar` | TuxGuitar import (`.tg`) |
 | `crates/io-midi` | MIDI import and export (`.mid`) |
 | `crates/io-musicxml` | MusicXML import and export (`.musicxml`, `.mxl`), also for the clipboard |

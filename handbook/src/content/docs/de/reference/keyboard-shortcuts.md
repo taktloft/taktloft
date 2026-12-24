@@ -57,6 +57,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Strg</kbd>+<kbd>P</kbd> | Den Song oder einige seiner Spuren drucken, oder erst die Seiten ansehen ([Mehr](/how-to/print-and-export/)) |
 | – | Den Song als PDF speichern: die Partitur, eine Stimme pro Spur oder beides ([Mehr](/how-to/print-and-export/#save-as-pdf)) |
 | – | Den Song als MusicXML für MuseScore, Dorico und andere Notenprogramme speichern ([Mehr](/how-to/print-and-export/#save-as-musicxml)) |
+| – | Den Song als Datei für Guitar Pro 7 oder 8 speichern (.gp, experimentell) ([Mehr](/how-to/print-and-export/#save-as-guitar-pro)) |
 | – | Den Song als MIDI-Datei speichern, etwa für eine DAW ([Mehr](/how-to/print-and-export/#save-as-midi)) |
 | <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>E</kbd> | Den Song als Audio exportieren: WAV, FLAC, MP3 oder Ogg Vorbis, den ganzen Song oder einige Takte, den Mix oder eine Datei pro Spur ([Mehr](/de/how-to/export-audio/)) |
 | <kbd>Strg</kbd>+<kbd>N</kbd>, <kbd>Strg</kbd>+<kbd>T</kbd> | Einen neuen Song in einem neuen Tab beginnen ([Mehr](/de/how-to/several-songs/)) |

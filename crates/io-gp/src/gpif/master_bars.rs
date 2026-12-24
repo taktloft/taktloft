@@ -10,6 +10,19 @@ use model::{KeySignature, MasterBar, TempoChange, TripletFeel};
 use roxmltree::Node;
 use timing::{Rational, TimeSignature};
 
+/// Where in a bar something is, from its position as a fraction of the bar: on a grid of 1/1920
+/// of a whole note if it is there as exactly as the file can say it, else on one of 1/1920 of
+/// the bar. Both are finer than any note Guitar Pro can write.
+pub(crate) fn offset_of(position: f64, bar_length: Rational) -> Rational {
+    const GRID: i64 = 1920;
+    let position = position.clamp(0.0, 1.0);
+    let steps = position * bar_length.to_f64() * GRID as f64;
+    if (steps - steps.round()).abs() < 0.005 {
+        return Rational::new(steps.round() as i64, GRID);
+    }
+    bar_length * Rational::new((position * GRID as f64).round() as i64, GRID)
+}
+
 pub(super) fn build_tempo_changes(
     im: &mut Importer,
     raw: &[RawTempo],
@@ -38,12 +51,7 @@ pub(super) fn build_tempo_changes(
                 Rational::new(1, 4)
             }
         };
-        // The position is a fraction of the bar. Round it to a 1/1920 grid of the bar length,
-        // which is finer than any note Guitar Pro can write.
-        let bar_length = master_bar.time_signature.bar_length();
-        let grid = 1920;
-        let steps = (tempo.position.clamp(0.0, 1.0) * f64::from(grid)).round() as i64;
-        let offset = bar_length * Rational::new(steps, grid.into());
+        let offset = offset_of(tempo.position, master_bar.time_signature.bar_length());
         changes.push(TempoChange {
             id: im.ids.next_id(),
             bar: tempo.bar,

@@ -1,6 +1,6 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
-  "exportOpenTooltip": "Den Song drucken oder als PDF, MusicXML, MIDI oder Audio speichern ({key})",
+  "exportOpenTooltip": "Den Song drucken oder als PDF, MusicXML, Guitar Pro, MIDI oder Audio speichern ({key})",
   "exportTitle": "Drucken und exportieren",
   "exportFormats": "Formate",
   "exportPrint": "Drucken",
@@ -98,5 +98,18 @@
   "exportIssueRingBreaks": "beendetes Ausklingen",
   "exportIssueAutomation": "Lautstärke- und Panoramakurven",
   "cmdExportMusicXml": "Den Song als MusicXML für MuseScore, Dorico und andere Notenprogramme speichern",
-  "cmdExportMidi": "Den Song als MIDI-Datei speichern, etwa für eine DAW"
+  "cmdExportMidi": "Den Song als MIDI-Datei speichern, etwa für eine DAW",
+  "exportGp": "Guitar Pro",
+  "exportExperimental": "experimentell",
+  "exportExperimentalName": "{format} (experimentell)",
+  "exportGpNote": "Eine Datei für Guitar Pro 7 und 8 (.gp). Das ist experimentell: Prüfe die Datei in Guitar Pro, bevor du dich auf sie verlässt, und behalte den Song als Taktloft-Datei.",
+  "cmdExportGp": "Den Song als Datei für Guitar Pro 7 oder 8 speichern (.gp, experimentell)",
+  "exportIssueNoteDynamics": "verschieden laute Noten eines Schlags (alle werden so laut wie die lauteste)",
+  "exportIssueBendCurves": "Bendings und Whammy-Bar-Bewegungen mit zwei Höhen in der Mitte (eine davon bleibt)",
+  "exportIssueChordDiagrams": "einige Akkorddiagramme (anderer erster Bund oder Fingersatz)",
+  "exportIssueCurves": "gebogene Lautstärke- und Panoramaverläufe (stattdessen gerade Linien)",
+  "exportIssueVolumes": "Lautstärken über der höchsten des Formats",
+  "exportIssueMasterVolume": "die Gesamtlautstärke",
+  "exportIssueSounds": "Plugins, gewählte Klänge und Tonabnehmer",
+  "exportIssueUnplayableNotes": "Noten ohne Saite oder Trommel"
 }
