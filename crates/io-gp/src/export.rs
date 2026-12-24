@@ -11,6 +11,8 @@
 //! alphaTab's `GpifWriter.ts` (`knowledge/gp-file-format.md`).
 
 mod beats;
+#[cfg(test)]
+mod details;
 mod drums;
 mod fit;
 mod instruments;

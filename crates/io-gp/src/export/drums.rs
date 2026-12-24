@@ -29,7 +29,7 @@ type Row = (
 );
 
 #[derive(Clone, Copy)]
-pub(super) struct Articulation(Row);
+pub(super) struct Articulation(pub Row);
 
 const BLACK: &str = "noteheadBlack noteheadHalf noteheadWhole";
 

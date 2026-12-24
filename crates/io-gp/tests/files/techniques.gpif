@@ -1,0 +1,2882 @@
+<?xml version="1.0" encoding="utf-8"?>
+<GPIF>
+<GPVersion>8.1.3</GPVersion>
+<GPRevision required="12024" recommended="13000">13007</GPRevision>
+<Encoding>
+<EncodingDescription>GP8</EncodingDescription>
+</Encoding>
+<Score>
+<Title><![CDATA[Techniques]]></Title>
+<SubTitle><![CDATA[]]></SubTitle>
+<Artist><![CDATA[Taktloft]]></Artist>
+<Album><![CDATA[]]></Album>
+<Words><![CDATA[]]></Words>
+<Music><![CDATA[]]></Music>
+<WordsAndMusic><![CDATA[]]></WordsAndMusic>
+<Copyright><![CDATA[]]></Copyright>
+<Tabber><![CDATA[]]></Tabber>
+<Instructions><![CDATA[One of each & <more>]]></Instructions>
+<Notices><![CDATA[]]></Notices>
+<FirstPageHeader><![CDATA[]]></FirstPageHeader>
+<FirstPageFooter><![CDATA[]]></FirstPageFooter>
+<PageHeader><![CDATA[]]></PageHeader>
+<PageFooter><![CDATA[]]></PageFooter>
+<ScoreSystemsDefaultLayout>4</ScoreSystemsDefaultLayout>
+<ScoreSystemsLayout>4</ScoreSystemsLayout>
+<ScoreZoomPolicy>Value</ScoreZoomPolicy>
+<ScoreZoom>1</ScoreZoom>
+<MultiVoice>1&gt;</MultiVoice>
+</Score>
+<MasterTrack>
+<Tracks>0 1 2</Tracks>
+<Automations>
+<Automation>
+<Type>Tempo</Type>
+<Linear>false</Linear>
+<Bar>0</Bar>
+<Position>0</Position>
+<Visible>true</Visible>
+<Value>96 2</Value>
+</Automation>
+<Automation>
+<Type>Tempo</Type>
+<Linear>true</Linear>
+<Bar>1</Bar>
+<Position>0.5</Position>
+<Visible>true</Visible>
+<Text><![CDATA[rit.]]></Text>
+<Value>40 3</Value>
+</Automation>
+<Automation>
+<Type>Tempo</Type>
+<Linear>false</Linear>
+<Bar>2</Bar>
+<Position>0</Position>
+<Visible>true</Visible>
+<Value>80.5 2</Value>
+</Automation>
+</Automations>
+<RSE>
+<Master>
+<Effect id="I01_VolumeAndPan">
+<Parameters>0.76 0.5</Parameters>
+</Effect>
+</Master>
+</RSE>
+</MasterTrack>
+<AudioTracks>
+</AudioTracks>
+<Tracks>
+<Track id="0">
+<Name><![CDATA[Guitar]]></Name>
+<ShortName><![CDATA[Gui]]></ShortName>
+<Color>200 100 50</Color>
+<SystemsDefautLayout>4</SystemsDefautLayout>
+<SystemsLayout>4</SystemsLayout>
+<PalmMute>0</PalmMute>
+<AutoAccentuation>0</AutoAccentuation>
+<PlayingStyle>Default</PlayingStyle>
+<UseOneChannelPerString />
+<IconId>4</IconId>
+<InstrumentSet>
+<Name>Electric Guitar</Name>
+<Type>electricGuitar</Type>
+<LineCount>5</LineCount>
+<Elements>
+<Element>
+<Name>Pitched</Name>
+<Type>pitched</Type>
+<SoundbankName></SoundbankName>
+<Articulations>
+<Articulation>
+<Name></Name>
+<StaffLine>0</StaffLine>
+<Noteheads>noteheadBlack noteheadHalf noteheadWhole</Noteheads>
+<TechniquePlacement>outside</TechniquePlacement>
+<TechniqueSymbol></TechniqueSymbol>
+<InputMidiNumbers></InputMidiNumbers>
+<OutputRSESound></OutputRSESound>
+<OutputMidiNumber>0</OutputMidiNumber>
+</Articulation>
+</Articulations>
+</Element>
+</Elements>
+</InstrumentSet>
+<Transpose>
+<Chromatic>0</Chromatic>
+<Octave>-1</Octave>
+</Transpose>
+<RSE>
+<ChannelStrip version="E56">
+<Parameters>0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 0 0.5 0.25 0.673116 0.5 0.5 0.5</Parameters>
+<Automations>
+<Automation>
+<Type>DSPParam_11</Type>
+<Linear>false</Linear>
+<Bar>0</Bar>
+<Position>0</Position>
+<Visible>false</Visible>
+<Value>0.25</Value>
+</Automation>
+<Automation>
+<Type>DSPParam_12</Type>
+<Linear>false</Linear>
+<Bar>0</Bar>
+<Position>0</Position>
+<Visible>false</Visible>
+<Value>0.673116</Value>
+</Automation>
+</Automations>
+</ChannelStrip>
+</RSE>
+<ForcedSound>-1</ForcedSound>
+<Sounds>
+<Sound>
+<Name><![CDATA[Electric Guitar]]></Name>
+<Label><![CDATA[Electric Guitar]]></Label>
+<Path><![CDATA[Midi/29]]></Path>
+<Role>User</Role>
+<MIDI>
+<LSB>0</LSB>
+<MSB>0</MSB>
+<Program>29</Program>
+</MIDI>
+</Sound>
+</Sounds>
+<MidiConnection>
+<Port>0</Port>
+<PrimaryChannel>0</PrimaryChannel>
+<SecondaryChannel>1</SecondaryChannel>
+<ForeOneChannelPerString>false</ForeOneChannelPerString>
+</MidiConnection>
+<PlaybackState>Solo</PlaybackState>
+<AudioEngineState>MIDI</AudioEngineState>
+<Lyrics dispatched="true">
+<Line>
+<Text><![CDATA[Techni-ques]]></Text>
+<Offset>0</Offset>
+</Line>
+<Line>
+<Text><![CDATA[other]]></Text>
+<Offset>0</Offset>
+</Line>
+<Line>
+<Text><![CDATA[]]></Text>
+<Offset>0</Offset>
+</Line>
+<Line>
+<Text><![CDATA[]]></Text>
+<Offset>0</Offset>
+</Line>
+<Line>
+<Text><![CDATA[]]></Text>
+<Offset>0</Offset>
+</Line>
+</Lyrics>
+<Staves>
+<Staff>
+<Properties>
+<Property name="CapoFret">
+<Fret>2</Fret>
+</Property>
+<Property name="FretCount">
+<Number>24</Number>
+</Property>
+<Property name="PartialCapoFret">
+<Fret>0</Fret>
+</Property>
+<Property name="PartialCapoStringFlags">
+<Bitset>000000</Bitset>
+</Property>
+<Property name="Tuning">
+<Pitches>40 45 50 55 59 64</Pitches>
+<Flat />
+<Instrument>Guitar</Instrument>
+<Label><![CDATA[]]></Label>
+<LabelVisible>false</LabelVisible>
+</Property>
+<Property name="ChordCollection">
+<Items>
+<Item id="0" name="N.C.">
+<Chord>
+<KeyNote step="C" accidental="Natural" />
+<BassNote step="C" accidental="Natural" />
+</Chord>
+</Item>
+</Items>
+</Property>
+<Property name="ChordWorkingSet">
+<Items>
+</Items>
+</Property>
+<Property name="DiagramCollection">
+<Items>
+<Item id="1" name="E">
+<Diagram stringCount="6" fretCount="5" baseFret="0" barsStates="1 1 1 1 1">
+<Fret string="0" fret="0" />
+<Fret string="1" fret="2" />
+<Fret string="2" fret="2" />
+<Fret string="3" fret="1" />
+<Fret string="4" fret="0" />
+<Fret string="5" fret="0" />
+<Fingering>
+<Position finger="None" fret="0" string="0" />
+<Position finger="Middle" fret="2" string="1" />
+<Position finger="Ring" fret="2" string="2" />
+<Position finger="Index" fret="1" string="3" />
+<Position finger="None" fret="0" string="4" />
+<Position finger="None" fret="0" string="5" />
+</Fingering>
+<Property name="ShowName" type="bool" value="true" />
+<Property name="ShowDiagram" type="bool" value="true" />
+<Property name="ShowFingering" type="bool" value="true" />
+</Diagram>
+<Chord>
+<KeyNote step="C" accidental="Natural" />
+<BassNote step="C" accidental="Natural" />
+</Chord>
+</Item>
+</Items>
+</Property>
+<Property name="DiagramWorkingSet">
+<Items>
+</Items>
+</Property>
+</Properties>
+</Staff>
+</Staves>
+<Automations>
+<Automation>
+<Type>Sound</Type>
+<Linear>false</Linear>
+<Bar>0</Bar>
+<Position>0</Position>
+<Visible>true</Visible>
+<Value><![CDATA[Midi/29;Electric Guitar;User]]></Value>
+</Automation>
+</Automations>
+</Track>
+<Track id="1">
+<Name><![CDATA[Piano]]></Name>
+<ShortName><![CDATA[Pia]]></ShortName>
+<Color>200 100 50</Color>
+<SystemsDefautLayout>4</SystemsDefautLayout>
+<SystemsLayout>4</SystemsLayout>
+<PalmMute>0</PalmMute>
+<AutoAccentuation>0</AutoAccentuation>
+<PlayingStyle>Default</PlayingStyle>
+<UseOneChannelPerString />
+<IconId>10</IconId>
+<InstrumentSet>
+<Name>Acoustic Piano</Name>
+<Type>acousticPiano</Type>
+<LineCount>5</LineCount>
+<Elements>
+<Element>
+<Name>Pitched</Name>
+<Type>pitched</Type>
+<SoundbankName></SoundbankName>
+<Articulations>
+<Articulation>
+<Name></Name>
+<StaffLine>0</StaffLine>
+<Noteheads>noteheadBlack noteheadHalf noteheadWhole</Noteheads>
+<TechniquePlacement>outside</TechniquePlacement>
+<TechniqueSymbol></TechniqueSymbol>
+<InputMidiNumbers></InputMidiNumbers>
+<OutputRSESound></OutputRSESound>
+<OutputMidiNumber>0</OutputMidiNumber>
+</Articulation>
+</Articulations>
+</Element>
+</Elements>
+</InstrumentSet>
+<Transpose>
+<Chromatic>0</Chromatic>
+<Octave>0</Octave>
+</Transpose>
+<RSE>
+<ChannelStrip version="E56">
+<Parameters>0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 0 0.5 0.5 0.8 0.5 0.5 0.5</Parameters>
+<Automations>
+<Automation>
+<Type>DSPParam_11</Type>
+<Linear>false</Linear>
+<Bar>0</Bar>
+<Position>0</Position>
+<Visible>false</Visible>
+<Value>0.5</Value>
+</Automation>
+<Automation>
+<Type>DSPParam_12</Type>
+<Linear>false</Linear>
+<Bar>0</Bar>
+<Position>0</Position>
+<Visible>false</Visible>
+<Value>0.8</Value>
+</Automation>
+<Automation>
+<Type>DSPParam_12</Type>
+<Linear>true</Linear>
+<Bar>1</Bar>
+<Position>0</Position>
+<Visible>false</Visible>
+<Value>0.8</Value>
+</Automation>
+<Automation>
+<Type>DSPParam_12</Type>
+<Linear>false</Linear>
+<Bar>2</Bar>
+<Position>0</Position>
+<Visible>false</Visible>
+<Value>0.40095</Value>
+</Automation>
+</Automations>
+</ChannelStrip>
+</RSE>
+<ForcedSound>-1</ForcedSound>
+<Sounds>
+<Sound>
+<Name><![CDATA[Acoustic Piano]]></Name>
+<Label><![CDATA[Acoustic Piano]]></Label>
+<Path><![CDATA[Midi/0]]></Path>
+<Role>User</Role>
+<MIDI>
+<LSB>0</LSB>
+<MSB>0</MSB>
+<Program>0</Program>
+</MIDI>
+</Sound>
+</Sounds>
+<MidiConnection>
+<Port>0</Port>
+<PrimaryChannel>2</PrimaryChannel>
+<SecondaryChannel>3</SecondaryChannel>
+<ForeOneChannelPerString>false</ForeOneChannelPerString>
+</MidiConnection>
+<PlaybackState>Default</PlaybackState>
+<AudioEngineState>MIDI</AudioEngineState>
+<Lyrics dispatched="true">
+<Line>
+<Text><![CDATA[]]></Text>
+<Offset>0</Offset>
+</Line>
+<Line>
+<Text><![CDATA[]]></Text>
+<Offset>0</Offset>
+</Line>
+<Line>
+<Text><![CDATA[]]></Text>
+<Offset>0</Offset>
+</Line>
+<Line>
+<Text><![CDATA[]]></Text>
+<Offset>0</Offset>
+</Line>
+<Line>
+<Text><![CDATA[]]></Text>
+<Offset>0</Offset>
+</Line>
+</Lyrics>
+<Staves>
+<Staff>
+<Properties>
+<Property name="CapoFret">
+<Fret>0</Fret>
+</Property>
+<Property name="FretCount">
+<Number>24</Number>
+</Property>
+<Property name="PartialCapoFret">
+<Fret>0</Fret>
+</Property>
+<Property name="PartialCapoStringFlags">
+<Bitset>000000</Bitset>
+</Property>
+<Property name="Tuning">
+<Pitches>40 45 50 55 59 64</Pitches>
+<Flat />
+<Instrument>Guitar</Instrument>
+<Label><![CDATA[]]></Label>
+<LabelVisible>false</LabelVisible>
+</Property>
+<Property name="ChordCollection">
+<Items>
+</Items>
+</Property>
+<Property name="ChordWorkingSet">
+<Items>
+</Items>
+</Property>
+<Property name="DiagramCollection">
+<Items>
+</Items>
+</Property>
+<Property name="DiagramWorkingSet">
+<Items>
+</Items>
+</Property>
+</Properties>
+</Staff>
+</Staves>
+<Automations>
+<Automation>
+<Type>Sound</Type>
+<Linear>false</Linear>
+<Bar>0</Bar>
+<Position>0</Position>
+<Visible>true</Visible>
+<Value><![CDATA[Midi/0;Acoustic Piano;User]]></Value>
+</Automation>
+</Automations>
+</Track>
+<Track id="2">
+<Name><![CDATA[Drums]]></Name>
+<ShortName><![CDATA[Dru]]></ShortName>
+<Color>200 100 50</Color>
+<SystemsDefautLayout>4</SystemsDefautLayout>
+<SystemsLayout>4</SystemsLayout>
+<PalmMute>0</PalmMute>
+<AutoAccentuation>0</AutoAccentuation>
+<PlayingStyle>Default</PlayingStyle>
+<UseOneChannelPerString />
+<IconId>18</IconId>
+<InstrumentSet>
+<Name>Drums</Name>
+<Type>drumKit</Type>
+<LineCount>5</LineCount>
+<Elements>
+<Element>
+<Name>Kick Drum</Name>
+<Type>kickDrum</Type>
+<SoundbankName>Master-Kick</SoundbankName>
+<Articulations>
+<Articulation>
+<Name><![CDATA[Kick]]></Name>
+<StaffLine>7</StaffLine>
+<Noteheads>noteheadBlack noteheadHalf noteheadWhole</Noteheads>
+<TechniquePlacement>outside</TechniquePlacement>
+<TechniqueSymbol></TechniqueSymbol>
+<InputMidiNumbers>36</InputMidiNumbers>
+<OutputRSESound>pedal.hit.hit</OutputRSESound>
+<OutputMidiNumber>36</OutputMidiNumber>
+</Articulation>
+</Articulations>
+</Element>
+<Element>
+<Name>Snare</Name>
+<Type>snare</Type>
+<SoundbankName>Master-Snare</SoundbankName>
+<Articulations>
+<Articulation>
+<Name><![CDATA[Snare]]></Name>
+<StaffLine>3</StaffLine>
+<Noteheads>noteheadBlack noteheadHalf noteheadWhole</Noteheads>
+<TechniquePlacement>outside</TechniquePlacement>
+<TechniqueSymbol></TechniqueSymbol>
+<InputMidiNumbers>38</InputMidiNumbers>
+<OutputRSESound>stick.hit.hit</OutputRSESound>
+<OutputMidiNumber>38</OutputMidiNumber>
+</Articulation>
+</Articulations>
+</Element>
+<Element>
+<Name>Charley</Name>
+<Type>hiHat</Type>
+<SoundbankName>Master-Hihat</SoundbankName>
+<Articulations>
+<Articulation>
+<Name><![CDATA[Closed hi-hat]]></Name>
+<StaffLine>-1</StaffLine>
+<Noteheads>noteheadXBlack noteheadXBlack noteheadXBlack</Noteheads>
+<TechniquePlacement>outside</TechniquePlacement>
+<TechniqueSymbol></TechniqueSymbol>
+<InputMidiNumbers>42</InputMidiNumbers>
+<OutputRSESound>stick.hit.closed</OutputRSESound>
+<OutputMidiNumber>42</OutputMidiNumber>
+</Articulation>
+</Articulations>
+</Element>
+<Element>
+<Name>Cowbell Low</Name>
+<Type>cowbell</Type>
+<SoundbankName>CowbellBig-Percu</SoundbankName>
+<Articulations>
+<Articulation>
+<Name><![CDATA[Cowbell of my own]]></Name>
+<StaffLine>1</StaffLine>
+<Noteheads>noteheadTriangleUpBlack noteheadTriangleUpHalf noteheadTriangleUpWhole</Noteheads>
+<TechniquePlacement>outside</TechniquePlacement>
+<TechniqueSymbol></TechniqueSymbol>
+<InputMidiNumbers>99</InputMidiNumbers>
+<OutputRSESound>stick.hit.hit</OutputRSESound>
+<OutputMidiNumber>56</OutputMidiNumber>
+</Articulation>
+</Articulations>
+</Element>
+</Elements>
+</InstrumentSet>
+<Transpose>
+<Chromatic>0</Chromatic>
+<Octave>0</Octave>
+</Transpose>
+<RSE>
+<ChannelStrip version="E56">
+<Parameters>0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 0 0.5 0.625 0.8 0.5 0.5 0.5</Parameters>
+<Automations>
+<Automation>
+<Type>DSPParam_11</Type>
+<Linear>false</Linear>
+<Bar>0</Bar>
+<Position>0</Position>
+<Visible>false</Visible>
+<Value>0.625</Value>
+</Automation>
+<Automation>
+<Type>DSPParam_12</Type>
+<Linear>false</Linear>
+<Bar>0</Bar>
+<Position>0</Position>
+<Visible>false</Visible>
+<Value>0.8</Value>
+</Automation>
+</Automations>
+</ChannelStrip>
+</RSE>
+<ForcedSound>-1</ForcedSound>
+<Sounds>
+<Sound>
+<Name><![CDATA[Acoustic Piano]]></Name>
+<Label><![CDATA[Acoustic Piano]]></Label>
+<Path><![CDATA[Midi/0]]></Path>
+<Role>User</Role>
+<MIDI>
+<LSB>0</LSB>
+<MSB>0</MSB>
+<Program>0</Program>
+</MIDI>
+</Sound>
+</Sounds>
+<MidiConnection>
+<Port>0</Port>
+<PrimaryChannel>9</PrimaryChannel>
+<SecondaryChannel>9</SecondaryChannel>
+<ForeOneChannelPerString>false</ForeOneChannelPerString>
+</MidiConnection>
+<PlaybackState>Mute</PlaybackState>
+<AudioEngineState>MIDI</AudioEngineState>
+<Lyrics dispatched="true">
+<Line>
+<Text><![CDATA[]]></Text>
+<Offset>0</Offset>
+</Line>
+<Line>
+<Text><![CDATA[]]></Text>
+<Offset>0</Offset>
+</Line>
+<Line>
+<Text><![CDATA[]]></Text>
+<Offset>0</Offset>
+</Line>
+<Line>
+<Text><![CDATA[]]></Text>
+<Offset>0</Offset>
+</Line>
+<Line>
+<Text><![CDATA[]]></Text>
+<Offset>0</Offset>
+</Line>
+</Lyrics>
+<Staves>
+<Staff>
+<Properties>
+<Property name="CapoFret">
+<Fret>0</Fret>
+</Property>
+<Property name="FretCount">
+<Number>24</Number>
+</Property>
+<Property name="PartialCapoFret">
+<Fret>0</Fret>
+</Property>
+<Property name="PartialCapoStringFlags">
+<Bitset>000000</Bitset>
+</Property>
+<Property name="Tuning">
+<Pitches>0 0 0 0 0 0</Pitches>
+<Flat />
+<Instrument>Undefined</Instrument>
+<Label><![CDATA[]]></Label>
+<LabelVisible>false</LabelVisible>
+</Property>
+<Property name="ChordCollection">
+<Items>
+</Items>
+</Property>
+<Property name="ChordWorkingSet">
+<Items>
+</Items>
+</Property>
+<Property name="DiagramCollection">
+<Items>
+</Items>
+</Property>
+<Property name="DiagramWorkingSet">
+<Items>
+</Items>
+</Property>
+</Properties>
+</Staff>
+</Staves>
+<Automations>
+<Automation>
+<Type>Sound</Type>
+<Linear>false</Linear>
+<Bar>0</Bar>
+<Position>0</Position>
+<Visible>true</Visible>
+<Value><![CDATA[Midi/0;Acoustic Piano;User]]></Value>
+</Automation>
+</Automations>
+</Track>
+</Tracks>
+<MasterBars>
+<MasterBar>
+<Key>
+<AccidentalCount>4</AccidentalCount>
+<Mode>Major</Mode>
+<TransposeAs>Sharps</TransposeAs>
+</Key>
+<Time>4/4</Time>
+<Repeat start="true" end="false" count="0" />
+<Directions>
+<Target>Segno</Target>
+</Directions>
+<Section>
+<Letter><![CDATA[A]]></Letter>
+<Text><![CDATA[Left hand]]></Text>
+</Section>
+<Bars>0 3 6</Bars>
+</MasterBar>
+<MasterBar>
+<Key>
+<AccidentalCount>4</AccidentalCount>
+<Mode>Major</Mode>
+<TransposeAs>Sharps</TransposeAs>
+</Key>
+<Time>4/4</Time>
+<Repeat start="false" end="true" count="3" />
+<AlternateEndings>1 3</AlternateEndings>
+<Section>
+<Letter><![CDATA[B]]></Letter>
+<Text><![CDATA[Right hand]]></Text>
+</Section>
+<Bars>1 4 7</Bars>
+</MasterBar>
+<MasterBar>
+<Key>
+<AccidentalCount>4</AccidentalCount>
+<Mode>Major</Mode>
+<TransposeAs>Sharps</TransposeAs>
+</Key>
+<Time>4/4</Time>
+<Directions>
+<Jump>DaSegno</Jump>
+</Directions>
+<DoubleBar />
+<Bars>2 5 8</Bars>
+</MasterBar>
+</MasterBars>
+<Bars>
+<Bar id="0">
+<Clef>G2</Clef>
+<Voices>0 -1 -1 -1</Voices>
+</Bar>
+<Bar id="1">
+<Clef>G2</Clef>
+<Voices>1 -1 -1 -1</Voices>
+</Bar>
+<Bar id="2">
+<Clef>G2</Clef>
+<Voices>2 3 -1 -1</Voices>
+</Bar>
+<Bar id="3">
+<Clef>F4</Clef>
+<Voices>4 -1 -1 -1</Voices>
+</Bar>
+<Bar id="4">
+<Clef>F4</Clef>
+<Voices>5 -1 -1 -1</Voices>
+</Bar>
+<Bar id="5">
+<Clef>F4</Clef>
+<Voices>6 -1 -1 -1</Voices>
+</Bar>
+<Bar id="6">
+<Clef>Neutral</Clef>
+<Voices>7 -1 -1 -1</Voices>
+</Bar>
+<Bar id="7">
+<Clef>Neutral</Clef>
+<Voices>8 -1 -1 -1</Voices>
+</Bar>
+<Bar id="8">
+<Clef>Neutral</Clef>
+<Voices>9 -1 -1 -1</Voices>
+</Bar>
+</Bars>
+<Voices>
+<Voice id="0">
+<Beats>0 1 2 3 4</Beats>
+</Voice>
+<Voice id="1">
+<Beats>5 6 7 8 9 10 11 12</Beats>
+</Voice>
+<Voice id="2">
+<Beats>13 14</Beats>
+</Voice>
+<Voice id="3">
+<Beats>15</Beats>
+</Voice>
+<Voice id="4">
+<Beats>16</Beats>
+</Voice>
+<Voice id="5">
+<Beats>17</Beats>
+</Voice>
+<Voice id="6">
+<Beats>18</Beats>
+</Voice>
+<Voice id="7">
+<Beats>19 20 21 22</Beats>
+</Voice>
+<Voice id="8">
+<Beats>23 24 25 26</Beats>
+</Voice>
+<Voice id="9">
+<Beats>27 28 29 30</Beats>
+</Voice>
+</Voices>
+<Beats>
+<Beat id="0">
+<Dynamic>F</Dynamic>
+<Rhythm ref="0" />
+<ConcertPitchStemOrientation>Undefined</ConcertPitchStemOrientation>
+<FreeText><![CDATA[let it "sing" & <ring>]]></FreeText>
+<Notes>0</Notes>
+<Properties>
+</Properties>
+<Lyrics>
+<Line><![CDATA[Techni-]]></Line>
+<Line><![CDATA[other]]></Line>
+<Line><![CDATA[]]></Line>
+<Line><![CDATA[]]></Line>
+<Line><![CDATA[]]></Line>
+</Lyrics>
+</Beat>
+<Beat id="1">
+<Dynamic>MF</Dynamic>
+<Rhythm ref="1" />
+<ConcertPitchStemOrientation>Undefined</ConcertPitchStemOrientation>
+<Notes>1</Notes>
+<Properties>
+</Properties>
+<Lyrics>
+<Line><![CDATA[ques]]></Line>
+<Line><![CDATA[]]></Line>
+<Line><![CDATA[]]></Line>
+<Line><![CDATA[]]></Line>
+<Line><![CDATA[]]></Line>
+</Lyrics>
+</Beat>
+<Beat id="2">
+<Dynamic>MF</Dynamic>
+<Rhythm ref="1" />
+<ConcertPitchStemOrientation>Undefined</ConcertPitchStemOrientation>
+<Notes>2</Notes>
+<Properties>
+</Properties>
+</Beat>
+<Beat id="3">
+<Dynamic>MF</Dynamic>
+<Rhythm ref="0" />
+<ConcertPitchStemOrientation>Undefined</ConcertPitchStemOrientation>
+<Hairpin>Crescendo</Hairpin>
+<Notes>3</Notes>
+<Properties>
+</Properties>
+</Beat>
+<Beat id="4">
+<Dynamic>MF</Dynamic>
+<Rhythm ref="0" />
+<ConcertPitchStemOrientation>Undefined</ConcertPitchStemOrientation>
+<Notes>4</Notes>
+<Properties>
+</Properties>
+</Beat>
+<Beat id="5">
+<GraceNotes>BeforeBeat</GraceNotes>
+<Dynamic>MF</Dynamic>
+<Rhythm ref="2" />
+<ConcertPitchStemOrientation>Undefined</ConcertPitchStemOrientation>
+<Notes>5</Notes>
+<Properties>
+</Properties>
+</Beat>
+<Beat id="6">
+<Dynamic>MF</Dynamic>
+<Rhythm ref="3" />
+<ConcertPitchStemOrientation>Undefined</ConcertPitchStemOrientation>
+<Notes>6</Notes>
+<Properties>
+<Property name="PickStroke">
+<Direction>Down</Direction>
+</Property>
+</Properties>
+</Beat>
+<Beat id="7">
+<Dynamic>MF</Dynamic>
+<Rhythm ref="2" />
+<ConcertPitchStemOrientation>Undefined</ConcertPitchStemOrientation>
+<Notes>7</Notes>
+<Properties>
+<Property name="PickStroke">
+<Direction>Up</Direction>
+</Property>
+</Properties>
+</Beat>
+<Beat id="8">
+<Dynamic>MF</Dynamic>
+<Rhythm ref="0" />
+<ConcertPitchStemOrientation>Undefined</ConcertPitchStemOrientation>
+<Whammy originValue="0" middleValue="-100" destinationValue="0" originOffset="0" middleOffset1="25" middleOffset2="50" destinationOffset="100" />
+<Notes>8</Notes>
+<Properties>
+</Properties>
+</Beat>
+<Beat id="9">
+<Dynamic>MF</Dynamic>
+<Rhythm ref="4" />
+<ConcertPitchStemOrientation>Undefined</ConcertPitchStemOrientation>
+<Notes>9</Notes>
+<Properties>
+</Properties>
+</Beat>
+<Beat id="10">
+<Dynamic>MF</Dynamic>
+<Rhythm ref="4" />
+<ConcertPitchStemOrientation>Undefined</ConcertPitchStemOrientation>
+<Notes>10</Notes>
+<Properties>
+</Properties>
+</Beat>
+<Beat id="11">
+<Dynamic>MF</Dynamic>
+<Rhythm ref="4" />
+<ConcertPitchStemOrientation>Undefined</ConcertPitchStemOrientation>
+<Notes>11</Notes>
+<Properties>
+</Properties>
+</Beat>
+<Beat id="12">
+<Dynamic>MF</Dynamic>
+<Rhythm ref="0" />
+<ConcertPitchStemOrientation>Undefined</ConcertPitchStemOrientation>
+<Tremolo>1/4</Tremolo>
+<Fadding>FadeIn</Fadding>
+<Notes>12</Notes>
+<Properties>
+<Property name="Popped">
+<Enable />
+</Property>
+</Properties>
+</Beat>
+<Beat id="13">
+<Dynamic>MF</Dynamic>
+<Rhythm ref="5" />
+<ConcertPitchStemOrientation>Undefined</ConcertPitchStemOrientation>
+<Chord><![CDATA[1]]></Chord>
+<Notes>13 14 15 16 17 18</Notes>
+<Properties>
+<Property name="Brush">
+<Direction>Down</Direction>
+</Property>
+</Properties>
+<XProperties>
+<XProperty id="687935489">
+<Int>120</Int>
+</XProperty>
+<XProperty id="687935490">
+<Float>0.05</Float>
+</XProperty>
+</XProperties>
+</Beat>
+<Beat id="14">
+<Dynamic>MF</Dynamic>
+<Rhythm ref="5" />
+<ConcertPitchStemOrientation>Undefined</ConcertPitchStemOrientation>
+<Notes>19 20 21 22 23 24</Notes>
+<Properties>
+</Properties>
+</Beat>
+<Beat id="15">
+<Dynamic>MF</Dynamic>
+<Rhythm ref="6" />
+<ConcertPitchStemOrientation>Undefined</ConcertPitchStemOrientation>
+<Notes>25</Notes>
+<Properties>
+</Properties>
+</Beat>
+<Beat id="16">
+<Dynamic>MF</Dynamic>
+<Rhythm ref="6" />
+<ConcertPitchStemOrientation>Undefined</ConcertPitchStemOrientation>
+<Notes>26 27 28 29</Notes>
+<Properties>
+</Properties>
+</Beat>
+<Beat id="17">
+<Dynamic>MF</Dynamic>
+<Rhythm ref="6" />
+<ConcertPitchStemOrientation>Undefined</ConcertPitchStemOrientation>
+<Notes>30 31 32 33</Notes>
+<Properties>
+</Properties>
+</Beat>
+<Beat id="18">
+<Dynamic>MF</Dynamic>
+<Rhythm ref="6" />
+<ConcertPitchStemOrientation>Undefined</ConcertPitchStemOrientation>
+<Notes>34 35 36 37</Notes>
+<Properties>
+</Properties>
+</Beat>
+<Beat id="19">
+<Dynamic>MF</Dynamic>
+<Rhythm ref="0" />
+<ConcertPitchStemOrientation>Undefined</ConcertPitchStemOrientation>
+<Notes>38 39</Notes>
+<Properties>
+</Properties>
+</Beat>
+<Beat id="20">
+<Dynamic>MF</Dynamic>
+<Rhythm ref="0" />
+<ConcertPitchStemOrientation>Undefined</ConcertPitchStemOrientation>
+<Notes>40 41</Notes>
+<Properties>
+</Properties>
+</Beat>
+<Beat id="21">
+<Dynamic>MF</Dynamic>
+<Rhythm ref="0" />
+<ConcertPitchStemOrientation>Undefined</ConcertPitchStemOrientation>
+<Notes>42 43</Notes>
+<Properties>
+</Properties>
+</Beat>
+<Beat id="22">
+<Dynamic>MF</Dynamic>
+<Rhythm ref="0" />
+<ConcertPitchStemOrientation>Undefined</ConcertPitchStemOrientation>
+<Notes>44 45</Notes>
+<Properties>
+</Properties>
+</Beat>
+<Beat id="23">
+<Dynamic>MF</Dynamic>
+<Rhythm ref="0" />
+<ConcertPitchStemOrientation>Undefined</ConcertPitchStemOrientation>
+<Notes>46 47</Notes>
+<Properties>
+</Properties>
+</Beat>
+<Beat id="24">
+<Dynamic>MF</Dynamic>
+<Rhythm ref="0" />
+<ConcertPitchStemOrientation>Undefined</ConcertPitchStemOrientation>
+<Notes>48 49</Notes>
+<Properties>
+</Properties>
+</Beat>
+<Beat id="25">
+<Dynamic>MF</Dynamic>
+<Rhythm ref="0" />
+<ConcertPitchStemOrientation>Undefined</ConcertPitchStemOrientation>
+<Notes>50 51</Notes>
+<Properties>
+</Properties>
+</Beat>
+<Beat id="26">
+<Dynamic>MF</Dynamic>
+<Rhythm ref="0" />
+<ConcertPitchStemOrientation>Undefined</ConcertPitchStemOrientation>
+<Notes>52 53</Notes>
+<Properties>
+</Properties>
+</Beat>
+<Beat id="27">
+<Dynamic>MF</Dynamic>
+<Rhythm ref="0" />
+<ConcertPitchStemOrientation>Undefined</ConcertPitchStemOrientation>
+<Notes>54 55</Notes>
+<Properties>
+</Properties>
+</Beat>
+<Beat id="28">
+<Dynamic>MF</Dynamic>
+<Rhythm ref="0" />
+<ConcertPitchStemOrientation>Undefined</ConcertPitchStemOrientation>
+<Notes>56 57</Notes>
+<Properties>
+</Properties>
+</Beat>
+<Beat id="29">
+<Dynamic>MF</Dynamic>
+<Rhythm ref="0" />
+<ConcertPitchStemOrientation>Undefined</ConcertPitchStemOrientation>
+<Notes>58 59</Notes>
+<Properties>
+</Properties>
+</Beat>
+<Beat id="30">
+<Dynamic>MF</Dynamic>
+<Rhythm ref="0" />
+<ConcertPitchStemOrientation>Undefined</ConcertPitchStemOrientation>
+<Notes>60 61</Notes>
+<Properties>
+</Properties>
+</Beat>
+</Beats>
+<Notes>
+<Note id="0">
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="Bended">
+<Enable />
+</Property>
+<Property name="BendDestinationOffset">
+<Float>100</Float>
+</Property>
+<Property name="BendDestinationValue">
+<Float>200</Float>
+</Property>
+<Property name="BendMiddleOffset1">
+<Float>25</Float>
+</Property>
+<Property name="BendMiddleOffset2">
+<Float>50</Float>
+</Property>
+<Property name="BendMiddleValue">
+<Float>200</Float>
+</Property>
+<Property name="BendOriginOffset">
+<Float>0</Float>
+</Property>
+<Property name="BendOriginValue">
+<Float>0</Float>
+</Property>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>F</Step>
+<Accidental>#</Accidental>
+<Octave>5</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>5</Fret>
+</Property>
+<Property name="Midi">
+<Number>66</Number>
+</Property>
+<Property name="String">
+<String>4</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>F</Step>
+<Accidental>#</Accidental>
+<Octave>6</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="1">
+<Vibrato>Slight</Vibrato>
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>G</Step>
+<Accidental>#</Accidental>
+<Octave>5</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>7</Fret>
+</Property>
+<Property name="HopoOrigin">
+<Enable />
+</Property>
+<Property name="Midi">
+<Number>68</Number>
+</Property>
+<Property name="String">
+<String>4</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>G</Step>
+<Accidental>#</Accidental>
+<Octave>6</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="2">
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>F</Step>
+<Accidental>#</Accidental>
+<Octave>5</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>5</Fret>
+</Property>
+<Property name="HopoDestination">
+<Enable />
+</Property>
+<Property name="Midi">
+<Number>66</Number>
+</Property>
+<Property name="Slide">
+<Flags>2</Flags>
+</Property>
+<Property name="String">
+<String>4</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>F</Step>
+<Accidental>#</Accidental>
+<Octave>6</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="3">
+<Trill>72</Trill>
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>A</Step>
+<Accidental>#</Accidental>
+<Octave>5</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>9</Fret>
+</Property>
+<Property name="Midi">
+<Number>70</Number>
+</Property>
+<Property name="String">
+<String>4</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>A</Step>
+<Accidental>#</Accidental>
+<Octave>6</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="4">
+<Accent>8</Accent>
+<LetRing />
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>A</Step>
+<Accidental>#</Accidental>
+<Octave>5</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>9</Fret>
+</Property>
+<Property name="Midi">
+<Number>70</Number>
+</Property>
+<Property name="String">
+<String>4</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>A</Step>
+<Accidental>#</Accidental>
+<Octave>6</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="5">
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>A</Step>
+<Accidental></Accidental>
+<Octave>3</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>3</Fret>
+</Property>
+<Property name="Midi">
+<Number>45</Number>
+</Property>
+<Property name="String">
+<String>0</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>A</Step>
+<Accidental></Accidental>
+<Octave>4</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="6">
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>F</Step>
+<Accidental>#</Accidental>
+<Octave>3</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>0</Fret>
+</Property>
+<Property name="Midi">
+<Number>42</Number>
+</Property>
+<Property name="PalmMuted">
+<Enable />
+</Property>
+<Property name="String">
+<String>0</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>F</Step>
+<Accidental>#</Accidental>
+<Octave>4</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="7">
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>F</Step>
+<Accidental>#</Accidental>
+<Octave>3</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>0</Fret>
+</Property>
+<Property name="Midi">
+<Number>42</Number>
+</Property>
+<Property name="Muted">
+<Enable />
+</Property>
+<Property name="String">
+<String>0</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>F</Step>
+<Accidental>#</Accidental>
+<Octave>4</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="8">
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>E</Step>
+<Accidental></Accidental>
+<Octave>5</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>12</Fret>
+</Property>
+<Property name="Harmonic">
+<Enable />
+</Property>
+<Property name="HarmonicFret">
+<HFret>12</HFret>
+</Property>
+<Property name="HarmonicType">
+<HType>Natural</HType>
+</Property>
+<Property name="Midi">
+<Number>64</Number>
+</Property>
+<Property name="String">
+<String>2</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>E</Step>
+<Accidental></Accidental>
+<Octave>6</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="9">
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>B</Step>
+<Accidental></Accidental>
+<Octave>5</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>5</Fret>
+</Property>
+<Property name="Midi">
+<Number>71</Number>
+</Property>
+<Property name="String">
+<String>5</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>B</Step>
+<Accidental></Accidental>
+<Octave>6</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="10">
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>D</Step>
+<Accidental></Accidental>
+<Octave>6</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>8</Fret>
+</Property>
+<Property name="Midi">
+<Number>74</Number>
+</Property>
+<Property name="String">
+<String>5</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>D</Step>
+<Accidental></Accidental>
+<Octave>7</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="11">
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>F</Step>
+<Accidental>#</Accidental>
+<Octave>6</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>12</Fret>
+</Property>
+<Property name="Midi">
+<Number>78</Number>
+</Property>
+<Property name="String">
+<String>5</String>
+</Property>
+<Property name="Tapped">
+<Enable />
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>F</Step>
+<Accidental>#</Accidental>
+<Octave>7</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="12">
+<AntiAccent>Normal</AntiAccent>
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>B</Step>
+<Accidental></Accidental>
+<Octave>4</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>2</Fret>
+</Property>
+<Property name="Midi">
+<Number>59</Number>
+</Property>
+<Property name="String">
+<String>3</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>B</Step>
+<Accidental></Accidental>
+<Octave>5</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="13">
+<Tie origin="true" destination="false" />
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>F</Step>
+<Accidental>#</Accidental>
+<Octave>3</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>0</Fret>
+</Property>
+<Property name="Midi">
+<Number>42</Number>
+</Property>
+<Property name="String">
+<String>0</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>F</Step>
+<Accidental>#</Accidental>
+<Octave>4</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="14">
+<Tie origin="true" destination="false" />
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental>#</Accidental>
+<Octave>4</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>2</Fret>
+</Property>
+<Property name="Midi">
+<Number>49</Number>
+</Property>
+<Property name="String">
+<String>1</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental>#</Accidental>
+<Octave>5</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="15">
+<Tie origin="true" destination="false" />
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>F</Step>
+<Accidental>#</Accidental>
+<Octave>4</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>2</Fret>
+</Property>
+<Property name="Midi">
+<Number>54</Number>
+</Property>
+<Property name="String">
+<String>2</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>F</Step>
+<Accidental>#</Accidental>
+<Octave>5</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="16">
+<Tie origin="true" destination="false" />
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>A</Step>
+<Accidental>#</Accidental>
+<Octave>4</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>1</Fret>
+</Property>
+<Property name="Midi">
+<Number>58</Number>
+</Property>
+<Property name="String">
+<String>3</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>A</Step>
+<Accidental>#</Accidental>
+<Octave>5</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="17">
+<Tie origin="true" destination="false" />
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental>#</Accidental>
+<Octave>5</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>0</Fret>
+</Property>
+<Property name="Midi">
+<Number>61</Number>
+</Property>
+<Property name="String">
+<String>4</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental>#</Accidental>
+<Octave>6</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="18">
+<Tie origin="true" destination="false" />
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>F</Step>
+<Accidental>#</Accidental>
+<Octave>5</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>0</Fret>
+</Property>
+<Property name="Midi">
+<Number>66</Number>
+</Property>
+<Property name="String">
+<String>5</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>F</Step>
+<Accidental>#</Accidental>
+<Octave>6</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="19">
+<Tie origin="false" destination="true" />
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>F</Step>
+<Accidental>#</Accidental>
+<Octave>3</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>0</Fret>
+</Property>
+<Property name="Midi">
+<Number>42</Number>
+</Property>
+<Property name="String">
+<String>0</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>F</Step>
+<Accidental>#</Accidental>
+<Octave>4</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="20">
+<Tie origin="false" destination="true" />
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental>#</Accidental>
+<Octave>4</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>2</Fret>
+</Property>
+<Property name="Midi">
+<Number>49</Number>
+</Property>
+<Property name="String">
+<String>1</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental>#</Accidental>
+<Octave>5</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="21">
+<Tie origin="false" destination="true" />
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>F</Step>
+<Accidental>#</Accidental>
+<Octave>4</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>2</Fret>
+</Property>
+<Property name="Midi">
+<Number>54</Number>
+</Property>
+<Property name="String">
+<String>2</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>F</Step>
+<Accidental>#</Accidental>
+<Octave>5</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="22">
+<Tie origin="false" destination="true" />
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>A</Step>
+<Accidental>#</Accidental>
+<Octave>4</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>1</Fret>
+</Property>
+<Property name="Midi">
+<Number>58</Number>
+</Property>
+<Property name="String">
+<String>3</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>A</Step>
+<Accidental>#</Accidental>
+<Octave>5</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="23">
+<Tie origin="false" destination="true" />
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental>#</Accidental>
+<Octave>5</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>0</Fret>
+</Property>
+<Property name="Midi">
+<Number>61</Number>
+</Property>
+<Property name="String">
+<String>4</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental>#</Accidental>
+<Octave>6</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="24">
+<Tie origin="false" destination="true" />
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>F</Step>
+<Accidental>#</Accidental>
+<Octave>5</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>0</Fret>
+</Property>
+<Property name="Midi">
+<Number>66</Number>
+</Property>
+<Property name="String">
+<String>5</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>F</Step>
+<Accidental>#</Accidental>
+<Octave>6</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="25">
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>A</Step>
+<Accidental></Accidental>
+<Octave>3</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>3</Fret>
+</Property>
+<Property name="Midi">
+<Number>45</Number>
+</Property>
+<Property name="String">
+<String>0</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>A</Step>
+<Accidental></Accidental>
+<Octave>4</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="26">
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>E</Step>
+<Accidental></Accidental>
+<Octave>3</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>0</Fret>
+</Property>
+<Property name="Midi">
+<Number>40</Number>
+</Property>
+<Property name="String">
+<String>0</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>E</Step>
+<Accidental></Accidental>
+<Octave>3</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="27">
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>B</Step>
+<Accidental></Accidental>
+<Octave>4</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>0</Fret>
+</Property>
+<Property name="Midi">
+<Number>59</Number>
+</Property>
+<Property name="String">
+<String>4</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>B</Step>
+<Accidental></Accidental>
+<Octave>4</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="28">
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>E</Step>
+<Accidental></Accidental>
+<Octave>5</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>0</Fret>
+</Property>
+<Property name="Midi">
+<Number>64</Number>
+</Property>
+<Property name="String">
+<String>5</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>E</Step>
+<Accidental></Accidental>
+<Octave>5</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="29">
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>G</Step>
+<Accidental>#</Accidental>
+<Octave>5</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>13</Fret>
+</Property>
+<Property name="Midi">
+<Number>68</Number>
+</Property>
+<Property name="String">
+<String>3</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>G</Step>
+<Accidental>#</Accidental>
+<Octave>5</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="30">
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>A</Step>
+<Accidental></Accidental>
+<Octave>3</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>0</Fret>
+</Property>
+<Property name="Midi">
+<Number>45</Number>
+</Property>
+<Property name="String">
+<String>1</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>A</Step>
+<Accidental></Accidental>
+<Octave>3</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="31">
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental>#</Accidental>
+<Octave>5</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>2</Fret>
+</Property>
+<Property name="Midi">
+<Number>61</Number>
+</Property>
+<Property name="String">
+<String>4</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental>#</Accidental>
+<Octave>5</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="32">
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>E</Step>
+<Accidental></Accidental>
+<Octave>5</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>0</Fret>
+</Property>
+<Property name="Midi">
+<Number>64</Number>
+</Property>
+<Property name="String">
+<String>5</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>E</Step>
+<Accidental></Accidental>
+<Octave>5</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="33">
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>A</Step>
+<Accidental></Accidental>
+<Octave>5</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>14</Fret>
+</Property>
+<Property name="Midi">
+<Number>69</Number>
+</Property>
+<Property name="String">
+<String>3</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>A</Step>
+<Accidental></Accidental>
+<Octave>5</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="34">
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>E</Step>
+<Accidental></Accidental>
+<Octave>3</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>0</Fret>
+</Property>
+<Property name="Midi">
+<Number>40</Number>
+</Property>
+<Property name="String">
+<String>0</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>E</Step>
+<Accidental></Accidental>
+<Octave>3</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="35">
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>G</Step>
+<Accidental>#</Accidental>
+<Octave>4</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>1</Fret>
+</Property>
+<Property name="Midi">
+<Number>56</Number>
+</Property>
+<Property name="String">
+<String>3</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>G</Step>
+<Accidental>#</Accidental>
+<Octave>4</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="36">
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>E</Step>
+<Accidental></Accidental>
+<Octave>5</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>0</Fret>
+</Property>
+<Property name="Midi">
+<Number>64</Number>
+</Property>
+<Property name="String">
+<String>5</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>E</Step>
+<Accidental></Accidental>
+<Octave>5</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="37">
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>B</Step>
+<Accidental></Accidental>
+<Octave>5</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>12</Fret>
+</Property>
+<Property name="Midi">
+<Number>71</Number>
+</Property>
+<Property name="String">
+<String>4</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>B</Step>
+<Accidental></Accidental>
+<Octave>5</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="38">
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>36</Fret>
+</Property>
+<Property name="Midi">
+<Number>36</Number>
+</Property>
+<Property name="String">
+<String>0</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="39">
+<InstrumentArticulation>2</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>42</Fret>
+</Property>
+<Property name="Midi">
+<Number>42</Number>
+</Property>
+<Property name="String">
+<String>0</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="40">
+<InstrumentArticulation>1</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>38</Fret>
+</Property>
+<Property name="Midi">
+<Number>38</Number>
+</Property>
+<Property name="String">
+<String>0</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="41">
+<InstrumentArticulation>2</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>42</Fret>
+</Property>
+<Property name="Midi">
+<Number>42</Number>
+</Property>
+<Property name="String">
+<String>0</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="42">
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>36</Fret>
+</Property>
+<Property name="Midi">
+<Number>36</Number>
+</Property>
+<Property name="String">
+<String>0</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="43">
+<InstrumentArticulation>3</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>99</Fret>
+</Property>
+<Property name="Midi">
+<Number>99</Number>
+</Property>
+<Property name="String">
+<String>0</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="44">
+<InstrumentArticulation>1</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>38</Fret>
+</Property>
+<Property name="Midi">
+<Number>38</Number>
+</Property>
+<Property name="String">
+<String>0</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="45">
+<InstrumentArticulation>2</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>42</Fret>
+</Property>
+<Property name="Midi">
+<Number>42</Number>
+</Property>
+<Property name="String">
+<String>0</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="46">
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>36</Fret>
+</Property>
+<Property name="Midi">
+<Number>36</Number>
+</Property>
+<Property name="String">
+<String>0</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="47">
+<InstrumentArticulation>2</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>42</Fret>
+</Property>
+<Property name="Midi">
+<Number>42</Number>
+</Property>
+<Property name="String">
+<String>0</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="48">
+<InstrumentArticulation>1</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>38</Fret>
+</Property>
+<Property name="Midi">
+<Number>38</Number>
+</Property>
+<Property name="String">
+<String>0</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="49">
+<InstrumentArticulation>2</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>42</Fret>
+</Property>
+<Property name="Midi">
+<Number>42</Number>
+</Property>
+<Property name="String">
+<String>0</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="50">
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>36</Fret>
+</Property>
+<Property name="Midi">
+<Number>36</Number>
+</Property>
+<Property name="String">
+<String>0</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="51">
+<InstrumentArticulation>3</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>99</Fret>
+</Property>
+<Property name="Midi">
+<Number>99</Number>
+</Property>
+<Property name="String">
+<String>0</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="52">
+<InstrumentArticulation>1</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>38</Fret>
+</Property>
+<Property name="Midi">
+<Number>38</Number>
+</Property>
+<Property name="String">
+<String>0</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="53">
+<InstrumentArticulation>2</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>42</Fret>
+</Property>
+<Property name="Midi">
+<Number>42</Number>
+</Property>
+<Property name="String">
+<String>0</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="54">
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>36</Fret>
+</Property>
+<Property name="Midi">
+<Number>36</Number>
+</Property>
+<Property name="String">
+<String>0</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="55">
+<InstrumentArticulation>2</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>42</Fret>
+</Property>
+<Property name="Midi">
+<Number>42</Number>
+</Property>
+<Property name="String">
+<String>0</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="56">
+<InstrumentArticulation>1</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>38</Fret>
+</Property>
+<Property name="Midi">
+<Number>38</Number>
+</Property>
+<Property name="String">
+<String>0</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="57">
+<InstrumentArticulation>2</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>42</Fret>
+</Property>
+<Property name="Midi">
+<Number>42</Number>
+</Property>
+<Property name="String">
+<String>0</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="58">
+<InstrumentArticulation>0</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>36</Fret>
+</Property>
+<Property name="Midi">
+<Number>36</Number>
+</Property>
+<Property name="String">
+<String>0</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="59">
+<InstrumentArticulation>3</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>99</Fret>
+</Property>
+<Property name="Midi">
+<Number>99</Number>
+</Property>
+<Property name="String">
+<String>0</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="60">
+<InstrumentArticulation>1</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>38</Fret>
+</Property>
+<Property name="Midi">
+<Number>38</Number>
+</Property>
+<Property name="String">
+<String>0</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+<Note id="61">
+<InstrumentArticulation>2</InstrumentArticulation>
+<Properties>
+<Property name="ConcertPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+<Property name="Fret">
+<Fret>42</Fret>
+</Property>
+<Property name="Midi">
+<Number>42</Number>
+</Property>
+<Property name="String">
+<String>0</String>
+</Property>
+<Property name="TransposedPitch">
+<Pitch>
+<Step>C</Step>
+<Accidental></Accidental>
+<Octave>-1</Octave>
+</Pitch>
+</Property>
+</Properties>
+</Note>
+</Notes>
+<Rhythms>
+<Rhythm id="0">
+<NoteValue>Quarter</NoteValue>
+</Rhythm>
+<Rhythm id="1">
+<NoteValue>Eighth</NoteValue>
+</Rhythm>
+<Rhythm id="2">
+<NoteValue>16th</NoteValue>
+</Rhythm>
+<Rhythm id="3">
+<NoteValue>Eighth</NoteValue>
+<AugmentationDot count="1" />
+</Rhythm>
+<Rhythm id="4">
+<NoteValue>Eighth</NoteValue>
+<PrimaryTuplet num="3" den="2" />
+</Rhythm>
+<Rhythm id="5">
+<NoteValue>Half</NoteValue>
+</Rhythm>
+<Rhythm id="6">
+<NoteValue>Whole</NoteValue>
+</Rhythm>
+</Rhythms>
+</GPIF>

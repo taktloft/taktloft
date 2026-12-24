@@ -178,6 +178,12 @@ path = "crates/engine/tests/golden/**"
 SPDX-FileCopyrightText = "2026 Taktloft contributors"
 SPDX-License-Identifier = "GPL-3.0-or-later"
 
+# What a written Guitar Pro file says, made by crates/io-gp/src/export/details.rs (#161).
+[[annotations]]
+path = "crates/io-gp/tests/files/**"
+SPDX-FileCopyrightText = "2026 Taktloft contributors"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
 # Songs for trying features by hand, made by us (docs/testing/).
 [[annotations]]
 path = "docs/testing/**/files/**"
