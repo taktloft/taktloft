@@ -70,8 +70,8 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Strg</kbd>+<kbd>+</kbd> | Vergrößern ([Mehr](/de/getting-started/settings/)) |
 | <kbd>Strg</kbd>+<kbd>-</kbd> | Verkleinern ([Mehr](/de/getting-started/settings/)) |
 | <kbd>Strg</kbd>+<kbd>0</kbd> | Die Noten auf die Standardgröße zurücksetzen ([Mehr](/de/getting-started/settings/)) |
-| <kbd>+</kbd> | Notenwert um eine Stufe verkürzen ([Mehr](/de/how-to/enter-tab/)) |
-| <kbd>-</kbd> | Notenwert um eine Stufe verlängern ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>+</kbd> | Notenwert um eine Stufe verkürzen; beim Abspielen: schneller ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>-</kbd> | Notenwert um eine Stufe verlängern; beim Abspielen: langsamer ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>.</kbd> | Notenwert punktieren (nochmal: Punktierung entfernen) ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Umschalt</kbd>+<kbd>T</kbd> | Triole machen (nochmal: entfernen) ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>T</kbd> | Haltebogen zur vorigen Note setzen, oder diese Note kopieren und mit Haltebogen verbinden ([Mehr](/de/how-to/enter-tab/)) |

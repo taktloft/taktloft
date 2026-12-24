@@ -47,7 +47,7 @@ fn starting_later_skips_earlier_notes_and_shifts_time() {
 fn count_in_and_metronome_click() {
     let score = score("gp/time-signatures.gp");
     let settings = Settings {
-        count_in: true,
+        count_in: 1,
         metronome: true,
         ..Settings::default()
     };
@@ -58,7 +58,9 @@ fn count_in_and_metronome_click() {
         t.status(0.0),
         Status::CountIn {
             beat: 1,
-            beats: t.count_in_beats
+            beats: t.count_in_beats,
+            bar: 1,
+            bars: 1
         }
     );
     let mut clicks = plan.sequences(&score, RATE, &[]).pop().unwrap();

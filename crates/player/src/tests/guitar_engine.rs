@@ -103,7 +103,7 @@ fn guitar_follows_repeats_speed_and_count_in() {
         2,
         &Settings {
             speed: 0.7,
-            count_in: true,
+            count_in: 1,
             metronome: true,
             ..di()
         },
@@ -131,7 +131,7 @@ fn guitar_loops_with_the_other_tracks() {
     let score = score("gp5/repeat-close.gp5");
     let settings = Settings {
         looping: Some(2..3),
-        count_in: true,
+        count_in: 1,
         ..di()
     };
     let plan = Plan::new(&score, 2, &settings).unwrap();
@@ -186,6 +186,7 @@ fn the_guitar_instrument_sounds_without_allocating() {
         automation: Default::default(),
         position: 0,
         at: None,
+        keep_notes: false,
         instruments: Vec::new(),
     });
     graph.set_playing(true);

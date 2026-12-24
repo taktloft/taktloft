@@ -22,10 +22,7 @@ export interface SongState {
 export interface PlaybackState {
   playing: boolean;
   status: PlaybackStatus;
-  speed: number;
   looping: boolean;
-  metronome: boolean;
-  countIn: boolean;
 }
 export interface SelectionState {
   /** The track the inspector and the mixer highlight: set by clicking a strip or the
@@ -98,10 +95,7 @@ export function createAppStore(
     playback: {
       playing: false,
       status: { state: "stopped" },
-      speed: 1,
       looping: false,
-      metronome: false,
-      countIn: false,
     },
     selection: { track: null, cursor: null, bars: null },
     inspector: null,

@@ -31,6 +31,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // ---- The metronome's volume -------------------------------------------------------------
 
+await page.click("#speed");
 const slider = page.locator("#metronome-volume");
 check((await slider.inputValue()) === "0", "the metronome volume starts at 0 dB");
 await slider.evaluate((el) => {
@@ -39,16 +40,18 @@ await slider.evaluate((el) => {
 });
 await sleep(300);
 check(Math.abs((await api("api/mixer")).metronome + 20) < 0.01, "the engine's metronome level follows the slider");
-check((await slider.getAttribute("title")).includes("20"), "the tooltip tells the level");
+check((await slider.getAttribute("aria-valuetext")).includes("20"), "the slider tells the level");
 await page.reload();
 await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
 await sleep(300);
+await page.click("#speed");
 check((await page.locator("#metronome-volume").inputValue()) === "-20", "the level is remembered");
 check(Math.abs((await api("api/mixer")).metronome + 20) < 0.01, "and sent to the engine when the app starts");
 await page.locator("#metronome-volume").dblclick();
 check((await page.locator("#metronome-volume").inputValue()) === "0", "a double-click resets it to 0 dB");
 await sleep(300);
 check(Math.abs((await api("api/mixer")).metronome) < 0.01, "the engine is back at 0 dB too");
+await page.keyboard.press("Escape");
 
 // ---- An edit while the song plays ----------------------------------------------------------
 

@@ -32,12 +32,12 @@ pub struct Player {
     pub(crate) engine: Option<Engine>,
     /// The test sound's engine, until the song's opens again.
     pub(crate) test: Option<Engine>,
-    sample_rate: f64,
+    pub(crate) sample_rate: f64,
     /// What plays each graph track, to know when the graph must be rebuilt.
     pub(crate) instruments: Vec<Sound>,
     /// The latency of each instrument in frames (the amps'), to compensate in the sequences.
     latencies: Vec<usize>,
-    timeline: Option<Timeline>,
+    pub(crate) timeline: Option<Timeline>,
     /// The mixer of the song being played; kept across plays and graph rebuilds.
     pub(crate) mix: MixState,
     /// The running graph's controls (its channels: one per score track, then the metronome).
@@ -48,9 +48,11 @@ pub struct Player {
     pub(crate) active: Option<(PlayFrom, Settings)>,
     /// A timeline cued ([`Player::recue`]) that takes over when the engine's position reaches
     /// its frame.
-    next: Option<(Timeline, u64)>,
+    pub(crate) next: Option<(Timeline, u64)>,
+    /// The score that plays, while the speed trainer needs it for its next step.
+    pub(crate) song: Option<Score>,
     /// Seconds the last re-cue took to compile, to schedule the next one far enough ahead.
-    recue_cost: f64,
+    pub(crate) recue_cost: f64,
     /// Where the time of the last play went.
     pub(crate) times: PlayTimes,
 }
@@ -74,6 +76,7 @@ impl Player {
             inserts: Inserts::new(),
             active: None,
             next: None,
+            song: None,
             recue_cost: 0.0,
             times: PlayTimes::default(),
         }
@@ -277,7 +280,7 @@ impl Player {
     }
 
     /// Each track's lead in frames: its instrument's latency and its amps'.
-    fn leads(&self) -> Vec<usize> {
+    pub(crate) fn leads(&self) -> Vec<usize> {
         self.latencies
             .iter()
             .enumerate()
@@ -503,6 +506,7 @@ impl Player {
         engine.pause();
         engine.cue(sequences, automation, 0);
         engine.play();
+        self.song = settings.trainer.map(|_| score.clone());
         self.timeline = Some(plan.timeline);
         self.next = None;
         self.active = Some((
@@ -527,7 +531,7 @@ impl Player {
         let Some((from, settings)) = self.active.clone() else {
             return Ok(false);
         };
-        match self.cue_again(score, &settings, false)? {
+        match self.cue_again(score, &settings.clone().going_on(), false)? {
             Recued::Yes => Ok(true),
             Recued::No => Ok(false),
             // Still in the count-in: nothing is lost by starting from the top.
@@ -535,24 +539,41 @@ impl Player {
         }
     }
 
-    /// The loop was turned on, off or changed while the music plays: the music goes on where
-    /// it is, with the new loop from there (#614). False when nothing plays or the count-in
-    /// is still on (the caller then plays again).
-    pub fn change_loop(&mut self, score: &Score, loop_of: &Settings) -> Result<bool, Error> {
+    /// The loop (#614), the speed, the speed trainer or the metronome changed while the music
+    /// plays: it goes on where it is, as `new` says from there on. A count-in starts again.
+    /// False when nothing plays (the caller then plays again).
+    pub fn change_play(&mut self, score: &Score, new: &Settings) -> Result<bool, Error> {
         let Some((from, settings)) = self.active.clone() else {
             return Ok(false);
         };
-        let settings = Settings {
-            looping: loop_of.looping.clone(),
-            loop_start: loop_of.loop_start,
-            loop_end: loop_of.loop_end,
-            ..settings
+        let changed = Settings {
+            speed: new.speed,
+            trainer: new.trainer,
+            metronome: new.metronome,
+            looping: new.looping.clone(),
+            loop_start: new.loop_start,
+            loop_end: new.loop_end,
+            ..settings.clone()
         };
-        let changed = self.cue_again(score, &settings, false)? == Recued::Yes;
-        if changed {
-            self.active = Some((from, settings));
+        if changed == settings.clone().going_on() {
+            return Ok(true);
         }
-        Ok(changed)
+        match self.cue_again(score, &changed, false)? {
+            Recued::Yes => {
+                self.active = Some((from, changed));
+                Ok(true)
+            }
+            Recued::No => Ok(false),
+            Recued::CountingIn => {
+                let mut changed = changed;
+                if let (Some(new), Some(old)) = (&mut changed.trainer, settings.trainer)
+                    && new.same_plan(&old)
+                {
+                    new.at = new.at.or(old.at);
+                }
+                self.play_from(score, from, &changed).map(|()| true)
+            }
+        }
     }
 
     /// The sounds of the tracks changed while the music plays (`sounds`, by track: the amp
@@ -567,7 +588,7 @@ impl Player {
         };
         let settings = Settings {
             sounds: sounds.to_vec(),
-            ..settings
+            ..settings.going_on()
         };
         let swapped = self.cue_again(score, &settings, true)? == Recued::Yes;
         if swapped {
@@ -578,6 +599,7 @@ impl Player {
 
     /// Cues `score` with `settings` again at the play position (see [`Player::recue`]).
     /// With `swap`, tracks whose instrument changes get the new one at the same frame.
+    /// The speed trainer goes on where it is, or to the step the settings name.
     fn cue_again(
         &mut self,
         score: &Score,
@@ -596,9 +618,9 @@ impl Player {
             .map(|track| self.inserts.latency(track))
             .collect();
         let started = std::time::Instant::now();
-        let now = engine.position() as f64 / rate;
+        let now = position(engine) as f64 / rate;
         let current = match &self.next {
-            Some((next, at)) if engine.position() >= *at => next,
+            Some((next, at)) if position(engine) >= *at => next,
             _ => match &self.timeline {
                 Some(timeline) => timeline,
                 None => return Ok(Recued::No),
@@ -610,8 +632,10 @@ impl Player {
         // The new instruments and the latencies with them, made once.
         let mut swapped: Option<(Vec<NewInstrument>, Vec<usize>)> = None;
         let mut margin = self.recue_cost * 1.5 + 0.03;
+        let mut settings = settings.clone();
+        let wanted = settings.trainer;
         for attempt in 0..3 {
-            let at = engine.position() + (margin * rate) as u64;
+            let at = position(engine) + (margin * rate) as u64;
             let clock = at as f64 / rate;
             // The timeline in force at `at`: a re-cue that hasn't taken effect yet may be it.
             let timeline = match &self.next {
@@ -622,7 +646,15 @@ impl Player {
             let Some(cursor) = timeline.performance.locate(seconds) else {
                 return Ok(Recued::No);
             };
-            let plan = Plan::build(
+            let goes_on = timeline.training.filter(|now| {
+                wanted.is_some_and(|new| new.at.is_none() && new.same_plan(&now.trainer))
+            });
+            let mut passes = 0;
+            if let (Some(now), Some(trainer)) = (goes_on, &mut settings.trainer) {
+                trainer.at = Some(now.step);
+                passes = now.passes + timeline.passes_over(at, rate);
+            }
+            let mut plan = Plan::build(
                 score,
                 Origin::Resume {
                     occurrence: cursor.occurrence,
@@ -630,9 +662,12 @@ impl Player {
                     offset: cursor.offset,
                     clock,
                 },
-                settings,
+                &settings,
                 &available,
             )?;
+            if let Some(training) = &mut plan.timeline.training {
+                training.passes = passes;
+            }
             // Tracks that only switch to another SoundFont preset keep their instrument.
             let switches = preset_switches(&self.instruments, &plan.instruments);
             if plan.instruments != self.instruments && swapped.is_none() && switches.is_none() {
@@ -693,6 +728,7 @@ impl Player {
                     }
                 }
                 self.next = Some((plan.timeline, at));
+                self.song = settings.trainer.map(|_| score.clone());
                 return Ok(Recued::Yes);
             }
             // The compile took longer than the time allowed for it: look further ahead.
@@ -708,28 +744,27 @@ impl Player {
         self.timeline = None;
         self.next = None;
         self.active = None;
+        self.song = None;
     }
 
     /// Where playback is. Stops the device's graph once the music has ended.
     pub fn status(&mut self) -> Status {
         self.reclaim();
+        self.take_over();
+        if let Err(error) = self.cue_next_step() {
+            // The loop goes on at this speed.
+            eprintln!("the speed trainer's next step: {error}");
+        }
         let Some(engine) = &mut self.engine else {
             return Status::Stopped;
         };
         if self.timeline.is_none() {
             return Status::Stopped;
         }
-        let position = engine.position();
-        if let Some((_, at)) = &self.next
-            && position >= *at
-            && let Some((next, _)) = self.next.take()
-        {
-            self.timeline = Some(next);
-        }
         let Some(timeline) = &self.timeline else {
             return Status::Stopped;
         };
-        let t = position as f64 / self.sample_rate - engine.output_latency();
+        let t = position(engine) as f64 / self.sample_rate - engine.output_latency();
         if timeline.looping.is_none() && t >= timeline.end {
             engine.pause();
             self.timeline = None;
@@ -790,4 +825,10 @@ impl Drop for Player {
         // Plugins are deactivated on this side, with their processors back from the engine.
         self.release_engine();
     }
+}
+
+/// Where the music is, in frames. Until the first block after a play the engine still tells
+/// where the music before it was: that is the start.
+pub(crate) fn position(engine: &Engine) -> u64 {
+    engine.first_sound().map_or(0, |_| engine.position())
 }

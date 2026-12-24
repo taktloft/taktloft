@@ -73,6 +73,9 @@ impl Job for Slot {
     }
 }
 
+/// [`Cue::at`] of a cue that was called off.
+const NEVER: Option<u64> = Some(u64::MAX);
+
 /// Everything the audio thread owns while playing.
 pub struct Graph {
     slots: Vec<Slot>,
@@ -276,6 +279,16 @@ impl Graph {
         for (slot, sequence) in self.slots.iter_mut().zip(cue.sequences.iter_mut()) {
             std::mem::swap(&mut slot.track.sequence, sequence);
         }
+        // A cue that waits for a frame of the old music never comes; the instruments that
+        // came with it are already counted on.
+        if let Some(mut waiting) = self.pending.take() {
+            if waiting.at != NEVER {
+                self.swap_instruments(&mut waiting.instruments);
+                waiting.at = NEVER;
+            }
+            // Not freed on this thread: it stays until another cue takes its place.
+            self.pending = Some(waiting);
+        }
         self.swap_instruments(&mut cue.instruments);
         std::mem::swap(&mut self.automation, &mut cue.automation);
         self.snap_gains = true;
@@ -293,6 +306,7 @@ impl Graph {
     /// lost (its sequences were made for them).
     pub fn schedule(&mut self, mut cue: Box<Cue>) -> Option<Box<Cue>> {
         if let Some(waiting) = &mut self.pending
+            && waiting.at != NEVER
             && cue.instruments.is_empty()
         {
             std::mem::swap(&mut cue.instruments, &mut waiting.instruments);
@@ -317,11 +331,13 @@ impl Graph {
         }
         self.swap_instruments(&mut cue.instruments);
         std::mem::swap(&mut self.automation, &mut cue.automation);
-        self.snap_gains = true;
         for slot in &mut self.slots {
             slot.track.sequence.seek(self.position);
         }
-        self.release_notes = true;
+        if !cue.keep_notes {
+            self.snap_gains = true;
+            self.release_notes = true;
+        }
     }
 
     /// Audio thread: puts each new instrument on its track and the track's old one in its

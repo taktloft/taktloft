@@ -43,8 +43,16 @@ pub struct MeterFrame {
 pub enum PlaybackStatus {
     Stopped,
     CountIn {
+        /// The beat that is counted, from 1, and how many a bar has.
         beat: u32,
         beats: u32,
+        /// The bar of the count-in, from 1, and how many there are.
+        bar: u32,
+        bars: u32,
+        speed: f64,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        trainer: Option<TrainerStatus>,
         #[serde(skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         meters: Option<MeterFrame>,
@@ -55,6 +63,14 @@ pub enum PlaybackStatus {
         /// Seconds from the start of the song (its own time, whatever the speed).
         seconds: f64,
         x: Option<f64>,
+        /// The metronome's beat, from 1, and how many the bar has.
+        beat: u32,
+        beats: u32,
+        /// The speed it plays at (1.0: as written).
+        speed: f64,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        trainer: Option<TrainerStatus>,
         #[serde(skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         meters: Option<MeterFrame>,
@@ -63,6 +79,16 @@ pub enum PlaybackStatus {
         #[ts(optional)]
         output: Option<OutputProblem>,
     },
+}
+
+/// Where the speed trainer is; everything counts from 1.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct TrainerStatus {
+    pub step: u32,
+    pub steps: u32,
+    /// The pass at this speed; at the last speed it goes on past `passes`.
+    pub pass: u32,
+    pub passes: u32,
 }
 
 /// An output device to choose.

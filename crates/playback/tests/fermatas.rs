@@ -62,7 +62,7 @@ fn a_fermata_holds_every_time_it_is_played() {
 #[test]
 fn the_count_in_doesnt_wait_for_a_fermata_on_the_first_beat() {
     let performance = Performance::compile(&song(&[(1, 0, FermataKind::Long)]));
-    let (clicks, length) = performance.count_in(1);
+    let (clicks, length) = performance.count_in(1, 1);
     assert_eq!(clicks.len(), 4);
     assert!((length - 2.0).abs() < 1e-9);
 }
@@ -73,4 +73,20 @@ fn a_range_of_bars_is_held_too() {
     let quarter = Rational::new(1, 4);
     assert!((once.tempo.seconds(quarter) - 1.0).abs() < 1e-9);
     assert!((once.tempo.seconds(quarter + quarter) - 1.5).abs() < 1e-9);
+}
+
+#[test]
+fn the_metronomes_beat_waits_with_the_fermata() {
+    let performance = Performance::compile(&song(&[(1, 1, FermataKind::Long)]));
+    let clicks: Vec<f64> = performance
+        .metronome(1..2)
+        .iter()
+        .map(|c| c.start)
+        .collect();
+    close(&clicks, &[1.0, 1.5, 3.0, 3.5]);
+    let beat = |seconds| {
+        let cursor = performance.locate(seconds).unwrap();
+        performance.beat_at(&cursor).0
+    };
+    assert_eq!([1.4, 1.5, 2.9, 3.0, 3.5].map(beat), [1, 2, 2, 3, 4]);
 }

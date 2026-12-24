@@ -22,6 +22,8 @@ export interface SessionHooks {
   confirmAll(): Promise<boolean>;
   /** Whether any song of the window has unsaved changes. */
   anyDirty(): boolean;
+  /** The song goes to the back or away: what waits to be remembered with it is sent now. */
+  leaving(): Promise<void>;
   /** The name the song in front has on its tab (its file name once saved). */
   tabName(): string;
 }
@@ -181,6 +183,7 @@ export function installSession(view: ScoreView, transport: Transport, hooks: Ses
   async function leave(): Promise<void> {
     await sendView();
     await keepPlace();
+    await hooks.leaving();
   }
 
   function hold(on: boolean): void {

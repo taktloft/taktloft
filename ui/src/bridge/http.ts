@@ -253,8 +253,17 @@ export class HttpTransport implements Transport {
       ...(beat ? { beat: idText(beat) } : {}),
       speed: String(settings.speed),
       metronome: settings.metronome ? "1" : "0",
-      countIn: settings.countIn ? "1" : "0",
+      countIn: String(settings.countIn),
+      silentCountIn: settings.silentCountIn ? "1" : "0",
     });
+    if (settings.trainer) {
+      const { from, to, step, repeats, at } = settings.trainer;
+      params.set("trainerFrom", String(from));
+      params.set("trainerTo", String(to));
+      params.set("trainerStep", String(step));
+      params.set("trainerRepeats", String(repeats));
+      if (at !== undefined) params.set("trainerAt", String(at));
+    }
     if (settings.keep) params.set("keep", "1");
     if (settings.loop) {
       params.set("loopFrom", String(settings.loop.from.bar));

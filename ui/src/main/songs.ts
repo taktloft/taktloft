@@ -255,6 +255,7 @@ export function installSongs(deps: SongDeps) {
     if (isPlaying()) stopped();
     hideMessage();
     loopButton.setAttribute("aria-pressed", "false");
+    app.set("playback", "looping", false);
     const state = await transport.sessionState().catch(() => null);
     // The layout of this song (the panels, the interface size) before its first page is cut.
     const front = frontSong();
