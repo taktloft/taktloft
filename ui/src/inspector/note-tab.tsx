@@ -5,7 +5,8 @@
 // inspector's selection group, in one place. Top to bottom: where the cursor is, the actions
 // (beats, clipboard), the note value, voice and strum, the dynamic, the techniques (More opens
 // the rest in place, Less closes them; remembered), pitch, and the details: the kind of an
-// active technique, the bend, and folded rows for the whammy bar, the chord and the lyrics.
+// active technique, the bend, and folded rows for the whammy bar, the text, the chord and
+// the lyrics.
 // Every tile shows what the selected notes have (widgets/edit-tiles.tsx). The focus
 // layout's More… shows this tab in a popover (focus.tsx).
 
@@ -26,8 +27,11 @@ import {
   CurveFields,
   EditCurveButton,
   LyricsFields,
+  StrumFields,
+  TextFields,
   SelectField,
   Toggles,
+  shownText,
   useInspection,
   whammyKindLabel,
 } from "../widgets/edit-sections";
@@ -116,6 +120,7 @@ function Details(props: { app: AppStore; notes: NotesJson | null; data: Inspecti
         <span>{m.editDetails()}</span>
       </h2>
       <div class="edit-fields">
+        <Show when={beats()?.strum}>{(strum) => <StrumFields app={props.app} strum={strum()} />}</Show>
         <Show when={slide() && slide() !== "none" && slide() !== "mixed"}>
           <Toggles
             label={m.editSlideKind()}
@@ -184,6 +189,9 @@ function Details(props: { app: AppStore; notes: NotesJson | null; data: Inspecti
             </div>
           )}
         </Show>
+      </Fold>
+      <Fold id="note.text" title={m.textTitle()} summary={() => shownText(props.data) ?? m.inspectorMixed()}>
+        <TextFields app={props.app} />
       </Fold>
       <Fold id="note.chord" title={m.inspectorChord()} summary={() => chordSummary(props.data)}>
         <ChordFields app={props.app} />

@@ -185,12 +185,11 @@ fn keyboard_shortcuts(lang: Lang) -> Page {
         serde_json::from_str(&text).unwrap_or_else(|e| panic!("parsing ui/{path}: {e}"))
     };
     let keymap = read("src/keymap.json");
-    let messages = read(if lang == Lang::En {
-        "messages/en.json"
-    } else {
-        "messages/de.json"
-    });
-    let english = read("messages/en.json");
+    let catalog = |locale| {
+        serde_json::Value::from(catalog(&ui, locale).unwrap_or_else(|e| panic!("ui/messages: {e}")))
+    };
+    let messages = catalog(if lang == Lang::En { "en" } else { "de" });
+    let english = catalog("en");
     let (title, description, intro, columns, more, contexts) = match lang {
         Lang::En => (
             "Keyboard shortcuts",
@@ -340,16 +339,29 @@ pub fn collect(docs: &Path, dir: &Path, out: &mut Vec<String>) -> Result<()> {
     Ok(())
 }
 
-/// Messages of the app's English catalog (`ui/messages/en.json`) that the German one lacks.
-pub fn untranslated_messages(ui: &Path) -> Result<Vec<String>> {
-    let read = |locale: &str| -> Result<serde_json::Map<String, serde_json::Value>> {
-        let text = std::fs::read_to_string(ui.join(format!("messages/{locale}.json")))?;
-        match serde_json::from_str(&text)? {
-            serde_json::Value::Object(map) => Ok(map),
-            _ => anyhow::bail!("messages/{locale}.json is not a JSON object"),
+/// The app's messages in a language: `ui/messages/<locale>.json` and the files of single topics
+/// beside it, `<topic>.<locale>.json` (listed in `ui/project.inlang/settings.json`).
+fn catalog(ui: &Path, locale: &str) -> Result<serde_json::Map<String, serde_json::Value>> {
+    let whole = format!("{locale}.json");
+    let topic = format!(".{whole}");
+    let mut all = serde_json::Map::new();
+    for entry in std::fs::read_dir(ui.join("messages"))? {
+        let path = entry?.path();
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        if name != whole && !name.ends_with(&topic) {
+            continue;
         }
-    };
-    let (en, de) = (read("en")?, read("de")?);
+        match serde_json::from_str(&std::fs::read_to_string(&path)?)? {
+            serde_json::Value::Object(map) => all.extend(map),
+            _ => anyhow::bail!("messages/{name} is not a JSON object"),
+        }
+    }
+    Ok(all)
+}
+
+/// Messages of the app's English catalog that the German one lacks.
+pub fn untranslated_messages(ui: &Path) -> Result<Vec<String>> {
+    let (en, de) = (catalog(ui, "en")?, catalog(ui, "de")?);
     Ok(en
         .keys()
         .filter(|key| !key.starts_with('$') && !de.contains_key(*key))
@@ -413,7 +425,9 @@ mod tests {
         )
         .unwrap();
         std::fs::write(dir.join("messages/de.json"), r#"{"a": "A"}"#).unwrap();
-        assert_eq!(untranslated_messages(&dir).unwrap(), ["b"]);
+        std::fs::write(dir.join("messages/x.en.json"), r#"{"c": "C", "d": "D"}"#).unwrap();
+        std::fs::write(dir.join("messages/x.de.json"), r#"{"d": "D"}"#).unwrap();
+        assert_eq!(untranslated_messages(&dir).unwrap(), ["b", "c"]);
         std::fs::remove_dir_all(dir).unwrap();
     }
 

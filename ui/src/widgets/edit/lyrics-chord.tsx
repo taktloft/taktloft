@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The beat's lyrics and chord, under the Note tab's tiles.
+// The beat's lyrics, text and chord, under the Note tab's tiles.
 
 import { createSignal, For, Index, Show } from "solid-js";
 import type { AppStore } from "../../app/store";
-import type { ChordEdit, ChordInfo } from "../../bridge/api";
+import type { ChordEdit, ChordInfo, Inspection } from "../../bridge/api";
 import { editorApi } from "../../editor-api";
 import { m } from "../../i18n";
 import { LYRIC_LINES, lyricLine, setLyricLine } from "../../lyrics";
@@ -77,6 +77,37 @@ export function LyricsFields(props: { app: AppStore }) {
           {m.inspectorLyricsSpread()}
         </button>
       </span>
+    </div>
+  );
+}
+
+/** The free text of the beat, or of the first of several; null: they differ. */
+export function shownText(d: Inspection | null): string | null {
+  const beats = d?.beats;
+  // "mixed" can also be the text of a single beat.
+  return beats && beats.count > 1 && beats.text === "mixed" ? null : (beats?.text ?? "");
+}
+
+/** The free text of the beat (#138), and the way to type it on the score instead. */
+export function TextFields(props: { app: AppStore }) {
+  const data = useInspection();
+  return (
+    <div class="edit-fields text-fields" role="group" aria-label={m.textTitle()}>
+      <input
+        type="text"
+        class="beat-text"
+        maxLength={200}
+        aria-label={m.textLabel()}
+        placeholder={shownText(data()) === null ? m.inspectorMixed() : undefined}
+        ref={(input) => keepTyped(input, () => shownText(data()) ?? "")}
+        onChange={(event) => void change(props.app, { beatEffects: { text: event.currentTarget.value } })}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") event.currentTarget.blur();
+        }}
+      />
+      <button type="button" class="text-enter" onClick={() => editorApi().run("enterText")}>
+        {m.textOnScore()}
+      </button>
     </div>
   );
 }

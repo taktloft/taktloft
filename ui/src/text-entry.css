@@ -1,0 +1,82 @@
+/* SPDX-FileCopyrightText: 2026 Taktloft contributors */
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+
+/* The free text typed on the score (text-entry.ts), over the beat it belongs to. */
+.text-entry {
+  position: fixed;
+  z-index: 20;
+  max-width: calc(100vw - 8px);
+  max-height: calc(100vh - 8px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  overflow-y: auto;
+}
+
+.text-entry[hidden],
+.text-entry [hidden] {
+  display: none;
+}
+
+.text-entry input {
+  flex: none;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 1px 7px;
+  line-height: 1.2;
+  background: var(--bg1);
+  color: var(--text);
+  border: 2px solid var(--pressed-border);
+  border-radius: 6px;
+  outline: none;
+}
+
+.text-entry-below {
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 4px;
+  background: var(--bg1);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.25);
+}
+
+.text-entry [role="option"] {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.text-entry [role="option"] > span {
+  overflow: hidden;
+  max-width: 24em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.text-entry [role="option"]:hover,
+.text-entry [role="option"][aria-selected="true"] {
+  background: var(--pressed);
+}
+
+.text-entry small,
+.text-entry p {
+  color: var(--muted);
+  font-size: 0.85em;
+}
+
+.text-entry small {
+  flex: none;
+}
+
+.text-entry p {
+  margin: 0;
+  max-width: 34em;
+  padding: 3px 6px;
+}

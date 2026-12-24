@@ -83,6 +83,7 @@
   {"id": "accent", "context": "score", "keys": ["A"], "action": {"kind": "edit", "code": "ToggleNoteEffect", "a": 9}, "docs": "/how-to/enter-tab/#effects"},
   {"id": "harmonic", "context": "score", "keys": ["O"], "action": {"kind": "edit", "code": "ToggleNoteEffect", "a": 14}, "docs": "/how-to/enter-tab/#effects"},
   {"id": "enterLyrics", "context": "score", "keys": ["Shift+L"], "action": {"kind": "command", "id": "enterLyrics"}, "docs": "/how-to/lyrics/#type-the-syllables"},
+  {"id": "enterText", "context": "score", "keys": ["Shift+X"], "action": {"kind": "command", "id": "enterText"}, "docs": "/how-to/text-and-feel/#text-above-a-beat"},
   {"id": "chordFromNotes", "context": "score", "keys": ["C"], "action": {"kind": "command", "id": "chordFromNotes"}, "docs": "/how-to/chord-diagrams/#from-the-notes"},
   {"id": "tremoloPicking", "context": "score", "keys": ["K"], "action": {"kind": "edit", "code": "ToggleBeatEffect", "a": 1}, "docs": "/how-to/enter-tab/#effects"},
   {"id": "strokeDown", "context": "score", "keys": ["D"], "action": {"kind": "edit", "code": "ToggleBeatEffect", "a": 5}, "docs": "/how-to/enter-tab/#strokes"},

@@ -68,6 +68,7 @@ const TESTS = {
   "mixer.mjs": { own: true, seconds: 30 },
   "mixerplay.mjs": { args: ["--demo"], seconds: 20 },
   "nowebgl.mjs": { args: [], seconds: 5 },
+  "notation.mjs": { args: ["--demo"], seconds: 20 },
   "overview.mjs": { args: ["--demo"], seconds: 25 },
   "overviewhead.mjs": { args: ["--demo"], seconds: 20 },
   "pageview.mjs": { args: [], seconds: 20 },

@@ -46,6 +46,8 @@ export interface EditorHooks {
   chordFromNotes(): void;
   /** Opens the lyrics entry at the cursor. */
   enterLyrics(): void;
+  /** Opens the field for the free text of the beat at the cursor. */
+  enterText(): void;
   /** Opens the bend editor for the note at the cursor (or the selected notes). */
   editBend(): void;
   /** Opens the audio export dialog. */
@@ -187,6 +189,8 @@ export function problemText(code: number, detail: string): string {
       return detail ? m.problemStaffHasNoRoom({ detail }) : m.problemStaffHasNoRoomMeter();
     case 32:
       return m.problemDrumsLocked();
+    case 33:
+      return m.problemNoBeat();
     default:
       return m.problemUnknown({ code: String(code) });
   }
@@ -456,6 +460,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
         if (action.id === "drumGrid") hooks.drumGrid();
         else if (action.id === "chordFromNotes") hooks.chordFromNotes();
         else if (action.id === "enterLyrics") hooks.enterLyrics();
+        else if (action.id === "enterText") hooks.enterText();
         else if (action.id === "editBend") hooks.editBend();
         else if (action.id === "pasteSpecial") void copying.then(() => pasteSpecial.open());
         else if (action.id === "exportAudio") hooks.exportAudio();
@@ -531,7 +536,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
   type Gesture =
     | (DragStart & { kind: "note"; hit: HitResult })
     /** `free`: Alt, only the notes in the rectangle; `add`: Shift+Alt, to the notes selected. */
-    | (DragStart & { kind: "band"; free: boolean; add: boolean; hit: HitResult | null })
+    | (DragStart & { kind: "band"; free: boolean; add: boolean; hit: HitResult | null; text: boolean })
     /** A handle at the start or end of the selection (#196); `fixed`: the end that stays. */
     | (DragStart & { kind: "edge"; fixed: Pos });
   let gesture: Gesture | null = null;
@@ -579,11 +584,14 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
       return;
     }
     const add = free && event.shiftKey;
-    if (hit) view.setCursor(hit.cursor);
+    // A click on a text above a staff opens it (when the button comes up: a drag selects).
+    const text = free || moveHeld(event) || event.detail > 1 ? null : view.textAt(x, y);
+    if (text) view.setCursor(text);
+    else if (hit) view.setCursor(hit.cursor);
     if (!add) view.clearSelection();
     view.requestDraw();
     // A drag selects, wherever it starts (also on a note); Ctrl+drag on a note moves it.
-    gesture = hit?.note && moveHeld(event) ? { ...start, kind: "note", hit } : { ...start, kind: "band", free, add, hit };
+    gesture = hit?.note && moveHeld(event) ? { ...start, kind: "note", hit } : { ...start, kind: "band", free, add, hit, text: text !== null };
   });
 
   /** Where the drag started, in CSS pixels of the canvas as the view is scrolled now. */
@@ -607,7 +615,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
       // The pointer over a handle of the selection shows it can be dragged.
       if (event.target === canvas) {
         const [px, py] = point(event);
-        canvas.style.cursor = view.edgeAt(px, py) ? EDGE_CURSOR : "";
+        canvas.style.cursor = view.edgeAt(px, py) ? EDGE_CURSOR : view.textAt(px, py) ? "text" : "";
       }
       return;
     }
@@ -671,6 +679,11 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
       return;
     }
     if (!current?.dragging) {
+      if (current?.kind === "band" && current.text) {
+        view.requestDraw();
+        hooks.enterText();
+        return;
+      }
       // Alt+click on a note selects it; Shift+Alt+click adds it or takes it out.
       const note = current?.kind === "band" && current.free && current.hit ? selectedNote(current.hit) : null;
       if (note && current?.kind === "band") view.selectNotes([note], current.add, current.add);

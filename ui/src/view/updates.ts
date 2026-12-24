@@ -18,13 +18,13 @@ import {
   type Update,
 } from "../bridge/protocol";
 import type { Pos } from "./types";
-import { ViewCursor } from "./cursor";
+import { ViewTexts } from "./texts";
 import { movedStaves, stackSystems } from "./systems";
 
 const EMPTY = new Uint8Array(0);
 const EMPTY_BANDS = new Uint32Array(0);
 
-export abstract class ViewUpdates extends ViewCursor {
+export abstract class ViewUpdates extends ViewTexts {
   apply(update: Update): void {
     const titleBefore = this.system?.title;
     const offsetsBefore = this.offsets;
