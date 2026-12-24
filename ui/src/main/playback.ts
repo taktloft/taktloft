@@ -125,8 +125,21 @@ export function installPlayback(transport: Transport, view: ScoreView, app: AppS
     return cursor ? { bar: cursor.column, beat: cursor.beat } : { bar: view.visibleColumns()[0], beat: null };
   }
 
+  /** The start under way: the player has it, its answer isn't here yet. The music may sound. */
+  let starting: Promise<boolean> | null = null;
+
   /** Starts playing at beat `beat` of master bar `bar` (null: the bar's start). */
   async function play(bar: number, beat: Id | null, keep = false): Promise<boolean> {
+    const start = startPlaying(bar, beat, keep);
+    starting = start;
+    try {
+      return await start;
+    } finally {
+      if (starting === start) starting = null;
+    }
+  }
+
+  async function startPlaying(bar: number, beat: Id | null, keep: boolean): Promise<boolean> {
     const loop = view.looping ? view.loopSpan() : null;
     try {
       await transport.play(
@@ -158,6 +171,7 @@ export function installPlayback(transport: Transport, view: ScoreView, app: AppS
   /** The speed, the trainer, the metronome or the count-in changed: music that plays goes on
    * with it. */
   async function change(): Promise<void> {
+    await starting;
     if (!playing) return;
     const at = lastPosition;
     const start = at ? { bar: at.bar, beat: null } : playStart();
@@ -172,7 +186,7 @@ export function installPlayback(transport: Transport, view: ScoreView, app: AppS
   }
   const changeSoon = createLatest(change, CHANGE_MS);
   const practice = installPractice(transport, app, () => {
-    if (playing) changeSoon();
+    if (playing || starting) changeSoon();
   });
 
   metronomeBox.checked = settingValue<boolean>("metronome");
@@ -230,9 +244,10 @@ export function installPlayback(transport: Transport, view: ScoreView, app: AppS
     const place = startPlace;
     practice.startOver();
     stopped();
+    // Before the player answers: what is selected right after Stop stays selected.
+    if (place !== "song" && place) view.restorePlace(place.cursor, place.selection);
     await transport.pause();
     if (place === "song") await toSongStart();
-    else if (place) view.restorePlace(place.cursor, place.selection);
   }
 
   /** The cursor to the first beat of the song (in its staff and voice); the selection goes,
@@ -287,5 +302,5 @@ export function installPlayback(transport: Transport, view: ScoreView, app: AppS
     canvas.focus();
   });
 
-  return { practice, isPlaying: () => playing, stopped, togglePlay, playFromCursor, playOrStop, stopPlay, toggleLoop };
+  return { practice, isPlaying: () => playing, isStarting: () => starting !== null, stopped, togglePlay, playFromCursor, playOrStop, stopPlay, toggleLoop };
 }

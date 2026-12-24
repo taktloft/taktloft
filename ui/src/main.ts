@@ -366,7 +366,7 @@ const editor = installEditor(view, transport, {
   clickedPlace: () => void playFromCursor(),
   toggleLoop: () => void toggleLoop(),
   changeSpeed: (direction) => {
-    if (!playback.isPlaying()) return false;
+    if (!playback.isPlaying() && !playback.isStarting()) return false;
     practice.nudge(direction);
     return true;
   },
