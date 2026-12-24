@@ -34,6 +34,7 @@ Needs Node ≥ 22.12 (Vite 8). The packages and their licences:
 | `src/lcd.tsx` | The transport's display: bar, tempo, time signature, key |
 | `src/icon.tsx`, `src/lucide.ts` | Icons: Lucide's (ISC, `LICENSES/ISC.txt`; only the icons used, copied from `lucide-static` 0.460.0) and our own |
 | `src/inspector/` | The Edit panel (#99): its tabs Note, Bar, Track and Song (`inspector.tsx`) and the Note tab (`note-tab.tsx`) |
+| `src/pagestyle/` | The panel Page and style (#146): `pagestyle.tsx` with its subjects and search, `controls.tsx` with a row per kind of setting. The settings themselves are listed in `src/app/stylesheet.ts` |
 | `src/widgets/` | What several panels use: the fields of the Edit panel (`edit-sections.tsx`, with its parts in `edit/`), the edit tiles the Note and Bar tabs and the focus layout's edit bar are made of, with what the selection has (pressed, mixed) (`edit-tiles.tsx`, `palette.tsx`), the sound picker, the bend editor, fader and knob, the curve helpers |
 | `src/search/` | The search in the title bar (Ctrl+K, #99): one index of bars, sections, lyrics, commands, settings, preferences, panels and tracks |
 | `src/trackheaders.tsx` | The track names in a column left of the score, sticky while scrolling, and a line per track boundary (#95) |
@@ -57,7 +58,7 @@ Needs Node ≥ 22.12 (Vite 8). The packages and their licences:
 | Layer | Where | May import |
 |---|---|---|
 | entry | `main.ts`, `main/`, `focus.tsx` and the pieces of the window `main.ts` wires up (`lcd.tsx`, `songtabs.tsx`, `trackheaders.tsx`, `landing.tsx`, `open.tsx`) | everything below |
-| panels | `inspector/`, `mixer/`, `automation/`, `overview/`, `drumgrid/`, `search/`, `settings/` | the layers below, never another panel |
+| panels | `inspector/`, `pagestyle/`, `mixer/`, `automation/`, `overview/`, `drumgrid/`, `search/`, `settings/` | the layers below, never another panel |
 | widgets | `widgets/` | shell, core, bridge |
 | shell | `shell/`: the dock, pop-outs, rail, layouts; `registry.ts` is the only part panels and widgets know | core, bridge |
 | core | `app/` (the app store, the settings' state, the Edit panel's tab), `view/` (the parts of the score view) and the files flat in `src/` (editor, view, renderer, ...) | bridge |

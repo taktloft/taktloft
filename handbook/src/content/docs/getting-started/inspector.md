@@ -16,7 +16,7 @@ shows what the selected notes have, and a click changes it. It starts on the lef
 | [**Note**](#the-note-tab) | Note values, voice, strum, dynamics and techniques of the selected notes | <kbd>Shift</kbd>+<kbd>F1</kbd> |
 | [**Bar**](#the-bar-tab) | Bars, time and key signature, tempo, section, repeats and jumps | <kbd>Shift</kbd>+<kbd>F2</kbd> |
 | [**Track**](#the-track-tab) | The track's name, level, sound, effects, notation and tuning | <kbd>Shift</kbd>+<kbd>F3</kbd> |
-| [**Song**](#the-song-tab) | The song's information, stylesheet, tracks and master effects | <kbd>Shift</kbd>+<kbd>F4</kbd> |
+| [**Song**](#the-song-tab) | The song's information, page and style, tracks and master effects | <kbd>Shift</kbd>+<kbd>F4</kbd> |
 
 These keys show a tab and leave the focus where it is, so you keep typing in the score.
 <kbd>F2</kbd> shows the Note tab and puts the focus in it.
@@ -93,8 +93,8 @@ its name tape in the mixer; otherwise the cursor's track.
 ## The Song tab
 
 - **Information:** title, subtitle, artist, album, copyright and who tabbed it.
-- **Stylesheet** (folded): paper, header and footer, notation switches
-  ([The stylesheet](/how-to/stylesheet/)).
+- **Page and style…** opens the panel for paper, header and footer, spacing, fonts and what the
+  notation shows ([Page and style](/how-to/stylesheet/)).
 - **Tracks:** the list of tracks to show
   ([Choose which tracks to show](/getting-started/first-song/#choose-which-tracks-to-show)); the
   track you click is the one the Track tab shows.

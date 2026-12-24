@@ -58,9 +58,9 @@ can change the track's sound or settings while you listen. A loop that plays kee
 You can scroll anywhere while the song plays. The view keeps following the music as long as the
 amber line stays in reach:
 
-- **Horizontal view:** scrolling up or down to another instrument never stops it; scrolling
+- **Horizontal line:** scrolling up or down to another instrument never stops it; scrolling
   sideways past the amber line does.
-- **Page view:** you can scroll within the line that plays; the view moves on to the next line
+- **The other views:** you can scroll within the line that plays; the view moves on to the next line
   with the music and shows the same instruments there. Scrolling the line out of view stops it.
 
 Once you scrolled away, a **Follow playback** button appears at the bottom right of the score:

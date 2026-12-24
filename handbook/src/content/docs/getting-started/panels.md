@@ -37,11 +37,11 @@ buttons on the **rail** along the left edge (lit while their panel is shown) do 
   ([M13](https://github.com/taktloft/taktloft/milestone/10)).
 - **The transport:** open and save, undo and redo, **Play**, a display with the bar, the time in
   the song and its length, and the tempo, time signature and key at the cursor, **Loop**,
-  **Metronome**, **Count-in** and the speed, and on the right the **View** menu, **Page view**
-  and the zoom. In a window narrower than 1400 pixels (at an
+  **Metronome**, **Count-in** and the speed, and on the right the **View** menu, the
+  [view dropdown](/getting-started/views/) and the zoom. In a window narrower than 1400 pixels (at an
   [interface size](/getting-started/settings/#interface-size) of 100 %; 700 at 200 %),
-  **Page view** shows only its icon (its name appears when you hover it) to keep the transport
-  on one row.
+  the view dropdown shows only its icon (its name appears when you hover it) to keep the
+  transport on one row.
 - **The rail** along the left edge, with a button for each panel. In a window narrower than 900
   pixels (at 100 %) it makes room for the score; the View menu and the keys still reach every
   panel.
@@ -75,7 +75,7 @@ larger and the Desk is back as you left it.
   and **Stop**, the bar and the time, **⋯** and the settings (gear). **⋯** holds the rest of the
   title bar and the transport: the song tabs, open and save, undo and redo, back to the start,
   the tempo, time signature and key, **Loop**, **Metronome**, **Count-in**, the speed, **View**,
-  **Page view**, the zoom and the theme. <kbd>Esc</kbd> or a click on the score closes it.
+  the view dropdown, the zoom and the theme. <kbd>Esc</kbd> or a click on the score closes it.
 - **The bar at the bottom** has a button for each panel: **Edit**, **Tracks** (the track
   overview), **Mixer**, **Drums** (the drum grid) and **Automation**. A tap opens the panel as a
   sheet over the lower part of the score; another button swaps it. Its own button again, the

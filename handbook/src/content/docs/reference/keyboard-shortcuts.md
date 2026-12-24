@@ -153,7 +153,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>F9</kbd> | Show the track overview and focus it, or hide it if it has the focus ([More](/getting-started/panels/)) |
 | <kbd>Ctrl</kbd>+<kbd>,</kbd> | Show the settings and focus them, or hide them if they have the focus ([More](/getting-started/settings/)) |
 | <kbd>F4</kbd> | Show the automation lanes and focus them, or hide them if they have the focus ([More](/how-to/automation/)) |
-| – | Show Page and style and focus it, or hide it if it has the focus ([More](/how-to/page-and-style/)) |
+| – | Show Page and style and focus it, or hide it if it has the focus ([More](/how-to/stylesheet/)) |
 | <kbd>Shift</kbd>+<kbd>F1</kbd> | Show the Edit panel's Note tab ([More](/getting-started/inspector/)) |
 | <kbd>Shift</kbd>+<kbd>F2</kbd> | Show the Edit panel's Bar tab ([More](/getting-started/inspector/)) |
 | <kbd>Shift</kbd>+<kbd>F3</kbd> | Show the Edit panel's Track tab ([More](/getting-started/inspector/)) |

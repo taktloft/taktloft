@@ -28,7 +28,8 @@ What Guitar Pro has and Taktloft doesn't yet, and how to vote for it:
 |---|---|
 | Edit palette and inspector | One **Edit** panel on the left: <kbd>F6</kbd>, <kbd>F2</kbd> for its Note tab ([The Edit panel](/getting-started/inspector/)) |
 | Global view (mixer) | **Mixer**, <kbd>F8</kbd>, tabbed with the track overview (<kbd>F9</kbd>) at the bottom ([Mix the tracks](/getting-started/mixer/)) |
-| Stylesheet (<kbd>F7</kbd>) | The folded **Stylesheet** section of the Edit panel's Song tab ([The stylesheet](/how-to/stylesheet/)) |
+| Stylesheet (<kbd>F7</kbd>) | The panel **Page and style**, in the view dropdown at the right end of the transport ([Page and style](/how-to/stylesheet/)) |
+| Page modes and screen modes | The view dropdown: horizontal line, continuous scroll, and three arrangements of pages ([The views](/getting-started/views/)) |
 | Sidebars on <kbd>F5</kbd> and <kbd>F6</kbd> | <kbd>F6</kbd> and the other function keys ([Arrange the panels](/getting-started/panels/)); <kbd>F5</kbd> is left to the browser's reload |
 
 Every panel can be moved, tabbed or opened in its own window, and a key pressed twice hides it.

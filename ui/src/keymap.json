@@ -125,7 +125,7 @@
   {"id": "panelOverview", "context": "panels", "keys": ["F9"], "handledBy": "shell/commands.ts", "docs": "/getting-started/panels/"},
   {"id": "panelSettings", "context": "panels", "keys": ["Ctrl+,"], "handledBy": "shell/commands.ts", "docs": "/getting-started/settings/"},
   {"id": "panelAutomation", "context": "panels", "keys": ["F4"], "handledBy": "shell/commands.ts", "docs": "/how-to/automation/"},
-  {"id": "panelPageStyle", "context": "panels", "keys": [], "handledBy": "shell/commands.ts", "docs": "/how-to/page-and-style/"},
+  {"id": "panelPageStyle", "context": "panels", "keys": [], "handledBy": "shell/commands.ts", "docs": "/how-to/stylesheet/"},
   {"id": "editTabNote", "context": "panels", "keys": ["Shift+F1"], "handledBy": "inspector/inspector.tsx", "docs": "/getting-started/inspector/"},
   {"id": "editTabBar", "context": "panels", "keys": ["Shift+F2"], "handledBy": "inspector/inspector.tsx", "docs": "/getting-started/inspector/"},
   {"id": "editTabTrack", "context": "panels", "keys": ["Shift+F3"], "handledBy": "inspector/inspector.tsx", "docs": "/getting-started/inspector/"},

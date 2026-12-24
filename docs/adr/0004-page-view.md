@@ -20,8 +20,7 @@ How the page view breaks a song into systems and stacks them; part of
   lays out its column again, then `rebreak`; the engine answers with the changed columns the UI holds
   (`sent`). The playhead's x is inside the stretched system; the UI finds the system from
   the bar. Edit in page view: median 0.7 ms (benchmark) and 2.9 ms (monster), against 0.35
-  and 1.7 ms horizontally. The UI shows a continuous vertical scroll; paper pages, margins
-  and page breaks (plan §11 step 5) belong to printing in M4.
+  and 1.7 ms horizontally.
 - **System breaking is a total fit (#168, 2026-12-23).** `breaking.rs`: the breaks with the
   least sum of costs over the song, a system's cost being the square of how much it is
   stretched; a last system that is nearly empty costs too, so it isn't left with a lonely bar.
@@ -48,3 +47,15 @@ How the page view breaks a song into systems and stacks them; part of
   - *An edit can change much of a long song* (breaks ripple; the line's staves move). One
     answer holds the nearest columns (`RESEND_STAVES`) and names the others the UI holds as
     dropped; it asks for them when they come into view.
+- **Pages (#143, 2026-12-24).** `Layout::set_paper(score)` breaks the song for the width between
+  the paper's margins, in staff spaces of the stylesheet's staff size, and `pages.rs` puts the
+  systems on `Sheet`s from top to bottom; a system never spans two pages, and if one is higher
+  than a page, all music shrinks by the same factor. What is on a page besides music (title
+  block, chord list, header, footer, track names: `page_text.rs`) is a display list per page, sent
+  as a column with the index `PAGE | page`.
+  - *One source of truth:* the layout decides everything in staff spaces and millimetres.
+    `draw_page(score, page, at, canvas)` draws a whole page on any `drawing::Canvas`, for the
+    golden drawings and for print and PDF (#151). The UI only places the sheets on the desk (below
+    each other, side by side, grid; `ui/src/view/`): three arrangements of one `ViewMode::Paper`.
+  - *An edit* moves only the systems and page texts that change; page breaks are cheap sums over
+    system heights, so they are always done for the whole song.
