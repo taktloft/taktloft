@@ -153,7 +153,7 @@ display lists and state over IPC (desktop) or postMessage (web, M10: engine as W
 | Desktop shell | **Tauri 2** | Rust backend + system webview (WebView2, WebKitGTK); Electron is the fallback |
 | UI | **TypeScript** + **Solid**, **Vite**, **Paraglide JS**, **dockview-core** | Productive for panels; shared with the web companion ([UI tooling](../knowledge/ui-tooling.md)) |
 | Score canvas | Custom **WebGL2** renderer | Instanced glyph quads from a build-time MSDF atlas (ADR 0004) |
-| Audio I/O | **cpal** | WASAPI; ASIO optional (#242); ALSA/PipeWire (ADR 0002) |
+| Audio I/O | **cpal** | WASAPI (exclusive mode: `wasapi`, #203); ASIO optional (#242); ALSA/PipeWire (ADR 0002) |
 | Plugin hosting | **VST3** (`vst3` bindings), **CLAP** (`clack-host`) | AU and LV2 later (#298) |
 | CRDT | **Loro**: one value per beat, our own undo (ADR 0003) | Automerge is the fallback |
 | Music font | **Bravura** (SMuFL, OFL); **Noto Sans** or **Noto Serif** for text | [fonts note](../knowledge/music-fonts.md) |
