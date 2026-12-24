@@ -73,9 +73,10 @@ impl Layout {
         };
         let mut uses = Uses::of_bars(std::iter::once(content));
         uses.dynamics &= !self.style.switch(Switch::HideDynamics);
-        // The dynamics and lyrics are below the standard notation when it is shown, else below the tab.
+        // The dynamics and lyrics are below the standard notation when it is shown, else below
+        // the tab, and the texts above it.
         let lyric_lanes = entry.standard.or(entry.tab).and_then(|i| self.lanes.get(i));
-        uses.lacks_lane_in(lanes) || lyric_lanes.is_some_and(|lanes| uses.lacks_room_below(lanes))
+        uses.lacks_lane_in(lanes) || lyric_lanes.is_some_and(|lanes| uses.lacks_room_in(lanes))
     }
 
     pub fn model_staves(&self) -> &[ModelStaff] {

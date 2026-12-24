@@ -14,6 +14,7 @@ mod paste_special;
 mod sections;
 mod shifting;
 mod single_notes;
+mod texts;
 mod typing;
 
 use model::{Beat, Duration, Id, NotePitch, NoteValue, Score, Voice};

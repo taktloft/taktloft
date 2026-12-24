@@ -59,6 +59,7 @@ fn a_brush_is_an_arrow_left_of_the_chord_on_both_staves() {
 
     let brush = StrokeKind::Brush {
         length: timing::Rational::new(1, 32),
+        early: 0,
     };
     let down = all_columns(&stroked_chord(stroke(StrokeDirection::Down, brush)));
     let column = down.column(0).unwrap();

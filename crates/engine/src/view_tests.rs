@@ -53,8 +53,9 @@ fn read(message: &[u8]) -> Answer {
     for _ in 0..r.u32() {
         came.push(r.u32());
         r.skip(4);
-        let [glyphs, quads, bars, beats, notes, bands] = std::array::from_fn(|_| r.u32());
+        let [glyphs, quads, bars, beats, notes, texts, bands] = std::array::from_fn(|_| r.u32());
         r.skip(bands * 8 + glyphs * 16 + quads * 24 + bars * 20 + beats * 36 + notes * 24);
+        r.skip(texts * 28);
     }
     Answer {
         systems,

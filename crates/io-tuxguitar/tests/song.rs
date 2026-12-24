@@ -4,8 +4,8 @@
 //! One song with every notation TuxGuitar has, in each version of its format (`files/README.md`).
 
 use model::{
-    Beat, Bend, Clef, Dynamic, Fade, Grace, ImportIssue, InstrumentKind, Note, NotePitch,
-    NoteValue, Score, Slap, StrokeDirection, StrokeKind, TripletFeel, articulation, slide,
+    Beat, Bend, Clef, Dynamic, Fade, Grace, InstrumentKind, Note, NotePitch, NoteValue, Score,
+    Slap, StrokeDirection, StrokeKind, TripletFeel, articulation, slide,
 };
 use timing::Rational;
 
@@ -17,8 +17,7 @@ fn song(version: &str) -> Score {
     let file = std::fs::read(path).unwrap();
     assert!(io_tuxguitar::is_tuxguitar(&file));
     let import = io_tuxguitar::import(&file).unwrap();
-    let issues: Vec<_> = import.report.iter().collect();
-    assert_eq!(issues, [(ImportIssue::Texts, 1)], "{version}");
+    assert!(import.report.is_empty(), "{version}: {:?}", import.report);
     import.score
 }
 
@@ -230,6 +229,7 @@ fn chords_strums_and_lyrics() {
         .collect();
     let brush = |per_whole| StrokeKind::Brush {
         length: Rational::new(1, per_whole),
+        early: 0,
     };
     assert_eq!(
         strokes,
@@ -334,5 +334,18 @@ fn number_ids(score: &mut Score) {
             beat.chord = chord.map(|i| staff.chords[i].id);
             beat.notes.iter_mut().for_each(|n| n.id = ids.next_id());
         }
+    }
+}
+
+#[test]
+fn a_text_stands_on_its_beat() {
+    for version in ["1.0", "1.2", "2.0"] {
+        let score = song(version);
+        let bars = score.tracks[0].staves[0].bars.iter().enumerate();
+        let texts: Vec<_> = bars
+            .flat_map(|(k, bar)| bar.beats().map(move |beat| (k + 1, beat.text.as_str())))
+            .filter(|(_, text)| !text.is_empty())
+            .collect();
+        assert_eq!(texts, [(10, "the end")], "{version}");
     }
 }

@@ -26,6 +26,7 @@ import { ProblemError } from "./bridge/api";
 import { installEditor, problemText as editProblemText } from "./editor";
 import { installAudioExport } from "./exportaudio";
 import { installLyricsEntry } from "./lyrics";
+import { installTextEntry } from "./text-entry";
 import { createEditorApi, editorApi, setEditorApi } from "./editor-api";
 import { openCurveEditor } from "./widgets/bendeditor";
 import { TRACK_COMMANDS, runTrackAction } from "./widgets/edit/trackactions";
@@ -357,6 +358,7 @@ const drumGridHooks = { show: (): void => dock.show("drumgrid", true) };
 
 /** The keys and the mouse of the score are in editor.ts (keymap.json lists the shortcuts). */
 const lyricsEntry = installLyricsEntry(canvas, showMessage);
+const textEntry = installTextEntry(view, showMessage);
 const editor = installEditor(view, transport, {
   togglePlay: () => void togglePlay(),
   playOrStop: () => void playOrStop(),
@@ -373,6 +375,7 @@ const editor = installEditor(view, transport, {
   showMessage: (text, options) => showMessage(text, options),
   drumGrid: () => drumGridHooks.show(),
   enterLyrics: () => lyricsEntry.open(),
+  enterText: () => textEntry.open(),
   editBend: () => void openCurveEditor({ kind: "bend", showMessage }),
   exportAudio: () => void audioExport.open(),
   trackCommand: (id) => {

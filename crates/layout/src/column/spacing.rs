@@ -18,7 +18,13 @@ impl<'a> Builder<'a, '_> {
             _ => None,
         };
         let time = match previous {
-            Some(p) if p.time_signature == master.time_signature => None,
+            // Where free time ends, the meter is written again.
+            Some(p)
+                if p.time_signature == master.time_signature
+                    && (!p.free_time || master.free_time) =>
+            {
+                None
+            }
             _ => Some(master.time_signature),
         };
         let clef_width = if show_clef { CLEF_WIDTH } else { 0.0 };
@@ -133,6 +139,7 @@ impl<'a> Builder<'a, '_> {
             if kind == EVENT_END {
                 position = position.max(header.width + self.marks_width());
                 position = position.max(self.tempo_end(&x));
+                position = position.max(self.text_end(&x));
             }
             x.push(position);
             for (staff, right) in last_right.iter_mut().enumerate() {

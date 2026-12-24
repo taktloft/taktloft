@@ -39,6 +39,7 @@ impl Notes {
             marks: BeatMarks::default(),
             chord: None,
             lyrics: Vec::new(),
+            text: String::new(),
             notes,
         }
     }

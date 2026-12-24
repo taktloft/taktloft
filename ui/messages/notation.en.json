@@ -1,0 +1,23 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "cmdEnterText": "Text above the beat: type it on the score",
+  "textTitle": "Text",
+  "textLabel": "Text above the beat",
+  "textOnScore": "Type it on the score",
+  "textHint": "Enter: keep. Tab: next beat. Esc: leave it as it was. Empty: no text.",
+  "textUsed": "used {count}×",
+  "textUsedBefore": "Texts in this song",
+  "problemNoBeat": "There is no beat here to write a text on.",
+  "barFreeTime": "Free time (no meter)",
+  "barText": "Text on beat 1",
+  "strumLength": "Strum length",
+  "strumNatural": "natural",
+  "strumReset": "Natural length",
+  "strumShort": "very short",
+  "strumQuarter": "quarter note",
+  "strumPosition": "Strum position",
+  "strumBefore": "{percent} % before the beat",
+  "strumOnBeat": "on the beat",
+  "strumStarts": "starts on the beat",
+  "strumEnds": "last string sounds on the beat"
+}

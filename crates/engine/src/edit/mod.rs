@@ -63,16 +63,19 @@ mod staves;
 mod targets;
 #[cfg(test)]
 mod tests;
+mod text;
 mod transpose;
 
 pub use clipboard::Clip;
 pub(crate) use clipboard::copy;
+pub(crate) use cursor::locate;
 pub(crate) use entry::{DYNAMICS, NOTE_VALUES, new_beat, note_at};
 pub use paste::{PasteOptions, PasteWhat};
 pub(crate) use selection::{beats_in, master_range, resolve as resolve_selection};
 pub(crate) use targets::{
     beats as target_beats, entry_duration as entry_duration_at, master_index, notes as target_notes,
 };
+pub(crate) use text::{first_beat, typed};
 
 /// The highest fret the keyboard accepts.
 pub const MAX_FRET: u8 = 30;
@@ -132,12 +135,15 @@ pub enum EditCode {
     /// Moves the notes to the staff above (`b` = 0) or below (`b` = 1) of their track, the
     /// other hand of a grand staff (`staves.rs`, issue #142).
     MoveToStaff = 32,
+    /// Writes the text above the beat at the cursor (the text; none: only moves) and moves the
+    /// cursor as `b` says (0 stays, 1 next beat, 2 previous; `text.rs`, issue #138).
+    SetText = 33,
 }
 
 impl EditCode {
     pub fn from_u8(code: u8) -> Option<EditCode> {
         use EditCode::*;
-        const ALL: [EditCode; 32] = [
+        const ALL: [EditCode; 33] = [
             SetFret,
             RemoveNote,
             Undo,
@@ -170,6 +176,7 @@ impl EditCode {
             ShiftString,
             Transpose,
             MoveToStaff,
+            SetText,
         ];
         usize::from(code)
             .checked_sub(1)
@@ -341,6 +348,8 @@ pub enum Problem {
     /// A track with notes can't change between drums and a melodic instrument (#523): drum
     /// notes are pieces of a kit, not pitches.
     DrumsLocked = 32,
+    /// A text needs a beat to stand on, and there is none at the cursor (#138).
+    NoBeat = 33,
 }
 
 /// What a command did.
@@ -398,6 +407,7 @@ pub(crate) fn perform(
         | ClearSelection => entry::perform(doc, entry, command),
         Paste => clipboard::paste(doc, clip, staff_order, command),
         SetLyric => doc.group(|doc| lyrics::set_lyric(doc, command)),
+        SetText => doc.group(|doc| text::set_text(doc, command)),
         PasteLyrics => doc.group(|doc| lyrics::paste_lyrics(doc, command)),
         Duplicate | SectionMove | SectionDelete | SectionDuplicate => {
             arranger::perform(doc, command)

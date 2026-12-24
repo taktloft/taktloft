@@ -478,10 +478,18 @@ pub fn compile_slots(
                 (per_string * crossed).min(0.3 * beat_seconds(grid))
             };
             match beat.stroke.map(|s| s.kind) {
-                Some(StrokeKind::Brush { length }) if length > Rational::ZERO => Strike::Strum {
-                    spread: beat_seconds(length),
-                    lead: 0.0,
-                },
+                Some(StrokeKind::Brush { length, early }) => {
+                    let spread = if length > Rational::ZERO {
+                        beat_seconds(length)
+                    } else {
+                        natural()
+                    };
+                    let early = f64::from(early) / f64::from(model::MAX_STRUM_EARLY);
+                    Strike::Strum {
+                        spread,
+                        lead: (-early * spread).max(-(start + stroke.timing)),
+                    }
+                }
                 Some(StrokeKind::Arpeggio) => Strike::Strum {
                     spread: (0.04 * crossed).min(0.5 * beat_seconds(length)),
                     lead: 0.0,

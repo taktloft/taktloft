@@ -55,11 +55,12 @@ const played = await page.waitForFunction(groove, null, { timeout: 10000 }).catc
 check("the groove's eight beats have notes", played !== null);
 
 const band = "Guitar,Bass,Drums";
-for (const name of ["import-guitar-pro-3.gp3", "import-guitar-pro-4.gp4", "import-tuxguitar.tg", "import-tuxguitar-1.2.tg"]) {
+check("a Guitar Pro 3 file opens", await open("import-guitar-pro-3.gp3", band));
+const said = page.waitForFunction((t) => document.body.innerText.includes(t), `${LEFT_OUT} vibrato of whole beats.`, { timeout: 5000 });
+check("the message names what is missing", (await said.catch(() => null)) !== null);
+for (const name of ["import-guitar-pro-4.gp4", "import-tuxguitar.tg", "import-tuxguitar-1.2.tg"]) {
   check(`${name} opens`, await open(name, band));
 }
-const said = page.waitForFunction((t) => document.body.innerText.includes(t), `${LEFT_OUT} texts above the bars.`, { timeout: 5000 });
-check("the message names what is missing", (await said.catch(() => null)) !== null);
 const tabs = await page.evaluate(() => document.querySelectorAll("#song-tabs [role=tab]").length);
 check("each file has a tab of its own", tabs >= 5, tabs);
 

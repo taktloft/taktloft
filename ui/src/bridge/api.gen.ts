@@ -214,6 +214,21 @@ export type PartialBeatFx = {
   /** A ring break on the beat (#697). */
   ringBreak?: boolean | null;
   stroke?: string | null;
+  /**
+   * How long the strum takes from its first string to its last, in ticks of 960 a quarter
+   * (1 to 960), `null` for the natural length. Only beats with a strum get it (#367).
+   */
+  strumLength?: number | null;
+  /**
+   * How much of the strum lies before the beat, in per mille: 0 starts on the beat, at 1000
+   * the last string sounds on it. Only beats with a strum get it (#367).
+   */
+  strumEarly?: number | null;
+  /**
+   * The text above the beat, empty for none (#138). On several beats: a text goes on the
+   * first, an empty one takes the texts of all away.
+   */
+  text?: string | null;
   fade?: string | null;
   /** "crescendo" or "decrescendo", `null` for none. */
   hairpin?: string | null;
@@ -266,6 +281,10 @@ export type PartialBarJson = {
   jumps?: Array<JumpName>;
   tripletFeel?: TripletFeel;
   doubleBar?: boolean | null;
+  /** No meter from here to the next bar without it (#139). */
+  freeTime?: boolean | null;
+  /** The text above the bar's first beat, in the target's staff and voice (#138). */
+  text?: string | null;
 };
 
 export type PartialTrackJson = {
@@ -733,6 +752,12 @@ export type BarJson = {
   jumps: Array<JumpName>;
   tripletFeel: TripletFeel;
   doubleBar: boolean;
+  freeTime: boolean;
+  /**
+   * The text above the bar's first beat, in the cursor's staff and voice; null when the bar
+   * has no beat that could carry one (#138).
+   */
+  text: string | null;
 };
 
 /**
@@ -740,6 +765,20 @@ export type BarJson = {
  * (100 = a whole tone), or `custom` for any other (e.g. imported) curve.
  */
 export type CurvePreset = { kind: BendKind | WhammyKind, amount: number, } | { kind: "custom", };
+
+/** How the strums of the beats are played (#367). */
+export type StrumJson = {
+  /** From the first string to the last, in ticks of 960 a quarter; null: the natural length. */
+  length: Tri<number | null>;
+  /** How much of it lies before the beat, in per mille (0 to 1000). */
+  early: Tri<number>;
+};
+
+/** A text written above beats, and on how many (#138). */
+export type BeatText = {
+  text: string;
+  count: number;
+};
 
 export type BeatsJson = {
   count: number;
@@ -754,6 +793,10 @@ export type BeatsJson = {
   /** A ring break on the beat (#697). */
   ringBreak: Tri<boolean>;
   stroke: Tri<string | null>;
+  /** The strums among the beats; null when there is none (#367). */
+  strum: StrumJson | null;
+  /** The text above the beat, empty for none (#138). */
+  text: Tri<string>;
   fade: Tri<string | null>;
   /** "crescendo" or "decrescendo" (issue #136). */
   hairpin: Tri<string | null>;

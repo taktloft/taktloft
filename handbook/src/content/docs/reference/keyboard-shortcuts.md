@@ -96,6 +96,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>A</kbd> | Accent: accent, then heavy accent, then none ([More](/how-to/enter-tab/#effects)) |
 | <kbd>O</kbd> | Natural harmonic ([More](/how-to/enter-tab/#effects)) |
 | <kbd>Shift</kbd>+<kbd>L</kbd> | Enter lyrics: type the syllables, one per note ([More](/how-to/lyrics/#type-the-syllables)) |
+| <kbd>Shift</kbd>+<kbd>X</kbd> | Text above the beat: type it on the score ([More](/how-to/text-and-free-time/#text-above-a-beat)) |
 | <kbd>C</kbd> | Chord from the notes at the cursor (name and diagram) ([More](/how-to/chord-diagrams/#from-the-notes)) |
 | <kbd>K</kbd> | Tremolo picking: eighths, sixteenths, thirty-seconds, none ([More](/how-to/enter-tab/#effects)) |
 | <kbd>D</kbd> | Down-stroke ([More](/how-to/enter-tab/#strokes)) |

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "cmdEnterText": "Text über dem Schlag: auf der Partitur tippen",
+  "textTitle": "Text",
+  "textLabel": "Text über dem Schlag",
+  "textOnScore": "Auf der Partitur tippen",
+  "textHint": "Enter: behalten. Tab: nächster Schlag. Esc: lassen, wie er war. Leer: kein Text.",
+  "textUsed": "{count}× verwendet",
+  "textUsedBefore": "Texte in diesem Song",
+  "problemNoBeat": "Hier ist kein Schlag, auf den ein Text passt.",
+  "barFreeTime": "Freies Tempo (ohne Takt)",
+  "barText": "Text auf Schlag 1",
+  "strumLength": "Dauer des Anschlags",
+  "strumNatural": "natürlich",
+  "strumReset": "Natürliche Dauer",
+  "strumShort": "sehr kurz",
+  "strumQuarter": "Viertelnote",
+  "strumPosition": "Lage des Anschlags",
+  "strumBefore": "{percent} % vor dem Schlag",
+  "strumOnBeat": "auf dem Schlag",
+  "strumStarts": "beginnt auf dem Schlag",
+  "strumEnds": "letzte Saite klingt auf dem Schlag"
+}

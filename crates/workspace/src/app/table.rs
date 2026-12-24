@@ -69,6 +69,7 @@ pub const COMMANDS: &[Command] = &[
     quick("editor_info", editor_info),
     quick("instruments", instruments),
     quick("lyrics_text", lyrics_text),
+    quick("beat_texts", beat_texts),
     quick("inspect", inspect),
     quick("inspect_set", inspect_set),
     quick("status_bar", status_bar),
@@ -226,6 +227,12 @@ fn instruments(_: &Arc<App>, _: &Request) -> Answer {
 /// The song's lyrics per track, bar and line, for the search (`Engine::lyrics_text`).
 fn lyrics_text(app: &Arc<App>, _: &Request) -> Answer {
     Ok(Reply::JsonText(app.with_engine(|e| e.lyrics_text())?))
+}
+
+/// The texts above the song's beats, for the suggestions while typing one
+/// (`Engine::beat_texts`).
+fn beat_texts(app: &Arc<App>, _: &Request) -> Answer {
+    Ok(Reply::JsonText(app.with_engine(|e| e.beat_texts())?))
 }
 
 /// A read of the editor panels' API (`engine::api`): `request` (or the body) is its JSON.

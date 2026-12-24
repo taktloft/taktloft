@@ -132,7 +132,7 @@ pub(crate) struct Beat {
     pub(crate) stroke: Option<(bool, i32)>,
     pub(crate) pick_up: Option<bool>,
     pub(crate) chord: Option<Chord>,
-    pub(crate) text: bool,
+    pub(crate) text: String,
     /// Voices without anything here are absent; a voice without notes rests.
     pub(crate) voices: Vec<Option<Voice>>,
 }

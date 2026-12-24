@@ -36,6 +36,7 @@ fn note(start: f64, key: u8) -> PlayedNote {
             counter: key.into(),
         },
         start,
+        strum: None,
         length: 0.25,
         key,
         velocity: 0.7,
@@ -224,4 +225,66 @@ fn adrian_mode_varies_three_times_as_much() {
             .sum::<f64>()
     };
     assert!((spread(300) / spread(100) - 3.0).abs() < 0.01);
+}
+
+/// A strum written in the score is spread already: the hand rolls it no further, and all its
+/// notes get the hand's one lag, though they start at different times.
+#[test]
+fn a_marked_strum_is_not_rolled_again() {
+    let offsets = [0.0, 0.05, 0.1];
+    let strum = |marked: bool| -> Vec<PlayedNote> {
+        let chord = offsets.iter().zip([48, 52, 55]).map(|(&offset, key)| {
+            if marked {
+                PlayedNote {
+                    strum: Some(offset),
+                    ..note(2.0 + offset, key)
+                }
+            } else {
+                note(2.0, key)
+            }
+        });
+        chord.collect()
+    };
+    // Not a piano's, whose hand scatters each note of a chord: a plucked guitar's.
+    let guitar = Humanizer::new(&track(InstrumentKind::Fretted, 24, 100, 1)).unwrap();
+    let shifts = |marked: bool| -> Vec<f64> {
+        let varied = guitar.variations(&strum(marked));
+        varied.iter().map(|v| v.shift).collect()
+    };
+    let rolled = shifts(false);
+    assert!(rolled.iter().any(|s| (s - rolled[0]).abs() > 1e-6));
+    let marked = shifts(true);
+    let spread = marked
+        .iter()
+        .map(|s| (s - marked[0]).abs())
+        .fold(0.0, f64::max);
+    let unmarked = rolled
+        .iter()
+        .map(|s| (s - rolled[0]).abs())
+        .fold(0.0, f64::max);
+    assert!(spread < unmarked, "{marked:?} {rolled:?}");
+}
+
+#[test]
+fn a_notes_draws_are_keyed_by_the_millisecond_of_its_beat_and_its_key() {
+    assert_eq!(Humanizer::key_of(&note(1.5, 40)), 1500 * 256 + 40);
+    let struck_early = PlayedNote {
+        strum: Some(-0.25),
+        ..note(1.25, 40)
+    };
+    assert_eq!(Humanizer::key_of(&struck_early), 1500 * 256 + 40);
+}
+
+#[test]
+fn notes_a_microsecond_apart_are_one_chord() {
+    let humanizer = Humanizer::new(&track(InstrumentKind::Fretted, 25, 100, 5)).unwrap();
+    let string = |start, string| PlayedNote {
+        string: Some(string),
+        ..note(start, 40 + 5 * string)
+    };
+    let alone = humanizer.variations(&[string(0.0, 0)])[0].shift;
+    let with = |start| humanizer.variations(&[string(0.0, 0), string(start, 1)])[0].shift;
+    // In a chord the first string is struck a little ahead.
+    assert_ne!(with(1e-6), alone);
+    assert_eq!(with(2e-6), alone);
 }

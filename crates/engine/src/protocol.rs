@@ -35,9 +35,9 @@
 //!                     u32 d, d × u32 columns the UI holds that look different now and aren't
 //!                     in this update: to be asked for again when they come into view
 //! u32 n, n × column:  u32 index, f32 width, u32 glyphs, u32 quads, u32 bars, u32 beats,
-//!                     u32 notes, u32 bands (staves + 1), bands × u32 where each staff's
-//!                     glyphs start, bands × u32 where its quads start, then the five arrays
-//!                     (layout::display: 16, 24, 20, 36 and 24 bytes per item)
+//!                     u32 notes, u32 texts, u32 bands (staves + 1), bands × u32 where each staff's
+//!                     glyphs start, bands × u32 where its quads start, then the six arrays
+//!                     (layout::display: 16, 24, 20, 36, 24 and 28 bytes per item)
 //! ```
 //!
 //! After the columns, in this order, each only if its flag is set:
@@ -64,7 +64,7 @@
 //!
 //! The editor's commands (version 2, marker byte `0xE0`) are described in [`crate::edit`].
 
-use layout::display::{encode_bars, encode_beats, encode_notes};
+use layout::display::{encode_bars, encode_beats, encode_notes, encode_texts};
 use layout::{Column, Layout};
 use model::{Id, InstrumentKind, Score};
 
@@ -249,6 +249,7 @@ pub(crate) fn encode_update(update: &Update) -> Vec<u8> {
         put_u32(&mut out, column.bars.len() as u32);
         put_u32(&mut out, column.beats.len() as u32);
         put_u32(&mut out, column.notes.len() as u32);
+        put_u32(&mut out, column.texts.len() as u32);
         put_u32(&mut out, column.glyph_bands.len() as u32);
         for start in column.glyph_bands.iter().chain(&column.quad_bands) {
             put_u32(&mut out, *start);
@@ -258,6 +259,7 @@ pub(crate) fn encode_update(update: &Update) -> Vec<u8> {
         encode_bars(&column.bars, &mut out);
         encode_beats(&column.beats, &mut out);
         encode_notes(&column.notes, &mut out);
+        encode_texts(&column.texts, &mut out);
     }
     if let Some((cursor, column)) = &update.extras.cursor {
         put_id(&mut out, cursor.staff);

@@ -49,7 +49,6 @@ impl From<&model::ImportReport> for ImportReport {
 pub enum ImportIssue {
     Notes,
     Lyrics,
-    Texts,
     Fingering,
     OctaveMarks,
     Slurs,
@@ -81,7 +80,6 @@ impl From<model::ImportIssue> for ImportIssue {
         match issue {
             Issue::Notes => ImportIssue::Notes,
             Issue::Lyrics => ImportIssue::Lyrics,
-            Issue::Texts => ImportIssue::Texts,
             Issue::Fingering => ImportIssue::Fingering,
             Issue::OctaveMarks => ImportIssue::OctaveMarks,
             Issue::Slurs => ImportIssue::Slurs,

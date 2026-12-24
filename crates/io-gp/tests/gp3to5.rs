@@ -513,6 +513,7 @@ fn beat_effects_of_every_version() {
         let strum = |beat: &Beat| beat.stroke.map(|s| (s.direction, s.kind));
         let brush = |num, den| StrokeKind::Brush {
             length: Rational::new(num, den),
+            early: 0,
         };
         let down = StrokeDirection::Down;
         assert_eq!(strum(first), Some((down, brush(1, 16))), "{version}");
@@ -522,6 +523,62 @@ fn beat_effects_of_every_version() {
         assert_eq!(third.stroke, None);
         let vibratos = if version < 400 { 2 } else { 1 };
         assert_eq!(info.not_imported["Beat/Vibrato"], vibratos, "{version}");
+    }
+}
+
+/// Texts are kept in one line, on rests too; a voice that is empty but for a text rests for the
+/// whole bar.
+#[test]
+fn texts_of_every_version() {
+    let text = |w: &mut Writer, text: &str| {
+        w.i32(text.len() as i32 + 1);
+        w.u8(text.len() as u8);
+        w.bytes.extend(text.bytes());
+    };
+    for version in VERSIONS {
+        let (score, info) = one_bar(version, 2, |w| {
+            w.bytes.extend([0x04, 1]);
+            text(w, " let\r\nring ");
+            w.u8(0);
+            w.end_beat();
+            // A rest.
+            w.bytes.extend([0x44, 2, 1]);
+            text(w, "breathe");
+            w.u8(0);
+            w.end_beat();
+        });
+        let texts = |score: &Score| -> Vec<String> {
+            let texts = beats(score, 0, 0).iter().map(|b| b.text.clone());
+            texts.collect()
+        };
+        assert_eq!(texts(&score), ["let ring", "breathe"], "{version}");
+        assert!(info.report().is_empty(), "{version}");
+        let (score, _) = one_bar(version, 1, |w| {
+            w.bytes.extend([0x44, 0, 0]);
+            text(w, "Solo");
+            w.u8(0);
+            w.end_beat();
+        });
+        assert_eq!(texts(&score), ["Solo"], "{version}");
+        let rest = &beats(&score, 0, 0)[0];
+        assert_eq!(rest.duration.value, NoteValue::Whole);
+        assert!(rest.notes.is_empty());
+
+        // Five quarters need two rests: the text is on the first, and each is a beat of its own.
+        let mut w = Writer::new(version);
+        w.header(false, 0, 1, 1);
+        w.master_bar(0x03, &[5, 4], 0, false);
+        w.track("Lead", false, &GUITAR, 2);
+        w.bar(1);
+        w.bytes.extend([0x44, 0, 0]);
+        text(&mut w, "Solo");
+        w.u8(0);
+        w.end_beat();
+        w.end_bar();
+        let score = io_gp::import(&w.bytes).unwrap().score;
+        assert_eq!(texts(&score), ["Solo", ""], "{version}");
+        let rests = beats(&score, 0, 0);
+        assert_ne!(rests[0].id, rests[1].id);
     }
 }
 

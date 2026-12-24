@@ -237,7 +237,7 @@ fn read_beat(node: Node) -> Result<Beat> {
             frets: frets.collect::<Result<_>>()?,
         });
     }
-    beat.text = !text(node, "text").trim().is_empty();
+    beat.text = text(node, "text");
     for voice in children(node, "voice") {
         beat.voices.push(read_voice(voice)?);
     }

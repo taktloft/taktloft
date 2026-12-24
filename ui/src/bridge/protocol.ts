@@ -155,6 +155,15 @@ export interface Note {
   yTab: number;
 }
 
+/** A free text above a staff: its beat, its edges and its baseline. */
+export interface TextTarget {
+  beat: Id;
+  staff: number;
+  x0: number;
+  x1: number;
+  y: number;
+}
+
 export interface Bar {
   staff: number;
   id: Id;
@@ -178,6 +187,7 @@ export interface ColumnData {
   bars: Bar[];
   beats: Beat[];
   notes: Note[];
+  texts: TextTarget[];
 }
 
 export interface Timings {
@@ -369,6 +379,7 @@ export function decodeUpdate(buffer: ArrayBuffer): Update {
     const barCount = r.u32();
     const beatCount = r.u32();
     const noteCount = r.u32();
+    const textCount = r.u32();
     const bandCount = r.u32();
     const glyphBands = new Uint32Array(buffer, r.offset, bandCount);
     r.offset += bandCount * 4;
@@ -405,7 +416,14 @@ export function decodeUpdate(buffer: ArrayBuffer): Update {
       r.u16();
       notes.push({ id, string, fret, yStandard: r.f32(), yTab: r.f32() });
     }
-    columns.push({ index, width, glyphs, glyphCount, quads, quadCount, glyphBands, quadBands, bars, beats, notes });
+    const texts: TextTarget[] = [];
+    for (let k = 0; k < textCount; k++) {
+      const beat = r.id();
+      const staff = r.u16();
+      r.u16();
+      texts.push({ beat, staff, x0: r.f32(), x1: r.f32(), y: r.f32() });
+    }
+    columns.push({ index, width, glyphs, glyphCount, quads, quadCount, glyphBands, quadBands, bars, beats, notes, texts });
   }
   let cursor: CursorUpdate | null = null;
   if (flags & FLAG_CURSOR) {
@@ -534,6 +552,8 @@ export const enum EditCode {
   Transpose,
   /** b: 0 to the staff above, 1 to the staff below, in the same track (a grand staff, #142). */
   MoveToStaff,
+  /** b: where the cursor goes (0 stays, 1 next, 2 previous beat); text: the beat's free text (none: only moves). */
+  SetText,
 }
 
 export const EDIT_SELECTION = 1;

@@ -144,6 +144,79 @@
   min-width: 0;
 }
 
+/* The time signature: its numbers keep their width, the presets go below them if they must. */
+.edit-row .edit-time {
+  flex-wrap: wrap;
+}
+
+.edit-row .edit-time > input,
+.edit-row .edit-time > select {
+  flex: 1 1 auto;
+  width: auto;
+}
+
+.edit-row .edit-time > input {
+  flex: none;
+  width: 3.6em;
+}
+
+.edit-row .edit-time > .edit-presets {
+  flex-basis: 5em;
+}
+
+.text-fields > input {
+  min-width: 0;
+  width: 100%;
+}
+
+.edit-feel-mark {
+  display: block;
+  margin-left: calc(max(6em, 40%) + 6px);
+  color: var(--text);
+  fill: currentColor;
+  stroke: currentColor;
+}
+
+/* A strum's length and place: a slider over the whole width, its ends named below it. */
+.edit-strum {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.edit-ends {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.edit-ends-title,
+.edit-ends-names {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 8px;
+}
+
+.edit-ends-title > span,
+.edit-ends-names {
+  color: var(--muted);
+}
+
+.edit-ends-names {
+  font-size: 0.85em;
+}
+
+.edit-ends-names > span:last-child {
+  margin-left: auto;
+}
+
+.edit-ends input {
+  width: 100%;
+  margin: 2px 0;
+}
+
 /* The stylesheet (stylesheet.tsx): its groups and the note on header and footer fields. */
 .stylesheet h4 {
   margin: 8px 0 2px;

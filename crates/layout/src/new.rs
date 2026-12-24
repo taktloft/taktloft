@@ -88,6 +88,13 @@ impl Layout {
                     chord_lanes.chord_diagram = diagram;
                     y -= top;
                 }
+                // The free text goes above all that; `y` is the top of its staff from here on.
+                let mut text = None;
+                if uses.text {
+                    first_edge.get_or_insert(y);
+                    text = Some(y + FREE_TEXT_BASELINE);
+                    y += FREE_TEXT_LANE;
+                }
                 if show_standard {
                     // The skyline: how far the song's notes reach beyond the lines.
                     let (reach_above, reach_below) = if kind == InstrumentKind::Drums {
@@ -127,6 +134,7 @@ impl Layout {
                     let top = y + above + height;
                     let mut staff_lanes = staff_lanes;
                     staff_lanes.shift(top - above);
+                    staff_lanes.text = text.take();
                     staff_lanes.chord_name = chord_lanes.chord_name.take();
                     staff_lanes.chord_diagram = chord_lanes.chord_diagram.take();
                     // Lyrics go below the standard notation when it is shown (below the
@@ -172,6 +180,7 @@ impl Layout {
                         entry.standard.is_none() || !score.stylesheet.switch(Switch::HideTabRhythm);
                     y = tab.bottom() + if rhythm { BELOW_TAB } else { BELOW_TAB_PLAIN };
                     let mut staff_lanes = staff_lanes;
+                    staff_lanes.text = text.take();
                     staff_lanes.chord_name = chord_lanes.chord_name.take();
                     staff_lanes.chord_diagram = chord_lanes.chord_diagram.take();
                     if entry.standard.is_none() && uses.dynamics {
@@ -222,8 +231,10 @@ impl Layout {
             system.direction = Some(edge + height - 0.5);
         }
         if shape.tempo {
-            edge -= TEMPO_LANE;
-            system.tempo = Some(edge + TEMPO_LANE - 0.5);
+            let height = TEMPO_LANE + if shape.feel { FEEL_ROOM } else { 0.0 };
+            edge -= height;
+            system.tempo = Some(edge + height - 0.5);
+            system.feel = shape.feel;
         }
         if shape.section {
             edge -= SECTION_LANE;

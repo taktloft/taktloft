@@ -436,26 +436,30 @@ fn merge_rests(
             if parts.len() != 1 || sum > Rational::new(1, 4) || quotient(onset, sum).is_none() {
                 continue;
             }
-            // The first beat's other properties stay; the second one goes.
-            let beat = doc
-                .score()
-                .tracks
-                .iter()
-                .flat_map(|t| &t.staves)
-                .find(|s| s.id == voice.staff)
-                .and_then(|s| {
-                    let local = s.regions.iter().flat_map(|r| r.bars.iter().map(|l| &l.bar));
-                    s.bars.iter().chain(local).find_map(|bar| {
-                        bar.voices
-                            .iter()
-                            .flat_map(|v| &v.beats)
-                            .find(|b| b.id == id)
+            // The first beat's other properties stay; the second one goes, unless it has a text.
+            let score = doc.score();
+            let find = |id: Id| {
+                score
+                    .tracks
+                    .iter()
+                    .flat_map(|t| &t.staves)
+                    .find(|s| s.id == voice.staff)
+                    .and_then(|s| {
+                        let local = s.regions.iter().flat_map(|r| r.bars.iter().map(|l| &l.bar));
+                        s.bars.iter().chain(local).find_map(|bar| {
+                            bar.voices
+                                .iter()
+                                .flat_map(|v| &v.beats)
+                                .find(|b| b.id == id)
+                        })
                     })
-                })
-                .cloned();
-            let Some(beat) = beat else {
+            };
+            let (Some(beat), Some(next)) = (find(id), find(next_id)) else {
                 return Ok(());
             };
+            if !next.text.is_empty() {
+                continue;
+            }
             let mut properties = beat.properties();
             properties.duration = parts[0];
             doc.apply(Op::SetBeatProperties {

@@ -181,6 +181,10 @@ pub struct BarJson {
     #[ts(type = "TripletFeel")]
     pub triplet_feel: &'static str,
     pub double_bar: bool,
+    pub free_time: bool,
+    /// The text above the bar's first beat, in the cursor's staff and voice; null when the bar
+    /// has no beat that could carry one (#138).
+    pub text: Option<String>,
 }
 
 /// A bend or whammy-bar curve: one of the presets with its size in hundredths of a whole tone
@@ -223,6 +227,10 @@ pub struct BeatsJson {
     /// A ring break on the beat (#697).
     pub ring_break: Tri<bool>,
     pub stroke: Tri<Option<&'static str>>,
+    /// The strums among the beats; null when there is none (#367).
+    pub strum: Option<StrumJson>,
+    /// The text above the beat, empty for none (#138).
+    pub text: Tri<String>,
     pub fade: Tri<Option<&'static str>>,
     /// "crescendo" or "decrescendo" (issue #136).
     pub hairpin: Tri<Option<&'static str>>,
@@ -327,6 +335,22 @@ pub struct MeterCreate {
     pub first_bar: Option<usize>,
     pub last_bar: Option<usize>,
     pub problem: Option<u32>,
+}
+
+/// How the strums of the beats are played (#367).
+#[derive(Clone, Debug, Serialize, TS)]
+pub struct StrumJson {
+    /// From the first string to the last, in ticks of 960 a quarter; null: the natural length.
+    pub length: Tri<Option<u32>>,
+    /// How much of it lies before the beat, in per mille (0 to 1000).
+    pub early: Tri<u16>,
+}
+
+/// A text written above beats, and on how many (#138).
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct BeatText {
+    pub text: String,
+    pub count: usize,
 }
 
 /// The text sung in one bar on one lyric line of a track (the search's index of lyrics).

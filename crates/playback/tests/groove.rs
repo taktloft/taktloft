@@ -8,7 +8,8 @@
 use model::{
     Bar, Beat, BeatMarks, Clef, Duration, Dynamic, Grace, Groove, GrooveTemplate, IdGen,
     Instrument, InstrumentKind, KeySignature, MasterBar, Note, NoteEffects, NotePitch, NoteValue,
-    Score, Section, Staff, SwingGrid, Track, TripletFeel, Voice,
+    Score, Section, Staff, Stroke, StrokeDirection, StrokeKind, SwingGrid, Track, TripletFeel,
+    Voice,
 };
 use playback::{Part, Performance};
 use timing::TimeSignature;
@@ -27,6 +28,7 @@ fn eighth(ids: &mut IdGen, fret: u8) -> Beat {
         marks: BeatMarks::default(),
         chord: None,
         lyrics: Vec::new(),
+        text: String::new(),
         notes: vec![Note {
             id: ids.next_id(),
             pitch: NotePitch::Fretted { string: 0, fret },
@@ -277,4 +279,42 @@ fn the_metronome_stays_straight() {
         assert!(near(x.start, y.start));
     }
     assert_eq!(straight.bar_seconds, grooved.bar_seconds);
+}
+
+/// A natural strum is quicker the harder it is struck, also where a groove makes it louder.
+#[test]
+fn an_accented_strum_is_quicker() {
+    let groove = Groove {
+        template: Some(GrooveTemplate::Shuffle),
+        ..swing(SwingGrid::Sixteenth, timing::Rational::new(1, 2))
+    };
+    let s = score(
+        &[TripletFeel::None],
+        &[(0, Some(groove))],
+        |ids, _, beats| {
+            for beat in beats {
+                let mut top = beat.notes[0].clone();
+                top.id = ids.next_id();
+                top.pitch = NotePitch::Fretted { string: 5, fret: 0 };
+                beat.notes.push(top);
+                beat.stroke = Some(Stroke {
+                    direction: StrokeDirection::Down,
+                    kind: StrokeKind::Brush {
+                        length: timing::Rational::ZERO,
+                        early: 0,
+                    },
+                });
+            }
+        },
+    );
+    let part = part(&s);
+    let last: Vec<_> = part.notes.iter().filter(|n| n.string == Some(5)).collect();
+    assert!(
+        last.iter()
+            .any(|n| (n.velocity - last[0].velocity).abs() > 0.01)
+    );
+    for note in last {
+        let gap = 0.0045 / (0.6 + 0.6 * f64::from(note.velocity));
+        assert!(near(note.strum.unwrap(), 5.0 * gap), "{note:?}");
+    }
 }

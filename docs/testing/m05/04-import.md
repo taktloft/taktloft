@@ -10,8 +10,7 @@ drums, 10 bars). Open each with <kbd>Ctrl</kbd>+<kbd>O</kbd>.
 
 - [ ] <kbd>Ctrl</kbd>+<kbd>O</kbd>: the dialog shows `.tg` files. Open `import-tuxguitar.tg`. It
       opens in a tab of its own with the tracks Guitar, Bass and Drums.
-- [ ] A message at the top right says: "Not in the song, because Taktloft can't take it over: texts
-      above the bars." (The file has the words "the end" over bar 10.)
+- [ ] No message appears: everything came over. The words "the end" stand over bar 10.
 - [ ] Guitar, bars 1–4: open strings getting louder (*p*, *mp*, *f*, *fff*); a triplet, a bend
       ("full"), vibrato, a slide; hammer-on, "P.M.", "let ring", a dead note (x), a ghost note in
       brackets; a natural harmonic at fret 12, a small grace note 7 before the 8, a trill, tremolo
@@ -31,7 +30,8 @@ drums, 10 bars). Open each with <kbd>Ctrl</kbd>+<kbd>O</kbd>.
 - [ ] Open `import-guitar-pro-4.gp4`: the same song. Bar 7 has one voice, bars 8 and 9 have no
       triplet feel, and the strong accent in bar 8 is missing: Guitar Pro 4 has none of these.
 - [ ] Open `import-guitar-pro-3.gp3`: the same notes with fewer marks (no lyrics, palm mute, trill
-      or chord diagrams). The message also names "vibrato of whole beats".
+      or chord diagrams). A message at the top right says: "Not in the song, because Taktloft can't
+      take it over: vibrato of whole beats."
 
 ## Drums of Guitar Pro 6 (#163)
 

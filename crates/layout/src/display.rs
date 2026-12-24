@@ -206,6 +206,17 @@ pub struct BeatTarget {
     pub note_count: u16,
 }
 
+/// A free text above a staff, for a click on it and the field that edits it.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct TextTarget {
+    pub beat: Id,
+    pub staff: u16,
+    /// Left and right edge, and the baseline.
+    pub x0: f32,
+    pub x1: f32,
+    pub y: f32,
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct NoteTarget {
     pub note: Id,
@@ -282,6 +293,18 @@ pub fn encode_notes(notes: &[NoteTarget], out: &mut Vec<u8>) {
         out.extend_from_slice(&[0, 0]);
         out.extend_from_slice(&note.y_standard.to_le_bytes());
         out.extend_from_slice(&note.y_tab.to_le_bytes());
+    }
+}
+
+/// `id; u16 staff; u16 0; f32 x0, x1, y` per text.
+pub fn encode_texts(texts: &[TextTarget], out: &mut Vec<u8>) {
+    for text in texts {
+        encode_id(text.beat, out);
+        out.extend_from_slice(&text.staff.to_le_bytes());
+        out.extend_from_slice(&[0, 0]);
+        for value in [text.x0, text.x1, text.y] {
+            out.extend_from_slice(&value.to_le_bytes());
+        }
     }
 }
 

@@ -12,7 +12,6 @@ use crate::FileInfo;
 /// only `gpstat` shows it.
 const KINDS: &[(&str, ImportIssue)] = &[
     ("Beat/Bank", ImportIssue::SoundChanges),
-    ("Beat/FreeText", ImportIssue::Texts),
     ("Beat/Legato", ImportIssue::Slurs),
     ("Beat/MixTableChange instrument", ImportIssue::SoundChanges),
     ("Beat/MixTableChange effects", ImportIssue::EffectChanges),
@@ -22,7 +21,6 @@ const KINDS: &[(&str, ImportIssue)] = &[
     ("Beat/Property Rasgueado", ImportIssue::Rasgueado),
     ("Beat/Property VibratoWTremBar", ImportIssue::BeatVibrato),
     ("Beat/Rasgueado", ImportIssue::Rasgueado),
-    ("Beat/Text", ImportIssue::Texts),
     ("Beat/Vibrato", ImportIssue::BeatVibrato),
     ("Beat/Wah", ImportIssue::Wah),
     ("Bar/SimileMark", ImportIssue::SimileMarks),

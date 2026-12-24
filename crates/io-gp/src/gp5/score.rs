@@ -147,11 +147,13 @@ impl Gp5<'_> {
         }
 
         for bar_index in 0..bar_count {
+            let bar = score.master_bars.get(bar_index);
+            let length = bar.map_or(Rational::ONE, |b| b.time_signature.bar_length());
             for (track, state) in score.tracks.iter_mut().zip(&mut states) {
                 if self.version >= 500 {
                     self.data.skip(1)?; // separator
                 }
-                let bar = self.read_bar(state, bar_index, &mut score.tempo_changes)?;
+                let bar = self.read_bar(state, bar_index, length, &mut score.tempo_changes)?;
                 track.staves[0].bars.push(bar);
             }
         }
@@ -169,13 +171,13 @@ impl Gp5<'_> {
             score.automation.extend(lanes);
         }
         if !lyric_lines.is_empty() {
-            let track = usize::try_from(lyrics_track - 1)
+            let track = usize::try_from(lyrics_track.saturating_sub(1))
                 .ok()
                 .and_then(|track| score.tracks.get_mut(track));
             match track {
                 Some(track) => {
                     for (line, start_bar, text) in lyric_lines {
-                        let start = usize::try_from(start_bar - 1).unwrap_or(0);
+                        let start = usize::try_from(start_bar.saturating_sub(1)).unwrap_or(0);
                         model::apply_lyrics_text(&mut track.staves[0], line, start, &text);
                     }
                 }

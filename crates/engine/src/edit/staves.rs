@@ -183,6 +183,7 @@ pub(super) fn perform(doc: &mut Document, command: &EditCommand) -> Result<Outco
                     .iter()
                     .map(|b| Beat {
                         notes: Vec::new(),
+                        text: String::new(),
                         ..b.clone()
                     })
                     .collect()
