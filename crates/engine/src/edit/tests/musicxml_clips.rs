@@ -89,6 +89,28 @@ fn a_copy_is_also_musicxml() {
     assert_eq!(here, there);
 }
 
+/// Writing MusicXML would hold up the copy of a large selection (#758).
+#[test]
+fn only_a_copy_of_up_to_a_thousand_beats_is_also_musicxml() {
+    use crate::edit::clipboard::musicxml::{MOST_BEATS, write};
+    let mut engine = engine();
+    let wanted = selection(&engine, &[2, 3], 4, 4, 15);
+    copy(&mut engine, &wanted);
+    let mut clip = engine.clipboard.take().unwrap();
+    let beats = |clip: &crate::edit::Clip| -> usize {
+        let voices = clip.staves.iter().flat_map(|s| &s.voices);
+        voices.map(Vec::len).sum()
+    };
+    let beat = clip.staves[0].voices[0][0].clone();
+    while beats(&clip) < MOST_BEATS {
+        clip.staves[0].voices[0].push(beat.clone());
+    }
+    let score = engine.document().score();
+    assert!(write(score, &wanted, &clip).is_some());
+    clip.staves[1].voices[0].push(beat);
+    assert!(write(score, &wanted, &clip).is_none());
+}
+
 /// Bars of a single track are cut at the song's bar lines, as in a file: tied notes, and the
 /// same sound.
 #[test]

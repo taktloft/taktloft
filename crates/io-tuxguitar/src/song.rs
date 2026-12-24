@@ -36,6 +36,8 @@ pub(crate) struct Channel {
     /// 0 to 127, like the balance (64 is the middle).
     pub(crate) volume: i32,
     pub(crate) balance: i32,
+    /// Whether it has chorus, reverb, phaser or tremolo.
+    pub(crate) effects: bool,
 }
 
 /// What a bar has in common for all tracks.
@@ -97,6 +99,8 @@ impl Default for Tempo {
 pub(crate) struct Track {
     pub(crate) name: String,
     pub(crate) channel: i32,
+    pub(crate) mute: bool,
+    pub(crate) solo: bool,
     /// Semitones added to every note: a capo when positive.
     pub(crate) offset: i32,
     pub(crate) color: [u8; 3],

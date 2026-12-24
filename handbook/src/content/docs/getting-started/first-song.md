@@ -31,6 +31,9 @@ and tab of one instrument become one staff. Volume and pan come from the instrum
 the file, not from MuseScore 4's mixer, and a guitar's notes without tab get strings and frets that
 are easy to play.
 
+**TuxGuitar** files bring their volume, pan, mute and solo along, but not chorus, reverb, phaser and
+tremolo; the message names them if the song uses them.
+
 ## Change a note
 
 1. **Click a note** in the tab. The cursor marks it.

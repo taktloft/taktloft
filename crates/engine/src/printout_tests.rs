@@ -32,3 +32,23 @@ fn a_pdf_has_every_page_and_can_be_given_up() {
     assert!(pdf.windows(count.len()).any(|w| w == count.as_bytes()));
     assert_eq!(printout.pdf(|pages| pages < 2).unwrap(), None);
 }
+
+/// What is asked before printing: only what the pages show counts (#756).
+#[test]
+fn characters_without_a_glyph_are_named() {
+    let mut score = crate::demo::score();
+    let missing = |score: &Score, tracks| Printout::new(score.clone(), tracks).missing_characters();
+    assert_eq!(missing(&score, None), []);
+    score.meta.title = "Straße, Οδός, улица, 5 €, F♯, 道\u{FE0F}".into();
+    score.meta.notices = "not on the page: 里".into();
+    score.tracks[1].name = "弦".into();
+    let bar = score.tracks[0].staves[0].bars.iter_mut();
+    let beat = bar.flat_map(|b| &mut b.voices).flat_map(|v| &mut v.beats);
+    beat.last().unwrap().text = "終わり, 終".into();
+    assert_eq!(missing(&score, None), ['り', 'わ', '弦', '終', '道']);
+    // The bass alone: without the text and the name.
+    assert_eq!(missing(&score, Some(vec![2])), ['道']);
+    score.stylesheet.set_switch(model::Switch::ShowTitle, false);
+    score.stylesheet.header = Default::default();
+    assert_eq!(missing(&score, Some(vec![2])), []);
+}

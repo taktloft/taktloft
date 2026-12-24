@@ -13,11 +13,12 @@
 //! The binary form (`encode_*`) is what the UI copies into GPU buffers as it is, without
 //! touching single items: little-endian, every item a fixed number of bytes.
 
+use std::collections::BTreeSet;
 use std::ops::Range;
 
 use model::Id;
 
-use crate::glyphs::{GlyphId, text_glyph};
+use crate::glyphs::{GlyphId, in_text};
 
 /// Colour roles. The UI owns the colours.
 pub mod color {
@@ -82,6 +83,8 @@ pub struct DisplayList {
     pub glyphs: Vec<GlyphItem>,
     /// Drawn before the glyphs, in this order.
     pub quads: Vec<QuadItem>,
+    /// The characters of its texts that no font has: `?` is drawn for them.
+    pub missing: BTreeSet<char>,
 }
 
 impl DisplayList {
@@ -124,9 +127,13 @@ impl DisplayList {
     pub fn text(&mut self, text: &str, x: f32, y: f32, size: f32, color: u8) -> f32 {
         let mut pen = x;
         for character in text.chars() {
-            let glyph = text_glyph(character);
-            self.glyph(glyph, pen, y, size, color);
-            pen += glyph.metrics().advance * size;
+            let drawn = in_text(character);
+            let (left, up) = (drawn.left * size, drawn.up * size);
+            self.glyph(drawn.glyph, pen + left, y - up, size * drawn.size, color);
+            pen += drawn.advance * size;
+            if !drawn.known {
+                self.missing.insert(character);
+            }
         }
         pen - x
     }
@@ -144,6 +151,7 @@ impl DisplayList {
 
     /// Adds the items of `other`, moved by `at`.
     pub fn append_at(&mut self, other: &DisplayList, at: [f32; 2]) {
+        self.missing.extend(&other.missing);
         let glyphs = other.glyphs.iter().map(|item| GlyphItem {
             x: item.x + at[0],
             y: item.y + at[1],

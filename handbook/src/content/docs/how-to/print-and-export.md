@@ -23,6 +23,9 @@ left:
 For print and PDF, the pages are on the right as they will come out; the arrows below go through them. A small
 window has no room for the pages, and a very small one shows the formats as a list at the top.
 
+If a text has characters that Taktloft's fonts don't have, the pages show `?` for them and the
+window names them ([which ones there are](/how-to/text-and-free-time/#letters-and-signs)).
+
 Pages as pictures are on the roadmap
 ([#153](https://github.com/taktloft/taktloft/issues/153)).
 
