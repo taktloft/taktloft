@@ -14,6 +14,8 @@ into a comment on the pull request. Example file: `docs/testing/m06/files/notati
       <kbd>Esc</kbd> brings the topics back.
 - [ ] Drag a corner to make the window smaller, close it with the gear and open it again: it has
       the size you gave it.
+- [ ] With the settings open, make Taktloft's window smaller: the settings stay inside it. Make it
+      large again: they get their size back (#772).
 - [ ] Drag its tab **Settings** to the right edge of the window. It docks there; made narrow, the
       topics are a list at the top.
 - [ ] Press <kbd>Ctrl</kbd>+<kbd>K</kbd>, type `metronome volume`, <kbd>Enter</kbd>: the settings

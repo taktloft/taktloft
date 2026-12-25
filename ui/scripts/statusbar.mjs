@@ -143,6 +143,8 @@ await page.reload();
 await ready();
 now = await fields();
 check("both are remembered", now.voice === undefined && !!now.fill && (await tip()).text === "", now);
+// Closed first: a layout saved late, after the clearing, would bring the settings back.
+await page.evaluate(() => window.taktloft.dock.hide("settings"));
 await page.evaluate(() => localStorage.clear());
 await page.reload();
 await ready();
