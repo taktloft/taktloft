@@ -462,7 +462,7 @@ impl Listener<'_> {
                 .filter(|v| v.string != low.string)
                 .flat_map(|v| &v.partials)
                 .any(|p| (p.hz - partial.hz).abs() < near);
-            (!shared && order % ratio != 0).then(|| partial.level.norm())
+            (!shared && !order.is_multiple_of(ratio)).then(|| partial.level.norm())
         };
         let mut excess = 0.0;
         let mut seen = 0.0;

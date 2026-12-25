@@ -245,6 +245,8 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(48))]
 
     /// Any string, from a five-string bass's low B to a ukulele's A, within 1.5 cents.
+    /// Exactly at the mains' 50 or 60 Hz a string can't be told from hum: there it may show
+    /// nothing, but never something wrong.
     #[test]
     fn hears_any_string(
         midi in 23_u8..70,
@@ -260,6 +262,8 @@ proptest! {
         let string = FakeString { level, stiffness, decay, pick, at: 0.2, ..FakeString::new(hz) };
         let sound = strum(RATE, 1.8, &[string], noise, 0.0, seed);
         let heard = end(&[midi], RATE, &sound)[0].map(|r| r.cents);
-        prop_assert!(heard.is_some_and(|c| (c - off).abs() < 1.5), "{heard:?}, not {off}");
+        let like_hum = [50.0, 60.0].iter().any(|mains| (hz - mains).abs() < 0.25);
+        let right = heard.map_or(like_hum, |c| (c - off).abs() < 1.5);
+        prop_assert!(right, "{heard:?}, not {off}");
     }
 }

@@ -182,7 +182,9 @@ impl Detector {
             let missing = self.known.len() < self.targets.len();
             self.followed += 1;
             // Twice afresh at first: the second look is to confirm the first.
-            if self.followed % (if missing { AFRESH_MISSING } else { AFRESH }) == 0
+            if self
+                .followed
+                .is_multiple_of(if missing { AFRESH_MISSING } else { AFRESH })
                 || self
                     .tracks
                     .iter()
