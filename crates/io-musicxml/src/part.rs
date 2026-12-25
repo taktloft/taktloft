@@ -16,6 +16,7 @@ use crate::marks::{self, Lines, Marks};
 use crate::notes::TYPES;
 use crate::similes::Running;
 use crate::song::Song;
+use crate::tuplets::{Brackets, merged};
 use crate::xml::{Node, attribute, child, children, content, elements, number, text};
 use crate::{Result, damaged, directions, harmony};
 
@@ -138,6 +139,8 @@ struct Reader<'s> {
     /// grace note.
     last: Option<(Rational, bool)>,
     measure: PartMeasure,
+    /// The open tuplets by staff and voice.
+    brackets: BTreeMap<(usize, String), Brackets>,
 }
 
 /// The reading of one part: `measures` are its `<measure>` elements.
@@ -165,6 +168,7 @@ pub(crate) fn read(
         end: Rational::ZERO,
         last: None,
         measure: PartMeasure::default(),
+        brackets: BTreeMap::new(),
     };
     for (index, &measure) in measures.iter().enumerate() {
         reader.measure(index, measure)?;
@@ -448,7 +452,13 @@ impl Reader<'_> {
         let key = (staff, text(node, "voice").to_string());
         let heard = self.heard(node, length.is_zero() && grace.is_none())?;
         let lyrics = self.lyrics(node);
-        let written = written(node);
+        // The other notes of a chord have what the first one has.
+        let tuplet = if grace.is_some() || chord {
+            merged(node)
+        } else {
+            self.brackets.entry(key.clone()).or_default().note(node)
+        };
+        let written = written(node, tuplet);
         let unit = self.unit();
         let events = self.measure.voices.entry(key).or_default();
         if chord
@@ -625,19 +635,14 @@ impl Reader<'_> {
     }
 }
 
-/// The note value of a note, if it names one.
-fn written(node: Node) -> Option<Duration> {
+/// The note value of a note in a tuplet, if it names one.
+fn written(node: Node, tuplet: Option<Tuplet>) -> Option<Duration> {
     let name = text(node, "type");
     let value = match name {
         "maxima" => NoteValue::Long,
         "512th" | "1024th" => NoteValue::TwoHundredFiftySixth,
         _ => TYPES.iter().find(|(_, n)| *n == name)?.0,
     };
-    let tuplet = child(node, "time-modification").and_then(|modification| {
-        let of = |name| number::<u8>(modification, name).filter(|n| (1..=64).contains(n));
-        let (actual, normal) = (of("actual-notes")?, of("normal-notes")?);
-        (actual != normal).then_some(Tuplet { actual, normal })
-    });
     Some(Duration {
         value,
         dots: children(node, "dot").count().min(3) as u8,

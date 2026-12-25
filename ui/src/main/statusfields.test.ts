@@ -9,7 +9,7 @@ const cursor: StatusCursor = {
   voice: 0,
   beat: 3,
   beats: 8,
-  duration: { value: "eighth", dots: 0, tuplet: null },
+  duration: { value: "eighth", dots: 0, tuplet: null, outerTuplet: null },
   rest: false,
   string: 2,
   note: { fret: 7, pitch: "F#4", piece: null, dead: false },
@@ -76,7 +76,11 @@ describe("the overview's fields", () => {
     expect(at({ string: null, note: { fret: null, pitch: null, piece: "Snare", dead: false } }, "statusNote")).toEqual(["Drum Snare"]);
     expect(at({ string: null, note: null }, "statusNote")).toEqual([]);
     expect(at({ beat: null }, "statusBeat")).toEqual(["Beat end of bar"]);
-    expect(at({ rest: true, duration: { value: "quarter", dots: 1, tuplet: null } }, "statusValue")).toEqual(["Quarter note, dotted (rest)"]);
+    expect(at({ rest: true, duration: { value: "quarter", dots: 1, tuplet: null, outerTuplet: null } }, "statusValue")).toEqual(["Quarter note, dotted (rest)"]);
+    const nested = { value: "sixteenth", dots: 0, tuplet: [3, 2], outerTuplet: null } as const;
+    const shown = (duration: object) => at({ rest: false, duration: { ...nested, ...duration } as never }, "statusValue");
+    expect(shown({})).toEqual(["Sixteenth note, 3:2"]);
+    expect(shown({ outerTuplet: [5, 4] })).toEqual(["Sixteenth note, 3:2 in 5:4"]);
   });
 
   it("writes times and bar fill in the bar's own unit", () => {

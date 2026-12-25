@@ -21,6 +21,7 @@ mod similes;
 mod song;
 mod staves;
 mod strings;
+mod tuplets;
 mod write;
 pub mod xml;
 

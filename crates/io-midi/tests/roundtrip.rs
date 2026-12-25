@@ -44,7 +44,7 @@ fn check(score: &Score) {
 fn quarter() -> impl Strategy<Value = Vec<Duration>> {
     use NoteValue::*;
     let of = |values: &[(NoteValue, u8)], tuplet: Option<(u8, u8)>| -> Vec<Duration> {
-        let tuplet = tuplet.map(|(actual, normal)| Tuplet { actual, normal });
+        let tuplet = tuplet.map(|(actual, normal)| Tuplet::new(actual, normal));
         let of = |&(value, dots): &(NoteValue, u8)| Duration {
             value,
             dots,

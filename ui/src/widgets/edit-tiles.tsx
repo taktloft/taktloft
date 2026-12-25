@@ -48,11 +48,12 @@ export interface Item {
   set?: (on: boolean) => Changes;
 }
 
-const runCommand = (item: Item) => {
-  if (typeof item.run === "function") return item.run();
+/** Runs what a tile runs. */
+export const runItem = (run: Item["run"]) => {
+  if (typeof run === "function") return run();
   if (!editor) return;
-  if (typeof item.run === "string") editor.run(item.run);
-  else editor.edit(item.run.code, item.run);
+  if (typeof run === "string") editor.run(run);
+  else editor.edit(run.code, run);
 };
 
 function press(item: Item, data: Inspection | null): void {
@@ -63,7 +64,7 @@ function press(item: Item, data: Inspection | null): void {
       .catch((error: unknown) => hooks.message(error));
     return;
   }
-  runCommand(item);
+  runItem(item.run);
 }
 
 /** A row of tiles. They read the shared inspection, so they show the selection's state. */
@@ -126,7 +127,19 @@ const flag = (key: "palmMute" | "letRing" | "dead" | "ghost" | "vibrato" | "hamm
   set: (on) => ({ noteEffects: { [key]: on } }),
 });
 
-/** Note values (one row), then what changes them: dots, tuplets, rest, tie (one row). */
+/** A tuplet tile: a tuplet inside another one shows its own ratio. */
+const tuplet = (label: () => string, a: number, b: number): Item => ({
+  label,
+  text: () => String(a),
+  run: { code: "ToggleTuplet", a, b },
+  state: (d) => duration(d, (v) => v.tuplet?.[0] === a && v.tuplet[1] === b),
+});
+
+/** Whether a beat's tuplet is one that has no tile: another ratio, or one inside another. */
+export const otherTuplet = (d: Inspection): Tri<boolean> | undefined =>
+  duration(d, (v) => v.outerTuplet !== null || (v.tuplet !== null && !["3:2", "5:4", "6:4", "7:4"].includes(v.tuplet.join(":"))));
+
+/** Note values (one row), then dots and tuplets (one row, with the tile for any ratio). */
 const durations: Item[] = [
   value(() => m.paletteValueWhole(), "", 2),
   value(() => m.paletteValueHalf(), "", 3),
@@ -137,12 +150,15 @@ const durations: Item[] = [
   value(() => m.paletteValueSixtyFourth(), "", 8),
   { label: () => m.cmdDot(), text: () => "•", run: "dot", state: (d) => duration(d, (v) => v.dots === 1) },
   { label: () => m.paletteDoubleDot(), text: () => "••", run: { code: "ToggleDoubleDot" }, state: (d) => duration(d, (v) => v.dots === 2) },
-  { label: () => m.cmdTriplet(), text: () => "3", run: "triplet", state: (d) => duration(d, (v) => v.tuplet?.[0] === 3) },
-  { label: () => m.paletteQuintuplet(), text: () => "5", run: { code: "ToggleTuplet", a: 5, b: 4 }, state: (d) => duration(d, (v) => v.tuplet?.[0] === 5) },
-  { label: () => m.paletteSeptuplet(), text: () => "7", run: { code: "ToggleTuplet", a: 7, b: 4 }, state: (d) => duration(d, (v) => v.tuplet?.[0] === 7) },
-  { label: () => m.cmdRest(), glyph: "", run: "rest", state: (d) => tri(beats(d)?.rest, (v) => v) },
-  // The tie as a sign: no word for it fits a seventh of the panel in every language.
-  { label: () => m.cmdTie(), text: () => "⌒", run: "tie", state: (d) => tri(notes(d)?.tied, (v) => v) },
+  { ...tuplet(() => m.cmdTriplet(), 3, 2), run: "triplet" },
+  tuplet(() => m.paletteQuintuplet(), 5, 4),
+  tuplet(() => m.tupletSextuplet(), 6, 4),
+  tuplet(() => m.paletteSeptuplet(), 7, 4),
+];
+
+const restAndTie: Item[] = [
+  { label: () => m.cmdRest(), span: 3, glyph: "", run: "rest", state: (d) => tri(beats(d)?.rest, (v) => v) },
+  { label: () => m.cmdTie(), span: 4, text: () => "⌒", run: "tie", state: (d) => tri(notes(d)?.tied, (v) => v) },
 ];
 
 /** Voices 1–4: the cursor's voice (from the editor, not the inspection). */
@@ -362,7 +378,7 @@ const barActions: Item[] = [
 ];
 
 /** The tile groups, by name, for the Note and Bar tabs. */
-export const TILES = { durations, voices, strums, dynamics, effects, moreEffects, pitch, noteActions, pasteMore, shorterLonger, barActions };
+export const TILES = { durations, restAndTie, voices, strums, dynamics, effects, moreEffects, pitch, noteActions, pasteMore, shorterLonger, barActions };
 
 /** The few tools the focus layout's edit bar offers (focus.tsx): the common note
  *  values, dot, triplet, rest and tie, and the techniques a guitarist types most. */
@@ -371,7 +387,7 @@ export function focusItems(): Item[][] {
     ids.map((id) => list.find((i) => (typeof i.run === "string" ? i.run === id : typeof i.run === "object" && i.run.c === id))!);
   return [
     pick(durations, [3, 4, 5, 6]),
-    pick(durations, ["dot", "triplet", "rest", "tie"]),
+    [...pick(durations, ["dot", "triplet"]), ...restAndTie.map((item) => ({ ...item, span: 1 }))],
     pick(effects, ["palmMute", "letRing", "hammerPull", "slide", "bend", "vibrato"]),
   ];
 }

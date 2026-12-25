@@ -390,7 +390,10 @@ impl Song {
             free = measure.free.unwrap_or(free);
             swing = measure.swing.or(swing);
             let full = time.bar_length();
-            let length = measure.length;
+            let length = match free {
+                true => near(measure.length),
+                false => measure.length,
+            };
             let mut own = time;
             let short = !length.is_zero() && length < full && (measure.implicit || free);
             // A first measure that isn't counted. It is as long as its notes and rests, which
@@ -489,6 +492,14 @@ fn held(signs: BTreeMap<Rational, (FermataKind, Rational)>, ours: bool) -> Vec<F
         }
     }
     fermatas
+}
+
+/// The length of a measure without a meter, whose notes may have been rounded to divisions: the
+/// one in 32nds if it is that close to it.
+fn near(length: Rational) -> Rational {
+    let whole = Rational::new((length.to_f64() * 32.0).round() as i64, 32);
+    let off = (whole - length).to_f64().abs();
+    if off < 1.0 / 4096.0 { whole } else { length }
 }
 
 /// A time signature for a bar of this length, with the beats of `like` if possible.
@@ -615,5 +626,21 @@ mod tests {
         assert_eq!(signature(Rational::new(3, 4), like(4, 4)), Some(like(3, 4)));
         assert_eq!(signature(Rational::new(3, 8), like(4, 4)), Some(like(3, 8)));
         assert_eq!(signature(Rational::new(1, 3), like(4, 4)), None);
+    }
+
+    #[test]
+    fn rounded_lengths_without_a_meter_are_put_right() {
+        let whole = Rational::new(7, 2);
+        for off in [
+            Rational::ZERO,
+            Rational::new(1, 100_000),
+            Rational::new(-1, 100_000),
+        ] {
+            assert_eq!(near(whole + off), whole);
+        }
+        let other = Rational::new(1, 3);
+        assert_eq!(near(other), other);
+        let other = Rational::new(3585, 1024);
+        assert_eq!(near(other), other);
     }
 }

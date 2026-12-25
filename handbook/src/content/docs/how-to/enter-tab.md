@@ -57,8 +57,18 @@ the last bar adds one at once. A held key and <kbd>Shift</kbd>+arrows never add 
 
 <kbd>+</kbd> makes the note value one step shorter, <kbd>-</kbd> one step longer (also on the
 number pad); <kbd>.</kbd> adds or removes a dot. <kbd>Shift</kbd>+<kbd>T</kbd> makes a triplet,
-or removes it. Double dots, quintuplets and septuplets are in the Note tab. At the end slot the
-value applies to the next beat; with a selection, to every selected beat.
+or removes it. Double dots and the tuplets 5, 6 and 7 are tiles in the Edit panel's **Note** tab.
+At the end slot the value applies to the next beat; with a selection, to every selected beat.
+
+**Any other tuplet:** click **n:m** in the Note tab and type how many notes are played in the time
+of how many, for example 7 : 5, then **Set** or <kbd>Enter</kbd>. The score shows both numbers when
+the second isn't the usual one.
+
+**A tuplet inside another one,** for example a triplet in a quintuplet: select the beats of the
+quintuplet that become the triplet, click **n:m**, type 3 : 2, tick **Inside the tuplet around it**
+and click **Set**. The score draws one bracket around the other, and the status bar shows "3:2 in
+5:4". A click on the pressed **3** takes the inner tuplet away and leaves the outer one;
+**No tuplet** takes both away. Two levels are possible.
 
 ## Rests, ties and beats
 

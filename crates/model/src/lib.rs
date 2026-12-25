@@ -54,6 +54,7 @@ mod simile;
 mod spelling;
 mod stylesheet;
 mod track;
+mod tuplets;
 
 pub use automation::{
     AutomationLane, AutomationPoint, AutomationTarget, CurveShape, EXPONENTIAL_STEEPNESS,
@@ -81,7 +82,7 @@ pub use beat::{
     Bar, Beat, BeatMarks, BeatProperties, Clef, Fade, Hairpin, MAX_STRUM_EARLY, Slap, Staff,
     Stroke, StrokeDirection, StrokeKind, Voice, one_line,
 };
-pub use duration::{Duration, NoteValue, Tuplet};
+pub use duration::{Duration, NoteValue, Ratio, Tuplet};
 pub use ids::{Id, IdGen};
 pub use master::{
     DirectionJump, DirectionTarget, KeySignature, MasterBar, MasterBarProperties, Section, Tempo,
@@ -96,6 +97,7 @@ pub use track::{
     DrumGroup, DrumLane, DrumLanes, DrumPiece, GpSound, Humanize, Instrument, InstrumentKind,
     Notation, Pickup, Track,
 };
+pub use tuplets::{TupletGroup, tuplet_groups};
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Score {

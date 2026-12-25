@@ -4,7 +4,7 @@
 //! The content of a staff: its measures with their voices, and what is written around the notes.
 
 use io_musicxml::xml::{Node, attribute, child, children, content, elements, number, text};
-use model::{ImportIssue, ImportReport};
+use model::{ImportIssue, ImportReport, Ratio};
 use timing::Rational;
 
 use crate::chord::{self, Curve, Event, Play, Tuplet, Value};
@@ -209,6 +209,21 @@ pub(crate) fn read(
     Ok(measures)
 }
 
+/// Tuplets inside one another as one, if it changes anything and its numbers aren't too large.
+fn product(tuplets: &[Tuplet]) -> Option<model::Tuplet> {
+    // Two in one another are the most that is music.
+    let of = |number: fn(&Tuplet) -> u8| {
+        let all = tuplets.iter().map(|t| u32::from(number(t)));
+        all.fold(1u32, |all, n| (all * n).min(1 << 16))
+    };
+    let (actual, normal) = (of(|t| t.0), of(|t| t.1));
+    let small = |n: i64| u8::try_from(n).ok().filter(|n| *n <= 64);
+    let ratio = Rational::new(actual.into(), normal.into());
+    let whole = small(actual.into()).zip(small(normal.into()));
+    let (actual, normal) = whole.or_else(|| small(ratio.num()).zip(small(ratio.den())))?;
+    (actual != normal).then_some(model::Tuplet::new(actual, normal))
+}
+
 impl Reader<'_> {
     fn measure(&mut self, index: usize, node: Node) -> Result<()> {
         self.measures.push(Measure::default());
@@ -403,31 +418,26 @@ impl Reader<'_> {
         (1, 1)
     }
 
-    /// The length of a note value in its tuplets, and the tuplets as one.
+    /// The length of a note value in its tuplets, and the tuplets: the outermost one and
+    /// what is inside it as one.
     fn length(
         &mut self,
         length: Rational,
         tuplets: &[Tuplet],
-    ) -> Result<(Rational, Option<Tuplet>)> {
+    ) -> Result<(Rational, Option<model::Tuplet>)> {
         let mut out = length;
-        let (mut actual, mut normal) = (1u32, 1u32);
         for &(a, n) in tuplets {
-            // Two in one another are the most that is music.
-            actual = (actual * u32::from(a)).min(1 << 16);
-            normal = (normal * u32::from(n)).min(1 << 16);
             out = add(out * Rational::new(n.into(), a.into()), Rational::ZERO)?;
         }
-        if actual == normal {
-            return Ok((out, None));
-        }
-        let ratio = Rational::new(actual.into(), normal.into());
-        let same = |n: i64| u8::try_from(n).ok().filter(|n| *n <= 64);
-        let whole = (u8::try_from(actual), u8::try_from(normal));
-        let tuplet = match whole {
-            (Ok(a), Ok(n)) if a <= 64 && n <= 64 => Some((a, n)),
-            _ => same(ratio.num()).zip(same(ratio.den())),
+        let real: Vec<Tuplet> = tuplets.iter().copied().filter(|(a, n)| a != n).collect();
+        let nested = match real.split_first() {
+            Some((&(a, n), inside)) if !inside.is_empty() => {
+                product(inside).map(|own| own.inside(Ratio::new(a, n)))
+            }
+            _ => None,
         };
-        if tuplet.is_none() {
+        let tuplet = nested.or_else(|| product(&real));
+        if tuplet.is_none() && out != length {
             self.report.add(ImportIssue::Rhythm);
         }
         Ok((out, tuplet))

@@ -558,6 +558,7 @@ export const enum EditCode {
   Shorter,
   ToggleDot,
   ToggleDoubleDot,
+  /** a in the time of b; c: 1 inside the beat's tuplet, 2 never takes it off (#181). */
   ToggleTuplet,
   ToggleRest,
   ToggleTie,

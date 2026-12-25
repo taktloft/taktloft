@@ -7,6 +7,7 @@ What to do and what you should see. If something is different, write the step an
 into a comment on the pull request. Example files, in `docs/testing/m06/files/`: **`time.tlft`**,
 and the same song as `time.gp` and `time.musicxml`. Unless a step names another file, it is about
 `time.tlft`; undo what you try with <kbd>Ctrl</kbd>+<kbd>Z</kbd>.
+The tuplets have files of their own: `tuplets.tlft`, `tuplets.gp` and `tuplets.musicxml`.
 
 What is where in the song (guitar and bass, 4/4, bar numbers as in the score):
 
@@ -50,6 +51,25 @@ What is where in the song (guitar and bass, 4/4, bar numbers as in the score):
 - [ ] In the first bar, press a sign's button: a message says that there is nothing to repeat.
 - [ ] In the track overview, bars 2, 5 and 6 are filled like the bars they repeat.
 
+## Tuplets (#181)
+
+Open `tuplets.tlft` (one guitar, every bar is full).
+
+- [ ] Bar 1 shows 3, 6, 5 and 7. Bar 2 shows 7:5 and 5:3, with both numbers.
+- [ ] Bar 3: a small bracket with 3 inside a longer one with 5. Bar 4: a 5 inside a 3. Bar 5: a 3 at
+      both ends of a longer 3, then five times 3 under one 5. Notation and tab show the same.
+- [ ] No bar line is red. Play with the metronome: the clicks stay even, and every bar's first note
+      is on the click.
+- [ ] Click the second note of bar 3: the status bar says "3:2 in 5:4", and in **Edit → Note** the
+      tiles **3** and **n:m** are pressed. Click **3**: the inner tuplet goes, the outer one stays,
+      and the bar line after bar 3 turns red. Undo.
+- [ ] Select the four quarters of bar 6, click **n:m**, type 5 : 4 and press <kbd>Enter</kbd>: a
+      bracket with 5. Select the first three of them, click **n:m**, type 3 : 2, tick **Inside the
+      tuplet around it**, click **Set**: a 3 inside the 5. **No tuplet** takes both away. Undo.
+- [ ] Make the window narrow and set the interface size to 200 %: the row under **n:m** can be
+      reached and used.
+- [ ] Open `tuplets.gp`, then `tuplets.musicxml`: every bar looks the same.
+
 ## Files and print
 
 - [ ] Open `time.gp`, then `time.musicxml`: the pickup, the signs and the fermatas are the same.
@@ -62,6 +82,10 @@ What is where in the song (guitar and bass, 4/4, bar numbers as in the score):
       three fermatas are there. Write down how long Guitar Pro holds on each fermata: its file has a
       length whose meaning isn't documented (`knowledge/gpif-time-marks.md`).
 - [ ] Open `time.musicxml` in MuseScore 4 or Dorico: the same marks.
+- [ ] Open `tuplets.gp` in Guitar Pro 8: no bar is marked as wrong, and in bars 3 to 5 the same tuplet
+      is the outer one as in Taktloft. Which one Guitar Pro takes as the outer one is known from
+      other projects only.
+- [ ] Open `tuplets.musicxml` in MuseScore 4 or Dorico: the same brackets and numbers.
 - [ ] Open your own Guitar Pro songs with these marks. They look and sound as in Guitar Pro.
 - [ ] Do the three holds (1.5, 2 and 3 times as long as written) feel right?
 
@@ -69,4 +93,5 @@ What is where in the song (guitar and bass, 4/4, bar numbers as in the score):
 
 A pickup shorter than the bar in one track and empty in another; a single and a double simile sign,
 one of them in a drum track; each of the three fermatas, one on a note that another track holds
-through; a repeat back to the bar after the pickup.
+through; a repeat back to the bar after the pickup; a triplet inside a quintuplet, a 7:5 or another
+ratio without a tile, and a rest inside a nested tuplet.

@@ -11,7 +11,7 @@ use std::collections::{BTreeSet, HashMap};
 
 use model::{
     Clef, Dynamic, ExportIssue, FermataKind, Hairpin, Id, InstrumentKind, KeySignature, MasterBar,
-    NotePitch, Score, Simile, Staff, StrokeKind, Track,
+    NotePitch, Score, Simile, Staff, StrokeKind, Track, tuplet_groups,
 };
 use timing::{Rational, TimeSignature};
 
@@ -794,7 +794,7 @@ impl<'a> Part<'a> {
         let brackets = brackets(pieces);
         // A grace note without a note is nothing.
         let real = |piece: &Piece| piece.beat.grace.is_none() || !piece.beat.is_rest();
-        for (piece, bracket) in pieces.iter().zip(brackets).filter(|(p, _)| real(p)) {
+        for (piece, brackets) in pieces.iter().zip(brackets).filter(|(p, _)| real(p)) {
             let at = units(piece.at);
             if at > *cursor {
                 self.write_forward(xml, (staff, slot), at - *cursor);
@@ -811,7 +811,7 @@ impl<'a> Part<'a> {
             let beat = BeatContext {
                 voice: Self::voice_number(staff, slot),
                 key: bar.key_signature,
-                bracket,
+                brackets: &brackets,
                 fermata: (piece.first && piece.beat.grace.is_none())
                     .then(|| fermata_at(bar, piece.at))
                     .flatten(),
@@ -903,63 +903,36 @@ fn syllables(piece: &Piece, state: &mut VoiceState) -> Vec<Syllable> {
     found
 }
 
-/// Which beats of a voice a tuplet's bracket is over: those of one tuplet until they fill it.
-fn brackets(pieces: &[Piece]) -> Vec<Bracket> {
-    let mut found = vec![Bracket::default(); pieces.len()];
-    /// The bracket that is open: its tuplet, how much is written in it, its shortest value and
-    /// its last beat.
-    struct Open {
-        tuplet: model::Tuplet,
-        written: Rational,
-        shortest: Rational,
-        last: usize,
-    }
-    let mut open: Option<Open> = None;
-    let mut stop = |open: &mut Option<Open>| {
-        if let Some(bracket) = open.take().and_then(|o| found.get_mut(o.last)) {
-            bracket.stop = true;
-        }
+/// The brackets that begin and end at each piece of a voice.
+fn brackets(pieces: &[Piece]) -> Vec<Vec<Bracket>> {
+    let mut found = vec![Vec::new(); pieces.len()];
+    let real: Vec<usize> = (0..pieces.len())
+        .filter(|&i| pieces.get(i).is_some_and(|p| p.beat.grace.is_none()))
+        .collect();
+    let written = |&index: &usize| {
+        let value = pieces.get(index).and_then(|p| p.value);
+        let plain = value.map(|v| model::Duration { tuplet: None, ..v });
+        let length = plain.map_or(Rational::ZERO, model::Duration::length);
+        (value.and_then(|v| v.tuplet), length)
     };
-    let mut starts = Vec::new();
-    for (index, piece) in pieces.iter().enumerate() {
-        if piece.beat.grace.is_some() {
-            continue;
-        }
-        let value = piece.value.and_then(|v| Some((v, v.tuplet?)));
-        let Some((value, tuplet)) = value else {
-            stop(&mut open);
-            continue;
+    let beats: Vec<_> = real.iter().map(written).collect();
+    // A bracket begins after the one around it, and ends before it.
+    let (inside, outside): (Vec<_>, Vec<_>) =
+        tuplet_groups(&beats).into_iter().partition(|g| g.inside);
+    let all = || outside.iter().chain(&inside);
+    let ends = inside.iter().chain(&outside).map(|g| (g, false));
+    for (group, start) in all().map(|g| (g, true)).chain(ends) {
+        let at = if start {
+            group.beats.start
+        } else {
+            group.beats.end - 1
         };
-        if open.as_ref().is_some_and(|o| o.tuplet != tuplet) {
-            stop(&mut open);
-        }
-        let plain = model::Duration {
-            tuplet: None,
-            ..value
-        }
-        .length();
-        let now = open.get_or_insert_with(|| {
-            starts.push(index);
-            Open {
-                tuplet,
-                written: Rational::ZERO,
-                shortest: value.value.length(),
-                last: index,
-            }
-        });
-        now.written += plain;
-        now.shortest = now.shortest.min(value.value.length());
-        now.last = index;
-        let unit = now.shortest * Rational::integer(tuplet.actual.max(1).into());
-        let filled = now.written * Rational::new(unit.den(), unit.num());
-        if filled.den() == 1 {
-            stop(&mut open);
-        }
-    }
-    stop(&mut open);
-    for index in starts {
-        if let Some(bracket) = found.get_mut(index) {
-            bracket.start = true;
+        if let Some(brackets) = real.get(at).and_then(|&i| found.get_mut(i)) {
+            brackets.push(Bracket {
+                ratio: group.ratio,
+                number: if group.inside { 2 } else { 1 },
+                start,
+            });
         }
     }
     found

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // What stretches, shortens or repeats time in the edit panel: the pickup bar (#399),
-// fermatas (#175) and simile signs (#179). Needs `tools/devserver --demo`.
+// fermatas (#175), simile signs (#179) and tuplets of any ratio (#181). Needs `tools/devserver --demo`.
 //
 //   node scripts/time.mjs [URL] [--shots DIR]
 
@@ -120,6 +120,50 @@ await tab("bar");
 await single.click();
 check("the first bar can't have one", (await bar()).simile === null);
 check("and says why", await poll(async () => (await page.locator("body").innerText()).includes("There are no bars before this one to repeat.")));
+
+// ---- Tuplets of any ratio (#181) --------------------------------------------------------------------
+await goTo(1);
+await page.locator("#score").focus();
+await tab("note");
+const tuplets = async () => {
+  await settled();
+  const { duration } = (await page.evaluate(async () => (await window.taktloft.editorApi.inspect(true)).beats)) ?? {};
+  return [duration.tuplet, duration.outerTuplet].map((t) => t?.join(":") ?? "-").join(" in ");
+};
+const other = tile(/^Any tuplet/);
+check("a beat starts without a tuplet", (await tuplets()) === "- in -", await tuplets());
+await other.click();
+const form = page.locator(".edit-tuplet");
+const inside = form.getByLabel("Inside the tuplet around it");
+const ratio = async (actual, normal) => {
+  await form.getByLabel("Notes in the tuplet").fill(String(actual));
+  await form.getByLabel("In the time of").fill(String(normal));
+};
+check("the tile opens a row", (await form.isVisible()) && (await other.getAttribute("aria-expanded")) === "true");
+check("there is nothing to be inside of", await inside.isDisabled());
+await ratio(1, 4);
+await form.getByRole("button", { name: "Set" }).click();
+check("one note is no tuplet", (await tuplets()) === "- in -", await tuplets());
+await ratio(7, 5);
+await page.keyboard.press("Enter");
+check("Enter sets any ratio", (await tuplets()) === "7:5 in -", await tuplets());
+check("its tile is pressed", await pressed(/^Any tuplet/));
+await tile(/^Quintuplet/).click();
+check("the tiles still do", (await tuplets()) === "5:4 in -");
+check("and are pressed instead", (await pressed(/^Quintuplet/)) && (await other.getAttribute("aria-pressed")) === "false");
+await poll(() => inside.isEnabled());
+await inside.check();
+await ratio(3, 2);
+await form.getByRole("button", { name: "Set" }).click();
+check("one goes inside another", (await tuplets()) === "3:2 in 5:4", await tuplets());
+check("the row and the tiles show it", (await pressed(/^Any tuplet/)) && (await poll(() => inside.isChecked())) && (await pressed(/triplet/i)));
+check("the status bar too", await poll(async () => (await page.locator("body").innerText()).includes("3:2 in 5:4")));
+await shot("tuplet");
+await form.getByRole("button", { name: "No tuplet" }).click();
+check("No tuplet takes both away", (await tuplets()) === "- in -");
+await page.keyboard.press("Control+z");
+check("and undo gives them back", (await tuplets()) === "3:2 in 5:4");
+await other.click();
 
 await browser.close();
 const failed = results.filter((ok) => !ok).length;
