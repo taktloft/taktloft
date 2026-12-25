@@ -274,7 +274,14 @@ proptest! {
         prop_assert_eq!(sounds(&back), sounds(&song));
         prop_assert_eq!(&back.meta, &song.meta);
         let played = song.sections[0].first_bar.min(back.master_bars.len());
-        for (a, b) in back.master_bars.iter().zip(&song.master_bars) {
+        // Without a second bar in the file, nothing tells a pickup from a short bar.
+        let mut bars = song.master_bars.clone();
+        if back.master_bars.len() == 1 && bars[0].pickup {
+            let quarters = song.bar_length(0) * Rational::integer(4);
+            bars[0].time_signature.numerator = quarters.num() as u8;
+            bars[0].pickup = false;
+        }
+        for (a, b) in back.master_bars.iter().zip(&bars) {
             prop_assert_eq!(a.time_signature, b.time_signature);
             prop_assert_eq!(a.pickup, b.pickup);
             prop_assert_eq!(a.key_signature, b.key_signature);
