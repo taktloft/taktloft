@@ -85,7 +85,8 @@ mod tests {
         }
         let expected = input.len() / decimator.factor();
         assert!(out.len().abs_diff(expected) <= 1, "{}", out.len());
-        out.iter().fold(0.0, |a, &b| a.max(b.abs()))
+        // Without the start, which has a click in it.
+        out[out.len() / 4..].iter().fold(0.0, |a, &b| a.max(b.abs()))
     }
 
     #[test]
@@ -96,7 +97,8 @@ mod tests {
                 assert!((level - 1.0).abs() < 0.02, "{rate} {hz}: {level}");
             }
             for hz in [4200.0, 5900.0, 6100.0, 11_000.0] {
-                assert!(level(rate, hz) < 0.01, "{rate} {hz}");
+                let level = level(rate, hz);
+                assert!(level < 0.01, "{rate} {hz}: {level}");
             }
         }
         assert!((level(8000.0, 440.0) - 1.0).abs() < 0.01);

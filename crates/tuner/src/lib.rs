@@ -24,6 +24,7 @@ mod solve;
 mod spectrum;
 
 use decimate::Decimator;
+use fit::Voice;
 use spectrum::Transform;
 
 /// The highest partial that is looked at, in Hz.
@@ -41,6 +42,9 @@ const HOP: f64 = 0.1;
 /// louder than what was before.
 const PIECE: f64 = 0.02;
 const LOUDER: f64 = 4.0;
+/// Every so many looks everything is looked for afresh, more often while a string is missing.
+const AFRESH: usize = 10;
+const AFRESH_MISSING: usize = 3;
 /// Two looks must agree this well (cents) before anything is shown.
 const AGREE: f64 = 3.0;
 /// Seconds a reading stays after its string can't be heard any more.
@@ -86,6 +90,9 @@ pub struct Detector {
     unseen: usize,
     /// The energies of the latest pieces.
     pieces: [f64; 8],
+    /// What the last look found, and how many looks have started from the one before.
+    known: Vec<Voice>,
+    followed: usize,
 }
 
 impl Detector {
@@ -104,6 +111,8 @@ impl Detector {
             unmeasured: 0,
             unseen: 0,
             pieces: [0.0; 8],
+            known: Vec::new(),
+            followed: 0,
         }
     }
 
@@ -155,6 +164,7 @@ impl Detector {
             let before = (self.pieces[1] + self.pieces[2]).max(self.pieces[3] + self.pieces[4]);
             if now > LOUDER * before + 1e-9 {
                 self.fresh = self.unmeasured;
+                self.known.clear();
             }
         }
     }
@@ -169,8 +179,18 @@ impl Detector {
         let heard = if fresh < self.samples(shortest) {
             vec![None; self.targets.len()]
         } else {
+            let missing = self.known.len() < self.targets.len();
+            self.followed += 1;
+            // Twice afresh at first: the second look is to confirm the first.
+            if self.followed % (if missing { AFRESH_MISSING } else { AFRESH }) == 0
+                || self.tracks.iter().all(|t| !t.shown.is_some_and(|s| s.sounding))
+            {
+                self.followed = 0;
+                self.known.clear();
+            }
             let spectrum = self.transform.of(&self.sound[self.sound.len() - fresh..]);
-            hear::hear(&spectrum, &self.targets)
+            self.known = hear::hear(&spectrum, &self.targets, &self.known);
+            hear::pitches(&self.known, &self.targets)
         };
         for ((track, heard), &target) in self.tracks.iter_mut().zip(heard).zip(&self.targets) {
             track.update(heard.map(|hz| hear::cents(hz, target)), passed);

@@ -24,6 +24,9 @@ const SURE: f64 = 2.0;
 /// How badly a string's partials may fit in one row ([`Voice::strain`]).
 const STRAIN: f64 = 1.5;
 
+/// A string must explain at least this much, in loud tones nobody else accounts for.
+const LITTLE: f64 = 0.05;
+
 pub(crate) fn cents(hz: f64, from: f64) -> f64 {
     1200.0 * (hz / from).log2()
 }
@@ -42,9 +45,9 @@ struct Listener<'a> {
     loudest: f64,
 }
 
-/// The pitch of each string of `targets` (in Hz, any order) that sounds, in Hz.
-pub(crate) fn hear(spectrum: &Spectrum, targets: &[f64]) -> Vec<Option<f64>> {
-    let mut found = vec![None; targets.len()];
+/// The strings of `targets` (in Hz, any order) that sound, and the hum. `known`: those that
+/// sounded a moment ago, if that is worth starting from; it saves most of the work.
+pub(crate) fn hear(spectrum: &Spectrum, targets: &[f64], known: &[Voice]) -> Vec<Voice> {
     let heard = Heard::new(spectrum);
     let audible = spectrum.bin(20.0)..=spectrum.bin(crate::TOP);
     let loudest = heard.magnitudes[audible]
@@ -52,18 +55,26 @@ pub(crate) fn hear(spectrum: &Spectrum, targets: &[f64]) -> Vec<Option<f64>> {
         .copied()
         .fold(0.0, f64::max);
     if loudest < SILENCE {
-        return found;
+        return Vec::new();
     }
     let listener = Listener {
         heard,
         targets,
         loudest,
     };
+    if let Some(voices) = listener.still(known) {
+        return voices;
+    }
     let hum = listener.hum();
-    let voices = match listener.alone(&hum) {
+    match listener.alone(&hum) {
         Some(voice) => vec![voice],
         None => listener.together(hum),
-    };
+    }
+}
+
+/// The pitch of each string of `targets` in Hz.
+pub(crate) fn pitches(voices: &[Voice], targets: &[f64]) -> Vec<Option<f64>> {
+    let mut found = vec![None; targets.len()];
     for voice in voices {
         if let Some(string) = voice.string {
             found[string] = Some(voice.hz);
@@ -116,7 +127,7 @@ impl Listener<'_> {
             };
             if (first.hz - third.hz / 3.0).abs() < 0.15 {
                 let mut hum = vec![Voice::new(None, first.hz)];
-                if self.heard.fit(&mut hum) {
+                if self.heard.refine(&mut hum) {
                     return hum;
                 }
             }
@@ -212,8 +223,72 @@ impl Listener<'_> {
             return Vec::new();
         }
         self.straighten(&mut voices);
+        self.prune(&mut voices);
+        self.sure(voices)
+    }
+
+    /// `known`, if they still sound, and those that joined them.
+    fn still(&self, known: &[Voice]) -> Option<Vec<Voice>> {
+        let mut voices = known.to_vec();
+        if voices.iter().all(|v| v.string.is_none()) || !self.heard.follow(&mut voices) {
+            return None;
+        }
+        if !self.plausible(&voices) {
+            return None;
+        }
+        let mut voices = self.sure(voices);
+        if voices.len() < known.len() {
+            return None;
+        }
+        for string in self.lowest_first() {
+            if !self.taken(&voices, string) {
+                voices = self.with(voices, string);
+            }
+        }
+        if voices.len() > known.len() {
+            if !self.heard.refine(&mut voices) || !self.plausible(&voices) {
+                return None;
+            }
+            self.straighten(&mut voices);
+            self.prune(&mut voices);
+            voices = self.sure(voices);
+        }
+        Some(voices)
+    }
+
+    /// Drops strings that stand on a lower one's partial and explain nothing it doesn't: it was
+    /// only that partial.
+    fn prune(&self, voices: &mut Vec<Voice>) {
+        for string in self.lowest_first().into_iter().rev() {
+            let Some(at) = voices.iter().position(|v| v.string == Some(string)) else {
+                continue;
+            };
+            if !voices.iter().any(|low| self.meets(low, string).is_some()) {
+                continue;
+            }
+            let mut without = voices.clone();
+            without.remove(at);
+            if !self.heard.follow(&mut without) || !self.plausible(&without) {
+                continue;
+            }
+            // Above the lowest string's last fitted partial its higher ones speak for nobody.
+            let top = without.iter().filter(|v| v.string.is_some());
+            let top = top.map(Voice::top).fold(f64::INFINITY, f64::min);
+            let misfit = |voices: &[Voice]| {
+                let rest = self.heard.rest(voices);
+                self.heard.misfit(&rest[..self.heard.spectrum.bin(top)])
+            };
+            if misfit(&without) < misfit(voices) + LITTLE * self.heard.one_tone()
+                && self.too_loud(&without, string).is_none()
+            {
+                *voices = without;
+            }
+        }
+    }
+
+    /// Those of `voices` that can be told for sure.
+    fn sure(&self, mut voices: Vec<Voice>) -> Vec<Voice> {
         let rest = self.heard.rest(&voices);
-        if std::env::var("V").is_ok() { for v in &voices { println!("  s{:?} {:.2}c B{:.1e} sp{:.2}: {}", v.string, v.string.map_or(0.0, |s| cents(v.hz, self.targets[s])), v.stiffness, v.spread, v.show()); } }
         voices.retain(|v| v.spread < SURE && self.explained(&rest, v) && self.rooted(&rest, v) && v.strain() < STRAIN);
         voices
     }
@@ -263,7 +338,7 @@ impl Listener<'_> {
         let rest = self.heard.rest(&voices);
         let peaks = self.peaks(&rest, 0.5 * FAINT * self.loudest);
         let misfit = self.heard.misfit(&rest);
-        let little = 0.05 * self.heard.one_tone();
+        let little = LITTLE * self.heard.one_tone();
         let mut starts = self.candidates(&peaks, string);
         starts.extend(self.behind(&voices, string));
         self.best(&voices, string, &starts, misfit - little)

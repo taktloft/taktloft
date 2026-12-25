@@ -92,19 +92,23 @@ impl Voice {
         }
     }
 
-    /// How badly its loud partials fit in one row, in what is usual (1): far more means that some
-    /// are another's.
+    /// How badly its partials fit in one row, the loud ones most, in what is usual (1): far
+    /// more means that some are another's.
     pub(crate) fn strain(&self) -> f64 {
-        let least = 0.05 * self.level();
-        let (mut sum, mut count) = (0.0, 0.0);
-        for partial in self.partials.iter().filter(|p| p.level.norm() > least) {
-            sum += (partial.shift / partial.slack).powi(2);
-            count += 1.0;
+        let (mut sum, mut all) = (0.0, 0.0);
+        for partial in &self.partials {
+            let level = partial.level.norm();
+            sum += level * (partial.shift / partial.slack).powi(2);
+            all += level;
         }
-        if count > 0.0 { sum / count } else { 0.0 }
+        if all > 0.0 { sum / all } else { 0.0 }
     }
 
-    pub(crate) fn show(&self) -> String { self.partials.iter().map(|p| format!("{}:{:.1}hz l{:.0} d{:.1} s{:.2}/{:.2}", p.order, p.hz, p.level.norm()*1e4, p.decay, p.shift/p.hz/CENT, p.slack/p.hz/CENT)).collect::<Vec<_>>().join(", ") }
+    /// Between the last partial that is fitted and the next.
+    pub(crate) fn top(&self) -> f64 {
+        partial_hz(self.hz, self.stiffness, ORDERS) + 0.5 * self.hz
+    }
+
     /// The strongest partial's level.
     pub(crate) fn level(&self) -> f64 {
         let levels = self.partials.iter().map(|p| p.level.norm());
@@ -244,6 +248,14 @@ impl<'a> Heard<'a> {
         self.fit_up_to(&[3, 6, ORDERS], voices)
     }
 
+    /// Fits voices known from a moment ago to this spectrum.
+    pub(crate) fn follow(&self, voices: &mut [Voice]) -> bool {
+        for voice in voices.iter_mut() {
+            voice.fitted = 0;
+        }
+        self.fit_up_to(&[ORDERS], voices)
+    }
+
     fn fit_up_to(&self, rounds: &[usize], voices: &mut [Voice]) -> bool {
         // The first partials bring the frequency near enough for the higher ones, which a small
         // error would put beside their peaks.
@@ -304,14 +316,19 @@ impl<'a> Heard<'a> {
         for (t, &(v, p)) in tones.iter().enumerate() {
             let at = PER_TONE * t;
             let partial = &voices[v].partials[p];
-            // Nothing ties a level but the spectrum; the hint keeps the matrix solvable.
-            let hint = 1e-9 / self.floor_at(partial.hz).powi(2).max(1e-30);
+            // Two tones that nearly coincide could both be huge and cancel out: a level isn't
+            // much more than what is heard there.
+            let loud = self.around(&self.magnitudes, partial.hz, 0.7).max(1e-12);
+            let hint = (1.5 * loud).powi(-2);
             normal.add(at, at, hint);
             normal.add(at + 1, at + 1, hint);
+            right[at] -= partial.level.re * hint;
+            right[at + 1] -= partial.level.im * hint;
             let [(decay, sure), _] = voices[v].usual(partial.order);
             normal.add(at + 2, at + 2, sure);
             right[at + 2] += (decay - partial.decay) * sure;
-            let sure = partial.slack.powi(-2);
+            // One that is far off is likely another's, and says less.
+            let sure = (partial.slack.powi(2) + partial.shift.powi(2)).recip();
             normal.add(at + 3, at + 3, sure);
             right[at + 3] -= partial.shift * sure;
         }
