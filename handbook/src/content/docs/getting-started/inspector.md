@@ -39,7 +39,8 @@ Every tile has a key in the score (hover over it to see it). From top to bottom:
   **−** and **+** make the note shorter or longer.
 - **Voice** 1 to 4, and **Strum** ([Strokes](/how-to/enter-tab/#strokes)).
 - **Dynamics:** *ppp* to *fff*, **Crescendo** and **Decrescendo**
-  ([Dynamics](/how-to/enter-tab/#dynamics)), and the three [fermatas](/how-to/fermatas/).
+  ([Dynamics](/how-to/enter-tab/#dynamics)), the three [fermatas](/how-to/fermatas/) and the
+  [octave signs](/how-to/clefs-and-octave-signs/#octave-signs).
 - **Technique:** palm mute, let ring, dead note, ghost note, hammer-on or pull-off, slide, bend,
   vibrato, accent, harmonic and tremolo picking. **More…** shows the rest: tapping, staccato,
   tenuto, heavy accent, artificial and pinch harmonic, legato slide, pre-bend, release, whammy
@@ -59,8 +60,8 @@ At the end slot of a bar the tab shows the ghost rest there
 
 - **Actions:** **Insert** a bar before the cursor's, **Delete** it, **Dupl.** (duplicate).
 - **Time signature** (with **Presets**), **Free time**
-  ([Free time](/how-to/text-and-free-time/#free-time)), **key signature** and minor, and **A change reaches**:
-  up to the next change, or only this bar.
+  ([Free time](/how-to/text-and-free-time/#free-time)), **key signature** and minor, the
+  **Clef** ([Clefs](/how-to/clefs-and-octave-signs/#clefs)), and **A change reaches**: up to the next change, or only this bar.
 - **Pickup bar**, in the first bar only ([Pickup bars](/how-to/pickup-bars/)).
 - **Tempo** (× removes a tempo change) and **Tempo text** ("Allegro"; [Tempo marks](/how-to/automation/#tempo-marks-in-the-score)).
 - **Text on beat 1** ([Text above a beat](/how-to/text-and-free-time/#text-above-a-beat)).
