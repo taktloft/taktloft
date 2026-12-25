@@ -20,6 +20,7 @@ timing = { path = "crates/timing" }
 technique = { path = "crates/technique" }
 model = { path = "crates/model" }
 fingering = { path = "crates/fingering" }
+tuner = { path = "crates/tuner" }
 io-gp = { path = "crates/io-gp" }
 io-midi = { path = "crates/io-midi" }
 io-mscz = { path = "crates/io-mscz" }
@@ -203,4 +204,8 @@ debug = "line-tables-only"
 # the document tests on the corpus about ten times slower; our own crates stay unoptimized
 # and quick to rebuild.
 [profile.dev.package."*"]
+opt-level = 2
+
+# The tuner's fit runs ten times a second next to the sound; unoptimized it can't keep up.
+[profile.dev.package.tuner]
 opt-level = 2

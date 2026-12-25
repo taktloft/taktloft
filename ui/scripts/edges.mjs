@@ -36,7 +36,7 @@ const WINDOWS = [
   [1920, 1080, [80, 200], "full HD", false],
   [2560, 1440, [200], "a large screen", false],
 ];
-const PANELS = ["overview", "mixer", "automation", "inspector", "drumgrid", "instrument", "settings"];
+const PANELS = ["overview", "mixer", "automation", "inspector", "drumgrid", "instrument", "tuner", "settings"];
 
 // Known problems, each with its issue: { where: case and panel ("800x600@200 mixer"), what: the
 // failure message }, both regular expressions. They are reported as "known", not failed; one

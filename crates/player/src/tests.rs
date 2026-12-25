@@ -35,6 +35,7 @@ mod swells;
 mod timeline;
 mod track_sounds;
 mod trainer;
+mod tuner;
 
 // Counts allocations on threads marked as the audio thread.
 #[global_allocator]

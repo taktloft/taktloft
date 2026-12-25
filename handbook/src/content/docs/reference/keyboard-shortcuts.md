@@ -160,6 +160,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Ctrl</kbd>+<kbd>,</kbd> | Show the settings and focus them, or hide them if they have the focus ([More](/getting-started/settings/)) |
 | <kbd>F3</kbd> | Show the instrument (fretboard, keyboard or drum kit) and focus it, or hide it if it has the focus ([More](/how-to/instrument-view/)) |
 | <kbd>F4</kbd> | Show the automation lanes and focus them, or hide them if they have the focus ([More](/how-to/automation/)) |
+| <kbd>F10</kbd> | Show the tuner and focus it, or hide it if it has the focus ([More](/how-to/tune/)) |
 | – | Show Page and style and focus it, or hide it if it has the focus ([More](/how-to/stylesheet/)) |
 | <kbd>Shift</kbd>+<kbd>F1</kbd> | Show the Edit panel's Note tab ([More](/getting-started/inspector/)) |
 | <kbd>Shift</kbd>+<kbd>F2</kbd> | Show the Edit panel's Bar tab ([More](/getting-started/inspector/)) |

@@ -93,7 +93,7 @@ impl FakeOutputs {
             let all = devices
                 .iter()
                 .map(|d| (d.id.clone(), d.name.clone(), d.clone()));
-            choose(request, all)?
+            choose(request.id.as_deref(), request.device.as_deref(), all)?
         };
         if request.exclusive && !device.exclusive {
             return Err(Error::NoFormat("in use".to_string()));
@@ -126,15 +126,32 @@ impl FakeOutput {
     pub(crate) fn start(
         &self,
         mut render: impl Render,
-        mut on_error: impl FnMut(cpal::ErrorKind) + Send + 'static,
+        on_error: impl FnMut(cpal::ErrorKind) + Send + 'static,
     ) -> Result<FakeStream, Error> {
         if self.frames < self.smallest_buffer {
             return Err(cpal::Error::new(cpal::ErrorKind::UnsupportedConfig).into());
         }
-        let stop = Arc::new(AtomicBool::new(false));
-        let (stopped, gone) = (stop.clone(), self.gone.clone());
         let mut data = vec![0.0_f32; self.frames as usize * 2];
         let period = Duration::from_secs_f64(f64::from(self.frames) / f64::from(self.sample_rate));
+        FakeStream::run(
+            period,
+            self.gone.clone(),
+            move |latency| render.render(&mut data, latency),
+            on_error,
+        )
+    }
+}
+
+impl FakeStream {
+    /// Calls `buffer` once per `period` until the stream is dropped or the device is `gone`.
+    pub(crate) fn run(
+        period: Duration,
+        gone: Arc<AtomicBool>,
+        mut buffer: impl FnMut(Duration) + Send + 'static,
+        mut on_error: impl FnMut(cpal::ErrorKind) + Send + 'static,
+    ) -> Result<FakeStream, Error> {
+        let stop = Arc::new(AtomicBool::new(false));
+        let stopped = stop.clone();
         let thread = std::thread::Builder::new()
             .name("fake audio device".to_string())
             .spawn(move || {
@@ -145,7 +162,7 @@ impl FakeOutput {
                         on_error(cpal::ErrorKind::DeviceNotAvailable);
                         return;
                     }
-                    render.render(&mut data, period);
+                    buffer(period);
                     periods += 1;
                     let next = started + period * periods;
                     std::thread::sleep(next.saturating_duration_since(Instant::now()));

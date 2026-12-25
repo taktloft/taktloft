@@ -44,7 +44,10 @@ import {
   type InsertState,
   type InstrumentEntry,
   type MixChange,
+  type AudioInputs,
   type AudioOutput,
+  type TunerRequest,
+  type TunerStatus,
   type MixState,
   type OutputChoice,
   type PlaybackStatus,
@@ -306,6 +309,25 @@ export class HttpTransport implements Transport {
   }
   testSound(): Promise<AudioOutput> {
     return this.output("api/audio-output/test", { method: "POST" });
+  }
+  async audioInputs(): Promise<AudioInputs> {
+    const response = await fetch("api/audio-inputs");
+    if (!response.ok) throw new Error(await response.text());
+    return (await response.json()) as AudioInputs;
+  }
+  async tuner({ input, strings, a4 }: TunerRequest): Promise<TunerStatus> {
+    const params = new URLSearchParams({ strings: strings.join(","), a4: String(a4) });
+    if (input) {
+      params.set("id", input.id);
+      params.set("name", input.name);
+      if (input.channel !== null) params.set("channel", String(input.channel));
+    }
+    const response = await fetch(`api/tuner?${params}`);
+    if (!response.ok) throw new Error(await response.text());
+    return (await response.json()) as TunerStatus;
+  }
+  async tunerStop(): Promise<void> {
+    await fetch("api/tuner/stop", { method: "POST", keepalive: true });
   }
   async mixer(): Promise<MixState> {
     const response = await fetch("api/mixer");
