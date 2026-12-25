@@ -20,7 +20,10 @@ import type {
   InsertState,
   InstrumentEntry,
   MixChange,
+  AudioInputs,
   AudioOutput,
+  TunerRequest,
+  TunerStatus,
   MixState,
   OutputChoice,
   PlaybackStatus,
@@ -145,6 +148,11 @@ export interface Transport {
   setAudioOutput(choice: OutputChoice): Promise<AudioOutput>;
   /** Plays a few notes on the output; fails while music plays. */
   testSound(): Promise<AudioOutput>;
+  /** The input devices (#202). */
+  audioInputs(): Promise<AudioInputs>;
+  /** What the tuner hears. The first call opens the input; it closes when nobody asks any more. */
+  tuner(request: TunerRequest): Promise<TunerStatus>;
+  tunerStop(): Promise<void>;
   /** The mixer of the open song (starts from the file). */
   mixer(): Promise<MixState>;
   /** Changes the mixer; heard at once while playing. `track` is null for the master. */

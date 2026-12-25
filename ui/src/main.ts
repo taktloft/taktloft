@@ -53,11 +53,13 @@ import {
   setSettingsTopic,
   settingValue,
 } from "./app/settings";
+import { installAudioInput } from "./app/audioinput";
 import { chooseAudioOutput, installAudioOutput } from "./app/audiooutput";
 import { SettingsButton, settingsDialogOpen, settingsPanel, toggleSettingsDialog } from "./settings/settings";
 import { shortcutCommands } from "./shortcuts";
 import { inspectorPanel, installEditKeys } from "./inspector/inspector";
 import { instrumentPanel } from "./instrument/panel";
+import { tunerPanel } from "./tuner/panel";
 // Imported here, not with the rest of main/: its styles keep their place in the cascade.
 import { installTitleSearch } from "./main/titlesearch";
 import { registerNoteTab } from "./inspector/note-tab";
@@ -174,6 +176,7 @@ registerPanel(mixerPanel);
 registerPanel(overviewPanel);
 registerPanel(automationPanel);
 registerPanel(instrumentPanel);
+registerPanel(tunerPanel);
 registerPanel(pageStylePanel);
 // The settings (#96): closed, and floating over the window when opened.
 registerPanel(settingsPanel);
@@ -279,6 +282,7 @@ onSetting<number>("scoreSize", (percent) => {
 });
 // Where the sound comes out (#203): the player starts with the system's default output.
 installAudioOutput(transport, showMessage);
+installAudioInput(transport);
 const chooseOutput = () => void chooseAudioOutput(outputChoice());
 for (const id of ["outputDevice", "outputDriver", "outputBuffer"]) onSetting(id, chooseOutput);
 if (outputChoice().device || outputChoice().exclusive || outputChoice().buffer) chooseOutput();
