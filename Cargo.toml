@@ -20,6 +20,7 @@ timing = { path = "crates/timing" }
 technique = { path = "crates/technique" }
 model = { path = "crates/model" }
 fingering = { path = "crates/fingering" }
+tuner = { path = "crates/tuner" }
 io-gp = { path = "crates/io-gp" }
 io-midi = { path = "crates/io-midi" }
 io-mscz = { path = "crates/io-mscz" }
