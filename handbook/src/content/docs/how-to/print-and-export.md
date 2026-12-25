@@ -126,7 +126,7 @@ A MIDI file holds what is played, not what is written:
   whammy bar are pitch bends; palm mutes are short, ghost notes and dead notes soft.
 - Every staff is a track with its instrument, volume and pan. Drums are on channel 10.
 - Tempo, time and key signatures, section names and lyrics are in it. Strings and frets, chord
-  names, dynamics as marks, effects and plugins are not. Muted tracks are.
+  names, dynamics as marks, golpes, effects and plugins are not. Muted tracks are.
 
 When you open a MIDI file, Taktloft works out note values, voices, strings and frets. On guitars and
 basses, notes that ring into each other become one voice with *let ring*. There is a second voice only

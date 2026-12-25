@@ -21,8 +21,8 @@ use std::ops::Range;
 use model::Amount;
 
 use crate::lanes::{
-    ABOVE_PERCUSSION, ABOVE_STANDARD, ABOVE_TAB, BELOW_STANDARD, BELOW_TAB, BELOW_TAB_PLAIN,
-    BETWEEN_TRACKS, TOP_MARGIN,
+    ABOVE_PERCUSSION, ABOVE_SLASH, ABOVE_STANDARD, ABOVE_TAB, BELOW_SLASH, BELOW_STANDARD,
+    BELOW_TAB, BELOW_TAB_PLAIN, BETWEEN_TRACKS, TOP_MARGIN,
 };
 use crate::new::tab_rhythm;
 use crate::placement::{
@@ -660,6 +660,7 @@ impl Layout {
             StaffKind::Standard => ABOVE_STANDARD,
             StaffKind::Percussion => ABOVE_PERCUSSION,
             StaffKind::Tab => ABOVE_TAB,
+            StaffKind::Slash => ABOVE_SLASH,
         };
         let below = |staff: &StaffLayout| match staff.kind {
             StaffKind::Tab => {
@@ -670,6 +671,7 @@ impl Layout {
                     BELOW_TAB_PLAIN
                 }
             }
+            StaffKind::Slash => BELOW_SLASH,
             _ => BELOW_STANDARD,
         };
         let height = |staff: &StaffLayout| staff.bottom() - staff.top;

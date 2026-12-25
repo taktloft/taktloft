@@ -513,8 +513,9 @@ impl Default for Wheel {
 /// The smallest range of the pitch wheel that holds the part's bends.
 fn bend_range(part: &Part) -> f64 {
     let points = part.curves.iter().flat_map(|c| &c.pitch);
-    let vibrato = part.curves.iter().any(|c| c.vibrato.is_some());
-    let widest = points.map(|p| p.1.abs()).fold(0.0, f64::max) + if vibrato { 0.25 } else { 0.0 };
+    let vibratos = part.curves.iter().filter_map(|c| c.vibrato);
+    let vibrato = vibratos.map(|v| v.depth).fold(0.0, f64::max);
+    let widest = points.map(|p| p.1.abs()).fold(0.0, f64::max) + vibrato;
     let [small, middle, wide] = BEND_RANGES;
     match widest {
         w if w <= small => small,

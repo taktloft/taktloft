@@ -210,7 +210,7 @@ fn whammy_presets_are_set_and_read_on_the_beat() {
         set(
             &mut engine,
             target.clone(),
-            json!({"beatEffects": {"whammy": {"kind": "dive", "amount": 25}}}),
+            json!({"beatEffects": {"whammy": {"kind": "dive", "amount": 75}}}),
         )
         .is_err()
     );

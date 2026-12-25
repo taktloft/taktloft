@@ -16,7 +16,7 @@ use playback::{Click, Cursor, Performance};
 use timing::Rational;
 
 use crate::trainer::Training;
-use crate::{CONTROL_STEP, EFFECT_CHANNELS, EFFECT_RELEASE, Status};
+use crate::{CONTROL_STEP, DRUM_CHANNEL, EFFECT_CHANNELS, EFFECT_RELEASE, Status};
 use crate::{guitar, guitar_score};
 
 /// Lets a note end before the next one on its key starts (a player who is late with one note
@@ -68,12 +68,15 @@ pub(crate) struct Curves<'a> {
     pub(crate) curves: &'a [playback::NoteCurve],
     /// How the instrument turns a velocity into a gain: the velocity to this power.
     pub(crate) velocity_power: f64,
+    /// [`playback::Part::knocks`], for an instrument with a drum kit on [`DRUM_CHANNEL`].
+    pub(crate) knocks: &'a [playback::PlayedNote],
 }
 
 impl Curves<'_> {
     pub(crate) const NONE: Curves<'static> = Curves {
         curves: &[],
         velocity_power: 1.0,
+        knocks: &[],
     };
 }
 
@@ -367,6 +370,7 @@ impl Timeline {
         if !curves.curves.is_empty() {
             self.control_curves(&mut mapped, curves, &mut controls);
         }
+        mapped.extend(self.place_notes(curves.knocks, DRUM_CHANNEL, false, None).0);
         let notes: Vec<Note> = mapped.iter().map(|m| m.note).collect();
         match (section, section_end) {
             (Some(_), Some((base_b, span))) => {

@@ -50,7 +50,19 @@ impl<'a> Builder<'a, '_> {
             left = -width / 2.0;
             right = width / 2.0;
         } else {
-            for (n, note) in beat.notes.iter().enumerate() {
+            let slash = slash::slashed(beat, staff.kind);
+            // A tied slash is left out like the numbers of tied notes.
+            if slash && (show_tied || !beat.notes.iter().all(|n| n.tied)) {
+                let glyph = GlyphId::from(slash_notehead(value));
+                let half = glyph.width() * MUSIC / 2.0;
+                let y = staff.middle();
+                self.display
+                    .glyph(glyph, -half, y, MUSIC, color::TAB_NUMBER);
+                (left, right) = (-half, half);
+                self.frets.push(Fret { note: 0, half, y });
+            }
+            let notes = if slash { &[] } else { beat.notes.as_slice() };
+            for (n, note) in notes.iter().enumerate() {
                 let NotePitch::Fretted { string, fret } = note.pitch else {
                     continue;
                 };
@@ -126,6 +138,13 @@ impl<'a> Builder<'a, '_> {
                     );
                     right = right.max(half + 0.2 + SLIDE_LENGTH);
                 }
+                right = right.max(techniques::pick_scrape(
+                    &mut self.display,
+                    note,
+                    half + 0.2,
+                    y,
+                    color::TAB_NUMBER,
+                ));
             }
             if rhythm && slot.voice_index == 0 && has_stem(value) {
                 let bottom = staff.bottom();

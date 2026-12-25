@@ -7,7 +7,7 @@ use model::{
     Beat, BeatMarks, Duration, Dynamic, Grace, IdGen, Note, NoteEffects, NotePitch, NoteValue,
     Stroke, StrokeDirection, StrokeKind,
 };
-use playback::strum::offsets;
+use playback::strum::{offsets, rasgueado};
 use timing::Rational;
 
 use StrokeDirection::{Down, Up};
@@ -126,4 +126,23 @@ fn what_is_not_strummed_has_no_offsets() {
     let mut tied = beat(&CHORD, Down, eighth);
     tied.notes[0].tied = true;
     assert_eq!(ms(&tied), Some(vec![0, 0, 83, 250]));
+}
+
+/// In a quick rasgueado the strums are squeezed: all strings are struck in the first half of a stroke.
+#[test]
+fn a_quick_rasgueado_leaves_room_for_each_stroke() {
+    let strings: Vec<NotePitch> = (0..6).map(fretted).collect();
+    let mut chord = beat(&strings, Down, StrokeKind::Pick);
+    chord.marks.rasgueado = Some(model::Rasgueado::AmiTriplet);
+    // How far apart the outer strings are, in tenths of a millisecond, for a quarter of `ms`.
+    let spreads = |ms: f64| -> Vec<i64> {
+        let strokes = rasgueado(&chord, 1.0, |length| length.to_f64() * 4.0 * ms / 1000.0);
+        let offsets = strokes.into_iter().map(|s| s.offsets.unwrap());
+        offsets
+            .map(|o| ((o[5] - o[0]) * 1e4).round().abs() as i64)
+            .collect()
+    };
+    // Strokes of 20 ms: half of it is less than the 18.75 ms a strum takes by itself.
+    assert_eq!(spreads(60.0), [100, 100, 100]);
+    assert_eq!(spreads(600.0), [188, 188, 188]);
 }

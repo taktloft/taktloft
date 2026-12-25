@@ -153,12 +153,18 @@ pub(crate) fn bars(staff: Node) -> Result<Vec<Bar>> {
     Ok(bars)
 }
 
+/// MuseScore's line doesn't say how the fingers follow each other: the simplest pattern, as from
+/// Guitar Pro 4 and 5.
+const RASGUEADO: &str = "rasgueado ii_1";
+
 /// A line above the staff that changes how the notes under it are played.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Line {
     PalmMute,
     LetRing,
-    Vibrato,
+    Vibrato(Option<&'static str>),
+    Rasgueado,
+    PickScrape,
     Harmonic(&'static str),
     Trill,
     Slur,
@@ -183,6 +189,8 @@ struct Reader<'a> {
     raised: Vec<Raised>,
     linked: &'a [Raised],
     measures: Vec<Measure>,
+    /// The notes of this measure are slashes.
+    slashes: bool,
     /// Which measures repeat others, and which.
     repeats: Vec<(usize, usize)>,
 }
@@ -203,6 +211,7 @@ pub(crate) fn read(
         lines: Vec::new(),
         ends: Vec::new(),
         wedges: 0,
+        slashes: false,
         raised: Vec::new(),
         linked,
         measures: Vec::new(),
@@ -237,9 +246,7 @@ fn product(tuplets: &[Tuplet]) -> Option<model::Tuplet> {
 impl Reader<'_> {
     fn measure(&mut self, index: usize, node: Node) -> Result<()> {
         self.measures.push(Measure::default());
-        if child(node, "slashStyle").is_some_and(|s| content(s) == "1") {
-            self.report.add(ImportIssue::SlashNotation);
-        }
+        self.slashes = child(node, "slashStyle").is_some_and(|s| content(s) == "1");
         for element in elements(node) {
             match element.tag_name().name() {
                 "Marker" => self.marker(index, element),
@@ -490,6 +497,9 @@ impl Reader<'_> {
         }
         let raised = octaves::raised(&self.raised, self.linked, place);
         event.notes = chord::notes(node, self.player, (self.old, raised), self.report);
+        for note in &mut event.notes {
+            note.slash |= self.slashes;
+        }
         event.play = chord::play(node, self.report);
         for spanner in children(node, "Spanner") {
             if let Some(("Slur", to)) = chord::starting(spanner) {
@@ -510,7 +520,11 @@ impl Reader<'_> {
             match open.line {
                 Line::PalmMute => play.palm_mute = true,
                 Line::LetRing => play.let_ring = true,
-                Line::Vibrato => play.vibrato = event.grace.is_none(),
+                Line::Vibrato(kind) => {
+                    play.vibrato = event.grace.is_none().then_some(kind);
+                }
+                Line::Rasgueado => play.other.push(RASGUEADO),
+                Line::PickScrape => play.scrape = true,
                 Line::Harmonic(kind) => harmonic = Some(kind),
                 Line::Trill => play.trill = true,
                 Line::Slur => play.slurred = true,
@@ -531,11 +545,15 @@ impl Reader<'_> {
             return;
         };
         let until = to.from(place, self.lengths);
+        let drums = self.player.drums;
         let mut open = |line| self.open(line, voice, until);
         match kind {
             "PalmMute" => open(Line::PalmMute),
             "LetRing" => open(Line::LetRing),
-            "Vibrato" => open(Line::Vibrato),
+            "Vibrato" => {
+                let kind = child(node, "Vibrato").map_or("", |v| text(v, "subtype"));
+                open(Line::Vibrato(chord::vibrato(kind)));
+            }
             "HarmonicMark" => {
                 let line = child(node, "HarmonicMark");
                 let words = line.and_then(|l| child(l, "beginText"));
@@ -559,7 +577,7 @@ impl Reader<'_> {
                 });
             }
             "GradualTempoChange" => self.report.add(ImportIssue::Tempo),
-            "Ottava" if self.player.drums => {}
+            "Ottava" if drums => {}
             "Ottava" => {
                 let octaves = octaves::octaves(node);
                 if OctaveSign::from_octaves(octaves).is_none() {
@@ -577,8 +595,8 @@ impl Reader<'_> {
                 }
             }
             "Pedal" => self.report.add(ImportIssue::Pedal),
-            "Rasgueado" => self.report.add(ImportIssue::Rasgueado),
-            "PickScrape" => self.report.add(ImportIssue::Ornaments),
+            "Rasgueado" => open(Line::Rasgueado),
+            "PickScrape" => open(Line::PickScrape),
             "TextLine" => {
                 let line = child(node, "TextLine").and_then(|l| child(l, "beginText"));
                 let words = line.map(text::plain).unwrap_or_default();
@@ -736,7 +754,7 @@ impl Reader<'_> {
 }
 
 /// Under a slur, a note on the string of the one before is not played again: a hammer-on or a
-/// pull-off. A slur between other notes has no place in Taktloft.
+/// pull-off. A slur between other notes means that they are played legato.
 fn hammers(measures: &mut [Measure], report: &mut ImportReport) {
     for voice in 0..VOICES {
         let mut last: Option<(usize, usize)> = None;
@@ -770,8 +788,19 @@ fn hammers(measures: &mut [Measure], report: &mut ImportReport) {
                         note.hammer = note.slide.is_none() && *to != fret && !tied;
                     }
                 }
-                if !joined {
+                if joined {
+                    continue;
+                }
+                if slurred.grace.is_some() {
                     report.add(ImportIssue::Slurs);
+                    continue;
+                }
+                slurred.play.legato = true;
+                let next = measures
+                    .get_mut(index)
+                    .and_then(|m| m.voices.get_mut(voice));
+                if let Some(next) = next.and_then(|v| v.get_mut(event)) {
+                    next.play.slur_stops = true;
                 }
             }
         }

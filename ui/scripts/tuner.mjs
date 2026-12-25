@@ -69,8 +69,11 @@ await shot("input");
 
 // ---- Tuning -------------------------------------------------------------------------------------
 
-const labels = await page.$$eval("#tuner-input option", (os) => os.map((o) => o.textContent.trim()));
-check(labels.join("|") === "No input|System default (Microphone)|Microphone|USB interface, input 1|USB interface, input 2", "the inputs to choose from", labels);
+const labels = () => page.$$eval("#tuner-input option", (os) => os.map((o) => o.textContent.trim()));
+const inputs = "No input|System default (Microphone)|Microphone|USB interface, input 1|USB interface, input 2";
+// The devices come in after the panel.
+await poll(async () => (await labels()).join("|") === inputs, { timeout: 5000 });
+check((await labels()).join("|") === inputs, "the inputs to choose from", await labels());
 await page.selectOption("#tuner-input", { label: "USB interface, input 1" });
 let now = await cents(6);
 check(near(now, [-1, 3, 21, -2, 1, -14]), "all strings of a strum at once, with their cents", now);

@@ -71,7 +71,7 @@ pub fn phrase(score: &Score, phrase: &Phrase) -> String {
                 if fx.slide_flags & 3 != 0 {
                     text.push('/');
                 }
-                if fx.vibrato {
+                if fx.vibrato.is_some() {
                     text.push('~');
                 }
                 if fx.accent_flags & 0x08 != 0 {

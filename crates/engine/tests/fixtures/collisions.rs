@@ -112,7 +112,7 @@ impl Notes {
     fn techniques(&mut self) -> Vec<Beat> {
         let mut beats = self.quarters([(1, 3), (2, 5), (HIGH, 12), (4, 15)]);
         beats[0].notes[0].effects.palm_mute = true;
-        beats[0].notes[0].effects.vibrato = true;
+        beats[0].notes[0].effects.vibrato = Some(model::Vibrato::Slight);
         beats[1].notes[0].effects.palm_mute = true;
         beats[1].notes[0].effects.let_ring = true;
         beats[2].notes[0].effects.let_ring = true;

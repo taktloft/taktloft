@@ -823,6 +823,7 @@
 <Rhythm ref="0" />
 <ConcertPitchStemOrientation>Undefined</ConcertPitchStemOrientation>
 <Hairpin>Crescendo</Hairpin>
+<Legato origin="true" destination="false" />
 <Notes>3</Notes>
 <Properties>
 </Properties>
@@ -831,6 +832,8 @@
 <Dynamic>MF</Dynamic>
 <Rhythm ref="0" />
 <ConcertPitchStemOrientation>Undefined</ConcertPitchStemOrientation>
+<Slashed />
+<Legato origin="false" destination="true" />
 <Notes>4</Notes>
 <Properties>
 </Properties>
@@ -848,6 +851,7 @@
 <Dynamic>MF</Dynamic>
 <Rhythm ref="3" />
 <ConcertPitchStemOrientation>Undefined</ConcertPitchStemOrientation>
+<Golpe>Finger</Golpe>
 <Notes>6</Notes>
 <Properties>
 <Property name="PickStroke">
@@ -947,6 +951,12 @@
 <ConcertPitchStemOrientation>Undefined</ConcertPitchStemOrientation>
 <Notes>25</Notes>
 <Properties>
+<Property name="Rasgueado">
+<Rasgueado>ami_1</Rasgueado>
+</Property>
+<Property name="VibratoWTremBar">
+<Strength>Wide</Strength>
+</Property>
 </Properties>
 </Beat>
 <Beat id="16">
@@ -1221,6 +1231,7 @@
 <Note id="4">
 <Accent>8</Accent>
 <LetRing />
+<Vibrato>Wide</Vibrato>
 <InstrumentArticulation>0</InstrumentArticulation>
 <Properties>
 <Property name="ConcertPitch">
@@ -1325,6 +1336,9 @@
 </Property>
 <Property name="Muted">
 <Enable />
+</Property>
+<Property name="Slide">
+<Flags>128</Flags>
 </Property>
 <Property name="String">
 <String>0</String>

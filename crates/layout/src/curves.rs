@@ -181,6 +181,37 @@ pub(crate) fn brace_width(height: f32) -> f32 {
     (height * 0.07).clamp(0.8, 1.3)
 }
 
+/// A jagged line from `from` to `to` that swings by `swing` to both sides, once every `step`.
+pub(crate) fn saw_tooth(
+    list: &mut DisplayList,
+    from: (f32, f32),
+    to: (f32, f32),
+    swing: f32,
+    step: f32,
+    color: u8,
+) {
+    const LINE: f32 = 0.12;
+    let (dx, dy) = (to.0 - from.0, to.1 - from.1);
+    let length = (dx * dx + dy * dy).sqrt().max(step);
+    let teeth = (length / step).round().max(2.0) as usize;
+    let across = (-dy / length * swing, dx / length * swing);
+    let mut previous = from;
+    for k in 1..=teeth {
+        let t = k as f32 / teeth as f32;
+        let side = match k % 2 {
+            _ if k == teeth => 0.0,
+            0 => 1.0,
+            _ => -1.0,
+        };
+        let next = (
+            from.0 + dx * t + across.0 * side,
+            from.1 + dy * t + across.1 * side,
+        );
+        list.line(previous.0, previous.1, next.0, next.1, LINE, color);
+        previous = next;
+    }
+}
+
 /// A horizontal dashed line from `x1` to `x2`.
 pub(crate) fn dashed(list: &mut DisplayList, x1: f32, x2: f32, y: f32, thickness: f32, color: u8) {
     const DASH: f32 = 0.6;

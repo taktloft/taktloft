@@ -150,7 +150,7 @@ fn notes_and_their_effects() {
             destination: (100.0, full.1),
         })
     );
-    assert!(note(&score, 2, 4).effects.vibrato);
+    assert!(note(&score, 2, 4).effects.vibrato.is_some());
     assert_eq!(note(&score, 2, 5).effects.slide_flags, slide::SHIFT);
     assert_eq!(note(&score, 2, 6).effects.slide_flags, 0);
     // Bar 3.

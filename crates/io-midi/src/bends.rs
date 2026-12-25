@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 
-use model::Bend;
+use model::{Bend, Vibrato};
 
 use crate::smf::{BEND_CENTER, Event, Kind, control};
 
@@ -14,6 +14,8 @@ const AUDIBLE: f32 = 0.15;
 /// A vibrato moves the pitch no further than this, and turns at least so often.
 const VIBRATO_WIDTH: f32 = 0.6;
 const VIBRATO_TURNS: usize = 4;
+/// From here on it is a wide one: the player's go 0.25 and 0.5 semitones far.
+const WIDE: f32 = 0.375;
 
 /// Where the wheels of a track stand over time.
 #[derive(Default)]
@@ -22,7 +24,7 @@ pub(crate) struct Wheels(HashMap<u8, Vec<(u64, f32)>>);
 /// What a note's part of the wheel means.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Shape {
-    pub vibrato: bool,
+    pub vibrato: Option<Vibrato>,
     /// The note's bend, or (downwards) the beat's whammy bar.
     pub bend: Option<Bend>,
     pub down: bool,
@@ -102,7 +104,15 @@ fn shape(mut points: Vec<(f32, f32)>) -> Shape {
     if turns(&points) >= VIBRATO_TURNS
         && points.iter().all(|p| (p.1 - start).abs() <= VIBRATO_WIDTH)
     {
-        found.vibrato = true;
+        let far = points
+            .iter()
+            .map(|p| (p.1 - start).abs())
+            .fold(0.0, f32::max);
+        found.vibrato = Some(if far < WIDE {
+            Vibrato::Slight
+        } else {
+            Vibrato::Wide
+        });
         points.truncate(1);
     }
     let furthest = |a: f32, b: &(f32, f32)| if b.1.abs() > a.abs() { b.1 } else { a };
@@ -205,7 +215,7 @@ mod tests {
             (points[1].0 - 0.5).abs() < 0.03 && points[1].1 == 2.0,
             "{points:?}"
         );
-        assert!(!shape.down && !shape.rough && !shape.vibrato);
+        assert!(!shape.down && !shape.rough && shape.vibrato.is_none());
         // The next note starts bent; another channel isn't.
         let held = Wheels::read(&events).shape(2, 200, 300).bend.unwrap();
         assert_eq!(held.semitone_points(), [(0.0, 2.0), (1.0, 2.0)]);
@@ -225,12 +235,18 @@ mod tests {
             .map(|k| bend(k * 10, if k % 4 < 2 { 8192 } else { 9000 }))
             .collect();
         let shape = Wheels::read(&events).shape(2, 0, 400);
-        assert!(shape.vibrato && shape.bend.is_none());
+        assert_eq!(shape.vibrato, Some(Vibrato::Slight));
+        assert!(shape.bend.is_none());
+        let wide: Vec<Event> = (0..40)
+            .map(|k| bend(k * 10, if k % 4 < 2 { 8192 } else { 10_200 }))
+            .collect();
+        let shape = Wheels::read(&wide).shape(2, 0, 400);
+        assert_eq!(shape.vibrato, Some(Vibrato::Wide));
         // Far moves are bends, though not all of them can be written.
         let events: Vec<Event> = (0..40)
             .map(|k| bend(k * 10, if k % 4 < 2 { 8192 } else { 16383 }))
             .collect();
         let shape = Wheels::read(&events).shape(2, 0, 400);
-        assert!(!shape.vibrato && shape.bend.is_some() && shape.rough);
+        assert!(shape.vibrato.is_none() && shape.bend.is_some() && shape.rough);
     }
 }

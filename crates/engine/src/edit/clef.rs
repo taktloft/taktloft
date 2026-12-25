@@ -15,8 +15,8 @@ use super::{CursorRef, Problem, Selection};
 pub(crate) fn at(score: &Score, cursor: &CursorRef) -> Option<(Clef, i32)> {
     let (track, _) = staff_of(score, cursor.staff)?;
     let kind = track.instrument.kind;
-    let (standard, _) = track.notation.shown(kind == InstrumentKind::Fretted);
-    if kind == InstrumentKind::Drums || !standard {
+    let shown = track.notation.shown(kind == InstrumentKind::Fretted);
+    if kind == InstrumentKind::Drums || !shown.standard {
         return None;
     }
     let clef = super::locate(score, cursor.staff, cursor.bar)?

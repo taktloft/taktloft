@@ -6,7 +6,7 @@
 //!
 //! The format (`knowledge/gp-file-format.md`): a big-endian u32 count of score views; per view
 //! a bool byte (multi-rest), a u32 count and one flag byte per track (bit 0 standard notation,
-//! bit 1 tab, bit 2 slash, bit 3 numbered); then a u32, the active view. The first view holds
+//! bit 1 tab, bit 2 slash (#176), bit 3 numbered); then a u32, the active view. The first view holds
 //! every track; the others are the single-track views, which Guitar Pro keeps the same.
 
 use model::{Notation, Score};
@@ -24,25 +24,19 @@ pub(crate) fn apply(data: &[u8], score: &mut Score, info: &mut FileInfo) {
         return;
     };
     for (track, &flags) in score.tracks.iter_mut().zip(flags) {
-        // Guitar Pro shows standard notation when no bit is set (alphaTab does the same).
-        let flags = if flags & 0x0f == 0 { 0x01 } else { flags };
-        for (bit, name) in [(0x04, "slash"), (0x08, "numbered")] {
-            if flags & bit != 0 {
-                *info
-                    .not_imported
-                    .entry(format!("PartConfiguration/{name} notation"))
-                    .or_default() += 1;
-            }
+        if flags & 0x08 != 0 {
+            *info
+                .not_imported
+                .entry("PartConfiguration/numbered notation".to_string())
+                .or_default() += 1;
         }
-        let mut notation = Notation {
-            standard: flags & 0x01 != 0,
+        track.notation = Notation {
+            // Guitar Pro shows standard notation when no bit is set (alphaTab does the same), and
+            // it stands in for numbered notation alone.
+            standard: flags & 0x01 != 0 || flags & 0x07 == 0,
             tab: flags & 0x02 != 0,
+            slash: flags & 0x04 != 0,
         };
-        // Slash or numbered notation alone: standard notation stands in for it.
-        if !notation.standard && !notation.tab {
-            notation.standard = true;
-        }
-        track.notation = notation;
     }
 }
 
@@ -100,9 +94,13 @@ mod tests {
 
     #[test]
     fn each_track_gets_its_notation() {
-        let mut score = score(5);
+        let mut score = score(7);
         let mut info = FileInfo::default();
-        apply(&configuration(&[3, 2, 1, 0, 6]), &mut score, &mut info);
+        apply(
+            &configuration(&[3, 2, 1, 0, 6, 4, 8]),
+            &mut score,
+            &mut info,
+        );
         let notations: Vec<Notation> = score.tracks.iter().map(|t| t.notation).collect();
         assert_eq!(
             notations,
@@ -112,11 +110,20 @@ mod tests {
                 Notation::STANDARD_ONLY,
                 // No bit: standard notation, as in Guitar Pro.
                 Notation::STANDARD_ONLY,
-                // Slash and tab: the tab; the slash staff isn't drawn yet.
-                Notation::TAB_ONLY,
+                Notation {
+                    slash: true,
+                    ..Notation::TAB_ONLY
+                },
+                Notation {
+                    standard: false,
+                    tab: false,
+                    slash: true,
+                },
+                // Numbered notation, which Taktloft doesn't have.
+                Notation::STANDARD_ONLY,
             ]
         );
-        assert_eq!(info.not_imported["PartConfiguration/slash notation"], 1);
+        assert_eq!(info.not_imported["PartConfiguration/numbered notation"], 1);
         assert!(info.warnings.is_empty());
     }
 

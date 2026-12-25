@@ -29,6 +29,7 @@ impl<'a> Builder<'a, '_> {
                         color::INK,
                     );
                 }
+                StaffKind::Slash => {}
                 StaffKind::Percussion => self.display.glyph(
                     Smufl::UnpitchedPercussionClef1,
                     header.clef_x + 0.4,

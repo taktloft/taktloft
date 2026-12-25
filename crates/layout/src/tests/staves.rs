@@ -32,6 +32,7 @@ fn each_track_shows_its_own_notation() {
     score.tracks[0].notation = Notation {
         standard: false,
         tab: false,
+        slash: false,
     };
     let layout = all_columns(&score);
     assert_eq!(layout.staves()[0].kind, StaffKind::Standard);

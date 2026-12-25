@@ -485,6 +485,7 @@ impl PartWriter<'_> {
                 around(xml, &|_| {});
                 xml.text("staff", staff + 1);
                 xml.start("notations", &[]);
+                slurs(xml, event);
                 nested(xml, event);
                 if let Some(shape) = event.play.fermata {
                     xml.text("fermata", shape);
@@ -515,7 +516,9 @@ impl PartWriter<'_> {
                     xml.empty("instrument", &[("id", &id)]);
                 }
             });
-            let head = if note.dead || (note.cross && self.part.player.drums) {
+            let head = if note.slash {
+                "slash"
+            } else if note.dead || (note.cross && self.part.player.drums) {
                 "x"
             } else {
                 "normal"
@@ -646,10 +649,25 @@ fn nested(xml: &mut Xml, event: &Event) {
     }
 }
 
+/// Slurs for legato playing go from beat to beat: the import joins them.
+fn slurs(xml: &mut Xml, event: &Event) {
+    // Above the numbers of slides.
+    const NUMBER: &str = "7";
+    for (is, kind) in [
+        (event.play.slur_stops, "stop"),
+        (event.play.legato, "start"),
+    ] {
+        if is {
+            xml.empty("slur", &[("type", kind), ("number", NUMBER)]);
+        }
+    }
+}
+
 fn notations(xml: &mut Xml, event: &Event, note: &Note, first: bool) {
     let play = &event.play;
     xml.start("notations", &[]);
     if first {
+        slurs(xml, event);
         nested(xml, event);
     }
     if let Some(shape) = play.fermata.filter(|_| first) {
@@ -673,9 +691,12 @@ fn notations(xml: &mut Xml, event: &Event, note: &Note, first: bool) {
     if play.trill && first {
         xml.empty("trill-mark", &[]);
     }
-    if play.vibrato {
-        xml.empty("wavy-line", &[("type", "start")]);
-        xml.empty("wavy-line", &[("type", "stop")]);
+    if let Some(glyph) = play.vibrato {
+        for kind in ["start", "stop"] {
+            let mut attributes = vec![("type", kind)];
+            attributes.extend(glyph.map(|glyph| ("smufl", glyph)));
+            xml.empty("wavy-line", &attributes);
+        }
     }
     if play.tremolo > 0 && first {
         xml.text_with("tremolo", &[("type", "single")], play.tremolo);
@@ -705,6 +726,12 @@ fn notations(xml: &mut Xml, event: &Event, note: &Note, first: bool) {
         }
     }
     bend(xml, &note.bend, false);
+    if play.scrape {
+        xml.text("other-technical", techniques::SCRAPE_DOWN);
+    }
+    if note.slash && note.dead {
+        xml.text("other-technical", techniques::DEAD);
+    }
     if first {
         bend(xml, &play.whammy, true);
         for name in &play.technical {

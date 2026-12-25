@@ -239,6 +239,16 @@ pub fn notehead_glyph(value: NoteValue, cross: bool) -> Smufl {
     }
 }
 
+/// The slash that stands for a beat's notes (#176).
+pub fn slash_notehead(value: NoteValue) -> Smufl {
+    match value {
+        NoteValue::Long | NoteValue::DoubleWhole => Smufl::NoteheadSlashDoubleWhole,
+        NoteValue::Whole => Smufl::NoteheadSlashWhole,
+        NoteValue::Half => Smufl::NoteheadSlashHalf,
+        _ => Smufl::NoteheadSlash,
+    }
+}
+
 /// Whether a note value has a stem.
 pub fn has_stem(value: NoteValue) -> bool {
     !matches!(

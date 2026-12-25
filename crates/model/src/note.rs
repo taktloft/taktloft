@@ -3,7 +3,7 @@
 
 //! Notes and their effects.
 
-use crate::{DrumPiece, Id};
+use crate::{DrumPiece, Id, Vibrato};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Grace {
@@ -52,15 +52,15 @@ pub struct NoteEffects {
     /// Dead (muted, "x") note.
     pub dead: bool,
     pub ghost: bool,
-    pub vibrato: bool,
+    pub vibrato: Option<Vibrato>,
     /// Articulation marks as Guitar Pro's bit flags (staccato, accent, heavy accent, tenuto,
     /// …). S0 keeps them raw; the meaning of each bit is still to be confirmed.
     pub accent_flags: u8,
     /// Hammer-on or pull-off to the next note.
     pub hammer_pull: bool,
     pub tapped: bool,
-    /// Slide flags as Guitar Pro stores them (bit set: shift slide, legato slide, slide out
-    /// down/up, slide in from below/above, …). S0 keeps them raw.
+    /// Slide flags as Guitar Pro stores them (module [`slide`]): shift slide, legato slide,
+    /// slide out down/up, slide in from below/above, pick scrape down/up.
     pub slide_flags: u8,
     pub harmonic: Option<Harmonic>,
     pub bend: Option<Bend>,
@@ -81,7 +81,7 @@ impl NoteEffects {
             palm_mute: own.palm_mute || self.palm_mute,
             let_ring: own.let_ring || self.let_ring,
             dead: own.dead || self.dead,
-            vibrato: own.vibrato || self.vibrato,
+            vibrato: own.vibrato.or(self.vibrato),
             harmonic: own.harmonic.clone().or_else(|| self.harmonic.clone()),
             dynamic: own.dynamic.or(self.dynamic),
             ..own.clone()
@@ -184,6 +184,19 @@ pub mod slide {
     pub const OUT_UP: u8 = 0x08;
     pub const IN_FROM_BELOW: u8 = 0x10;
     pub const IN_FROM_ABOVE: u8 = 0x20;
+    /// A pick scrape: the pick's edge along the string, towards the bridge (down) …
+    pub const SCRAPE_DOWN: u8 = 0x40;
+    /// … or away from it, towards the neck (up).
+    pub const SCRAPE_UP: u8 = 0x80;
+
+    /// To the next note: shift or legato.
+    pub const TO_NEXT: u8 = 0x03;
+    /// Out of the note, down or up.
+    pub const OUT: u8 = 0x0C;
+    /// Into the note, from below or above.
+    pub const IN: u8 = 0x30;
+    /// Either pick scrape.
+    pub const SCRAPE: u8 = 0xC0;
 }
 
 /// The standard drum kit.
@@ -340,7 +353,7 @@ mod tests {
             palm_mute: true,
             let_ring: true,
             dead: true,
-            vibrato: true,
+            vibrato: Some(Vibrato::Wide),
             ghost: true,
             accent_flags: 1,
             hammer_pull: true,
@@ -353,7 +366,8 @@ mod tests {
         };
         // Nothing of its own: the carried effects, and nothing that belongs to one attack.
         let plain = before.continued_by(&NoteEffects::default());
-        assert!(plain.palm_mute && plain.let_ring && plain.dead && plain.vibrato);
+        assert!(plain.palm_mute && plain.let_ring && plain.dead);
+        assert_eq!(plain.vibrato, Some(Vibrato::Wide));
         assert_eq!(plain.harmonic, Some(harmonic(12.0)));
         assert_eq!(plain.dynamic, Some(Dynamic::FF));
         assert!(!plain.ghost && !plain.hammer_pull && !plain.tapped);
@@ -363,6 +377,7 @@ mod tests {
         );
         // Its own settings win.
         let own = NoteEffects {
+            vibrato: Some(Vibrato::Slight),
             harmonic: Some(harmonic(7.0)),
             dynamic: Some(Dynamic::PP),
             ..NoteEffects::default()
@@ -370,6 +385,7 @@ mod tests {
         let mixed = before.continued_by(&own);
         assert_eq!(mixed.harmonic, Some(harmonic(7.0)));
         assert_eq!(mixed.dynamic, Some(Dynamic::PP));
+        assert_eq!(mixed.vibrato, Some(Vibrato::Slight));
         // Each flag comes from either note.
         for pick in 0..4 {
             let flags = |on: bool, i: usize| on && pick == i;
@@ -377,7 +393,7 @@ mod tests {
                 palm_mute: flags(true, 0),
                 let_ring: flags(true, 1),
                 dead: flags(true, 2),
-                vibrato: flags(true, 3),
+                vibrato: flags(true, 3).then_some(Vibrato::Slight),
                 ..NoteEffects::default()
             };
             let b = a.continued_by(&NoteEffects::default());

@@ -48,7 +48,7 @@ impl<'a> Builder<'a, '_> {
     /// The drawn staff the texts of model staff `model` stand above, if it has any.
     fn text_staff(&self, model: usize) -> Option<usize> {
         let staff = &self.cx.layout.model_staves[model];
-        let drawn = staff.standard.or(staff.tab)?;
+        let drawn = staff.top_staff()?;
         self.cx.layout.lanes[drawn].text.map(|_| drawn)
     }
 

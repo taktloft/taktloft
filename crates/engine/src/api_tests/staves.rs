@@ -126,7 +126,7 @@ fn a_track_shows_the_notation_chosen_for_it() {
     let info = inspect(&engine, target.clone());
     assert_eq!(
         info["track"]["notation"],
-        json!({"standard": true, "tab": true})
+        json!({"standard": true, "tab": true, "slash": false})
     );
     let staves = engine.layout().staves().len();
     set(
@@ -139,7 +139,7 @@ fn a_track_shows_the_notation_chosen_for_it() {
     let info = inspect(&engine, target.clone());
     assert_eq!(
         info["track"]["notation"],
-        json!({"standard": false, "tab": true})
+        json!({"standard": false, "tab": true, "slash": false})
     );
     // The guitar lost its five-line staff.
     assert_eq!(engine.layout().staves().len(), staves - 1);

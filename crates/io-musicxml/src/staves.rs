@@ -29,6 +29,8 @@ pub(crate) struct Lane {
     pub tab: Option<usize>,
     /// It isn't a tab staff itself.
     pub standard: bool,
+    /// All of it is slashes: the track shows a slash staff instead of its notes.
+    pub slashes: bool,
 }
 
 pub(crate) struct StaffPlan {
@@ -61,7 +63,12 @@ fn onsets(data: &PartData, measure: usize, staff: usize) -> BTreeSet<(Rational, 
     notes.collect()
 }
 
-/// Whether a tab staff has the same notes as the staff above, but for a few.
+/// Whether a staff is slashes from the first measure to the last.
+pub(crate) fn all_slashes(data: &PartData, staff: usize) -> bool {
+    data.measures.iter().all(|m| m.slashes.contains(&staff))
+}
+
+/// Whether a tab staff (or one of slashes) has the same notes as another staff, but for a few.
 pub(crate) fn same_notes(data: &PartData, staff: usize, tab: usize) -> bool {
     let (mut same, mut other) = (0, 0);
     for measure in 0..data.measures.len() {
@@ -115,12 +122,14 @@ fn join_tab(events: &mut [Event], tab: &[&Event]) {
             own.slap = own.slap.or(other.slap);
             own.whammy = own.whammy.or(other.whammy);
             own.trill = own.trill.or(other.trill);
+            own.bar_vibrato = own.bar_vibrato.max(other.bar_vibrato);
+            own.rasgueado = own.rasgueado.or(other.rasgueado);
             let (own, other) = (&mut own.effects, &other.effects);
             own.palm_mute |= other.palm_mute;
             own.let_ring |= other.let_ring;
             own.dead |= other.dead;
             own.ghost |= other.ghost;
-            own.vibrato |= other.vibrato;
+            own.vibrato = own.vibrato.max(other.vibrato);
             own.accent_flags |= other.accent_flags;
             own.hammer_pull |= other.hammer_pull;
             own.tapped |= other.tapped;
@@ -287,6 +296,11 @@ impl<'a> Builder<'a> {
                 match slot.and_then(|slot| voices.get_mut(slot)) {
                     Some(voice) => {
                         let mut events = events.clone();
+                        if measure.slashes.contains(staff) && !self.lane.slashes {
+                            for note in events.iter_mut().flat_map(|e| &mut e.notes) {
+                                note.marks.slashed = true;
+                            }
+                        }
                         if let Some(tab) = self.lane.tab {
                             let of = |wanted| {
                                 let all = measure.voices.iter();
@@ -320,7 +334,7 @@ impl<'a> Builder<'a> {
                 let beats: Vec<Beat> = voice.into_iter().map(|p| p.beat).collect();
                 let says = |b: &Beat| {
                     let words = !b.text.is_empty() || !b.lyrics.is_empty();
-                    !b.is_rest() || b.chord.is_some() || words
+                    !b.is_rest() || b.chord.is_some() || words || b.marks.golpe.is_some()
                 };
                 if beats.iter().any(says) {
                     bar.voices.push(Voice {
@@ -436,8 +450,10 @@ impl<'a> Builder<'a> {
             for (index, value) in values.iter().enumerate() {
                 let beat = if event.notes.is_empty() {
                     let mut rest = self.beat(*value);
+                    rest.marks.legato = event.legato;
                     if index == 0 {
                         self.lyrics(&mut rest, &event.lyrics);
+                        rest.marks.golpe = event.golpe;
                     }
                     rest
                 } else {
@@ -476,6 +492,8 @@ impl<'a> Builder<'a> {
     fn sounding_beat(&mut self, event: &Event, value: Duration, first: bool) -> Beat {
         let mut beat = self.beat(value);
         beat.grace = event.grace;
+        beat.marks.legato = event.legato;
+        beat.marks.golpe = event.golpe.filter(|_| first);
         for heard in &event.notes {
             let pitch = match &heard.sound {
                 Sound::Pitch(midi) => {
@@ -521,6 +539,8 @@ impl<'a> Builder<'a> {
                 continue;
             }
             let marks = &heard.marks;
+            beat.marks.slashed |= marks.slashed;
+            beat.marks.bar_vibrato = beat.marks.bar_vibrato.max(marks.bar_vibrato);
             let mut effects = marks.effects.clone();
             if !first {
                 // The rest of a note that needs several note values.
@@ -543,6 +563,7 @@ impl<'a> Builder<'a> {
                 beat.marks.fade = beat.marks.fade.or(marks.fade);
                 beat.marks.slap = beat.marks.slap.or(marks.slap);
                 beat.marks.whammy = beat.marks.whammy.or(marks.whammy);
+                beat.marks.rasgueado = beat.marks.rasgueado.or(marks.rasgueado);
             }
             if effects.bend.is_some() && event.grace.is_some() {
                 effects.bend = None;
@@ -780,8 +801,16 @@ impl<'a> Builder<'a> {
             beat.duration = *value;
             if piece > 0 {
                 let rest = self.beat(*value);
+                // What goes on over all of the beat.
+                let marks = BeatMarks {
+                    legato: beat.marks.legato,
+                    slashed: beat.marks.slashed,
+                    bar_vibrato: beat.marks.bar_vibrato,
+                    ..BeatMarks::default()
+                };
                 beat = Beat {
                     notes: beat.notes,
+                    marks,
                     ..rest
                 };
                 for note in &mut beat.notes {

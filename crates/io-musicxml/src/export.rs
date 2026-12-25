@@ -11,7 +11,8 @@ use std::collections::{BTreeSet, HashMap};
 
 use model::{
     BarClef, Clef, Dynamic, ExportIssue, FermataKind, Hairpin, Id, InstrumentKind, KeySignature,
-    MasterBar, NotePitch, OctaveSign, Score, Simile, Staff, StrokeKind, Track, tuplet_groups,
+    MasterBar, Notation, NotePitch, OctaveSign, Score, Simile, Staff, StrokeKind, Track,
+    tuplet_groups,
 };
 use timing::{Rational, TimeSignature};
 
@@ -300,7 +301,10 @@ struct Written<'a> {
     /// Which of the track's staves it is.
     source: usize,
     tab: bool,
-    /// The second one with the same notes: marks are only on the first.
+    /// It shows slashes instead of its notes.
+    slash: bool,
+    /// Another one with the same notes: marks are only on the standard notation, or else on the
+    /// tab.
     copy: bool,
 }
 
@@ -310,6 +314,8 @@ struct VoiceState {
     dynamic: Option<Dynamic>,
     hairpin: Option<Hairpin>,
     octave: Option<OctaveSign>,
+    /// A legato slur goes on from the last beat.
+    slur: bool,
     palm_mute: bool,
     /// Per lyric line, whether the last syllable has a hyphen.
     inside_word: HashMap<usize, bool>,
@@ -354,17 +360,30 @@ impl<'a> Part<'a> {
         for (source, staff) in track.staves.iter().enumerate() {
             let fretted =
                 track.instrument.kind == InstrumentKind::Fretted && !staff.tuning.is_empty();
-            let (standard, tab) = match staves {
+            let shown = match staves {
                 Staves::Shown => track.notation.shown(fretted),
-                Staves::Standard => (true, false),
-                Staves::Tab => (!fretted, fretted),
+                Staves::Standard => Notation::STANDARD_ONLY,
+                Staves::Tab if fretted => Notation::TAB_ONLY,
+                Staves::Tab => Notation::STANDARD_ONLY,
             };
+            let (standard, tab) = (shown.standard, shown.tab);
+            // One staff of slashes above a grand staff, as in the layout.
+            if shown.slash && (source == 0 || !standard) {
+                written.push(Written {
+                    staff,
+                    source,
+                    tab: false,
+                    slash: true,
+                    copy: standard || tab,
+                });
+            }
             for (is, tab) in [(standard, false), (tab, true)] {
                 if is {
                     written.push(Written {
                         staff,
                         source,
                         tab,
+                        slash: false,
                         copy: tab && standard,
                     });
                 }
@@ -646,6 +665,17 @@ impl<'a> Part<'a> {
         if first {
             self.write_strings(xml);
         }
+        for (staff, written) in self.written.iter().enumerate() {
+            if first && written.slash {
+                let number = (staff + 1).to_string();
+                let several = self.written.len() > 1;
+                let attributes = several.then_some(("number", number.as_str()));
+                let attributes: Vec<_> = attributes.into_iter().collect();
+                xml.inside("measure-style", &attributes, |xml| {
+                    xml.empty("slash", &[("type", "start"), ("use-stems", "yes")]);
+                });
+            }
+        }
         for (staff, (&before, &now)) in last.similes.iter().zip(&similes).enumerate() {
             crate::similes::write(xml, self.staff_number(staff).map(|_| staff), before, now);
         }
@@ -791,7 +821,8 @@ impl<'a> Part<'a> {
             drums: &self.track.instrument.drum_pieces,
             links,
             // With the tab below, the numbers would be there twice.
-            strings: written.tab || !self.written.iter().any(|w| w.copy),
+            strings: written.tab
+                || !(written.slash && written.copy || self.written.iter().any(|w| w.tab && w.copy)),
             staff: self.staff_number(staff),
             part: self.index + 1,
             units: &units,
@@ -814,7 +845,12 @@ impl<'a> Part<'a> {
             } else {
                 Vec::new()
             };
+            let slurred = state.slur;
+            if piece.first && piece.beat.grace.is_none() {
+                state.slur = piece.beat.marks.legato;
+            }
             let beat = BeatContext {
+                slur: (slurred, state.slur, slot),
                 voice: Self::voice_number(staff, slot),
                 key: bar.key_signature,
                 brackets: &brackets,
