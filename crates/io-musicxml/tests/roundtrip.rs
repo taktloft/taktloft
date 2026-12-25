@@ -486,11 +486,20 @@ proptest! {
     /// stays as it is.
     #[test]
     fn any_song_settles(mut score in testgen::score()) {
-        // A pickup bar has a length notes can have, or nothing says where the song goes on.
-        if (score.bar_length(0) * Rational::integer(32)).den() != 1 {
-            score.master_bars[0].pickup = false;
-        }
-        let once = read(&write(&score));
+        // A pickup bar has a length notes can have, or nothing says where the song goes on. What
+        // was read can be shorter than what was written: a voice of rests is left out, and no
+        // rests fill the others up to its end if they stop off that grid.
+        let sayable = |score: &mut Score| {
+            if (score.bar_length(0) * Rational::integer(32)).den() != 1 {
+                score.master_bars[0].pickup = false;
+            }
+        };
+        sayable(&mut score);
+        let mut once = read(&write(&score));
+        sayable(&mut once);
+        // A fermata over a rest stays when its voice of rests is left out, and then has no rest
+        // to be written over.
+        fermatas_on_beats(&mut once);
         for staff in once.tracks.iter().flat_map(|t| &t.staves) {
             assert_eq!(staff.bars.len(), once.master_bars.len());
         }
