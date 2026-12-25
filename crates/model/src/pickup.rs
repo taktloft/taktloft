@@ -8,9 +8,11 @@
 //! what goes beyond is overfull like in any other bar. In the meter, a pickup sits at the end
 //! of a bar ([`Score::pickup_gap`]): one quarter before 4/4 is the bar's fourth beat.
 
+use std::cmp::Ordering;
+
 use timing::Rational;
 
-use crate::{Bar, Beat, Score, Voice};
+use crate::{Bar, Beat, BeatProperties, Duration, Id, Score, Tuplet, Voice};
 
 impl Voice {
     /// The sum of the voice's beats.
@@ -36,7 +38,67 @@ fn pickup_length<'a>(bars: impl Iterator<Item = &'a Bar>, full: Rational) -> Opt
         .max()
 }
 
+/// Rests that are `length` long together: in plain note values, or in the tuplet that has such
+/// lengths (none if they would be shorter than any note value).
+fn rests(length: Rational) -> Vec<Beat> {
+    // What can't be halved to a whole number: 3 for a triplet's lengths.
+    let parts = length.den() >> length.den().trailing_zeros();
+    let tuplet = u8::try_from(parts).ok().filter(|&parts| parts > 1);
+    let tuplet = tuplet.map(|parts| Tuplet::new(parts, 1 << parts.ilog2()));
+    let durations = Duration::decompose(length, tuplet).unwrap_or_default();
+    // Nothing refers to them.
+    let id = Id {
+        origin: 0,
+        counter: 0,
+    };
+    let rest = |duration| {
+        let properties = BeatProperties {
+            duration,
+            grace: None,
+            dynamic: Default::default(),
+            stroke: None,
+            marks: Default::default(),
+            chord: None,
+            lyrics: Vec::new(),
+            text: String::new(),
+        };
+        Beat::rest(id, properties)
+    };
+    durations.into_iter().map(rest).collect()
+}
+
 impl Score {
+    /// Leaves only the tracks at these indices, for a file of a part. A pickup bar keeps its
+    /// length: where only a track that goes says how long it is, one that stays gets rests, as far
+    /// as note values can say the length.
+    pub fn keep_tracks(&mut self, wanted: &[usize]) {
+        let length = self.bar_length(0);
+        let mut index = 0;
+        self.tracks.retain(|_| {
+            index += 1;
+            wanted.contains(&(index - 1))
+        });
+        let now = self.bar_length(0);
+        let staves = self.tracks.iter_mut().flat_map(|t| &mut t.staves);
+        let mut bars = staves.filter_map(|s| s.bars.first_mut());
+        match now.cmp(&length) {
+            Ordering::Equal => {}
+            // Nothing says how long it is.
+            Ordering::Greater => {
+                if let Some(bar) = bars.next() {
+                    let beats = rests(length);
+                    bar.voices = vec![Voice { slot: 0, beats }];
+                }
+            }
+            Ordering::Less => {
+                let mut voices = bars.flat_map(|b| &mut b.voices);
+                if let Some(voice) = voices.find(|v| v.length() == now) {
+                    voice.beats.extend(rests(length - now));
+                }
+            }
+        }
+    }
+
     /// Whether the master bar is a pickup bar: shorter than its time signature on purpose.
     pub fn is_pickup(&self, bar: usize) -> bool {
         bar == 0 && self.master_bars.first().is_some_and(|b| b.pickup)
@@ -224,6 +286,88 @@ mod tests {
         let mut grace = song(&mut ids, &[&[(Eighth, true), (Quarter, true)]]);
         grace.tracks[0].staves[0].bars[0].voices[0].beats[0].grace = Some(Grace::BeforeBeat);
         assert_eq!(grace.bar_length(0), Rational::new(1, 4));
+    }
+
+    /// One track per entry instead of one staff.
+    fn band(ids: &mut IdGen, tracks: &[&[(NoteValue, bool)]]) -> Score {
+        let mut score = song(ids, tracks);
+        let staves = std::mem::take(&mut score.tracks[0].staves);
+        let track = score.tracks[0].clone();
+        let alone = staves.into_iter().map(|staff| crate::Track {
+            id: ids.next_id(),
+            staves: vec![staff],
+            ..track.clone()
+        });
+        score.tracks = alone.collect();
+        score
+    }
+
+    #[test]
+    fn a_part_keeps_the_length_of_the_pickup() {
+        let mut ids = IdGen::default();
+        let tracks: [&[(NoteValue, bool)]; 4] = [
+            &[(Quarter, true), (Eighth, true)],
+            &[(Whole, false)],
+            &[(Quarter, true)],
+            &[],
+        ];
+        let whole = band(&mut ids, &tracks);
+        let part = |wanted: &[usize]| {
+            let mut score = whole.clone();
+            score.keep_tracks(wanted);
+            score
+        };
+        let beats = |score: &Score, track: usize| -> Vec<(NoteValue, u8, bool)> {
+            let voices = &score.tracks[track].staves[0].bars[0].voices;
+            let beats = voices.iter().flat_map(|v| &v.beats);
+            let beat = |b: &Beat| (b.duration.value, b.duration.dots, !b.is_rest());
+            beats.map(beat).collect()
+        };
+        // The track that says it stays: nothing changes.
+        let first = part(&[0, 1]);
+        assert_eq!(first.tracks, whole.tracks[..2]);
+        for silent in [1, 3] {
+            let part = part(&[silent]);
+            assert_eq!(part.tracks[0].id, whole.tracks[silent].id);
+            assert_eq!(part.bar_length(0), Rational::new(3, 8));
+            assert_eq!(beats(&part, 0), [(Quarter, 1, false)]);
+        }
+        // A shorter one is filled up behind its notes, also if it isn't the first.
+        let shorter = part(&[1, 2]);
+        assert_eq!(shorter.bar_length(0), Rational::new(3, 8));
+        assert_eq!(beats(&shorter, 0), [(Whole, 0, false)]);
+        assert_eq!(beats(&shorter, 1), [(Quarter, 0, true), (Eighth, 0, false)]);
+        assert!(part(&[]).tracks.is_empty());
+    }
+
+    #[test]
+    fn a_part_of_a_song_without_pickup_only_loses_tracks() {
+        let mut ids = IdGen::default();
+        let mut score = band(&mut ids, &[&[(Quarter, true)], &[(Eighth, true)], &[]]);
+        score.master_bars[0].pickup = false;
+        let tracks = score.tracks.clone();
+        score.keep_tracks(&[1, 2]);
+        assert_eq!(score.tracks, tracks[1..]);
+    }
+
+    #[test]
+    fn rests_have_the_length_asked_for() {
+        let shown = |length: Rational| -> Vec<_> {
+            let found = rests(length);
+            let sum: Rational = found.iter().map(Beat::bar_fill).sum();
+            assert_eq!(sum, length);
+            assert!(found.iter().all(Beat::is_rest));
+            let tuplet = |b: &Beat| b.duration.tuplet;
+            found.iter().map(tuplet).collect()
+        };
+        assert_eq!(shown(Rational::new(1, 2)), [None]);
+        assert_eq!(shown(Rational::new(5, 8)), [None, None]);
+        assert_eq!(shown(Rational::new(1, 6)), [Some(Tuplet::new(3, 2))]);
+        assert_eq!(shown(Rational::new(1, 20)), [Some(Tuplet::new(5, 4))]);
+        // A triplet's and a quintuplet's length together.
+        shown(Rational::new(1, 12) + Rational::new(1, 20));
+        assert!(rests(Rational::new(1, 1000)).is_empty());
+        assert!(rests(Rational::new(1, 257)).is_empty());
     }
 
     #[test]

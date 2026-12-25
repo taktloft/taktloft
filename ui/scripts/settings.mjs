@@ -66,6 +66,8 @@ check("floating over the window", (await floating()) === "float", await floating
 check("the gear says it is open", (await page.getAttribute("#settings", "aria-expanded")) === "true");
 const topicNames = () => page.$$eval(".settings .style-nav button", (bs) => bs.map((b) => b.textContent));
 const headings = () => page.$$eval(".settings .settings-section h3", (hs) => hs.map((h) => h.textContent));
+// The panel is narrow for its first frames, and then its topics are a list at the top.
+await page.waitForSelector(".settings .style-nav");
 check("the topics", (await topicNames()).join("|") === "General|Appearance|Audio|Playback|Notation|Status bar|Instruments|Shortcuts", await topicNames());
 check("General first", (await headings()).join("|") === "Language", await headings());
 check("the focus is in the settings", await page.evaluate(() => document.activeElement?.closest(".settings") !== null));
