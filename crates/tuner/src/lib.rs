@@ -31,18 +31,18 @@ const TOP: f64 = 2200.0;
 /// The longest stretch of sound looked at, in seconds: long enough to tell partials 1 Hz apart.
 const WINDOW: f64 = 1.2;
 /// The shortest one after an attack, in seconds and in periods of the lowest string.
-const SHORTEST: f64 = 0.3;
+const SHORTEST: f64 = 0.4;
 const PERIODS: f64 = 11.0;
 /// Seconds after an attack that aren't looked at: the pick, and a strum's later strings.
 const ATTACK: f64 = 0.06;
 /// Seconds from one look to the next.
-const HOP: f64 = 0.08;
+const HOP: f64 = 0.1;
 /// Seconds of the pieces the loudness is measured over, and by how much (energy) an attack is
 /// louder than what was before.
 const PIECE: f64 = 0.02;
 const LOUDER: f64 = 4.0;
 /// Two looks must agree this well (cents) before anything is shown.
-const AGREE: f64 = 4.0;
+const AGREE: f64 = 3.0;
 /// Seconds a reading stays after its string can't be heard any more.
 const KEEP: f64 = 4.0;
 

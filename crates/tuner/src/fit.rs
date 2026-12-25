@@ -19,10 +19,10 @@ const ORDERS: usize = 12;
 /// Partials of two strings nearer than this (in 1/window) are one tone to the fit. It belongs
 /// to the string with the lower order, but says little about its pitch.
 const ONE_TONE: f64 = 0.3;
-/// How far a partial may be from its place, in Hz: a body or a pickup pulls at the strings.
-const SLACK: f64 = 0.03;
+/// How far a partial may be from its place, in cents: a body or a pickup pulls at the strings.
+const SLACK: f64 = 0.4;
 /// How far a partial is followed into its neighbours' bins, in 1/window.
-const REACH: f64 = 5.0;
+const REACH: f64 = 4.0;
 /// The model isn't exact (a string's two directions of swing, the attack's higher pitch): what
 /// it misses near a tone is this part of the tone, whatever the noise is.
 const MISFIT: f64 = 0.03;
@@ -50,6 +50,8 @@ pub(crate) struct Voice {
     pub(crate) partials: Vec<Partial>,
     /// How sure the pitch is, in cents (one standard deviation).
     pub(crate) spread: f64,
+    /// The partials up to this one have been fitted: its pitch is good enough for them.
+    fitted: usize,
 }
 
 /// Where partial `order` is when the first is at `hz`.
@@ -62,13 +64,21 @@ pub(crate) fn partial_hz(hz: f64, stiffness: f64, order: usize) -> f64 {
 const STIFFNESS: f64 = 8e-5;
 const STIFFNESS_SPREAD: f64 = 2.5e-4;
 const STIFFNESS_MOST: f64 = 2e-3;
-const DECAY: f64 = 1.5;
-const DECAY_SPREAD: f64 = 5.0;
+/// (Per second; higher partials faster, and less is known of them.)
+fn usual_decay(order: usize) -> (f64, f64) {
+    let n = order as f64;
+    (0.8 + 0.3 * n, 1.0 + 0.6 * n)
+}
 /// The unknowns of a partial: its level (two), decay and shift.
 const PER_TONE: usize = 4;
 /// The units of a string's: a cent and this much stiffness.
 const CENT: f64 = LN_2 / 1200.0;
 const STIFFNESS_UNIT: f64 = 1e-4;
+
+/// The absolute value; `norm` guards against overflow and is slow.
+fn size(value: &Complex64) -> f64 {
+    value.norm_sqr().sqrt()
+}
 
 impl Voice {
     pub(crate) fn new(string: Option<usize>, hz: f64) -> Voice {
@@ -78,9 +88,23 @@ impl Voice {
             stiffness: if string.is_some() { STIFFNESS } else { 0.0 },
             partials: Vec::new(),
             spread: f64::INFINITY,
+            fitted: 0,
         }
     }
 
+    /// How badly its loud partials fit in one row, in what is usual (1): far more means that some
+    /// are another's.
+    pub(crate) fn strain(&self) -> f64 {
+        let least = 0.05 * self.level();
+        let (mut sum, mut count) = (0.0, 0.0);
+        for partial in self.partials.iter().filter(|p| p.level.norm() > least) {
+            sum += (partial.shift / partial.slack).powi(2);
+            count += 1.0;
+        }
+        if count > 0.0 { sum / count } else { 0.0 }
+    }
+
+    pub(crate) fn show(&self) -> String { self.partials.iter().map(|p| format!("{}:{:.1}hz l{:.0} d{:.1} s{:.2}/{:.2}", p.order, p.hz, p.level.norm()*1e4, p.decay, p.shift/p.hz/CENT, p.slack/p.hz/CENT)).collect::<Vec<_>>().join(", ") }
     /// The strongest partial's level.
     pub(crate) fn level(&self) -> f64 {
         let levels = self.partials.iter().map(|p| p.level.norm());
@@ -91,13 +115,14 @@ impl Voice {
         self.partials.iter().find(|p| p.order == order)
     }
 
-    /// The usual decay and stiffness (in its unit), each with how sure that is (1/spread²).
-    /// Hum has neither.
-    fn usual(&self) -> [(f64, f64); 2] {
+    /// The usual decay of partial `order` and the usual stiffness (in its unit), each with how
+    /// sure that is (1/spread²). Hum has neither.
+    fn usual(&self, order: usize) -> [(f64, f64); 2] {
         if self.string.is_some() {
             let spread = STIFFNESS_SPREAD / STIFFNESS_UNIT;
+            let (decay, sure) = usual_decay(order);
             [
-                (DECAY, DECAY_SPREAD.powi(-2)),
+                (decay, sure.powi(-2)),
                 (STIFFNESS / STIFFNESS_UNIT, spread.powi(-2)),
             ]
         } else {
@@ -117,7 +142,7 @@ pub(crate) struct Heard<'a> {
 
 impl<'a> Heard<'a> {
     pub(crate) fn new(spectrum: &'a Spectrum) -> Heard<'a> {
-        let magnitudes: Vec<f64> = spectrum.bins.iter().map(|x| x.norm()).collect();
+        let magnitudes: Vec<f64> = spectrum.bins.iter().map(size).collect();
         let floor = noise_floor(&magnitudes, spectrum.step);
         let mut heard = Heard {
             spectrum,
@@ -125,7 +150,7 @@ impl<'a> Heard<'a> {
             floor,
             weights: Vec::new(),
         };
-        heard.weights = (0..=spectrum.bin(crate::TOP + 10.0 / spectrum.seconds))
+        heard.weights = (0..=spectrum.bin(crate::TOP + 20.0 / spectrum.seconds))
             .map(|bin| {
                 let loud = heard.around(&heard.magnitudes, bin as f64 * spectrum.step, 1.0);
                 (heard.floor[bin].powi(2) + (MISFIT * loud).powi(2))
@@ -161,7 +186,7 @@ impl<'a> Heard<'a> {
     fn choose(&self, voices: &mut [Voice], orders: usize) {
         for voice in voices.iter_mut() {
             let old = std::mem::take(&mut voice.partials);
-            for order in 1..=orders {
+            for order in 1..=orders.max(voice.fitted) {
                 let hz = partial_hz(voice.hz, voice.stiffness, order);
                 if hz > crate::TOP {
                     break;
@@ -173,10 +198,10 @@ impl<'a> Heard<'a> {
                 voice.partials.push(Partial {
                     order,
                     hz,
-                    level: Complex64::ZERO,
-                    decay: known.map_or(DECAY, |p| p.decay),
+                    level: known.map_or(Complex64::ZERO, |p| p.level),
+                    decay: known.map_or(usual_decay(order).0, |p| p.decay),
                     shift: 0.0,
-                    slack: SLACK,
+                    slack: SLACK * CENT * hz,
                 });
             }
         }
@@ -196,20 +221,38 @@ impl<'a> Heard<'a> {
                     if (order, other) < (p.order, v) {
                         return false;
                     }
-                    p.slack = p.slack.max(0.7 * away);
+                    p.slack = p.slack.max((0.7 * away).max(1.0 * near));
                 }
                 true
             });
         }
     }
 
-    /// Fits all voices together. Returns false if there is no answer.
+    /// Fits all voices together, by their first partials: enough to find the strings. Returns
+    /// false if there is no answer.
     pub(crate) fn fit(&self, voices: &mut [Voice]) -> bool {
+        self.fit_up_to(&[3, 6], voices)
+    }
+
+    /// Fits all voices together again, by all partials. From the first ones on: the higher ones
+    /// may have caught tones of a string that wasn't known yet.
+    pub(crate) fn refine(&self, voices: &mut [Voice]) -> bool {
+        for voice in voices.iter_mut() {
+            voice.fitted = 0;
+            voice.partials.clear();
+        }
+        self.fit_up_to(&[3, 6, ORDERS], voices)
+    }
+
+    fn fit_up_to(&self, rounds: &[usize], voices: &mut [Voice]) -> bool {
         // The first partials bring the frequency near enough for the higher ones, which a small
         // error would put beside their peaks.
-        for orders in [3, 6, ORDERS] {
+        for &orders in rounds {
+            if voices.iter().all(|v| v.fitted >= orders) {
+                continue;
+            }
             self.choose(voices, orders);
-            for step in 0..8 {
+            for step in 0..6 {
                 let before: Vec<f64> = voices.iter().map(|v| v.hz).collect();
                 let Some(factor) = self.step(voices, step == 0) else {
                     return false;
@@ -218,10 +261,11 @@ impl<'a> Heard<'a> {
                     .iter()
                     .zip(before)
                     .any(|(v, hz)| (v.hz / hz - 1.0).abs() > 0.03 * CENT);
-                if step > 1 && !moved || step == 7 {
+                if step > 1 && !moved || step == 5 {
                     let own = PER_TONE * voices.iter().map(|v| v.partials.len()).sum::<usize>();
                     for (v, voice) in voices.iter_mut().enumerate() {
                         voice.spread = factor.variance(own + 2 * v).sqrt();
+                        voice.fitted = voice.fitted.max(orders);
                     }
                     break;
                 }
@@ -244,7 +288,18 @@ impl<'a> Heard<'a> {
         // The unknowns: level (two), decay and shift per partial, then pitch and stiffness per voice.
         let own = PER_TONE * tones.len();
         let size = own + 2 * voices.len();
-        let mut normal = Normal::new(size);
+        // Tones touch where a bin is in reach of both.
+        let reach = 2.0 * REACH / self.spectrum.seconds + self.spectrum.step;
+        let mut near = 0;
+        let mut first = Vec::with_capacity(size);
+        for tone in &tones {
+            while hz(&tones[near]) < hz(tone) - reach {
+                near += 1;
+            }
+            first.extend([PER_TONE * near; PER_TONE]);
+        }
+        first.resize(size, 0);
+        let mut normal = Normal::new(first.into_iter());
         let mut right = vec![0.0; size];
         for (t, &(v, p)) in tones.iter().enumerate() {
             let at = PER_TONE * t;
@@ -253,7 +308,7 @@ impl<'a> Heard<'a> {
             let hint = 1e-9 / self.floor_at(partial.hz).powi(2).max(1e-30);
             normal.add(at, at, hint);
             normal.add(at + 1, at + 1, hint);
-            let [(decay, sure), _] = voices[v].usual();
+            let [(decay, sure), _] = voices[v].usual(partial.order);
             normal.add(at + 2, at + 2, sure);
             right[at + 2] += (decay - partial.decay) * sure;
             let sure = partial.slack.powi(-2);
@@ -262,7 +317,7 @@ impl<'a> Heard<'a> {
         }
         for (v, voice) in voices.iter().enumerate() {
             let at = own + 2 * v;
-            let [_, (stiffness, sure)] = voice.usual();
+            let [_, (stiffness, sure)] = voice.usual(1);
             normal.add(at, at, 1e-6);
             normal.add(at + 1, at + 1, sure);
             right[at + 1] += (stiffness - voice.stiffness / STIFFNESS_UNIT) * sure;
@@ -272,7 +327,7 @@ impl<'a> Heard<'a> {
         for bin in self.bins(tones.iter().map(hz)) {
             row.clear();
             let rest = self.row(voices, &tones, bin, levels_only, &mut row);
-            let weight = self.weights[bin];
+            let weight = self.weights.get(bin).copied().unwrap_or(0.0);
             for (i, &(at, value)) in row.iter().enumerate() {
                 right[at] += weight * (value.conj() * rest).re;
                 normal.add(at, at, weight * value.norm_sqr());
@@ -374,7 +429,7 @@ impl<'a> Heard<'a> {
     /// What the voices leave of the spectrum: per bin, its magnitude.
     pub(crate) fn rest(&self, voices: &[Voice]) -> Vec<f64> {
         let mut rest = self.spectrum.bins.clone();
-        let reach = 12.0 / self.spectrum.seconds;
+        let reach = 8.0 / self.spectrum.seconds;
         for partial in voices.iter().flat_map(|v| &v.partials) {
             let from = self.spectrum.bin(partial.hz - reach);
             let to = self.spectrum.bin(partial.hz + reach);
@@ -383,6 +438,6 @@ impl<'a> Heard<'a> {
                 *value -= partial.level * tone(offset, partial.decay, self.spectrum.seconds).0;
             }
         }
-        rest.iter().map(|x| x.norm()).collect()
+        rest.iter().map(size).collect()
     }
 }

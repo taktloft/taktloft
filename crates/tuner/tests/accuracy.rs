@@ -61,14 +61,6 @@ fn listen(tuning: &[u8], sound: &[f32]) -> Vec<Vec<Option<Reading>>> {
         .collect()
 }
 
-#[derive(Default)]
-struct Score {
-    strings: usize,
-    missed: usize,
-    worst: f64,
-    wrong: usize,
-}
-
 fn random(seed: &mut u64) -> f64 {
     *seed ^= *seed << 13;
     *seed ^= *seed >> 7;
@@ -80,45 +72,44 @@ fn random(seed: &mut u64) -> f64 {
 #[ignore = "prints how well it does, for work on the detector"]
 fn table() {
     let mut seed = 88_172_645_463_325_252;
+    let (mut all, mut shown_all, mut wrong_all) = (0, 0, 0);
     for &(name, tuning) in TUNINGS {
         for (what, spread, noise, hum) in [
             ("in tune", 2.0, 0.0005, 0.0),
             ("detuned", 40.0, 0.0005, 0.0),
             ("noisy", 40.0, 0.005, 0.004),
         ] {
-            let mut late = Score::default();
-            let mut started = std::time::Duration::ZERO;
+            let (mut moments, mut shown, mut wrong, mut worst) = (0, 0, 0, 0.0_f64);
+            let clock = std::time::Instant::now();
             for _ in 0..8 {
                 let off: Vec<Option<f64>> = tuning
                     .iter()
                     .map(|_| Some(spread * (2.0 * random(&mut seed) - 1.0)))
                     .collect();
                 let sound = strum(RATE, 2.0, &strings(tuning, &off), noise, hum, seed);
-                let clock = std::time::Instant::now();
-                let said = listen(tuning, &sound);
-                started += clock.elapsed();
-                for (moment, readings) in said.iter().enumerate() {
+                // From 0.7 s after the strum.
+                for readings in &listen(tuning, &sound)[110..] {
                     for (r, off) in readings.iter().zip(&off) {
-                        let error = r.map(|r| (r.cents - off.unwrap()).abs());
-                        if moment == said.len() - 1 {
-                            late.strings += 1;
-                            late.missed += usize::from(error.is_none());
-                            late.worst = late.worst.max(error.unwrap_or(0.0));
-                        }
-                        late.wrong += usize::from(error.is_some_and(|e| e > 3.0));
+                        let error = r.map_or(0.0, |r| (r.cents - off.unwrap()).abs());
+                        moments += 1;
+                        shown += usize::from(r.is_some());
+                        wrong += usize::from(error > 2.0);
+                        worst = worst.max(error);
                     }
                 }
             }
+            all += moments;
+            shown_all += shown;
+            wrong_all += wrong;
             println!(
-                "{name:18} {what:8} strings {:3} missed {:2} worst {:5.2} wrong moments {:4} cpu {:?}/s",
-                late.strings,
-                late.missed,
-                late.worst,
-                late.wrong,
-                started / 16
+                "{name:18} {what:8} shown {:5.1} % wrong {:5.2} % worst {worst:5.1}, {:?}",
+                100.0 * shown as f64 / moments as f64,
+                100.0 * wrong as f64 / moments as f64,
+                clock.elapsed() / 16
             );
         }
     }
+    println!("ALL shown {:.2} % wrong {:.2} %", 100.0 * shown_all as f64 / all as f64, 100.0 * wrong_all as f64 / all as f64);
 }
 
 #[test]
@@ -128,12 +119,13 @@ fn debug() {
     let which = std::env::var("T").unwrap();
     let &(_, tuning) = TUNINGS.iter().find(|t| t.0 == which).unwrap();
     let spread: f64 = std::env::var("S").unwrap().parse().unwrap();
+    let noisy = std::env::var("N").is_ok();
     for case in 0..25 {
         let off: Vec<Option<f64>> = tuning
             .iter()
             .map(|_| Some(spread * (2.0 * random(&mut seed) - 1.0)))
             .collect();
-        let sound = strum(RATE, 2.0, &strings(tuning, &off), 0.0005, 0.0, seed);
+        let sound = strum(RATE, 2.0, &strings(tuning, &off), if noisy { 0.005 } else { 0.0005 }, if noisy { 0.004 } else { 0.0 }, seed);
         let said = listen(tuning, &sound);
         let mut last = String::new();
         for (moment, r) in said.iter().enumerate() {
@@ -148,7 +140,7 @@ fn debug() {
             let bad = r
                 .iter()
                 .zip(&off)
-                .any(|(r, o)| r.is_none_or(|r| (r.cents - o.unwrap()).abs() > 1.5));
+                .any(|(r, o)| r.is_none_or(|r| (r.cents - o.unwrap()).abs() > 1.2));
             if text != last && bad && moment > 90 {
                 println!(
                     "{case} {moment}: {text}   off {:.0?}",
@@ -158,4 +150,12 @@ fn debug() {
             last = text;
         }
     }
+}
+
+#[test]
+#[ignore = "time"]
+fn time() {
+    let off = [Some(3.0), Some(-20.0), Some(12.0), Some(1.0), Some(-30.0), Some(8.0)];
+    let sound = strum(RATE, 2.0, &strings(STANDARD, &off), 0.0005, 0.0, 7);
+    for _ in 0..1 { listen(STANDARD, &sound); }
 }

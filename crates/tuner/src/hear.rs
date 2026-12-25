@@ -21,6 +21,9 @@ const FAINT: f64 = 0.02;
 /// The least sure pitch that is shown: one standard deviation, in cents.
 const SURE: f64 = 2.0;
 
+/// How badly a string's partials may fit in one row ([`Voice::strain`]).
+const STRAIN: f64 = 1.5;
+
 pub(crate) fn cents(hz: f64, from: f64) -> f64 {
     1200.0 * (hz / from).log2()
 }
@@ -163,6 +166,13 @@ impl Listener<'_> {
         apart
     }
 
+    /// Whether one of `peaks` could be `string`.
+    fn near(&self, peaks: &[Peak], string: usize) -> bool {
+        peaks.iter().any(|peak| {
+            (1..=3).any(|n| cents(peak.hz / f64::from(n), self.targets[string]).abs() < NEAR)
+        })
+    }
+
     fn lowest_first(&self) -> Vec<usize> {
         let mut order: Vec<usize> = (0..self.targets.len()).collect();
         order.sort_by(|&a, &b| self.targets[a].total_cmp(&self.targets[b]));
@@ -175,56 +185,115 @@ impl Listener<'_> {
         // From the lowest up: a string's first partial can only be mistaken for one of a lower
         // string's.
         for string in self.lowest_first() {
-            if self.taken(&voices, string) {
-                continue;
-            }
-            let rest = self.heard.rest(&voices);
-            let peaks = self.peaks(&rest, 0.5 * FAINT * self.loudest);
-            let misfit = self.heard.misfit(&rest);
-            let mut starts = self.candidates(&peaks, string);
-            starts.extend(self.behind(&voices, string));
-            if let Some((better, _)) = self.best(
-                &voices,
-                string,
-                &starts,
-                misfit - 0.05 * self.heard.one_tone(),
-            ) {
-                voices = better;
-            } else if let Some(hz) = self.too_loud(&voices, string)
-                && let Some((better, _)) = self.best(
-                    &voices,
-                    string,
-                    &[hz],
-                    misfit + 0.05 * self.heard.one_tone(),
-                )
-            {
-                voices = better;
+            if !self.taken(&voices, string) {
+                voices = self.with(voices, string);
             }
         }
+        // Once more, now that the others are known: one may have been put on what is another's.
+        for string in self.lowest_first() {
+            if let Some(at) = voices.iter().position(|v| v.string == Some(string)) {
+                let rest = self.heard.rest(&voices);
+                let peaks = self.peaks(&rest, 0.5 * FAINT * self.loudest);
+                if !self.near(&peaks, string) {
+                    continue;
+                }
+                let before = self.heard.misfit(&rest);
+                let mut others = voices.clone();
+                others.remove(at);
+                let again = self.with(others, string);
+                if self.heard.misfit(&self.heard.rest(&again)) < before {
+                    voices = again;
+                } else if let Some(swapped) = self.swapped(&voices, string, before) {
+                    voices = swapped;
+                }
+            }
+        }
+        if !self.heard.refine(&mut voices) || !self.plausible(&voices) {
+            return Vec::new();
+        }
+        self.straighten(&mut voices);
         let rest = self.heard.rest(&voices);
-        voices.retain(|v| v.spread < SURE && self.explained(&rest, v));
+        if std::env::var("V").is_ok() { for v in &voices { println!("  s{:?} {:.2}c B{:.1e} sp{:.2}: {}", v.string, v.string.map_or(0.0, |s| cents(v.hz, self.targets[s])), v.stiffness, v.spread, v.show()); } }
+        voices.retain(|v| v.spread < SURE && self.explained(&rest, v) && self.rooted(&rest, v) && v.strain() < STRAIN);
         voices
     }
 
+    /// Tries other stiffnesses for strings whose partials don't fit in one row: a wrong start
+    /// puts the higher ones on the neighbours of their peaks.
+    fn straighten(&self, voices: &mut Vec<Voice>) {
+        let cost = |voices: &[Voice]| {
+            let strain: f64 = voices.iter().map(|v| v.strain() * v.partials.len() as f64).sum();
+            self.heard.misfit(&self.heard.rest(voices)) + strain
+        };
+        for i in 0..voices.len() {
+            if voices[i].string.is_none() || voices[i].strain() < 0.3 * STRAIN {
+                continue;
+            }
+            let mut least = cost(voices);
+            for stiffness in [2e-5, 1e-4, 2e-4, 4e-4] {
+                let mut again = voices.clone();
+                again[i].stiffness = stiffness;
+                if self.heard.refine(&mut again) && self.plausible(&again) && cost(&again) < least {
+                    least = cost(&again);
+                    *voices = again;
+                }
+            }
+        }
+    }
+
+    /// `string` and another whose octave (or other partial) it is, each taken for the other: the
+    /// other way round, if that leaves less than `most`.
+    fn swapped(&self, voices: &[Voice], string: usize, most: f64) -> Option<Vec<Voice>> {
+        let high = voices.iter().position(|v| v.string == Some(string))?;
+        (0..voices.len()).find_map(|low| {
+            let (order, hz) = self.meets(&voices[low], string)?;
+            let mut more = voices.to_vec();
+            let lower = voices[high].hz / partial_hz(1.0, voices[low].stiffness, order);
+            more[low] = Voice::new(voices[low].string, lower);
+            more[high] = Voice::new(Some(string), hz);
+            (self.heard.fit(&mut more)
+                && self.plausible(&more)
+                && self.heard.misfit(&self.heard.rest(&more)) < most)
+                .then_some(more)
+        })
+    }
+
+    /// `voices` and `string`, if it sounds.
+    fn with(&self, voices: Vec<Voice>, string: usize) -> Vec<Voice> {
+        let rest = self.heard.rest(&voices);
+        let peaks = self.peaks(&rest, 0.5 * FAINT * self.loudest);
+        let misfit = self.heard.misfit(&rest);
+        let little = 0.05 * self.heard.one_tone();
+        let mut starts = self.candidates(&peaks, string);
+        starts.extend(self.behind(&voices, string));
+        self.best(&voices, string, &starts, misfit - little)
+            .or_else(|| {
+                let hz = self.too_loud(&voices, string)?;
+                self.best(&voices, string, &[hz], misfit + little)
+            })
+            .unwrap_or(voices)
+    }
+
     /// `voices` and `string`, fitted from the best of `starts` (in Hz), if they leave less
-    /// than `most` of the spectrum; and what they leave.
+    /// than `most` of the spectrum.
     fn best(
         &self,
         voices: &[Voice],
         string: usize,
         starts: &[f64],
         most: f64,
-    ) -> Option<(Vec<Voice>, f64)> {
+    ) -> Option<Vec<Voice>> {
         let mut best = None;
         let mut least = most;
         for &hz in starts {
             let mut more = voices.to_vec();
             more.push(Voice::new(Some(string), hz));
             if self.heard.fit(&mut more) && self.plausible(&more) {
-                let misfit = self.heard.misfit(&self.heard.rest(&more));
-                if misfit < least {
+                let rest = self.heard.rest(&more);
+                let misfit = self.heard.misfit(&rest);
+                if misfit < least && more.iter().all(|v| self.rooted(&rest, v)) {
                     least = misfit;
-                    best = Some((more, misfit));
+                    best = Some(more);
                 }
             }
         }
@@ -267,6 +336,15 @@ impl Listener<'_> {
         })
     }
 
+    /// Whether the voice's first partial is where it says. Only a lower string could disturb it
+    /// there, and those are known: something left there means that this is another's octave.
+    fn rooted(&self, rest: &[f64], voice: &Voice) -> bool {
+        voice.partial(1).is_none_or(|first| {
+            let whole = self.heard.around(&self.heard.magnitudes, first.hz, 1.0);
+            self.heard.around(rest, first.hz, 1.0) < 0.25 * whole
+        })
+    }
+
     /// Whether the string accounts for what is heard at its first partials.
     fn explained(&self, rest: &[f64], voice: &Voice) -> bool {
         let (mut left, mut all) = (0.0, 0.0);
@@ -274,7 +352,7 @@ impl Listener<'_> {
             left += self.heard.around(rest, partial.hz, 1.0).powi(2);
             all += partial.level.norm_sqr();
         }
-        left < 0.1 * all
+        left < 0.02 * all
     }
 
     /// The pitch of `string` if it hides behind a lower one, whose partial it meets exactly (an
