@@ -476,8 +476,8 @@ export class HttpTransport implements Transport {
   async printWindow(): Promise<boolean | null> {
     return null;
   }
-  async exportIssues(format: string, tracks: number[] | null): Promise<ExportReport> {
-    const response = await fetch(`api/export/issues?${queryText({ format })}&${trackParams(tracks)}`);
+  async exportIssues(format: string, tracks: number[] | null, staves: string | null): Promise<ExportReport> {
+    const response = await fetch(`api/export/issues?${queryText({ format, ...(staves ? { staves } : {}) })}&${trackParams(tracks)}`);
     if (!response.ok) throw new Error(await response.text());
     return (await response.json()) as ExportReport;
   }

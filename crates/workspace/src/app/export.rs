@@ -107,8 +107,9 @@ struct Format {
     extension: fn(options: &Value) -> &'static str,
     /// Its name in the save dialog.
     label: &'static str,
-    /// What of these tracks (`None`: all) a file of it can't hold as it is ([`export_issues`]).
-    issues: fn(&Score, Option<&[usize]>) -> BTreeSet<ExportIssue>,
+    /// What of these tracks (`None`: all) a file of it can't hold as it is ([`export_issues`]);
+    /// in MusicXML that depends on the staves it gets.
+    issues: fn(&Score, Option<&[usize]>, Staves) -> BTreeSet<ExportIssue>,
     write: Write,
 }
 
@@ -126,7 +127,7 @@ const FORMATS: &[Format] = &[
         name: "pdf",
         extension: |_| "pdf",
         label: "PDF",
-        issues: |_, _| BTreeSet::new(),
+        issues: |_, _, _| BTreeSet::new(),
         write: |score, tracks, _, progress| {
             let mut printout = Printout::new(score, tracks);
             let count = printout.page_count().max(1) as f64;
@@ -147,11 +148,7 @@ const FORMATS: &[Format] = &[
         label: "MusicXML",
         issues: io_musicxml::issues,
         write: |score, tracks, options, progress| {
-            let staves = match options["staves"].as_str() {
-                Some("standard") => Staves::Standard,
-                Some("tab") => Staves::Tab,
-                _ => Staves::Shown,
-            };
+            let staves = staves_of(options["staves"].as_str());
             let xml = io_musicxml::export(score, tracks.as_deref(), staves, progress);
             let file = xml.map(|xml| match compressed(options) {
                 true => io_musicxml::compress(&xml).map_err(|e| e.to_string()),
@@ -164,7 +161,7 @@ const FORMATS: &[Format] = &[
         name: "gp",
         extension: |_| "gp",
         label: "Guitar Pro",
-        issues: io_gp::issues,
+        issues: |score, tracks, _| io_gp::issues(score, tracks),
         write: |score, tracks, _, progress| {
             io_gp::export(score, tracks.as_deref(), progress).map_err(|e| e.to_string())
         },
@@ -174,10 +171,19 @@ const FORMATS: &[Format] = &[
         extension: |_| "mid",
         label: "MIDI",
         // What it can't hold is the same for every song: the window says it (formats.tsx).
-        issues: |_, _| BTreeSet::new(),
+        issues: |_, _, _| BTreeSet::new(),
         write: |score, tracks, _, progress| Ok(io_midi::export(score, tracks.as_deref(), progress)),
     },
 ];
+
+/// The staves of a MusicXML file by what the UI calls them.
+fn staves_of(name: Option<&str>) -> Staves {
+    match name {
+        Some("standard") => Staves::Standard,
+        Some("tab") => Staves::Tab,
+        _ => Staves::Shown,
+    }
+}
 
 /// Whether a MusicXML file is to be packed (`.mxl`).
 fn compressed(options: &Value) -> bool {
@@ -193,10 +199,13 @@ fn format_of(request: &Request) -> Result<&'static Format, Failure> {
 }
 
 /// What of the tracks `tracks` (all without it) a file of the format `format` can't hold as it
-/// is, for the user to know before saving: an [`ExportReport`].
+/// is, for the user to know before saving: an [`ExportReport`]. `staves` is that option of a
+/// MusicXML file.
 pub fn export_issues(app: &Arc<App>, request: &Request) -> Answer {
     let format = format_of(request)?;
-    let found = (format.issues)(&app.score()?, request.numbers("tracks").as_deref());
+    let tracks = request.numbers("tracks");
+    let staves = staves_of(request.text("staves").as_deref());
+    let found = (format.issues)(&app.score()?, tracks.as_deref(), staves);
     value(ExportReport::from(&found))
 }
 

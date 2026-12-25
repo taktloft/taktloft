@@ -522,7 +522,7 @@ proptest! {
         // written: a voice of rests is left out, and no rests fill the others up to its end if
         // they stop off that grid.
         let sayable = |score: &mut Score| {
-            let on_grid = |length: Rational| (length * Rational::integer(32)).den() == 1;
+            let on_grid = |length: Rational| (length * Rational::integer(128)).den() == 1;
             let staves = score.tracks.iter().flat_map(|t| &t.staves);
             let voices = staves.flat_map(|s| &s.bars[0].voices);
             let mut lengths = voices.flat_map(|v| &v.beats).map(Beat::bar_fill);

@@ -360,8 +360,8 @@ export class TauriTransport implements Transport {
   async printWindow(width: number, height: number): Promise<boolean | null> {
     return (await this.tauri.core.invoke("print_window", { width, height })) as boolean | null;
   }
-  async exportIssues(format: string, tracks: number[] | null): Promise<ExportReport> {
-    return (await this.tauri.core.invoke("export_issues", { format, tracks })) as ExportReport;
+  async exportIssues(format: string, tracks: number[] | null, staves: string | null): Promise<ExportReport> {
+    return (await this.tauri.core.invoke("export_issues", { format, tracks, staves })) as ExportReport;
   }
   async exportScore(request: ScoreExportRequest): Promise<ExportStart> {
     return (await this.tauri.core.invoke("export_score", { ...request })) as ExportStart;

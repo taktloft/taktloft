@@ -54,11 +54,7 @@ pub(super) const TEMPO_UNITS: [(i64, i64); 5] = [(1, 8), (1, 4), (3, 8), (1, 2),
 pub(super) fn fit(mut score: Score, tracks: Option<&[usize]>) -> Fitted {
     let mut issues = Issues::default();
     if let Some(wanted) = tracks {
-        let mut index = 0;
-        score.tracks.retain(|_| {
-            index += 1;
-            wanted.contains(&(index - 1))
-        });
+        score.keep_tracks(wanted);
     }
     score.meta = fit_meta(&score.meta);
     score.stylesheet = Default::default();
