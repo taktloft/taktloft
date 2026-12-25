@@ -291,6 +291,7 @@ fn a_notes_own_dynamic_sets_its_velocity() {
                 capo_fret: 0,
                 bars: vec![Bar {
                     simile: None,
+                    clef_octave: None,
                     clef: Clef::Treble,
                     voices: vec![Voice { slot: 0, beats }],
                 }],

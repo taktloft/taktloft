@@ -52,6 +52,7 @@ use model::Id;
 
 mod arranger;
 mod automation;
+pub(crate) mod clef;
 mod clipboard;
 mod cursor;
 mod entry;

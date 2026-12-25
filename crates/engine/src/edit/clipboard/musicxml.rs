@@ -6,8 +6,8 @@
 
 use io_musicxml::Staves;
 use model::{
-    Bar, Beat, Clef, DrumPiece, Id, IdGen, LocalBar, MasterBar, MasterBarProperties, MeterRegion,
-    NotePitch, Score, Staff, TempoChange, Track, Voice,
+    Bar, BarClef, Beat, DrumPiece, Id, IdGen, LocalBar, MasterBar, MasterBarProperties,
+    MeterRegion, NotePitch, Score, Staff, TempoChange, Track, Voice,
 };
 use timing::{Rational, TimeSignature};
 
@@ -52,14 +52,15 @@ fn filled(list: &[(Rational, Beat)], from: Rational, to: Rational, ids: &mut IdG
     found
 }
 
-fn bar(source: &ClipStaff, clef: Clef, from: Rational, to: Rational, ids: &mut IdGen) -> Bar {
+fn bar(source: &ClipStaff, clef: BarClef, from: Rational, to: Rational, ids: &mut IdGen) -> Bar {
     let voices = source.voices.iter().enumerate().map(|(slot, list)| Voice {
         slot: slot as u8,
         beats: filled(list, from, to, ids),
     });
     Bar {
         simile: None,
-        clef,
+        clef_octave: clef.octave,
+        clef: clef.clef,
         voices: voices.filter(|v| !v.beats.is_empty()).collect(),
     }
 }
@@ -132,7 +133,8 @@ fn song(score: &Score, selection: &Selection, clip: &Clip) -> Option<Score> {
             staff
                 .bars
                 .get(first + index)
-                .map_or(Clef::Treble, |b| b.clef)
+                .map(Bar::bar_clef)
+                .unwrap_or_default()
         };
         let bars = lines
             .windows(2)
@@ -176,7 +178,7 @@ fn song(score: &Score, selection: &Selection, clip: &Clip) -> Option<Score> {
 /// one region, cut where no note is; the exporter ties its notes over the bar lines.
 fn own_bars(
     source: &ClipStaff,
-    clef: Clef,
+    clef: BarClef,
     lines: &[Rational],
     (first_bar, last_bar): (Id, Id),
     ids: &mut IdGen,

@@ -62,6 +62,7 @@ fn track(counter: u32, bars: usize) -> Track {
             bars: vec![
                 Bar {
                     simile: None,
+                    clef_octave: None,
                     clef: Clef::Treble,
                     voices: Vec::new(),
                 };

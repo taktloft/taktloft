@@ -16,6 +16,13 @@ export type NoteValueName = "long" | "doubleWhole" | "whole" | "half" | "quarter
 export const DYNAMIC_NAMES = ["ppp", "pp", "p", "mp", "mf", "f", "ff", "fff"] as const;
 export type DynamicName = (typeof DYNAMIC_NAMES)[number];
 
+/** The octave signs: one octave up, down, two up, down. */
+export const OCTAVE_NAMES = ["8va", "8vb", "15ma", "15mb"] as const;
+export type OctaveName = (typeof OCTAVE_NAMES)[number];
+
+/** A clef. */
+export type ClefName = "treble" | "bass" | "alto" | "tenor" | "neutral";
+
 /** A simile sign: for one bar or for two. */
 export type SimileName = "single" | "double";
 
@@ -126,6 +133,16 @@ export type KeyJson = {
   minor: boolean;
 };
 
+/** A clef as it is written. */
+export type ClefJson = {
+  name: ClefName;
+  /**
+   * How many octaves the notes sound above what is written: -1 with a small 8 under the
+   * clef, 2 with a 15 over it.
+   */
+  octaves: number;
+};
+
 export type TempoJson = {
   beatsPerMinute: number;
   /** The beat's length in whole notes, as `[numerator, denominator]` (a quarter: `[1, 4]`). */
@@ -218,6 +235,11 @@ export type PartialBeatFx = {
   fade?: string | null;
   /** "crescendo" or "decrescendo", `null` for none. */
   hairpin?: string | null;
+  /**
+   * The octave sign (#178), `null` for none. The notes sound as before: they are written an
+   * octave or two away.
+   */
+  octave?: OctaveName | null;
   slap?: string | null;
   grace?: string | null;
   /** A whammy-bar preset (`crate::techniques`: kind and amount), `null` for none. */
@@ -428,6 +450,11 @@ export type Changes = {
   beatEffects?: PartialBeatFx | null;
   timeSignature?: SignatureChange<[number, number]> | null;
   keySignature?: SignatureChange<KeyJson> | null;
+  /**
+   * The clef (#177) of the target's bar in its staff; with several bars selected, of those
+   * in the selection's staves, whatever `scope` is.
+   */
+  clef?: SignatureChange<ClefJson> | null;
   /** Polymeter: the meter of the target's staff. */
   meter?: MeterChange | null;
   /** `null` removes the tempo change at the target's bar. */
@@ -729,6 +756,8 @@ export type BarJson = {
   id: string;
   timeSignature: [number, number];
   keySignature: KeyJson;
+  /** The clef of the bar in the cursor's staff; null without a five-line staff, and for drums. */
+  clef: ClefJson | null;
   tempo: TempoJson | null;
   tempoChangeHere: string | null;
   section: SectionJson | null;
@@ -799,6 +828,8 @@ export type BeatsJson = {
   fade: Tri<string | null>;
   /** "crescendo" or "decrescendo" (issue #136). */
   hairpin: Tri<string | null>;
+  /** The octave sign (#178). */
+  octave: Tri<OctaveName | null>;
   slap: Tri<string | null>;
   whammy: Tri<CurvePreset | null>;
   /** The whammy-bar curve's points (see `CurvePoint`), null for none. */

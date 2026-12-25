@@ -4,17 +4,17 @@
 //! Reading one bar of a staff.
 
 use loro::{LoroDoc, LoroMap};
-use model::{Bar, Clef, Id, Voice};
+use model::{Bar, BarClef, Id, Voice};
 
 use super::{CLEF_KEY, VOICES_PER_BAR, bar_key, binary, read_voice, staff_name, voice_key};
 use crate::Error;
 use crate::codec::{self, BarProperties};
 
 /// The staff's default clef, for bars that store none; treble if the staff names none.
-pub(crate) fn read_default_clef(map: &LoroMap) -> Result<Clef, Error> {
+pub(crate) fn read_default_clef(map: &LoroMap) -> Result<BarClef, Error> {
     match map.get(CLEF_KEY) {
         Some(value) => Ok(codec::decode_bar_properties(binary(&value, "clef")?)?.clef),
-        None => Ok(Clef::default()),
+        None => Ok(BarClef::default()),
     }
 }
 
@@ -35,7 +35,8 @@ pub(crate) fn read_bar_properties(
 pub(crate) fn read_bar(doc: &LoroDoc, staff: Id, bar: Id) -> Result<Bar, Error> {
     let stored = read_bar_properties(doc, staff, bar)?;
     Ok(Bar {
-        clef: stored.clef,
+        clef: stored.clef.clef,
+        clef_octave: stored.clef.octave,
         simile: stored.simile,
         voices: read_voices(doc, staff, bar)?,
     })

@@ -7,8 +7,8 @@ use std::fmt::Write;
 
 use io_musicxml::Staves;
 use model::{
-    Beat, Bend, Clef, DirectionTarget, DrumPiece, Duration, Harmonic, InstrumentKind, NotePitch,
-    Score, Slap, Staff, StrokeKind, Track, Tuplet, one_line, slide,
+    Bar, Beat, Bend, Clef, DirectionTarget, DrumPiece, Duration, Harmonic, InstrumentKind,
+    NotePitch, Score, Slap, Staff, StrokeKind, Track, Tuplet, one_line, slide,
 };
 use proptest::prelude::*;
 use timing::Rational;
@@ -294,6 +294,14 @@ fn staff_text(track: &Track, staff: &Staff, expected: bool) -> Sung {
                 write!(out, " {:?}", &lyrics[..count]).unwrap();
                 let hairpin = beat.marks.hairpin.filter(|_| beat.grace.is_none());
                 write!(out, " {hairpin:?}").unwrap();
+                // Drums have no octaves, and a tab alone no notes that a sign could move.
+                let signs = track.instrument.kind != InstrumentKind::Drums
+                    && track
+                        .notation
+                        .shown(track.instrument.kind == InstrumentKind::Fretted)
+                        .0;
+                let octave = beat.marks.octave.filter(|_| signs);
+                write!(out, " {octave:?}").unwrap();
                 if rest {
                     out.push('\n');
                     before[slot].clear();
@@ -448,8 +456,14 @@ fn compare(score: &Score, back: &Score) {
                 assert_eq!((&x.tuning, x.capo_fret), (&y.tuning, y.capo_fret));
             }
             if a.instrument.kind != InstrumentKind::Drums && a.notation.shown(true).0 {
-                let clefs = |s: &Staff| s.bars.iter().map(|b| b.clef).collect::<Vec<_>>();
-                assert_eq!(clefs(x), clefs(y));
+                // As written: an instrument that isn't known as a guitar again has a clef with an
+                // octave sign instead (and none for three octaves).
+                let clefs = |track: &Track, staff: &Staff| -> Vec<_> {
+                    let up = track.instrument.written_octave_up();
+                    let clefs = staff.bars.iter().map(Bar::bar_clef);
+                    clefs.map(|c| (c.clef, c.octaves(up).max(-2))).collect()
+                };
+                assert_eq!(clefs(a, x), clefs(b, y));
             }
             let signs = |score: &Score, s: &Staff| -> Vec<_> {
                 let bars = 0..s.bars.len();

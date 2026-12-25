@@ -158,7 +158,7 @@ impl Document {
         if let Some(target) = self.staff_mut(staff) {
             let target = &mut target.bars[index];
             let old = std::mem::replace(&mut target.simile, new.simile);
-            target.clef = new.clef;
+            target.set_bar_clef(new.clef);
             self.changes.push(Change::Bar { staff, bar });
             self.other_half_changed(staff, bar, old);
             self.other_half_changed(staff, bar, new.simile);

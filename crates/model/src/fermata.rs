@@ -161,6 +161,7 @@ mod tests {
         };
         Bar {
             simile: None,
+            clef_octave: None,
             clef: Clef::Treble,
             voices: voices.iter().enumerate().map(voice).collect(),
         }

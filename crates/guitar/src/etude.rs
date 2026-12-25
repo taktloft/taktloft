@@ -244,6 +244,7 @@ fn track(ids: &mut IdGen, name: &str, tuning: &[u8]) -> Track {
 fn rest_bar(ids: &mut IdGen, clef: Clef) -> Bar {
     Bar {
         simile: None,
+        clef_octave: None,
         clef,
         voices: vec![Voice {
             slot: 0,

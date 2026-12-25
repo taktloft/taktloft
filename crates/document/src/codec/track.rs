@@ -3,9 +3,9 @@
 
 //! Tracks and staves: instruments, drum lanes and groups, tunings, colours and ID lists.
 
-use super::tables::{CLEFS, DRUM_GROUPS, INSTRUMENT_KINDS, PICKUPS, SIMILES};
+use super::tables::{CLEFS, DRUM_GROUPS, INSTRUMENT_KINDS, OCTAVE_SIGNS, PICKUPS, SIMILES};
 use super::{Reader, Result, Writer};
-use model::{Bar, Clef, DrumGroup, DrumLane, DrumPiece, GpSound, Id, Instrument, Simile};
+use model::{Bar, BarClef, Clef, DrumGroup, DrumLane, DrumPiece, GpSound, Id, Instrument, Simile};
 
 /// Format version of instruments: version 2 added the pickup and Guitar Pro's sound (version 1
 /// instruments have neither), version 3 the mixer volume and pan, version 4 the SoundFont bank
@@ -220,36 +220,50 @@ pub fn decode_tuning(bytes: &[u8]) -> Result<Vec<u8>> {
 /// What a staff stores about one of its bars besides the notes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct BarProperties {
-    pub clef: Clef,
+    pub clef: BarClef,
     pub simile: Option<Simile>,
 }
 
 /// A bar without a simile sign.
+impl From<BarClef> for BarProperties {
+    fn from(clef: BarClef) -> BarProperties {
+        BarProperties { clef, simile: None }
+    }
+}
+
 impl From<Clef> for BarProperties {
     fn from(clef: Clef) -> BarProperties {
-        BarProperties { clef, simile: None }
+        BarClef::from(clef).into()
     }
 }
 
 impl From<&Bar> for BarProperties {
     fn from(bar: &Bar) -> BarProperties {
         BarProperties {
-            clef: bar.clef,
+            clef: bar.bar_clef(),
             simile: bar.simile,
         }
     }
 }
 
-/// Format version of what a staff stores about a bar: version 2 added the simile sign (#179).
-/// Only a bar with one is written as version 2.
-const BAR_VERSION: u8 = 2;
+/// Format version of what a staff stores about a bar: version 2 added the simile sign (#179),
+/// version 3 the octave sign of the clef (#177), after a simile sign that can be missing. Only
+/// a bar with one is written as that version.
+const BAR_VERSION: u8 = 3;
 
 pub fn encode_bar_properties(bar: impl Into<BarProperties>) -> Vec<u8> {
     let bar = bar.into();
-    let version = if bar.simile.is_some() { BAR_VERSION } else { 1 };
-    let mut w = Writer::with_version(3, version);
-    w.u8(bar.clef as u8);
-    if let Some(simile) = bar.simile {
+    let version = match (bar.clef.octave, bar.simile) {
+        (Some(_), _) => BAR_VERSION,
+        (None, Some(_)) => 2,
+        (None, None) => 1,
+    };
+    let mut w = Writer::with_version(4, version);
+    w.u8(bar.clef.clef as u8);
+    if let Some(octave) = bar.clef.octave {
+        w.u8(bar.simile.map_or(0, |simile| simile as u8 + 1));
+        w.u8(octave as u8);
+    } else if let Some(simile) = bar.simile {
         w.u8(simile as u8);
     }
     w.bytes
@@ -258,11 +272,13 @@ pub fn encode_bar_properties(bar: impl Into<BarProperties>) -> Vec<u8> {
 pub fn decode_bar_properties(bytes: &[u8]) -> Result<BarProperties> {
     let (mut r, version) = Reader::with_versions(bytes, "bar", BAR_VERSION)?;
     let clef = r.lookup(&CLEFS)?;
-    let simile = match version {
-        1 => None,
-        _ => Some(r.lookup(&SIMILES)?),
+    let (simile, octave) = match version {
+        1 => (None, None),
+        2 => (Some(r.lookup(&SIMILES)?), None),
+        _ => (r.option(&SIMILES)?, Some(r.lookup(&OCTAVE_SIGNS)?)),
     };
     r.finish()?;
+    let clef = BarClef { clef, octave };
     Ok(BarProperties { clef, simile })
 }
 
@@ -377,13 +393,24 @@ mod tests {
         );
         // Without a simile sign it stays as older versions read it.
         assert_eq!(encode_bar_properties(Clef::Bass), [1, Clef::Bass as u8]);
+        let octave = Some(OctaveSign::Down15);
+        for simile in [None, Some(Simile::DoubleSecond)] {
+            let clef = BarClef {
+                clef: Clef::Bass,
+                octave,
+            };
+            let bar = BarProperties { clef, simile };
+            let bytes = encode_bar_properties(bar);
+            assert_eq!(bytes[0], BAR_VERSION);
+            assert_eq!(decode_bar_properties(&bytes), Ok(bar));
+        }
         for simile in SIMILES {
             let bar = BarProperties {
-                clef: Clef::Alto,
+                clef: Clef::Alto.into(),
                 simile: Some(simile),
             };
             let bytes = encode_bar_properties(bar);
-            assert_eq!(bytes[0], BAR_VERSION);
+            assert_eq!(bytes[0], 2);
             assert_eq!(decode_bar_properties(&bytes), Ok(bar));
         }
     }

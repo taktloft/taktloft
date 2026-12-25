@@ -639,9 +639,11 @@ pub(crate) fn read_staff(
     bar_index: &HashMap<Id, usize>,
 ) -> Result<Staff, Error> {
     let map = doc.get_map(staff_name(id));
+    let default = read_default_clef(&map)?;
     let empty_bar = Bar {
         simile: None,
-        clef: read_default_clef(&map)?,
+        clef_octave: default.octave,
+        clef: default.clef,
         voices: Vec::new(),
     };
     let mut staff = Staff {
@@ -699,7 +701,9 @@ fn read_staff_entry(
             // the region.
             if let Some(&index) = bar_index.get(&bar) {
                 let stored = codec::decode_bar_properties(binary(value, "bar")?)?;
-                (staff.bars[index].clef, staff.bars[index].simile) = (stored.clef, stored.simile);
+                let bar = &mut staff.bars[index];
+                bar.set_bar_clef(stored.clef);
+                bar.simile = stored.simile;
             }
         }
         StaffKey::Voice { bar, voice } => voices.push((bar, voice)),

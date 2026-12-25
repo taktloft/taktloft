@@ -3,7 +3,9 @@
 
 //! Staves, bars, voices and beats.
 
-use crate::{Bend, Chord, Duration, Dynamic, Grace, Id, MeterRegion, Note, Score, Simile};
+use crate::{
+    Bend, Chord, Duration, Dynamic, Grace, Id, MeterRegion, Note, OctaveSign, Score, Simile,
+};
 use timing::Rational;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -25,6 +27,8 @@ pub struct Staff {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Bar {
     pub clef: Clef,
+    /// The octave sign of the clef, see [`crate::BarClef`].
+    pub clef_octave: Option<OctaveSign>,
     /// The simile sign stored here; what counts is [`crate::Score::simile`].
     pub simile: Option<Simile>,
     /// Only voices that have content, ordered by slot.
@@ -102,6 +106,9 @@ pub struct BeatMarks {
     /// A crescendo or decrescendo hairpin over the beat. Consecutive beats of a voice with the
     /// same hairpin form one, which leads to the dynamic of the beat after them.
     pub hairpin: Option<Hairpin>,
+    /// An octave sign over the beat (#178). Consecutive beats of a voice with the same one
+    /// share a dashed bracket.
+    pub octave: Option<OctaveSign>,
     /// A ring break (#697): every note of the staff still ringing from an earlier beat stops
     /// where this beat starts, and a let ring line ends before it and begins again on it.
     pub ring_break: bool,
