@@ -145,7 +145,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 .tuner-value {
   flex: none;
-  width: 84px;
+  /* In digits of the system's font, which can be wide: a fixed width in px cut the text off. */
+  width: 12ch;
   text-align: right;
   font-weight: 600;
   white-space: nowrap;
@@ -221,7 +222,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 }
 
 .tuner[data-low="true"][data-narrow="true"] .tuner-value {
-  width: 46px;
+  width: 6ch;
 }
 
 .tuner-corner {
@@ -275,5 +276,5 @@ SPDX-License-Identifier: GPL-3.0-or-later
 }
 
 .tuner[data-tight="true"] .tuner-value {
-  width: 42px;
+  width: 6ch;
 }

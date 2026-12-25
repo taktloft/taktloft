@@ -151,13 +151,16 @@ check((await page.$eval("#tuner-input", (s) => s.selectedOptions[0].textContent.
 // ---- Other sizes --------------------------------------------------------------------------------
 
 const setting = (id, value) => page.evaluate(([id, value]) => window.taktloft.settings.setSetting(id, value), [id, value]);
-/** Every row and its value lie inside the panel, without scrolling. */
-const fits = () =>
+/** The rows and values that are not wholly inside the panel, with their sizes. */
+const cutOff = () =>
   panel.evaluate((root) => {
     const room = root.getBoundingClientRect();
-    return [...root.querySelectorAll(".tuner-string, .tuner-value")].every((e) => {
+    const px = (b) => [b.left, b.top, b.right, b.bottom].map(Math.round);
+    return [...root.querySelectorAll(".tuner-string, .tuner-value")].flatMap((e) => {
       const b = e.getBoundingClientRect();
-      return b.left >= room.left - 1 && b.right <= room.right + 1 && b.top >= room.top - 1 && b.bottom <= room.bottom + 1 && e.scrollWidth <= e.clientWidth + 1;
+      const inside = b.left >= room.left - 1 && b.right <= room.right + 1 && b.top >= room.top - 1 && b.bottom <= room.bottom + 1;
+      if (inside && e.scrollWidth <= e.clientWidth + 1) return [];
+      return [{ class: e.className, text: e.textContent, box: px(b), panel: px(room), content: e.scrollWidth, width: e.clientWidth }];
     });
   });
 async function size(name, width, height, uiSize = 100, theme = "light") {
@@ -171,7 +174,8 @@ async function size(name, width, height, uiSize = 100, theme = "light") {
   await page.evaluate(() => window.taktloft.dock.show("tuner", false));
   await page.waitForFunction(() => document.querySelector(".tuner")?.clientWidth > 0, null, { timeout: 10000 });
   await cents(6);
-  check(await fits(), `${name}: every string can be read`);
+  const cut = await cutOff();
+  check(cut.length === 0, `${name}: every string can be read`, cut);
   await shot(name);
 }
 await size("dark", 1440, 900, 100, "dark");
