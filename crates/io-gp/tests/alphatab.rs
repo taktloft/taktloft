@@ -742,3 +742,32 @@ fn octave_signs_are_read() {
     assert_eq!(new[5], (None, vec![Some(Up8); 4]));
     assert_eq!(new[6], (None, vec![None, Some(Up8), None, Some(Up8)]));
 }
+
+/// In a GP5 file the grace notes of a beat are written under its sign. No test file has both, so
+/// this sets the sign's bit in one with grace notes: at the one place where it is a beat's flag.
+#[test]
+fn a_gp5_grace_note_is_under_the_sign_of_its_beat() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/alphatab/gp5/grace.gp5");
+    let bytes = std::fs::read(path).unwrap();
+    let under = Some(model::OctaveSign::Up8);
+    let mut found = 0;
+    for at in 0..bytes.len() {
+        let mut changed = bytes.clone();
+        changed[at] |= 0x10;
+        let Ok(import) = io_gp::import(&changed) else {
+            continue;
+        };
+        let staves = import.score.tracks.iter().flat_map(|t| &t.staves);
+        let beats: Vec<_> = staves
+            .flat_map(|s| &s.bars)
+            .flat_map(|b| b.beats())
+            .collect();
+        for pair in beats.windows(2) {
+            if pair[0].grace.is_some() && pair[1].marks.octave == under {
+                assert_eq!(pair[0].marks.octave, under, "byte {at}");
+                found += 1;
+            }
+        }
+    }
+    assert!(found > 0);
+}

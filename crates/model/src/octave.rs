@@ -61,7 +61,7 @@ impl OctaveSign {
 
     /// Whether it is written above the notes.
     pub fn above(self) -> bool {
-        self.octaves() > 0
+        matches!(self, OctaveSign::Up8 | OctaveSign::Up15)
     }
 }
 

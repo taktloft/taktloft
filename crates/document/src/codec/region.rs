@@ -16,7 +16,7 @@ const REGION_VERSION: u8 = 2;
 pub fn encode_region(region: &MeterRegion) -> Vec<u8> {
     let octaves = region.bars.iter().any(|b| b.bar.clef_octave.is_some());
     let version = if octaves { REGION_VERSION } else { 1 };
-    let mut w = Writer::with_version(48 + region.bars.len() * 16, version);
+    let mut w = Writer::with_version(256, version);
     w.id(region.id);
     w.id(region.first_bar);
     w.id(region.last_bar);
