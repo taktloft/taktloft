@@ -17,6 +17,7 @@ const NAMES: Record<ExportIssue, () => string> = {
   trills: m.exportIssueTrills,
   ringBreaks: m.exportIssueRingBreaks,
   fermatas: m.exportIssueFermatas,
+  octaveSigns: m.exportIssueOctaveSigns,
   automation: m.exportIssueAutomation,
   noteDynamics: m.exportIssueNoteDynamics,
   bendCurves: m.exportIssueBendCurves,

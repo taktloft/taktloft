@@ -81,11 +81,7 @@ pub fn export(
 
 fn only(mut score: Score, tracks: Option<&[usize]>) -> Score {
     if let Some(wanted) = tracks {
-        let mut index = 0;
-        score.tracks.retain(|_| {
-            index += 1;
-            wanted.contains(&(index - 1))
-        });
+        score.keep_tracks(wanted);
     }
     score
 }
@@ -97,7 +93,7 @@ fn fermata_at(bar: &MasterBar, at: Rational) -> Option<FermataKind> {
 }
 
 /// What of the song a MusicXML file can't hold as it is.
-pub fn issues(score: &Score, tracks: Option<&[usize]>) -> BTreeSet<ExportIssue> {
+pub fn issues(score: &Score, tracks: Option<&[usize]>, staves: Staves) -> BTreeSet<ExportIssue> {
     let mut found = BTreeSet::new();
     let mut add = |issue, is: bool| {
         if is {
@@ -125,7 +121,13 @@ pub fn issues(score: &Score, tracks: Option<&[usize]>) -> BTreeSet<ExportIssue> 
     // The places in each bar where the file has a note or a rest that a fermata can be over.
     let mut starts: Vec<BTreeSet<Rational>> =
         vec![[Rational::ZERO].into(); score.master_bars.len()];
-    for staff in chosen.iter().flat_map(|t| &t.staves) {
+    let written = chosen
+        .iter()
+        .flat_map(|t| t.staves.iter().map(move |s| (t, s)));
+    for (track, staff) in written {
+        let shown = shown(track, staff, staves);
+        // A staff of tab alone says the pitches by its frets.
+        let only_tab = !shown.standard && !shown.slash;
         let (written, changed) = measures(score, staff);
         for (starts, measure) in starts.iter_mut().zip(&written) {
             let pieces = measure.voices.iter().flatten();
@@ -139,6 +141,10 @@ pub fn issues(score: &Score, tracks: Option<&[usize]>) -> BTreeSet<ExportIssue> 
             .flat_map(|bar| bar.bar.beats())
         {
             add(ExportIssue::RingBreaks, beat.marks.ring_break);
+            add(
+                ExportIssue::OctaveSigns,
+                only_tab && beat.marks.octave.is_some(),
+            );
             let strum = beat.stroke.is_some_and(|s| match s.kind {
                 StrokeKind::Brush { length, early } => !length.is_zero() || early > 0,
                 _ => false,
@@ -354,18 +360,21 @@ fn divisions(times: impl Iterator<Item = Rational>) -> i64 {
     found
 }
 
+/// What the file shows of a staff.
+fn shown(track: &Track, staff: &Staff, staves: Staves) -> Notation {
+    let fretted = track.instrument.kind == InstrumentKind::Fretted && !staff.tuning.is_empty();
+    match staves {
+        Staves::Shown => track.notation.shown(fretted),
+        Staves::Tab if fretted => Notation::TAB_ONLY,
+        Staves::Standard | Staves::Tab => Notation::STANDARD_ONLY,
+    }
+}
+
 impl<'a> Part<'a> {
     fn new(score: &'a Score, track: &'a Track, index: usize, staves: Staves) -> Part<'a> {
         let mut written = Vec::new();
         for (source, staff) in track.staves.iter().enumerate() {
-            let fretted =
-                track.instrument.kind == InstrumentKind::Fretted && !staff.tuning.is_empty();
-            let shown = match staves {
-                Staves::Shown => track.notation.shown(fretted),
-                Staves::Standard => Notation::STANDARD_ONLY,
-                Staves::Tab if fretted => Notation::TAB_ONLY,
-                Staves::Tab => Notation::STANDARD_ONLY,
-            };
+            let shown = shown(track, staff, staves);
             let (standard, tab) = (shown.standard, shown.tab);
             // One staff of slashes above a grand staff, as in the layout.
             if shown.slash && (source == 0 || !standard) {
