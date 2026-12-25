@@ -63,3 +63,21 @@ fn a_part_has_the_pickup_of_the_whole_song() {
         }
     }
 }
+
+/// The step of `docs/testing/m06/02-time.md`: the bass of the test song has only a rest in the
+/// pickup.
+#[test]
+fn the_bass_of_the_test_song_starts_with_the_pickup() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/testing/m06/files");
+    let file = std::fs::read(dir.join("time.tlft")).unwrap();
+    let (song, _) = Engine::from_bytes(&file).unwrap();
+    let song = song.document().score().clone();
+    let quarter = Rational::new(1, 4);
+    assert_eq!(song.bar_length(0), quarter);
+    let staves = io_musicxml::Staves::Shown;
+    let bass = io_musicxml::export(song, Some(&[1]), staves, &mut |_| true).unwrap();
+    let (opened, _) = Engine::from_bytes(bass.as_bytes()).unwrap();
+    let read = opened.document().score();
+    assert!(read.is_pickup(0));
+    assert_eq!(read.bar_length(0), quarter);
+}

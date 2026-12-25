@@ -27,6 +27,9 @@ What is where in the song (guitar and bass, 4/4, bar numbers as in the score):
 - [ ] Click the pickup's note, then **Edit → Bar**, untick **Pickup bar**: rests fill the bar up in
       front of the note, the bar is bar 1, and all other numbers go up by one. Undo.
 - [ ] Click any other bar: the **Bar** tab has no **Pickup bar**.
+- [ ] The bass has only a rest in the pickup. Press <kbd>Ctrl</kbd>+<kbd>P</kbd>, choose
+      **MusicXML** and only the bass, save the file and open it: it still starts with a pickup of one
+      quarter note, not with a whole bar.
 - [ ] No bar line of the song is red. Delete a note in bar 4 with
       <kbd>Shift</kbd>+<kbd>Delete</kbd>: the bar line after bar 4 is red. Undo.
 
