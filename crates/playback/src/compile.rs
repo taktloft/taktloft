@@ -673,7 +673,7 @@ fn compile_track(
                         }
                         // A trill alternates with its fret, tremolo picking repeats the
                         // note; neither on a dead note or a drum.
-                        let trill_key = trill_key.filter(|&k| k < 128 && k != key && !fx.dead);
+                        let trill_key = trill_key.filter(|&k| k <= 127 && k != key && !fx.dead);
                         let trill_key = trill_key.filter(|_| rasgueado.is_empty());
                         let slices = if !rasgueado.is_empty() {
                             let most = end - start;

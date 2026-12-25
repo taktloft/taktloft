@@ -327,7 +327,8 @@ impl Gp5<'_> {
             // The fade is stored as its own flag; its direction comes with the slap byte.
             marks.fade = Some(Fade::In);
         }
-        if flags & 0x02 != 0 || (self.version < 400 && flags & 0x01 != 0) {
+        let vibratos = if self.version < 400 { 0x03 } else { 0x02 };
+        if flags & vibratos != 0 {
             marks.bar_vibrato = Some(Vibrato::Slight);
         }
         // These files don't say which pattern: the first and simplest one.

@@ -188,8 +188,15 @@ pub mod slide {
     pub const SCRAPE_DOWN: u8 = 0x40;
     /// … or away from it, towards the neck (up).
     pub const SCRAPE_UP: u8 = 0x80;
+
+    /// To the next note: shift or legato.
+    pub const TO_NEXT: u8 = 0x03;
+    /// Out of the note, down or up.
+    pub const OUT: u8 = 0x0C;
+    /// Into the note, from below or above.
+    pub const IN: u8 = 0x30;
     /// Either pick scrape.
-    pub const SCRAPE: u8 = SCRAPE_DOWN | SCRAPE_UP;
+    pub const SCRAPE: u8 = 0xC0;
 }
 
 /// The standard drum kit.

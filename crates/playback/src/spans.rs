@@ -66,11 +66,12 @@ fn let_ring_tail() -> Rational {
 /// the slide's note is written to end. A legato destination is not struck again: the slide's
 /// span goes on through it ([`Span::merged`]).
 pub(crate) fn link_slides(spans: &mut [Span]) {
-    let slides = slide::SHIFT | slide::LEGATO;
-    if !spans
-        .iter()
-        .any(|s| s.segs.last().is_some_and(|g| g.slide & slides != 0))
-    {
+    // The slide a span ends with, if it goes to the next note.
+    let slides = |s: &Span| {
+        let flags = s.segs.last()?.slide;
+        (flags & slide::TO_NEXT != 0).then_some(flags)
+    };
+    if !spans.iter().any(|s| slides(s).is_some()) {
         return;
     }
     // Spans per (staff, string) by start.
@@ -89,8 +90,8 @@ pub(crate) fn link_slides(spans: &mut [Span]) {
         }
         let mut last_key = spans[i].key;
         // A legato slide goes on into the next note, which may slide on again.
-        while let Some(flags) = spans[i].segs.last().map(|g| g.slide) {
-            let Some(string) = spans[i].string.filter(|_| flags & slides != 0) else {
+        while let Some(flags) = slides(&spans[i]) {
+            let Some(string) = spans[i].string else {
                 break;
             };
             let at = spans[i].written_end;
@@ -135,7 +136,7 @@ pub(crate) fn note_curve(span: &Span, tempo: &TempoMap) -> Option<NoteCurve> {
     // A part that is `rest` before `from`, then follows `points`, and holds its last value.
     let part = |from: f64, rest: f64, points: Vec<(f64, f64)>| {
         let mut out = Vec::with_capacity(points.len() + 1);
-        if from > 1e-3 {
+        if from > 0.0 {
             out.push((from - 1e-3, rest));
         }
         out.extend(points);
@@ -182,14 +183,15 @@ pub(crate) fn note_curve(span: &Span, tempo: &TempoMap) -> Option<NoteCurve> {
             swell.push((b, level));
         }
         // A slide in starts below or above the note and reaches it within a sixteenth.
-        if n == 0 && seg.slide & (slide::IN_FROM_BELOW | slide::IN_FROM_ABOVE) != 0 {
+        if n == 0 && seg.slide & slide::IN != 0 {
             let from = if seg.slide & slide::IN_FROM_BELOW != 0 {
                 -3.0
             } else {
                 3.0
             };
-            let time = (sec(seg.start + Rational::new(1, 16)) - a).min(0.5 * len);
-            pitch.push(vec![(a, from), (a + time, 0.0)]);
+            // The first note's start is time 0.
+            let time = sec(seg.start + Rational::new(1, 16)).min(0.5 * len);
+            pitch.push(vec![(0.0, from), (time, 0.0)]);
         }
         // A pick scrape: an instrument without a pick's noise slides the note away instead.
         if seg.slide & slide::SCRAPE != 0 {
@@ -202,7 +204,7 @@ pub(crate) fn note_curve(span: &Span, tempo: &TempoMap) -> Option<NoteCurve> {
             volume.push(part(a, 1.0, vec![(a, 1.0), (b, 0.25)]));
         }
         // A slide out leaves the note over its last part, fading away.
-        if n + 1 == span.segs.len() && seg.slide & (slide::OUT_DOWN | slide::OUT_UP) != 0 {
+        if n + 1 == span.segs.len() && seg.slide & slide::OUT != 0 {
             let time = (0.4 * len).min(0.25);
             let to = if seg.slide & slide::OUT_DOWN != 0 {
                 -5.0
@@ -247,15 +249,11 @@ pub(crate) fn let_ring(spans: &mut [Span], ring_breaks: &[(usize, Rational)]) {
     let mut order: Vec<usize> = (0..spans.len()).collect();
     order.sort_by_key(|&i| spans[i].start);
     // The next start on the same (staff, string or key), scanning backwards.
-    let mut next: HashMap<(usize, u16), Rational> = HashMap::new();
+    let mut next: HashMap<(usize, Result<u8, u8>), Rational> = HashMap::new();
     for &i in order.iter().rev() {
         let span = &spans[i];
         let (start, end, ring) = (span.start, span.end, span.let_ring);
-        let lane = (
-            span.staff,
-            span.string
-                .map_or(u16::from(span.key), |s| 0x100 | u16::from(s)),
-        );
+        let lane = (span.staff, span.string.ok_or(span.key));
         if ring {
             let limit = end + let_ring_tail();
             let mut stop = next.get(&lane).copied().unwrap_or(limit).min(limit);

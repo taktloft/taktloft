@@ -1019,6 +1019,20 @@ fn write_voices(
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_tracks_notation_is_stored_as_bits() {
+        for bits in 0..8 {
+            let notation = model::Notation {
+                standard: bits & 1 != 0,
+                tab: bits & 2 != 0,
+                slash: bits & 4 != 0,
+            };
+            assert_eq!(encode_notation(notation), bits);
+            let stored = ValueOrContainer::Value(LoroValue::I64(bits));
+            assert_eq!(decode_notation(&stored).unwrap(), notation);
+        }
+    }
+
     fn id(origin: u64, counter: u32) -> Id {
         Id { origin, counter }
     }

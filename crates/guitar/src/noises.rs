@@ -5,7 +5,7 @@
 //! pick scrape, the pick's edge along a wound string. Both are noise shaped by simple filters and
 //! go the way of the strings' sum, through the pickup or the body. Nothing allocates.
 //!
-//! The numbers are judgement, tuned by ear, not measurement
+//! The numbers are judgement, not measurement, and not yet compared by ear
 //! (knowledge/guitar-physical-model.md, "Golpe and pick scrape").
 
 use std::f64::consts::TAU;

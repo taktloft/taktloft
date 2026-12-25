@@ -97,3 +97,32 @@ fn legato_slurs() {
     let first = legato.iter().position(|&l| l).unwrap();
     assert!(!legato[first + 1], "{legato:?}");
 }
+
+/// Notes and beats with other effects have no vibrato, in the old formats too.
+#[test]
+fn other_effects_are_no_vibrato() {
+    for file in [
+        "gp3/bends.gp3",
+        "gp3/strokes.gp3",
+        "gp4/bends.gp4",
+        "gp5/bends.gp5",
+        "gp5/hammer.gp5",
+    ] {
+        let score = import(file);
+        let beats = beats(&score);
+        assert!(
+            beats
+                .iter()
+                .any(|b| b.stroke.is_some()
+                    || b.notes.iter().any(|n| n.effects != Default::default())),
+            "{file}"
+        );
+        for beat in beats {
+            assert_eq!(beat.marks.bar_vibrato, None, "{file}");
+            assert!(
+                beat.notes.iter().all(|n| n.effects.vibrato.is_none()),
+                "{file}"
+            );
+        }
+    }
+}

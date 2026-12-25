@@ -4,136 +4,16 @@
 //! The guitar techniques as the playback compiler performs them (plan §12.2): trills,
 //! tremolo picking, harmonics, bends, the whammy bar, slides, vibrato, fades and hairpins.
 
+mod common;
+
+use common::{beat, bend, compile, compile_bars, compile_on, full_bend, fx, note};
 use model::slide::{IN_FROM_BELOW, LEGATO, OUT_DOWN, SCRAPE_DOWN, SCRAPE_UP, SHIFT};
 use model::{
-    Bar, Beat, BeatMarks, Bend, Clef, Duration, Dynamic, Fade, Golpe, Hairpin, Harmonic, IdGen,
-    Instrument, InstrumentKind, KeySignature, MasterBar, Note, NoteEffects, NotePitch, NoteValue,
-    Rasgueado, Score, Staff, Stroke, StrokeDirection, StrokeKind, Track, TripletFeel, Vibrato,
-    Voice,
+    Beat, BeatMarks, Dynamic, Fade, Golpe, Hairpin, Harmonic, IdGen, InstrumentKind, Note,
+    NoteEffects, NotePitch, NoteValue, Rasgueado, Stroke, StrokeDirection, StrokeKind, Vibrato,
 };
-use playback::{Part, Performance};
-use timing::{Rational, TimeSignature};
-
-/// A written note: string 0 (low E, key 40), fret, effects.
-fn note(ids: &mut IdGen, string: u8, fret: u8, effects: NoteEffects) -> Note {
-    Note {
-        id: ids.next_id(),
-        pitch: NotePitch::Fretted { string, fret },
-        tied: false,
-        effects,
-    }
-}
-
-fn beat(ids: &mut IdGen, value: NoteValue, marks: BeatMarks, notes: Vec<Note>) -> Beat {
-    Beat {
-        id: ids.next_id(),
-        duration: Duration {
-            value,
-            dots: 0,
-            tuplet: None,
-        },
-        grace: None,
-        dynamic: Dynamic::MF,
-        stroke: None,
-        marks,
-        chord: None,
-        lyrics: Vec::new(),
-        text: String::new(),
-        notes,
-    }
-}
-
-/// One 4/4 bar at 120 quarters per minute (a quarter is half a second) of `beats`, on a
-/// standard-tuned six-string guitar.
-fn compile(beats: Vec<Beat>) -> Part {
-    compile_bars(vec![beats])
-}
-
-/// Like [`compile`], one 4/4 bar per entry of `bars`.
-fn compile_bars(bars: Vec<Vec<Beat>>) -> Part {
-    compile_on(InstrumentKind::Fretted, Vec::new(), bars)
-}
-
-/// Like [`compile_bars`], on an instrument of `kind` with these drum pieces.
-fn compile_on(kind: InstrumentKind, pieces: Vec<model::DrumPiece>, bars: Vec<Vec<Beat>>) -> Part {
-    let mut ids = IdGen::default();
-    let score = Score {
-        master_bars: (0..bars.len())
-            .map(|_| MasterBar {
-                id: ids.next_id(),
-                time_signature: TimeSignature {
-                    numerator: 4,
-                    denominator: 4,
-                },
-                key_signature: KeySignature::default(),
-                repeat_start: false,
-                repeat_end: None,
-                alternate_endings: 0,
-                targets: Vec::new(),
-                jumps: Vec::new(),
-                triplet_feel: TripletFeel::None,
-                double_bar: false,
-                free_time: false,
-                fermatas: Vec::new(),
-                pickup: false,
-            })
-            .collect(),
-        tracks: vec![Track {
-            drum_lanes: None,
-            notation: Default::default(),
-            humanize: Default::default(),
-            id: ids.next_id(),
-            name: String::new(),
-            short_name: String::new(),
-            color: [0; 3],
-            instrument: Instrument {
-                kind,
-                gp_type: String::new(),
-                midi_program: 29,
-                midi_bank: 0,
-                drum_pieces: pieces,
-                pickup: None,
-                gp_sound: model::GpSound::default(),
-            },
-            staves: vec![Staff {
-                id: ids.next_id(),
-                tuning: vec![40, 45, 50, 55, 59, 64],
-                capo_fret: 0,
-                bars: bars
-                    .into_iter()
-                    .map(|beats| Bar {
-                        simile: None,
-                        clef_octave: None,
-                        clef: Clef::Treble,
-                        voices: vec![Voice { slot: 0, beats }],
-                    })
-                    .collect(),
-                regions: Vec::new(),
-                chords: Vec::new(),
-            }],
-        }],
-        ..Score::default()
-    };
-    Performance::compile(&score).parts.remove(0)
-}
-
-fn fx() -> NoteEffects {
-    NoteEffects::default()
-}
-
-fn bend(points: [(f32, f32); 4]) -> Bend {
-    Bend {
-        origin: points[0],
-        middle1: points[1],
-        middle2: points[2],
-        destination: points[3],
-    }
-}
-
-/// A bend as the editor writes a full bend: up a whole tone, reached at 30 % and held.
-fn full_bend() -> Bend {
-    bend([(0.0, 0.0), (30.0, 100.0), (30.0, 100.0), (60.0, 100.0)])
-}
+use playback::Part;
+use timing::Rational;
 
 #[test]
 fn a_trill_alternates_in_sixteenths() {
@@ -1035,6 +915,23 @@ fn a_rasgueado_strikes_the_chord_once_for_each_finger() {
         assert!((low[k].0 - dead[k].0).abs() <= 0.5 * (to - from) + 1e-9);
         // A dead note is short in every stroke.
         assert!(dead[k].1 < 0.07);
+    }
+    // Palm-muted strokes later in the bar are short too.
+    let rest = beat(&mut ids, NoteValue::Quarter, BeatMarks::default(), vec![]);
+    let muted = NoteEffects {
+        palm_mute: true,
+        ..fx()
+    };
+    let muted = vec![note(&mut ids, 0, 5, muted)];
+    let marks = BeatMarks {
+        rasgueado: Some(Rasgueado::Ii),
+        ..BeatMarks::default()
+    };
+    let part = compile(vec![rest, beat(&mut ids, NoteValue::Half, marks, muted)]);
+    assert_eq!(part.notes.len(), 2);
+    for (k, n) in part.notes.iter().enumerate() {
+        assert!((n.start - 0.5 - 0.5 * k as f64).abs() < 1e-6);
+        assert!((n.length - 0.125).abs() < 1e-6, "{}", n.length);
     }
     // Without the mark the chord is struck once.
     let plain = vec![note(&mut ids, 0, 5, fx())];

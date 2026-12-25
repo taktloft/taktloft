@@ -48,13 +48,12 @@ pub fn rasgueado(
             let at = seconds(start);
             let most = 0.5 * (seconds(end) - at);
             let stroke = Stroke { direction, kind };
-            let mut offsets = across(beat, stroke, velocity, at, |l| seconds(start + l) - at);
+            let mut offsets = across(beat, stroke, velocity, at, &seconds);
             // All strings are struck well before the next stroke.
             let widest = offsets.iter().flatten().copied().fold(0.0, f64::max);
-            if widest > most {
-                for offset in offsets.iter_mut().flatten() {
-                    *offset *= most / widest;
-                }
+            let scale = (most / widest).min(1.0);
+            for offset in offsets.iter_mut().flatten() {
+                *offset *= scale;
             }
             RasgueadoStroke {
                 start,

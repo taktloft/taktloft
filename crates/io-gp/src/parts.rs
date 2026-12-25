@@ -24,8 +24,6 @@ pub(crate) fn apply(data: &[u8], score: &mut Score, info: &mut FileInfo) {
         return;
     };
     for (track, &flags) in score.tracks.iter_mut().zip(flags) {
-        // Guitar Pro shows standard notation when no bit is set (alphaTab does the same).
-        let flags = if flags & 0x0f == 0 { 0x01 } else { flags };
         if flags & 0x08 != 0 {
             *info
                 .not_imported
@@ -33,7 +31,8 @@ pub(crate) fn apply(data: &[u8], score: &mut Score, info: &mut FileInfo) {
                 .or_default() += 1;
         }
         track.notation = Notation {
-            // Numbered notation alone: standard notation stands in for it.
+            // Guitar Pro shows standard notation when no bit is set (alphaTab does the same), and
+            // it stands in for numbered notation alone.
             standard: flags & 0x01 != 0 || flags & 0x07 == 0,
             tab: flags & 0x02 != 0,
             slash: flags & 0x04 != 0,
