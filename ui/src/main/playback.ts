@@ -127,6 +127,8 @@ export function installPlayback(transport: Transport, view: ScoreView, app: AppS
 
   /** The start under way: the player has it, its answer isn't here yet. The music may sound. */
   let starting: Promise<boolean> | null = null;
+  /** How often playing was started: an answer that comes late may be about music before it. */
+  let starts = 0;
 
   /** Starts playing at beat `beat` of master bar `bar` (null: the bar's start). */
   async function play(bar: number, beat: Id | null, keep = false): Promise<boolean> {
@@ -141,6 +143,7 @@ export function installPlayback(transport: Transport, view: ScoreView, app: AppS
 
   async function startPlaying(bar: number, beat: Id | null, keep: boolean): Promise<boolean> {
     const loop = view.looping ? view.loopSpan() : null;
+    starts++;
     try {
       await transport.play(
         bar,
@@ -176,13 +179,14 @@ export function installPlayback(transport: Transport, view: ScoreView, app: AppS
     const at = lastPosition;
     const start = at ? { bar: at.bar, beat: null } : playStart();
     const loop = view.looping ? view.loopSpan() : null;
+    const before = starts;
     try {
       await transport.play(start.bar, { ...practice.playSettings(true), loop: loop ?? undefined, keep: true }, start.beat);
     } catch (error) {
       status.textContent = m.playError({ message: String(error) });
     }
-    // Stopped meanwhile: it stays so.
-    if (!playing) await transport.pause();
+    // Stopped meanwhile: it stays so, unless it was started again since.
+    if (!playing && starts === before) await transport.pause();
   }
   const changeSoon = createLatest(change, CHANGE_MS);
   const practice = installPractice(transport, app, () => {
@@ -278,6 +282,8 @@ export function installPlayback(transport: Transport, view: ScoreView, app: AppS
   });
   stopButton.addEventListener("click", () => {
     if (playing) void stopPlay();
+    // Paused: the trainer starts over too.
+    else practice.startOver();
     canvas.focus();
   });
 

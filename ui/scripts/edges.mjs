@@ -92,6 +92,25 @@ async function open(width, height, size) {
   return { page, errors };
 }
 
+/** Waits until a panel that was shown has its place and size: a floating one gets them a few
+ * drawn frames later, which takes a slow machine longer than any fixed time. What still changes
+ * after five seconds is checked as it is. */
+async function settle(page) {
+  await page.waitForTimeout(250);
+  await page.evaluate(async () => {
+    const boxes = () =>
+      [...document.querySelectorAll(".dv-groupview, .dv-tabs-container")].map((el) => Object.values(el.getBoundingClientRect().toJSON()).join()).join(";");
+    const start = performance.now();
+    let last = boxes();
+    for (let same = 0; same < 5 && performance.now() - start < 5000; ) {
+      await new Promise(requestAnimationFrame);
+      const now = boxes();
+      same = now === last ? same + 1 : 0;
+      last = now;
+    }
+  });
+}
+
 /** The controls under `root` (a selector; the whole page when null) that can't be reached or
  * clicked, and how the page scrolls. Runs in the page. */
 function inspect(rootSelector) {
@@ -302,7 +321,7 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
     for (const id of PANELS) {
       const was = await page.evaluate((p) => window.taktloft.dock.isVisible(p), id);
       await page.evaluate((p) => window.taktloft.dock.show(p, true), id);
-      await page.waitForTimeout(250);
+      await settle(page);
       const where = `${label} ${id}`;
       const visible = await page.evaluate((p) => window.taktloft.dock.isVisible(p), id);
       check(visible, where, "the panel shows");
@@ -320,13 +339,13 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
       const where = `${label} tuning`;
       const was = await page.evaluate(() => window.taktloft.dock.isVisible("inspector"));
       await page.evaluate(() => window.taktloft.dock.show("inspector", true));
-      await page.waitForTimeout(250);
+      await settle(page);
       try {
         // A DOM click: at the smallest sizes the toolbar can cover the tabs (checked above).
         await page.getByRole("tab", { name: "Track", exact: true }).first().evaluate((el) => el.click());
         // In a strip (#726) the section is one line that opens a box with its controls: once it has
         // been drawn in full and found too tall.
-        await page.waitForTimeout(250);
+        await settle(page);
         const line = page.locator('.edit-line[data-section="track.tuning"] > button').first();
         const boxed = (await line.count()) > 0;
         if (boxed) await line.evaluate((el) => el.click());
@@ -355,7 +374,7 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
     {
       const was = await page.evaluate(() => window.taktloft.dock.isVisible("inspector"));
       await page.evaluate(() => window.taktloft.dock.show("inspector", true));
-      await page.waitForTimeout(250);
+      await settle(page);
       for (const [tab, name, selector] of [
         ["Note", "note values", '[data-group="durations"] [aria-haspopup]:last-child'],
         ["Note", "any tuplet", '[data-group="durations"] [aria-label^="Any tuplet"]'],
@@ -371,7 +390,7 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
           if ((await button.getAttribute("aria-selected")) !== "true") {
             await button.evaluate((el) => el.click());
             // The sections settle: see the tuning below.
-            await page.waitForTimeout(250);
+            await settle(page);
           }
           await page.locator(selector).first().evaluate((el) => el.click(), null, { timeout: 5000 });
         });
@@ -394,7 +413,7 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
         }, edge);
         for (const tab of ["Note", "Bar", "Track", "Song"]) {
           await page.getByRole("tab", { name: tab, exact: true }).first().evaluate((el) => el.click());
-          await page.waitForTimeout(250);
+          await settle(page);
           await checkPart(page, `${label} edit ${place} ${tab}`, ".inspector", true);
           if (shots) await page.screenshot({ path: `${shots}/${label}-edit-${place}-${tab}.png` });
         }
@@ -468,7 +487,7 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
     // Page and style (#146): every subject, also as a narrow, low and floating panel.
     {
       await page.evaluate(() => window.taktloft.dock.show("pagestyle", true));
-      await page.waitForTimeout(250);
+      await settle(page);
       for (const subject of ["page", "header", "spacing", "text", "chords", "notation"]) {
         const list = page.locator(".style-subject");
         if (await list.count()) await list.selectOption(subject);
@@ -493,7 +512,7 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
     // The settings (#745): every topic and a search, in the panel and in the start page's dialog.
     const topics = await page.evaluate(() => window.taktloft.settings.SETTING_TOPICS.map((t) => t.id));
     await page.evaluate(() => window.taktloft.dock.show("settings", true));
-    await page.waitForTimeout(250);
+    await settle(page);
     for (const topic of topics) {
       await page.evaluate((id) => window.taktloft.settings.showTopic(id), topic);
       await page.waitForTimeout(80);
