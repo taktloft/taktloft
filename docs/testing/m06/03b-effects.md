@@ -41,10 +41,10 @@ slashes alone; the drums show slashes in every second bar.
       The wide vibratos swing further; the golpes knock (a conga on the SoundFont), also on the rests;
       the rasgueados are quick strums one after the other; the scrape goes down, then up; under the
       slur only the first note is struck.
-- [ ] **Edit → Note → Technique → More…**: click each new tile on a note of bar 1. The mark appears; a
-      second click takes it away.
-- [ ] Click **Rasg.** on a chord and choose other **Rasgueado fingers** below the tiles: the text in the
-      score and the rhythm of the strokes change.
+- [ ] **Edit → Note → Technique → ▾**: choose each technique below the line on a note
+      of bar 1. The mark appears; a second click takes it away.
+- [ ] Choose **Strum → ▾ → Rasgueado** on a chord and choose other **Rasgueado
+      fingers** below the tiles: the text in the score and the rhythm of the strokes change.
 - [ ] The slur over the bar line between bars 7 and 8 is one arch, on the staff and in the tab.
 - [ ] Select four beats and click **Legato**: one slur from the first to the last. Do the same with three
       whole bars: one long arch. In the page view, narrow the window until a line ends inside it: it
