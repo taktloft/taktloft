@@ -361,7 +361,12 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
         ["Bar", "signs and jumps", '[data-group="signs"] [aria-haspopup]'],
       ]) {
         await checkDialog(page, `${label} box ${name}`, ".edit-popover", async () => {
-          await page.getByRole("tab", { name: tab, exact: true }).first().evaluate((el) => el.click());
+          const button = page.getByRole("tab", { name: tab, exact: true }).first();
+          if ((await button.getAttribute("aria-selected")) !== "true") {
+            await button.evaluate((el) => el.click());
+            // The sections settle: see the tuning below.
+            await page.waitForTimeout(250);
+          }
           await page.locator(selector).first().evaluate((el) => el.click(), null, { timeout: 5000 });
         });
       }
