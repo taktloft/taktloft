@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-23
+updated: 2026-12-25
 area: formats
 ---
 
@@ -93,7 +93,8 @@ duration, pitch, tie), bars and tunings equal the GP7 files' (**verified**, 2026
   voice is a single beat whose status byte has bit 0x02 clear.
 - **Beat:** flags (0x01 dotted, 0x02 chord, 0x04 text, 0x08 effects, 0x10 mix table, 0x20
   tuplet, 0x40 status), duration as int8 (−2 whole … 4 sixty-fourth), tuplet as int32 (3, 5, 6,
-  7, 9–13), string bits (0x40 = first, highest string), int16 flags2 (beaming, ottava).
+  7, 9–13), string bits (0x40 = first, highest string), int16 flags2 (beaming, and the
+  octave signs: [gpif-notation-marks](gpif-notation-marks.md)).
 - **Mix table change** (beat flag 0x10): instrument (s8), RSE bank (16 bytes, ≥ 5.00), volume,
   balance, chorus, reverb, phaser, tremolo (s8 each, negative = unchanged), tempo name, tempo
   (int32); then one duration byte per set parameter, for the tempo also a hide-tempo byte
@@ -159,5 +160,6 @@ file too are equal; **reported** otherwise.
 
 ## Changelog
 
+- 2026-12-25: octave signs linked (#178). Rest unchecked since 2026-12-23.
 - 2026-12-23: Guitar Pro 3 and 4 (#158); GP6 drums from a real file (#163).
 - 2026-12-05: split out of gp-file-format (#405); GP5 mix-table and note-effect text condensed.

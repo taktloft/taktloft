@@ -3,6 +3,7 @@
 
 //! Beats and their notes.
 
+use super::later_marks::{decode_later_marks, encode_later_marks, later_marks};
 use super::tables::{DYNAMICS, GRACES, NOTE_VALUES};
 use super::{Reader, Result, Writer};
 use model::{
@@ -14,16 +15,21 @@ use model::{
 /// version 3 the beat marks (tremolo picking, fade, slap, whammy bar) and the trill, version
 /// 4 the per-note dynamic (`HAS_DYNAMIC`), version 5 the chord reference, version 6 the lyrics,
 /// version 7 the hairpin, version 8 the ring break, version 9 the free text and how early a
-/// strum is, version 10 a tuplet inside another one (#181). Only a beat that has a chord is written as
+/// strum is, version 10 a tuplet inside another one (#181), version 11 the later marks
+/// (module `later_marks`, #178). Only a beat that has a chord is written as
 /// version 5 (the reference follows the marks), only one with lyrics as version 6 (a flags
 /// byte, the chord reference if flagged, then the lyric lines), only one with a hairpin as
 /// version 7 (as version 6, with the hairpin's byte after the marks), only one with a ring
 /// break as version 8 (as version 7, and bit 7 of the marks byte), only one with a text or an early strum
 /// as version 9 (as version 8, with two bytes after a brush's length and the text after the
 /// lyric lines), only one in a nested tuplet as version 10 (as version 9, with the outer ratio
-/// after the inner one); the others stay version 4.
+/// after the inner one), only one with a later mark as version 11 (as version 10, with the
+/// outer ratio 0 if there is none and the later marks after the text); the others stay
+/// version 4.
 /// Builds of version 7 read bit 7 as damage, so a break needs a version of its own.
-const BEAT_VERSION: u8 = 10;
+pub(super) const BEAT_VERSION: u8 = 11;
+/// The version of a beat in a nested tuplet without later marks.
+const BEAT_VERSION_NESTED: u8 = 10;
 /// The version of a beat with a text or an early strum, and no tuplet in a tuplet.
 const BEAT_VERSION_TEXT: u8 = 9;
 /// The version of a beat with a ring break, no text and no early strum.
@@ -36,6 +42,7 @@ const BEAT_VERSION_LYRICS: u8 = 6;
 const BEAT_VERSION_PLAIN: u8 = 4;
 /// The version of a beat with a chord and no lyrics.
 const BEAT_VERSION_CHORD: u8 = 5;
+
 /// Version 6 flag: the beat has a chord reference.
 const BEAT_HAS_CHORD: u8 = 1;
 
@@ -61,8 +68,11 @@ pub fn encode_beat(beat: &Beat) -> Vec<u8> {
         .stroke
         .is_some_and(|s| matches!(s.kind, StrokeKind::Brush { early, .. } if early != 0));
     let outer = beat.duration.tuplet.and_then(|t| t.outer);
-    let version = if outer.is_some() {
+    let later = later_marks(&beat.marks);
+    let version = if later != 0 {
         BEAT_VERSION
+    } else if outer.is_some() {
+        BEAT_VERSION_NESTED
     } else if early_strum || !beat.text.is_empty() {
         BEAT_VERSION_TEXT
     } else if beat.marks.ring_break {
@@ -87,9 +97,9 @@ pub fn encode_beat(beat: &Beat) -> Vec<u8> {
     };
     w.u8(actual);
     w.u8(normal);
-    if let Some(outer) = outer {
-        w.u8(outer.actual);
-        w.u8(outer.normal);
+    if version >= BEAT_VERSION_NESTED {
+        w.u8(outer.map_or(0, |outer| outer.actual));
+        w.u8(outer.map_or(0, |outer| outer.normal));
     }
     w.u8(match beat.grace {
         None => 0,
@@ -123,6 +133,9 @@ pub fn encode_beat(beat: &Beat) -> Vec<u8> {
     }
     if version >= BEAT_VERSION_TEXT {
         w.text(&beat.text);
+    }
+    if version >= BEAT_VERSION {
+        encode_later_marks(&mut w, &beat.marks);
     }
     w.u8(beat.notes.len() as u8);
     for note in &beat.notes {
@@ -212,6 +225,7 @@ fn decode_marks(r: &mut Reader, ring_break_allowed: bool) -> Result<BeatMarks> {
             None
         },
         hairpin: None,
+        octave: None,
         ring_break: code & 0x80 != 0,
     })
 }
@@ -341,9 +355,10 @@ pub fn decode_beat(bytes: &[u8]) -> Result<Beat> {
         (0, _) | (_, 0) => return Err(r.damaged()),
         _ => Some(Tuplet::new(actual, normal)),
     };
-    let tuplet = if version >= BEAT_VERSION {
+    let tuplet = if version >= BEAT_VERSION_NESTED {
         let outer = Ratio::new(r.u8()?, r.u8()?);
         match tuplet {
+            _ if version > BEAT_VERSION_NESTED && (outer.actual, outer.normal) == (0, 0) => tuplet,
             Some(inner) if outer.actual > 0 && outer.normal > 0 => Some(inner.inside(outer)),
             _ => return Err(r.damaged()),
         }
@@ -398,6 +413,9 @@ pub fn decode_beat(bytes: &[u8]) -> Result<Beat> {
     } else {
         String::new()
     };
+    if version >= BEAT_VERSION {
+        decode_later_marks(&mut r, &mut marks)?;
+    }
     let note_count = r.u8()?;
     let mut notes = Vec::with_capacity(usize::from(note_count));
     for _ in 0..note_count {
@@ -524,6 +542,7 @@ mod tests {
                     destination: (100.0, 0.0),
                 }),
                 hairpin: None,
+                octave: None,
                 ring_break: false,
             },
             chord: Some(id(77)),

@@ -11,7 +11,7 @@
 // (inspector/note-tab.tsx) and the focus layout's edit bar (focus.tsx) show them.
 
 import { For, type JSX } from "solid-js";
-import type { Changes, DurationJson, FermataName, Inspection, Tri } from "../bridge/api";
+import type { Changes, DurationJson, FermataName, Inspection, OctaveName, Tri } from "../bridge/api";
 import type { EditorHandle } from "../editor";
 import { editorApi } from "../editor-api";
 import type { IconName } from "../icon";
@@ -223,6 +223,23 @@ const fermatas: Item[] = [
   fermata("long", () => m.paletteFermataLong(), "\uE4C6"),
 ];
 
+/** The octave signs (#178) over the selected beats. The notes stay: they are written further down
+ *  (or up). */
+const octave = (name: OctaveName, label: () => string, glyph: string): Item => ({
+  label,
+  glyph,
+  run: () => undefined,
+  state: (d) => tri(beats(d)?.octave, (v) => v === name),
+  set: (on) => ({ beatEffects: { octave: on ? name : null } }),
+});
+
+const octaves: Item[] = [
+  octave("8va", () => m.paletteOctaveUp(), "\uE511"),
+  octave("8vb", () => m.paletteOctaveDown(), "\uE51C"),
+  octave("15ma", () => m.paletteTwoOctavesUp(), "\uE515"),
+  octave("15mb", () => m.paletteTwoOctavesDown(), "\uE51D"),
+];
+
 const dynamics: Item[] = [
   ...DYNAMICS.map(
     (name, a): Item => ({
@@ -235,6 +252,7 @@ const dynamics: Item[] = [
   hairpin("crescendo", () => m.paletteCrescendo(), "\uE53E"),
   hairpin("decrescendo", () => m.paletteDecrescendo(), "\uE53F"),
   ...fermatas,
+  ...octaves,
 ];
 
 const fx = (id: string, label: () => string, text: () => string, more?: Partial<Item>): Item => ({

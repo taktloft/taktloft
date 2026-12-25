@@ -102,6 +102,7 @@ fn compile_on(kind: InstrumentKind, pieces: Vec<model::DrumPiece>, bars: Vec<Vec
                     .into_iter()
                     .map(|beats| Bar {
                         simile: None,
+                        clef_octave: None,
                         clef: Clef::Treble,
                         voices: vec![Voice { slot: 0, beats }],
                     })

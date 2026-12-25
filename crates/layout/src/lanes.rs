@@ -39,6 +39,9 @@ pub(super) const FREE_TEXT_BASELINE: f32 = 1.4;
 /// Fermatas above a staff.
 pub(super) const FERMATA_LANE: f32 = 2.2;
 pub(super) const FERMATA_BASELINE: f32 = 1.8;
+/// Octave signs above and below a five-line staff.
+pub(super) const OCTAVE_LANE: f32 = 2.2;
+pub(super) const OCTAVE_BASELINE: f32 = 1.8;
 pub(super) const VOLTA_LANE: f32 = 2.0;
 pub(super) const DIRECTION_LANE: f32 = 2.6;
 /// Distance between the rows of a lane of directions.
@@ -98,6 +101,11 @@ pub struct Lanes {
     /// Fermatas: the bottom of the signs, under the free text. Every staff has them, as `text`
     /// on the upper of its two drawn ones.
     pub fermata: Option<f32>,
+    /// Octave signs (8va, 15ma) above a five-line staff: the baseline of the sign, under the
+    /// fermatas. `None` when the staff has none.
+    pub octave_above: Option<f32>,
+    /// 8vb and 15mb below it, above the dynamics.
+    pub octave_below: Option<f32>,
     /// Dynamics (ppp … fff) and hairpins, below the staff that also has the lyrics, right
     /// under its notes: the baseline of the marks. `None` when the staff has none to show, or
     /// the stylesheet hides them ([`Switch::HideDynamics`]).
@@ -123,6 +131,8 @@ impl Lanes {
             &mut self.marks,
             &mut self.whammy,
             &mut self.fermata,
+            &mut self.octave_above,
+            &mut self.octave_below,
             &mut self.text,
             &mut self.dynamics,
             &mut self.lyrics,
@@ -139,6 +149,7 @@ impl Lanes {
     /// The lanes above the staff, without the dynamics and lyrics below it.
     pub(crate) fn techniques(self) -> Lanes {
         Lanes {
+            octave_below: None,
             dynamics: None,
             lyrics: None,
             lyric_lines: 0,
@@ -372,6 +383,9 @@ pub(super) struct Uses {
     /// A dynamic is drawn somewhere: a beat with notes is not *mf* (the dynamic a staff
     /// starts with), so it or the beat after it shows one; or a beat has a hairpin.
     pub(super) dynamics: bool,
+    /// An octave sign above the staff, and one below it.
+    pub(super) octave_above: bool,
+    pub(super) octave_below: bool,
 }
 
 impl Uses {
@@ -391,6 +405,8 @@ impl Uses {
                     && beat
                         .stroke
                         .is_some_and(|s| s.kind == model::StrokeKind::Pick));
+            uses.octave_above |= beat.marks.octave.is_some_and(OctaveSign::above);
+            uses.octave_below |= beat.marks.octave.is_some_and(|sign| !sign.above());
             uses.whammy |= beat.marks.whammy.is_some();
             uses.text |= !beat.text.is_empty();
             uses.lyric_lines = uses.lyric_lines.max(beat.lyrics.len() as u8);
@@ -417,6 +433,12 @@ impl Uses {
             || (self.bend && lanes.bend.is_none())
             || (self.marks && lanes.marks.is_none())
             || (self.whammy && lanes.whammy.is_none())
+    }
+
+    /// Whether an octave sign is drawn on the five-line staff that has `lanes`, and has no room.
+    pub(super) fn lacks_octave_in(&self, lanes: &Lanes) -> bool {
+        (self.octave_above && lanes.octave_above.is_none())
+            || (self.octave_below && lanes.octave_below.is_none())
     }
 
     /// Whether the lyrics used here need more lines than `lanes` has, or a dynamic or a text

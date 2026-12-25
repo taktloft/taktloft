@@ -13,11 +13,7 @@ impl<'a> Builder<'a, '_> {
     pub(super) fn draw_clef_and_key(&mut self, staff: StaffLayout, header: &Header) {
         let layout = self.cx.layout;
         let model = usize::from(staff.model);
-        let clef = self
-            .bars
-            .iter()
-            .find(|b| b.model == model)
-            .map_or(model::Clef::Treble, |b| b.bar.clef);
+        let clef = self.first_clef(model);
         let octave_up = layout.model_staves[model].octave_up;
         if header.show_clef {
             match staff.kind {
@@ -41,14 +37,7 @@ impl<'a> Builder<'a, '_> {
                     color::INK,
                 ),
                 StaffKind::Standard => {
-                    let info = clef_info(clef, octave_up);
-                    self.display.glyph(
-                        info.glyph,
-                        header.clef_x,
-                        staff.top + info.position as f32 * 0.5,
-                        MUSIC,
-                        color::INK,
-                    );
+                    self.draw_clef(staff, clef, header.clef_x, MUSIC);
                 }
             }
         }

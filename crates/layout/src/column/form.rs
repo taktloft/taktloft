@@ -25,6 +25,9 @@ const DIRECTION_TEXT: f32 = 1.3;
 const DIRECTION_SIGN: f32 = 3.0;
 const REPEAT_COUNT_TEXT: f32 = 1.1;
 
+/// What an end repeat sign takes of the column's end: dots, thin and thick line.
+pub(super) const REPEAT_END_WIDTH: f32 = THICK_BAR + 0.4 + THIN_BAR + 0.3 + 0.4;
+
 impl Builder<'_, '_> {
     /// The width of the start repeat sign this column begins with, or 0.
     pub(super) fn repeat_start_width(&self) -> f32 {

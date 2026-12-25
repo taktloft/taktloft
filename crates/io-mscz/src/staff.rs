@@ -4,10 +4,11 @@
 //! The content of a staff: its measures with their voices, and what is written around the notes.
 
 use io_musicxml::xml::{Node, attribute, child, children, content, elements, number, text};
-use model::{ImportIssue, ImportReport, Ratio};
+use model::{ImportIssue, ImportReport, OctaveSign, Ratio};
 use timing::Rational;
 
 use crate::chord::{self, Curve, Event, Play, Tuplet, Value};
+use crate::octaves::{self, Raised};
 use crate::part::Player;
 use crate::place::{Place, add, fraction};
 use crate::text::{self, TempoText};
@@ -16,6 +17,8 @@ use crate::{Result, damaged};
 pub(crate) const VOICES: usize = 4;
 /// The most lines over the notes at a time.
 const MAX_LINES: usize = 64;
+/// Octave signs over a staff: every note looks at all of them.
+const MAX_SIGNS: usize = 1000;
 /// Notes that repeat signs may add to a song.
 const MAX_REPEATED: usize = 200_000;
 
@@ -27,6 +30,8 @@ pub(crate) enum Mark {
     Dynamic(String),
     /// Louder, softer, or the end of one of them; with a number that both ends have.
     Wedge(Option<bool>, usize),
+    /// An octave sign or, with 0 octaves, its end.
+    Octave(i32, usize),
     Tempo {
         text: Shown,
         quarters: f64,
@@ -174,6 +179,9 @@ struct Reader<'a> {
     /// Ends of hairpins that lie ahead.
     ends: Vec<(Place, Placed)>,
     wedges: usize,
+    /// The octave signs of the staff, and those of the staff it shows as tab.
+    raised: Vec<Raised>,
+    linked: &'a [Raised],
     measures: Vec<Measure>,
     /// Which measures repeat others, and which.
     repeats: Vec<(usize, usize)>,
@@ -184,9 +192,9 @@ pub(crate) fn read(
     staff: Node,
     player: &Player,
     lengths: &[Rational],
-    old: bool,
+    (old, linked): (bool, &[Raised]),
     report: &mut ImportReport,
-) -> Result<Vec<Measure>> {
+) -> Result<(Vec<Measure>, Vec<Raised>)> {
     let mut reader = Reader {
         player,
         report,
@@ -195,6 +203,8 @@ pub(crate) fn read(
         lines: Vec::new(),
         ends: Vec::new(),
         wedges: 0,
+        raised: Vec::new(),
+        linked,
         measures: Vec::new(),
         repeats: Vec::new(),
     };
@@ -203,10 +213,10 @@ pub(crate) fn read(
     }
     reader.place_ends();
     reader.repeat()?;
-    let mut measures = reader.measures;
+    let (mut measures, raised) = (reader.measures, reader.raised);
     crate::bends::apply(&mut measures);
     hammers(&mut measures, report);
-    Ok(measures)
+    Ok((measures, raised))
 }
 
 /// Tuplets inside one another as one, if it changes anything and its numbers aren't too large.
@@ -478,7 +488,8 @@ impl Reader<'_> {
             event.length = Rational::ZERO;
             event.tuplet = None;
         }
-        event.notes = chord::notes(node, self.player, self.old, self.report);
+        let raised = octaves::raised(&self.raised, self.linked, place);
+        event.notes = chord::notes(node, self.player, (self.old, raised), self.report);
         event.play = chord::play(node, self.report);
         for spanner in children(node, "Spanner") {
             if let Some(("Slur", to)) = chord::starting(spanner) {
@@ -543,23 +554,28 @@ impl Reader<'_> {
             "HairPin" => {
                 let line = child(node, "HairPin");
                 let kind: u8 = line.and_then(|l| number(l, "subtype")).unwrap_or(0);
-                self.wedges += 1;
-                let number = self.wedges;
-                self.mark(
-                    place,
-                    voice,
-                    Mark::Wedge(Some(kind.is_multiple_of(2)), number),
-                );
-                let mut end = until;
-                if end.at.is_zero() && end.measure > place.measure {
-                    // At the end of the measure before.
-                    end = self.end_of(end.measure - 1);
-                }
-                let (at, mark) = (end.at, Mark::Wedge(None, number));
-                self.ends.push((end, Placed { at, voice, mark }));
+                self.line_mark((place, until), voice, |number, starts| {
+                    Mark::Wedge(starts.then_some(kind.is_multiple_of(2)), number)
+                });
             }
             "GradualTempoChange" => self.report.add(ImportIssue::Tempo),
-            "Ottava" => self.report.add(ImportIssue::OctaveMarks),
+            "Ottava" if self.player.drums => {}
+            "Ottava" => {
+                let octaves = octaves::octaves(node);
+                if OctaveSign::from_octaves(octaves).is_none() {
+                    self.report.add(ImportIssue::OctaveMarks);
+                }
+                if octaves != 0 && self.raised.len() < MAX_SIGNS {
+                    self.raised.push(Raised {
+                        from: place,
+                        until,
+                        octaves,
+                    });
+                    self.line_mark((place, until), voice, |number, starts| {
+                        Mark::Octave(if starts { octaves } else { 0 }, number)
+                    });
+                }
+            }
             "Pedal" => self.report.add(ImportIssue::Pedal),
             "Rasgueado" => self.report.add(ImportIssue::Rasgueado),
             "PickScrape" => self.report.add(ImportIssue::Ornaments),
@@ -572,6 +588,25 @@ impl Reader<'_> {
             }
             _ => {}
         }
+    }
+
+    /// The two ends of a line under or over the staff, with a number of their own.
+    fn line_mark(
+        &mut self,
+        (from, until): (Place, Place),
+        voice: usize,
+        mark: impl Fn(usize, bool) -> Mark,
+    ) {
+        self.wedges += 1;
+        let number = self.wedges;
+        self.mark(from, voice, mark(number, true));
+        let mut end = until;
+        if end.at.is_zero() && end.measure > from.measure {
+            // At the end of the measure before.
+            end = self.end_of(end.measure - 1);
+        }
+        let (at, mark) = (end.at, mark(number, false));
+        self.ends.push((end, Placed { at, voice, mark }));
     }
 
     fn place_ends(&mut self) {

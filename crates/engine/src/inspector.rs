@@ -13,7 +13,7 @@ mod strings;
 use std::time::Instant;
 
 use document::Op;
-use model::{Beat, DirectionJump, DirectionTarget, FermataKind, Note, TripletFeel};
+use model::{Beat, Clef, DirectionJump, DirectionTarget, FermataKind, Note, TripletFeel};
 
 use crate::api::{
     BeatText, BeatsJson, FEEL_NAMES, FERMATA_NAMES, Inspection, InspectorSet, JUMP_NAMES,
@@ -314,6 +314,17 @@ impl Engine {
 }
 
 // ---- Writing ----------------------------------------------------------------------------------
+
+fn parse_clef(name: &str) -> Result<Clef, Error> {
+    match name {
+        "treble" => Ok(Clef::Treble),
+        "bass" => Ok(Clef::Bass),
+        "alto" => Ok(Clef::Alto),
+        "tenor" => Ok(Clef::Tenor),
+        "neutral" => Ok(Clef::Neutral),
+        _ => Err(Error::Request(format!("not a clef: {name}"))),
+    }
+}
 
 fn parse_simile(name: &str) -> Result<Sign, Error> {
     match name {

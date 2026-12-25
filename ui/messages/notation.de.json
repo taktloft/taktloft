@@ -40,5 +40,17 @@
   "tupletInside": "In der N-tole darum herum",
   "tupletSet": "Setzen",
   "tupletNone": "Keine N-tole",
-  "tupletStatusInside": "{value}, {actual}:{normal} in {outerActual}:{outerNormal}"
+  "tupletStatusInside": "{value}, {actual}:{normal} in {outerActual}:{outerNormal}",
+  "barClef": "Schlüssel",
+  "clefTreble": "Violinschlüssel",
+  "clefBass": "Bassschlüssel",
+  "clefAlto": "Altschlüssel",
+  "clefTenor": "Tenorschlüssel",
+  "clefNeutral": "Schlagzeug",
+  "clefSignBelow": "{clef}, {sign} unten",
+  "clefSignAbove": "{clef}, {sign} oben",
+  "paletteOctaveUp": "8va (eine Oktave tiefer geschrieben, als es klingt)",
+  "paletteOctaveDown": "8vb (eine Oktave höher geschrieben, als es klingt)",
+  "paletteTwoOctavesUp": "15ma (zwei Oktaven tiefer geschrieben, als es klingt)",
+  "paletteTwoOctavesDown": "15mb (zwei Oktaven höher geschrieben, als es klingt)"
 }

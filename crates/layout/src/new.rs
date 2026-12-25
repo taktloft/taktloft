@@ -115,6 +115,13 @@ impl Layout {
                     fermata = Some(y + FERMATA_BASELINE);
                     y += FERMATA_LANE;
                 }
+                let octaves = show_standard && kind != InstrumentKind::Drums;
+                let mut octave_above = None;
+                if uses.octave_above && octaves {
+                    first_edge.get_or_insert(y);
+                    octave_above = Some(y + OCTAVE_BASELINE);
+                    y += OCTAVE_LANE;
+                }
                 if show_standard {
                     // The skyline: how far the song's notes reach beyond the lines.
                     let (reach_above, reach_below) = if kind == InstrumentKind::Drums {
@@ -133,11 +140,18 @@ impl Layout {
                         ABOVE_STANDARD.max(reach_above + REACH_MARGIN)
                     };
                     let mut below = BELOW_STANDARD.max(reach_below + REACH_MARGIN);
+                    // The octave signs below the staff, and what comes after them.
+                    let mut under = (reach_below + REACH_MARGIN).max(DYNAMICS_CLEAR);
+                    let octave_below = (uses.octave_below && octaves).then(|| {
+                        let baseline = under + OCTAVE_BASELINE;
+                        under += OCTAVE_LANE;
+                        below = below.max(under);
+                        baseline
+                    });
                     // Dynamics right under the notes, inside the room below the staff when
                     // it is enough.
                     let dynamics = uses.dynamics.then(|| {
-                        let baseline =
-                            (reach_below + REACH_MARGIN).max(DYNAMICS_CLEAR) + DYNAMICS_BASELINE;
+                        let baseline = under + DYNAMICS_BASELINE;
                         below = below.max(baseline + DYNAMICS_DESCENT);
                         baseline
                     });
@@ -160,6 +174,8 @@ impl Layout {
                     staff_lanes.chord_diagram = chord_lanes.chord_diagram.take();
                     // Lyrics go below the standard notation when it is shown (below the
                     // tab it would be too far from the notes), else below the tab.
+                    staff_lanes.octave_above = octave_above;
+                    staff_lanes.octave_below = octave_below.map(|baseline| top + 4.0 + baseline);
                     staff_lanes.dynamics = dynamics.map(|baseline| top + 4.0 + baseline);
                     let lyrics_room = f32::from(uses.lyric_lines) * lyric_line;
                     if uses.lyric_lines > 0 {

@@ -26,6 +26,7 @@
 
 mod beat;
 mod chord;
+mod later_marks;
 mod master_bar;
 mod region;
 mod tables;
@@ -177,6 +178,15 @@ impl<'a> Reader<'a> {
 
     fn u8(&mut self) -> Result<u8> {
         Ok(self.take(1)?[0])
+    }
+
+    /// An entry of a table, stored as its position plus one, or 0 for none.
+    fn option<T: Copy>(&mut self, table: &[T]) -> Result<Option<T>> {
+        let Some(index) = self.u8()?.checked_sub(1) else {
+            return Ok(None);
+        };
+        let found = table.get(usize::from(index)).copied();
+        found.map(Some).ok_or_else(|| self.damaged())
     }
 
     fn u16(&mut self) -> Result<u16> {

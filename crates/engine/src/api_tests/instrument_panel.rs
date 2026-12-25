@@ -117,3 +117,51 @@ fn a_simile_bar_plays_the_notes_of_the_bar_before() {
     assert_ne!(repeated[0]["bar"], written[0]["bar"]);
     assert_eq!(repeated[0]["start"], 5.0);
 }
+
+/// Clefs (#177) and octave signs (#178) say how notes are written: the panel shows and enters
+/// what sounds.
+#[test]
+fn clefs_and_octave_signs_change_nothing_in_the_panel() {
+    let mut engine = Engine::demo();
+    let before = notes(&engine, 0, 0, 2);
+    let target = bars_selection(&engine, 0, 1);
+    let clef = json!({"value": {"name": "bass", "octaves": 1}, "scope": "bar"});
+    let written = json!({"clef": clef, "beatEffects": {"octave": "8va"}});
+    set(&mut engine, target, written).unwrap();
+    assert_eq!(notes(&engine, 0, 0, 2), before);
+
+    // A key of the keyboard and a place on the fretboard, on a beat under a sign. An
+    // instrument of the catalogue has strings, so the keyboard needs a track without.
+    for (pitched, string, typed, midi) in [(true, 255, 60, 62), (false, 5, 7, 64 + 9)] {
+        let mut score = crate::demo::blank("Lead");
+        if pitched {
+            score.tracks[0].instrument.kind = model::InstrumentKind::Pitched;
+            score.tracks[0].staves[0].tuning.clear();
+        }
+        let mut engine = Engine::from_score(score).unwrap();
+        let enter = |engine: &mut Engine, a: u8| {
+            let score = engine.document().score();
+            let staff = &score.tracks[0].staves[0];
+            let cursor = crate::edit::CursorRef {
+                staff: staff.id,
+                bar: score.master_bars[0].id,
+                voice: 0,
+                beat: staff.bars[0].beats().next().map(|b| b.id),
+                string,
+            };
+            let command = EditCommand {
+                a,
+                ..EditCommand::new(EditCode::SetFret, cursor)
+            };
+            engine.edit(&encode_edit(&command)).unwrap();
+        };
+        enter(&mut engine, typed);
+        let target = cursor_on(&engine, 0);
+        let sign = json!({"beatEffects": {"octave": "15ma"}});
+        set(&mut engine, target, sign).unwrap();
+        enter(&mut engine, typed + 2);
+        let shown = notes(&engine, 0, 0, 1);
+        let shown = shown["beats"][0]["notes"].as_array().unwrap();
+        assert!(shown.iter().any(|n| n["midi"] == midi), "{shown:?}");
+    }
+}

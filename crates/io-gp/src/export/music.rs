@@ -109,6 +109,9 @@ impl<'a> Music<'a> {
             let id = next(&mut self.counts.bars);
             self.bars.node("Bar", &[("id", &id)], |xml| {
                 xml.leaf("Clef", clef_name(bar.clef));
+                if let Some(octave) = bar.clef_octave {
+                    xml.leaf("Ottavia", octave.name());
+                }
                 if let Some(simile) = bar.simile {
                     xml.leaf("SimileMark", simile_name(simile));
                 }
@@ -257,6 +260,9 @@ fn write_beat(
         Some(Hairpin::Crescendo) => xml.leaf("Hairpin", "Crescendo"),
         Some(Hairpin::Decrescendo) => xml.leaf("Hairpin", "Decrescendo"),
         None => {}
+    }
+    if let Some(octave) = marks.octave {
+        xml.leaf("Ottavia", octave.name());
     }
     let stroke = beat.stroke.map(|s| (direction_name(s.direction), s.kind));
     if let Some((direction, StrokeKind::Arpeggio)) = stroke {

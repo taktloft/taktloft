@@ -13,7 +13,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 use ts_rs::TS;
 
-use super::{DurationJson, GrooveJson, KeyJson, NotationJson, TempoJson};
+use super::{ClefJson, DurationJson, GrooveJson, KeyJson, NotationJson, TempoJson};
 
 /// A value that is the same for every item of a selection, or `"mixed"` when they differ.
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -162,6 +162,8 @@ pub struct BarJson {
     pub id: String,
     pub time_signature: [u8; 2],
     pub key_signature: KeyJson,
+    /// The clef of the bar in the cursor's staff; null without a five-line staff, and for drums.
+    pub clef: Option<ClefJson>,
     pub tempo: Option<TempoJson>,
     pub tempo_change_here: Option<String>,
     pub section: Option<SectionJson>,
@@ -242,6 +244,9 @@ pub struct BeatsJson {
     pub fade: Tri<Option<&'static str>>,
     /// "crescendo" or "decrescendo" (issue #136).
     pub hairpin: Tri<Option<&'static str>>,
+    /// The octave sign (#178).
+    #[ts(type = "Tri<OctaveName | null>")]
+    pub octave: Tri<Option<&'static str>>,
     pub slap: Tri<Option<&'static str>>,
     pub whammy: Tri<Option<CurvePreset>>,
     /// The whammy-bar curve's points (see `CurvePoint`), null for none.
