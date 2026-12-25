@@ -99,7 +99,8 @@ it removes it from all):
 | <kbd>W</kbd> | Vibrato | <kbd>O</kbd> | Harmonic |
 
 For the whole beat: <kbd>K</kbd> tremolo picking, <kbd>D</kbd> down-stroke, <kbd>U</kbd>
-up-stroke. The rarer techniques are under **More…** in the Note tab.
+up-stroke. The rarer techniques are under **More…** in the Note tab
+([Guitar techniques](/how-to/guitar-techniques/)).
 
 ### Stop a let ring: ring break
 

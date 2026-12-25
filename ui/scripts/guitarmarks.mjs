@@ -128,7 +128,16 @@ await page.mouse.move(x, y + 40, { steps: 5 });
 await page.mouse.up();
 await goTo(0);
 check("a slash can't be dragged to other notes", (await count()) === before, await count());
-await undo(3);
+// Drums can show slashes too.
+await page.evaluate(() => window.taktloft.editorApi.goTo(3, 0));
+await settled();
+await tab("track");
+check("drums have slashes but no tab to choose", await poll(async () => (await check1("Tab").count()) === 0 && (await check1("Slashes (the rhythm)").count()) === 1));
+await check1("Slashes (the rhythm)").click();
+const drums = () => page.evaluate(() => window.taktloft.view.system.staves.filter((s) => s.model === 3).map((s) => s.kind).join());
+check("the drums show them above their notes", await poll(async () => (await drums()) === "3,2"), await drums());
+await shot("drums");
+await undo(4);
 check("undo brings the notes back", (await kinds()) === "0,1", await kinds());
 
 await browser.close();

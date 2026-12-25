@@ -12,6 +12,7 @@ import { m } from "../../i18n";
 import { openAddTrack, openChangeInstrument } from "./addtrack";
 import { Check, Row, SelectField, SliderField, TextField } from "./fields";
 import { change, useInspection } from "./inspection";
+import { shownNotation } from "./values";
 
 // ---- Song and track --------------------------------------------------------------------------
 
@@ -95,8 +96,8 @@ export function TrackFields(props: { app: AppStore }) {
   );
 }
 
-/** The track's notation and staves (issue #141): standard notation and tab for tracks with
- *  strings, single or grand staff for any but drums, guitars and basses (#553; the engine's
+/** The track's notation and staves (issue #141): standard notation, tab for tracks with
+ *  strings, a staff of slashes (#176), single or grand staff for any but drums, guitars and basses (#553; the engine's
  *  `tracks::takes_grand_staff`). */
 export function NotationFields(props: { app: AppStore }) {
   const data = useInspection(true);
@@ -105,10 +106,9 @@ export function NotationFields(props: { app: AppStore }) {
     <Show when={track()} fallback={<p class="pending">{m.inspectorNoTarget()}</p>}>
       {(t) => {
         const fretted = () => t().instrument.kind === "fretted" && (t().staves[0]?.tuning.length ?? 0) > 0;
-        // What it shows (`Notation::shown` in the engine): none ticked is standard notation.
-        const tab = () => fretted() && t().notation.tab;
-        const slash = () => t().notation.slash;
-        const standard = () => t().notation.standard || !(tab() || slash());
+        const tab = () => shownNotation(t()).tab;
+        const slash = () => shownNotation(t()).slash;
+        const standard = () => shownNotation(t()).standard;
         const count = () => [standard(), tab(), slash()].filter((on) => on).length;
         const setNotation = (notation: PartialNotationJson) => void change(props.app, { track: { track: t().id, notation } }, true);
         // The last one ticked can't be cleared.

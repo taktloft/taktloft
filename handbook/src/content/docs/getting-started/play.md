@@ -105,7 +105,10 @@ Taktloft plays the techniques written in the song, on guitars and basses with
 - **The whammy bar** dips or dives all the notes of its beat, so a chord moves as one.
 - **Slides** glide to the next note: a *shift* slide strikes it again, a *legato* slide doesn't.
   A slide in starts a little below or above the note; a slide out leaves it and fades.
-- **Vibrato** sets in a moment after the note starts, about a quarter of a semitone either way.
+- **Vibrato** sets in a moment after the note starts, about a quarter of a semitone either way, a wide
+  one half a semitone.
+- **Legato slurs, rasgueados, golpes and pick scrapes** are played too
+  ([Guitar techniques](/how-to/guitar-techniques/)).
 - **Trills** alternate with the trill's fret in sixteenths (thirty-seconds on notes shorter than
   a quarter). **Tremolo picking** strikes the note again in eighths, sixteenths or
   thirty-seconds, as many as the slashes on the stem (on a whole note, above or below the
