@@ -57,7 +57,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
   min-width: 0;
 }
 
-.tuner-input .icon {
+.tuner-input > .icon-box {
   flex: none;
 }
 
@@ -237,4 +237,43 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 .tuner-corner .tuner-level {
   width: 32px;
+}
+
+/* Beside the score in a small window. */
+.tuner[data-tight="true"] {
+  padding: 8px;
+}
+
+.tuner[data-tight="true"] .tuner-input {
+  flex-wrap: wrap;
+}
+
+.tuner[data-tight="true"] .tuner-input > .icon-box {
+  display: none;
+}
+
+.tuner[data-tight="true"] .tuner-input select {
+  flex: 1 0 100%;
+}
+
+.tuner[data-tight="true"] .tuner-level {
+  flex: 1;
+}
+
+.tuner[data-tight="true"] .tuner-string {
+  gap: 4px;
+  height: 32px;
+}
+
+.tuner[data-tight="true"] .tuner-name {
+  width: 24px;
+  font-size: 14px;
+}
+
+.tuner[data-tight="true"] .tuner-bar {
+  min-width: 24px;
+}
+
+.tuner[data-tight="true"] .tuner-value {
+  width: 42px;
 }

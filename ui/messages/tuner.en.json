@@ -10,7 +10,7 @@
   "tunerChange": "Change",
   "tunerHow": "Strum all strings at once, or play one.",
   "tunerCapo": "Tune without the capo.",
-  "tunerReferenceShown": "A = {hz} Hz",
+  "tunerReferenceShown": "A = {hz} Hz",
   "tunerNothing": "Nothing heard yet. Play a string: the bar beside the input must move. If it doesn’t, choose another input or check the cable.",
   "tunerNoInput": "No input is chosen. Choose the one your instrument is plugged into, or a microphone.",
   "tunerNoDevice": "This computer has no input. Plug in a microphone or an audio interface.",

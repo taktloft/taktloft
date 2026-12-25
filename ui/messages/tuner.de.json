@@ -10,7 +10,7 @@
   "tunerChange": "Ändern",
   "tunerHow": "Schlag alle Saiten auf einmal an oder spiel eine.",
   "tunerCapo": "Stimm ohne Kapodaster.",
-  "tunerReferenceShown": "A = {hz} Hz",
+  "tunerReferenceShown": "A = {hz} Hz",
   "tunerNothing": "Noch nichts gehört. Spiel eine Saite: Der Balken neben dem Eingang muss sich bewegen. Wenn nicht, wähl einen anderen Eingang oder prüf das Kabel.",
   "tunerNoInput": "Kein Eingang gewählt. Wähl den, an dem dein Instrument hängt, oder ein Mikrofon.",
   "tunerNoDevice": "Dieser Computer hat keinen Eingang. Schließ ein Mikrofon oder ein Audio-Interface an.",

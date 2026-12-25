@@ -21,6 +21,8 @@ import { createTunerState } from "./state";
 /** Lower than this and no wider than that, there is only room for the strings. */
 const LOW = 230;
 const NARROW = 520;
+/** Narrower than this, words and the space between go. */
+const TIGHT = 230;
 
 function TunerPanel(props: PanelProps) {
   const state = createTunerState(props);
@@ -28,9 +30,11 @@ function TunerPanel(props: PanelProps) {
   let root!: HTMLDivElement;
   const [low, setLow] = createSignal(false);
   const [narrow, setNarrow] = createSignal(false);
+  const [tight, setTight] = createSignal(false);
   function measure(): void {
     setLow(root.clientHeight < LOW);
     setNarrow(root.clientWidth < NARROW);
+    setTight(root.clientWidth < TIGHT);
     // Behind another tab it has no size.
     state.setVisible(root.clientWidth > 0 && root.clientHeight > 0);
   }
@@ -81,7 +85,7 @@ function TunerPanel(props: PanelProps) {
   );
 
   return (
-    <div ref={root} class="tuner" data-low={low()} data-narrow={narrow()}>
+    <div ref={root} class="tuner" data-low={low()} data-narrow={narrow()} data-tight={tight()}>
       <Show when={!tiny()}>
         <div class="tuner-head">
           <p class="tuner-title">
@@ -107,7 +111,7 @@ function TunerPanel(props: PanelProps) {
       </Show>
       <div class="tuner-main">
         <ul class="tuner-strings" aria-label={m.tunerStrings()}>
-          <For each={rows()}>{(row) => <StringRow midi={row.midi} heard={row.heard()} words={!tiny()} />}</For>
+          <For each={rows()}>{(row) => <StringRow midi={row.midi} heard={row.heard()} words={!tiny() && !tight()} />}</For>
         </ul>
         <Show when={tiny()}>
           <div class="tuner-corner">
@@ -176,7 +180,7 @@ export const tunerPanel: PanelDefinition = {
   defaultEdge: "right",
   order: 30,
   defaultSize: 320,
-  minimumSize: 100,
+  minimumSize: 150,
   defaultVisible: false,
   shortcut: "panelTuner",
   component: TunerPanel,
