@@ -20,7 +20,7 @@ engine asks rtkit instead and opens ALSA at 1024 frames, which cut xruns on the 
 **Used by:** [ADR 0002](../docs/adr/0002-audio-and-plugins.md), `docs/PLAN.md` §8, §10.3, §17 (S3),
 `crates/player`
 
-**Related:** [rust-crates](rust-crates.md) (cpal version, features), [plugin-hosting](plugin-hosting.md), [tauri-webview](tauri-webview.md) (driving the desktop app in a container)
+**Related:** [rust-crates](rust-crates.md) (cpal version, features), [plugin-hosting](plugin-hosting.md), [tauri-webview](tauri-webview.md) (driving the desktop app in a container), [tuner-pitch-detection](tuner-pitch-detection.md) (the input side)
 
 ## Findings
 

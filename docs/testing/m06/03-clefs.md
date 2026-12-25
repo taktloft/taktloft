@@ -58,8 +58,3 @@ What is where in the song (4/4):
       other projects read the file; Guitar Pro itself has not been asked.
 - [ ] Open `clefs.musicxml` in MuseScore 4 or Dorico: the same clefs, signs and sounding notes.
 - [ ] Open your own Guitar Pro songs with octave signs or clef changes.
-
-## What the milestone's test song needs
-
-A clef change in the middle of the song and one at the start of a line; an octave sign over a bar line
-and one over a line's end; one below the staff together with dynamics.

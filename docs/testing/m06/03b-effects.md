@@ -67,9 +67,3 @@ slashes alone; the drums show slashes in every second bar.
       *ii*. What does Guitar Pro 8 show?
 - [ ] The *ppp* rasgueado in Guitar Pro 8: which way does each stroke go?
 - [ ] Open `guitar-marks.musicxml` in MuseScore 4 or Dorico: slashes, slur and vibratos are there.
-
-## What the milestone's test song needs
-
-A guitar with slashes above its notes and one with slashes alone; slashed beats, also in the drums; a
-wide vibrato and both whammy bar vibratos; a golpe on a chord and on a rest; a rasgueado; a pick scrape;
-a legato slur over the end of a line; a dip of a quarter tone.
