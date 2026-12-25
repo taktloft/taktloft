@@ -97,6 +97,7 @@ fn render_dc(plan: &Plan, score: &Score, seconds: f64) -> (Vec<f32>, Vec<f32>) {
         automation: plan.automation(rate),
         position: 0,
         at: None,
+        keep_notes: false,
         instruments: Vec::new(),
     });
     graph.set_playing(true);
@@ -175,7 +176,7 @@ fn playing_from_a_later_bar_starts_at_its_value_without_a_ramp() {
     // Starting at bar 1 (first occurrence) with a count-in: the curves hold the value there
     // during the count-in, and the very first frames are already at it.
     let settings = Settings {
-        count_in: true,
+        count_in: 1,
         ..soundfont()
     };
     let plan = Plan::new(&score, 1, &settings).unwrap();
@@ -275,6 +276,7 @@ fn render_guitar(score: &Score, plan: &Plan, seconds: f64) -> Vec<f32> {
         automation: Default::default(),
         position: 0,
         at: None,
+        keep_notes: false,
         instruments: Vec::new(),
     });
     graph.set_playing(true);

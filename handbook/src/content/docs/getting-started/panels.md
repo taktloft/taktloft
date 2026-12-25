@@ -37,7 +37,7 @@ buttons on the **rail** along the left edge (lit while their panel is shown) do 
   ([M13](https://github.com/taktloft/taktloft/milestone/10)).
 - **The transport:** open and save, undo and redo, **Play**, a display with the bar, the time in
   the song and its length, and the tempo, time signature and key at the cursor, **Loop**,
-  **Metronome**, **Count-in** and the speed, and on the right the **View** menu, the
+  **Metronome** and the [speed button](/how-to/practise/), and on the right the **View** menu, the
   [view dropdown](/getting-started/views/) and the zoom. In a window narrower than 1500 pixels (at an
   [interface size](/getting-started/settings/#interface-size) of 100 %; 3000 at 200 %),
   the view dropdown shows only its icon (its name appears when you hover it) to keep the
@@ -52,8 +52,8 @@ buttons on the **rail** along the left edge (lit while their panel is shown) do 
 ## The focus layout
 
 For practising and quick edits, press <kbd>F7</kbd> (or **Focus** in the title bar): the score
-fills the window. The transport keeps play, the display, **Loop**, **Metronome**, **Count-in**,
-the speed, undo, the view and the zoom, and the [track names](/getting-started/views/#track-names)
+fills the window. The transport keeps play, the display, **Loop**, **Metronome**, the
+[speed button](/how-to/practise/), undo, the view and the zoom, and the [track names](/getting-started/views/#track-names)
 stay beside the score. Two small bars float over it:
 
 - **Tracks**, at the top right: click a track to see only it, or **All tracks**.
@@ -74,7 +74,7 @@ larger and the Desk is back as you left it.
 - **The top bar:** the logo, the song's name (the [search](/getting-started/search/)), **Play**
   and **Stop**, the bar and the time, **⋯** and the settings (gear). **⋯** holds the rest of the
   title bar and the transport: the song tabs, open and save, undo and redo, back to the start,
-  the tempo, time signature and key, **Loop**, **Metronome**, **Count-in**, the speed, **View**,
+  the tempo, time signature and key, **Loop**, **Metronome**, the speed button, **View**,
   the view dropdown, the zoom and the theme. <kbd>Esc</kbd> or a click on the score closes it.
 - **The bar at the bottom** has a button for each panel: **Edit**, **Tracks** (the track
   overview), **Mixer**, **Drums** (the drum grid) and **Automation**. A tap opens the panel as a

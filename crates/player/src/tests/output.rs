@@ -90,7 +90,7 @@ fn a_change_during_the_count_in_starts_it_again() {
     let score = demo();
     let (mut player, _) = player(vec![device("speakers", 48_000), device("phones", 48_000)]);
     let settings = Settings {
-        count_in: true,
+        count_in: 1,
         ..soundfont()
     };
     player.play(&score, 0, &settings).unwrap();

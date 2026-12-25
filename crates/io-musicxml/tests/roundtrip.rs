@@ -488,16 +488,24 @@ proptest! {
     /// stays as it is.
     #[test]
     fn any_song_settles(mut score in testgen::score()) {
-        // In a pickup bar every beat and what is left after it have a length notes can have, or
-        // nothing says where the song goes on.
-        let staves = score.tracks.iter().flat_map(|t| &t.staves);
-        let voices = staves.flat_map(|s| &s.bars[0].voices);
-        let mut lengths = voices.flat_map(|v| &v.beats).map(Beat::bar_fill);
-        if lengths.any(|length| (length * Rational::integer(32)).den() != 1) {
-            score.master_bars[0].pickup = false;
-        }
+        // In a pickup bar every beat, and so what is left after it, has a length notes can have,
+        // or nothing says where the song goes on. What was read can be shorter than what was
+        // written: a voice of rests is left out, and no rests fill the others up to its end if
+        // they stop off that grid.
+        let sayable = |score: &mut Score| {
+            let on_grid = |length: Rational| (length * Rational::integer(32)).den() == 1;
+            let staves = score.tracks.iter().flat_map(|t| &t.staves);
+            let voices = staves.flat_map(|s| &s.bars[0].voices);
+            let mut lengths = voices.flat_map(|v| &v.beats).map(Beat::bar_fill);
+            if !on_grid(score.bar_length(0)) || !lengths.all(on_grid) {
+                score.master_bars[0].pickup = false;
+            }
+        };
+        sayable(&mut score);
         let mut once = read(&write(&score));
-        // A voice of rests isn't kept, and a fermata over one of them then stands over nothing.
+        sayable(&mut once);
+        // A fermata over a rest stays when its voice of rests is left out, and then has no rest
+        // to be written over.
         fermatas_on_beats(&mut once);
         for staff in once.tracks.iter().flat_map(|t| &t.staves) {
             assert_eq!(staff.bars.len(), once.master_bars.len());

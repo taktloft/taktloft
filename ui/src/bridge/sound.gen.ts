@@ -38,15 +38,40 @@ export type OutputProblem = {
   device: string;
 };
 
+/** Where the speed trainer is; everything counts from 1. */
+export type TrainerStatus = {
+  step: number;
+  steps: number;
+  /** The pass at this speed; at the last speed it goes on past `passes`. */
+  pass: number;
+  passes: number;
+};
+
 /**
  * Where playback is; `x` is in staff spaces from the system start (null where the bar has
  * none). While playing or counting in, `meters` (if the player reports any) adds the levels.
  */
-export type PlaybackStatus = { "state": "stopped" } | { "state": "countIn", beat: number, beats: number, meters?: MeterFrame, } | { "state": "playing", bar: number, offset: number, 
+export type PlaybackStatus = { "state": "stopped" } | { "state": "countIn", 
+/**
+ * The beat that is counted, from 1, and how many a bar has.
+ */
+beat: number, beats: number, 
+/**
+ * The bar of the count-in, from 1, and how many there are.
+ */
+bar: number, bars: number, speed: number, trainer?: TrainerStatus, meters?: MeterFrame, } | { "state": "playing", bar: number, offset: number, 
 /**
  * Seconds from the start of the song (its own time, whatever the speed).
  */
-seconds: number, x: number | null, meters?: MeterFrame, 
+seconds: number, x: number | null, 
+/**
+ * The metronome's beat, from 1, and how many the bar has.
+ */
+beat: number, beats: number, 
+/**
+ * The speed it plays at (1.0: as written).
+ */
+speed: number, trainer?: TrainerStatus, meters?: MeterFrame, 
 /**
  * The output isn't the one chosen.
  */

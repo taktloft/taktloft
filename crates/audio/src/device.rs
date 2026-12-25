@@ -236,6 +236,7 @@ impl Engine {
                 automation,
                 position,
                 at: None,
+                keep_notes: false,
                 instruments: Vec::new(),
             })))
             .is_ok()
@@ -245,6 +246,27 @@ impl Engine {
     /// (see [`Cue::at`]), without gaps in the position. Returns false if the queue is full.
     pub fn cue_at(&mut self, sequences: Vec<Sequence>, automation: Automation, at: u64) -> bool {
         self.cue_with(sequences, automation, at, Vec::new()).is_ok()
+    }
+
+    /// Like [`Engine::cue_at`], for sequences that go on from the end of the loop that plays
+    /// now: what sounds there rings on (see [`Cue::keep_notes`]).
+    pub fn cue_seamless(
+        &mut self,
+        sequences: Vec<Sequence>,
+        automation: Automation,
+        at: u64,
+    ) -> bool {
+        self.empty_trash();
+        self.commands
+            .push(Command::Cue(Box::new(Cue {
+                sequences,
+                automation,
+                position: 0,
+                at: Some(at),
+                keep_notes: true,
+                instruments: Vec::new(),
+            })))
+            .is_ok()
     }
 
     /// Like [`Engine::cue_at`], and the tracks' new `instruments` take over at frame `at` too
@@ -263,6 +285,7 @@ impl Engine {
                 automation,
                 position: 0,
                 at: Some(at),
+                keep_notes: false,
                 instruments,
             })))
             .map_err(|rtrb::PushError::Full(command)| match command {

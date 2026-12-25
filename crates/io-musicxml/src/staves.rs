@@ -873,7 +873,9 @@ fn values(event: &Event) -> (Vec<Duration>, bool) {
     match event.written {
         Some(written) => (vec![written], false),
         None => {
-            let sixtyfourths = (event.length.to_f64() * 64.0).round().max(1.0) as i64;
+            // Not longer than it is, or the voice wouldn't fit its bar (#770); a length that is
+            // short of one by rounding counts as whole.
+            let sixtyfourths = (event.length.to_f64() * 64.0 + 0.05).floor().max(1.0) as i64;
             let near = Duration::decompose(Rational::new(sixtyfourths, 64), None);
             (near.unwrap_or(vec![plain(NoteValue::Quarter)]), false)
         }

@@ -39,7 +39,7 @@ describe("searchSettings", () => {
   const ids = (query: string) => [...searchSettings(query)].map(([group, found]) => [group, found === "all" ? "all" : found.map((s) => s.id)]);
 
   it("finds settings by every word of their names and hints", () => {
-    expect(ids("count speed")).toEqual([["start", ["speed"]]]);
+    expect(ids("large numbers")).toEqual([["countIn", ["countdown"]]]);
     expect(ids("ACCENT")).toEqual([["interface", ["accent"]]]);
     expect(ids("nothing like it")).toEqual([]);
     expect(ids("  ")).toEqual([]);
@@ -47,7 +47,7 @@ describe("searchSettings", () => {
 
   it("shows all of a group found by its name or its topic", () => {
     expect(ids("metronome")).toEqual([["metronome", "all"]]);
-    expect(ids("playback").filter(([, found]) => found === "all")).toEqual([["metronome", "all"], ["start", "all"]]);
+    expect(ids("playback").filter(([, found]) => found === "all")).toEqual([["metronome", "all"], ["countIn", "all"], ["speed", "all"]]);
   });
 
   it("leaves out what the host doesn't have", () => {

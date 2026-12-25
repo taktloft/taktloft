@@ -154,6 +154,14 @@ mod tests {
         assert_eq!(groups(&beats), [(0, 3, 3, false), (3, 4, 3, false)]);
     }
 
+    #[test]
+    fn pieces_have_their_exact_length() {
+        let lengths = [one(8), one(4), one(8), one(16)].into_iter();
+        let full = one(8) + one(4);
+        let left = one(8) + one(16);
+        assert_eq!(split(TRIPLET.inner(), lengths), [(2, full), (2, left)]);
+    }
+
     /// A triplet of sixteenths in the place of the second eighth of a quintuplet.
     #[test]
     fn a_tuplet_in_a_tuplet_has_two_brackets() {

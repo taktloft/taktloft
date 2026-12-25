@@ -62,6 +62,33 @@ fn a_guitar_pro_song_with_signs_plays_on() {
     assert!(written > 0 && played > written, "{played} of {written}");
 }
 
+/// The metronome and the beat of the playhead don't look at what a bar holds.
+#[test]
+fn the_beats_go_on_through_a_sign() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../io-gp/tests/alphatab/gp");
+    let file = std::fs::read(dir.join("simile-mark.gp")).unwrap();
+    let score = io_gp::import(&file).unwrap().score;
+    let staff = &score.tracks[0].staves[0];
+    let performance = Performance::compile(&score);
+    let mut signs = 0;
+    for (k, occurrence) in performance.bars.iter().enumerate() {
+        if score.simile(staff, occurrence.bar).is_none() {
+            continue;
+        }
+        signs += 1;
+        let clicks = performance.metronome(k..k + 1);
+        assert_eq!(clicks.len(), performance.beats_of(k) as usize);
+        for (beat, click) in (1..).zip(&clicks) {
+            let cursor = performance.locate(click.start).unwrap();
+            assert_eq!(
+                (cursor.bar, performance.beat_at(&cursor).0),
+                (occurrence.bar, beat)
+            );
+        }
+    }
+    assert!(signs > 0);
+}
+
 proptest! {
     #[test]
     fn a_sign_plays_like_the_bars_written_out(score in testgen::score()) {

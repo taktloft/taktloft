@@ -213,7 +213,7 @@ pub fn sequence(
         &[],
         frames,
         looping,
-        lead,
+        Ahead { lead, earliest: 0 },
     )
 }
 
@@ -328,6 +328,22 @@ pub fn resume(events: &[(u64, u8, Action)], start: u64, sample_rate: u32) -> Str
     out
 }
 
+/// How much ahead of their time the events of a guitar are played, to cancel the latency of its
+/// amps.
+#[derive(Clone, Copy, Debug)]
+pub struct Ahead {
+    pub lead: u64,
+    /// Nothing is played before this frame: where music that goes on is cued again (what comes
+    /// before it would never be heard).
+    pub earliest: u64,
+}
+
+impl Ahead {
+    fn of(self, frame: u64) -> u64 {
+        frame.saturating_sub(self.lead).max(self.earliest)
+    }
+}
+
 /// [`sequence`] from the events themselves, for a guitar of `strings` strings.
 pub fn sequence_events(
     strings: u8,
@@ -335,8 +351,9 @@ pub fn sequence_events(
     levels_in: &[(u64, f32)],
     frames: u64,
     looping: Option<(u64, u64)>,
-    lead: u64,
+    ahead: Ahead,
 ) -> Sequence {
+    let lead = ahead.lead;
     let mut table = Vec::with_capacity(events_in.len() + 2 * usize::from(strings));
     let mut events = Vec::with_capacity(table.capacity());
     let end = looping.map_or(u64::MAX, |(end, _)| end);
@@ -345,13 +362,13 @@ pub fn sequence_events(
     let mut levels: Vec<(u64, f32)> = levels_in
         .iter()
         .filter(|l| l.0 < end)
-        .map(|&(frame, value)| (frame.saturating_sub(lead), value))
+        .map(|&(frame, value)| (ahead.of(frame), value))
         .collect();
     for &(frame, string, action) in events_in {
         if frame >= end {
             break;
         }
-        events.push((frame.saturating_sub(lead), table.len() as u32));
+        events.push((ahead.of(frame), table.len() as u32));
         table.push((string, action));
     }
     let length = match looping {
@@ -380,7 +397,7 @@ pub fn sequence_events(
                     if frame >= wrap + lead || frame >= end {
                         break;
                     }
-                    if frame.saturating_sub(lead) >= wrap {
+                    if ahead.of(frame) >= wrap {
                         continue;
                     }
                     levels.push(((end + frame - wrap).saturating_sub(lead).max(at + 1), value));
@@ -391,9 +408,9 @@ pub fn sequence_events(
                     if frame >= wrap + lead || frame >= end {
                         break;
                     }
-                    // Events that start the loop at frame 0 (clamped there) replay by
-                    // themselves, a little late (less than `lead`) but once.
-                    if frame.saturating_sub(lead) >= wrap {
+                    // Events that start the loop at the earliest frame (clamped there)
+                    // replay by themselves, a little late (less than `lead`) but once.
+                    if ahead.of(frame) >= wrap {
                         continue;
                     }
                     let early = (end + frame - wrap).saturating_sub(lead).max(at + 1);

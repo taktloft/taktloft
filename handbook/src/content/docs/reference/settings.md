@@ -53,18 +53,27 @@ Every setting, by its topic in the [settings](/getting-started/settings/)
 
 ## Playback
 
-**[Metronome](/getting-started/settings/#playback)**
+**[Metronome](/how-to/practise/#metronome)**
 
 | Setting | Default | What it does |
 |---|---|---|
+| Metronome on | Off | The click on every beat. The Metronome button in the toolbar is the same setting. |
 | Metronome volume | 0 dB |  |
+| Beat lights | On | While the song plays, a light per beat next to the speed, also with the click off. |
 
-**[When Taktloft starts](/getting-started/settings/#playback)**
+**[Count-in](/how-to/practise/#count-in)**
 
 | Setting | Default | What it does |
 |---|---|---|
-| Count-in when playback starts | Off |  |
-| Speed when Taktloft starts | 100 % | The transport bar changes the speed and the count-in only until Taktloft closes; here they are remembered for the next start. |
+| Bars before the song starts | Off |  |
+| Silent count-in | Off | The beats are only shown, not heard. |
+| Countdown in large numbers | On | During the count-in, the beat is shown large over the score. |
+
+**[Speed](/how-to/practise/#speed)**
+
+| Setting | Default | What it does |
+|---|---|---|
+| Speed of a song without its own | 100 % | Taktloft remembers the speed and the speed trainer with each song. This is the speed of a song where you haven’t set one yet. |
 
 ## Notation
 
