@@ -154,14 +154,14 @@ fn find_host(name: Option<&str>) -> Result<cpal::Host, Error> {
     Ok(cpal::host_from_id(*id)?)
 }
 
-fn device_name(device: &cpal::Device) -> String {
+pub(crate) fn device_name(device: &cpal::Device) -> String {
     device
         .description()
         .map(|d| d.name().to_string())
         .unwrap_or_else(|_| "(unnamed)".to_string())
 }
 
-fn device_id(device: &cpal::Device) -> String {
+pub(crate) fn device_id(device: &cpal::Device) -> String {
     device
         .id()
         .map(|id| id.id().to_string())
@@ -239,7 +239,7 @@ pub fn device_choices(fake: Option<&FakeOutputs>) -> Vec<DeviceInfo> {
 /// Whether an ALSA device is one to choose. ALSA lists every plugin as a device too: rate
 /// converters, single speaker pairs of a surround card, and `default`, which is the system's
 /// default anyway.
-fn alsa_choice(id: &str) -> bool {
+pub(crate) fn alsa_choice(id: &str) -> bool {
     let plugin = id.split(':').next().unwrap_or(id);
     ![
         "default",
@@ -279,14 +279,15 @@ fn default_buffer(host: &cpal::Host, config: &cpal::SupportedStreamConfig) -> Op
     })
 }
 
-/// The device `request` names among `devices` (each with its ID and name): the one with the
-/// ID, else one with exactly the name; without an ID, one whose name contains it.
+/// The device asked for by `id` and `name` among `devices` (each with its ID and name): the one
+/// with the ID, else one with exactly the name; without an ID, one whose name contains it.
 pub(crate) fn choose<D>(
-    request: &OutputRequest,
+    id: Option<&str>,
+    name: Option<&str>,
     devices: impl IntoIterator<Item = (String, String, D)>,
 ) -> Result<D, Error> {
-    let name = request.device.as_deref().unwrap_or_default();
-    let Some(id) = request.id.as_deref() else {
+    let name = name.unwrap_or_default();
+    let Some(id) = id else {
         let wanted = name.to_lowercase();
         return devices
             .into_iter()
@@ -328,7 +329,8 @@ impl Output {
         } else {
             let devices = host.output_devices()?;
             choose(
-                request,
+                request.id.as_deref(),
+                request.device.as_deref(),
                 devices.map(|d| (device_id(&d), device_name(&d), d)),
             )?
         };
@@ -503,7 +505,8 @@ mod tests {
             [("a", "Speakers"), ("b", "Headphones"), ("c", "Speakers")]
                 .map(|(id, name)| (id.to_string(), name.to_string(), id))
         };
-        let found = |id, name| choose(&request(id, name), devices()).ok();
+        let some = |text: &'static str| (!text.is_empty()).then_some(text);
+        let found = |id, name| choose(some(id), some(name), devices()).ok();
         assert_eq!(found("c", "Speakers"), Some("c"));
         assert_eq!(found("c", "Renamed"), Some("c"));
         assert_eq!(found("gone", "Speakers"), Some("a"));
@@ -511,7 +514,7 @@ mod tests {
         assert_eq!(found("gone", ""), None);
         assert_eq!(found("", "phone"), Some("b"));
         assert_eq!(found("", "piano"), None);
-        let error = choose(&request("gone", "Piano"), devices()).unwrap_err();
+        let error = choose(Some("gone"), Some("Piano"), devices()).unwrap_err();
         assert!(matches!(error, Error::NoDevice(name) if name == "Piano"));
     }
 

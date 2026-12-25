@@ -96,6 +96,45 @@ export type AudioOutput = {
   problem: OutputProblem | null;
 };
 
+/** An input device to choose (#202). */
+export type AudioInput = {
+  /** Names it lastingly; what is kept as the choice. */
+  id: string;
+  name: string;
+  /** How many channels it records: an interface's sockets, each of which can be chosen. */
+  channels: number;
+};
+
+/** The input devices there are. */
+export type AudioInputs = {
+  devices: Array<AudioInput>;
+  /** The name of the system's default device. */
+  default: string | null;
+};
+
+/** What the tuner hears of one string. */
+export type TunerString = {
+  /** How far it is above its pitch, in cents. */
+  cents: number;
+  /** Whether it sounds now; if not, this is what was last heard. */
+  sounding: boolean;
+};
+
+/** What the tuner hears. */
+export type TunerStatus = {
+  /** The device that is open. */
+  device: string | null;
+  /**
+   * Why there is no sound: the input isn't there, the system doesn't let Taktloft record,
+   * another program has it, or anything else.
+   */
+  problem: "missing" | "denied" | "busy" | "other" | null;
+  /** The loudest sample since the last answer (1.0 is full scale). */
+  level: number;
+  /** Per string asked for, in that order. */
+  strings: Array<TunerString | null>;
+};
+
 /** How the audio export goes. */
 export type AudioExportStatus = { "state": "idle" } | { "state": "running", progress: number, } | { "state": "done", files: Array<string>, } | { "state": "failed", error: string, } | { "state": "cancelled" };
 

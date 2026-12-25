@@ -29,7 +29,7 @@ top to bottom:
 | composition | `workspace` | the composition root: the open song, save and open, the autosave journal, the song ⇄ player glue, the UI's command table |
 | core | `engine`, `player` | the application cores: `engine` owns the document and its layout behind the UI's commands; `player` runs the playback compiler and owns the transport, the mixer and the inserts |
 | score | `document`, `io-gp`, `io-native`, `io-tuxguitar`, `layout`, `playback` | score services: the CRDT store, file formats, engraving, score → performance |
-| sound | `guitar`, `amp`, `synth`, `sampler`, `plugins` | sound sources and effects |
+| sound | `guitar`, `amp`, `synth`, `sampler`, `plugins`, `tuner` | sound sources and effects, and the pitch detection of the tuner |
 | infrastructure | `audio`, `io-audio`, `downloads` | audio graph and devices, audio file writing, downloads of free instruments |
 | foundation | `model`, `timing`, `technique` | the score's types, rationals, time signatures, and the technique helpers the playback compiler and the guitar engine share |
 | tool | every other crate in `tools/` | developer tools, leaves |

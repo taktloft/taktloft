@@ -41,7 +41,8 @@ const PRESET_NAMES: Record<string, () => string> = {
   openD: () => m.tuningOpenD(),
 };
 
-const presetLabel = (p: Preset): string => `${PRESET_NAMES[p.id]()} (${presetLetters(p)})`;
+export const presetName = (p: Preset): string => PRESET_NAMES[p.id]();
+const presetLabel = (p: Preset): string => `${presetName(p)} (${presetLetters(p)})`;
 
 /** How long a change waits for the inspection to show it before the fields go by the inspection
  *  again. */

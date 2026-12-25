@@ -126,6 +126,48 @@ pub struct AudioOutput {
     pub problem: Option<OutputProblem>,
 }
 
+/// An input device to choose (#202).
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct AudioInput {
+    /// Names it lastingly; what is kept as the choice.
+    pub id: String,
+    pub name: String,
+    /// How many channels it records: an interface's sockets, each of which can be chosen.
+    pub channels: u16,
+}
+
+/// The input devices there are.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct AudioInputs {
+    pub devices: Vec<AudioInput>,
+    /// The name of the system's default device.
+    pub default: Option<String>,
+}
+
+/// What the tuner hears of one string.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, TS)]
+pub struct TunerString {
+    /// How far it is above its pitch, in cents.
+    pub cents: f64,
+    /// Whether it sounds now; if not, this is what was last heard.
+    pub sounding: bool,
+}
+
+/// What the tuner hears.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, TS)]
+pub struct TunerStatus {
+    /// The device that is open.
+    pub device: Option<String>,
+    /// Why there is no sound: the input isn't there, the system doesn't let Taktloft record,
+    /// another program has it, or anything else.
+    #[ts(type = "\"missing\" | \"denied\" | \"busy\" | \"other\" | null")]
+    pub problem: Option<&'static str>,
+    /// The loudest sample since the last answer (1.0 is full scale).
+    pub level: f64,
+    /// Per string asked for, in that order.
+    pub strings: Vec<Option<TunerString>>,
+}
+
 /// How the audio export goes.
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 #[serde(tag = "state", rename_all = "camelCase")]

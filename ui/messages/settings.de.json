@@ -39,5 +39,12 @@
   "settingsLeftHanded": "Linkshändig",
   "settingsLeftHandedHint": "Der Instrumentenbereich zeigt den Hals mit dem Sattel rechts",
   "settingsFretNumbers": "Bundnummern",
-  "settingsFretNumbersHint": "Die Noten auf dem Hals zeigen ihren Bund statt ihres Namens"
+  "settingsFretNumbersHint": "Die Noten auf dem Hals zeigen ihren Bund statt ihres Namens",
+  "settingsGroupInput": "Eingang",
+  "settingsInputDevice": "Gerät",
+  "settingsInputDeviceHint": "Darauf hört das Stimmgerät, und nur, solange es offen ist.",
+  "settingsTunerReference": "Kammerton",
+  "settingsTunerReferenceHint": "Das a′ (A4), nach dem das Stimmgerät stimmt",
+  "audioNoInput": "Kein Eingang",
+  "audioInputChannel": "{device}, Eingang {channel}"
 }

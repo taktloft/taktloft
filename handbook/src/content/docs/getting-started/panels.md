@@ -19,6 +19,7 @@ song](#your-default-and-a-layout-for-each-song).
 | Mixer ([Mix the tracks](/getting-started/mixer/)) | <kbd>F8</kbd> |
 | Track overview ([below](#the-track-overview)) | <kbd>F9</kbd> |
 | Instrument: fretboard, keyboard or drum kit ([Enter notes on the instrument](/how-to/instrument-view/)) | <kbd>F3</kbd> |
+| Tuner ([Tune your instrument](/how-to/tune/)) | <kbd>F10</kbd> |
 | Automation ([Automation](/how-to/automation/)) | <kbd>F4</kbd> |
 | Drum grid ([Enter drums](/how-to/enter-drums/#the-drum-grid)) | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> |
 | Settings ([Settings](/getting-started/settings/)) | <kbd>Ctrl</kbd>+<kbd>,</kbd> |
@@ -48,7 +49,7 @@ buttons on the **rail** along the left edge (lit while their panel is shown) do 
   panel.
 - **The panels:** by default the Edit panel on the left, the track overview along the bottom
   with the mixer as its second tab. The instrument, the drum grid and the automation panel join
-  the mixer's tabs when you open them.
+  the mixer's tabs when you open them; the tuner opens on the right.
 
 ## The focus layout
 

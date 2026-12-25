@@ -36,7 +36,7 @@ pub use engine::IMPORT_EXTENSIONS;
 use engine::native::{self, journal};
 use engine::{Engine, JournalEvent, Opened};
 use model::ImportReport;
-pub use player::{FakeDevice, FakeOutputs};
+pub use player::{FakeDevice, FakeInput, FakeInputs, FakeOutputs, FakeString, pitch, strum};
 use serde::{Deserialize, Serialize};
 
 mod answers;
