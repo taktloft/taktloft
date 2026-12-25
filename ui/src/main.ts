@@ -57,6 +57,7 @@ import { chooseAudioOutput, installAudioOutput } from "./app/audiooutput";
 import { SettingsButton, settingsDialogOpen, settingsPanel, toggleSettingsDialog } from "./settings/settings";
 import { shortcutCommands } from "./shortcuts";
 import { inspectorPanel, installEditKeys } from "./inspector/inspector";
+import { instrumentPanel } from "./instrument/panel";
 // Imported here, not with the rest of main/: its styles keep their place in the cascade.
 import { installTitleSearch } from "./main/titlesearch";
 import { registerNoteTab } from "./inspector/note-tab";
@@ -172,6 +173,7 @@ registerPanel(inspectorPanel);
 registerPanel(mixerPanel);
 registerPanel(overviewPanel);
 registerPanel(automationPanel);
+registerPanel(instrumentPanel);
 registerPanel(pageStylePanel);
 // The settings (#96): closed, and floating over the window when opened.
 registerPanel(settingsPanel);

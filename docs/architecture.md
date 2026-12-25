@@ -116,7 +116,7 @@ The folders of `ui/src` in layers, highest first ([`ui/README.md`](../ui/README.
 | Layer | Folders and files | May use |
 |---|---|---|
 | entry | `main.ts`, `focus.tsx`, `lcd.tsx`, `songtabs.tsx`, `trackheaders.tsx`, `landing.tsx`, `open.tsx`, `main/` | panels, widgets, shell, core, bridge, base |
-| panels | `inspector/`, `mixer/`, `automation/`, `overview/`, `drumgrid/`, `pagestyle/`, `export/`, `search/`, `settings/` | widgets, shell, core, bridge, base |
+| panels | `inspector/`, `mixer/`, `automation/`, `overview/`, `drumgrid/`, `instrument/`, `pagestyle/`, `export/`, `search/`, `settings/` | widgets, shell, core, bridge, base |
 | widgets | `widgets/` | shell, core, bridge, base |
 | shell | `shell/` | core, bridge, base |
 | core | `app/`, `view/` | bridge, base |

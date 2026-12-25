@@ -122,6 +122,7 @@ export type SettingGroup =
   | "tips"
   | "cursorFields"
   | "selectionFields"
+  | "fretboard"
   | "instruments"
   | "shortcuts";
 
