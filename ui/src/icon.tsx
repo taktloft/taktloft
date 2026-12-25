@@ -14,6 +14,8 @@ const OWN = {
   "view-scroll": `<path d="M4 5h16" /> <path d="M4 10h16" /> <path d="M4 15h16" /> <path d="M4 20h16" />`,
   "view-pages": `<rect width="10" height="8" x="7" y="2" rx="1" /> <rect width="10" height="8" x="7" y="14" rx="1" />`,
   "view-spread": `<rect width="8" height="11" x="2" y="6.5" rx="1" /> <rect width="8" height="11" x="14" y="6.5" rx="1" />`,
+  // The instrument panel (#192): a piece of a neck, with a note on it.
+  instrument: `<path d="M3 6h18" /> <path d="M3 12h7" /> <path d="M18 12h3" /> <path d="M3 18h18" /> <path d="M7 3v18" /> <circle cx="14" cy="12" r="4" fill="currentColor" stroke="none" /> <path d="M21 3v18" />`,
 } as const;
 
 const ICONS: Record<string, string> = { ...LUCIDE, ...OWN };

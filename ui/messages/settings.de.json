@@ -34,5 +34,10 @@
   "audioTest": "Testton abspielen",
   "audioProblemDevice": "{wanted} ist nicht verfügbar. Taktloft spielt auf {device}, bis es wieder da ist.",
   "audioProblemExclusive": "{device} lässt sich gerade nicht exklusiv nutzen. Taktloft teilt es mit anderen Programmen.",
-  "audioProblemBuffer": "{device} nimmt diese Puffergröße nicht an. Taktloft benutzt die des Geräts."
+  "audioProblemBuffer": "{device} nimmt diese Puffergröße nicht an. Taktloft benutzt die des Geräts.",
+  "settingsGroupFretboard": "Griffbrett",
+  "settingsLeftHanded": "Linkshändig",
+  "settingsLeftHandedHint": "Der Instrumentenbereich zeigt den Hals mit dem Sattel rechts",
+  "settingsFretNumbers": "Bundnummern",
+  "settingsFretNumbersHint": "Die Noten auf dem Hals zeigen ihren Bund statt ihres Namens"
 }

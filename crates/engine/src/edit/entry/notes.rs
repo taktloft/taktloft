@@ -27,6 +27,9 @@ pub(super) fn set_fret(
         return set_fret_selected(doc, command);
     }
     let cursor = command.cursor;
+    if command.b == 1 {
+        crate::drums::add_to_kit(doc, cursor.staff, command.a)?;
+    }
     let score = doc.score();
     let here = locate(score, cursor.staff, cursor.bar).ok_or_else(|| missing(command))?;
     let track = here.track;
@@ -127,6 +130,9 @@ pub(super) fn set_fret(
 /// on its string; a drum hit changes its piece, unless the beat has that piece already).
 fn set_fret_selected(doc: &mut Document, command: &EditCommand) -> Result<Outcome, Error> {
     let cursor = command.cursor;
+    if command.b == 1 {
+        crate::drums::add_to_kit(doc, cursor.staff, command.a)?;
+    }
     let score = doc.score();
     let Some(resolved) = command
         .selection

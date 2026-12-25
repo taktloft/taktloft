@@ -158,6 +158,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>F8</kbd> | Show the mixer and focus it, or hide it if it has the focus ([More](/getting-started/panels/)) |
 | <kbd>F9</kbd> | Show the track overview and focus it, or hide it if it has the focus ([More](/getting-started/panels/)) |
 | <kbd>Ctrl</kbd>+<kbd>,</kbd> | Show the settings and focus them, or hide them if they have the focus ([More](/getting-started/settings/)) |
+| <kbd>F3</kbd> | Show the instrument (fretboard, keyboard or drum kit) and focus it, or hide it if it has the focus ([More](/how-to/instrument-view/)) |
 | <kbd>F4</kbd> | Show the automation lanes and focus them, or hide them if they have the focus ([More](/how-to/automation/)) |
 | – | Show Page and style and focus it, or hide it if it has the focus ([More](/how-to/stylesheet/)) |
 | <kbd>Shift</kbd>+<kbd>F1</kbd> | Show the Edit panel's Note tab ([More](/getting-started/inspector/)) |

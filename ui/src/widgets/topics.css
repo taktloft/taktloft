@@ -139,7 +139,7 @@
   margin-top: 4px;
 }
 
-:is(.topic-panel, .practice-menu) .style-switch {
+:is(.topic-panel, .practice-menu, .instrument) .style-switch {
   appearance: none;
   position: relative;
   flex: none;
@@ -163,7 +163,7 @@
   background: var(--muted);
 }
 
-:is(.topic-panel, .practice-menu) .style-switch:checked {
+:is(.topic-panel, .practice-menu, .instrument) .style-switch:checked {
   border-color: var(--primary-text);
   background: var(--primary-text);
 }

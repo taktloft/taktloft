@@ -1069,3 +1069,61 @@ export type OverviewTrack = {
   /** One character per master bar: `"1"` where the track has notes, else `"0"`. */
   filled: string;
 };
+
+// ---- The instrument panel (crates/engine/src/instrument.rs) ----
+
+export type InstrumentRequest = {
+  staff: IdText;
+  firstBar: number;
+  bars: number;
+};
+
+/** The instrument of a staff and the notes of some of its bars. */
+export type InstrumentNotes = {
+  kind: "fretted" | "drums" | "pitched";
+  /** MIDI notes of the open strings, lowest first, without the capo; empty unless fretted. */
+  tuning: Array<number>;
+  capo: number;
+  /** The kit of a drum track. */
+  pieces: Array<PieceJson>;
+  bars: Array<InstrumentBar>;
+  /** Ordered by staff, bar and voice. */
+  beats: Array<InstrumentBeat>;
+};
+
+/** A master bar. Times are in whole notes from the start of the song as written. */
+export type InstrumentBar = {
+  index: number;
+  start: number;
+  /** The key signature: how many sharps, negative for flats. */
+  key: number;
+};
+
+/**
+ * A beat with notes or a rest. The staves of a track that isn't fretted all count: both hands
+ * of a piano.
+ */
+export type InstrumentBeat = {
+  staff: string;
+  /** The bar it is in (a master or a local bar) and its index as a master bar. */
+  bar: string;
+  column: number;
+  voice: number;
+  id: string;
+  start: number;
+  /** The start for a grace note, which has no time of its own. */
+  end: number;
+  /** It is written in an earlier bar, and a simile sign plays it here again. */
+  repeated: boolean;
+  notes: Array<InstrumentNote>;
+};
+
+export type InstrumentNote = {
+  id: string;
+  /** The sounding pitch, or a drum's General MIDI sound. */
+  midi: number;
+  /** 0 is the lowest string; null unless fretted. */
+  string: number | null;
+  fret: number | null;
+  dead: boolean;
+};
