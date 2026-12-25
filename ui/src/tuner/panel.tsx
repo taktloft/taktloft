@@ -32,11 +32,13 @@ function TunerPanel(props: PanelProps) {
   const [narrow, setNarrow] = createSignal(false);
   const [tight, setTight] = createSignal(false);
   function measure(): void {
+    // Behind another tab, and before it is placed, it has no size: it keeps its layout.
+    const placed = root.clientWidth > 0 && root.clientHeight > 0;
+    state.setVisible(placed);
+    if (!placed) return;
     setLow(root.clientHeight < LOW);
     setNarrow(root.clientWidth < NARROW);
     setTight(root.clientWidth < TIGHT);
-    // Behind another tab it has no size.
-    state.setVisible(root.clientWidth > 0 && root.clientHeight > 0);
   }
   const observer = new ResizeObserver(measure);
   onMount(() => {

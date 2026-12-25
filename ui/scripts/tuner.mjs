@@ -63,7 +63,7 @@ check(!(await devices()) && asked === 0, "closed: nothing listens and nobody ask
 await page.click('#rail [data-panel="tuner"]');
 await panel.waitFor();
 check((await names()).join(" ") === "E4 B3 G3 D3 A2 E2", "a row per string, the highest at the top", await names());
-check((await text()).includes("Standard tuning") || (await text()).includes("Standard"), "the tuning's name", await text());
+await shows("the tuning's name", "Standard");
 await shows("nothing heard yet", "Nothing heard yet");
 await shot("input");
 
@@ -174,6 +174,8 @@ async function size(name, width, height, uiSize = 100, theme = "light") {
   await page.evaluate(() => window.taktloft.dock.show("tuner", false));
   await page.waitForFunction(() => document.querySelector(".tuner")?.clientWidth > 0, null, { timeout: 10000 });
   await cents(6);
+  // The panel changes its layout a frame after its size.
+  await poll(async () => (await cutOff()).length === 0, { timeout: 10000 });
   const cut = await cutOff();
   check(cut.length === 0, `${name}: every string can be read`, cut);
   await shot(name);
