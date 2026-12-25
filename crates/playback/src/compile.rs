@@ -402,16 +402,17 @@ impl Performance {
         };
         let (count, unit) = self.meter(from);
         let beat = unit.to_f64() * 240.0 / self.tempo.written_qpm(occurrence.start);
-        let gap = self.gap(occurrence.bar).to_f64() / unit.to_f64();
-        let beats = f64::from(bars * count) + gap;
+        // In beats, as an exact fraction: a click right where the music starts belongs to it.
+        let gap = self.gap(occurrence.bar) * Rational::new(unit.den(), unit.num());
+        let beats = Rational::integer(i64::from(bars * count)) + gap;
         let clicks = (0..(bars + 1) * count)
-            .take_while(|&k| f64::from(k) < beats - 1e-9)
+            .take_while(|&k| Rational::integer(i64::from(k)) < beats)
             .map(|k| Click {
                 start: f64::from(k) * beat,
                 accent: k % count == 0,
             })
             .collect();
-        (clicks, beats * beat)
+        (clicks, beats.to_f64() * beat)
     }
 }
 
