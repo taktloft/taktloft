@@ -8,7 +8,10 @@
 //! it, 8 the bottom line of a five-line staff; negative is above the staff. A step is half a
 //! staff space, so a position's y is `position * 0.5` below the top line.
 
-use model::{Bar, Bend, Clef, DirectionJump, DirectionTarget, KeySignature, NoteValue};
+use model::{
+    Bar, BarClef, Beat, Bend, Clef, DirectionJump, DirectionTarget, KeySignature, NoteValue,
+    OctaveSign,
+};
 use timing::{Rational, TimeSignature};
 
 use crate::glyphs::Smufl;
@@ -37,54 +40,88 @@ pub struct ClefInfo {
     pub glyph: Smufl,
     /// Position of the glyph's origin (the line the clef names).
     pub position: i32,
-    /// Diatonic number of the note on the top line.
+    /// Diatonic number of the note on the top line, for an instrument that is written an octave
+    /// up: as it is written with its usual clef.
     pub top_line: Diatonic,
     /// Offset of the key signature's accidentals from their treble clef positions.
     pub key_offset: i32,
+    /// For a clef whose glyph has no octave of its own (the C clefs): how many octaves above
+    /// the written notes sound, for a small 8 or 15 beside it.
+    pub octaves: i32,
 }
 
 /// The clef of a five-line staff. Guitars and basses are written an octave above how they
-/// sound, with the "8 below" clef (`octave_down`).
-pub fn clef_info(clef: Clef, octave_down: bool) -> ClefInfo {
-    match clef {
+/// sound, with the "8 below" clef (`octave_down`); the clef's own octave sign counts from
+/// there. What the glyph says is what the notes on the lines sound.
+pub fn clef_info(clef: impl Into<BarClef>, octave_down: bool) -> ClefInfo {
+    let clef = clef.into();
+    let octaves = clef.octaves(octave_down);
+    let info = match clef.clef {
         Clef::Treble => ClefInfo {
-            glyph: if octave_down {
-                Smufl::GClef8vb
-            } else {
-                Smufl::GClef
+            glyph: match octaves {
+                ..=-2 => Smufl::GClef15mb,
+                -1 => Smufl::GClef8vb,
+                0 => Smufl::GClef,
+                1 => Smufl::GClef8va,
+                2.. => Smufl::GClef15ma,
             },
             position: 6,
             top_line: 5 * 7 + 3, // F5
             key_offset: 0,
+            octaves: 0,
         },
         Clef::Bass => ClefInfo {
-            glyph: if octave_down {
-                Smufl::FClef8vb
-            } else {
-                Smufl::FClef
+            glyph: match octaves {
+                ..=-2 => Smufl::FClef15mb,
+                -1 => Smufl::FClef8vb,
+                0 => Smufl::FClef,
+                1 => Smufl::FClef8va,
+                2.. => Smufl::FClef15ma,
             },
             position: 2,
             top_line: 3 * 7 + 5, // A3
             key_offset: 2,
+            octaves: 0,
         },
         Clef::Alto => ClefInfo {
             glyph: Smufl::CClef,
             position: 4,
             top_line: 4 * 7 + 4, // G4
             key_offset: 1,
+            octaves,
         },
         Clef::Tenor => ClefInfo {
             glyph: Smufl::CClef,
             position: 2,
             top_line: 4 * 7 + 2, // E4
             key_offset: -1,
+            octaves,
         },
-        Clef::Neutral => ClefInfo {
-            glyph: Smufl::UnpitchedPercussionClef1,
-            position: 4,
-            top_line: 5 * 7 + 3,
-            key_offset: 0,
-        },
+        Clef::Neutral => {
+            return ClefInfo {
+                glyph: Smufl::UnpitchedPercussionClef1,
+                position: 4,
+                top_line: 5 * 7 + 3,
+                key_offset: 0,
+                octaves: 0,
+            };
+        }
+    };
+    // With an octave sign the same line is another note.
+    ClefInfo {
+        top_line: info.top_line + 7 * clef.octave.map_or(0, OctaveSign::octaves),
+        ..info
+    }
+}
+
+/// Where a note stands under an octave sign (#178): an octave lower for *8va*.
+pub fn written_at(diatonic: Diatonic, sign: Option<OctaveSign>) -> Diatonic {
+    diatonic - 7 * sign.map_or(0, OctaveSign::octaves)
+}
+
+impl ClefInfo {
+    pub(crate) fn glyph_id(&self) -> crate::glyphs::GlyphId {
+        self.glyph.into()
     }
 }
 
@@ -102,8 +139,9 @@ pub fn pitch_reach<'a>(
     let (mut top, mut bottom) = (0i32, 8i32);
     let octave = if octave_up { 12 } else { 0 };
     for bar in bars {
-        let clef = clef_info(bar.clef, octave_up);
-        for note in bar.beats().flat_map(|beat| &beat.notes) {
+        let clef = clef_info(bar.bar_clef(), octave_up);
+        let of_beat = |beat: &'a Beat| beat.notes.iter().map(move |note| (beat.marks.octave, note));
+        for (sign, note) in bar.beats().flat_map(of_beat) {
             let midi = match note.pitch {
                 model::NotePitch::Fretted { string, fret } => {
                     let open = tuning.get(usize::from(string)).copied().unwrap_or(40);
@@ -113,7 +151,7 @@ pub fn pitch_reach<'a>(
                 model::NotePitch::Drum { .. } => continue,
             };
             let spelled = spell(midi.clamp(0, 127) as u8, KeySignature::default());
-            let position = clef.top_line - spelled.diatonic;
+            let position = clef.top_line - written_at(spelled.diatonic, sign);
             top = top.min(position);
             bottom = bottom.max(position);
         }

@@ -4,7 +4,7 @@
 //! Moving notes: to another string, another beat or another staff position.
 
 use document::{BeatRef, Document, Error, NoteRef, Op, VoiceRef};
-use model::{Clef, Id, InstrumentKind, KeySignature, NotePitch};
+use model::{BarClef, Id, InstrumentKind, KeySignature, NotePitch, OctaveSign};
 
 use crate::edit::cursor::{beat_ref, entry_duration, locate, voice_ref};
 use crate::edit::selection::{self};
@@ -13,15 +13,14 @@ use crate::edit::{CursorRef, EditCommand, EntryState, FLAG_KEEP_FRET, MAX_FRET, 
 use super::{find_beat, missing, new_beat, new_note, note_at};
 
 /// The MIDI note a position on a five-line staff stands for: `position` counts half spaces
-/// from the top line, down is positive. Fretted instruments sound an octave lower than they
-/// are written.
-fn pitch_at(clef: Clef, key: KeySignature, position: i32, fretted: bool) -> Option<u8> {
+/// from the top line, down is positive. `octave_up`: the instrument is written an octave above its sound.
+fn pitch_at(clef: BarClef, key: KeySignature, position: i32, octave_up: bool) -> Option<u8> {
     use layout::notation::{clef_info, key_alter};
     const NATURAL: [i32; 7] = [0, 2, 4, 5, 7, 9, 11];
-    let diatonic = clef_info(clef, fretted).top_line - position;
+    let diatonic = clef_info(clef, octave_up).top_line - position;
     let (octave, step) = (diatonic.div_euclid(7), diatonic.rem_euclid(7));
     let midi = 12 * (octave + 1) + NATURAL[step as usize] + i32::from(key_alter(key, step))
-        - if fretted { 12 } else { 0 };
+        - if octave_up { 12 } else { 0 };
     u8::try_from(midi).ok().filter(|&m| m < 128)
 }
 
@@ -46,6 +45,14 @@ pub(super) fn add_staff_position(
             .unwrap_or_default(),
         None => Vec::new(),
     };
+    // Under an octave sign the note sounds above or below what is written.
+    let beat = cursor
+        .beat
+        .and_then(|id| find_beat(score, beat_ref(&cursor, id)));
+    let sign = beat.and_then(|b| b.marks.octave);
+    let written = position - 7 * sign.map_or(0, OctaveSign::octaves);
+    let clef = here.bar.bar_clef();
+    let octave_up = track.instrument.written_octave_up();
     let pitch = match track.instrument.kind {
         InstrumentKind::Drums => {
             let Some(piece) = track
@@ -65,7 +72,7 @@ pub(super) fn add_staff_position(
             }
         }
         InstrumentKind::Pitched => {
-            let Some(midi) = pitch_at(here.bar.clef, key, position, false) else {
+            let Some(midi) = pitch_at(clef, key, written, false) else {
                 return Ok(Outcome::stopped(
                     Problem::NoteOutOfRange,
                     position.to_string(),
@@ -75,7 +82,7 @@ pub(super) fn add_staff_position(
             NotePitch::Pitched { midi }
         }
         InstrumentKind::Fretted => {
-            let Some(midi) = pitch_at(here.bar.clef, key, position, true) else {
+            let Some(midi) = pitch_at(clef, key, written, octave_up) else {
                 return Ok(Outcome::stopped(
                     Problem::NoteOutOfRange,
                     position.to_string(),

@@ -27,6 +27,8 @@ const TOLERANCE: f64 = 0.015;
 /// Empty space around the drawing, and between systems.
 const MARGIN: f32 = 2.0;
 
+#[path = "fixtures/clefs.rs"]
+mod clefs;
 #[path = "fixtures/collisions.rs"]
 mod collisions;
 #[path = "fixtures/notation.rs"]
@@ -53,6 +55,8 @@ enum Song {
     /// A file in alphaTab's folder.
     File(&'static str),
     Demo,
+    /// `fixtures/clefs.rs`.
+    Clefs,
     /// `fixtures/collisions.rs`.
     Collisions,
     /// `fixtures/notation.rs`.
@@ -111,6 +115,12 @@ const CASES: &[Case] = &[
     file("bends", "gp/bends.gp"),
     file("chords", "gp/chords.gp"),
     file("directions", "gp5/directions.gp5"),
+    // Clef changes and octave signs, over bar lines and into the next system.
+    Case {
+        name: "clefs",
+        song: Song::Clefs,
+        part: Part::Systems(90.0, 0..4),
+    },
     file("dead-notes", "gp/dead.gp"),
     file("drums", "gp5/percussion-all.gp5"),
     file("fermatas", "gp/fermata.gp"),
@@ -146,6 +156,7 @@ fn score(case: &Case) -> Score {
     let file = match case.song {
         Song::File(file) => file,
         Song::Demo => return engine::demo::score(),
+        Song::Clefs => return clefs::score(),
         Song::Collisions => return collisions::score(),
         Song::Notation => return notation::score(),
         Song::Tuplets => return tuplets::score(),

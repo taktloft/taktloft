@@ -10,8 +10,8 @@ use super::xml::{
 };
 use super::{BarTemplate, BeatTemplate, Importer, Result, SIMILE};
 use model::{
-    BeatMarks, Bend, Clef, Duration, Dynamic, Fade, Grace, Hairpin, Ratio, Simile, Slap, Stroke,
-    StrokeKind, Tuplet,
+    BeatMarks, Bend, Clef, Duration, Dynamic, Fade, Grace, Hairpin, OctaveSign, Ratio, Simile,
+    Slap, Stroke, StrokeKind, Tuplet,
 };
 use roxmltree::Node;
 use std::collections::HashMap;
@@ -165,6 +165,12 @@ impl Importer {
                     "VolumeSwell" => marks.fade = Some(Fade::VolumeSwell),
                     other => self.skip(format!("Beat/Fadding {other}")),
                 },
+                "Ottavia" => {
+                    marks.octave = OctaveSign::from_name(text(child));
+                    if marks.octave.is_none() {
+                        self.skip(format!("Beat/Ottavia {}", text(child)));
+                    }
+                }
                 "Hairpin" => match text(child) {
                     "Crescendo" => marks.hairpin = Some(Hairpin::Crescendo),
                     "Decrescendo" => marks.hairpin = Some(Hairpin::Decrescendo),
@@ -270,6 +276,7 @@ impl Importer {
         let mut bar = BarTemplate {
             clef: Clef::default(),
             simile: None,
+            clef_octave: None,
             voices: Vec::new(),
         };
         for child in elements(node) {
@@ -285,6 +292,12 @@ impl Importer {
                             self.skip(format!("Bar/Clef {other}"));
                             Clef::Treble
                         }
+                    }
+                }
+                "Ottavia" => {
+                    bar.clef_octave = OctaveSign::from_name(text(child));
+                    if bar.clef_octave.is_none() {
+                        self.skip(format!("Bar/Ottavia {}", text(child)));
                     }
                 }
                 "SimileMark" => {

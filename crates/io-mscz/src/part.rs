@@ -96,6 +96,8 @@ pub(crate) struct StaffInfo {
     pub kind: StaffKind,
     pub lines: Option<u8>,
     pub clef: String,
+    /// It shows the notes of a staff before it.
+    pub linked: bool,
 }
 
 #[derive(Debug, Default)]
@@ -171,6 +173,7 @@ pub(crate) fn read(part: Node, report: &mut ImportReport) -> Part {
             },
             lines: kind.and_then(|k| number(k, "lines")),
             clef: clef.unwrap_or_else(usual),
+            linked: child(staff, "linkedTo").is_some(),
         });
     }
     out.player.plucked = plucked(&out, instrument);

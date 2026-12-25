@@ -136,6 +136,9 @@ With the keyboard, use **View** → **Move *panel* to**, which applies to the pa
 **Window with *panels*** for a separate window that is open. Right-clicking a tab offers the same,
 and **Hide**.
 
+A floating panel always stays inside Taktloft's window: in a small one it shrinks, and it gets its
+size back when the window is large again.
+
 ### Where the areas meet
 
 By default the bottom area runs across the whole window, the left and right areas take the

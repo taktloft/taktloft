@@ -156,6 +156,31 @@ check("which changes the topic", (await headings()).join("|") === "Metronome|Cou
 await page.evaluate(() => window.taktloft.dock.moveTo("settings", "float"));
 check("and float again", (await floating()) === "float");
 
+// A smaller app window: the settings stay inside it (#772), and get their size back.
+const floatBox = () =>
+  page.evaluate(() => {
+    const box = document.querySelector(".settings").closest(".dv-resize-container").getBoundingClientRect();
+    const dock = document.getElementById("workspace").getBoundingClientRect();
+    return { inside: box.left >= dock.left - 1 && box.top >= dock.top - 1 && box.right <= dock.right + 1 && box.bottom <= dock.bottom + 1, width: Math.round(box.width), height: Math.round(box.height), dock: Math.round(dock.width) };
+  });
+async function floatWhen(test) {
+  const until = Date.now() + 5000;
+  let now = await floatBox();
+  while (!test(now) && Date.now() < until) {
+    await page.waitForTimeout(50);
+    now = await floatBox();
+  }
+  return now;
+}
+const roomy = page.viewportSize();
+const large = await floatBox();
+await page.setViewportSize({ width: 720, height: 620 });
+const small = await floatWhen((f) => f.inside && f.dock <= 720);
+check("a smaller window keeps all of them inside", small.inside && small.dock <= 720 && small.height < large.height, [large, small]);
+await page.setViewportSize(roomy);
+const restored = await floatWhen((f) => f.width === large.width && f.height === large.height);
+check("a larger one gives them their size back", restored.inside && restored.width === large.width && restored.height === large.height, [large, restored]);
+
 // ---- Appearance ---------------------------------------------------------------------------
 
 const root = (name) => page.evaluate((n) => document.documentElement.style.getPropertyValue(n), name);

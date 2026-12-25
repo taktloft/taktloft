@@ -118,7 +118,7 @@ drums show a drum staff. Most marks can be hidden in
 [Page and style](/how-to/stylesheet/#notation). Besides the notes the score draws:
 
 - **Form:** repeat signs with "×3", endings ("1.", "2."), simile signs, Segno, Coda, D.C., D.S. and Fine,
-  section names, tempo marks, triplet feels and grooves, free time, fermatas.
+  section names, tempo marks, triplet feels and grooves, free time, fermatas, octave signs.
 - **Techniques:** tuplet brackets (also one inside another), grace notes, ties and slurs, hammer-ons and pull-offs ("H", "P"), slides, bends ("full",
   "½") and whammy bar dips, vibrato, palm mute (P.M.), let ring, harmonics, dead notes (x), ghost
   notes in brackets, accents, tremolo picking, trills ("tr"), slap, pop and tap ("S", "P", "T"),

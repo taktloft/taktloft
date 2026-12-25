@@ -101,7 +101,7 @@ impl<'a> Builder<'a, '_> {
             lefts[cell] = max_or(lefts[cell], half);
             rights[cell] = max_or(rights[cell], half);
         }
-        for bar in &self.bars {
+        for (index, bar) in self.bars.iter().enumerate() {
             if !(bar.local && bar.start > self.t0 && bar.start < self.t1) {
                 continue;
             }
@@ -111,7 +111,11 @@ impl<'a> Builder<'a, '_> {
                 .expect("local bar lines are events");
             for staff in self.drawn_staves(bar.model) {
                 let cell = staff * events + event;
-                lefts[cell] = max_or(lefts[cell], 0.6);
+                let clef = match self.cx.layout.staves[staff].kind {
+                    StaffKind::Standard => self.local_clef_room(index),
+                    _ => 0.0,
+                };
+                lefts[cell] = max_or(lefts[cell], 0.6 + clef);
                 rights[cell] = max_or(rights[cell], local_bar_reach(self.style(), bar));
             }
         }
@@ -122,6 +126,10 @@ impl<'a> Builder<'a, '_> {
             } else {
                 0.0
             };
+        // A clef change stands between the last note and the bar line.
+        let pads: Vec<f32> = (0..staves)
+            .map(|k| pad_end + self.next_clef_room(k))
+            .collect();
         let mut x = Vec::with_capacity(events);
         let mut last_right = vec![header.width; staves];
         for (e, &(time, kind)) in self.events.iter().enumerate() {
@@ -135,7 +143,7 @@ impl<'a> Builder<'a, '_> {
                     position = position.max(right + GAP + left);
                 }
                 if kind == EVENT_END {
-                    position = position.max(right + pad_end);
+                    position = position.max(right + pads[staff]);
                 }
             }
             if kind == EVENT_END {

@@ -15,6 +15,7 @@
 mod bends;
 mod chord;
 mod file;
+mod octaves;
 mod part;
 mod place;
 mod staff;

@@ -168,7 +168,9 @@ impl<'a> Builder<'a, '_> {
             if kind == StaffKind::Percussion {
                 continue;
             }
-            let Some((position, spelled)) = self.written(slot.model, slot.bar, note.pitch) else {
+            let octave = slot.beat.marks.octave;
+            let Some((position, spelled)) = self.written(slot.model, slot.bar, note.pitch, octave)
+            else {
                 continue;
             };
             let in_force = accidentals
@@ -228,19 +230,20 @@ impl<'a> Builder<'a, '_> {
         }
     }
 
-    /// Where a pitched note sits on a five-line staff, and how it is spelled; `None` for drum
+    /// Where a pitched note under an octave sign sits on a five-line staff, and how it is spelled; `None` for drum
     /// notes.
     pub(super) fn written(
         &self,
         model: usize,
         bar: usize,
         pitch: NotePitch,
+        sign: Option<OctaveSign>,
     ) -> Option<(i32, Spelled)> {
         let score = self.cx.score;
         let model = &self.cx.layout.model_staves[model];
         let staff = &score.tracks[model.track].staves[model.staff];
         let key = score.master_bars[self.index].key_signature;
-        let clef = clef_info(self.bars[bar].bar.clef, model.octave_up);
+        let clef = clef_info(self.bars[bar].bar.bar_clef(), model.octave_up);
         let midi = match pitch {
             NotePitch::Fretted { string, fret } => {
                 let open = staff.tuning.get(usize::from(string)).copied().unwrap_or(40);
@@ -252,7 +255,8 @@ impl<'a> Builder<'a, '_> {
             NotePitch::Pitched { midi } => i32::from(midi),
             NotePitch::Drum { .. } => return None,
         };
-        let spelled = spell(midi.clamp(0, 127) as u8, key);
+        let mut spelled = spell(midi.clamp(0, 127) as u8, key);
+        spelled.diatonic = written_at(spelled.diatonic, sign);
         Some((clef.top_line - spelled.diatonic, spelled))
     }
 }

@@ -8,15 +8,16 @@ use std::collections::{BTreeSet, HashMap};
 
 use fingering::{MAX_FRET, midi_of};
 use model::{
-    Bar, Beat, BeatMarks, Chord, Clef, Duration, Dynamic, Hairpin, IdGen, ImportIssue,
-    ImportReport, InstrumentKind, MAX_LYRIC_LINES, Note, NotePitch, NoteValue, Staff, Tuplet,
-    Voice,
+    Bar, BarClef, Beat, BeatMarks, Chord, Clef, Duration, Dynamic, Hairpin, IdGen, ImportIssue,
+    ImportReport, InstrumentKind, MAX_LYRIC_LINES, Note, NotePitch, NoteValue, OctaveSign, Staff,
+    Tuplet, Voice,
 };
 use timing::Rational;
 
 use crate::directions::DYNAMICS;
 use crate::drums::Kit;
 use crate::notes::percent;
+use crate::octaves;
 use crate::part::{Event, Heard, Mark, MarkKind, PartData, Sound, accent};
 use crate::song::Bars;
 use crate::strings;
@@ -35,6 +36,8 @@ pub(crate) struct StaffPlan {
     /// The tuning the instrument usually has.
     pub usual: Vec<u8>,
     pub bass: bool,
+    /// [`model::Instrument::written_octave_up`].
+    pub octave_up: bool,
     /// Taktloft wrote the file: its marks belong to the voices they name.
     pub ours: bool,
 }
@@ -257,16 +260,15 @@ impl<'a> Builder<'a> {
         let mut found = Vec::with_capacity(self.data.measures.len());
         let places = self.data.measures.iter().zip(&bars.lengths);
         for (measure, &length) in places {
-            let clef = match self.plan.kind {
-                InstrumentKind::Drums => Clef::Neutral,
+            let clef: BarClef = match self.plan.kind {
+                InstrumentKind::Drums => Clef::Neutral.into(),
                 // A tab staff doesn't say what the notes would have.
-                _ if !self.lane.standard && self.plan.bass => Clef::Bass,
-                _ if !self.lane.standard => Clef::Treble,
-                _ => measure
-                    .clefs
-                    .get(self.lane.staff)
-                    .copied()
-                    .unwrap_or_default(),
+                _ if !self.lane.standard && self.plan.bass => Clef::Bass.into(),
+                _ if !self.lane.standard => Clef::Treble.into(),
+                _ => {
+                    let found = measure.clefs.get(self.lane.staff).copied();
+                    octaves::clef(found.unwrap_or_default(), measure.octaves, self.plan)
+                }
             };
             let own = |mark: &&Mark| {
                 mark.staff == self.lane.staff
@@ -310,7 +312,8 @@ impl<'a> Builder<'a> {
             self.marks(&mut voices, &marks, length);
             let mut bar = Bar {
                 simile: None,
-                clef,
+                clef_octave: clef.octave,
+                clef: clef.clef,
                 voices: Vec::new(),
             };
             for (slot, voice) in voices.into_iter().enumerate() {
@@ -675,6 +678,8 @@ impl<'a> Builder<'a> {
                 if accented {
                     accent(beat);
                 }
+                // Grace notes stand under the sign as well.
+                beat.marks.octave = running.octave.as_ref().map(|(sign, _)| *sign);
                 if beat.grace.is_none() {
                     beat.marks.hairpin = running.hairpin.as_ref().map(|(hairpin, _)| *hairpin);
                 }
@@ -817,6 +822,7 @@ struct Running {
     dynamic: Dynamic,
     /// With its number.
     hairpin: Option<(Hairpin, String)>,
+    octave: Option<(OctaveSign, String)>,
 }
 
 impl Running {
@@ -825,6 +831,14 @@ impl Running {
             MarkKind::Dynamic(dynamic) => self.dynamic = *dynamic,
             MarkKind::Wedge(Some(hairpin), number) => {
                 self.hairpin = Some((*hairpin, number.clone()));
+            }
+            MarkKind::Octave(Some(sign), number) => {
+                self.octave = Some((*sign, number.clone()));
+            }
+            MarkKind::Octave(None, number)
+                if self.octave.as_ref().is_some_and(|(_, n)| n == number) =>
+            {
+                self.octave = None;
             }
             MarkKind::Wedge(None, number)
                 if self.hairpin.as_ref().is_some_and(|(_, n)| n == number) =>

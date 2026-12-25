@@ -93,6 +93,7 @@ const TESTS = {
   "statusbar.mjs": { args: ["--demo"], seconds: 15 },
   "stylesheet.mjs": { args: ["--demo"], seconds: 25 },
   "tabs.mjs": { own: true, seconds: 25 },
+  "clefs.mjs": { args: ["--demo"], seconds: 12 },
   "time.mjs": { args: ["--demo"], seconds: 15 },
   "trackmenu.mjs": { args: ["--demo"], seconds: 25 },
   "tuner.mjs": { args: ["--demo", "--fake-audio"], seconds: 60 },

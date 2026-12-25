@@ -45,6 +45,7 @@ impl Importer {
         }
         let mut bar = Bar {
             simile: None,
+            clef_octave: template.clef_octave,
             clef: template.clef,
             voices,
         };

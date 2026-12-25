@@ -38,7 +38,9 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
-use model::{Bar, Choice, Id, InstrumentKind, Score, Stylesheet, Switch, TextStyle, TimelineBar};
+use model::{
+    Bar, Choice, Id, InstrumentKind, OctaveSign, Score, Stylesheet, Switch, TextStyle, TimelineBar,
+};
 use timing::Rational;
 
 mod access;
