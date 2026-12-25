@@ -81,12 +81,13 @@ const MOST_HEIGHT: f32 = 2.4;
 const CLEARANCE: f32 = 0.4;
 
 /// How high a tie or slur has to rise to get over `obstacles`, points (x, y) between its ends
-/// (under them if it bends down). As high as its length asks for if that is enough.
+/// (under them if it bends down). `natural` if that is enough.
 pub(crate) fn height_over(
     from: (f32, f32),
     to: (f32, f32),
     up: bool,
     obstacles: impl Iterator<Item = (f32, f32)>,
+    natural: f32,
 ) -> f32 {
     let length = to.0 - from.0;
     let outwards = if up { -1.0 } else { 1.0 };
@@ -99,7 +100,7 @@ pub(crate) fn height_over(
             ((y - line) * outwards + CLEARANCE) / (PI * t).sin().max(0.3)
         })
         .filter(|&height| height <= MOST_HEIGHT)
-        .fold(tie_height(length), f32::max)
+        .fold(natural, f32::max)
 }
 
 /// The height of a tie or slur that crosses a column edge: both halves must agree on it
@@ -126,6 +127,74 @@ pub(crate) fn tie_from_edge(list: &mut DisplayList, to: (f32, f32), up: bool, co
     let bulge = CROSSING_HEIGHT * if up { -1.0 } else { 1.0 };
     let from = (to.0 - 2.0 * to.0.max(0.2), to.1);
     arc(list, from, to, bulge, (0.5, 1.0), (TIE_END, TIE_MID), color);
+}
+
+/// A point where a part of an arch starts or ends: how steep it is there, and how far along the
+/// whole arch it is, from 0 to 1.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Joint {
+    pub x: f32,
+    pub y: f32,
+    pub slope: f32,
+    pub t: f32,
+}
+
+impl Joint {
+    pub(crate) fn at((x, y): (f32, f32), t: f32) -> Joint {
+        Joint {
+            x,
+            y,
+            slope: 0.0,
+            t,
+        }
+    }
+}
+
+/// A part of a slur between two of its points, not below `obstacles` where that is possible. Two parts that share a joint
+/// go on into each other: same height, slope and thickness.
+pub(crate) fn part_of_arch(
+    list: &mut DisplayList,
+    from: Joint,
+    to: Joint,
+    obstacles: &[(f32, f32)],
+    up: bool,
+    color: u8,
+) {
+    let width = (to.x - from.x).max(0.2);
+    let outwards = if up { -1.0 } else { 1.0 };
+    let curve = |s: f32| {
+        let (s2, s3) = (s * s, s * s * s);
+        from.y * (2.0 * s3 - 3.0 * s2 + 1.0)
+            + to.y * (3.0 * s2 - 2.0 * s3)
+            + width * (from.slope * (s3 - 2.0 * s2 + s) + to.slope * (s3 - s2))
+    };
+    // Lifts the middle and leaves height and slope at the ends.
+    let bump = |s: f32| 16.0 * s * s * (1.0 - s) * (1.0 - s);
+    let lift = obstacles
+        .iter()
+        .map(|&(x, y)| ((x - from.x) / width, y))
+        .filter(|(s, _)| *s > 0.0 && *s < 1.0)
+        .map(|(s, y)| (y - curve(s)) * outwards / bump(s).max(0.3))
+        .filter(|&lift| lift <= MOST_HEIGHT)
+        .fold(0.0, f32::max);
+    let point = |s: f32| (from.x + width * s, curve(s) + lift * bump(s) * outwards);
+    let segments = ((width * 2.5).ceil() as usize).clamp(4, 32);
+    let mut previous = point(0.0);
+    for k in 1..=segments {
+        let next = point(k as f32 / segments as f32);
+        let t = from.t + (to.t - from.t) * (k as f32 - 0.5) / segments as f32;
+        let thickness = TIE_END + (TIE_MID - TIE_END) * (PI * t).sin();
+        let (dx, dy) = (next.0 - previous.0, next.1 - previous.1);
+        // Overlap the segments a little, so their joints don't show.
+        let overlap = if k == 1 {
+            0.0
+        } else {
+            thickness * 0.4 / (dx * dx + dy * dy).sqrt()
+        };
+        let start = (previous.0 - dx * overlap, previous.1 - dy * overlap);
+        list.line(start.0, start.1, next.0, next.1, thickness, color);
+        previous = next;
+    }
 }
 
 /// The brace that joins the staves of a grand staff, from `top` to `bottom`, its ends at
@@ -257,7 +326,9 @@ mod tests {
     #[test]
     fn a_slur_rises_over_what_is_between_its_ends() {
         let (from, to) = ((0.0, 5.0), (8.0, 5.0));
-        let over = |up, points: &[(f32, f32)]| height_over(from, to, up, points.iter().copied());
+        let over = |up, points: &[(f32, f32)]| {
+            height_over(from, to, up, points.iter().copied(), tie_height(8.0))
+        };
         let plain = tie_height(8.0);
         assert_eq!(over(true, &[]), plain);
         // Below the slur, or beside it: nothing to do.

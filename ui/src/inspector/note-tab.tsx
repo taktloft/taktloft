@@ -3,24 +3,24 @@
 
 // The Edit panel's Note tab (issue #99, M1; issue #106): what was the edit palette and the
 // inspector's selection group, in one place. Top to bottom: where the cursor is, the actions
-// (beats, clipboard), the note value, voice and strum, the dynamic, the techniques (More opens
-// the rest in place, Less closes them; remembered), pitch, and the details: the kind of an
-// active technique, the bend, and folded rows for the whammy bar, the text, the chord and
-// the lyrics.
+// (beats, clipboard), then the signs by topic (#205): note values, techniques, strums, marks,
+// dynamics; the most used have a tile, and each group's ▾ has all of them with their names. Then
+// the voice, pitch, and the details: how a strum is played, and folded rows for the bend and
+// whammy bar, the text, the chord and the lyrics.
 // Every tile shows what the selected notes have (widgets/edit-tiles.tsx). The focus
 // layout's More… shows this tab in a popover (focus.tsx).
 
-import { createSignal, type JSX, Show } from "solid-js";
+import { type JSX, Show } from "solid-js";
 import { BEND_AMOUNTS, BEND_KINDS, RASGUEADO_NAMES, WHAMMY_AMOUNTS, WHAMMY_KINDS, type Inspection, type NotesJson, type RasgueadoName } from "../bridge/api";
 import type { AppStore } from "../app/store";
 import { editorApi } from "../editor-api";
 import { m } from "../i18n";
 import { lyricLine } from "../lyrics";
 import { PaletteButtons, TILES } from "../widgets/edit-tiles";
-import { PaletteButton, Toolbar } from "../widgets/palette";
-import { TupletTile } from "../widgets/edit/tuplet";
+import { TileGroup } from "../widgets/palette";
+import { MoreTile } from "../widgets/sign-menu";
+import { anyTuplet, nestedTuplet, TupletTile } from "../widgets/edit/tuplet";
 import { registerSection } from "../shell/registry";
-import { shortcutLabel } from "../shortcuts";
 import {
   bendKindLabel,
   change,
@@ -31,47 +31,12 @@ import {
   StrumFields,
   TextFields,
   SelectField,
-  Toggles,
   shownText,
   useInspection,
   whammyKindLabel,
 } from "../widgets/edit-sections";
 import { SectionLine, useEditLayout } from "./line";
 import { barNumber } from "../barnumbers";
-
-function remembered(key: string): boolean {
-  try {
-    return localStorage.getItem(key) === "true";
-  } catch {
-    return false;
-  }
-}
-
-function remember(key: string, value: boolean): void {
-  try {
-    if (value) localStorage.setItem(key, "true");
-    else localStorage.removeItem(key);
-  } catch {
-    // Only a preference.
-  }
-}
-
-const [moreOpen, setMoreOpen] = createSignal(remembered("editMoreTechniques"));
-
-/** A group: a small uppercase title (with something on its right), then its tiles. */
-export function TileGroup(props: { id: string; title: string; columns: number; aside?: JSX.Element; children: JSX.Element }) {
-  return (
-    <section class="palette-group" data-group={props.id}>
-      <h2>
-        <span>{props.title}</span>
-        {props.aside}
-      </h2>
-      <Toolbar label={props.title} columns={props.columns}>
-        {props.children}
-      </Toolbar>
-    </section>
-  );
-}
 
 /** "Guitar 1 › Bar 3 › Voice 1", or what is selected: "Bars 3–5 · 6 beats · 18 notes". */
 export function Breadcrumb(props: { app: AppStore; data: Inspection | null; level: "note" | "bar" }) {
@@ -108,51 +73,14 @@ export function Breadcrumb(props: { app: AppStore; data: Inspection | null; leve
   );
 }
 
-/** The kinds of the techniques that are on, and the bend: shown only when they matter. */
+/** What the selected beats have beyond their signs: how a strum is played, curves and words. */
 function Details(props: { app: AppStore; notes: NotesJson | null; data: Inspection | null }) {
   const notes = () => props.notes;
-  const slide = () => notes()?.slide;
-  const harmonic = () => notes()?.harmonic;
-  const accent = () => notes()?.accent;
   const beats = () => props.data?.beats ?? null;
-  const set = (noteEffects: NonNullable<Parameters<typeof change>[1]["noteEffects"]>) => void change(props.app, { noteEffects });
   return (
     <section class="palette-group edit-details" data-group="details">
-      <h2>
-        <span>{m.editDetails()}</span>
-      </h2>
       <div class="edit-fields">
         <Show when={beats()?.strum}>{(strum) => <StrumFields app={props.app} strum={strum()} />}</Show>
-        <Show when={slide() && slide() !== "none" && slide() !== "mixed"}>
-          <Toggles
-            label={m.editSlideKind()}
-            items={[
-              { text: m.inspectorSlideShift(), title: m.inspectorSlideShift(), pressed: slide() === "shift", onToggle: () => set({ slide: "shift" }) },
-              { text: m.inspectorSlideLegato(), title: m.inspectorSlideLegato(), pressed: slide() === "legato", onToggle: () => set({ slide: "legato" }) },
-            ]}
-          />
-        </Show>
-        <Show when={accent() && accent() !== "none" && accent() !== "mixed"}>
-          <Toggles
-            label={m.editAccentKind()}
-            items={[
-              { text: m.inspectorAccent(), title: m.inspectorAccent(), pressed: accent() === "accent", onToggle: () => set({ accent: "accent" }) },
-              { text: m.inspectorHeavyAccent(), title: m.inspectorHeavyAccent(), pressed: accent() === "heavy", onToggle: () => set({ accent: "heavy" }) },
-            ]}
-          />
-        </Show>
-        <Show when={harmonic() !== undefined && harmonic() !== null}>
-          <SelectField
-            label={m.editHarmonicKind()}
-            value={String(harmonic())}
-            options={[
-              ["natural", m.inspectorHarmonicNatural()],
-              ["artificial", m.inspectorHarmonicArtificial()],
-              ["pinch", m.inspectorHarmonicPinch()],
-            ]}
-            onCommit={(kind) => set({ harmonic: kind })}
-          />
-        </Show>
         <Show when={beats()?.rasgueado}>
           {(pattern) => (
             <SelectField
@@ -163,44 +91,46 @@ function Details(props: { app: AppStore; notes: NotesJson | null; data: Inspecti
             />
           )}
         </Show>
-        <Show when={notes()}>
-          {(n) => (
-            <>
-              <CurveFields
-                id="bend"
-                label={m.inspectorBend()}
-                amountLabel={m.inspectorBendAmount()}
-                value={n().bendPreset}
-                kinds={BEND_KINDS}
-                kindLabel={bendKindLabel}
-                amounts={BEND_AMOUNTS}
-                defaultAmount={100}
-                onCommit={(bendPreset) => set({ bendPreset })}
-              />
-              <EditCurveButton app={props.app} kind="bend" />
-            </>
-          )}
-        </Show>
       </div>
-      <Fold id="note.whammy" title={m.inspectorWhammy()} summary={() => whammySummary(props.data)}>
-        <Show when={beats()}>
-          {(b) => (
-            <div class="edit-fields">
-              <CurveFields
-                id="whammy"
-                label={m.inspectorWhammy()}
-                amountLabel={m.inspectorWhammyAmount()}
-                value={b().whammy}
-                kinds={WHAMMY_KINDS}
-                kindLabel={whammyKindLabel}
-                amounts={WHAMMY_AMOUNTS}
-                defaultAmount={100}
-                onCommit={(whammy) => void change(props.app, { beatEffects: { whammy } })}
-              />
-              <EditCurveButton app={props.app} kind="whammy" />
-            </div>
-          )}
-        </Show>
+      <Fold id="note.curves" title={m.editBendWhammy()} summary={() => curvesSummary(props.data)}>
+        <div class="edit-fields">
+          <Show when={notes()}>
+            {(n) => (
+              <>
+                <CurveFields
+                  id="bend"
+                  label={m.inspectorBend()}
+                  amountLabel={m.inspectorBendAmount()}
+                  value={n().bendPreset}
+                  kinds={BEND_KINDS}
+                  kindLabel={bendKindLabel}
+                  amounts={BEND_AMOUNTS}
+                  defaultAmount={100}
+                  onCommit={(bendPreset) => void change(props.app, { noteEffects: { bendPreset } })}
+                />
+                <EditCurveButton app={props.app} kind="bend" />
+              </>
+            )}
+          </Show>
+          <Show when={beats()}>
+            {(b) => (
+              <>
+                <CurveFields
+                  id="whammy"
+                  label={m.inspectorWhammy()}
+                  amountLabel={m.inspectorWhammyAmount()}
+                  value={b().whammy}
+                  kinds={WHAMMY_KINDS}
+                  kindLabel={whammyKindLabel}
+                  amounts={WHAMMY_AMOUNTS}
+                  defaultAmount={100}
+                  onCommit={(whammy) => void change(props.app, { beatEffects: { whammy } })}
+                />
+                <EditCurveButton app={props.app} kind="whammy" />
+              </>
+            )}
+          </Show>
+        </div>
       </Fold>
       <Fold id="note.text" title={m.textTitle()} summary={() => shownText(props.data) ?? m.inspectorMixed()}>
         <TextFields app={props.app} />
@@ -268,11 +198,16 @@ export function Fold(props: { id: string; title: string; summary?: () => string;
   );
 }
 
-function whammySummary(d: Inspection | null): string {
-  const w = d?.beats?.whammy;
-  if (w === undefined) return "";
-  if (w === "mixed") return m.inspectorMixed();
-  return w === null ? m.inspectorNone() : w.kind === "custom" ? m.inspectorCustom() : whammyKindLabel(w.kind);
+/** "None", or the kinds of the bend and the whammy bar that are there. */
+function curvesSummary(d: Inspection | null): string {
+  const bend = d?.notes?.bendPreset;
+  const whammy = d?.beats?.whammy;
+  if (bend === undefined && whammy === undefined) return "";
+  const parts = [
+    bend && (bend === "mixed" ? m.inspectorMixed() : bend.kind === "custom" ? m.inspectorBend() : bendKindLabel(bend.kind)),
+    whammy && (whammy === "mixed" ? m.inspectorMixed() : whammy.kind === "custom" ? m.inspectorWhammy() : whammyKindLabel(whammy.kind)),
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(" · ") : m.inspectorNone();
 }
 
 function chordSummary(d: Inspection | null): string {
@@ -293,78 +228,43 @@ function lyricsSummary(d: Inspection | null): string {
 /** The Note tab. */
 export function NoteTab(props: { app: AppStore }): JSX.Element {
   const data = useInspection();
-  const [pasteOpen, setPasteOpen] = createSignal(false);
-  const toggleMore = () => {
-    setMoreOpen(!moreOpen());
-    remember("editMoreTechniques", moreOpen());
-  };
   return (
     <div class="note-tab">
       <Show when={data()?.beats} fallback={<p class="pending">{m.editNoCursor()}</p>}>
         <Breadcrumb app={props.app} data={data()} level="note" />
-        <TileGroup id="actions" title={m.editActions()} columns={6}>
+        <TileGroup id="actions" title={m.editActions()} columns={6} plain>
           <PaletteButtons items={TILES.noteActions} />
-          <PaletteButton
-            label={() => m.editPasteMore()}
-            text={() => "▾"}
-            pressed={pasteOpen}
-            onPress={() => setPasteOpen(!pasteOpen())}
-          />
-          <Show when={pasteOpen()}>
-            <PaletteButtons items={TILES.pasteMore.map((item) => ({ ...item, span: 2 }))} />
-          </Show>
+          <MoreTile group={m.signsPaste()} rare={TILES.pasteMore} />
         </TileGroup>
-        <TileGroup
-          id="durations"
-          title={m.paletteDurations()}
-          columns={7}
-          aside={
-            <span class="palette-aside">
-              <Toolbar label={m.editShorterLonger()} columns={2}>
-                <PaletteButtons items={TILES.shorterLonger} />
-              </Toolbar>
-            </span>
-          }
-        >
+        <TileGroup id="durations" title={m.paletteDurations()} columns={8}>
           <PaletteButtons items={TILES.durations} />
           <TupletTile />
-          <PaletteButtons items={TILES.restAndTie} />
           <PaletteButtons items={TILES.slash} />
+          <MoreTile
+            group={m.paletteDurations()}
+            used={[...TILES.durations, anyTuplet, ...TILES.slash]}
+            rare={[...TILES.moreDurations, nestedTuplet]}
+          />
         </TileGroup>
-        <div class="palette-pair">
-          <TileGroup
-            id="voice"
-            title={m.paletteVoice()}
-            columns={4}
-            aside={
-              <Show when={shortcutLabel("voice1")}>
-                <kbd class="palette-hint">{`${shortcutLabel("voice1")}…4`}</kbd>
-              </Show>
-            }
-          >
-            <PaletteButtons items={TILES.voices} />
-          </TileGroup>
-          <TileGroup id="strum" title={m.paletteStrum()} columns={2}>
-            <PaletteButtons items={TILES.strums} />
-          </TileGroup>
-        </div>
+        <TileGroup id="effects" title={m.paletteTechnique()} columns={7}>
+          <PaletteButtons items={TILES.effects} />
+          <MoreTile group={m.paletteTechnique()} used={TILES.effects} rare={TILES.moreEffects} />
+        </TileGroup>
+        <TileGroup id="strum" title={m.paletteStrum()} columns={7}>
+          <PaletteButtons items={TILES.strums} />
+          <MoreTile group={m.paletteStrum()} used={TILES.strums} rare={TILES.moreStrums} />
+        </TileGroup>
+        <TileGroup id="marks" title={m.paletteMarks()} columns={8}>
+          <PaletteButtons items={TILES.marks} />
+          <MoreTile group={m.paletteMarks()} used={TILES.marks} rare={TILES.moreMarks} />
+        </TileGroup>
         <TileGroup id="dynamics" title={m.paletteDynamics()} columns={8}>
           <PaletteButtons items={TILES.dynamics} />
         </TileGroup>
-        <TileGroup id="effects" title={m.paletteTechnique()} columns={4}>
-          <PaletteButtons items={TILES.effects} />
-          <Show when={moreOpen()}>
-            <PaletteButtons items={TILES.moreEffects} />
-          </Show>
-          {/* One tile for More and Less, so the focus stays on it. */}
-          <PaletteButton
-            label={() => (moreOpen() ? m.paletteLessEffects() : m.paletteMoreEffects())}
-            text={() => (moreOpen() ? m.paletteShortLess() : m.paletteShortMore())}
-            expanded={moreOpen}
-            onPress={toggleMore}
-          />
+        <TileGroup id="voice" title={m.paletteVoice()} columns={4}>
+          <PaletteButtons items={TILES.voices} />
         </TileGroup>
-        <TileGroup id="pitch" title={m.palettePitch()} columns={2}>
+        <TileGroup id="pitch" title={m.palettePitch()} columns={6}>
           <PaletteButtons items={TILES.pitch} />
         </TileGroup>
         <Details app={props.app} notes={data()?.notes ?? null} data={data()} />
@@ -379,7 +279,7 @@ export function BarActions(props: { app: AppStore }): JSX.Element {
   return (
     <Show when={data()?.bar} fallback={<p class="pending">{m.editNoCursor()}</p>}>
       <Breadcrumb app={props.app} data={data()} level="bar" />
-      <TileGroup id="bar" title={m.editActions()} columns={3}>
+      <TileGroup id="bar" title={m.editActions()} columns={3} plain>
         <PaletteButtons items={TILES.barActions} />
       </TileGroup>
     </Show>

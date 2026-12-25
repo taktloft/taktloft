@@ -10,7 +10,7 @@ For any other bend, choose a preset in the Edit panel or shape the curve in the 
 
 ## Choose a preset
 
-In the Edit panel's Note tab (<kbd>F2</kbd>), the **Bend** list in the **Details** sets a bend
+Open **Bend and whammy** in the Edit panel's Note tab (<kbd>F2</kbd>). The **Bend** list sets a bend
 with one choice:
 
 - *Bend:* up and held.
@@ -63,7 +63,7 @@ The score draws the bend as arrows with their labels, and the song plays it as d
 
 ## The whammy bar
 
-The whammy bar belongs to the beat and moves all its notes. Open the folded **Whammy bar** row
-in the Note tab's details: *Dive* (down and held), *Dip* (down and back up), *Hold* (held down)
+The whammy bar belongs to the beat and moves all its notes. The **Whammy bar** list under
+**Bend and whammy** has *Dive* (down and held), *Dip* (down and back up), *Hold* (held down)
 and *Release* (from down back to rest), with a size from ½ to 2½ tones. **Edit whammy bar…**
 opens the same editor, with a graph from 3 tones down to one tone up.

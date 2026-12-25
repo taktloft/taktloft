@@ -40,7 +40,7 @@ await page.evaluate(() => {
 check("a beat starts without a ring break", (await ringBreak()) === false);
 await key("Shift+I");
 check("Shift+I sets it", (await ringBreak()) === true);
-check("the Note tab names the tile", await page.evaluate(() => document.body.innerText.includes("Ring break")));
+check("the Note tab names the tile", await page.waitForFunction(() => /Ring break/.test(document.querySelector('.palette-group[data-group="effects"] [data-hint]')?.getAttribute("aria-label")), null, { timeout: 4000 }).then(() => true, () => false));
 await key("Shift+I");
 check("Shift+I again removes it", (await ringBreak()) === false);
 await key("Shift+I");

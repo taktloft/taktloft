@@ -255,3 +255,120 @@ fn a_pick_scrape_is_a_jagged_line_behind_the_note() {
     let (from, to) = ends(slide::SCRAPE_UP).unwrap();
     assert!(to < from);
 }
+
+/// The parts of a legato slur, one per bar, as the quads of its curve from left to right.
+fn slur_parts(score: &Score, plain: &Score) -> Vec<Vec<crate::display::QuadItem>> {
+    let (with, without) = (all_columns(score), all_columns(plain));
+    (0..score.master_bars.len())
+        .map(|bar| {
+            let of = |layout: &crate::Layout| layout.column(bar).unwrap().display.quads.clone();
+            let plain = of(&without);
+            of(&with)
+                .into_iter()
+                .filter(|q| !plain.contains(q))
+                .collect()
+        })
+        .collect()
+}
+
+/// Checks that the parts of the slur over the beats of `marked` (bar, beat) meet at each bar line,
+/// as high, as steep and as thick, and returns them.
+fn meeting(
+    notation: Notation,
+    bars: usize,
+    marked: &[(usize, usize)],
+    change: impl Fn(&mut Score),
+) -> Vec<Vec<crate::display::QuadItem>> {
+    let mut plain = guitar_score(bars);
+    plain.tracks[0].notation = notation;
+    change(&mut plain);
+    let mut score = plain.clone();
+    for &(bar, beat) in marked {
+        let bar = &mut score.tracks[0].staves[0].bars[bar];
+        bar.voices[0].beats[beat].marks.legato = true;
+    }
+    let parts = slur_parts(&score, &plain);
+    let layout = all_columns(&score);
+    // Of short straight pieces of a curve, so not quite equal.
+    let angle = |q: &crate::display::QuadItem| (q.y2 - q.y1).atan2(q.x2 - q.x1);
+    for bar in 0..bars - 1 {
+        let (Some(last), Some(first)) = (parts[bar].last(), parts[bar + 1].first()) else {
+            continue;
+        };
+        assert!((last.x2 - layout.column(bar).unwrap().width).abs() < 1e-3);
+        assert!(first.x1.abs() < 1e-3);
+        assert!((last.y2 - first.y1).abs() < 1e-3, "{last:?} {first:?}");
+        assert!(
+            (angle(last) - angle(first)).abs() < 0.2,
+            "{last:?} {first:?}"
+        );
+        assert!(
+            (last.thickness - first.thickness).abs() < 0.03,
+            "{last:?} {first:?}"
+        );
+    }
+    parts
+}
+
+fn raise(score: &mut Score, bar: usize, beat: usize, string: u8, fret: u8) {
+    let bar = &mut score.tracks[0].staves[0].bars[bar];
+    bar.voices[0].beats[beat].notes[0].pitch = NotePitch::Fretted { string, fret };
+}
+
+/// A slur over a bar line looks like one arch, on the staff and in the tab.
+#[test]
+fn the_parts_of_a_legato_slur_meet_at_the_bar_line() {
+    let whole: Vec<_> = (0..4).map(|beat| (0, beat)).collect();
+    for notation in [Notation::STANDARD_ONLY, Notation::TAB_ONLY] {
+        // From a low note over a high one to one in between.
+        let parts = meeting(notation, 2, &whole, |score| {
+            raise(score, 0, 1, 5, 3);
+            raise(score, 1, 0, 3, 2);
+        });
+        assert!(!parts[0].is_empty() && !parts[1].is_empty());
+        // It rises, and it is on its way down at the bar line.
+        let top = parts[0].iter().map(|q| q.y2).fold(f32::MAX, f32::min);
+        assert!(parts[0][0].y1 > top + 0.5);
+        assert!(parts[0].last().unwrap().y2 > top + 0.1);
+        assert!(parts[1].iter().all(|q| q.y2 > q.y1));
+    }
+}
+
+#[test]
+fn a_legato_slur_over_three_and_more_bars_is_one_arch() {
+    for bars in [3, 5] {
+        let last = bars - 1;
+        let marked: Vec<_> = (0..last)
+            .flat_map(|bar| (0..4).map(move |beat| (bar, beat)))
+            .chain([(last, 0)])
+            .collect();
+        for notation in [Notation::STANDARD_ONLY, Notation::TAB_ONLY] {
+            let parts = meeting(notation, bars, &marked, |_| {});
+            assert!(parts.iter().all(|p| p.len() > 3));
+            // Up at first, down at last.
+            assert!(parts[0][0].y2 < parts[0][0].y1);
+            let end = parts[last].last().unwrap();
+            assert!(end.y2 > end.y1);
+        }
+    }
+}
+
+/// Every part depends on the whole slur, so an edit in one of its bars moves them all.
+#[test]
+fn an_edit_under_a_long_legato_slur_lays_out_all_its_bars() {
+    let mut score = guitar_score(5);
+    score.tracks[0].notation = Notation::STANDARD_ONLY;
+    for bar in score.tracks[0].staves[0].bars.iter_mut().take(4) {
+        for beat in &mut bar.voices[0].beats {
+            beat.marks.legato = true;
+        }
+    }
+    let mut layout = all_columns(&score);
+    raise(&mut score, 0, 0, 3, 2);
+    let changed = layout.relayout_bar(&score, score.master_bars[0].id);
+    let fresh = all_columns(&score);
+    for bar in 0..5 {
+        assert!(layout.column(bar) == fresh.column(bar), "bar {bar}");
+    }
+    assert_eq!(changed, [0, 1, 2, 3, 4]);
+}

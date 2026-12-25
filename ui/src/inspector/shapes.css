@@ -22,12 +22,12 @@
   column-span: all;
 }
 
-.inspector[data-shape="columns"] :is(.palette-group:not(.edit-details), .palette-pair, .inspector-section, .edit-fold, .edit-row, .edit-check) {
+.inspector[data-shape="columns"] :is(.palette-group:not(.edit-details), .inspector-section, .edit-fold, .edit-row, .edit-check) {
   break-inside: avoid;
 }
 
 /* A contained box can't be split over columns; a column this wide never needs the narrow tiles. */
-.inspector:is([data-shape="columns"], [data-shape="strip"]) .note-tab {
+.inspector:is([data-shape="columns"], [data-shape="strip"]) :is(.note-tab, .bar-tab) {
   container-type: normal;
 }
 
@@ -71,11 +71,11 @@
 }
 
 /* The wrappers step aside: their groups and rows are what flows into the columns. */
-.inspector[data-shape="strip"] :is(.inspector-plain, .note-tab, .edit-details, .edit-details > .edit-fields, .inspector-plain > .edit-fields) {
+.inspector[data-shape="strip"] :is(.inspector-plain, .note-tab, .bar-tab, .edit-details, .edit-details > .edit-fields, .inspector-plain > .edit-fields) {
   display: contents;
 }
 
-.inspector[data-shape="strip"] :is(.inspector-group, .inspector-plain, .note-tab, .edit-details, .edit-details > .edit-fields, .inspector-plain > .edit-fields) > :not(.inspector-plain, .note-tab, .edit-details, .edit-fields) {
+.inspector[data-shape="strip"] :is(.inspector-group, .inspector-plain, .note-tab, .bar-tab, .edit-details, .edit-details > .edit-fields, .inspector-plain > .edit-fields) > :not(.inspector-plain, .note-tab, .bar-tab, .edit-details, .edit-fields) {
   flex: none;
   width: 300px;
   max-height: 100%;
@@ -84,12 +84,8 @@
   overflow-y: auto;
 }
 
-.inspector[data-shape="strip"] :is(.palette-group, .palette-pair) {
+.inspector[data-shape="strip"] .palette-group {
   padding-block: 2px 6px;
-}
-
-.inspector[data-shape="strip"] .palette-pair .palette-group {
-  padding-top: 0;
 }
 
 .inspector[data-shape="strip"] .palette-group h2 {
@@ -132,26 +128,6 @@
 .edit-line button:focus-visible {
   outline: 2px solid var(--primary-text);
   outline-offset: 1px;
-}
-
-.edit-popover {
-  position: fixed;
-  /* Over the compact layout's sheet (120) and floating panels (999). */
-  z-index: 1100;
-  zoom: var(--ui-zoom, 1);
-  width: 300px;
-  overflow-y: auto;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--panel);
-  color: var(--text);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.3);
-}
-
-.edit-popover-title {
-  margin: 0 0 6px;
-  font-weight: 600;
 }
 
 .edit-popover :is(.section-body, .edit-fold-body) {

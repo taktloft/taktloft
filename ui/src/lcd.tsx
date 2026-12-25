@@ -9,17 +9,9 @@
 import { createMemo, Show } from "solid-js";
 import type { AppStore } from "./app/store";
 import { m } from "./i18n";
+import { keyName } from "./widgets/edit/bar-names";
 import { useInspection } from "./widgets/edit-sections";
 import { barNumber } from "./barnumbers";
-
-const MAJOR = ["C♭", "G♭", "D♭", "A♭", "E♭", "B♭", "F", "C", "G", "D", "A", "E", "B", "F♯", "C♯"];
-const MINOR = ["A♭", "E♭", "B♭", "F", "C", "G", "D", "A", "E", "B", "F♯", "C♯", "G♯", "D♯", "A♯"];
-
-/** "E minor" from the key signature's accidentals (−7 … 7) and mode. */
-export function keyName(accidentals: number, minor: boolean): string {
-  const at = Math.max(-7, Math.min(7, accidentals)) + 7;
-  return minor ? m.keyMinor({ note: MINOR[at] }) : m.keyMajor({ note: MAJOR[at] });
-}
 
 /** "1:09", or "1:02:03" from one hour: whole seconds, rounded down for a position (so it never
  * reads past the end) and to the nearest second for a length. */
@@ -83,7 +75,7 @@ export function Lcd(props: { app: AppStore }) {
       <div class="lcd-key">
         <small>{m.lcdKey()}</small>
         <Show when={bar()} fallback={<b>–</b>}>
-          {(b) => <b>{keyName(b().keySignature.accidentals, b().keySignature.minor)}</b>}
+          {(b) => <b>{keyName(b().keySignature)}</b>}
         </Show>
       </div>
     </div>
