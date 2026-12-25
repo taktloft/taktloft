@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-24
+updated: 2026-12-25
 area: formats
 ---
 
@@ -51,8 +51,8 @@ and its neighbours (`Gp7To8Importer.ts`, `PartConfiguration.ts`, `../model/Autom
   writes one view of all tracks followed by one view per track (benchmark: 62 bytes = 8 views
   for 7 tracks, all flags 3). A flag byte of 0 counts as standard notation. **verified**:
   alphaTab `PartConfiguration.ts` at commit `9dc087c`, read 2026-12-03, and own analysis. The
-  importer reads the first view's flags into each track's notation since 2026-12-03 (#141; slash
-  and numbered count as not imported). GPIF has no notation visibility of its own.
+  importer reads the first view's flags into each track's notation (#141, #176; numbered counts
+  as not imported). GPIF has no notation visibility of its own.
 - File history: `.gp` since GP7 (April 2017); `.gpx` in GP6 (2010; BCFZ/BCFS container);
   `.gp3`/`.gp4`/`.gp5` before (binary, "FICHIER GUITAR PRO"). **reported**:
   [docs.fileformat.com](https://docs.fileformat.com/audio/gp),
@@ -139,8 +139,9 @@ and its neighbours (`Gp7To8Importer.ts`, `PartConfiguration.ts`, `../model/Autom
   `Tapped`; `<Wah>Open</Wah>`. On a **note**: `<Trill>61</Trill>`, the MIDI note it alternates
   with (GP5 has a fret there). **verified**: the test files, 2026-11-17, against `effects.gp5`
   2026-12-24. Beat `<FreeText>` is imported since 2026-12-23
-  (#138), master bar `<FreeTime/>` is drawn (#139). Not imported (2026-12-23): wide
-  vibrato, wah-wah, fingering, rasgueado.
+  (#138), master bar `<FreeTime/>` is drawn (#139). Slashes, wide vibrato, rasgueado, golpe, legato slurs and
+  pick scrapes: [gpif-notation-marks](gpif-notation-marks.md). Not imported (2026-12-25): wah-wah,
+  fingering.
 - **Stroke marks:** `<Property name="PickStroke"><Direction>Down|Up</Direction>` (pick
   direction), `<Property name="Brush"><Direction>Down|Up</Direction>` (a strum) with
   `XProperty id="687935489"` `<Int>` = the brush's length in MIDI ticks of 960 per quarter, from
@@ -337,3 +338,4 @@ main, read 2026-12-24. Nobody has opened a file of it in Guitar Pro yet.
 - 2026-12-24: writing files (#161), the capo in `Midi`. The part on importing not checked again.
 - 2026-12-24: pickup bars (#399); fermatas moved to [gpif-time-marks](gpif-time-marks.md) (#175).
   Only those entries checked.
+- 2026-12-25: slashes and guitar techniques are imported (#176, #185), see [gpif-notation-marks](gpif-notation-marks.md).

@@ -29,7 +29,7 @@ use crate::glyphs::{GlyphId, Smufl, text_glyph, text_width, time_signature_digit
 use crate::notation::{
     Spelled, articulation_glyphs, beam_count, beam_window, clef_info, drum_notehead, flag_glyph,
     harmonic_notehead, has_stem, key_alter, key_signature_positions, notehead_glyph, rest_glyph,
-    spell, written_at,
+    slash_notehead, spell, written_at,
 };
 use crate::rows::{self, Row, Run};
 use crate::{Column, Layout, StaffKind, StaffLayout, curves, timeline};
@@ -50,6 +50,8 @@ mod octaves;
 mod place;
 mod shapes;
 mod similes;
+mod slash;
+mod slurs;
 mod spacing;
 mod spanners;
 mod standard;

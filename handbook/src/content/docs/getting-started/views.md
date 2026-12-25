@@ -113,8 +113,8 @@ To hide the column, untick **Track names** in the **View** menu or in the
 
 ## What the score shows
 
-Every track shows tab, standard notation or both ([Track tab](/getting-started/inspector/#the-track-tab));
-drums show a drum staff. Most marks can be hidden in
+Every track shows tab, standard notation, [slashes](/how-to/slash-notation/) or any of them together
+([Track tab](/getting-started/inspector/#the-track-tab)); drums show a drum staff, slashes or both. Most marks can be hidden in
 [Page and style](/how-to/stylesheet/#notation). Besides the notes the score draws:
 
 - **Form:** repeat signs with "×3", endings ("1.", "2."), simile signs, Segno, Coda, D.C., D.S. and Fine,
@@ -122,7 +122,7 @@ drums show a drum staff. Most marks can be hidden in
 - **Techniques:** tuplet brackets (also one inside another), grace notes, ties and slurs, hammer-ons and pull-offs ("H", "P"), slides, bends ("full",
   "½") and whammy bar dips, vibrato, palm mute (P.M.), let ring, harmonics, dead notes (x), ghost
   notes in brackets, accents, tremolo picking, trills ("tr"), slap, pop and tap ("S", "P", "T"),
-  strokes and arpeggios.
+  strokes and arpeggios, and the rarer [guitar techniques](/how-to/guitar-techniques/).
 - **Dynamics:** *ppp* to *fff*, crescendo and decrescendo hairpins, fades and volume swells.
 - **Text:** [text above a beat](/how-to/text-and-free-time/), chord names and diagrams
   ([Chord diagrams](/how-to/chord-diagrams/)) and lyrics ([Lyrics](/how-to/lyrics/)).

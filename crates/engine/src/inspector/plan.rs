@@ -15,7 +15,7 @@ use crate::change_instrument::change_instrument;
 use crate::edit::{self, CursorRef, Problem, Selection};
 use crate::{Error, MAX_FRET, tracks};
 
-use super::effects::{apply_beat_fx, apply_note_fx, drop_strings, refret};
+use super::effects::{apply_beat_fx, apply_marks, apply_note_fx, drop_strings, refret, slur_ends};
 use super::pickup;
 use super::read::{parse_groove, track_of};
 use super::strings;
@@ -136,7 +136,7 @@ pub(super) fn plan(
             .map(|d: &DurationJson| parse_duration(d))
             .transpose()?;
         let dynamic = ch.dynamic.as_deref().map(parse_dynamic).transpose()?;
-        for (n, (target, beat)) in beats.into_iter().enumerate() {
+        for (n, (target, beat)) in beats.iter().enumerate() {
             let mut p = beat.properties();
             if let Some(d) = duration {
                 p.duration = d;
@@ -146,10 +146,11 @@ pub(super) fn plan(
             }
             if let Some(fx) = &ch.beat_effects {
                 apply_beat_fx(&mut p, fx, n == 0)?;
+                apply_marks(&mut p.marks, fx, slur_ends(&beats, n))?;
             }
             if p != beat.properties() {
                 ops.push(Op::SetBeatProperties {
-                    beat: target,
+                    beat: *target,
                     properties: p,
                 });
             }
@@ -451,11 +452,20 @@ pub(super) fn plan(
             });
         }
         if let Some(notation) = track.notation {
+            let current = score
+                .tracks
+                .iter()
+                .find(|t| t.id == id)
+                .ok_or(crate::not_found("track", id))?;
+            let fretted = current.instrument.kind == model::InstrumentKind::Fretted;
+            // Nothing chosen shows standard notation: that is what it has so far.
+            let standard = current.notation.shown(fretted).standard;
             ops.push(Op::SetTrackProperty {
                 track: id,
                 property: TrackProperty::Notation(model::Notation {
-                    standard: notation.standard,
-                    tab: notation.tab,
+                    standard: notation.standard.unwrap_or(standard),
+                    tab: notation.tab.unwrap_or(current.notation.tab),
+                    slash: notation.slash.unwrap_or(current.notation.slash),
                 }),
             });
         }

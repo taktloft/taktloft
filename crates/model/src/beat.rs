@@ -4,7 +4,8 @@
 //! Staves, bars, voices and beats.
 
 use crate::{
-    Bend, Chord, Duration, Dynamic, Grace, Id, MeterRegion, Note, OctaveSign, Score, Simile,
+    Bend, Chord, Duration, Dynamic, Golpe, Grace, Id, MeterRegion, Note, OctaveSign, Rasgueado,
+    Score, Simile, Vibrato,
 };
 use timing::Rational;
 
@@ -112,6 +113,18 @@ pub struct BeatMarks {
     /// A ring break (#697): every note of the staff still ringing from an earlier beat stops
     /// where this beat starts, and a let ring line ends before it and begins again on it.
     pub ring_break: bool,
+    /// The beat is written as a slash (#176): its rhythm, without its notes, which stay and
+    /// sound.
+    pub slashed: bool,
+    /// Vibrato with the whammy bar (#185), on every note of the beat.
+    pub bar_vibrato: Option<Vibrato>,
+    /// The notes are strummed several times (#185).
+    pub rasgueado: Option<Rasgueado>,
+    /// A knock on the guitar's top (#185).
+    pub golpe: Option<Golpe>,
+    /// A legato slur to the next beat of the voice (#185): only the first beat of the slur is
+    /// picked.
+    pub legato: bool,
 }
 
 impl BeatMarks {

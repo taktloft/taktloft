@@ -71,8 +71,7 @@ export function registerEditInspector(): void {
     group: "track",
     order: 45,
     title: () => m.inspectorNotation(),
-    // Drum tracks have neither tab nor a grand staff.
-    when: (app) => hasTrack(app) && app.state.song.tracks[app.state.selection.track ?? 0]?.instrument !== 1,
+    when: hasTrack,
     component: (p) => <NotationFields app={p.app} />,
     value: NotationValue,
   });

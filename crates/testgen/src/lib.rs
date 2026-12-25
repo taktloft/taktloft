@@ -15,12 +15,13 @@ use std::collections::BTreeSet;
 use model::{
     AutomationLane, AutomationPoint, AutomationTarget, Bar, Beat, BeatMarks, Bend, ChannelMix,
     Chord, ChordDiagram, Clef, CurveShape, DirectionJump, DirectionTarget, DrumGroup, DrumLane,
-    DrumLanes, DrumPiece, Duration, Dynamic, Fade, Fermata, FermataKind, Finger, GpSound, Grace,
-    Groove, GrooveTemplate, Hairpin, Harmonic, Humanize, Id, IdGen, Instrument, InstrumentKind,
-    KeySignature, MAX_MARGIN_MM, MAX_STRUM_EARLY, MasterBar, MasterBarProperties, Meta, Notation,
-    Note, NoteEffects, NotePitch, NoteValue, OctaveSign, Paper, Pickup, Ratio, STAFF_SIZE_MM,
-    Score, Section, Simile, Slap, Staff, Stroke, StrokeDirection, StrokeKind, StyleField,
-    StyleValue, Stylesheet, SwingGrid, TempoChange, Track, TripletFeel, Tuplet, Voice, set_fermata,
+    DrumLanes, DrumPiece, Duration, Dynamic, Fade, Fermata, FermataKind, Finger, Golpe, GpSound,
+    Grace, Groove, GrooveTemplate, Hairpin, Harmonic, Humanize, Id, IdGen, Instrument,
+    InstrumentKind, KeySignature, MAX_MARGIN_MM, MAX_STRUM_EARLY, MasterBar, MasterBarProperties,
+    Meta, Notation, Note, NoteEffects, NotePitch, NoteValue, OctaveSign, Paper, Pickup, Rasgueado,
+    Ratio, STAFF_SIZE_MM, Score, Section, Simile, Slap, Staff, Stroke, StrokeDirection, StrokeKind,
+    StyleField, StyleValue, Stylesheet, SwingGrid, TempoChange, Track, TripletFeel, Tuplet,
+    Vibrato, Voice, set_fermata,
 };
 use proptest::collection::vec;
 use proptest::option;
@@ -280,7 +281,7 @@ pub fn note_effects() -> impl Strategy<Value = NoteEffects> {
     (
         any::<[bool; 8]>(),
         0u8..=0x1f,
-        0u8..=0x3f,
+        any::<u8>(),
         option::weighted(0.2, harmonic),
         option::weighted(0.2, bend()),
         option::weighted(0.2, 1u8..=24),
@@ -292,7 +293,11 @@ pub fn note_effects() -> impl Strategy<Value = NoteEffects> {
                 let_ring: flags[1],
                 dead: flags[2],
                 ghost: flags[3],
-                vibrato: flags[4],
+                vibrato: match (flags[4], flags[7]) {
+                    (false, _) => None,
+                    (true, false) => Some(Vibrato::Slight),
+                    (true, true) => Some(Vibrato::Wide),
+                },
                 hammer_pull: flags[5],
                 tapped: flags[6],
                 accent_flags,
@@ -328,9 +333,10 @@ fn beat_marks() -> impl Strategy<Value = BeatMarks> {
         option::of(select(vec![Hairpin::Crescendo, Hairpin::Decrescendo])),
         any::<bool>(),
         option::weighted(0.3, octave_sign()),
+        technique_marks(),
     )
         .prop_map(
-            |(tremolo_picking, fade, slap, whammy, hairpin, ring_break, octave)| BeatMarks {
+            |(tremolo_picking, fade, slap, whammy, hairpin, ring_break, octave, more)| BeatMarks {
                 tremolo_picking,
                 fade,
                 slap,
@@ -338,8 +344,27 @@ fn beat_marks() -> impl Strategy<Value = BeatMarks> {
                 hairpin,
                 octave,
                 ring_break,
+                ..more
             },
         )
+}
+
+/// The techniques of a beat that came with #176 and #185.
+fn technique_marks() -> impl Strategy<Value = BeatMarks> {
+    (
+        any::<[bool; 2]>(),
+        option::weighted(0.2, select(vec![Vibrato::Slight, Vibrato::Wide])),
+        option::weighted(0.2, select(Rasgueado::ALL.to_vec())),
+        option::weighted(0.2, select(vec![Golpe::Finger, Golpe::Thumb])),
+    )
+        .prop_map(|(flags, bar_vibrato, rasgueado, golpe)| BeatMarks {
+            slashed: flags[0],
+            legato: flags[1],
+            bar_vibrato,
+            rasgueado,
+            golpe,
+            ..BeatMarks::default()
+        })
 }
 
 fn stroke() -> impl Strategy<Value = Stroke> {
@@ -550,7 +575,7 @@ pub fn track() -> impl Strategy<Value = Track> {
         instrument(),
         vec(staff(), 1..=2),
         option::weighted(0.2, drum_lanes()),
-        (any::<bool>(), any::<bool>()),
+        any::<[bool; 3]>(),
         (0u16..=Humanize::ADRIAN_MAX, any::<bool>()),
     )
         .prop_map(
@@ -559,7 +584,7 @@ pub fn track() -> impl Strategy<Value = Track> {
                 instrument,
                 staves,
                 drum_lanes,
-                (standard, tab),
+                [standard, tab, slash],
                 (h, a),
             )| {
                 Track {
@@ -570,7 +595,11 @@ pub fn track() -> impl Strategy<Value = Track> {
                     instrument,
                     staves,
                     drum_lanes,
-                    notation: Notation { standard, tab },
+                    notation: Notation {
+                        standard,
+                        tab,
+                        slash,
+                    },
                     humanize: Humanize::DEFAULT.with_adrian(a).with_percent(h),
                 }
             },

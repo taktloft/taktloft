@@ -91,7 +91,7 @@ fn pack(score: &Score, xml: &str) -> Result<Vec<u8>, zip::result::ZipError> {
 fn part_configuration(score: &Score) -> Vec<u8> {
     let flags = score.tracks.iter().map(|track| {
         let notation = track.notation;
-        u8::from(notation.standard) + 2 * u8::from(notation.tab)
+        u8::from(notation.standard) + 2 * u8::from(notation.tab) + 4 * u8::from(notation.slash)
     });
     let flags: Vec<u8> = flags.collect();
     let views = std::iter::once(flags.as_slice()).chain(flags.chunks(1));

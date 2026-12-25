@@ -6,7 +6,7 @@
 use super::{Gp5, MAX_POINTS, Result, TrackState};
 use crate::UNKNOWN_DRUM;
 use model::drums::import_piece;
-use model::{Bend, Dynamic, Grace, Harmonic, Note, NoteEffects, NotePitch, slide};
+use model::{Bend, Dynamic, Grace, Harmonic, Note, NoteEffects, NotePitch, Vibrato, slide};
 
 pub(super) struct ReadNote {
     pub(super) note: Note,
@@ -245,7 +245,7 @@ impl Gp5<'_> {
         }
         effects.let_ring = flags & 0x08 != 0;
         effects.hammer_pull = flags & 0x02 != 0;
-        effects.vibrato = flags2 & 0x40 != 0;
+        effects.vibrato = (flags2 & 0x40 != 0).then_some(Vibrato::Slight);
         effects.palm_mute = flags2 & 0x02 != 0;
         if flags2 & 0x01 != 0 {
             effects.accent_flags |= 0x01; // staccato

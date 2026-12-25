@@ -13,6 +13,8 @@ impl<'a> Builder<'a, '_> {
         let model = usize::from(staff.model);
         let mut order: Vec<usize> = (0..self.slots.len())
             .filter(|&i| self.slots[i].model == model)
+            // Slashes are the rhythm of the first voice.
+            .filter(|&i| staff.kind != StaffKind::Slash || self.slots[i].voice_index == 0)
             .collect();
         order.sort_by_key(|&i| {
             let slot = &self.slots[i];
@@ -83,6 +85,7 @@ impl<'a> Builder<'a, '_> {
             let slot = &builder.slots[order[members[0]]];
             match staff.kind {
                 StaffKind::Tab => false,
+                StaffKind::Slash => true,
                 _ if builder.bars[slot.bar].multi_voice => slot.voice_index == 0,
                 StaffKind::Percussion => true,
                 StaffKind::Standard => {
@@ -147,6 +150,10 @@ impl<'a> Builder<'a, '_> {
         let key = score.master_bars[self.index].key_signature;
         let value = slot.beat.duration.value;
         let start = self.heads.len();
+        if slash::slashed(slot.beat, kind) {
+            self.heads.push(slash::head(value));
+            return start..self.heads.len();
+        }
         for (n, note) in slot.beat.notes.iter().enumerate() {
             if let NotePitch::Drum { piece } = note.pitch {
                 let (position, midi) = track

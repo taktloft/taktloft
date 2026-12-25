@@ -232,7 +232,12 @@ fn slurs_on_a_string_are_hammer_ons() {
         &[&bar.replacen(&note(2, 7, ""), &note(1, 3, ""), 1)],
     );
     assert!(!beats(&other.score, 0)[0].notes[0].effects.hammer_pull);
-    assert_eq!(issues(&other), [(ImportIssue::Slurs, 2)]);
+    let legato: Vec<bool> = beats(&other.score, 0)
+        .iter()
+        .map(|b| b.marks.legato)
+        .collect();
+    assert_eq!(legato, [true, true, false, false]);
+    assert!(other.report.is_empty());
 }
 
 #[test]
@@ -656,4 +661,41 @@ fn a_measure_that_is_far_too_long() {
         &format!("<Measure><voice>{long}</voice></Measure>"),
     );
     assert!(matches!(import(text.as_bytes()), Err(Error::Damaged(_))));
+}
+
+/// Slurs between other notes, slashes, both vibratos, a rasgueado and a pick scrape (#176, #185).
+#[test]
+fn guitar_lines_and_slashes() {
+    use model::{Rasgueado, Vibrato};
+    let vibrato = |kind: &str| start("Vibrato", &format!("<subtype>{kind}</subtype>"), 0, "1/4");
+    let bar = [
+        vibrato("guitarVibratoWide"),
+        chord("quarter", &note(2, 5, "")),
+        end("Vibrato"),
+        vibrato("vibratoSawtooth"),
+        chord("quarter", &note(2, 5, "<head>slash</head>")),
+        end("Vibrato"),
+        start("Rasgueado", "", 0, "1/4"),
+        chord("quarter", &note(2, 5, "")),
+        end("Rasgueado"),
+        start("PickScrape", "", 0, "1/4"),
+        chord("quarter", &note(2, 5, "")),
+        end("PickScrape"),
+    ]
+    .concat();
+    let whole = chord("whole", &note(2, 5, ""));
+    let slashes = format!("{whole}</voice><slashStyle>1</slashStyle><voice>");
+    let song = guitar("4.40", &[&bar, &slashes]);
+    assert!(song.report.is_empty(), "{:?}", issues(&song));
+    let first = beats(&song.score, 0);
+    let hand: Vec<_> = first.iter().map(|b| b.notes[0].effects.vibrato).collect();
+    assert_eq!(hand, [Some(Vibrato::Wide), None, None, None]);
+    let bar: Vec<_> = first.iter().map(|b| b.marks.bar_vibrato).collect();
+    assert_eq!(bar, [None, Some(Vibrato::Slight), None, None]);
+    let slashed: Vec<bool> = first.iter().map(|b| b.marks.slashed).collect();
+    assert_eq!(slashed, [false, true, false, false]);
+    assert_eq!(first[2].marks.rasgueado, Some(Rasgueado::ALL[0]));
+    assert_eq!(first[2].marks.rasgueado.unwrap().name(), "ii_1");
+    assert_eq!(first[3].notes[0].effects.slide_flags, slide::SCRAPE_DOWN);
+    assert!(beats(&song.score, 1)[0].marks.slashed);
 }

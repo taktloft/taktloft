@@ -19,6 +19,7 @@ mod notes;
 mod octaves;
 mod part;
 mod similes;
+mod slurs;
 mod song;
 mod staves;
 mod strings;

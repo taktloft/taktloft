@@ -6,48 +6,90 @@
 
 use super::tables::OCTAVE_SIGNS;
 use super::{DecodeError, Reader, Result, Writer};
-use model::BeatMarks;
+use model::{Beat, BeatMarks, Golpe, Rasgueado, Vibrato};
 
 // The later marks of a beat (version 11): a bit for each; what belongs to them follows in the
 // order of the bits. A new mark takes the next bit: what doesn't know it says that the file
 // is newer.
-const LATER_OCTAVE: u16 = 1;
+const OCTAVE: u16 = 1;
+const SLASHED: u16 = 1 << 1;
+const BAR_VIBRATO: u16 = 1 << 2;
+const RASGUEADO: u16 = 1 << 3;
+const GOLPE: u16 = 1 << 4;
+const LEGATO: u16 = 1 << 5;
+/// A note of the beat has the flag for a wide vibrato, which is new with these marks.
+const WIDE_NOTES: u16 = 1 << 6;
+const ALL: u16 = (1 << 7) - 1;
 
 /// Which marks a beat has that came after version 10.
-pub(super) fn later_marks(marks: &BeatMarks) -> u16 {
-    let mut later = 0;
-    if marks.octave.is_some() {
-        later |= LATER_OCTAVE;
-    }
-    later
+pub(super) fn later_marks(beat: &Beat) -> u16 {
+    let marks = &beat.marks;
+    let wide = |note: &model::Note| note.effects.vibrato == Some(Vibrato::Wide);
+    [
+        (OCTAVE, marks.octave.is_some()),
+        (SLASHED, marks.slashed),
+        (BAR_VIBRATO, marks.bar_vibrato.is_some()),
+        (RASGUEADO, marks.rasgueado.is_some()),
+        (GOLPE, marks.golpe.is_some()),
+        (LEGATO, marks.legato),
+        (WIDE_NOTES, beat.notes.iter().any(wide)),
+    ]
+    .into_iter()
+    .filter(|&(_, has)| has)
+    .map(|(bit, _)| bit)
+    .sum()
 }
 
-pub(super) fn encode_later_marks(w: &mut Writer, marks: &BeatMarks) {
-    w.u16(later_marks(marks));
-    if let Some(octave) = marks.octave {
-        w.u8(octave as u8);
+pub(super) fn encode_later_marks(w: &mut Writer, beat: &Beat) {
+    w.u16(later_marks(beat));
+    let marks = &beat.marks;
+    let data = [
+        marks.octave.map(|octave| octave as u8),
+        marks.bar_vibrato.map(|vibrato| vibrato as u8),
+        marks.rasgueado.map(|rasgueado| rasgueado as u8),
+        marks.golpe.map(|golpe| golpe as u8),
+    ];
+    for byte in data.into_iter().flatten() {
+        w.u8(byte);
     }
 }
 
 pub(super) fn decode_later_marks(r: &mut Reader, marks: &mut BeatMarks) -> Result<()> {
     let later = r.u16()?;
-    if later & !LATER_OCTAVE != 0 {
+    if later & !ALL != 0 {
         return Err(DecodeError::NewerVersion {
             what: "beat",
             version: super::beat::BEAT_VERSION + 1,
         });
     }
-    if later & LATER_OCTAVE != 0 {
+    if later & OCTAVE != 0 {
         marks.octave = Some(r.lookup(&OCTAVE_SIGNS)?);
     }
+    marks.slashed = later & SLASHED != 0;
+    if later & BAR_VIBRATO != 0 {
+        marks.bar_vibrato = Some(r.lookup(&VIBRATOS)?);
+    }
+    if later & RASGUEADO != 0 {
+        marks.rasgueado = Some(r.lookup(&Rasgueado::ALL)?);
+    }
+    if later & GOLPE != 0 {
+        marks.golpe = Some(r.lookup(&GOLPES)?);
+    }
+    marks.legato = later & LEGATO != 0;
     Ok(())
 }
+
+const VIBRATOS: [Vibrato; 2] = [Vibrato::Slight, Vibrato::Wide];
+const GOLPES: [Golpe; 2] = [Golpe::Finger, Golpe::Thumb];
 
 #[cfg(test)]
 mod tests {
     use super::super::{beat::BEAT_VERSION, decode_beat, encode_beat, id};
     use super::*;
-    use model::{Beat, BeatProperties, Duration, NoteValue, OctaveSign, Ratio, Tuplet};
+    use model::{
+        BeatProperties, Duration, Note, NoteEffects, NotePitch, NoteValue, OctaveSign, Ratio,
+        Tuplet,
+    };
 
     fn beat(marks: BeatMarks) -> Beat {
         let duration = Duration {
@@ -87,6 +129,67 @@ mod tests {
     }
 
     #[test]
+    fn every_technique_of_a_beat_round_trips() {
+        let mut cases = vec![
+            BeatMarks {
+                slashed: true,
+                ..BeatMarks::default()
+            },
+            BeatMarks {
+                legato: true,
+                ..BeatMarks::default()
+            },
+        ];
+        cases.extend(VIBRATOS.map(|vibrato| BeatMarks {
+            bar_vibrato: Some(vibrato),
+            ..BeatMarks::default()
+        }));
+        cases.extend(GOLPES.map(|golpe| BeatMarks {
+            golpe: Some(golpe),
+            ..BeatMarks::default()
+        }));
+        cases.extend(Rasgueado::ALL.map(|rasgueado| BeatMarks {
+            rasgueado: Some(rasgueado),
+            ..BeatMarks::default()
+        }));
+        cases.push(BeatMarks {
+            octave: Some(OctaveSign::Down15),
+            slashed: true,
+            bar_vibrato: Some(Vibrato::Wide),
+            rasgueado: Some(Rasgueado::Peami),
+            golpe: Some(Golpe::Thumb),
+            legato: true,
+            ..BeatMarks::default()
+        });
+        for marks in cases {
+            let marked = beat(marks);
+            let bytes = encode_beat(&marked);
+            assert_eq!(bytes[0], BEAT_VERSION);
+            assert_eq!(decode_beat(&bytes), Ok(marked));
+        }
+    }
+
+    /// Only a wide vibrato needs the new version: a slight one is what version 4 had.
+    #[test]
+    fn a_wide_vibrato_needs_the_newest_version_and_a_slight_one_does_not() {
+        let mut played = beat(BeatMarks::default());
+        for (vibrato, version) in [(Vibrato::Slight, 4), (Vibrato::Wide, BEAT_VERSION)] {
+            played.notes = vec![Note {
+                id: id(2),
+                pitch: NotePitch::Fretted { string: 1, fret: 3 },
+                tied: false,
+                effects: NoteEffects {
+                    vibrato: Some(vibrato),
+                    ..NoteEffects::default()
+                },
+            }];
+            let bytes = encode_beat(&played);
+            assert_eq!(bytes[0], version);
+            assert_eq!(decode_beat(&bytes).as_ref(), Ok(&played));
+        }
+    }
+
+    #[test]
     fn a_mark_from_a_later_version_says_so() {
         let mut bytes = encode_beat(&beat(BeatMarks {
             octave: Some(OctaveSign::Up8),
@@ -95,10 +198,13 @@ mod tests {
         // The marks are the last thing before the number of notes: u16, then the sign.
         let at = bytes.len() - 4;
         assert_eq!(bytes[at..], [1, 0, 0, 0]);
-        bytes[at + 1] = 0x80;
-        let error = decode_beat(&bytes).unwrap_err();
-        assert!(matches!(error, DecodeError::NewerVersion { version, .. } if version == 12));
-        bytes[at + 1] = 0;
+        for bit in 7..16 {
+            let mark = 1u16 << bit;
+            bytes[at..at + 2].copy_from_slice(&(mark | OCTAVE).to_le_bytes());
+            let error = decode_beat(&bytes).unwrap_err();
+            assert!(matches!(error, DecodeError::NewerVersion { version, .. } if version == 12));
+        }
+        bytes[at..at + 2].copy_from_slice(&OCTAVE.to_le_bytes());
         bytes[at + 2] = 9;
         assert!(matches!(
             decode_beat(&bytes),

@@ -139,6 +139,12 @@ pub enum Smufl {
     OttavaBassaVb,
     QuindicesimaAlta,
     QuindicesimaBassaMb,
+    NoteheadSlash,
+    NoteheadSlashHalf,
+    NoteheadSlashWhole,
+    NoteheadSlashDoubleWhole,
+    GuitarWideVibratoStroke,
+    GuitarGolpe,
 }
 
 /// Every [`Smufl`] glyph with its SMuFL name and code point, in the order of the enum.
@@ -270,6 +276,20 @@ pub const SMUFL_GLYPHS: &[(Smufl, &str, u32)] = &[
     (Smufl::OttavaBassaVb, "ottavaBassaVb", 0xE51C),
     (Smufl::QuindicesimaAlta, "quindicesimaAlta", 0xE515),
     (Smufl::QuindicesimaBassaMb, "quindicesimaBassaMb", 0xE51D),
+    (Smufl::NoteheadSlash, "noteheadSlashHorizontalEnds", 0xE101),
+    (Smufl::NoteheadSlashHalf, "noteheadSlashWhiteHalf", 0xE103),
+    (Smufl::NoteheadSlashWhole, "noteheadSlashWhiteWhole", 0xE102),
+    (
+        Smufl::NoteheadSlashDoubleWhole,
+        "noteheadSlashWhiteDoubleWhole",
+        0xE10A,
+    ),
+    (
+        Smufl::GuitarWideVibratoStroke,
+        "guitarWideVibratoStroke",
+        0xEAB3,
+    ),
+    (Smufl::GuitarGolpe, "guitarGolpe", 0xE842),
 ];
 
 /// Characters drawn from a text font. Their glyph numbers follow the SMuFL glyphs, in the

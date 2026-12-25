@@ -564,13 +564,13 @@ impl Layout {
             let dy = |k: Option<usize>| k.map_or(0.0, |k| placement.tops[k] - top(k));
             let notes = beat.first_note as usize..;
             for note in placed.notes[notes].iter_mut().take(beat.note_count.into()) {
-                note.y_standard += dy(model.standard);
+                note.y_standard += dy(model.on_lines());
                 note.y_tab += dy(model.tab);
             }
         }
         for text in &mut placed.texts {
             let model = &self.model_staves[usize::from(text.staff)];
-            if let Some(drawn) = model.standard.or(model.tab) {
+            if let Some(drawn) = model.top_staff() {
                 text.y += placement.shifts[rows::index(drawn, Row::Text)];
             }
         }

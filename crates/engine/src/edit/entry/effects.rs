@@ -6,7 +6,7 @@
 use document::{BeatRef, Document, Error, NoteRef, Op, VoiceRef};
 use model::{
     Beat, Bend, Fade, FermataKind, Grace, Harmonic, Note, NoteEffects, NotePitch, Slap, Stroke,
-    StrokeDirection, StrokeKind,
+    StrokeDirection, StrokeKind, Vibrato,
 };
 
 use crate::edit::cursor::{beat_ref, locate};
@@ -55,7 +55,7 @@ fn has_note_fx(e: &NoteEffects, fx: u8) -> bool {
         note_fx::LET_RING => e.let_ring,
         note_fx::DEAD => e.dead,
         note_fx::GHOST => e.ghost,
-        note_fx::VIBRATO => e.vibrato,
+        note_fx::VIBRATO => e.vibrato.is_some(),
         note_fx::HAMMER_PULL => e.hammer_pull,
         note_fx::TAPPED => e.tapped,
         note_fx::STACCATO => e.accent_flags & STACCATO != 0,
@@ -90,7 +90,7 @@ fn apply_note_fx(e: &mut NoteEffects, fx: u8, on: bool, fret: u8) {
         note_fx::LET_RING => e.let_ring = on,
         note_fx::DEAD => e.dead = on,
         note_fx::GHOST => e.ghost = on,
-        note_fx::VIBRATO => e.vibrato = on,
+        note_fx::VIBRATO => e.vibrato = on.then_some(Vibrato::Slight),
         note_fx::HAMMER_PULL => e.hammer_pull = on,
         note_fx::TAPPED => e.tapped = on,
         note_fx::STACCATO => bit(&mut e.accent_flags, STACCATO),

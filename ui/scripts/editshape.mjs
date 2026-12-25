@@ -201,7 +201,7 @@ await page.keyboard.press("Escape");
 await page.locator('.inspector-section[data-section="track.notation"] > summary').click();
 check(await poll(async () => (await line("track.notation").count()) === 1, 3000), "a section folded by the user is a line");
 await line("track.notation").click();
-check((await popover.locator('input[type="checkbox"]').count()) === 2, "with its controls in the box");
+check((await popover.locator('input[type="checkbox"]').count()) === 3, "with its controls in the box");
 await page.keyboard.press("Escape");
 // A value editor opened from a box, in a strip too low for Level and pan.
 await page.evaluate(() => window.taktloft.dock.api.getPanel("inspector").group.api.setSize({ width: 900, height: 150 }));

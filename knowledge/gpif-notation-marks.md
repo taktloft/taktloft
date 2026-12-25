@@ -3,13 +3,16 @@ updated: 2026-12-25
 area: formats
 ---
 
-# Clefs and octave signs in Guitar Pro files
+# Clefs, octave signs, slashes and guitar techniques in Guitar Pro files
 
 **Summary:** GP7 and GP8 store a clef's octave as `<Ottavia>` on the **bar of a staff** and an 8va
 over notes as `<Ottavia>` on each **beat**. Both say only how notes are written: frets, pitches and
 playback stay. The clef's octave counts on top of the track's usual writing.
 
-**Used by:** #177 (clefs), #178 (octave signs); `crates/io-gp/src/gpif/beats.rs`,
+Slashes are a flag of the track's view and an empty element on the beat. Golpe, rasgueado,
+whammy bar vibrato and the legato slur stand on the beat, wide vibrato and the pick scrape on the note.
+
+**Used by:** #177 (clefs), #178 (octave signs), #176 (slashes), #185 (guitar techniques); `crates/io-gp/src/gpif/beats.rs`,
 `crates/io-gp/src/export/music.rs`, `crates/io-gp/src/gp5/beats.rs`
 
 **Related:** [gp-file-format](gp-file-format.md) (the rest of GPIF),
@@ -30,9 +33,33 @@ playback stay. The clef's octave counts on top of the track's usual writing.
 - The clef's octave is added to the track's `<Transpose>` (a guitar has −1 octave there), so 8va on a
   guitar gives a plain treble clef. **reported**: alphaTab. **unverified**: in Guitar Pro 8
 
-### GP5
+### Slashes and guitar techniques, GP7 and GP8
 
-- Bits of the beat's int16 `flags2`: 0x10 = 8va, 0x20 = 8vb, 0x40 = 15ma, 0x100 = 15mb. **verified**:
+"Test files" here = alphaTab's `beat-slash.gp`, `golpe.gp`, `rasgueado.gp`, `slash.gp`, `pick-slide.gp`
+and `tremolo-vibrato.gp`, 2026-12-25; "manual" = the
+[GP8 user guide](https://static.guitar-pro.com/gp8/manual/Guitar-Pro-8-user-guide.pdf), 2026-12-25.
+
+- Slash staff: bit 2 of a track's flag in `PartConfiguration` ([gp-file-format](gp-file-format.md)).
+  GP8 draws one line above the standard staff, one slash per beat, stems up. **reported**: manual
+- `<Beat>`, right before `<Notes>`: `<Slashed />` (the notes stay in the file),
+  `<Golpe>Finger|Thumb</Golpe>`, `<Legato origin="true" destination="false" />` (each beat of a slur but
+  the last has the origin, each but the first the destination). **verified**: test files
+- Beat properties: `Rasgueado` with `<Rasgueado>ii_1</Rasgueado>` (18 patterns: fingers, `_1` even,
+  `_2` short short long) and `VibratoWTremBar` with `<Strength>Slight|Wide</Strength>`. **verified**:
+  test files. The stroke directions of *ppp* are our guess: **unverified**
+- Note: `<Vibrato>Slight|Wide</Vibrato>`; in `Slide`'s `<Flags>`, 64 = pick scrape towards the bridge,
+  128 = towards the neck. **verified**: test files
+- `<Whammy>` counts 100 a whole tone, so a quarter tone is 25. **reported**: alphaTab
+- Guitar Pro plays golpes, but no pick scrapes ("only there for notation sake"). **reported**: manual
+- alphaTab draws a finger's golpe as an asterisk above the staff, a thumb's below; Guitar Pro's online
+  manual says above for both. **reported**
+
+### GP3 to GP5
+
+- Beat flags: 0x02 is a vibrato of the whole beat (GP3 also 0x01), read as slight whammy bar vibrato as
+  alphaTab does; `flags2` 0x01 in GP4 and GP5 is a rasgueado without its fingers, read as `ii_1`.
+  **reported**: alphaTab. **unverified**: what Guitar Pro 8 makes of them
+- Octave signs, in GP5 only: bits of the beat's int16 `flags2`: 0x10 = 8va, 0x20 = 8vb, 0x40 = 15ma, 0x100 = 15mb. **verified**:
   test files and alphaTab
 - A clef has no octave of its own. **reported**: alphaTab reads none
 
@@ -48,9 +75,12 @@ playback stay. The clef's octave counts on top of the track's usual writing.
 
 ## Open questions
 
+- What do GP3 to GP5 beat vibratos and rasgueados look like in Guitar Pro 8, how does it draw a thumb's
+  golpe, and which way go the strokes of *ppp*?
 - What does Guitar Pro 8 show for an 8va or 8vb clef on a guitar? (Open
   `docs/testing/m06/files/clefs.gp` in GP8 and look at bar 6.)
 
 ## Changelog
 
+- 2026-12-25: slashes and guitar techniques added (#176, #185).
 - 2026-12-25: created for #177 and #178.

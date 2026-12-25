@@ -11,6 +11,7 @@ mod clefs;
 mod drum_grid;
 mod effects;
 mod fermatas;
+mod guitar_marks;
 mod inspect;
 mod instrument_panel;
 mod instruments;

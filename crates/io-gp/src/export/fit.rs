@@ -9,7 +9,7 @@ use std::collections::{BTreeSet, HashMap};
 
 use model::{
     ChannelMix, Chord, ChordDiagram, DrumPiece, ExportIssue, Finger, GpSound, Groove, Id,
-    InstrumentKind, Meta, Notation, Score, SwingGrid, TempoChange, Track, TripletFeel,
+    InstrumentKind, Meta, Score, SwingGrid, TempoChange, Track, TripletFeel,
 };
 use timing::Rational;
 
@@ -229,11 +229,7 @@ fn fit_track(track: &mut Track, stringed: &mut HashMap<Id, Stringed>, issues: &m
     }
     let kind = track.instrument.kind;
     fit_instrument(track, issues);
-    if kind != InstrumentKind::Fretted {
-        track.notation = Notation::STANDARD_ONLY;
-    } else if !track.notation.standard && !track.notation.tab {
-        track.notation.standard = true;
-    }
+    track.notation = track.notation.shown(kind == InstrumentKind::Fretted);
     let pieces = track.instrument.drum_pieces.len();
     for staff in &mut track.staves {
         match kind {

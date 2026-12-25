@@ -11,6 +11,7 @@
 use model::{Beat, Duration, Note, NotePitch, Ratio, tuplet_groups};
 
 use crate::StaffKind;
+use crate::column::slash::slashed;
 use crate::column::{Builder, Head, Shape};
 use crate::curves::{self, tie_height};
 use crate::display::color;
@@ -160,6 +161,10 @@ impl Builder<'_, '_> {
         match self.cx.layout.staves[self.shapes[shape].staff].kind {
             StaffKind::Tab => self.tab_end(shape, note, x, leaving),
             StaffKind::Standard => self.standard_end(shape, note, x, leaving),
+            StaffKind::Slash => self.standard_end(shape, note, x, leaving),
+            StaffKind::Percussion if self.is_slash(shape) => {
+                self.standard_end(shape, note, x, leaving)
+            }
             StaffKind::Percussion => None,
         }
     }
@@ -183,11 +188,7 @@ impl Builder<'_, '_> {
                 // Leaving this beat.
                 if let Some(next) = next {
                     let mut links = Vec::new();
-                    for (n, note) in beat.notes.iter().enumerate() {
-                        let Some(m) = partner(note, next) else {
-                            continue;
-                        };
-                        let link = link(note, &next.notes[m]);
+                    for (n, m, link) in self.links_between(s, beat, next) {
                         let Some(from) = self.end(s, n, at, true) else {
                             continue;
                         };
@@ -212,11 +213,7 @@ impl Builder<'_, '_> {
                     && !previous_here
                 {
                     let mut links = Vec::new();
-                    for (m, note) in beat.notes.iter().enumerate() {
-                        let Some(n) = partner(note, previous) else {
-                            continue;
-                        };
-                        let link = link(&previous.notes[n], note);
+                    for (_, m, link) in self.links_between(s, previous, beat) {
                         let Some(to) = self.end(s, m, at, false) else {
                             continue;
                         };
@@ -229,6 +226,28 @@ impl Builder<'_, '_> {
                 }
             }
         }
+    }
+
+    /// How the notes of `beat` connect to those of `next`: (the note, its partner, the link).
+    /// `shape` is one of the two beats'. A slash connects as a whole: with one tie if all of the
+    /// next notes are tied.
+    fn links_between(&self, shape: usize, beat: &Beat, next: &Beat) -> Vec<(usize, usize, Link)> {
+        let kind = self.cx.layout.staves[self.shapes[shape].staff].kind;
+        if [beat, next].into_iter().any(|b| slashed(b, kind)) {
+            let tie = Link {
+                tie: true,
+                ..Link::default()
+            };
+            let tied = !beat.is_rest() && !next.is_rest() && next.notes.iter().all(|n| n.tied);
+            return tied.then_some((0, 0, tie)).into_iter().collect();
+        }
+        let notes = beat.notes.iter().enumerate();
+        notes
+            .filter_map(|(n, note)| {
+                let m = partner(note, next)?;
+                Some((n, m, link(note, &next.notes[m])))
+            })
+            .collect()
     }
 
     fn is_tab(&self, shape: usize) -> bool {
