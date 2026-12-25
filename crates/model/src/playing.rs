@@ -170,15 +170,26 @@ const PATTERNS: [Pattern; 18] = [
 impl Rasgueado {
     /// Every pattern, in Guitar Pro's order. The document stores a pattern as its place here:
     /// a new one goes to the end.
-    pub const ALL: [Rasgueado; 18] = {
-        let mut all = [Rasgueado::Ii; 18];
-        let mut i = 0;
-        while i < all.len() {
-            all[i] = PATTERNS[i].0;
-            i += 1;
-        }
-        all
-    };
+    pub const ALL: [Rasgueado; 18] = [
+        Rasgueado::Ii,
+        Rasgueado::Mi,
+        Rasgueado::MiiTriplet,
+        Rasgueado::MiiAnapaest,
+        Rasgueado::PmpTriplet,
+        Rasgueado::PmpAnapaest,
+        Rasgueado::PeiTriplet,
+        Rasgueado::PeiAnapaest,
+        Rasgueado::PaiTriplet,
+        Rasgueado::PaiAnapaest,
+        Rasgueado::AmiTriplet,
+        Rasgueado::AmiAnapaest,
+        Rasgueado::Ppp,
+        Rasgueado::Amii,
+        Rasgueado::Amip,
+        Rasgueado::Eami,
+        Rasgueado::Eamii,
+        Rasgueado::Peami,
+    ];
 
     /// The name Guitar Pro stores: "ami_1".
     pub fn name(self) -> &'static str {
