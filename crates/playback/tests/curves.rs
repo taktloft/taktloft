@@ -148,6 +148,8 @@ fn bend_and_whammy_bar_add_up_and_fades_multiply() {
     let leaving = beat(&mut ids, NoteValue::Quarter, marks, vec![leaving]);
     let part = compile(vec![bent, leaving]);
     let both = curve(&part, 0);
+    // Nothing comes before the note itself.
+    assert_eq!(both.pitch.first(), Some(&(0.0, 0.0)));
     close(both.pitch_at(0.25), 1.0);
     close(both.pitch_at(0.5), -1.0);
     // The slide out fades to a quarter over the last 0.2 s, while the beat fades in.

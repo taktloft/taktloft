@@ -126,3 +126,14 @@ fn other_effects_are_no_vibrato() {
         }
     }
 }
+
+/// A bend is no hammer-on or pull-off.
+#[test]
+fn bends_are_no_hammer_ons() {
+    for file in ["gp3/bends.gp3", "gp4/bends.gp4", "gp5/bends.gp5"] {
+        let score = import(file);
+        let notes: Vec<_> = beats(&score).into_iter().flat_map(|b| &b.notes).collect();
+        assert!(notes.iter().any(|n| n.effects.bend.is_some()), "{file}");
+        assert!(notes.iter().all(|n| !n.effects.hammer_pull), "{file}");
+    }
+}
