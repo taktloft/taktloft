@@ -45,6 +45,9 @@ const until = async (what, test, timeout = 10000) => {
   check(!!found, what, last);
   return found ?? last;
 };
+/** Waits until the button shows this step of the trainer's three. */
+const showsStep = (step) =>
+  page.waitForFunction((n) => new RegExp(`${n}.*3`).test(document.querySelector("#speed small")?.textContent ?? ""), step, { timeout: 5000 });
 const stop = async () => {
   await page.locator("#stop").click();
   await until("Stop stops", (s) => s.state === "stopped");
@@ -183,7 +186,7 @@ await page.keyboard.press("Escape");
 await score();
 await page.keyboard.press("Space");
 await until("it plays each speed as often as asked", (s) => s.trainer?.step === 1 && s.trainer.passes === 20);
-await page.waitForFunction(() => /1.*3/.test(document.querySelector("#speed small")?.textContent ?? ""), null, { timeout: 5000 });
+await showsStep(1);
 await page.keyboard.press("+");
 await until("+ goes one step on", (s) => s.trainer?.step === 2 && near(s.speed, 2.5));
 await page.keyboard.press("Space");
@@ -196,6 +199,43 @@ await score();
 await page.keyboard.press("Space");
 const again = await until("after Stop it plays", (s) => s.state === "playing" && !!s.trainer);
 check(again.trainer?.step === 1, "from the first step", again.trainer);
+await showsStep(1);
+await page.keyboard.press("+");
+await until("+ goes one step on again", (s) => s.trainer?.step === 2);
+await showsStep(2);
+await page.keyboard.press("Space");
+await until("Space pauses again", (s) => s.state === "stopped");
+await page.locator("#stop").click();
+await page.keyboard.press("Space");
+const over = await until("it plays after a pause and Stop", (s) => s.state === "playing" && !!s.trainer);
+check(over.trainer?.step === 1, "from the first step too", over.trainer);
+// The answer to + comes only while the music starts again after a pause: it plays on.
+await showsStep(1);
+let answer;
+const answered = new Promise((resolve) => (answer = resolve));
+const goingOn = /api\/play\?.*keep=1/;
+const starting = /api\/play\?(?!.*keep=1)/;
+await page.route(goingOn, async (route) => {
+  const response = await route.fetch();
+  await answered;
+  await route.fulfill({ response });
+});
+await page.route(starting, async (route) => {
+  const response = await route.fetch();
+  answer();
+  await page.waitForTimeout(300);
+  await route.fulfill({ response });
+});
+await page.keyboard.press("+");
+await until("+ is heard before it is answered", (s) => s.trainer?.step === 2);
+await page.keyboard.press("Space");
+await until("Space pauses at once", (s) => s.state === "stopped");
+await page.keyboard.press("Space");
+await until("and plays again", (s) => s.state === "playing" && !!s.trainer);
+await page.waitForTimeout(700);
+check((await playback()).state === "playing", "a late answer doesn't stop the music");
+await page.unroute(goingOn);
+await page.unroute(starting);
 await stop();
 await page.keyboard.press("l");
 
