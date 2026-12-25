@@ -325,7 +325,9 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
       try {
         // A DOM click: at the smallest sizes the toolbar can cover the tabs (checked above).
         await page.getByRole("tab", { name: "Track", exact: true }).first().evaluate((el) => el.click());
-        // In a strip (#726) the section is one line that opens a box with its controls.
+        // In a strip (#726) the section is one line that opens a box with its controls: once it has
+        // been drawn in full and found too tall.
+        await page.waitForTimeout(250);
         const line = page.locator('.edit-line[data-section="track.tuning"] > button').first();
         const boxed = (await line.count()) > 0;
         if (boxed) await line.evaluate((el) => el.click());
