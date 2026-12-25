@@ -358,8 +358,8 @@ fn a_legato_slur_over_three_and_more_bars_is_one_arch() {
 fn an_edit_under_a_long_legato_slur_lays_out_all_its_bars() {
     let mut score = guitar_score(5);
     score.tracks[0].notation = Notation::STANDARD_ONLY;
-    for bar in 0..4 {
-        for beat in &mut score.tracks[0].staves[0].bars[bar].voices[0].beats {
+    for bar in score.tracks[0].staves[0].bars.iter_mut().take(4) {
+        for beat in &mut bar.voices[0].beats {
             beat.marks.legato = true;
         }
     }
