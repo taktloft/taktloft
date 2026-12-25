@@ -11,7 +11,7 @@ use model::BeatMarks;
 // The later marks of a beat (version 11): a bit for each; what belongs to them follows in the
 // order of the bits. A new mark takes the next bit: what doesn't know it says that the file
 // is newer.
-const LATER_OCTAVE: u16 = 1 << 0;
+const LATER_OCTAVE: u16 = 1;
 
 /// Which marks a beat has that came after version 10.
 pub(super) fn later_marks(marks: &BeatMarks) -> u16 {
@@ -100,6 +100,35 @@ mod tests {
         assert!(matches!(error, DecodeError::NewerVersion { version, .. } if version == 12));
         bytes[at + 1] = 0;
         bytes[at + 2] = 9;
+        assert!(matches!(
+            decode_beat(&bytes),
+            Err(DecodeError::Damaged { .. })
+        ));
+    }
+
+    /// The version has room for beats without a later mark, and nothing follows then.
+    #[test]
+    fn a_beat_may_have_no_later_mark_after_all() {
+        let mut bytes = encode_beat(&beat(BeatMarks {
+            octave: Some(OctaveSign::Up8),
+            ..BeatMarks::default()
+        }));
+        let at = bytes.len() - 4;
+        bytes[at] = 0;
+        bytes.remove(at + 2);
+        let plain = beat(BeatMarks::default());
+        assert_eq!(decode_beat(&bytes).unwrap(), plain);
+    }
+
+    /// Version 10 is written for a tuplet inside another one only, so it always has both.
+    #[test]
+    fn version_10_without_an_outer_tuplet_is_damaged() {
+        let mut nested = beat(BeatMarks::default());
+        nested.duration.tuplet = Some(Tuplet::new(3, 2).inside(Ratio::new(5, 4)));
+        let mut bytes = encode_beat(&nested);
+        assert_eq!(bytes[0], 10);
+        let at = bytes.windows(4).position(|w| w == [3, 2, 5, 4]).unwrap();
+        bytes[at + 2..at + 4].fill(0);
         assert!(matches!(
             decode_beat(&bytes),
             Err(DecodeError::Damaged { .. })
