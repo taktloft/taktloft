@@ -6,7 +6,7 @@
 use model::CurveShape;
 use model::{
     Clef, DirectionJump, DirectionTarget, DrumGroup, Dynamic, FermataKind, Finger, Grace,
-    InstrumentKind, NoteValue, Pickup, Simile, SwingGrid, TripletFeel,
+    InstrumentKind, NoteValue, OctaveSign, Pickup, Simile, SwingGrid, TripletFeel,
 };
 
 pub(super) const NOTE_VALUES: [NoteValue; 11] = [
@@ -44,6 +44,13 @@ pub(super) const DYNAMICS: [Dynamic; 8] = [
     Dynamic::F,
     Dynamic::FF,
     Dynamic::FFF,
+];
+
+pub(super) const OCTAVE_SIGNS: [OctaveSign; 4] = [
+    OctaveSign::Up8,
+    OctaveSign::Down8,
+    OctaveSign::Up15,
+    OctaveSign::Down15,
 ];
 
 pub(super) const CLEFS: [Clef; 5] = [
@@ -146,6 +153,9 @@ mod tests {
             assert_eq!(*value as usize, code);
         }
         for (code, value) in DYNAMICS.iter().enumerate() {
+            assert_eq!(*value as usize, code);
+        }
+        for (code, value) in OCTAVE_SIGNS.iter().enumerate() {
             assert_eq!(*value as usize, code);
         }
         for (code, value) in CLEFS.iter().enumerate() {

@@ -63,6 +63,7 @@ pub fn import_text(text: &str) -> Result<Import> {
         let last = data.measures.last();
         let silent = part::PartMeasure {
             clefs: last.map(|m| m.clefs.clone()).unwrap_or_default(),
+            octaves: last.map_or(0, |m| m.octaves),
             ..Default::default()
         };
         data.measures.resize(count, silent);
@@ -320,7 +321,7 @@ fn track(
         && data
             .measures
             .iter()
-            .any(|m| m.clefs.contains(&Clef::Neutral));
+            .any(|m| m.clefs.iter().any(|(c, _)| *c == Clef::Neutral));
     let drums = unpitched || percussion || (info.drums && !pitched);
     let pitches = || {
         sounds().filter_map(|s| match s {
@@ -366,8 +367,22 @@ fn track(
         .filter(|_| !drums)
         .unwrap_or_else(instruments::Entry::drum_kit);
     let id = ids.next_id();
+    let instrument = Instrument {
+        kind,
+        gp_type: entry.gp_type().to_string(),
+        midi_program: if drums { 0 } else { program },
+        midi_bank: if drums { program } else { info.bank },
+        drum_pieces: Vec::new(),
+        pickup: None,
+        gp_sound: GpSound {
+            mixer_volume: info.volume,
+            mixer_pan: info.pan,
+            ..GpSound::default()
+        },
+    };
     let plan = StaffPlan {
         kind,
+        octave_up: instrument.written_octave_up(),
         usual: usual.unwrap_or_else(|| {
             let bass = low || (32..=39).contains(&program);
             if bass {
@@ -395,17 +410,8 @@ fn track(
             .copied()
             .unwrap_or_default(),
         instrument: Instrument {
-            kind,
-            gp_type: entry.gp_type().to_string(),
-            midi_program: if drums { 0 } else { program },
-            midi_bank: if drums { program } else { info.bank },
             drum_pieces: if drums { kit.pieces } else { Vec::new() },
-            pickup: None,
-            gp_sound: GpSound {
-                mixer_volume: info.volume,
-                mixer_pan: info.pan,
-                ..GpSound::default()
-            },
+            ..instrument
         },
         staves,
         drum_lanes: None,

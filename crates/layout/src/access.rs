@@ -75,7 +75,13 @@ impl Layout {
         // The dynamics and lyrics are below the standard notation when it is shown, else below
         // the tab, and the texts above it.
         let lyric_lanes = entry.standard.or(entry.tab).and_then(|i| self.lanes.get(i));
-        uses.lacks_lane_in(lanes) || lyric_lanes.is_some_and(|lanes| uses.lacks_room_in(lanes))
+        let notes = entry
+            .standard
+            .filter(|_| entry.kind != InstrumentKind::Drums);
+        let octave_lanes = notes.and_then(|i| self.lanes.get(i));
+        octave_lanes.is_some_and(|lanes| uses.lacks_octave_in(lanes))
+            || uses.lacks_lane_in(lanes)
+            || lyric_lanes.is_some_and(|lanes| uses.lacks_room_in(lanes))
     }
 
     pub fn model_staves(&self) -> &[ModelStaff] {

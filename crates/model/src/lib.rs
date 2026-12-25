@@ -48,6 +48,7 @@ mod meta;
 mod meter;
 mod mix;
 mod note;
+mod octave;
 mod pickup;
 mod range;
 mod simile;
@@ -70,6 +71,7 @@ pub use groove::{Groove, GrooveTemplate, SwingGrid, TemplateStep, TemplateTable}
 pub use import::{ImportIssue, ImportReport};
 pub use lyrics::{MAX_LYRIC_LINES, apply_lyrics_text, lyric_line, set_lyric_line, split_lyrics};
 pub use meter::{LocalBar, MeterRegion, RegionProblem, TimelineBar};
+pub use octave::{BarClef, OctaveSign};
 pub use range::can_play;
 pub use simile::Simile;
 pub use spelling::{Diatonic, Spelled, spell};

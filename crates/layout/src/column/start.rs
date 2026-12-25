@@ -33,6 +33,7 @@ fn start_of_system(cx: &Context, index: usize) -> Column {
         runs: Vec::new(),
     };
     builder.collect_bars();
+    builder.collect_slots();
     let key = start_key(cx.score, index);
     let header = Header {
         clef_x: START_CLEF_X,
@@ -52,6 +53,7 @@ fn start_of_system(cx: &Context, index: usize) -> Column {
         builder.bar_line(k, THIN_BAR / 2.0, bottom, THIN_BAR, color::BAR_LINE);
     }
     builder.draw_braces();
+    builder.draw_continued_octave_signs(header.width);
     // An ending that began in an earlier system goes on above the clef and key.
     let master = &cx.score.master_bars;
     if let Some(y) = layout.system_lanes().volta

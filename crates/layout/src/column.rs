@@ -19,8 +19,8 @@
 use std::ops::Range;
 
 use model::{
-    Bar, Beat, Choice, Id, KeySignature, NotePitch, RegionProblem, Score, Stylesheet, Switch,
-    TextStyle, TimelineBar,
+    Bar, Beat, Choice, Id, KeySignature, NotePitch, OctaveSign, RegionProblem, Score, Stylesheet,
+    Switch, TextStyle, TimelineBar,
 };
 use timing::{Rational, TimeSignature};
 
@@ -29,13 +29,14 @@ use crate::glyphs::{GlyphId, Smufl, text_glyph, text_width, time_signature_digit
 use crate::notation::{
     Spelled, articulation_glyphs, beam_count, beam_window, clef_info, drum_notehead, flag_glyph,
     harmonic_notehead, has_stem, key_alter, key_signature_positions, notehead_glyph, rest_glyph,
-    spell,
+    spell, written_at,
 };
 use crate::rows::{self, Row, Run};
 use crate::{Column, Layout, StaffKind, StaffLayout, curves, timeline};
 
 mod bar_lines;
 pub(crate) mod chords;
+mod clefs;
 mod collect;
 pub(crate) mod dynamics;
 pub(crate) mod feel;
@@ -45,6 +46,7 @@ mod hairpins;
 mod header;
 mod lyrics;
 pub(crate) mod marks;
+mod octaves;
 mod place;
 mod shapes;
 mod similes;

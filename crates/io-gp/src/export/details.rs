@@ -112,6 +112,7 @@ fn bar(clef: Clef, beats: Vec<Beat>) -> Bar {
     let voices = vec![Voice { slot: 0, beats }];
     Bar {
         simile: None,
+        clef_octave: None,
         clef,
         voices,
     }

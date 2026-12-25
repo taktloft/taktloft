@@ -7,10 +7,11 @@ use std::collections::BTreeMap;
 
 use io_musicxml::xml::{Node, attribute, child, children, content, text};
 use io_musicxml::{Xml, parse, techniques};
-use model::{ImportIssue, ImportReport, Ratio};
+use model::{ImportIssue, ImportReport, OctaveSign, Ratio};
 use timing::Rational;
 
 use crate::chord::{Curve, Event, Grace, NATURAL, Note};
+use crate::octaves;
 use crate::part::{self, Part, Player, StaffInfo, StaffKind};
 use crate::staff::{self, Bar, ChordName, Frame, Mark, Measure, Placed, VOICES};
 use crate::{Error, Result, damaged, text as words};
@@ -97,6 +98,7 @@ pub(crate) fn to_musicxml(source: &str) -> Result<(String, ImportReport)> {
         let id = part_id(index);
         xml.start("part", &[("id", &id)]);
         let mut content = Vec::new();
+        let mut raised = Vec::new();
         for info in &part.staves {
             let node = staff_of(info, number);
             number += 1;
@@ -105,7 +107,12 @@ pub(crate) fn to_musicxml(source: &str) -> Result<(String, ImportReport)> {
                 break;
             }
             let Some(node) = node else { continue };
-            let measures = staff::read(node, &part.player, &lengths, old, &mut report)?;
+            let linked = if info.linked { &raised[..] } else { &[] };
+            let (measures, own) =
+                staff::read(node, &part.player, &lengths, (old, linked), &mut report)?;
+            if !info.linked {
+                raised = own;
+            }
             let keys = keys(node, if old && !concert { part.transpose } else { 0 });
             content.push(Content {
                 info,
@@ -267,19 +274,6 @@ struct PartWriter<'a> {
     bars: &'a [Bar],
 }
 
-/// The sign and line of a clef; MuseScore's names have the octave in them.
-fn clef(kind: &str, staff: StaffKind) -> (&'static str, u8) {
-    match kind {
-        _ if staff == StaffKind::Tab => ("TAB", 5),
-        _ if staff == StaffKind::Drums => ("percussion", 2),
-        k if k.starts_with("PERC") => ("percussion", 2),
-        k if k.starts_with('F') => ("F", 4),
-        "C4" | "C5" => ("C", 4),
-        k if k.starts_with('C') => ("C", 3),
-        _ => ("G", 2),
-    }
-}
-
 fn step(pitch: i32) -> (&'static str, i32, i32) {
     let names = [
         ("C", 0),
@@ -301,6 +295,18 @@ fn step(pitch: i32) -> (&'static str, i32, i32) {
 }
 
 impl PartWriter<'_> {
+    /// A guitar can also be written an octave up by its transposition.
+    fn clef(&self, kind: &str, content: &Content) -> (&'static str, u8, i32) {
+        let (sign, line, octaves) = octaves::clef(kind, content.info.kind);
+        let written_up = self.part.player.plucked && self.part.transpose % 12 == 0;
+        let more = if written_up {
+            self.part.transpose / 12
+        } else {
+            0
+        };
+        (sign, line, octaves + more)
+    }
+
     fn write(&self, xml: &mut Xml) -> Result<()> {
         for (index, bar) in self.bars.iter().enumerate() {
             let number = (index + 1).to_string();
@@ -342,7 +348,7 @@ impl PartWriter<'_> {
                 // Between the notes there is no place for it here: it stands at its time.
                 forward(xml, units(*at));
                 xml.inside("attributes", &[], |xml| {
-                    write_clef(xml, staff, clef(kind, content.info.kind));
+                    write_clef(xml, staff, self.clef(kind, content));
                 });
                 backup(xml, units(*at));
             }
@@ -433,7 +439,7 @@ impl PartWriter<'_> {
         for (staff, content) in self.staves.iter().enumerate() {
             let own = clefs(content).or(start.then(|| content.info.clef.clone()));
             if let Some(kind) = own {
-                write_clef(xml, staff, clef(&kind, content.info.kind));
+                write_clef(xml, staff, self.clef(&kind, content));
             }
         }
         if start {
@@ -570,11 +576,14 @@ fn backup(xml: &mut Xml, by: i64) {
     }
 }
 
-fn write_clef(xml: &mut Xml, staff: usize, (sign, line): (&str, u8)) {
+fn write_clef(xml: &mut Xml, staff: usize, (sign, line, octaves): (&str, u8, i32)) {
     let number = (staff + 1).to_string();
     xml.inside("clef", &[("number", &number)], |xml| {
         xml.text("sign", sign);
         xml.text("line", line);
+        if octaves != 0 {
+            xml.text("clef-octave-change", octaves);
+        }
     });
 }
 
@@ -786,6 +795,10 @@ fn mark(xml: &mut Xml, placed: &Placed, staff: usize) {
             kind(xml, &|xml| {
                 xml.empty("wedge", &[("type", name), ("number", &number)]);
             });
+        }
+        Mark::Octave(octaves, number) => {
+            let sign = OctaveSign::from_octaves(*octaves);
+            kind(xml, &|xml| io_musicxml::octave_shift(xml, sign, *number));
         }
         Mark::Tempo { text, quarters } => {
             if let Some(text) = text {

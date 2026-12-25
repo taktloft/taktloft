@@ -20,8 +20,8 @@ use super::pickup;
 use super::read::{parse_groove, track_of};
 use super::strings;
 use super::{
-    parse_color, parse_feel, parse_fermata, parse_jump, parse_list, parse_simile, parse_target,
-    rejected,
+    parse_clef, parse_color, parse_feel, parse_fermata, parse_jump, parse_list, parse_simile,
+    parse_target, rejected,
 };
 
 /// The master bars a signature change reaches: the target's, and with `UntilNextChange` the
@@ -207,6 +207,12 @@ pub(super) fn plan(
                 properties,
             });
         }
+    }
+    if let Some(change) = &ch.clef {
+        let value = (parse_clef(&change.value.name)?, change.value.octaves);
+        let until_next = change.scope == Scope::UntilNextChange;
+        let clefs = edit::clef::set(score, cursor, selection, value, until_next);
+        ops.extend(clefs.map_err(|problem| rejected(problem, ""))?);
     }
     if let Some(change) = &ch.key_signature {
         if !(-7..=7).contains(&change.value.accidentals) {

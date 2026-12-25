@@ -3,7 +3,7 @@
 
 //! Operations on staves: adding and removing them, tuning, capo and chords.
 
-use model::{Clef, Id};
+use model::{BarClef, Id};
 
 use super::{Action, Op};
 use crate::codec::{self};
@@ -67,7 +67,8 @@ impl Document {
                 Ok((None, Action::Op(Op::SetCapo { staff, fret: old })))
             }
             Op::SetClef { staff, clef } => {
-                let bars: Vec<(Id, Clef)> = self
+                let clef = BarClef::from(clef);
+                let bars: Vec<(Id, BarClef)> = self
                     .score
                     .master_bars
                     .iter()
@@ -79,6 +80,39 @@ impl Document {
                     default: clef,
                     bars,
                 })
+            }
+            Op::SetBarClef { staff, bar, clef } => {
+                let of = self.staff(staff).ok_or(Error::NotFound("staff", staff))?;
+                let (key, value, old) = if self.bar_index.contains_key(&bar) {
+                    let old = schema::read_bar_properties(&self.store, staff, bar)?;
+                    let new = codec::BarProperties { clef, ..old };
+                    let value = codec::encode_bar_properties(new);
+                    (schema::bar_key(bar), value, old.clef)
+                } else {
+                    // The clefs of a meter region's bars are part of the region.
+                    let mut found = of.regions.iter().find_map(|region| {
+                        let k = region.bars.iter().position(|local| local.id == bar)?;
+                        Some((region.clone(), k))
+                    });
+                    let (region, local) = found
+                        .as_mut()
+                        .and_then(|(region, k)| {
+                            let id = region.id;
+                            region.bars.get_mut(*k).map(|local| (id, local))
+                        })
+                        .ok_or(Error::NotFound("bar", bar))?;
+                    let old = local.bar.bar_clef();
+                    local.bar.set_bar_clef(clef);
+                    let value = found.map(|(region, _)| codec::encode_region(&region));
+                    (schema::region_key(region), value.unwrap_or_default(), old)
+                };
+                self.staff_map(staff).insert(&key, value)?;
+                let undo = Op::SetBarClef {
+                    staff,
+                    bar,
+                    clef: old,
+                };
+                Ok((None, Action::Op(undo)))
             }
             Op::SetSimile { staff, bar, simile } => {
                 self.staff(staff).ok_or(Error::NotFound("staff", staff))?;

@@ -240,6 +240,14 @@ fn api() -> String {
         "DynamicName",
         DYNAMIC_NAMES,
     );
+    list(
+        &mut out,
+        "The octave signs: one octave up, down, two up, down.",
+        "OCTAVE_NAMES",
+        "OctaveName",
+        OCTAVE_NAMES,
+    );
+    union(&mut out, "A clef.", "ClefName", CLEF_NAMES);
     union(
         &mut out,
         "A simile sign: for one bar or for two.",
@@ -359,6 +367,7 @@ fn api() -> String {
     decl::<SignatureChange<()>>(&mut out, &cfg);
     decl::<MeterChange>(&mut out, &cfg);
     decl::<KeyJson>(&mut out, &cfg);
+    decl::<ClefJson>(&mut out, &cfg);
     decl::<TempoJson>(&mut out, &cfg);
     decl::<SectionTextJson>(&mut out, &cfg);
     decl::<GrooveJson>(&mut out, &cfg);

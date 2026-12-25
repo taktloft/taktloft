@@ -16,6 +16,7 @@ mod links;
 mod marks;
 mod measures;
 mod notes;
+mod octaves;
 mod part;
 mod similes;
 mod song;
@@ -33,6 +34,7 @@ pub use file::{compress, is_musicxml};
 pub use file::{decode, entry, is_archive, parse};
 pub use import::{import, import_text};
 pub use notes::other as techniques;
+pub use octaves::shift as octave_shift;
 pub use similes::write as similes;
 pub use write::Xml;
 
