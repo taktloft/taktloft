@@ -40,5 +40,17 @@
   "tupletInside": "Inside the tuplet around it",
   "tupletSet": "Set",
   "tupletNone": "No tuplet",
-  "tupletStatusInside": "{value}, {actual}:{normal} in {outerActual}:{outerNormal}"
+  "tupletStatusInside": "{value}, {actual}:{normal} in {outerActual}:{outerNormal}",
+  "barClef": "Clef",
+  "clefTreble": "Treble",
+  "clefBass": "Bass",
+  "clefAlto": "Alto",
+  "clefTenor": "Tenor",
+  "clefNeutral": "Percussion",
+  "clefSignBelow": "{clef}, {sign} below",
+  "clefSignAbove": "{clef}, {sign} above",
+  "paletteOctaveUp": "8va (written an octave lower than it sounds)",
+  "paletteOctaveDown": "8vb (written an octave higher than it sounds)",
+  "paletteTwoOctavesUp": "15ma (written two octaves lower than it sounds)",
+  "paletteTwoOctavesDown": "15mb (written two octaves higher than it sounds)"
 }
