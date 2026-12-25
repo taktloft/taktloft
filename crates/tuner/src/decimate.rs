@@ -86,7 +86,9 @@ mod tests {
         let expected = input.len() / decimator.factor();
         assert!(out.len().abs_diff(expected) <= 1, "{}", out.len());
         // Without the start, which has a click in it.
-        out[out.len() / 4..].iter().fold(0.0, |a, &b| a.max(b.abs()))
+        out[out.len() / 4..]
+            .iter()
+            .fold(0.0, |a, &b| a.max(b.abs()))
     }
 
     #[test]

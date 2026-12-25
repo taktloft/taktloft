@@ -24,6 +24,8 @@ const SURE: f64 = 2.0;
 /// How badly a string's partials may fit in one row ([`Voice::strain`]).
 const STRAIN: f64 = 1.5;
 
+/// On another's partial: at least this much, or it is only that partial.
+const SOMETHING: f64 = 0.01;
 /// A string must explain at least this much, in loud tones nobody else accounts for.
 const LITTLE: f64 = 0.05;
 
@@ -127,7 +129,8 @@ impl Listener<'_> {
             };
             if (first.hz - third.hz / 3.0).abs() < 0.15 {
                 let mut hum = vec![Voice::new(None, first.hz)];
-                if self.heard.refine(&mut hum) {
+                // A string there is stiff, so its higher partials don't fit.
+                if self.heard.refine(&mut hum) && hum.iter().all(|v| v.strain() < STRAIN) {
                     return hum;
                 }
             }
@@ -278,7 +281,7 @@ impl Listener<'_> {
                 let rest = self.heard.rest(voices);
                 self.heard.misfit(&rest[..self.heard.spectrum.bin(top)])
             };
-            if misfit(&without) < misfit(voices) + LITTLE * self.heard.one_tone()
+            if misfit(&without) < misfit(voices) + SOMETHING * self.heard.one_tone()
                 && self.too_loud(&without, string).is_none()
             {
                 *voices = without;
@@ -289,7 +292,12 @@ impl Listener<'_> {
     /// Those of `voices` that can be told for sure.
     fn sure(&self, mut voices: Vec<Voice>) -> Vec<Voice> {
         let rest = self.heard.rest(&voices);
-        voices.retain(|v| v.spread < SURE && self.explained(&rest, v) && self.rooted(&rest, v) && v.strain() < STRAIN);
+        voices.retain(|v| {
+            v.spread < SURE
+                && self.explained(&rest, v)
+                && self.rooted(&rest, v)
+                && v.strain() < STRAIN
+        });
         voices
     }
 
@@ -297,7 +305,10 @@ impl Listener<'_> {
     /// puts the higher ones on the neighbours of their peaks.
     fn straighten(&self, voices: &mut Vec<Voice>) {
         let cost = |voices: &[Voice]| {
-            let strain: f64 = voices.iter().map(|v| v.strain() * v.partials.len() as f64).sum();
+            let strain: f64 = voices
+                .iter()
+                .map(|v| v.strain() * v.partials.len() as f64)
+                .sum();
             self.heard.misfit(&self.heard.rest(voices)) + strain
         };
         for i in 0..voices.len() {

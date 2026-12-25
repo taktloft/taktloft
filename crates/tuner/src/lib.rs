@@ -183,7 +183,10 @@ impl Detector {
             self.followed += 1;
             // Twice afresh at first: the second look is to confirm the first.
             if self.followed % (if missing { AFRESH_MISSING } else { AFRESH }) == 0
-                || self.tracks.iter().all(|t| !t.shown.is_some_and(|s| s.sounding))
+                || self
+                    .tracks
+                    .iter()
+                    .all(|t| !t.shown.is_some_and(|s| s.sounding))
             {
                 self.followed = 0;
                 self.known.clear();
