@@ -7,9 +7,9 @@ use super::*;
 use crate::column::dynamics::{in_voice, last_dynamic};
 use crate::lanes::tempo_bars;
 
-/// How many bars on either side of an edited bar are laid out again for a hairpin that goes
-/// on over them.
-const HAIRPIN_REACH: usize = 64;
+/// How many bars on either side of an edited bar are laid out again for a hairpin or a
+/// legato slur that goes on over them.
+const MARK_REACH: usize = 64;
 
 /// Columns are laid out in parallel when they have at least this many staves together: less is
 /// done before the threads have started.
@@ -37,15 +37,16 @@ pub(crate) fn in_parallel<T: Sync, R: Send>(
     })
 }
 
-/// Whether a beat of master bar `index` has a hairpin, in any staff.
-pub(super) fn bar_has_hairpin(score: &Score, index: usize) -> bool {
+/// Whether a beat of master bar `index` has a mark that can go on over many bars, in any staff: a
+/// hairpin or a legato slur.
+pub(super) fn mark_goes_on(score: &Score, index: usize) -> bool {
     score
         .tracks
         .iter()
         .flat_map(|t| &t.staves)
         .filter_map(|staff| staff.bars.get(index))
         .flat_map(|bar| bar.beats())
-        .any(|beat| beat.marks.hairpin.is_some())
+        .any(|beat| beat.marks.hairpin.is_some() || beat.marks.legato)
 }
 
 impl Layout {
@@ -93,16 +94,16 @@ impl Layout {
             (None, Some(range)) => range.clone(),
             (None, None) => return Vec::new(),
         };
-        // A hairpin over several bars is drawn part by part, each as open as the time it has
-        // covered: the bars it reaches into on either side have hairpins themselves.
+        // A hairpin or a legato slur over several bars is drawn part by part, and each part depends
+        // on the whole: the bars it reaches into on either side have the mark themselves.
         let mut first = range.start.saturating_sub(1);
-        while first > 0 && range.start - first < HAIRPIN_REACH && bar_has_hairpin(score, first) {
+        while first > 0 && range.start - first < MARK_REACH && mark_goes_on(score, first) {
             first -= 1;
         }
         let mut last = range.end;
         while last + 1 < self.columns.len()
-            && last - range.end < HAIRPIN_REACH
-            && bar_has_hairpin(score, last)
+            && last - range.end < MARK_REACH
+            && mark_goes_on(score, last)
         {
             last += 1;
         }

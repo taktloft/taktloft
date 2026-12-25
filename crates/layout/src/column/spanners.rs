@@ -327,7 +327,13 @@ impl Builder<'_, '_> {
                             let y = if from.up { s.top } else { s.bottom };
                             (at, y)
                         });
-                        curves::height_over(start, end, from.up, others)
+                        curves::height_over(
+                            start,
+                            end,
+                            from.up,
+                            others,
+                            tie_height(end.0 - start.0),
+                        )
                     };
                     curves::tie(&mut self.display, start, end, height, from.up, role);
                     if let Some(rising) = link.hopo.filter(|_| tab) {

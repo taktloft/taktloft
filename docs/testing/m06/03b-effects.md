@@ -45,7 +45,10 @@ slashes alone; the drums show slashes in every second bar.
       second click takes it away.
 - [ ] Click **Rasg.** on a chord and choose other **Rasgueado fingers** below the tiles: the text in the
       score and the rhythm of the strokes change.
-- [ ] Select four beats and click **Legato**: one slur from the first to the last.
+- [ ] The slur over the bar line between bars 7 and 8 is one arch, on the staff and in the tab.
+- [ ] Select four beats and click **Legato**: one slur from the first to the last. Do the same with three
+      whole bars: one long arch. In the page view, narrow the window until a line ends inside it: it
+      goes on at the start of the next line.
 
 ## Files and print
 
