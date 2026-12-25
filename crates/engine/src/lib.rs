@@ -32,6 +32,7 @@ pub mod demo;
 mod drums;
 pub mod edit;
 mod inspector;
+mod instrument;
 mod meter;
 pub mod native;
 mod open;

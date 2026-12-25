@@ -70,7 +70,7 @@ mod transpose;
 
 pub use clipboard::Clip;
 pub(crate) use clipboard::{copy, musicxml::write as clip_musicxml};
-pub(crate) use cursor::locate;
+pub(crate) use cursor::{locate, staff_of};
 pub(crate) use entry::{DYNAMICS, NOTE_VALUES, new_beat, note_at};
 pub use paste::{PasteOptions, PasteWhat};
 pub(crate) use selection::{beats_in, master_range, resolve as resolve_selection};
@@ -104,6 +104,8 @@ pub const FLAG_OPTIONS: u8 = 16;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u8)]
 pub enum EditCode {
+    /// Fret, MIDI note or drum sound `a`. With `b` = 1 a drum sound the kit lacks is added to it
+    /// (the drum kit view, #192), as the drum grid does.
     SetFret = 1,
     RemoveNote = 2,
     Undo = 3,

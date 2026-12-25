@@ -62,6 +62,7 @@ const TESTS = {
   "imports.mjs": { args: ["--demo"], seconds: 15 },
   "inserts.mjs": { args: ["--demo"], seconds: 15 },
   "inspector.mjs": { args: ["--demo"], seconds: 30 },
+  "instrument.mjs": { args: ["--demo", "--fake-audio"], seconds: 25 },
   "keyboard.mjs": { args: [], seconds: 25 },
   "landing.mjs": { own: true, seconds: 25 },
   "layout.mjs": { args: ["--demo"], seconds: 25 },

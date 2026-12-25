@@ -66,7 +66,7 @@ check("floating over the window", (await floating()) === "float", await floating
 check("the gear says it is open", (await page.getAttribute("#settings", "aria-expanded")) === "true");
 const topicNames = () => page.$$eval(".settings .style-nav button", (bs) => bs.map((b) => b.textContent));
 const headings = () => page.$$eval(".settings .settings-section h3", (hs) => hs.map((h) => h.textContent));
-check("the topics", (await topicNames()).join("|") === "General|Appearance|Audio|Playback|Notation|Status bar|Shortcuts", await topicNames());
+check("the topics", (await topicNames()).join("|") === "General|Appearance|Audio|Playback|Notation|Status bar|Instruments|Shortcuts", await topicNames());
 check("General first", (await headings()).join("|") === "Language", await headings());
 check("the focus is in the settings", await page.evaluate(() => document.activeElement?.closest(".settings") !== null));
 await page.click("#settings");
@@ -96,7 +96,7 @@ const size = () => page.evaluate(() => {
 const first = await size();
 check("first opened at 760 × 640", Math.abs(first.width - 760) <= 2 && Math.abs(first.height - 640) <= 2, first);
 const everything = [];
-for (const topic of ["general", "appearance", "audio", "playback", "notation", "statusbar", "shortcuts"]) {
+for (const topic of ["general", "appearance", "audio", "playback", "notation", "statusbar", "instruments", "shortcuts"]) {
   await settingsTopic(page, topic);
   everything.push(...(await page.$$eval(".settings [data-setting]", (rows) => rows.map((row) => row.dataset.setting))));
 }
@@ -351,7 +351,7 @@ check("in its topic", (await headings()).join("|") === "Interface|Score", await 
 await page.evaluate(() => window.taktloft.settings.focusSetting("shortcuts"));
 await page.waitForFunction(() => document.activeElement?.id === "shortcut-search", null, { timeout: 3000 }).catch(() => undefined);
 check("or at the shortcuts", (await page.evaluate(() => document.activeElement?.id)) === "shortcut-search");
-check("every setting is listed for the search", (await page.evaluate(() => window.taktloft.settings.SETTINGS.map((s) => s.id).join(","))) === "language,checkUpdates,prereleases,theme,accent,uiSize,scoreSize,trackHeaders,outputDevice,outputDriver,outputBuffer,metronome,metronomeVolume,beatLights,countIn,silentCountIn,countdown,speed,checkBars,checkNotes,statusTips,statusTrack,statusBar,statusBeat,statusNote,statusValue,statusVoice,statusFill,statusBars,statusBeats,statusNotes,statusTracks,statusRange,statusLength");
+check("every setting is listed for the search", (await page.evaluate(() => window.taktloft.settings.SETTINGS.map((s) => s.id).join(","))) === "language,checkUpdates,prereleases,theme,accent,uiSize,scoreSize,trackHeaders,outputDevice,outputDriver,outputBuffer,metronome,metronomeVolume,beatLights,countIn,silentCountIn,countdown,speed,checkBars,checkNotes,statusTips,statusTrack,statusBar,statusBeat,statusNote,statusValue,statusVoice,statusFill,statusBars,statusBeats,statusNotes,statusTracks,statusRange,statusLength,leftHanded,fretNumbers");
 
 // ---- Language (#93) -------------------------------------------------------------------------
 
@@ -375,7 +375,7 @@ await ready();
 check("remembered after a reload", (await page.getAttribute("#loop", "title")).startsWith(germanLoop));
 await page.evaluate(() => window.taktloft.dock.show("settings", true));
 await page.waitForSelector(".settings");
-check("the settings in German", (await topicNames()).join("|") === "Allgemein|Darstellung|Audio|Wiedergabe|Notation|Statusleiste|Tastenkürzel", await topicNames());
+check("the settings in German", (await topicNames()).join("|") === "Allgemein|Darstellung|Audio|Wiedergabe|Notation|Statusleiste|Instrumente|Tastenkürzel", await topicNames());
 check("keys in German names", (await page.getAttribute("#save-as", "title")).includes("Strg+Umschalt+S"));
 if (shots) {
   await page.locator('.setting[data-setting="language"]').screenshot({ path: `${shots}/93/language-de.png` });

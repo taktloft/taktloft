@@ -611,6 +611,12 @@ input:focus-visible,
 }
 
 #recent-menu li,
+/* A panel's menu, at the end of the page: over the toolbar and the sheet of the small layout. */
+.popup-overlay {
+  zoom: var(--ui-zoom);
+  z-index: 200;
+}
+
 .popup-menu li {
   padding: 4px 12px;
   overflow: hidden;
