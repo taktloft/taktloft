@@ -4,8 +4,8 @@
 //! The `<note>` elements of a beat, with their marks.
 
 use model::{
-    Bend, Dynamic, Fade, FermataKind, Grace, KeySignature, NoteEffects, NotePitch, NoteValue, Slap,
-    Stroke, StrokeDirection, StrokeKind, articulation, slide,
+    Bend, Dynamic, Fade, FermataKind, Grace, KeySignature, NoteEffects, NotePitch, NoteValue,
+    Ratio, Slap, Stroke, StrokeDirection, StrokeKind, articulation, slide,
 };
 use timing::Rational;
 
@@ -57,11 +57,13 @@ pub(crate) fn step_name(diatonic: i32) -> (&'static str, i32) {
     )
 }
 
-/// Where a tuplet begins and ends.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// A bracket that begins or ends at a beat.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Bracket {
+    pub ratio: Ratio,
+    /// 1, or 2 for the bracket of a tuplet inside another one.
+    pub number: u8,
     pub start: bool,
-    pub stop: bool,
 }
 
 /// A syllable as MusicXML has it.
@@ -92,7 +94,7 @@ pub(crate) struct StaffContext<'a> {
 pub(crate) struct BeatContext<'a> {
     pub voice: usize,
     pub key: KeySignature,
-    pub bracket: Bracket,
+    pub brackets: &'a [Bracket],
     pub fermata: Option<FermataKind>,
     pub syllables: &'a [Syllable],
 }
@@ -122,9 +124,9 @@ pub(crate) fn write_beat(
         xml.empty("rest", &[]);
         xml.text("duration", (staff.units)(piece.length));
         write_value(xml, piece, staff, context, None);
-        if context.bracket != Bracket::default() || context.fermata.is_some() {
+        if !context.brackets.is_empty() || context.fermata.is_some() {
             xml.inside("notations", &[], |xml| {
-                write_bracket(xml, context.bracket);
+                write_brackets(xml, context.brackets);
                 write_fermata(xml, context.fermata);
             });
         }
@@ -205,7 +207,7 @@ fn write_note(
         write_slides(xml, &stops, "stop");
         write_slides(xml, &starts, "start");
         if head.is_some() {
-            write_bracket(xml, context.bracket);
+            write_brackets(xml, context.brackets);
             write_fermata(xml, context.fermata);
         }
         write_ornaments(xml, piece, note);
@@ -269,8 +271,11 @@ fn write_value(
         }
         if let Some(tuplet) = value.tuplet {
             xml.inside("time-modification", &[], |xml| {
-                xml.text("actual-notes", tuplet.actual);
-                xml.text("normal-notes", tuplet.normal);
+                // All its ratios together; the brackets say which they are.
+                let outer = tuplet.outer.unwrap_or(Ratio::new(1, 1));
+                let both = |a: u8, b: u8| u32::from(a) * u32::from(b);
+                xml.text("actual-notes", both(tuplet.actual, outer.actual));
+                xml.text("normal-notes", both(tuplet.normal, outer.normal));
             });
         }
     }
@@ -298,12 +303,32 @@ fn write_value(
     }
 }
 
-fn write_bracket(xml: &mut Xml, bracket: Bracket) {
-    if bracket.start {
-        xml.empty("tuplet", &[("type", "start"), ("bracket", "yes")]);
-    }
-    if bracket.stop {
-        xml.empty("tuplet", &[("type", "stop")]);
+fn write_brackets(xml: &mut Xml, brackets: &[Bracket]) {
+    for Bracket {
+        ratio,
+        number,
+        start,
+    } in brackets
+    {
+        let number = number.to_string();
+        if !start {
+            xml.empty("tuplet", &[("type", "stop"), ("number", &number)]);
+            continue;
+        }
+        let mut attributes = vec![("type", "start"), ("number", &number), ("bracket", "yes")];
+        if !ratio.is_usual() {
+            attributes.push(("show-number", "both"));
+        }
+        xml.inside("tuplet", &attributes, |xml| {
+            for (name, notes) in [
+                ("tuplet-actual", ratio.actual),
+                ("tuplet-normal", ratio.normal),
+            ] {
+                xml.inside(name, &[], |xml| {
+                    xml.text("tuplet-number", notes);
+                });
+            }
+        });
     }
 }
 

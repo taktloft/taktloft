@@ -78,10 +78,7 @@ fn a_note_value_at_the_end_slot_is_used_by_the_next_beat() {
     );
     assert_eq!(
         beats(&engine, 0, new_bar, 0)[0].duration.tuplet,
-        Some(model::Tuplet {
-            actual: 3,
-            normal: 2
-        })
+        Some(model::Tuplet::new(3, 2))
     );
     run(&mut engine, &EditCommand::new(EditCode::Shorter, on_beat));
     assert_eq!(
@@ -93,6 +90,46 @@ fn a_note_value_at_the_end_slot_is_used_by_the_next_beat() {
         beats(&engine, 0, new_bar, 0)[0].duration.value,
         NoteValue::Half
     );
+}
+
+/// Any ratio, and one inside the tuplet that a beat is in (#181).
+#[test]
+fn tuplets_of_any_ratio_and_inside_others() {
+    use model::{Ratio, Tuplet};
+    let mut engine = engine();
+    let new_bar = with_empty_bar(&mut engine);
+    let at = cursor(&engine, 0, new_bar, 0, None, 2);
+    let first = run(&mut engine, &fret_command(at, 5)).cursor.unwrap();
+    let mut step = |a: u8, b: u8, c: u8| {
+        let command = EditCommand {
+            a,
+            b,
+            c,
+            ..EditCommand::new(EditCode::ToggleTuplet, first)
+        };
+        run(&mut engine, &command);
+        beats(&engine, 0, new_bar, 0)[0].duration.tuplet
+    };
+    let (three, five, seven) = (Tuplet::new(3, 2), Tuplet::new(5, 4), Tuplet::new(7, 5));
+    let (toggle, inside, set) = (0, 1, 2);
+    // Without one around it, `inside` makes a tuplet like any other; again takes it off.
+    assert_eq!(step(5, 4, inside), Some(five));
+    assert_eq!(step(5, 4, inside), Some(five.inside(Ratio::new(5, 4))));
+    assert_eq!(step(5, 4, toggle), Some(five));
+    let nested = three.inside(Ratio::new(5, 4));
+    assert_eq!(step(3, 2, inside), Some(nested));
+    // The outer one stays when the inner one changes, is set again or goes.
+    assert_eq!(step(7, 5, inside), Some(seven.inside(Ratio::new(5, 4))));
+    assert_eq!(step(3, 2, inside | set), Some(nested));
+    assert_eq!(step(3, 2, inside | set), Some(nested));
+    assert_eq!(step(3, 2, inside), Some(five));
+    assert_eq!(step(5, 4, set), Some(five));
+    assert_eq!(step(7, 5, set), Some(seven));
+    assert_eq!(step(7, 5, toggle), None);
+    // 1:1 takes everything off.
+    step(5, 4, toggle);
+    step(3, 2, inside);
+    assert_eq!(step(1, 1, toggle), None);
 }
 
 #[test]

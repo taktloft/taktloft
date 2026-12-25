@@ -129,10 +129,7 @@ impl Gp5<'_> {
                 9..=13 => 8,
                 _ => 0,
             };
-            (normal != 0).then_some(Tuplet {
-                actual: actual as u8,
-                normal,
-            })
+            (normal != 0).then_some(Tuplet::new(actual as u8, normal))
         } else {
             None
         };

@@ -293,3 +293,9 @@
   width: 100%;
   box-sizing: border-box;
 }
+
+/* Any tuplet (#181): over the whole width, below its tile. */
+.edit-tuplet {
+  grid-column: 1 / -1;
+  padding: 6px 0;
+}

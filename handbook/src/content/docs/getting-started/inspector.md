@@ -34,7 +34,8 @@ Every tile has a key in the score (hover over it to see it). From top to bottom:
 
 - **Actions:** **+ Beat** and **− Beat**, copy, cut and paste; **▾** has the other paste modes
   ([Copy and paste](/how-to/copy-and-paste/)).
-- **Note values:** whole to 64th, dot, double dot, triplet, 5 and 7 tuplets, rest and tie;
+- **Note values:** whole to 64th, dot, double dot, the tuplets 3, 5, 6 and 7, **n:m** for
+  [any other tuplet](/how-to/enter-tab/#note-values-dots-and-tuplets), rest and tie;
   **−** and **+** make the note shorter or longer.
 - **Voice** 1 to 4, and **Strum** ([Strokes](/how-to/enter-tab/#strokes)).
 - **Dynamics:** *ppp* to *fff*, **Crescendo** and **Decrescendo**

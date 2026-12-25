@@ -30,5 +30,15 @@
   "barSimileDouble": "Doppelter Faulenzer: Dieser und der nächste Takt wiederholen die zwei davor, statt ihrer Noten",
   "problemSimileFirst": "Vor diesem Takt gibt es keine Takte zum Wiederholen.",
   "problemSimileLast": "Ein doppelter Faulenzer braucht diesen Takt und den danach.",
-  "problemSimileRegion": "Die Spur hat hier eine eigene Taktart, deshalb kann in diesem Takt kein Faulenzer stehen."
+  "problemSimileRegion": "Die Spur hat hier eine eigene Taktart, deshalb kann in diesem Takt kein Faulenzer stehen.",
+  "tupletSextuplet": "Sextole (6 in der Zeit von 4)",
+  "tupletOther": "Beliebige N-tole, auch in einer anderen",
+  "tupletOtherShort": "n:m",
+  "tupletActual": "Noten in der N-tole",
+  "tupletNormal": "In der Zeit von",
+  "tupletRatio": "Verhältnis",
+  "tupletInside": "In der N-tole darum herum",
+  "tupletSet": "Setzen",
+  "tupletNone": "Keine N-tole",
+  "tupletStatusInside": "{value}, {actual}:{normal} in {outerActual}:{outerNormal}"
 }

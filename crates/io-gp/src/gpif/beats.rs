@@ -10,7 +10,7 @@ use super::xml::{
 };
 use super::{BarTemplate, BeatTemplate, Importer, Result, SIMILE};
 use model::{
-    BeatMarks, Bend, Clef, Duration, Dynamic, Fade, Grace, Hairpin, Simile, Slap, Stroke,
+    BeatMarks, Bend, Clef, Duration, Dynamic, Fade, Grace, Hairpin, Ratio, Simile, Slap, Stroke,
     StrokeKind, Tuplet,
 };
 use roxmltree::Node;
@@ -21,12 +21,12 @@ impl Importer {
     pub(super) fn read_rhythm(&mut self, node: Node) -> Result<Duration> {
         let mut value = None;
         let mut dots = 0;
-        let mut tuplet = None;
+        let (mut primary, mut secondary) = (None, None);
         for child in elements(node) {
             match child.tag_name().name() {
                 "NoteValue" => value = Some(parse_note_value(text(child))?),
                 "AugmentationDot" => dots = parse_attr(child, "count")?.unwrap_or(0),
-                "PrimaryTuplet" => {
+                name @ ("PrimaryTuplet" | "SecondaryTuplet") => {
                     let actual: u8 = parse_attr(child, "num")?.unwrap_or(1);
                     let normal: u8 = parse_attr(child, "den")?.unwrap_or(1);
                     if actual == 0 || normal == 0 {
@@ -35,8 +35,10 @@ impl Importer {
                             node.attribute("id").unwrap_or("?")
                         )));
                     }
-                    if actual != normal {
-                        tuplet = Some(Tuplet { actual, normal });
+                    let ratio = (actual != normal).then_some(Ratio::new(actual, normal));
+                    match name {
+                        "PrimaryTuplet" => primary = ratio,
+                        _ => secondary = ratio,
                     }
                 }
                 other => self.skip(format!("Rhythm/{other}")),
@@ -46,6 +48,11 @@ impl Importer {
             return Err(format_error(format!("a rhythm has {dots} dots")));
         }
         let value = value.ok_or_else(|| format_error("a rhythm has no <NoteValue>".into()))?;
+        // The second one is inside the first.
+        let tuplet = secondary.or(primary).map(|inner| Tuplet {
+            outer: secondary.and(primary),
+            ..Tuplet::new(inner.actual, inner.normal)
+        });
         Ok(Duration {
             value,
             dots,

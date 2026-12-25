@@ -382,6 +382,58 @@ fn grace_notes_before_and_after() {
     );
 }
 
+/// The outermost tuplet and what is inside it (#181).
+#[test]
+fn tuplets_in_tuplets() {
+    use model::{Ratio, Tuplet};
+    let open = |actual: u8, normal: u8| {
+        format!(
+            "<Tuplet><normalNotes>{normal}</normalNotes><actualNotes>{actual}</actualNotes></Tuplet>"
+        )
+    };
+    let end = "<endTuplet/>";
+    let eighth = chord("eighth", &note(4, 1, ""));
+    let small = |count| chord("16th", &note(4, 1, "")).repeat(count);
+    let rest = "<Rest><durationType>16th</durationType></Rest>";
+    let read = |bar: String| -> (bool, Vec<Option<Tuplet>>) {
+        let song = guitar("4.40", &[&bar]);
+        let tuplets = beats(&song.score, 0).iter().map(|b| b.duration.tuplet);
+        (song.report.is_empty(), tuplets.collect())
+    };
+    let five = Tuplet::new(5, 4);
+    let nested = Some(Tuplet::new(3, 2).inside(Ratio::new(5, 4)));
+    let (clean, all) = read(format!(
+        "{}{eighth}{}{}{rest}{end}{}{end}{}",
+        open(5, 4),
+        open(3, 2),
+        small(2),
+        eighth.repeat(3),
+        chord("half", &note(4, 1, "")),
+    ));
+    let (outer, plain) = (Some(five), None);
+    assert!(clean);
+    assert_eq!(
+        all,
+        [outer, nested, nested, nested, outer, outer, outer, plain]
+    );
+    // One around it that changes nothing, and three in one another: the inner two are one.
+    let (_, all) = read(format!(
+        "{}{}{}{end}{end}",
+        open(4, 4),
+        open(5, 4),
+        small(1)
+    ));
+    assert_eq!(all[0], Some(five));
+    let (_, all) = read(format!(
+        "{}{}{}{}{end}{end}{end}",
+        open(3, 2),
+        open(5, 4),
+        open(3, 2),
+        small(1)
+    ));
+    assert_eq!(all[0], Some(Tuplet::new(15, 8).inside(Ratio::new(3, 2))));
+}
+
 #[test]
 fn voices_places_and_tuplets() {
     // The second voice begins on the third beat; a quintuplet in it.

@@ -107,6 +107,8 @@ export type DurationJson = {
   value: NoteValueName;
   dots: number;
   tuplet: [number, number] | null;
+  /** The tuplet that `tuplet` is inside of (#181): `[5, 4]` for a triplet in a quintuplet. */
+  outerTuplet: [number, number] | null;
 };
 
 export type Scope = "bar" | "untilNextChange";

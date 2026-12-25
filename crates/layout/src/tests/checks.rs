@@ -108,10 +108,7 @@ fn simile_signs_and_whole_tuplets_are_not_marked() {
     // Six quarters in the time of four fill the bar, five don't.
     for bar in &mut bars[4..] {
         for beat in &mut bar.voices[0].beats {
-            beat.duration.tuplet = Some(model::Tuplet {
-                actual: 3,
-                normal: 2,
-            });
+            beat.duration.tuplet = Some(model::Tuplet::new(3, 2));
         }
     }
     assert_eq!(red_bars(&score, BARS), [5]);
