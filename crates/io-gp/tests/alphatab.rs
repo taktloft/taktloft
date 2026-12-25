@@ -720,3 +720,25 @@ fn simile_signs_are_imported() {
     let expected: Vec<_> = expected.chain(single(11)).chain(double(15)).collect();
     assert_eq!(signs, expected);
 }
+
+/// Octave signs over beats (#178), and clefs with one (#177).
+#[test]
+fn octave_signs_are_read() {
+    use model::OctaveSign::{self, Down8, Down15, Up8, Up15};
+
+    let signs = |score: &model::Score| -> Vec<(Option<OctaveSign>, Vec<Option<OctaveSign>>)> {
+        let bars = score.tracks[0].staves[0].bars.iter();
+        let beats = |bar: &model::Bar| bar.beats().map(|beat| beat.marks.octave).collect();
+        bars.map(|bar| (bar.clef_octave, beats(bar))).collect()
+    };
+    let all = vec![Some(Up8), Some(Down8), Some(Up15), Some(Down15)];
+    let old = signs(&import("gp5/ottavia.gp5"));
+    assert_eq!(old[0], (None, all.clone()));
+    let new = signs(&import("gp/ottavia.gp"));
+    for (bar, sign) in new.iter().zip(&all) {
+        assert_eq!(*bar, (*sign, vec![None; 4]));
+    }
+    assert_eq!(new[4], (None, all));
+    assert_eq!(new[5], (None, vec![Some(Up8); 4]));
+    assert_eq!(new[6], (None, vec![None, Some(Up8), None, Some(Up8)]));
+}

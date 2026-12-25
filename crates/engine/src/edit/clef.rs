@@ -14,7 +14,9 @@ use super::{CursorRef, Problem, Selection};
 /// sound; `None` where no five-line staff with pitches is shown.
 pub(crate) fn at(score: &Score, cursor: &CursorRef) -> Option<(Clef, i32)> {
     let (track, _) = staff_of(score, cursor.staff)?;
-    if track.instrument.kind == InstrumentKind::Drums || !track.notation.standard {
+    let kind = track.instrument.kind;
+    let (standard, _) = track.notation.shown(kind == InstrumentKind::Fretted);
+    if kind == InstrumentKind::Drums || !standard {
         return None;
     }
     let clef = super::locate(score, cursor.staff, cursor.bar)?

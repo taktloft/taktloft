@@ -698,6 +698,7 @@
 </Bar>
 <Bar id="2">
 <Clef>G2</Clef>
+<Ottavia>8va</Ottavia>
 <Voices>2 3 -1 -1</Voices>
 </Bar>
 <Bar id="3">
@@ -706,10 +707,11 @@
 </Bar>
 <Bar id="4">
 <Clef>F4</Clef>
+<Ottavia>8vb</Ottavia>
 <Voices>5 -1 -1 -1</Voices>
 </Bar>
 <Bar id="5">
-<Clef>F4</Clef>
+<Clef>C4</Clef>
 <Voices>6 -1 -1 -1</Voices>
 </Bar>
 <Bar id="6">
@@ -915,6 +917,7 @@
 <Dynamic>MF</Dynamic>
 <Rhythm ref="5" />
 <ConcertPitchStemOrientation>Undefined</ConcertPitchStemOrientation>
+<Ottavia>15mb</Ottavia>
 <Notes>19 20 21 22 23 24</Notes>
 <Properties>
 </Properties>

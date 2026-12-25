@@ -17,6 +17,7 @@ use crate::{Column, Layout, Options, StaffKind};
 
 mod checks;
 mod chords;
+mod clefs;
 mod columns;
 mod corpus;
 mod dynamics;

@@ -7,6 +7,7 @@ mod automation;
 mod bars;
 mod change_instrument;
 mod chords;
+mod clefs;
 mod drum_grid;
 mod effects;
 mod fermatas;

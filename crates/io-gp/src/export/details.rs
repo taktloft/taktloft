@@ -17,8 +17,8 @@ use model::{
     Chord, ChordDiagram, Clef, CurveShape, DirectionJump, DirectionTarget, DrumPiece, Duration,
     Dynamic, ExportIssue, Fade, Finger, Grace, Groove, GrooveTemplate, Hairpin, Harmonic, IdGen,
     InsertSpec, Instrument, InstrumentKind, KeySignature, MasterBar, Meta, Notation, Note,
-    NoteEffects, NotePitch, NoteValue, Pickup, Score, Section, Slap, SoundSpec, Staff, Stroke,
-    StrokeDirection, StrokeKind, SwingGrid, TempoChange, Track, TripletFeel, Tuplet, Voice,
+    NoteEffects, NotePitch, NoteValue, OctaveSign, Pickup, Score, Section, Slap, SoundSpec, Staff,
+    Stroke, StrokeDirection, StrokeKind, SwingGrid, TempoChange, Track, TripletFeel, Tuplet, Voice,
     instruments,
 };
 use timing::{Rational, TimeSignature};
@@ -217,7 +217,10 @@ fn guitar(song: &mut Song) -> Track {
     });
     let mut held: Vec<Note> = strings.map(|at| song.note(open(at), |_| {})).collect();
     held.iter_mut().for_each(|n| n.tied = true);
-    let mut third = bar(Clef::Treble, vec![strummed, song.beat(Half, held)]);
+    let mut held = song.beat(Half, held);
+    held.marks.octave = Some(OctaveSign::Down15);
+    let mut third = bar(Clef::Treble, vec![strummed, held]);
+    third.clef_octave = Some(OctaveSign::Up8);
     let low = song.fretted(0, 3, |_| {});
     let low = song.beat(NoteValue::Whole, low);
     third.voices.push(Voice {
@@ -267,7 +270,9 @@ fn piano(song: &mut Song) -> Track {
         song.beat(NoteValue::Whole, notes)
     };
     let bars = [&[40, 59, 64, 68], &[45, 61, 64, 69], &[40, 56, 64, 71]];
-    let bars = bars.map(|tones| bar(Clef::Bass, vec![chord(song, tones)]));
+    let mut bars = bars.map(|tones| bar(Clef::Bass, vec![chord(song, tones)]));
+    bars[1].clef_octave = Some(OctaveSign::Down8);
+    bars[2].clef = Clef::Tenor;
     let instrument = instruments::find("acoustic-grand-piano").unwrap();
     song.track("Piano", instrument.instrument(), bars.into())
 }
