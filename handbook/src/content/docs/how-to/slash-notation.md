@@ -7,7 +7,7 @@ description: Show the rhythm to strum as slashes, for a whole track or for singl
 
 - **A whole track:** tick **Slashes (the rhythm)** under **Notation** in the Edit panel's **Track**
   tab. A line of slashes stands above the track's notes and tab, or alone if you untick those.
-- **Single beats:** select them and click the slash in the **Note** tab, after the rest and the tie.
+- **Single beats:** select them and click the slash in the **Note** tab, at the end of the note values.
   The staff and the tab show slashes there instead of notes and frets. A second click brings them
   back.
 

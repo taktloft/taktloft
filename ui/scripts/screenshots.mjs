@@ -56,7 +56,29 @@ await shot("mixer-dark", { theme: "dark", column: 0, zoom: 1, width: 1280, heigh
 // The pictures in the repository's README (docs/images/): a wide window, the default layout.
 await shot("readme-light", { theme: "light", column: 0, zoom: 1, width: 1600, height: 900 });
 await shot("readme-dark", { theme: "dark", column: 0, zoom: 1, width: 1600, height: 900 });
+await editBox();
 await browser.close();
+
+/** The picture of the Edit panel's Note tab in the handbook: with the box of all techniques. */
+async function editBox() {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 940 }, deviceScaleFactor: 2, colorScheme: "light" });
+  await page.goto(demoUrl(url));
+  await page.waitForFunction(() => window.taktloft?.ready && window.taktloft.view.allColumnsAt > 0, null, { timeout: 30000 });
+  const area = (selector) => page.locator(selector).boundingBox();
+  await page.evaluate(() => {
+    window.taktloft.dock.hide("overview");
+    window.taktloft.dock.hide("mixer");
+    window.taktloft.editorApi.goTo(0, 1);
+  });
+  await page.locator('.palette-group[data-group="effects"] [aria-haspopup]').click();
+  await page.waitForTimeout(500);
+  const [panel, box] = [await area(".inspector"), await area(".edit-popover")];
+  const y = panel.y - 25;
+  const lowest = await area('.note-tab details[data-section="note.lyrics"]');
+  const bottom = Math.max(box.y + box.height, lowest.y + lowest.height) + 8;
+  await page.screenshot({ path: `${out}/edit-note.png`, clip: { x: panel.x, y, width: box.x + box.width + 12 - panel.x, height: bottom - y } });
+  await page.close();
+}
 
 /** The demo song opens at start (`?demo`) instead of the start page. */
 function demoUrl(address) {

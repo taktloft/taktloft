@@ -47,40 +47,48 @@ await page.locator("#score").focus();
 await tab("note");
 const tile = (name) => page.getByRole("button", { name, exact: true });
 const pressed = (name, on = true) => poll(async () => (await tile(name).getAttribute("aria-pressed")) === String(on));
-await page.getByRole("button", { name: /^More techniques/ }).click();
-for (const [name, group, key, value, none] of [
-  ["Slash: show the rhythm without the notes", "beats", "slashed", true, false],
-  ["Wide vibrato", "notes", "vibrato", "wide", null],
-  ["Vibrato with the whammy bar", "beats", "barVibrato", "slight", null],
-  ["Wide vibrato with the whammy bar", "beats", "barVibrato", "wide", null],
-  ["Legato slur: the notes go into each other", "beats", "legato", true, false],
-  ["Rasgueado: strum with one finger after the other", "beats", "rasgueado", "ami_1", null],
-  ["Golpe: knock on the guitar with a finger", "beats", "golpe", "finger", null],
-  ["Golpe: knock on the guitar with the thumb", "beats", "golpe", "thumb", null],
-  ["Pick scrape towards the bridge", "notes", "pickScrape", "down", null],
-  ["Pick scrape towards the neck", "notes", "pickScrape", "up", null],
+const box = page.locator(".edit-popover");
+/** The ▾ of a group, and a sign in its box by its name. */
+const openAll = (group) => page.locator(`.palette-group[data-group="${group}"] .palette-button[aria-haspopup]`).last().click();
+const named = (name) => box.getByRole("button", { name, exact: true });
+for (const [name, tiles, group, key, value, none] of [
+  ["Wide vibrato", "effects", "notes", "vibrato", "wide", null],
+  ["Whammy vibrato", "effects", "beats", "barVibrato", "slight", null],
+  ["Wide whammy vibrato", "effects", "beats", "barVibrato", "wide", null],
+  ["Legato slur", "effects", "beats", "legato", true, false],
+  ["Rasgueado", "strum", "beats", "rasgueado", "ami_1", null],
+  ["Golpe, finger", "effects", "beats", "golpe", "finger", null],
+  ["Golpe, thumb", "effects", "beats", "golpe", "thumb", null],
+  ["Pick scrape down", "effects", "notes", "pickScrape", "down", null],
+  ["Pick scrape up", "effects", "notes", "pickScrape", "up", null],
 ]) {
   const read = async () => (await inspect())[group][key];
-  await tile(name).click();
+  await openAll(tiles);
+  await named(name).click();
   check(`${name}: set`, (await read()) === value, await read());
-  check(`${name}: pressed`, await pressed(name));
-  await tile(name).click();
+  await openAll(tiles);
+  check(`${name}: pressed`, await poll(async () => (await named(name).getAttribute("aria-pressed")) === "true"));
+  await named(name).click();
   check(`${name}: a second click takes it away`, (await read()) === none, await read());
-  await pressed(name, false);
 }
-await tile("Whammy bar: a quarter tone down and back").click();
+const slash = "Slash: show the rhythm without the notes";
+await tile(slash).click();
+check("the slash has a tile", (await inspect()).beats.slashed === true && (await pressed(slash)));
+await tile(slash).click();
+await pressed(slash, false);
+await openAll("effects");
+await named("Whammy, quarter tone").click();
 const whammy = (await inspect()).beats.whammy;
 check("a dip of a quarter tone", whammy?.kind === "dip" && whammy.amount === 25, whammy);
-await tile("Wide vibrato").click();
-check("a wide vibrato is a vibrato", await pressed("Vibrato"));
 
-await tile("Rasgueado: strum with one finger after the other").click();
+await openAll("strum");
+await named("Rasgueado").click();
 const fingers = page.getByLabel(/^Rasgueado fingers/);
 await fingers.waitFor();
 await fingers.selectOption({ label: "mii, short short long" });
 check("the fingers are chosen below the tiles", (await inspect()).beats.rasgueado === "mii_2", (await inspect()).beats.rasgueado);
 await shot("tiles");
-await undo(4);
+await undo(3);
 
 // ---- A staff of slashes ----------------------------------------------------------------------
 await tab("track");

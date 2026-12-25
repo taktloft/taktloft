@@ -246,11 +246,22 @@ impl<'a> Builder<'a, '_> {
         pitch: NotePitch,
         sign: Option<OctaveSign>,
     ) -> Option<(i32, Spelled)> {
-        let score = self.cx.score;
+        let key = self.cx.score.master_bars[self.index].key_signature;
+        self.written_in(model, self.bars[bar].bar, key, pitch, sign)
+    }
+
+    /// [`Self::written`] in any bar of the staff, with its key signature.
+    pub(super) fn written_in(
+        &self,
+        model: usize,
+        bar: &Bar,
+        key: KeySignature,
+        pitch: NotePitch,
+        sign: Option<OctaveSign>,
+    ) -> Option<(i32, Spelled)> {
         let model = &self.cx.layout.model_staves[model];
-        let staff = &score.tracks[model.track].staves[model.staff];
-        let key = score.master_bars[self.index].key_signature;
-        let clef = clef_info(self.bars[bar].bar.bar_clef(), model.octave_up);
+        let staff = &self.cx.score.tracks[model.track].staves[model.staff];
+        let clef = clef_info(bar.bar_clef(), model.octave_up);
         let midi = match pitch {
             NotePitch::Fretted { string, fret } => {
                 let open = staff.tuning.get(usize::from(string)).copied().unwrap_or(40);

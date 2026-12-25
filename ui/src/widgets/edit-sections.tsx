@@ -14,16 +14,16 @@ import "./edit-sections.css";
 import type { AppStore } from "../app/store";
 import { m } from "../i18n";
 import { registerSection } from "../shell/registry";
-import { BarFields } from "./edit/bar";
+import { BarFields, BarTextFields } from "./edit/bar";
 import { GrooveFields } from "./edit/groove";
 import { MeterSection } from "./edit/meter";
 import { AddTrack, NotationFields, SongFields, TrackFields } from "./edit/song-track";
 import { TuningFields } from "./edit/tuning";
-import { GrooveValue, MeterValue, NotationValue, SongTitleValue, TrackNameValue, TuningValue } from "./edit/values";
+import { BarTextValue, GrooveValue, MeterValue, NotationValue, SongTitleValue, TrackNameValue, TuningValue } from "./edit/values";
 
 export { BarFields, GrooveFields, MeterSection };
 export { bendKindLabel, CurveFields, EditCurveButton, whammyKindLabel } from "./edit/curve";
-export { Check, Row, SelectField, TextField, Toggles } from "./edit/fields";
+export { Check, Row, SelectField, TextField } from "./edit/fields";
 export { change, INSPECT_DELAY_MS, useInspection, whenIdle } from "./edit/inspection";
 export { ChordFields, LyricsFields, shownText, TextFields } from "./edit/lyrics-chord";
 export { StrumFields } from "./edit/strum";
@@ -86,8 +86,8 @@ export function registerEditInspector(): void {
     value: TuningValue,
     override: true,
   });
-  // The Bar tab (issue #99): its actions, the bar's fields, then folded: the groove of its
-  // section and the track's own meter.
+  // The Bar tab (issue #99): its actions, the bar's fields, then folded: the text on its first
+  // beat, the groove of its section and the track's own meter.
   registerSection({
     id: "bar.fields",
     host: "inspector",
@@ -96,6 +96,16 @@ export function registerEditInspector(): void {
     title: () => m.inspectorBar(),
     plain: true,
     component: (p) => <BarFields app={p.app} />,
+  });
+  registerSection({
+    id: "bar.text",
+    host: "inspector",
+    group: "bar",
+    order: 25,
+    title: () => m.barText(),
+    folded: true,
+    component: (p) => <BarTextFields app={p.app} />,
+    value: BarTextValue,
   });
   registerSection({
     id: "bar.groove",
