@@ -6,8 +6,9 @@
 
 use std::path::Path;
 
-use model::{Score, TripletFeel};
-use playback::{Click, Performance};
+use model::{Groove, GrooveTemplate, Score, SwingGrid, TripletFeel};
+use playback::{BarFeel, Click, Performance};
+use timing::Rational;
 
 fn song() -> Score {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../io-gp/tests/alphatab/gp");
@@ -140,4 +141,23 @@ fn a_repeat_back_to_the_start_plays_the_pickup_again() {
     // With a repeat sign after the pickup only the full bar comes again.
     score.master_bars[1].repeat_start = true;
     assert_eq!(bars(&score), [0, 1, 1]);
+}
+
+#[test]
+fn a_template_shifts_the_pickup_as_the_end_of_its_bar() {
+    let half = Rational::new(1, 2);
+    let feel = BarFeel {
+        groove: Some(Groove {
+            grid: SwingGrid::Eighth,
+            swing: Groove::straight(),
+            template: Some(GrooveTemplate::LaidBack),
+            amount: 100,
+        }),
+        ..BarFeel::of(&song(), 0, half)
+    };
+    assert_eq!((feel.length, feel.gap), (Rational::ONE, half));
+    // The second sixteenth of a beat is 16 % of a sixteenth late, the bar line 8 %.
+    let sixteenth = Rational::new(1, 16);
+    assert_eq!(feel.place(sixteenth), sixteenth + Rational::new(1, 100));
+    assert_eq!(feel.place(half), half + Rational::new(1, 200));
 }
