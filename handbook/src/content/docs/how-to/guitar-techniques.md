@@ -5,18 +5,22 @@ title: Rasgueado, golpe, pick scrape and other guitar techniques
 description: Wide vibrato, whammy bar vibrato, quarter-tone dip, legato slur, rasgueado, golpe and pick scrape.
 ---
 
-Select the notes and click the technique under **Technique → More…** in the Edit panel's **Note**
-tab. A second click takes it away.
+Select the notes, click **▾** at the end of **Technique** in the Edit panel's **Note** tab and choose
+the technique by its name. Choosing it again takes it away. **Rasgueado** is behind the **▾** of
+**Strum**.
 
-| Tile | What it is | In the score |
+| Technique | What it is | In the score |
 | --- | --- | --- |
-| **Wide vib.** | a vibrato twice as wide as the usual one | a bolder wavy line |
-| **Bar vib.**, **Bar wide** | vibrato of the whole chord with the whammy bar | a zigzag line |
-| **Dip ¼** | the whammy bar a quarter tone down and back | a dip with "¼" |
-| **Legato** | the notes go into each other without a gap | a slur |
-| **Rasg.** | a strum with one finger after the other | "rasg." and the fingers |
-| **Golpe**, **Golpe p** | a knock on the guitar with a finger, with the thumb | an asterisk, a boxed *p* |
-| **Scrape ↘**, **Scrape ↗** | the pick's edge along the string, towards the bridge or the neck | a jagged line |
+| **Wide vibrato** | a vibrato twice as wide as the usual one | a bolder wavy line |
+| **Whammy vibrato**, **Wide whammy vibrato** | vibrato of the whole chord with the whammy bar | a zigzag line |
+| **Whammy, quarter tone** | the whammy bar a quarter tone down and back | a dip with "¼" |
+| **Legato slur** | the notes go into each other without a gap | a slur |
+| **Rasgueado** | a strum with one finger after the other | "rasg." and the fingers |
+| **Golpe, finger**, **Golpe, thumb** | a knock on the guitar | an asterisk, a boxed *p* |
+| **Pick scrape down**, **up** | the pick's edge along the string, towards the bridge or the neck | a jagged line |
+
+The box also has the legato slide, bend release, pre-bend, artificial harmonic,
+[ring break](/how-to/enter-tab/#stop-a-let-ring-ring-break) and whammy dip.
 
 ## Legato slur
 

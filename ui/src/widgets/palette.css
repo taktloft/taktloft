@@ -1,41 +1,29 @@
 /* SPDX-FileCopyrightText: 2026 Andreas Strasser */
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 
-/* The edit tiles (palette/) of the Edit panel's Note and Bar tabs (issue #99): groups with a
-   small uppercase title and the keys beside it, each a grid of quiet tiles: music characters
-   for note values and dynamics, short words for techniques and bars, icons for actions. What
-   the selected notes have is pressed, in the primary colour; what only some have is "mixed"
-   (a dashed outline, half filled). Theme tokens only. */
+/* The edit tiles (palette.tsx) of the Edit panel's Note and Bar tabs (issue #99): groups with a
+   small uppercase title, each a grid of quiet tiles: signs (signs.tsx, #205), short words for
+   beats and bars, icons for the clipboard. What the selected notes have is pressed, in the
+   primary colour; what only some have is "mixed" (a dashed outline, half filled). Theme tokens
+   only. */
 
-.note-tab {
+.note-tab,
+.bar-tab {
   container-type: inline-size;
 }
 
 .palette-group {
-  padding-top: 10px;
+  padding-top: 9px;
 }
 
-.palette-group h2 {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 0 0 8px;
+/* (The panel's own headings are indented: the tiles' stand over their tiles.) */
+:is(.inspector-group, .note-tab) .palette-group h2 {
+  margin: 0 0 5px;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--faint);
-}
-
-.palette-hint {
-  padding: 0 5px;
-  border: 1px solid var(--border);
-  border-bottom-width: 2px;
-  border-radius: 4px;
-  font: 500 10.5px/16px Inter, system-ui, sans-serif;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--muted);
 }
 
 .palette-toolbar {
@@ -77,43 +65,37 @@
   color: var(--primary-text);
 }
 
-.palette-button[aria-expanded="true"] {
+/* The tile that opens a box: quiet, and in the primary colour while something behind it is on. */
+.palette-button[aria-expanded] {
+  color: var(--muted);
+}
+
+.palette-button:is([aria-expanded="true"], [data-hint], [aria-pressed="true"], [aria-pressed="mixed"]) {
   color: var(--primary-text);
 }
 
-/* Something on a group's title line: − + beside Note value. */
-.palette-aside {
+.palette-button[aria-expanded="true"] {
+  background: var(--pressed);
+}
+
+.palette-button[data-hint] {
+  border-color: var(--primary-line);
+}
+
+/* Signs keep their size and shrink only where a tile is narrower. */
+.palette-sign {
   display: flex;
-  gap: 3px;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
 }
 
-.palette-aside .palette-button {
-  width: 24px;
-  height: 20px;
-  font-size: 13px;
-}
-
-/* Voice and Strum side by side. */
-.palette-pair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
-/* Music characters from Bravura (unicode-range in style.css). */
-.palette-glyph {
-  font-family: Bravura, Inter, system-ui, sans-serif;
-  font-size: 20px;
-  line-height: 1;
-  /* Bravura's note heads sit on the baseline: lift them to the middle of the tile. */
-  position: relative;
-  top: 0.12em;
-}
-
-/* Dynamics are wider marks: a little smaller, so "fff" fits a quarter of the panel. */
-.palette-group[data-group="dynamics"] .palette-glyph {
-  font-size: 18px;
-  top: 0.08em;
+.sign {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  max-height: 100%;
 }
 
 .palette-text {
@@ -134,55 +116,102 @@
   outline-offset: 1px;
 }
 
-/* The bar group's dropdowns (time and key signature) take half a row each. */
-.palette-toolbar select {
-  grid-column: span 2;
+/* Beats and the clipboard: the words take what they need. */
+.palette-group[data-group="actions"] .palette-toolbar {
+  grid-template-columns: repeat(2, minmax(max-content, 1fr)) repeat(4, minmax(0, 1fr));
+}
+
+.palette-group[data-group="actions"] .palette-button {
+  padding: 0 4px;
+}
+
+.palette-group > :is(.edit-row, .edit-check) {
+  margin-top: 6px;
+}
+
+/* The bar's signatures: the staff goes from edge to edge of the tile. */
+.palette-button.staff-tile {
+  height: 46px;
+  padding: 0;
+  color: var(--text);
+}
+
+.staff-tile .sign-staff {
+  display: block;
   width: 100%;
-  max-width: none;
+  height: 100%;
+}
+
+/* ---- Signs with their names, in the box behind ▾ ------------------------------------------ */
+
+.sign-names .palette-toolbar {
+  grid-template-columns: repeat(auto-fill, minmax(min(170px, 100%), 1fr));
+  gap: 2px;
+}
+
+.sign-names hr {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: 4px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.sign-named {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
   min-width: 0;
-  height: 30px;
-  font-size: 12px;
+  height: auto;
+  min-height: 32px;
+  padding: 2px 8px 2px 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font-size: 12.5px;
+  text-align: left;
 }
 
-/* Rests hang below the middle line in the font: lift them to the tile's middle. */
-.palette-glyph[data-glyph="\E4E5"] {
-  top: -0.05em;
+.sign-named > :first-child {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 28px;
 }
 
-/* Down-bow and up-bow (pick strokes) are small and sit on the baseline: larger, and lifted. */
-.palette-glyph[data-glyph="\E610"],
-.palette-glyph[data-glyph="\E612"] {
-  font-size: 26px;
-  top: -0.12em;
+.sign-named > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
-/* A narrow palette (the default 220 px, or dragged smaller): smaller words and tighter tiles,
-   so every word still fits a quarter of the width. Wider, the tiles breathe. */
-@container (max-width: 210px) {
-  .palette-toolbar {
-    gap: 3px;
-  }
-
-  .palette-text {
-    font-size: 10.5px;
-    letter-spacing: -0.01em;
-  }
-
-  .palette-glyph {
-    font-size: 18px;
-  }
+.clef-names .sign-named > :first-child {
+  height: 42px;
 }
 
-/* Very narrow: the word groups go to three columns. */
-@container (max-width: 170px) {
-  .palette-group[data-group="effects"] .palette-toolbar,
-  .palette-group[data-group="beat"] .palette-toolbar,
-  .palette-group[data-group="bar"] .palette-toolbar {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+.sign-named > .icon {
+  height: 15px;
+}
 
-  .palette-group[data-group="bar"] .palette-toolbar select,
-  .palette-button[data-span] {
-    grid-column: span 3;
-  }
+.sign-named:hover {
+  background: var(--bg3);
+}
+
+.sign-named[aria-pressed="true"] {
+  background: var(--pressed);
+  color: var(--primary-text);
+}
+
+.sign-named[aria-pressed="mixed"] {
+  border: 1px dashed var(--primary-text);
+  color: var(--primary-text);
+}
+
+.sign-named:focus-visible {
+  outline: 2px solid var(--primary-text);
+  outline-offset: -1px;
 }

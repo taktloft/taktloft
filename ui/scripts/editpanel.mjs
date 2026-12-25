@@ -190,25 +190,62 @@ await settle();
 await page.keyboard.press("Control+z");
 await settle();
 
-// ---- More and Less (#106) -------------------------------------------------------------------
+// ---- The ▾ of a group (#205): every sign with its name ----------------------------------------
 
 await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
 await settle();
 const more = page.locator('.note-tab .palette-group[data-group="effects"] .palette-button[aria-expanded]');
-check((await more.getAttribute("aria-expanded")) === "false", "More… is closed at first");
-const before = await page.locator('.note-tab .palette-group[data-group="effects"] .palette-button').count();
+const box = page.locator(".edit-popover");
+const named = (name) => box.getByRole("button", { name, exact: true });
+check((await more.getAttribute("aria-expanded")) === "false", "the box of all techniques is closed at first");
+const tiles = await page.locator('.note-tab .palette-group[data-group="effects"] .palette-button').count();
 await more.click();
-const after = await page.locator('.note-tab .palette-group[data-group="effects"] .palette-button').count();
-check(after > before + 8 && (await more.getAttribute("aria-expanded")) === "true", `More… opens the other techniques in place (${before} -> ${after} tiles)`);
-check((await more.getAttribute("aria-label")) === "Fewer techniques", "and becomes Less…");
-check(await page.evaluate(() => localStorage.getItem("editMoreTechniques") === "true"), "Taktloft remembers it is open");
-await tile("Staccato").click();
-await settle();
-check((await inspect()).notes.staccato === true, "a technique behind More works");
-await page.keyboard.press("Control+z");
-await settle();
+check((await box.locator("button").count()) > tiles + 8 && (await more.getAttribute("aria-expanded")) === "true", "▾ opens every technique", await box.locator("button").count());
+check((await named("Palm mute").count()) === 1 && (await box.locator("hr").count()) === 1, "with its name, the rare ones below a line");
+await page.keyboard.press("Escape");
+check((await box.count()) === 0 && (await more.evaluate((e) => e === document.activeElement)), "Esc closes the box and goes back to ▾");
 await more.click();
-check((await more.getAttribute("aria-expanded")) === "false", "Less… closes them");
+await named("Wide vibrato").click();
+await settle();
+check((await inspect()).notes.vibrato === "wide", "a click on one gives it to the note", (await inspect()).notes.vibrato);
+check((await box.count()) === 0, "and closes the box");
+check(await poll(async () => /Wide vibrato/.test(await more.getAttribute("aria-label"))), "▾ names the rare sign that is on", await more.getAttribute("aria-label"));
+check(await more.evaluate((e) => "hint" in e.dataset), "and stands out");
+check(await shows("Vibrato", "false"), "the tile for the slight vibrato is not pressed");
+await more.click();
+check(await poll(async () => (await named("Wide vibrato").getAttribute("aria-pressed")) === "true"), "the box shows it pressed");
+await named("Wide vibrato").click();
+await settle();
+check((await inspect()).notes.vibrato === null, "a second click takes it away");
+for (let k = 0; k < 2; k++) {
+  await page.keyboard.press("Control+z");
+  await settle();
+}
+
+// Every tile draws its sign (a character missing in the font, or measured before the font was
+// there, would be empty), inside the tile and in its middle.
+for (const id of ["note", "bar"]) {
+  await page.click(`.edit-tabs [data-tab="${id}"]`);
+  await page.locator(`.${id}-tab .palette-button`).first().waitFor();
+  const off = () =>
+    page.evaluate((tabId) =>
+      [...document.querySelectorAll(`.${tabId}-tab .palette-button`)].flatMap((tile) => {
+        const t = tile.getBoundingClientRect();
+        const name = tile.getAttribute("aria-label") ?? "";
+        if (!name || !tile.title.startsWith(name.split(" (")[0])) return [`${name}: no tooltip`];
+        const svg = tile.querySelector("svg.sign");
+        if (!svg) return tile.textContent.trim() || tile.querySelector("svg, .icon") ? [] : [`${name}: empty`];
+        const [s, ink] = [svg.getBoundingClientRect(), svg.getBBox()];
+        if (ink.width === 0 && ink.height === 0) return [`${name}: draws nothing`];
+        if (s.left < t.left - 1 || s.right > t.right + 1 || s.top < t.top - 1 || s.bottom > t.bottom + 1) return [`${name}: wider than its tile`];
+        const x = Math.abs(s.left + s.right - t.left - t.right) / 2;
+        const y = Math.abs(s.top + s.bottom - t.top - t.bottom) / 2;
+        return x > 1.5 || y > 1.5 ? [`${name}: not in the middle (${x}, ${y})`] : [];
+      }), id);
+  check(await poll(async () => (await off()).length === 0), `every tile of the ${id} tab draws its sign in its middle and has a tooltip`, await off());
+}
+await page.click('.edit-tabs [data-tab="note"]');
+check((await tile("Ghost note").innerText()) === "(g)" || (await tile("Ghost note").textContent()).includes("(g)"), "a ghost note is (g)", await tile("Ghost note").textContent());
 
 // ---- Strokes (#140): pick strokes, brushes, arpeggios ---------------------------------------
 
@@ -328,12 +365,12 @@ check((await more.getAttribute("aria-expanded")) === "false", "Less… closes th
 
 // ---- Details: only what matters --------------------------------------------------------------
 
-check((await page.locator('.edit-details [role="group"][aria-label="Slide"]').count()) === 0, "no slide row without a slide");
-await page.evaluate(() => document.getElementById("score").focus());
-await page.keyboard.press("s");
+const strumLength = page.locator('.edit-details [data-field="strum-length"]');
+check((await strumLength.count()) === 0, "no strum length without a strum");
+await tile("Strum (brush) up").click();
 await settle();
-await page.locator('.edit-details [role="group"][aria-label="Slide"]').waitFor({ timeout: 4000 }).catch(() => undefined);
-check((await page.locator('.edit-details [role="group"][aria-label="Slide"]').count()) === 1, "a slide shows its kind (shift or legato)");
+check(await poll(async () => (await strumLength.count()) === 1), "a strum shows its length");
+await page.evaluate(() => document.getElementById("score").focus());
 await page.keyboard.press("Control+z");
 await settle();
 

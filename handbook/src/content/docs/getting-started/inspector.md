@@ -28,30 +28,35 @@ line under the tabs says where you are: *Guitar 1 › Bar 3 › Voice 1*, or *Ba
 
 ## The Note tab
 
+![The Note tab, with the box of all techniques open beside it: each technique's sign with its name.](./edit-note.png)
+
 A tile in the accent colour (pressed) is something the selected notes have; a **dashed** tile is
 something only some of them have. A click gives it to all of them, a second click takes it away.
-Every tile has a key in the score (hover over it to see it). From top to bottom:
+Rest the pointer on a tile to see its name and its key in the score.
+
+**▾** at the end of a group opens a box with all its signs and their names; the rarer ones, below
+the line, are only there. When the notes have one of those, ▾ is in the accent colour and its
+tooltip names it.
+
+From top to bottom:
 
 - **Actions:** **+ Beat** and **− Beat**, copy, cut and paste; **▾** has the other paste modes
   ([Copy and paste](/how-to/copy-and-paste/)).
-- **Note values:** whole to 64th, dot, double dot, the tuplets 3, 5, 6 and 7, **n:m** for
-  [any other tuplet](/how-to/enter-tab/#note-values-dots-and-tuplets), rest, tie and
-  [slash](/how-to/slash-notation/); **−** and **+** make the note shorter or longer.
-- **Voice** 1 to 4, and **Strum** ([Strokes](/how-to/enter-tab/#strokes)).
-- **Dynamics:** *ppp* to *fff*, **Crescendo** and **Decrescendo**
-  ([Dynamics](/how-to/enter-tab/#dynamics)), the three [fermatas](/how-to/fermatas/) and the
-  [octave signs](/how-to/clefs-and-octave-signs/#octave-signs).
-- **Technique:** palm mute, let ring, dead note, ghost note, hammer-on or pull-off, slide, bend,
-  vibrato, accent, harmonic and tremolo picking. **More…** shows the rest: tapping, staccato,
-  tenuto, heavy accent, artificial and pinch harmonic, legato slide, pre-bend, release, whammy
-  bar dive and dip, and the [guitar techniques](/how-to/guitar-techniques/) from wide vibrato to
-  pick scrape.
+- **Note values:** whole to 32nd, rest, dot, tie, the tuplets 3, 6 and 5, double dot, **7:4** for
+  [any other tuplet](/how-to/enter-tab/#note-values-dots-and-tuplets) and the
+  [slash](/how-to/slash-notation/).
+- **Technique:** palm mute, hammer-on or pull-off, slide, bend, vibrato, let ring, dead note,
+  ghost note **(g)**, harmonic, pinch harmonic, tapping, tremolo picking and whammy bar. **▾** has
+  the [rarer techniques](/how-to/guitar-techniques/).
+- **Strum:** pick strokes, strums and arpeggios ([Strokes](/how-to/enter-tab/#strokes)).
+- **Marks:** accent, staccato, crescendo, decrescendo
+  ([Dynamics](/how-to/enter-tab/#crescendo-and-decrescendo)), [fermata](/how-to/fermatas/),
+  [8va](/how-to/clefs-and-octave-signs/#octave-signs) and trill (to the note two frets up).
+- **Dynamics:** *ppp* to *fff*. **Voice:** 1 to 4.
 - **Pitch:** a string up or down, a semitone, an octave
   ([Move and transpose notes](/how-to/enter-tab/#move-and-transpose-notes)).
-- **Details,** shown when they matter: the strum's length and position
-  ([Strokes](/how-to/enter-tab/#strokes)), the kind of slide, accent and harmonic, the fingers
-  of a rasgueado, the **Bend**
-  ([Edit bends](/how-to/edit-bends/)), and the folded rows **Whammy bar**, **Text**
+- When the beat has a strum, its length and position, or the fingers of a rasgueado.
+- Folded: **Bend and whammy** ([Edit bends](/how-to/edit-bends/)), **Text**
   ([Text above a beat](/how-to/text-and-free-time/#text-above-a-beat)), **Chord**
   ([Chord diagrams](/how-to/chord-diagrams/)) and **Lyrics** ([Lyrics](/how-to/lyrics/)).
 
@@ -61,18 +66,23 @@ At the end slot of a bar the tab shows the ghost rest there
 ## The Bar tab
 
 - **Actions:** **Insert** a bar before the cursor's, **Delete** it, **Dupl.** (duplicate).
-- **Time signature** (with **Presets**), **Free time**
-  ([Free time](/how-to/text-and-free-time/#free-time)), **key signature** and minor, the
-  **Clef** ([Clefs](/how-to/clefs-and-octave-signs/#clefs)), and **A change reaches**: up to the next change, or only this bar.
+- **Time, key, clef:** the three as they stand on the staff. A click opens the choices beside the
+  tile: the usual time signatures and [free time](/how-to/text-and-free-time/#free-time), the keys,
+  or the [clefs](/how-to/clefs-and-octave-signs/#clefs). **A change reaches** says how far it goes:
+  up to the next change, or only this bar.
 - **Pickup bar**, in the first bar only ([Pickup bars](/how-to/pickup-bars/)).
-- **Tempo** (× removes a tempo change) and **Tempo text** ("Allegro"; [Tempo marks](/how-to/automation/#tempo-marks-in-the-score)).
-- **Text on beat 1** ([Text above a beat](/how-to/text-and-free-time/#text-above-a-beat)).
-- **Section** name and letter; empty, they remove the section.
-- **Repeats and endings**, simile signs, marks and jumps ([Repeats, endings and jumps](/how-to/repeats-and-jumps/)),
-  double bar and **triplet feel** with its mark
+- **Repeats:** repeat signs, endings and simile signs
+  ([Repeats, endings and jumps](/how-to/repeats-and-jumps/)).
+- **Section:** letter and name; empty, they remove the section.
+- **Tempo:** the number and a text such as "Allegro"
+  ([Tempo marks](/how-to/automation/#tempo-marks-in-the-score)); × removes a tempo change.
+- **Triplet feel** with its mark
   ([The triplet feel of a bar](/how-to/swing-and-grooves/#the-triplet-feel-of-a-bar)).
-- Folded: **Groove** ([Swing and grooves](/how-to/swing-and-grooves/)) and **Meter of this
-  track** ([Different meters per track](/how-to/polymeter/)).
+- **Signs and jumps:** double bar line, Segno, Coda, *D.S.*, *D.C.* and *Fine*; **▾** has the longer
+  jumps, such as *D.S. al Coda*.
+- Folded: **Text on beat 1** ([Text above a beat](/how-to/text-and-free-time/#text-above-a-beat)),
+  **Groove** ([Swing and grooves](/how-to/swing-and-grooves/)) and **Meter of this track**
+  ([Different meters per track](/how-to/polymeter/)).
 
 ## The Track tab
 
@@ -118,8 +128,8 @@ Its layout follows its size, and every control is in all of them:
 - **Large,** as a floating panel or its own window: as many columns as fit.
 - **Low and wide,** as above or below the score: the tabs at the side and the columns next to
   each other. Scroll sideways for more, also with the mouse wheel. A section that is folded or
-  too tall for the panel is one line with its current value, and so are **Whammy bar**,
-  **Chord** and **Lyrics**: click a line to open its controls there, and press <kbd>Esc</kbd>
+  too tall for the panel is one line with its current value, and so are **Bend and
+  whammy**, **Chord** and **Lyrics**: click a line to open its controls there, and press <kbd>Esc</kbd>
   or click elsewhere to close them.
 
 Sections with a triangle beside their heading fold; Taktloft remembers which are open.
@@ -129,5 +139,5 @@ Sections with a triangle beside their heading fold; Taktloft remembers which are
 <kbd>←</kbd> and <kbd>→</kbd> on the tabs switch them (<kbd>↑</kbd> and <kbd>↓</kbd> when they
 are at the side). Each group of tiles is one
 <kbd>Tab</kbd> stop: the arrow keys (and <kbd>Home</kbd>, <kbd>End</kbd>) move within it,
-<kbd>Enter</kbd> presses a tile, <kbd>Esc</kbd> returns to the score. Screen readers announce
-pressed and mixed tiles.
+<kbd>Enter</kbd> presses a tile, <kbd>Esc</kbd> closes an open box or returns to the score. Screen
+readers announce each tile's name and whether it is pressed or mixed.

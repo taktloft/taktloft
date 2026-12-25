@@ -30,7 +30,7 @@ slashes alone; the drums show slashes in every second bar.
 - [ ] Click in bar 1 and untick **Standard notation** and **Tab** in **Edit → Track → Notation**: only
       the slashes stay, and **Slashes** can't be unticked.
 - [ ] Do the same with the drums: they have **Standard notation** and **Slashes**.
-- [ ] Select a few beats and click the slash after the rest and the tie in **Edit → Note**: slashes
+- [ ] Select a few beats and click the slash in **Edit → Note**: slashes
       stand in the staff and the tab. A second click brings the notes back.
 - [ ] Open the instrument panel and click through bar 2: it still shows where to put the fingers.
 

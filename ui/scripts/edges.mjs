@@ -290,12 +290,6 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
     // for texts has one to offer (#138).
     await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
     await page.evaluate(() => window.taktloft.editorApi.set({ beatEffects: { stroke: "brushDown", text: "with distortion" } }, true));
-    // The Edit panel with the row for any tuplet open (#181).
-    const openTuplet = async () => {
-      const tile = page.locator('button[aria-expanded="false"][aria-label^="Any tuplet"]');
-      if (await tile.count()) await tile.first().evaluate((el) => el.click());
-    };
-    await openTuplet();
     await checkPart(page, `${label} default layout`, null, stress);
     if (shots) await page.screenshot({ path: `${shots}/${label}.png` });
 
@@ -307,7 +301,6 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
       const visible = await page.evaluate((p) => window.taktloft.dock.isVisible(p), id);
       check(visible, where, "the panel shows");
       if (visible) {
-        await openTuplet();
         await checkPart(page, where, null, stress);
         if (shots) await page.screenshot({ path: `${shots}/${label}-${id}.png` });
       }
@@ -345,6 +338,31 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
       }
       // The box, if one is open, before the panel behind it changes.
       if ((await page.locator(".edit-popover").count()) > 0) await page.locator(".edit-popover").press("Escape");
+      if (!was) await page.evaluate(() => window.taktloft.dock.hide("inspector"));
+      await page.getByRole("tab", { name: "Note", exact: true }).first().evaluate((el) => el.click()).catch(() => undefined);
+    }
+
+    // The boxes of the Edit panel's tiles (#205): every sign with its name, any tuplet (#181), the
+    // time signature, the key and the clefs.
+    {
+      const was = await page.evaluate(() => window.taktloft.dock.isVisible("inspector"));
+      await page.evaluate(() => window.taktloft.dock.show("inspector", true));
+      await page.waitForTimeout(250);
+      for (const [tab, name, selector] of [
+        ["Note", "note values", '[data-group="durations"] [aria-haspopup]:last-child'],
+        ["Note", "any tuplet", '[data-group="durations"] [aria-label^="Any tuplet"]'],
+        ["Note", "techniques", '[data-group="effects"] [aria-haspopup]'],
+        ["Note", "marks", '[data-group="marks"] [aria-haspopup]'],
+        ["Bar", "time", '.staff-tile[data-field="time"]'],
+        ["Bar", "key", '.staff-tile[data-field="key"]'],
+        ["Bar", "clef", '.staff-tile[data-field="clef"]'],
+        ["Bar", "signs and jumps", '[data-group="signs"] [aria-haspopup]'],
+      ]) {
+        await checkDialog(page, `${label} box ${name}`, ".edit-popover", async () => {
+          await page.getByRole("tab", { name: tab, exact: true }).first().evaluate((el) => el.click());
+          await page.locator(selector).first().evaluate((el) => el.click(), null, { timeout: 5000 });
+        });
+      }
       if (!was) await page.evaluate(() => window.taktloft.dock.hide("inspector"));
       await page.getByRole("tab", { name: "Note", exact: true }).first().evaluate((el) => el.click()).catch(() => undefined);
     }

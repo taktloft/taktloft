@@ -6,10 +6,10 @@ description: Let the whole band hold a note, for a short, medium or long time.
 ---
 
 Put the cursor on the beat where the music holds and press <kbd>Shift</kbd>+<kbd>H</kbd>, or
-click the fermata in the Edit panel's **Note** tab, after the dynamics. Press it again to take
+click the fermata under **Marks** in the Edit panel's **Note** tab. Press it again to take
 the fermata away.
 
-There are three:
+There are three; the short and the long one are behind **▾** in the same group:
 
 | Sign | How long the notes last |
 | --- | --- |

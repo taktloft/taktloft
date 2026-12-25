@@ -5,11 +5,11 @@ title: Clefs and octave signs
 description: Change the clef in a bar, and write high or low notes an octave away with 8va and 8vb.
 ---
 
-- **Another clef:** put the cursor in the bar and choose the **Clef** in the Edit panel's **Bar**
-  tab. **A change reaches**, below it, says whether it holds up to the next change or for this bar
-  only.
-- **8va, 8vb, 15ma, 15mb:** select the notes and click the sign in the **Note** tab, at the end of
-  the dynamics. A second click takes it away.
+- **Another clef:** put the cursor in the bar, click the clef in the Edit panel's **Bar** tab and choose
+  one. **A change reaches**, below the clefs, says whether it holds up to the next change or for this
+  bar only; set it first.
+- **8va, 8vb, 15ma, 15mb:** select the notes and click **8va** under **Marks** in the **Note** tab; the
+  others are behind **▾** beside it. A second click takes the sign away.
 
 Neither changes a note. The song sounds the same and the tab shows the same frets; only the place on
 the five lines is another one.

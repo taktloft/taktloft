@@ -53,9 +53,8 @@ the bars of the target, whichever kind they are, and a note that crosses a bar l
 ## Change the time signature of a local bar
 
 With the cursor in a local bar, the group shows the bar's number in its region and its time
-signature. Change it there. The region is filled again so that the bars still add up to the
-master bars: the setting **A change reaches** decides whether only this bar changes or this bar
-and the ones after it, up to the next change.
+signature. Change it there. This bar and the ones after it change, up to the next change, and the
+region is filled again so that the bars still add up to the master bars.
 
 ## Back to the shared meter
 

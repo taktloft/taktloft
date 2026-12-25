@@ -44,6 +44,11 @@ export function TuningValue() {
   return <>{letters(data()?.track?.staves[0]?.tuning ?? [])}</>;
 }
 
+export function BarTextValue() {
+  const data = useInspection();
+  return <>{data()?.bar?.text ?? ""}</>;
+}
+
 export function GrooveValue() {
   const data = useInspection();
   return <>{data()?.bar ? (data()?.bar?.groove ? m.editValueOn() : m.editValueOff()) : ""}</>;
