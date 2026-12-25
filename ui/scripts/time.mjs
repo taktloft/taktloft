@@ -58,7 +58,7 @@ await goTo(0);
 await pickup.uncheck();
 check("unticking makes it a bar like the others", (await bar()).pickup === false);
 check("and bar 1 again", await titled("Bar 1"));
-check("and as wide as before", Math.abs((await widthOf(0)) - wide) < 0.5, [wide, await widthOf(0)]);
+check("and as wide as before", await poll(async () => Math.abs((await widthOf(0)) - wide) < 0.5), [wide, await widthOf(0)]);
 
 // ---- Fermatas ------------------------------------------------------------------------------------
 await goTo(1);

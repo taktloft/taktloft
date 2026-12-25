@@ -234,14 +234,26 @@ check("the choices are the song's data", kept?.format === "pdf" && kept.files ==
 
 // ---- Characters that can't be drawn (#756) --------------------------------------------------
 
-const chooser = choosers.next();
-await page.evaluate(() => window.taktloft.view.settled());
-await page.locator("#score").focus();
-await page.keyboard.press("Control+o");
-await (await chooser).setFiles(new URL("../../docs/testing/m05/files/letters.tlft", import.meta.url).pathname);
-await page.waitForFunction(() => document.querySelector('#song-tabs [role=tab][aria-selected="true"]')?.textContent.includes("letters"), null, { timeout: 10000 });
-await page.evaluate(() => window.taktloft.view.settled());
-await open("Control+p");
+async function openFile(name, path) {
+  const chooser = choosers.next();
+  await page.evaluate(() => window.taktloft.view.settled());
+  await page.locator("#score").focus();
+  await page.keyboard.press("Control+o");
+  await (await chooser).setFiles(new URL(`../../docs/testing/${path}`, import.meta.url).pathname);
+  await page.waitForFunction((name) => document.querySelector('#song-tabs [role=tab][aria-selected="true"]')?.textContent.includes(name), name, { timeout: 10000 });
+  await page.evaluate(() => window.taktloft.view.settled());
+  await open("Control+p");
+}
+await openFile("clefs", "m06/files/clefs.tlft");
+await dialog.locator("#export-format-musicxml").click();
+const lost = async () => (await issues.count()) === 1 && /octave signs where only tab is written/.test(await issues.innerText());
+await dialog.locator('input[name="export-musicxml-staves"][value="tab"]').check();
+check("octave signs get lost in a file with the tab only", await waitFor(lost));
+await dialog.locator('input[name="export-musicxml-staves"][value="standard"]').check();
+check("but not with standard notation", await waitFor(async () => !(await lost())));
+await close();
+
+await openFile("letters", "m05/files/letters.tlft");
 const missing = dialog.locator("#export-missing");
 check("the characters without a glyph are named", await waitFor(async () => (await missing.count()) === 1 && /: 歌 and 海\.$/.test(await missing.innerText())));
 check("and printing is still possible", await action.isEnabled());

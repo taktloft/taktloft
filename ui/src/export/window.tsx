@@ -175,16 +175,19 @@ function Window(props: { deps: ExportDeps; start: Choices; closed(focus: boolean
     return pagesFrom(range(), pages().length)?.flatMap((n) => pages()[n - 1] ?? []) ?? null;
   });
 
+  const optionsOf = (id: string): FormatOptions => (choices.options[id] ?? {}) as FormatOptions;
   /** What of the chosen tracks the format can't hold as it is. */
   const [issues, setIssues] = createSignal("");
   let issuesAsked = 0;
+  /** The staves chosen for a MusicXML file. */
+  const staves = createMemo(() => (optionsOf(format().id).staves as string | undefined) ?? null);
   createEffect(
-    on([format, chosen], ([{ id, kind }, list]) => {
+    on([format, chosen, staves], ([{ id, kind }, list, staves]) => {
       const mine = ++issuesAsked;
       const show = (text: string) => mine === issuesAsked && setIssues(text);
       if (kind !== "notes" || list.length === 0) return show("");
       transport
-        .exportIssues(id, list.length === tracks.length ? null : list)
+        .exportIssues(id, list.length === tracks.length ? null : list, staves)
         .then((report) => show(issuesText(report, runningLanguage())))
         .catch(() => show(""));
     }),
@@ -201,7 +204,6 @@ function Window(props: { deps: ExportDeps; start: Choices; closed(focus: boolean
   });
   const songName = () => deps.songName().trim() || m.exportAudioDefaultName();
   const remember = () => void transport.setSongData(CHOICES_KEY, unwrap(choices)).catch(() => undefined); // Only for next time.
-  const optionsOf = (id: string): FormatOptions => (choices.options[id] ?? {}) as FormatOptions;
   const fail = (error: unknown) => setWork({ kind: "failed", message: error instanceof Error ? error.message : String(error) });
 
   async function print(): Promise<void> {

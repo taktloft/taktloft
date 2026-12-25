@@ -80,7 +80,6 @@ can change all of it while the music plays: it goes on from the same place.
 - **Driver**, on Windows: **WASAPI, shared** plays next to other programs. **WASAPI, exclusive**
   reacts faster, but no other program can play on that device while Taktloft uses it. If another
   program holds the device, Taktloft says so and shares it.
-
 - **Input** and **Concert pitch** are the tuner's: [Tune your instrument](/how-to/tune/).
 
 In a browser, these are the devices of the computer Taktloft runs on.
@@ -90,9 +89,9 @@ In a browser, these are the devices of the computer Taktloft runs on.
 The topic **Notation** switches the red marks in the score on and off. They only point
 something out: Taktloft never changes the notes, and print and export leave the marks out.
 
-- **Bars that are too full or too short:** the bar line after the bar is red if its beats don't
-  fill the time signature exactly. A [pickup bar](/how-to/pickup-bars/) may be short, and so may a
-  bar in free time.
+- **Bars that are too full or too short:** the bar line after the bar is red if a voice goes beyond
+  the time signature, or if no voice fills it. A [pickup bar](/how-to/pickup-bars/), a bar in free
+  time and a bar with nothing but rests may be short.
 - **Notes the instrument can't play:** a fret above the 24th on a guitar, a bass or a banjo, or a
   pitch outside the range of an acoustic instrument, such as a violin's note below its lowest
   string. Synthesizers and voices have no limit.

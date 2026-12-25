@@ -97,11 +97,7 @@ pub fn export(
     progress: &mut dyn FnMut(f64) -> bool,
 ) -> Option<Vec<u8>> {
     if let Some(wanted) = tracks {
-        let mut index = 0;
-        score.tracks.retain(|_| {
-            index += 1;
-            wanted.contains(&(index - 1))
-        });
+        score.keep_tracks(wanted);
     }
     let exporter = Exporter {
         performance: Performance::compile(&score),

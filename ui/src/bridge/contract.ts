@@ -215,8 +215,9 @@ export interface Transport {
   /** Opens the system's print window for this page on paper of this size (millimetres), where
    * the page can't do that itself. Whether it was printed; null: use `window.print()`. */
   printWindow(width: number, height: number): Promise<boolean | null>;
-  /** What of the tracks at these indices (null: all) a file of this format can't hold as it is. */
-  exportIssues(format: string, tracks: number[] | null): Promise<ExportReport>;
+  /** What of the tracks at these indices (null: all) a file of this format can't hold as it is,
+   * with these staves (MusicXML's option; null: those the song shows). */
+  exportIssues(format: string, tracks: number[] | null, staves: string | null): Promise<ExportReport>;
   /** Starts writing the notes as files, after asking where to (the desktop app). */
   exportScore(request: ScoreExportRequest): Promise<ExportStart>;
   /** Starts exporting the song as audio, after asking where to save it (the desktop app); the

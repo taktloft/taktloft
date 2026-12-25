@@ -81,7 +81,7 @@ song, the window says so above the button before you save:
 | Pinch, tapped and other artificial harmonics | Artificial harmonics |
 | Trills wider than a whole tone | Trills of a whole tone |
 | Gradual tempo changes | The tempo at the start and at the end |
-| Notes behind the end of their bar, the grooves of sections, how long a strum takes, ring breaks, volume and pan curves | Left out |
+| Notes behind the end of their bar, the grooves of sections, how long a strum takes, ring breaks, volume and pan curves, octave signs where only tab is written | Left out |
 
 Effects, plugins, mute, solo and the page style are never in it.
 

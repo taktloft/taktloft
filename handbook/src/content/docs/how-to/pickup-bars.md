@@ -31,4 +31,7 @@ after it if it shouldn't.
 
 Pickup bars come along from Guitar Pro 7 and 8, MuseScore and MusicXML files, and are written to
 Guitar Pro and MusicXML files. MIDI files have no sign for them: Taktloft writes the pickup as a
-short bar, and reads a first bar that is shorter than the second one as a pickup.
+short bar, and reads a first bar with notes that is shorter than the second one as a pickup.
+
+A file of single tracks has the pickup of the whole song: a track with nothing in it gets rests
+there.

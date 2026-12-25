@@ -36,6 +36,8 @@ pub enum ExportIssue {
     RingBreaks,
     /// Fermatas where no beat starts.
     Fermatas,
+    /// 8va and its like.
+    OctaveSigns,
     Automation,
     /// The master volume and its changes.
     MasterVolume,
