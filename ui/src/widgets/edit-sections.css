@@ -87,25 +87,6 @@
   max-width: 6.5em;
 }
 
-.edit-toggles {
-  flex-wrap: wrap;
-}
-
-.edit-toggles button {
-  min-width: 2em;
-  padding: 2px 6px;
-}
-
-/* Signs of the music font sit on the baseline: lift them to the middle of the button. */
-.edit-glyph {
-  display: inline-block;
-  position: relative;
-  top: -0.3em;
-  font-family: Bravura, Inter, system-ui, sans-serif;
-  font-size: 18px;
-  line-height: 1;
-}
-
 .chord-fields {
   margin-top: 4px;
   padding-top: 6px;
@@ -144,34 +125,36 @@
   resize: vertical;
 }
 
-/* The time signature's presets beside its fields: the fields get narrower. */
-.edit-pair:has(.edit-presets) input {
-  width: 3.2em;
+/* The time signature: its numbers, then the usual ones to click. */
+.edit-time > :is(input, select) {
+  width: 4.5em;
 }
 
-.edit-pair .edit-presets {
-  width: 6.5em;
+.edit-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.edit-chips button {
+  min-width: 3.4em;
+  padding: 2px 6px;
+}
+
+/* A short field (a section's letter, a tempo) and a long one. */
+.edit-two .edit-pair {
+  display: flex;
   min-width: 0;
 }
 
-/* The time signature: its numbers keep their width, the presets go below them if they must. */
-.edit-row .edit-time {
-  flex-wrap: wrap;
+.edit-row.edit-two .edit-pair > input {
+  flex: 1;
+  width: 0;
 }
 
-.edit-row .edit-time > input,
-.edit-row .edit-time > select {
-  flex: 1 1 auto;
-  width: auto;
-}
-
-.edit-row .edit-time > input {
+.edit-row.edit-two .edit-pair > input:first-child {
   flex: none;
-  width: 3.6em;
-}
-
-.edit-row .edit-time > .edit-presets {
-  flex-basis: 5em;
+  width: calc(4ch + 1.6em);
 }
 
 .text-fields > input {
@@ -292,10 +275,4 @@
 .tuning-typed input {
   width: 100%;
   box-sizing: border-box;
-}
-
-/* Any tuplet (#181): over the whole width, below its tile. */
-.edit-tuplet {
-  grid-column: 1 / -1;
-  padding: 6px 0;
 }

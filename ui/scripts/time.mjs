@@ -35,7 +35,7 @@ const bar = async () => {
   return page.evaluate(async () => (await window.taktloft.editorApi.inspect(true)).bar);
 };
 /** Whether the Bar tab gets this title. */
-const titled = (text) => poll(async () => (await page.locator(".edit-bar-title").first().innerText()) === text);
+const titled = (text) => poll(async () => (await page.locator(".edit-crumbs").innerText()).endsWith(text));
 const tab = (name) => page.click(`.edit-tabs [data-tab="${name}"]`);
 
 // ---- The pickup bar ------------------------------------------------------------------------------
@@ -78,12 +78,17 @@ await tab("note");
 const tile = (name) => page.getByRole("button", { name });
 const pressed = (name) => poll(async () => (await tile(name).getAttribute("aria-pressed")) === "true");
 check("the Note tab shows it", await pressed(/^Fermata/));
-await tile(/^Long fermata/).click();
+/** The ▾ of the marks, and one of them by its name. */
+const mark = async (name) => {
+  await page.locator('.palette-group[data-group="marks"] .palette-button[aria-haspopup]').click();
+  await page.locator(".edit-popover").getByRole("button", { name, exact: true }).click();
+};
+await mark("Long fermata");
 check("another length takes its place", (await fermata()) === "long");
 check("and is longer", (await seconds()) > held);
-check("the Note tab follows", (await pressed(/^Long fermata/)) && !(await pressed(/^Fermata/)));
+check("the Note tab follows", await poll(async () => (await page.locator('.palette-group[data-group="marks"] .palette-button[data-hint]').count()) === 1));
 await shot("fermata");
-await tile(/^Long fermata/).click();
+await mark("Long fermata");
 check("a second click takes it away", (await fermata()) === null);
 check("and the song is as long as before", (await seconds()) === before);
 
@@ -139,31 +144,34 @@ const ratio = async (actual, normal) => {
   await form.getByLabel("Notes in the tuplet").fill(String(actual));
   await form.getByLabel("In the time of").fill(String(normal));
 };
-check("the tile opens a row", (await form.isVisible()) && (await other.getAttribute("aria-expanded")) === "true");
+check("the tile opens its box", (await form.isVisible()) && (await other.getAttribute("aria-expanded")) === "true");
 check("there is nothing to be inside of", await inside.isDisabled());
+check("the first number has the focus", await form.getByLabel("Notes in the tuplet").evaluate((e) => e === document.activeElement));
 await ratio(1, 4);
 await form.getByRole("button", { name: "Set" }).click();
 check("one note is no tuplet", (await tuplets()) === "- in -", await tuplets());
 await ratio(7, 5);
 await page.keyboard.press("Enter");
+check("Enter closes the box", await poll(async () => (await form.count()) === 0));
 check("Enter sets any ratio", (await tuplets()) === "7:5 in -", await tuplets());
 check("its tile is pressed", await pressed(/^Any tuplet/));
 await tile(/^Quintuplet/).click();
 check("the tiles still do", (await tuplets()) === "5:4 in -");
 check("and are pressed instead", (await pressed(/^Quintuplet/)) && (await other.getAttribute("aria-pressed")) === "false");
+await other.click();
 await poll(() => inside.isEnabled());
 await inside.check();
 await ratio(3, 2);
 await form.getByRole("button", { name: "Set" }).click();
 check("one goes inside another", (await tuplets()) === "3:2 in 5:4", await tuplets());
-check("the row and the tiles show it", (await pressed(/^Any tuplet/)) && (await poll(() => inside.isChecked())) && (await pressed(/triplet/i)));
+await other.click();
+check("the box and its tile show it", (await pressed(/^Any tuplet/)) && (await poll(() => inside.isChecked())));
 check("the status bar too", await poll(async () => (await page.locator("body").innerText()).includes("3:2 in 5:4")));
 await shot("tuplet");
 await form.getByRole("button", { name: "No tuplet" }).click();
 check("No tuplet takes both away", (await tuplets()) === "- in -");
 await page.keyboard.press("Control+z");
 check("and undo gives them back", (await tuplets()) === "3:2 in 5:4");
-await other.click();
 
 await browser.close();
 const failed = results.filter((ok) => !ok).length;

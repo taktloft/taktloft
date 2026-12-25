@@ -36,19 +36,20 @@ What is where in the song (guitar and bass, 4/4, bar numbers as in the score):
 - [ ] Play from bar 7. Both tracks hold together at each sign, each time longer, and go on together.
 - [ ] Click the first note of bar 1 and press <kbd>Shift</kbd>+<kbd>H</kbd>: a fermata over both
       tracks, and the song's length in the transport grows. The same key takes it away.
-- [ ] With the cursor on a note, use the three fermata tiles after the dynamics in **Edit → Note**.
-      The pressed one is the one that is set.
+- [ ] With the cursor on a note, click the fermata under **Marks** in **Edit → Note**, then
+      choose the short and the long one behind **▾**. ▾ is in the accent colour while one
+      of them is set.
 
 ## Simile signs (#179)
 
 - [ ] Play from bar 1. Bar 2 sounds like bar 1. In bars 5 and 6 the guitar plays bars 3 and 4 again.
 - [ ] Change a note in bar 1: bar 2 plays the change too. Undo.
-- [ ] Click a note in bar 8 and press the first button of **Repeat the bars before** in
-      **Edit → Bar**: the notes give way to the sign, in this track only. The second button puts the
-      double sign on the line between bars 8 and 9. A click on the pressed button takes the sign
+- [ ] Click a note in bar 8 and click the simile sign (%) under **Repeats** in
+      **Edit → Bar**: the notes give way to the sign, in this track only. The tile beside it puts the
+      double sign on the line between bars 8 and 9. A click on the pressed tile takes the sign
       away. Undo until the notes are back.
 - [ ] Click in bar 2, type a fret: the sign goes and the note is there. Undo.
-- [ ] In the first bar, press a sign's button: a message says that there is nothing to repeat.
+- [ ] In the first bar, click a simile sign: a message says that there is nothing to repeat.
 - [ ] In the track overview, bars 2, 5 and 6 are filled like the bars they repeat.
 
 ## Tuplets (#181)
@@ -61,12 +62,13 @@ Open `tuplets.tlft` (one guitar, every bar is full).
 - [ ] No bar line is red. Play with the metronome: the clicks stay even, and every bar's first note
       is on the click.
 - [ ] Click the second note of bar 3: the status bar says "3:2 in 5:4", and in **Edit → Note** the
-      tiles **3** and **n:m** are pressed. Click **3**: the inner tuplet goes, the outer one stays,
+      tiles **3** and **7:4** are pressed. Click **3**: the inner tuplet goes, the outer one stays,
       and the bar line after bar 3 turns red. Undo.
-- [ ] Select the four quarters of bar 6, click **n:m**, type 5 : 4 and press <kbd>Enter</kbd>: a
-      bracket with 5. Select the first three of them, click **n:m**, type 3 : 2, tick **Inside the
-      tuplet around it**, click **Set**: a 3 inside the 5. **No tuplet** takes both away. Undo.
-- [ ] Make the window narrow and set the interface size to 200 %: the row under **n:m** can be
+- [ ] Select the four quarters of bar 6, click **7:4**, type 5 : 4 and press <kbd>Enter</kbd>: a
+      bracket with 5. Select the first three of them, choose **▾ → Tuplet in a
+      tuplet…**, type 3 : 2, click **Set**: a 3 inside the 5. **No tuplet** in the box
+      of **7:4** takes both away. Undo.
+- [ ] Make the window narrow and set the interface size to 200 %: the box of **7:4** can be
       reached and used.
 - [ ] Open `tuplets.gp`, then `tuplets.musicxml`: every bar looks the same.
 
