@@ -55,7 +55,7 @@ const columns = (on = page) =>
 const tooTall = () =>
   page.evaluate(() => {
     const floor = document.querySelector(".inspector-group").getBoundingClientRect().bottom + 1;
-    return [...document.querySelectorAll(".inspector-group :is(.palette-group:not(.edit-details), .palette-pair, .inspector-section, .edit-line, .edit-row)")]
+    return [...document.querySelectorAll(".inspector-group :is(.palette-group:not(.edit-details), .inspector-section, .edit-line, .edit-row)")]
       .filter((e) => e.getClientRects().length > 0 && e.getBoundingClientRect().bottom > floor)
       .map((e) => e.dataset.section ?? e.dataset.group ?? e.textContent.slice(0, 30));
   });
@@ -141,7 +141,7 @@ const reachable = (selector, on = page) =>
     );
   }, selector);
 await showTab("note");
-await line("note.whammy").click();
+await line("note.curves").click();
 await popover.getByRole("button", { name: /whammy/i }).click();
 check(await poll(() => reachable(".curve-editor"), 5000), "the whammy editor opened from a box lies over it");
 await page.keyboard.press("Escape");
@@ -165,7 +165,7 @@ await page.mouse.wheel(0, 300);
 check(await poll(async () => (await scroll()) > 0, 3000), "the mouse wheel scrolls it sideways", await scroll());
 for (const group of ["dynamics", "strum"]) {
   await page.evaluate(() => (document.querySelector(".inspector-group").scrollLeft = 0));
-  await page.locator(`.note-tab .palette-group[data-group="${group}"] .palette-glyph`).first().hover();
+  await page.locator(`.note-tab .palette-group[data-group="${group}"] .palette-sign`).first().hover();
   await page.mouse.wheel(0, 300);
   check(await poll(async () => (await scroll()) > 0, 3000), `also over the ${group} tiles`, await scroll());
 }
@@ -201,7 +201,7 @@ await page.keyboard.press("Escape");
 await page.locator('.inspector-section[data-section="track.notation"] > summary').click();
 check(await poll(async () => (await line("track.notation").count()) === 1, 3000), "a section folded by the user is a line");
 await line("track.notation").click();
-check((await popover.locator('input[type="checkbox"]').count()) === 2, "with its controls in the box");
+check((await popover.locator('input[type="checkbox"]').count()) === 3, "with its controls in the box");
 await page.keyboard.press("Escape");
 // A value editor opened from a box, in a strip too low for Level and pan.
 await page.evaluate(() => window.taktloft.dock.api.getPanel("inspector").group.api.setSize({ width: 900, height: 150 }));

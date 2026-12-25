@@ -56,7 +56,7 @@ impl Builder<'_, '_> {
     /// The drawn staff whose dynamics lane shows model staff `model`'s dynamics.
     pub(super) fn dynamics_staff(&self, model: usize) -> Option<usize> {
         let staff = &self.cx.layout.model_staves[model];
-        let drawn = staff.standard.or(staff.tab)?;
+        let drawn = staff.sung_staff()?;
         self.cx.layout.lanes[drawn].dynamics.map(|_| drawn)
     }
 

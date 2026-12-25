@@ -78,7 +78,7 @@ export const FOCUS: ReadonlyArray<readonly [string, TipContext]> = [
   ["input, select, textarea, [contenteditable='true']", "field"],
   [".drumgrid", "drumGridKeys"],
   ['.inspector [role="toolbar"]', "paletteKeys"],
-  [".console, .overview, .inspector, .settings, .auto, .instrument", "panel"],
+  [".console, .overview, .inspector, .settings, .auto, .instrument, .tuner", "panel"],
 ];
 
 /** What the score offers at the cursor or for the selection. */

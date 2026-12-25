@@ -13,7 +13,7 @@ mod strings;
 use std::time::Instant;
 
 use document::Op;
-use model::{Beat, DirectionJump, DirectionTarget, FermataKind, Note, TripletFeel};
+use model::{Beat, Clef, DirectionJump, DirectionTarget, FermataKind, Note, TripletFeel};
 
 use crate::api::{
     BeatText, BeatsJson, FEEL_NAMES, FERMATA_NAMES, Inspection, InspectorSet, JUMP_NAMES,
@@ -143,10 +143,9 @@ impl Engine {
         let (cursor, selection) = target.resolve()?;
         let score = self.document.score();
         let meta = &score.meta;
-        let beats: Vec<Beat> = edit::target_beats(score, &cursor, selection.as_ref())
-            .into_iter()
-            .map(|(_, b)| b)
-            .collect();
+        let targets = edit::target_beats(score, &cursor, selection.as_ref());
+        let legato = read::legato(&targets);
+        let beats: Vec<Beat> = targets.into_iter().map(|(_, b)| b).collect();
         let entry = edit::entry_duration_at(score, &self.entry, &cursor);
         // At the end slot (no selection), the ghost rest the view draws there: the beat that
         // Enter adds and a typed fret turns into a note (issue #333). The Note tab shows it.
@@ -166,6 +165,7 @@ impl Engine {
             let kind = place.and_then(|place| edit::fermata::kind_at(score, place));
             Some(BeatsJson {
                 fermata: kind.map(|kind| FERMATA_NAMES[kind as usize]),
+                legato,
                 ..beats_json(&beats)
             })
         };
@@ -314,6 +314,17 @@ impl Engine {
 }
 
 // ---- Writing ----------------------------------------------------------------------------------
+
+fn parse_clef(name: &str) -> Result<Clef, Error> {
+    match name {
+        "treble" => Ok(Clef::Treble),
+        "bass" => Ok(Clef::Bass),
+        "alto" => Ok(Clef::Alto),
+        "tenor" => Ok(Clef::Tenor),
+        "neutral" => Ok(Clef::Neutral),
+        _ => Err(Error::Request(format!("not a clef: {name}"))),
+    }
+}
 
 fn parse_simile(name: &str) -> Result<Sign, Error> {
     match name {

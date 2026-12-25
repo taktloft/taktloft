@@ -82,6 +82,7 @@ impl Gp5<'_> {
                 // Neither: standard notation, which every track can show.
                 standard: staff_flags & 0x02 != 0 || staff_flags & 0x01 == 0,
                 tab: staff_flags & 0x01 != 0,
+                slash: false,
             },
             id: self.ids.next_id(),
             name: name.clone(),

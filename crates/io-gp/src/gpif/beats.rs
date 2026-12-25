@@ -6,12 +6,12 @@
 use super::notes::Gp6Whammy;
 use super::parse::{direction, parse_dynamic, parse_note_value};
 use super::xml::{
-    child_named, elements, format_error, gpif_id, id_list, missing, parse_attr, text,
+    child_named, child_text, elements, format_error, gpif_id, id_list, missing, parse_attr, text,
 };
 use super::{BarTemplate, BeatTemplate, Importer, Result, SIMILE};
 use model::{
-    BeatMarks, Bend, Clef, Duration, Dynamic, Fade, Grace, Hairpin, Ratio, Simile, Slap, Stroke,
-    StrokeKind, Tuplet,
+    BeatMarks, Bend, Clef, Duration, Dynamic, Fade, Golpe, Grace, Hairpin, OctaveSign, Rasgueado,
+    Ratio, Simile, Slap, Stroke, StrokeKind, Tuplet, Vibrato,
 };
 use roxmltree::Node;
 use std::collections::HashMap;
@@ -142,6 +142,21 @@ impl Importer {
                             "Brush" => brush = marked(),
                             "Slapped" => marks.slap = Some(Slap::Slap),
                             "Popped" => marks.slap = Some(Slap::Pop),
+                            "Rasgueado" => {
+                                let name = child_text(property, "Rasgueado").unwrap_or_default();
+                                marks.rasgueado = Rasgueado::from_name(name);
+                                if marks.rasgueado.is_none() {
+                                    self.skip(format!("Beat/Property Rasgueado {name}"));
+                                }
+                            }
+                            // Vibrato with the whammy bar.
+                            "VibratoWTremBar" => {
+                                let name = child_text(property, "Strength").unwrap_or_default();
+                                marks.bar_vibrato = Vibrato::from_name(name);
+                                if marks.bar_vibrato.is_none() {
+                                    self.skip(format!("Beat/Property VibratoWTremBar {name}"));
+                                }
+                            }
                             name if name.starts_with("WhammyBar") => {
                                 if !gp6_whammy.read(name, property)? {
                                     self.skip(format!("Beat/Property {name}"));
@@ -165,6 +180,21 @@ impl Importer {
                     "VolumeSwell" => marks.fade = Some(Fade::VolumeSwell),
                     other => self.skip(format!("Beat/Fadding {other}")),
                 },
+                "Ottavia" => {
+                    marks.octave = OctaveSign::from_name(text(child));
+                    if marks.octave.is_none() {
+                        self.skip(format!("Beat/Ottavia {}", text(child)));
+                    }
+                }
+                "Slashed" => marks.slashed = true,
+                "Golpe" => {
+                    marks.golpe = Golpe::from_name(text(child));
+                    if marks.golpe.is_none() {
+                        self.skip(format!("Beat/Golpe {}", text(child)));
+                    }
+                }
+                // The next beat's "destination" says the same.
+                "Legato" => marks.legato = child.attribute("origin") == Some("true"),
                 "Hairpin" => match text(child) {
                     "Crescendo" => marks.hairpin = Some(Hairpin::Crescendo),
                     "Decrescendo" => marks.hairpin = Some(Hairpin::Decrescendo),
@@ -270,6 +300,7 @@ impl Importer {
         let mut bar = BarTemplate {
             clef: Clef::default(),
             simile: None,
+            clef_octave: None,
             voices: Vec::new(),
         };
         for child in elements(node) {
@@ -285,6 +316,12 @@ impl Importer {
                             self.skip(format!("Bar/Clef {other}"));
                             Clef::Treble
                         }
+                    }
+                }
+                "Ottavia" => {
+                    bar.clef_octave = OctaveSign::from_name(text(child));
+                    if bar.clef_octave.is_none() {
+                        self.skip(format!("Bar/Ottavia {}", text(child)));
                     }
                 }
                 "SimileMark" => {

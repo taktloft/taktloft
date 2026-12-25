@@ -244,6 +244,7 @@ fn track(ids: &mut IdGen, name: &str, tuning: &[u8]) -> Track {
 fn rest_bar(ids: &mut IdGen, clef: Clef) -> Bar {
     Bar {
         simile: None,
+        clef_octave: None,
         clef,
         voices: vec![Voice {
             slot: 0,
@@ -353,7 +354,7 @@ fn parse_note(ids: &mut IdGen, text: &str) -> Note {
                 match marks.as_bytes()[0] {
                     b'x' => effects.dead = true,
                     b'g' => effects.ghost = true,
-                    b'~' => effects.vibrato = true,
+                    b'~' => effects.vibrato = Some(model::Vibrato::Slight),
                     b'h' => effects.hammer_pull = true,
                     b'/' => effects.slide_flags |= 2,
                     b'S' => effects.slide_flags |= 1,

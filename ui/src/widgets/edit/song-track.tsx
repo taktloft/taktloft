@@ -7,10 +7,12 @@
 
 import { Show } from "solid-js";
 import type { AppStore } from "../../app/store";
+import type { PartialNotationJson } from "../../bridge/api";
 import { m } from "../../i18n";
 import { openAddTrack, openChangeInstrument } from "./addtrack";
 import { Check, Row, SelectField, SliderField, TextField } from "./fields";
 import { change, useInspection } from "./inspection";
+import { shownNotation } from "./values";
 
 // ---- Song and track --------------------------------------------------------------------------
 
@@ -94,8 +96,8 @@ export function TrackFields(props: { app: AppStore }) {
   );
 }
 
-/** The track's notation and staves (issue #141): standard notation and tab for tracks with
- *  strings, single or grand staff for any but drums, guitars and basses (#553; the engine's
+/** The track's notation and staves (issue #141): standard notation, tab for tracks with
+ *  strings, a staff of slashes (#176), single or grand staff for any but drums, guitars and basses (#553; the engine's
  *  `tracks::takes_grand_staff`). */
 export function NotationFields(props: { app: AppStore }) {
   const data = useInspection(true);
@@ -104,31 +106,41 @@ export function NotationFields(props: { app: AppStore }) {
     <Show when={track()} fallback={<p class="pending">{m.inspectorNoTarget()}</p>}>
       {(t) => {
         const fretted = () => t().instrument.kind === "fretted" && (t().staves[0]?.tuning.length ?? 0) > 0;
-        const setNotation = (standard: boolean, tab: boolean) => {
-          if (standard || tab) void change(props.app, { track: { track: t().id, notation: { standard, tab } } }, true);
-        };
+        const tab = () => shownNotation(t()).tab;
+        const slash = () => shownNotation(t()).slash;
+        const standard = () => shownNotation(t()).standard;
+        const count = () => [standard(), tab(), slash()].filter((on) => on).length;
+        const setNotation = (notation: PartialNotationJson) => void change(props.app, { track: { track: t().id, notation } }, true);
+        // The last one ticked can't be cleared.
+        const only = (on: boolean) => on && count() === 1;
+        const hint = (on: boolean) => (only(on) ? m.inspectorNotationOneNeeded() : undefined);
         const guitarOrBass = () => t().instrument.program >= 24 && t().instrument.program <= 39;
         const grandStaff = () => t().instrument.kind === "pitched" || (t().instrument.kind === "fretted" && !guitarOrBass());
-        // Neither ticked shows standard notation; the last one ticked can't be cleared.
-        const standard = () => t().notation.standard || !t().notation.tab;
         return (
           <div class="edit-fields">
+            <Check
+              label={m.inspectorNotationStandard()}
+              value={standard()}
+              disabled={only(standard())}
+              title={hint(standard())}
+              onCommit={(on) => setNotation({ standard: on })}
+            />
             <Show when={fretted()}>
               <Check
-                label={m.inspectorNotationStandard()}
-                value={standard()}
-                disabled={!t().notation.tab}
-                title={!t().notation.tab ? m.inspectorNotationOneNeeded() : undefined}
-                onCommit={(on) => setNotation(on, t().notation.tab)}
-              />
-              <Check
                 label={m.inspectorNotationTab()}
-                value={t().notation.tab}
-                disabled={t().notation.tab && !standard()}
-                title={t().notation.tab && !standard() ? m.inspectorNotationOneNeeded() : undefined}
-                onCommit={(on) => setNotation(standard(), on)}
+                value={tab()}
+                disabled={only(tab())}
+                title={hint(tab())}
+                onCommit={(on) => setNotation({ tab: on })}
               />
             </Show>
+            <Check
+              label={m.inspectorNotationSlash()}
+              value={slash()}
+              disabled={only(slash())}
+              title={hint(slash())}
+              onCommit={(on) => setNotation({ slash: on })}
+            />
             <Show when={grandStaff() || t().staves.length > 1}>
               <SelectField
                 label={m.inspectorStaves()}

@@ -17,6 +17,7 @@ use crate::{Column, Layout, Options, StaffKind};
 
 mod checks;
 mod chords;
+mod clefs;
 mod columns;
 mod corpus;
 mod dynamics;
@@ -30,6 +31,7 @@ mod pickup;
 mod placement;
 mod regions;
 mod similes;
+mod slashes;
 mod staves;
 mod strokes;
 mod stylesheet;
@@ -83,6 +85,7 @@ fn fretted(string: u8, fret: u8) -> NotePitch {
 fn bar(beats: Vec<Beat>) -> Bar {
     Bar {
         simile: None,
+        clef_octave: None,
         clef: Clef::Treble,
         voices: vec![Voice { slot: 0, beats }],
     }

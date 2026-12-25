@@ -6,8 +6,8 @@
 //! too many or too few loses its place and everything after it is wrong.
 
 use model::{
-    Beat, Bend, Dynamic, Fade, Finger, Grace, Harmonic, KeySignature, NotePitch, NoteValue, Score,
-    Slap, StrokeDirection, StrokeKind, TripletFeel,
+    Beat, Bend, Dynamic, Fade, Finger, Grace, Harmonic, KeySignature, NotePitch, NoteValue,
+    Rasgueado, Score, Slap, StrokeDirection, StrokeKind, TripletFeel, Vibrato,
 };
 use timing::Rational;
 
@@ -468,10 +468,11 @@ fn beat_effects_of_every_version() {
     for version in VERSIONS {
         let (score, info) = one_bar(version, 3, |w| {
             // Fade in, slap (Guitar Pro 3: with a value nobody needs), a strum down of speed 5;
-            // from Guitar Pro 4 a whammy curve and a pick stroke, which the strum hides.
+            // from Guitar Pro 4 a rasgueado, a whammy curve and a pick stroke, which the strum
+            // hides.
             w.bytes.extend([0x08, 1, 0x70 | 0x02]);
             if version >= 400 {
-                w.u8(0x06);
+                w.u8(0x07);
             }
             w.u8(2);
             if version < 400 {
@@ -521,8 +522,12 @@ fn beat_effects_of_every_version() {
         assert_eq!(strum(second), Some((up, brush(1, 8))), "{version}");
         assert_eq!(third.marks, model::BeatMarks::default());
         assert_eq!(third.stroke, None);
-        let vibratos = if version < 400 { 2 } else { 1 };
-        assert_eq!(info.not_imported["Beat/Vibrato"], vibratos, "{version}");
+        let vibratos = [first, second].map(|beat| beat.marks.bar_vibrato.is_some());
+        assert_eq!(vibratos, [true, version < 400], "{version}");
+        let rasgueado = (version >= 400).then_some(Rasgueado::Ii);
+        assert_eq!(first.marks.rasgueado, rasgueado, "{version}");
+        assert_eq!(second.marks.rasgueado, None);
+        assert!(info.report().is_empty(), "{version}");
     }
 }
 
@@ -760,7 +765,8 @@ fn note_effects_of_every_version() {
             let bend = effects.bend.unwrap();
             assert_eq!((bend.origin, bend.middle1), ((0.0, 0.0), (50.0, 100.0)));
             assert_eq!(effects.palm_mute, version >= 400);
-            assert_eq!(effects.vibrato, version >= 400);
+            let vibrato = (version >= 400).then_some(Vibrato::Slight);
+            assert_eq!(effects.vibrato, vibrato);
             assert_eq!(effects.trill, (version >= 400).then_some(10));
             let slashes = if version >= 400 { 2 } else { 0 };
             assert_eq!(beat.marks.tremolo_picking, slashes);

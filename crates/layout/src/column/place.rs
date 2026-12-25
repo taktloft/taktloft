@@ -17,8 +17,7 @@ impl<'a> Builder<'a, '_> {
 
     /// The drawn staves of a model staff.
     pub(super) fn drawn_staves(&self, model: usize) -> impl Iterator<Item = usize> + use<> {
-        let staff = &self.cx.layout.model_staves[model];
-        staff.standard.into_iter().chain(staff.tab)
+        self.cx.layout.model_staves[model].drawn()
     }
 
     /// Phase 3, part 2: everything to its place, and the rest drawn.
@@ -37,14 +36,17 @@ impl<'a> Builder<'a, '_> {
         let runs = self.voice_runs();
         self.draw_links(x, width, &runs);
         self.draw_tuplets(x, &runs);
+        self.draw_legato_slurs(x, width, &runs);
         self.draw_techniques(x, width);
         self.draw_fermatas(x);
+        self.draw_octave_signs(x, width);
         self.draw_chords(x);
         self.draw_dynamics(x);
         self.draw_hairpins(x);
         self.draw_lyrics(x, width);
         let texts = self.draw_texts(x, width);
         self.draw_bar_lines(x, width, header);
+        self.draw_clef_changes(x, width);
         self.draw_similes(header.width, width);
         if let Some(repeat_x) = header.repeat_x {
             self.draw_repeat_start(repeat_x);

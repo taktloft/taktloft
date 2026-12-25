@@ -12,16 +12,13 @@ use crate::FileInfo;
 /// only `gpstat` shows it.
 const KINDS: &[(&str, ImportIssue)] = &[
     ("Beat/Bank", ImportIssue::SoundChanges),
-    ("Beat/Legato", ImportIssue::Slurs),
     ("Beat/MixTableChange instrument", ImportIssue::SoundChanges),
     ("Beat/MixTableChange effects", ImportIssue::EffectChanges),
     ("Beat/Ottavia", ImportIssue::OctaveMarks),
     ("Bar/Ottavia", ImportIssue::OctaveMarks),
     ("Beat/Property Barre", ImportIssue::Fingering),
     ("Beat/Property Rasgueado", ImportIssue::Rasgueado),
-    ("Beat/Property VibratoWTremBar", ImportIssue::BeatVibrato),
-    ("Beat/Rasgueado", ImportIssue::Rasgueado),
-    ("Beat/Vibrato", ImportIssue::BeatVibrato),
+    ("Beat/Property VibratoWTremBar", ImportIssue::Ornaments),
     ("Beat/Wah", ImportIssue::Wah),
     ("Bar/SimileMark", ImportIssue::SimileMarks),
     ("GPIF/AudioTracks", ImportIssue::AudioTracks),
@@ -31,10 +28,6 @@ const KINDS: &[(&str, ImportIssue)] = &[
     ("Note/LeftFingering", ImportIssue::Fingering),
     ("Note/Ornament", ImportIssue::Ornaments),
     ("Note/RightFingering", ImportIssue::Fingering),
-    (
-        "PartConfiguration/slash notation",
-        ImportIssue::SlashNotation,
-    ),
     ("Staff/Property PartialCapo", ImportIssue::PartialCapo),
     ("Track/Sounds", ImportIssue::SoundChanges),
     ("Track/Transpose", ImportIssue::Transposition),

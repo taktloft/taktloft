@@ -9,7 +9,7 @@
 import { type Action, commandById, digitOf, type Resolved, resolve } from "./input";
 import { m } from "./i18n";
 import { installPasteSpecial } from "./pastespecial";
-import { EDIT_AFTER, EDIT_KEEP_FRET, EditCode, encodeSelection, type PasteOptions, sameId } from "./bridge/protocol";
+import { EDIT_AFTER, EDIT_KEEP_FRET, EditCode, encodeSelection, type PasteOptions, sameId, StaffKind } from "./bridge/protocol";
 import { popoutCaptureHandlers, popoutKeyHandlers } from "./popoutkeys";
 import type { CopyResult, Transport } from "./bridge/transport";
 import { DIGIT_WINDOW_MS, type Pos, type ScoreView, type SelectedNote } from "./view";
@@ -771,6 +771,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
     const system = view.system;
     if (!hit || !system) return;
     const staff = system.staves[hit.drawn];
+    if (!staff) return;
     view.setCursor(hit.cursor);
     // On a beat: its bar, on its track, is selected (the same as a double-click in the track
     // overview). Where there is no beat (the end slot of a bar), it still adds a note (#471).
@@ -782,7 +783,9 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
     const cursor = view.cursorRef();
     if (!cursor) return;
     const time = event.timeStamp;
-    if (staff.kind === 1) {
+    // Slashes don't say which note it would be.
+    if (staff.kind === StaffKind.Slash) return;
+    if (staff.kind === StaffKind.Tab) {
       // A tab line: the note of the last fret typed.
       void view.edit(EditCode.SetFret, time, { a: view.lastFret });
     } else {

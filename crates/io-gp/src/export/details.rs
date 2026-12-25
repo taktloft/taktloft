@@ -15,11 +15,11 @@ use std::path::Path;
 use model::{
     AutomationLane, AutomationPoint, AutomationTarget, Bar, Beat, BeatMarks, Bend, ChannelMix,
     Chord, ChordDiagram, Clef, CurveShape, DirectionJump, DirectionTarget, DrumPiece, Duration,
-    Dynamic, ExportIssue, Fade, Finger, Grace, Groove, GrooveTemplate, Hairpin, Harmonic, IdGen,
-    InsertSpec, Instrument, InstrumentKind, KeySignature, MasterBar, Meta, Notation, Note,
-    NoteEffects, NotePitch, NoteValue, Pickup, Score, Section, Slap, SoundSpec, Staff, Stroke,
-    StrokeDirection, StrokeKind, SwingGrid, TempoChange, Track, TripletFeel, Tuplet, Voice,
-    instruments,
+    Dynamic, ExportIssue, Fade, Finger, Golpe, Grace, Groove, GrooveTemplate, Hairpin, Harmonic,
+    IdGen, InsertSpec, Instrument, InstrumentKind, KeySignature, MasterBar, Meta, Notation, Note,
+    NoteEffects, NotePitch, NoteValue, OctaveSign, Pickup, Rasgueado, Score, Section, Slap,
+    SoundSpec, Staff, Stroke, StrokeDirection, StrokeKind, SwingGrid, TempoChange, Track,
+    TripletFeel, Tuplet, Vibrato, Voice, instruments,
 };
 use timing::{Rational, TimeSignature};
 
@@ -112,6 +112,7 @@ fn bar(clef: Clef, beats: Vec<Beat>) -> Bar {
     let voices = vec![Voice { slot: 0, beats }];
     Bar {
         simile: None,
+        clef_octave: None,
         clef,
         voices,
     }
@@ -133,7 +134,7 @@ fn guitar(song: &mut Song) -> Track {
     });
     let notes = song.fretted(4, 7, |e| {
         e.hammer_pull = true;
-        e.vibrato = true;
+        e.vibrato = Some(Vibrato::Slight);
     });
     add(song.beat(Eighth, notes), &|b| {
         b.lyrics = vec!["ques".to_string()]
@@ -146,12 +147,14 @@ fn guitar(song: &mut Song) -> Track {
     add(song.beat(Quarter, notes), &|b| {
         b.grace = None;
         b.marks.hairpin = Some(Hairpin::Crescendo);
+        b.marks.legato = true;
     });
     let notes = song.fretted(4, 9, |e| {
         e.let_ring = true;
         e.accent_flags = 8;
+        e.vibrato = Some(Vibrato::Wide);
     });
-    add(song.beat(Quarter, notes), &|_| {});
+    add(song.beat(Quarter, notes), &|b| b.marks.slashed = true);
     let first = bar(Clef::Treble, std::mem::take(&mut beats));
     // Bar 2: the right hand.
     let mut add = |mut beat: Beat, change: &dyn Fn(&mut Beat)| {
@@ -169,8 +172,12 @@ fn guitar(song: &mut Song) -> Track {
             kind: StrokeKind::Pick,
         });
         b.duration.dots = 1;
+        b.marks.golpe = Some(Golpe::Finger);
     });
-    let notes = song.fretted(0, 0, |e| e.dead = true);
+    let notes = song.fretted(0, 0, |e| {
+        e.dead = true;
+        e.slide_flags = model::slide::SCRAPE_UP;
+    });
     add(song.beat(Sixteenth, notes), &|b| {
         b.stroke = Some(Stroke {
             direction: StrokeDirection::Up,
@@ -216,9 +223,14 @@ fn guitar(song: &mut Song) -> Track {
     });
     let mut held: Vec<Note> = strings.map(|at| song.note(open(at), |_| {})).collect();
     held.iter_mut().for_each(|n| n.tied = true);
-    let mut third = bar(Clef::Treble, vec![strummed, song.beat(Half, held)]);
+    let mut held = song.beat(Half, held);
+    held.marks.octave = Some(OctaveSign::Down15);
+    let mut third = bar(Clef::Treble, vec![strummed, held]);
+    third.clef_octave = Some(OctaveSign::Up8);
     let low = song.fretted(0, 3, |_| {});
-    let low = song.beat(NoteValue::Whole, low);
+    let mut low = song.beat(NoteValue::Whole, low);
+    low.marks.bar_vibrato = Some(Vibrato::Wide);
+    low.marks.rasgueado = Some(Rasgueado::AmiTriplet);
     third.voices.push(Voice {
         slot: 1,
         beats: vec![low],
@@ -255,6 +267,7 @@ fn guitar(song: &mut Song) -> Track {
     track.notation = Notation {
         standard: true,
         tab: true,
+        slash: true,
     };
     track
 }
@@ -266,7 +279,9 @@ fn piano(song: &mut Song) -> Track {
         song.beat(NoteValue::Whole, notes)
     };
     let bars = [&[40, 59, 64, 68], &[45, 61, 64, 69], &[40, 56, 64, 71]];
-    let bars = bars.map(|tones| bar(Clef::Bass, vec![chord(song, tones)]));
+    let mut bars = bars.map(|tones| bar(Clef::Bass, vec![chord(song, tones)]));
+    bars[1].clef_octave = Some(OctaveSign::Down8);
+    bars[2].clef = Clef::Tenor;
     let instrument = instruments::find("acoustic-grand-piano").unwrap();
     song.track("Piano", instrument.instrument(), bars.into())
 }
@@ -477,10 +492,10 @@ fn an_instrument_keeps_the_kind_it_came_with() {
 fn what_is_shown_of_each_track() {
     let mut score = techniques();
     let parts = |score: &Score| super::part_configuration(score);
-    // All tracks: notes and tab, notes, notes; then each on its own; the first view is open.
+    // All tracks: notes, tab and slashes, notes, notes; then each on its own; the first view is open.
     let views: [&[u8]; 5] = [
-        &[0, 0, 0, 4, 0, 0, 0, 0, 3, 3, 1, 1],
-        &[0, 0, 0, 0, 1, 3],
+        &[0, 0, 0, 4, 0, 0, 0, 0, 3, 7, 1, 1],
+        &[0, 0, 0, 0, 1, 7],
         &[0, 0, 0, 0, 1, 1],
         &[0, 0, 0, 0, 1, 1],
         &[0, 0, 0, 0],

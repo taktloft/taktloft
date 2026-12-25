@@ -13,6 +13,8 @@ impl<'a> Builder<'a, '_> {
         let model = usize::from(staff.model);
         let mut order: Vec<usize> = (0..self.slots.len())
             .filter(|&i| self.slots[i].model == model)
+            // Slashes are the rhythm of the first voice.
+            .filter(|&i| staff.kind != StaffKind::Slash || self.slots[i].voice_index == 0)
             .collect();
         order.sort_by_key(|&i| {
             let slot = &self.slots[i];
@@ -83,6 +85,7 @@ impl<'a> Builder<'a, '_> {
             let slot = &builder.slots[order[members[0]]];
             match staff.kind {
                 StaffKind::Tab => false,
+                StaffKind::Slash => true,
                 _ if builder.bars[slot.bar].multi_voice => slot.voice_index == 0,
                 StaffKind::Percussion => true,
                 StaffKind::Standard => {
@@ -147,6 +150,10 @@ impl<'a> Builder<'a, '_> {
         let key = score.master_bars[self.index].key_signature;
         let value = slot.beat.duration.value;
         let start = self.heads.len();
+        if slash::slashed(slot.beat, kind) {
+            self.heads.push(slash::head(value));
+            return start..self.heads.len();
+        }
         for (n, note) in slot.beat.notes.iter().enumerate() {
             if let NotePitch::Drum { piece } = note.pitch {
                 let (position, midi) = track
@@ -168,7 +175,9 @@ impl<'a> Builder<'a, '_> {
             if kind == StaffKind::Percussion {
                 continue;
             }
-            let Some((position, spelled)) = self.written(slot.model, slot.bar, note.pitch) else {
+            let octave = slot.beat.marks.octave;
+            let Some((position, spelled)) = self.written(slot.model, slot.bar, note.pitch, octave)
+            else {
                 continue;
             };
             let in_force = accidentals
@@ -228,19 +237,31 @@ impl<'a> Builder<'a, '_> {
         }
     }
 
-    /// Where a pitched note sits on a five-line staff, and how it is spelled; `None` for drum
+    /// Where a pitched note under an octave sign sits on a five-line staff, and how it is spelled; `None` for drum
     /// notes.
     pub(super) fn written(
         &self,
         model: usize,
         bar: usize,
         pitch: NotePitch,
+        sign: Option<OctaveSign>,
     ) -> Option<(i32, Spelled)> {
-        let score = self.cx.score;
+        let key = self.cx.score.master_bars[self.index].key_signature;
+        self.written_in(model, self.bars[bar].bar, key, pitch, sign)
+    }
+
+    /// [`Self::written`] in any bar of the staff, with its key signature.
+    pub(super) fn written_in(
+        &self,
+        model: usize,
+        bar: &Bar,
+        key: KeySignature,
+        pitch: NotePitch,
+        sign: Option<OctaveSign>,
+    ) -> Option<(i32, Spelled)> {
         let model = &self.cx.layout.model_staves[model];
-        let staff = &score.tracks[model.track].staves[model.staff];
-        let key = score.master_bars[self.index].key_signature;
-        let clef = clef_info(self.bars[bar].bar.clef, model.octave_up);
+        let staff = &self.cx.score.tracks[model.track].staves[model.staff];
+        let clef = clef_info(bar.bar_clef(), model.octave_up);
         let midi = match pitch {
             NotePitch::Fretted { string, fret } => {
                 let open = staff.tuning.get(usize::from(string)).copied().unwrap_or(40);
@@ -252,7 +273,8 @@ impl<'a> Builder<'a, '_> {
             NotePitch::Pitched { midi } => i32::from(midi),
             NotePitch::Drum { .. } => return None,
         };
-        let spelled = spell(midi.clamp(0, 127) as u8, key);
+        let mut spelled = spell(midi.clamp(0, 127) as u8, key);
+        spelled.diatonic = written_at(spelled.diatonic, sign);
         Some((clef.top_line - spelled.diatonic, spelled))
     }
 }

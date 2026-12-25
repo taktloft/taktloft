@@ -8,7 +8,7 @@ use model::drums::import_piece;
 use model::{
     BeatMarks, Bend, Chord, ChordDiagram, Duration, Dynamic, Fade, Grace, Harmonic, Id,
     ImportIssue, Note, NoteEffects, NotePitch, NoteValue, Slap, Stroke, StrokeDirection,
-    StrokeKind, Tuplet, articulation, slide,
+    StrokeKind, Tuplet, Vibrato, articulation, slide,
 };
 use timing::Rational;
 
@@ -396,7 +396,7 @@ fn effects(stored: &song::Effects, fret: i32) -> NoteEffects {
         let_ring: stored.let_ring,
         dead: stored.dead,
         ghost: stored.ghost,
-        vibrato: stored.vibrato,
+        vibrato: stored.vibrato.then_some(Vibrato::Slight),
         accent_flags,
         hammer_pull: stored.hammer,
         tapped: false,

@@ -493,6 +493,7 @@ fn main() -> ExitCode {
             measure: true,
             test_inserts: options.test_inserts.clone(),
             fake_outputs: None,
+            fake_inputs: None,
         },
         Box::new(host),
     ));

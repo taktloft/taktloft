@@ -38,6 +38,8 @@ impl<'a> Builder<'a, '_> {
             let shift = match (self.bars[slot.bar].multi_voice, slot.voice_index) {
                 (false, _) => 0.0,
                 (true, 0) => -1.0,
+                // Slashes are taller than notes.
+                (true, _) if self.beside_slashes(slot_index) => 3.0,
                 (true, _) => 2.0,
             };
             let y = match glyph {
@@ -63,6 +65,9 @@ impl<'a> Builder<'a, '_> {
             }
         } else {
             let all: Vec<Head> = self.heads[heads.clone()].to_vec();
+            let slash = slash::slashed(beat, staff.kind);
+            // How far the noteheads reach up and down from their positions.
+            let head_reach = if slash { slash::REACH } else { 0.5 };
             let width = GlyphId::from(all[0].glyph).width() * MUSIC;
             // Seconds put a notehead on the other side of the stem.
             let mut offsets = vec![-width / 2.0; all.len()];
@@ -95,8 +100,8 @@ impl<'a> Builder<'a, '_> {
             // Ledger lines above and below the staff.
             let highest = all[0].position;
             let lowest = all[all.len() - 1].position;
-            reach_top = y_of(highest) - 0.5;
-            reach_bottom = y_of(lowest) + 0.5;
+            reach_top = y_of(highest) - head_reach;
+            reach_bottom = y_of(lowest) + head_reach;
             arrow_span = Some((reach_top, reach_bottom));
             let ledger = |position: i32, display: &mut DisplayList| {
                 let y = y_of(position);
@@ -153,7 +158,7 @@ impl<'a> Builder<'a, '_> {
             right = right.max(head_right);
 
             // Ghost notes in parentheses; slides into and out of the note.
-            for (head, &offset) in all.iter().zip(&offsets) {
+            for (head, &offset) in all.iter().zip(&offsets).filter(|_| !slash) {
                 let Some(note) = beat.notes.get(usize::from(head.note)) else {
                     continue;
                 };
@@ -183,6 +188,14 @@ impl<'a> Builder<'a, '_> {
                         .line(x, y, x + SLIDE_LENGTH, y + dy, SLIDE_LINE, color::INK);
                     right = right.max(x + SLIDE_LENGTH);
                 }
+                let x = offset + width + 0.25;
+                right = right.max(techniques::pick_scrape(
+                    &mut self.display,
+                    note,
+                    x,
+                    y,
+                    color::INK,
+                ));
             }
 
             // Dots, in a space next to each notehead.
@@ -209,15 +222,17 @@ impl<'a> Builder<'a, '_> {
 
             if has_stem(value) {
                 let beams = beam_count(value);
+                // A slash has its stem at its corner.
+                let anchor = if slash { slash::REACH } else { STEM_ANCHOR };
                 let (start, outer, x) = if up {
                     (
-                        y_of(lowest) - STEM_ANCHOR,
+                        y_of(lowest) - anchor,
                         y_of(highest),
                         width / 2.0 - STEM / 2.0,
                     )
                 } else {
                     (
-                        y_of(highest) + STEM_ANCHOR,
+                        y_of(highest) + anchor,
                         y_of(lowest),
                         -width / 2.0 + STEM / 2.0,
                     )
@@ -255,7 +270,11 @@ impl<'a> Builder<'a, '_> {
             } else {
                 bare = Some(Bare {
                     up,
-                    edge: if up { y_of(highest) } else { y_of(lowest) },
+                    edge: if up {
+                        y_of(highest) - head_reach + 0.5
+                    } else {
+                        y_of(lowest) + head_reach - 0.5
+                    },
                     tab: false,
                 });
             }
@@ -264,9 +283,9 @@ impl<'a> Builder<'a, '_> {
             let flags = beat.notes.iter().fold(0, |f, n| f | n.effects.accent_flags);
             let above = !up;
             let mut y = if above {
-                y_of(highest) - 0.7
+                y_of(highest) - head_reach - 0.2
             } else {
-                y_of(lowest) + 0.7
+                y_of(lowest) + head_reach + 0.2
             };
             for glyph in articulation_glyphs(flags, above) {
                 let id = GlyphId::from(glyph);
@@ -350,7 +369,8 @@ impl<'a> Builder<'a, '_> {
                 .notes
                 .iter()
                 .filter_map(|n| {
-                    let (position, spelled) = self.written(model, bar, n.pitch)?;
+                    let (position, spelled) =
+                        self.written(model, bar, n.pitch, beat.marks.octave)?;
                     Some((
                         position,
                         spelled,

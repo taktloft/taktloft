@@ -10,8 +10,9 @@
 use std::collections::{BTreeSet, HashMap};
 
 use model::{
-    Clef, Dynamic, ExportIssue, FermataKind, Hairpin, Id, InstrumentKind, KeySignature, MasterBar,
-    NotePitch, Score, Simile, Staff, StrokeKind, Track, tuplet_groups,
+    BarClef, Clef, Dynamic, ExportIssue, FermataKind, Hairpin, Id, InstrumentKind, KeySignature,
+    MasterBar, Notation, NotePitch, OctaveSign, Score, Simile, Staff, StrokeKind, Track,
+    tuplet_groups,
 };
 use timing::{Rational, TimeSignature};
 
@@ -21,6 +22,7 @@ use crate::measures::{Changed, Measure, Piece, measures};
 use crate::notes::{
     BeatContext, Bracket, StaffContext, Syllable, drum_id, step_name, write_beat, write_fermata,
 };
+use crate::octaves;
 use crate::write::Xml;
 
 const HEAD: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?>\n\
@@ -299,7 +301,10 @@ struct Written<'a> {
     /// Which of the track's staves it is.
     source: usize,
     tab: bool,
-    /// The second one with the same notes: marks are only on the first.
+    /// It shows slashes instead of its notes.
+    slash: bool,
+    /// Another one with the same notes: marks are only on the standard notation, or else on the
+    /// tab.
     copy: bool,
 }
 
@@ -308,6 +313,9 @@ struct Written<'a> {
 struct VoiceState {
     dynamic: Option<Dynamic>,
     hairpin: Option<Hairpin>,
+    octave: Option<OctaveSign>,
+    /// A legato slur goes on from the last beat.
+    slur: bool,
     palm_mute: bool,
     /// Per lyric line, whether the last syllable has a hyphen.
     inside_word: HashMap<usize, bool>,
@@ -352,17 +360,30 @@ impl<'a> Part<'a> {
         for (source, staff) in track.staves.iter().enumerate() {
             let fretted =
                 track.instrument.kind == InstrumentKind::Fretted && !staff.tuning.is_empty();
-            let (standard, tab) = match staves {
+            let shown = match staves {
                 Staves::Shown => track.notation.shown(fretted),
-                Staves::Standard => (true, false),
-                Staves::Tab => (!fretted, fretted),
+                Staves::Standard => Notation::STANDARD_ONLY,
+                Staves::Tab if fretted => Notation::TAB_ONLY,
+                Staves::Tab => Notation::STANDARD_ONLY,
             };
+            let (standard, tab) = (shown.standard, shown.tab);
+            // One staff of slashes above a grand staff, as in the layout.
+            if shown.slash && (source == 0 || !standard) {
+                written.push(Written {
+                    staff,
+                    source,
+                    tab: false,
+                    slash: true,
+                    copy: standard || tab,
+                });
+            }
             for (is, tab) in [(standard, false), (tab, true)] {
                 if is {
                     written.push(Written {
                         staff,
                         source,
                         tab,
+                        slash: false,
                         copy: tab && standard,
                     });
                 }
@@ -448,6 +469,9 @@ impl<'a> Part<'a> {
                     let next = self.measures.get(written.source);
                     let next = next.and_then(|m| m.get(index + 1)?.voices.get(slot));
                     let ends = next.is_none_or(Vec::is_empty);
+                    if ends && state.octave.take().is_some() {
+                        octaves::write(xml, None, slot + 1, self.place(staff, slot));
+                    }
                     if ends && state.hairpin.take().is_some() && !written.copy {
                         directions::wedge(xml, None, slot + 1, self.place(staff, slot));
                     }
@@ -555,12 +579,12 @@ impl<'a> Part<'a> {
         let drums = self.track.instrument.kind == InstrumentKind::Drums;
         let key = Some(bar.key_signature);
         let time = Some((bar.time_signature, bar.free_time));
-        let clefs: Vec<Clef> = self
+        let clefs: Vec<BarClef> = self
             .written
             .iter()
             .map(|w| {
                 let measure = self.measures.get(w.source).and_then(|m| m.get(index));
-                measure.map_or(Clef::Treble, |m| m.clef)
+                measure.map_or(BarClef::default(), |m| m.clef)
             })
             .collect();
         let new_key = last.key != key;
@@ -605,7 +629,7 @@ impl<'a> Part<'a> {
         if first && self.written.len() > 1 {
             xml.text("staves", self.written.len());
         }
-        let octave = self.track.instrument.written_octave_up();
+        let octave_up = self.track.instrument.written_octave_up();
         for (staff, (written, clef)) in self.written.iter().zip(&clefs).enumerate() {
             let same = last.clefs.get(staff) == Some(clef);
             if same || (written.tab && !first) {
@@ -619,7 +643,7 @@ impl<'a> Part<'a> {
                 &[]
             };
             xml.inside("clef", attributes, |xml| {
-                let (sign, line) = match clef {
+                let (sign, line) = match clef.clef {
                     _ if written.tab => ("TAB", 5),
                     _ if drums => ("percussion", 0),
                     Clef::Treble => ("G", 2),
@@ -632,13 +656,25 @@ impl<'a> Part<'a> {
                 if line > 0 {
                     xml.text("line", line);
                 }
-                if octave && !written.tab && sign != "percussion" {
-                    xml.text("clef-octave-change", -1);
+                let octaves = clef.octaves(octave_up);
+                if octaves != 0 && !written.tab && sign != "percussion" {
+                    xml.text("clef-octave-change", octaves);
                 }
             });
         }
         if first {
             self.write_strings(xml);
+        }
+        for (staff, written) in self.written.iter().enumerate() {
+            if first && written.slash {
+                let number = (staff + 1).to_string();
+                let several = self.written.len() > 1;
+                let attributes = several.then_some(("number", number.as_str()));
+                let attributes: Vec<_> = attributes.into_iter().collect();
+                xml.inside("measure-style", &attributes, |xml| {
+                    xml.empty("slash", &[("type", "start"), ("use-stems", "yes")]);
+                });
+            }
         }
         for (staff, (&before, &now)) in last.similes.iter().zip(&similes).enumerate() {
             crate::similes::write(xml, self.staff_number(staff).map(|_| staff), before, now);
@@ -785,7 +821,8 @@ impl<'a> Part<'a> {
             drums: &self.track.instrument.drum_pieces,
             links,
             // With the tab below, the numbers would be there twice.
-            strings: written.tab || !self.written.iter().any(|w| w.copy),
+            strings: written.tab
+                || !(written.slash && written.copy || self.written.iter().any(|w| w.tab && w.copy)),
             staff: self.staff_number(staff),
             part: self.index + 1,
             units: &units,
@@ -808,7 +845,12 @@ impl<'a> Part<'a> {
             } else {
                 Vec::new()
             };
+            let slurred = state.slur;
+            if piece.first && piece.beat.grace.is_none() {
+                state.slur = piece.beat.marks.legato;
+            }
             let beat = BeatContext {
+                slur: (slurred, state.slur, slot),
                 voice: Self::voice_number(staff, slot),
                 key: bar.key_signature,
                 brackets: &brackets,
@@ -842,6 +884,16 @@ impl<'a> Part<'a> {
         if !beat.text.trim().is_empty() {
             directions::words(xml, beat.text.trim(), place);
         }
+        // The strings of a tab need no sign.
+        if beat.marks.octave != state.octave && !written.tab {
+            if state.octave.is_some() {
+                octaves::write(xml, None, slot + 1, place);
+            }
+            if beat.marks.octave.is_some() {
+                octaves::write(xml, beat.marks.octave, slot + 1, place);
+            }
+            state.octave = beat.marks.octave;
+        }
         if beat.marks.hairpin != state.hairpin && beat.grace.is_none() {
             if state.hairpin.is_some() {
                 directions::wedge(xml, None, slot + 1, place);
@@ -870,7 +922,7 @@ impl<'a> Part<'a> {
 struct Last {
     key: Option<KeySignature>,
     time: Option<(TimeSignature, bool)>,
-    clefs: Vec<Clef>,
+    clefs: Vec<BarClef>,
     similes: Vec<Option<usize>>,
     swing: Swing,
 }

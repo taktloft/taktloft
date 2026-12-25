@@ -63,6 +63,7 @@ pub fn import_text(text: &str) -> Result<Import> {
         let last = data.measures.last();
         let silent = part::PartMeasure {
             clefs: last.map(|m| m.clefs.clone()).unwrap_or_default(),
+            octaves: last.map_or(0, |m| m.octaves),
             ..Default::default()
         };
         data.measures.resize(count, silent);
@@ -320,7 +321,7 @@ fn track(
         && data
             .measures
             .iter()
-            .any(|m| m.clefs.contains(&Clef::Neutral));
+            .any(|m| m.clefs.iter().any(|(c, _)| *c == Clef::Neutral));
     let drums = unpitched || percussion || (info.drums && !pitched);
     let pitches = || {
         sounds().filter_map(|s| match s {
@@ -345,7 +346,7 @@ fn track(
         _ if stringed => 25,
         _ => 0,
     });
-    let lanes = lanes(&mut data);
+    let (lanes, slash_staff) = lanes(&mut data);
     let usual = tuning_for(program, lowest, highest);
     let fretted = !drums && (stringed || (lanes.len() == 1 && usual.is_some() && !ours));
     let kind = match () {
@@ -354,20 +355,42 @@ fn track(
         _ => InstrumentKind::Pitched,
     };
     let standard = lanes.iter().any(|l| l.standard);
-    let notation = match () {
+    let slashes = lanes.iter().any(|l| l.slashes);
+    let mut notation = match () {
+        // Slashes instead of the notes, not above them.
+        _ if slashes && (!has_tab || drums) => Notation {
+            standard: false,
+            tab: false,
+            slash: true,
+        },
         _ if !fretted => Notation::default(),
         _ if has_tab && !standard => Notation::TAB_ONLY,
         // Whoever gives the tuning but no tab wants none.
         _ if !has_tab && has_tuning => Notation::STANDARD_ONLY,
         _ => Notation::default(),
     };
+    notation.slash |= slash_staff || slashes;
     let entry = instruments::entries().nth(program.into());
     let entry = entry
         .filter(|_| !drums)
         .unwrap_or_else(instruments::Entry::drum_kit);
     let id = ids.next_id();
+    let instrument = Instrument {
+        kind,
+        gp_type: entry.gp_type().to_string(),
+        midi_program: if drums { 0 } else { program },
+        midi_bank: if drums { program } else { info.bank },
+        drum_pieces: Vec::new(),
+        pickup: None,
+        gp_sound: GpSound {
+            mixer_volume: info.volume,
+            mixer_pan: info.pan,
+            ..GpSound::default()
+        },
+    };
     let plan = StaffPlan {
         kind,
+        octave_up: instrument.written_octave_up(),
         usual: usual.unwrap_or_else(|| {
             let bass = low || (32..=39).contains(&program);
             if bass {
@@ -395,17 +418,8 @@ fn track(
             .copied()
             .unwrap_or_default(),
         instrument: Instrument {
-            kind,
-            gp_type: entry.gp_type().to_string(),
-            midi_program: if drums { 0 } else { program },
-            midi_bank: if drums { program } else { info.bank },
             drum_pieces: if drums { kit.pieces } else { Vec::new() },
-            pickup: None,
-            gp_sound: GpSound {
-                mixer_volume: info.volume,
-                mixer_pan: info.pan,
-                ..GpSound::default()
-            },
+            ..instrument
         },
         staves,
         drum_lanes: None,
@@ -415,11 +429,22 @@ fn track(
 }
 
 /// Which staves of the file are a staff of the track: a tab staff with the notes of the staff
-/// above it is that staff's tab.
-fn lanes(data: &mut PartData) -> Vec<Lane> {
+/// above it is that staff's tab. Also whether the track has a staff of slashes besides: one with
+/// the notes of the staff below it.
+fn lanes(data: &mut PartData) -> (Vec<Lane>, bool) {
     let mut lanes: Vec<Lane> = Vec::new();
+    let mut slash_staff = false;
     let strings: Vec<Strings> = data.strings.clone();
     for (index, strings) in strings.iter().enumerate() {
+        let slashes = crate::staves::all_slashes(data, index);
+        if slashes
+            && index + 1 < data.strings.len()
+            && !crate::staves::all_slashes(data, index + 1)
+            && crate::staves::same_notes(data, index + 1, index)
+        {
+            slash_staff = true;
+            continue;
+        }
         if strings.tab
             && let Some(above) = lanes.last_mut()
             && above.tab.is_none()
@@ -433,7 +458,8 @@ fn lanes(data: &mut PartData) -> Vec<Lane> {
             staff: index,
             tab: None,
             standard: !strings.tab,
+            slashes,
         });
     }
-    lanes
+    (lanes, slash_staff)
 }

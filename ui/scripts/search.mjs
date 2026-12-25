@@ -97,7 +97,7 @@ check((await results())[0] === "setting:timeSignature", "@ finds a setting", awa
 await page.keyboard.press("Enter");
 await page.waitForTimeout(500);
 check(await page.evaluate(() => document.querySelector('.edit-tabs [aria-selected="true"]')?.dataset.tab === "bar"), "Enter shows the Edit panel's Bar tab");
-check(await page.evaluate(() => document.activeElement?.closest(".edit-row")?.textContent?.includes("Time signature") === true), "and focuses the time signature");
+check(await page.evaluate(() => document.activeElement?.getAttribute("aria-label")?.startsWith("Time signature") === true), "and focuses the time signature");
 
 // Synonyms: swing finds the groove, which is folded.
 await open("swing");

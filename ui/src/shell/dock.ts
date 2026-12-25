@@ -32,6 +32,7 @@ import { m } from "../i18n";
 import { type AreaOrder, DEFAULT_ORDER, isSide, isWhole, normalizeOrder, withWhole } from "./areas";
 import { arrangeAreas } from "./arrange";
 import { areaMinimum } from "./room";
+import { keepFloatsInside } from "./floatfit";
 import { floatSize, watchFloatSizes } from "./floatsize";
 import { createSheet } from "./sheet";
 import { attachCorners } from "./corners";
@@ -832,6 +833,7 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
   });
   saveLayout = saveLayoutOnChange(api, rememberPlaces, () => dock.layout());
   new ResizeObserver(() => fitMinimums()).observe(host);
+  keepFloatsInside(api, host);
   watchPopouts(dock);
   notify();
   return dock;

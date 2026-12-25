@@ -7,8 +7,8 @@ use super::chords::StoredChord;
 use super::{Gp5, MAX_BEATS_PER_VOICE, MixPoint, Result, TrackState};
 use model::{
     Bar, Beat, BeatMarks, Bend, Chord, ChordDiagram, Duration, Dynamic, Fade, Finger, Grace,
-    Harmonic, NotePitch, NoteValue, Slap, Stroke, StrokeDirection, StrokeKind, TempoChange, Tuplet,
-    Voice,
+    Harmonic, NotePitch, NoteValue, OctaveSign, Rasgueado, Slap, Stroke, StrokeDirection,
+    StrokeKind, TempoChange, Tuplet, Vibrato, Voice,
 };
 use timing::Rational;
 
@@ -83,6 +83,7 @@ impl Gp5<'_> {
         }
         Ok(Bar {
             simile: None,
+            clef_octave: None,
             clef: state.clef,
             voices,
         })
@@ -199,8 +200,17 @@ impl Gp5<'_> {
                 notes.push(read.note);
             }
         }
+        let mut octave = None;
         if self.version >= 500 {
             let flags2 = self.data.i16()?;
+            octave = [
+                (0x10, OctaveSign::Up8),
+                (0x20, OctaveSign::Down8),
+                (0x40, OctaveSign::Up15),
+                (0x100, OctaveSign::Down15),
+            ]
+            .into_iter()
+            .find_map(|(bit, sign)| (flags2 & bit != 0).then_some(sign));
             if flags2 & 0x800 != 0 {
                 self.data.skip(1)?; // break secondary beams
             }
@@ -216,7 +226,10 @@ impl Gp5<'_> {
             grace: Some(grace_kind),
             dynamic,
             stroke: None,
-            marks: BeatMarks::default(),
+            marks: BeatMarks {
+                octave,
+                ..BeatMarks::default()
+            },
             chord: None,
             lyrics: Vec::new(),
             text: String::new(),
@@ -231,6 +244,7 @@ impl Gp5<'_> {
             stroke,
             marks: BeatMarks {
                 tremolo_picking: self.tremolo_picking,
+                octave,
                 ..marks
             },
             chord,
@@ -313,11 +327,13 @@ impl Gp5<'_> {
             // The fade is stored as its own flag; its direction comes with the slap byte.
             marks.fade = Some(Fade::In);
         }
-        if flags & 0x02 != 0 || (self.version < 400 && flags & 0x01 != 0) {
-            self.skip("Beat/Vibrato");
+        let vibratos = if self.version < 400 { 0x03 } else { 0x02 };
+        if flags & vibratos != 0 {
+            marks.bar_vibrato = Some(Vibrato::Slight);
         }
+        // These files don't say which pattern: the first and simplest one.
         if flags2 & 0x01 != 0 {
-            self.skip("Beat/Rasgueado");
+            marks.rasgueado = Some(Rasgueado::Ii);
         }
         if flags & 0x20 != 0 {
             let kind = self.data.u8()?;

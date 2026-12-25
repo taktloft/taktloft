@@ -127,7 +127,7 @@ fn decode_humanize(
 }
 
 pub(crate) fn encode_notation(notation: model::Notation) -> i64 {
-    i64::from(notation.standard) | (i64::from(notation.tab) << 1)
+    i64::from(notation.standard) + (i64::from(notation.tab) << 1) + (i64::from(notation.slash) << 2)
 }
 
 fn decode_notation(value: &ValueOrContainer) -> Result<model::Notation, Error> {
@@ -135,6 +135,7 @@ fn decode_notation(value: &ValueOrContainer) -> Result<model::Notation, Error> {
         ValueOrContainer::Value(LoroValue::I64(bits)) => Ok(model::Notation {
             standard: bits & 1 != 0,
             tab: bits & 2 != 0,
+            slash: bits & 4 != 0,
         }),
         _ => Err(damaged("track notation")),
     }
@@ -639,9 +640,11 @@ pub(crate) fn read_staff(
     bar_index: &HashMap<Id, usize>,
 ) -> Result<Staff, Error> {
     let map = doc.get_map(staff_name(id));
+    let default = read_default_clef(&map)?;
     let empty_bar = Bar {
         simile: None,
-        clef: read_default_clef(&map)?,
+        clef_octave: default.octave,
+        clef: default.clef,
         voices: Vec::new(),
     };
     let mut staff = Staff {
@@ -699,7 +702,9 @@ fn read_staff_entry(
             // the region.
             if let Some(&index) = bar_index.get(&bar) {
                 let stored = codec::decode_bar_properties(binary(value, "bar")?)?;
-                (staff.bars[index].clef, staff.bars[index].simile) = (stored.clef, stored.simile);
+                let bar = &mut staff.bars[index];
+                bar.set_bar_clef(stored.clef);
+                bar.simile = stored.simile;
             }
         }
         StaffKey::Voice { bar, voice } => voices.push((bar, voice)),
@@ -1013,6 +1018,20 @@ fn write_voices(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_tracks_notation_is_stored_as_bits() {
+        for bits in 0..8 {
+            let notation = model::Notation {
+                standard: bits & 1 != 0,
+                tab: bits & 2 != 0,
+                slash: bits & 4 != 0,
+            };
+            assert_eq!(encode_notation(notation), bits);
+            let stored = ValueOrContainer::Value(LoroValue::I64(bits));
+            assert_eq!(decode_notation(&stored).unwrap(), notation);
+        }
+    }
 
     fn id(origin: u64, counter: u32) -> Id {
         Id { origin, counter }

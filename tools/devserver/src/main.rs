@@ -90,6 +90,11 @@
 //! POST /api/audio-output?id=I&name=N&buffer=F&exclusive=0|1
 //!                                  plays there from now on (without: the system's default)
 //! POST /api/audio-output/test      plays a few notes; 409 while music plays
+//! GET  /api/audio-inputs           the input devices (`player::api::AudioInputs`)
+//! GET  /api/tuner?strings=40,45[&id=I&name=N][&channel=C][&a4=440]   what the tuner hears of
+//!                                  these strings (`player::api::TunerStatus`); the input is
+//!                                  open while this is asked again and again
+//! POST /api/tuner/stop             closes it
 //! GET  /api/mixer                  the mixer of the open song as JSON: {"master":dB,
 //!                                  "metronome":dB,
 //!                                  "tracks":[{"volume":dB,"pan":-1..1,"mute":false,"solo":false}]};
@@ -186,6 +191,7 @@ use std::sync::Arc;
 
 use anyhow::Result;
 
+mod fakeaudio;
 mod updates;
 use clap::Parser;
 use serde_json::{Map, Value};
@@ -234,9 +240,10 @@ struct Args {
     /// with the pre-release channel), `none` (always up to date) or `fail` (looking fails)
     #[arg(long, num_args = 0..=1, default_missing_value = "available", value_parser = parse_fake_updates)]
     fake_updates: Option<updates::Mode>,
-    /// Play on pretend output devices (browser tests, #203): "Speakers", the default, and
-    /// "Headphones", which `POST /api/fake-audio?unplug=1` takes away and `?unplug=0` brings
-    /// back
+    /// Play on and record from pretend devices (browser tests, #203, #202): "Speakers" and
+    /// "Headphones", "Microphone" and "USB interface". `POST /api/fake-audio` changes them
+    /// (`?unplug=1|0` the headphones, `?input=unplugged|denied|back` the interface,
+    /// `?strings=40:21,45:-3` the strings strummed on it: MIDI note and cents)
     #[arg(long)]
     fake_audio: bool,
     /// Where the autosave journal and the session (open song, view) are kept; without it,
@@ -317,19 +324,14 @@ fn parse_fake_updates(text: &str) -> Result<updates::Mode, String> {
 /// The pretend updates, when asked for.
 static FAKE_UPDATES: std::sync::OnceLock<updates::FakeUpdates> = std::sync::OnceLock::new();
 
-/// The pretend output devices, when asked for.
-static FAKE_AUDIO: std::sync::OnceLock<workspace::FakeOutputs> = std::sync::OnceLock::new();
-
-fn headphones() -> workspace::FakeDevice {
-    workspace::FakeDevice::new("headphones", "Headphones", 44_100)
-}
+/// The pretend sound devices, when asked for.
+static FAKE_AUDIO: std::sync::OnceLock<fakeaudio::FakeAudio> = std::sync::OnceLock::new();
 
 fn main() -> Result<()> {
     let args = Args::parse();
-    let fake_outputs = args.fake_audio.then(|| {
-        let speakers = workspace::FakeDevice::new("speakers", "Speakers", 48_000);
-        FAKE_AUDIO.get_or_init(|| workspace::FakeOutputs::new(vec![speakers, headphones()]))
-    });
+    let fake_audio = args
+        .fake_audio
+        .then(|| FAKE_AUDIO.get_or_init(fakeaudio::FakeAudio::new));
     if let Some(mode) = args.fake_updates {
         let _ = FAKE_UPDATES.set(updates::FakeUpdates::new(mode));
     }
@@ -342,7 +344,8 @@ fn main() -> Result<()> {
     let options = Options {
         soundfont: args.soundfont.clone(),
         kit: args.kit.clone(),
-        fake_outputs: fake_outputs.cloned(),
+        fake_outputs: fake_audio.map(|a| a.outputs.clone()),
+        fake_inputs: fake_audio.map(|a| a.inputs.clone()),
         ..Options::default()
     };
     let app = Arc::new(App::new(
@@ -447,6 +450,9 @@ const ROUTES: &[(&str, &str, &str)] = &[
     ("GET", "/api/audio-output", "audio_output"),
     ("POST", "/api/audio-output", "set_audio_output"),
     ("POST", "/api/audio-output/test", "test_sound"),
+    ("GET", "/api/audio-inputs", "audio_inputs"),
+    ("GET", "/api/tuner", "tuner"),
+    ("POST", "/api/tuner/stop", "tuner_stop"),
     ("GET", "/api/mixer", "mixer"),
     ("POST", "/api/mixer", "set_mixer"),
     ("GET", "/api/plugins", "plugins"),
@@ -578,11 +584,8 @@ fn answer(app: &Arc<App>, ui: &Path, method: &str, target: &str, body: &[u8]) ->
             let Some(fake) = FAKE_AUDIO.get() else {
                 return (404, "text/plain", b"no pretend devices".to_vec()).into();
             };
-            fake.unplug("headphones");
-            if args.get("unplug").and_then(|v| v.as_str()) == Some("0") {
-                fake.plug(headphones());
-            }
-            return (204, "text/plain", Vec::new()).into();
+            let recording = format!("{{\"recording\":{}}}", fake.change(&args));
+            return (200, "application/json", recording.into_bytes()).into();
         }
         ("POST", "/api/report") => {
             let kind = query.strip_prefix("kind=").unwrap_or("report");

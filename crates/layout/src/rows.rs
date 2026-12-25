@@ -31,11 +31,16 @@ pub(crate) enum Row {
     Notes,
     Whammy,
     Vibrato,
+    /// Vibrato with the whammy bar.
+    BarVibrato,
     Harmonic,
     PalmMute,
     LetRing,
-    /// Trills, slap, pop, tap, pick strokes, fades.
+    Rasgueado,
+    /// Trills, slap, pop, tap, golpe, pick strokes, fades.
     Marks,
+    /// 8va and 15ma with their brackets.
+    OctaveAbove,
     Fermata,
     /// Free text on the beats.
     Text,
@@ -49,6 +54,8 @@ pub(crate) enum Row {
     Direction,
     Tempo,
     Section,
+    /// 8vb and 15mb with their brackets.
+    OctaveBelow,
     /// Dynamics and hairpins.
     Dynamics,
     /// All lines of the lyrics.
@@ -60,13 +67,16 @@ pub(crate) enum Row {
 }
 
 /// The rows above a staff, from the staff outwards.
-pub(crate) const ABOVE: [Row; 15] = [
+pub(crate) const ABOVE: [Row; 18] = [
     Row::Whammy,
     Row::Vibrato,
+    Row::BarVibrato,
     Row::Harmonic,
     Row::PalmMute,
     Row::LetRing,
+    Row::Rasgueado,
     Row::Marks,
+    Row::OctaveAbove,
     Row::Fermata,
     Row::Text,
     Row::BarNumber,
@@ -79,7 +89,7 @@ pub(crate) const ABOVE: [Row; 15] = [
 ];
 
 /// The rows below a staff, from the staff outwards.
-pub(crate) const BELOW: [Row; 2] = [Row::Dynamics, Row::Lyrics];
+pub(crate) const BELOW: [Row; 3] = [Row::OctaveBelow, Row::Dynamics, Row::Lyrics];
 
 /// How many rows a staff has.
 pub(crate) const ROWS: usize = Row::Brace as usize + 1;

@@ -38,7 +38,9 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
-use model::{Bar, Choice, Id, InstrumentKind, Score, Stylesheet, Switch, TextStyle, TimelineBar};
+use model::{
+    Bar, Choice, Id, InstrumentKind, OctaveSign, Score, Stylesheet, Switch, TextStyle, TimelineBar,
+};
 use timing::Rational;
 
 mod access;
@@ -79,9 +81,13 @@ pub enum StaffKind {
     Tab,
     /// Five lines, drum notation.
     Percussion,
+    /// The rhythm alone: a slash for each beat of the first voice (#176). It has the room of a
+    /// five-line staff, of which only the middle line is drawn ([`StaffLayout::drawn_lines`]).
+    Slash,
 }
 
-/// One drawn staff. A staff of the score can be drawn twice: as standard notation and as tab.
+/// One drawn staff. A staff of the score can be drawn as slashes, as standard notation and as tab,
+/// one below the other.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct StaffLayout {
     pub kind: StaffKind,
@@ -105,6 +111,14 @@ impl StaffLayout {
     pub fn middle(&self) -> f32 {
         (self.top + self.bottom()) / 2.0
     }
+
+    /// Which of its lines, counted from the top, are drawn.
+    pub fn drawn_lines(&self) -> std::ops::Range<u8> {
+        match self.kind {
+            StaffKind::Slash => self.lines / 2..self.lines / 2 + 1,
+            _ => 0..self.lines,
+        }
+    }
 }
 
 /// A staff of the score and the staves it is drawn as.
@@ -118,10 +132,40 @@ pub struct ModelStaff {
     /// [`StaffKind::Percussion`].
     pub standard: Option<usize>,
     pub tab: Option<usize>,
+    /// The staff of slashes above them (#176).
+    pub slash: Option<usize>,
     pub has_regions: bool,
     /// Its standard notation is written an octave above the sound (guitars and basses,
     /// `model::Instrument::written_octave_up`).
     pub octave_up: bool,
+}
+
+impl ModelStaff {
+    /// The staves it is drawn as, from the top.
+    pub(crate) fn drawn(&self) -> impl Iterator<Item = usize> + use<> {
+        self.slash.into_iter().chain(self.standard).chain(self.tab)
+    }
+
+    /// The topmost one: chords, texts and fermatas are above it.
+    pub(crate) fn top_staff(&self) -> Option<usize> {
+        self.drawn().next()
+    }
+
+    /// The one that shows the notes on lines, if any: `standard`, or the slashes when they stand
+    /// alone.
+    pub fn on_lines(&self) -> Option<usize> {
+        self.standard.or(self.slash.filter(|_| self.tab.is_none()))
+    }
+
+    /// The one with the dynamics and lyrics below it.
+    pub(crate) fn sung_staff(&self) -> Option<usize> {
+        self.on_lines().or(self.tab)
+    }
+
+    /// The one with the playing techniques above it.
+    pub(crate) fn technique_staff(&self) -> Option<usize> {
+        self.tab.or(self.on_lines())
+    }
 }
 
 /// What the score marks as probably wrong (#203), in the colour [`display::color::ERROR`].

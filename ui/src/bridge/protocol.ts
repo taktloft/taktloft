@@ -66,6 +66,15 @@ export enum StaffKind {
   Standard = 0,
   Tab = 1,
   Percussion = 2,
+  /** One line with slashes for the rhythm (#176). */
+  Slash = 3,
+}
+
+/** The lines of a staff that are drawn, from the top: a slash staff has the middle one of its
+ *  five. */
+export function drawnLines(staff: Staff): number[] {
+  if (staff.kind === StaffKind.Slash) return [Math.floor(staff.lines / 2)];
+  return Array.from({ length: staff.lines }, (_, line) => line);
 }
 
 export interface Staff {

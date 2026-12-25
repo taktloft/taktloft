@@ -56,8 +56,6 @@ check("the groove's eight beats have notes", played !== null);
 
 const band = "Guitar,Bass,Drums";
 check("a Guitar Pro 3 file opens", await open("import-guitar-pro-3.gp3", band));
-const said = page.waitForFunction((t) => document.body.innerText.includes(t), `${LEFT_OUT} vibrato of whole beats.`, { timeout: 5000 });
-check("the message names what is missing", (await said.catch(() => null)) !== null);
 for (const name of ["import-guitar-pro-4.gp4", "import-tuxguitar.tg", "import-tuxguitar-1.2.tg"]) {
   check(`${name} opens`, await open(name, band));
 }

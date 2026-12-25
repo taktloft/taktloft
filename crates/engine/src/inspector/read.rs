@@ -3,17 +3,18 @@
 
 //! What the inspector reads: tracks, bars, beats and notes (the types of [`crate::api`]).
 
+use document::BeatRef;
 use model::{
-    Beat, Fade, Grace, Hairpin, Id, InstrumentKind, Note, Score, Slap, Stroke, StrokeDirection,
-    StrokeKind, Track, articulation, slide,
+    Beat, Fade, Grace, Hairpin, Id, InstrumentKind, Note, OctaveSign, Rasgueado, Score, Slap,
+    Stroke, StrokeDirection, StrokeKind, Track, Vibrato, articulation, slide,
 };
 use timing::Rational;
 
 use crate::api::{
-    BarJson, BeatsJson, DurationJson, FEEL_NAMES, GRID_NAMES, GrooveJson, GrooveSectionJson,
-    InstrumentJson, JUMP_NAMES, KeyJson, NotationJson, NotesJson, PieceJson, SIMILE_NAMES,
-    SectionJson, StaffJson, StrumJson, TARGET_NAMES, TempoJson, TrackJson, duration_json,
-    dynamic_name, tri,
+    BarJson, BeatsJson, CLEF_NAMES, ClefJson, DurationJson, FEEL_NAMES, GRID_NAMES, GrooveJson,
+    GrooveSectionJson, InstrumentJson, JUMP_NAMES, KeyJson, NotationJson, NotesJson, PieceJson,
+    SIMILE_NAMES, SectionJson, StaffJson, StrumJson, TARGET_NAMES, TempoJson, TrackJson, Tri,
+    duration_json, dynamic_name, tri,
 };
 use crate::edit::{self, CursorRef};
 use crate::{Error, techniques};
@@ -49,6 +50,7 @@ pub(super) fn track_json(index: usize, track: &Track) -> TrackJson {
         notation: NotationJson {
             standard: track.notation.standard,
             tab: track.notation.tab,
+            slash: track.notation.slash,
         },
         humanize: track.humanize.percent(),
         adrian_mode: track.humanize.is_adrian(),
@@ -134,6 +136,10 @@ pub(super) fn bar_json(score: &Score, index: usize, cursor: &CursorRef) -> BarJs
             accidentals: bar.key_signature.accidentals,
             minor: bar.key_signature.minor,
         },
+        clef: edit::clef::at(score, cursor).map(|(clef, octaves)| ClefJson {
+            name: CLEF_NAMES[clef as usize].into(),
+            octaves,
+        }),
         tempo: in_effect.map(|c| TempoJson {
             beats_per_minute: c.beats_per_minute,
             beat_unit: [c.beat_unit.num(), c.beat_unit.den()],
@@ -213,6 +219,17 @@ fn strum_json(beats: &[Beat]) -> Option<StrumJson> {
     })
 }
 
+fn vibrato_name(vibrato: Option<Vibrato>) -> Option<String> {
+    vibrato.map(|v| lower_first(v.name()))
+}
+
+/// Whether a legato slur is over the beats: over several of a voice it ends at the last one.
+pub(super) fn legato(targets: &[(BeatRef, Beat)]) -> Tri<bool> {
+    let inside = targets.iter().enumerate();
+    let inside = inside.filter(|&(n, _)| !super::effects::slur_ends(targets, n));
+    tri(inside.map(|(_, (_, beat))| beat.marks.legato))
+}
+
 pub(super) fn beats_json(beats: &[Beat]) -> BeatsJson {
     BeatsJson {
         count: beats.len(),
@@ -242,6 +259,7 @@ pub(super) fn beats_json(beats: &[Beat]) -> BeatsJson {
                 Hairpin::Decrescendo => "decrescendo",
             })
         })),
+        octave: tri(beats.iter().map(|b| b.marks.octave.map(OctaveSign::name))),
         slap: tri(beats.iter().map(|b| {
             b.marks.slap.map(|s| match s {
                 Slap::Tap => "tap",
@@ -255,6 +273,13 @@ pub(super) fn beats_json(beats: &[Beat]) -> BeatsJson {
         whammy_points: tri(beats
             .iter()
             .map(|b| techniques::points_json(b.marks.whammy.as_ref()))),
+        slashed: tri(beats.iter().map(|b| b.marks.slashed)),
+        bar_vibrato: tri(beats.iter().map(|b| vibrato_name(b.marks.bar_vibrato))),
+        rasgueado: tri(beats.iter().map(|b| b.marks.rasgueado.map(Rasgueado::name))),
+        golpe: tri(beats
+            .iter()
+            .map(|b| b.marks.golpe.map(|g| lower_first(g.name())))),
+        legato: tri(beats.iter().map(|b| b.marks.legato)),
         chord: tri(beats.iter().map(|b| b.chord.map(|c| c.to_string()))),
         // The syllable of each lyric line (always five entries), and whether the beat can
         // carry one (a struck note: no rest, grace beat or tied note).
@@ -281,7 +306,7 @@ pub(super) fn notes_json(notes: &[Note]) -> NotesJson {
         let_ring: flag(|n| n.effects.let_ring),
         dead: flag(|n| n.effects.dead),
         ghost: flag(|n| n.effects.ghost),
-        vibrato: flag(|n| n.effects.vibrato),
+        vibrato: tri(notes.iter().map(|n| vibrato_name(n.effects.vibrato))),
         hammer_pull: flag(|n| n.effects.hammer_pull),
         tapped: flag(|n| n.effects.tapped),
         tied: flag(|n| n.tied),
@@ -305,6 +330,14 @@ pub(super) fn notes_json(notes: &[Note]) -> NotesJson {
                 "shift"
             } else {
                 "none"
+            }
+        })),
+        pick_scrape: tri(notes.iter().map(|n| {
+            let f = n.effects.slide_flags;
+            if f & slide::SCRAPE_DOWN != 0 {
+                Some("down")
+            } else {
+                (f & slide::SCRAPE_UP != 0).then_some("up")
             }
         })),
         harmonic: tri(notes

@@ -1,15 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Taktloft contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The tile for any tuplet (#181), after those for the usual ones: it opens a row for the ratio,
-// and for whether the tuplet goes inside the one the beats are in. A component of its own, so
-// that it can stand wherever the note values do.
+// The tile for any tuplet (#181), after those for the usual ones: it opens a box for the ratio,
+// and for whether the tuplet goes inside the one the beats are in.
 
-import { createEffect, createMemo, createSignal, on, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, on, onCleanup, Show } from "solid-js";
 import type { DurationJson } from "../../bridge/api";
 import { m } from "../../i18n";
-import { otherTuplet, runItem } from "../edit-tiles";
+import { type Item, itemState, otherTuplet, runItem } from "../edit-tiles";
 import { PaletteButton } from "../palette";
+import { Popover } from "../popover";
 import { Check, keepTyped, Row } from "./fields";
 import { useInspection } from "./inspection";
 
@@ -19,32 +19,66 @@ const MAX = 64;
 const INSIDE = 1;
 const SET = 2;
 
-const [open, setOpen] = createSignal(false);
+/** Which ratio the box is open for: any, or that of a tuplet inside the one the beats are in. */
+const [open, setOpen] = createSignal<"any" | "inside" | null>(null);
+
+/** The tile as a sign with its name, behind the note values' ▾. */
+export const anyTuplet: Item = {
+  label: () => m.tupletOther(),
+  name: () => m.signAnyTuplet(),
+  sign: "anyTuplet",
+  run: () => setOpen("any"),
+  state: otherTuplet,
+};
+
+export const nestedTuplet: Item = {
+  label: () => m.tupletNested(),
+  name: () => m.signNestedTuplet(),
+  sign: "nestedTuplet",
+  run: () => setOpen("inside"),
+};
 
 export function TupletTile() {
   const data = useInspection();
-  const state = () => {
-    const d = data();
-    return d ? otherTuplet(d) : undefined;
-  };
+  const state = () => itemState(anyTuplet, data());
+  let button!: HTMLButtonElement;
+  onCleanup(() => setOpen(null));
   return (
     <>
       <PaletteButton
-        label={() => m.tupletOther()}
-        text={() => m.tupletOtherShort()}
+        ref={(element) => (button = element)}
+        label={anyTuplet.label}
+        sign={anyTuplet.sign}
         pressed={() => state() === true}
         mixed={() => state() === "mixed"}
-        expanded={open}
-        onPress={() => setOpen(!open())}
+        expanded={() => open() !== null}
+        onPress={() => setOpen(open() === null ? "any" : null)}
       />
       <Show when={open()}>
-        <TupletFields />
+        <Popover
+          anchor={button}
+          label={m.tupletTitle()}
+          width={280}
+          place="beside"
+          onClose={(refocus) => {
+            setOpen(null);
+            if (refocus) button.focus({ preventScroll: true });
+          }}
+        >
+          <TupletFields
+            inside={open() === "inside"}
+            onDone={() => {
+              setOpen(null);
+              button.focus({ preventScroll: true });
+            }}
+          />
+        </Popover>
       </Show>
     </>
   );
 }
 
-function TupletFields() {
+function TupletFields(props: { inside: boolean; onDone: () => void }) {
   const data = useInspection();
   /** The beats' durations; empty while none is there. */
   const durations = (): DurationJson[] => {
@@ -56,7 +90,7 @@ function TupletFields() {
   const shownActual = createMemo(() => first()?.tuplet?.[0] ?? 5);
   const shownNormal = createMemo(() => first()?.tuplet?.[1] ?? 3);
   const shownOuter = createMemo(() => first()?.outerTuplet?.join(":") ?? null);
-  const [ticked, setTicked] = createSignal<boolean | null>(null);
+  const [ticked, setTicked] = createSignal<boolean | null>(props.inside ? true : null);
   // What the beats have shows again once it changed.
   createEffect(on([shownActual, shownNormal, shownOuter], () => setTicked(null), { defer: true }));
   const inside = () => first() !== null && (ticked() ?? shownOuter() !== null);
@@ -64,6 +98,7 @@ function TupletFields() {
   let normal!: HTMLInputElement;
   const edit = (a: number, b: number, c: number) => {
     runItem({ code: "ToggleTuplet", a, b, c });
+    props.onDone();
   };
   const set = () => {
     // A number that can't be is shown as such, and nothing changes.
@@ -71,7 +106,10 @@ function TupletFields() {
     edit(Number(actual.value), Number(normal.value), SET + (inside() ? INSIDE : 0));
   };
   const onEnter = (event: KeyboardEvent) => {
-    if (event.key === "Enter") set();
+    if (event.key !== "Enter") return;
+    // Else it also presses the tile, which gets the focus, and opens the box again.
+    event.preventDefault();
+    set();
   };
   return (
     <div class="edit-fields edit-tuplet" data-field="tuplet">

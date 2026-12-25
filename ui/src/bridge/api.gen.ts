@@ -5,70 +5,10 @@
 // Don't edit: change the Rust side and write it again. `./build.sh check` fails when this file
 // is out of date.
 
+import type { NoteValueName, DynamicName, OctaveName, VibratoName, GolpeName, RasgueadoName, ClefName, SimileName, FermataName, TargetName, JumpName, TripletFeel, SwingGridName, GrooveTemplateName, DrumGroupId, InstrumentId, CurveShapeName, AutomationTargetName, BendKind, WhammyKind } from "./names.gen";
 import type { StylesheetChange, StylesheetJson } from "./stylesheet.gen";
 
-// ---- Names (crates/engine/src/api.rs, automation.rs, techniques.rs and the model) ----
-
-/** A note value. */
-export type NoteValueName = "long" | "doubleWhole" | "whole" | "half" | "quarter" | "eighth" | "sixteenth" | "thirtySecond" | "sixtyFourth" | "oneHundredTwentyEighth" | "twoHundredFiftySixth";
-
-/** The dynamics, softest first. */
-export const DYNAMIC_NAMES = ["ppp", "pp", "p", "mp", "mf", "f", "ff", "fff"] as const;
-export type DynamicName = (typeof DYNAMIC_NAMES)[number];
-
-/** A simile sign: for one bar or for two. */
-export type SimileName = "single" | "double";
-
-/** A fermata: the triangle, the round sign, the square one. */
-export type FermataName = "short" | "medium" | "long";
-
-/** A navigation mark on a bar. */
-export type TargetName = "coda" | "doubleCoda" | "segno" | "segnoSegno" | "fine";
-
-/** A jump at the end of a bar. */
-export type JumpName = "daCapo" | "daCapoAlCoda" | "daCapoAlDoubleCoda" | "daCapoAlFine" | "dalSegno" | "dalSegnoAlCoda" | "dalSegnoAlDoubleCoda" | "dalSegnoAlFine" | "dalSegnoSegno" | "dalSegnoSegnoAlCoda" | "dalSegnoSegnoAlDoubleCoda" | "dalSegnoSegnoAlFine" | "daCoda" | "daDoubleCoda";
-
-/** A bar's triplet feel. */
-export type TripletFeel = "none" | "triplet8th" | "triplet16th" | "dotted8th" | "dotted16th" | "scottish8th" | "scottish16th";
-
-/** The grid a section's swing applies to. */
-export type SwingGridName = "eighth" | "sixteenth";
-
-/** The groove templates. */
-export const GROOVE_TEMPLATES = ["laidBack", "pushed", "funk16ths", "hipHop", "shuffle", "bossaNova", "reggaeOneDrop", "backbeat"] as const;
-export type GrooveTemplateName = (typeof GROOVE_TEMPLATES)[number];
-
-/** The drum grid's groups: a drum or cymbal of the set, or percussion (issue #338). */
-export type DrumGroupId = "crash" | "china" | "splash" | "ride" | "hiHat" | "toms" | "snare" | "kick" | "percussion";
-
-/** The General MIDI instruments of the catalogue: the 128 programs and the drum kit. */
-export type InstrumentId = "acoustic-grand-piano" | "bright-acoustic-piano" | "electric-grand-piano" | "honky-tonk-piano" | "electric-piano-1" | "electric-piano-2" | "harpsichord" | "clavinet" | "celesta" | "glockenspiel" | "music-box" | "vibraphone" | "marimba" | "xylophone" | "tubular-bells" | "dulcimer" | "drawbar-organ" | "percussive-organ" | "rock-organ" | "church-organ" | "reed-organ" | "accordion" | "harmonica" | "tango-accordion" | "nylon-guitar" | "steel-guitar" | "jazz-guitar" | "clean-guitar" | "muted-guitar" | "overdriven-guitar" | "distortion-guitar" | "guitar-harmonics" | "acoustic-bass" | "finger-bass" | "pick-bass" | "fretless-bass" | "slap-bass-1" | "slap-bass-2" | "synth-bass-1" | "synth-bass-2" | "violin" | "viola" | "cello" | "contrabass" | "tremolo-strings" | "pizzicato-strings" | "orchestral-harp" | "timpani" | "string-ensemble-1" | "string-ensemble-2" | "synth-strings-1" | "synth-strings-2" | "choir-aahs" | "voice-oohs" | "synth-voice" | "orchestra-hit" | "trumpet" | "trombone" | "tuba" | "muted-trumpet" | "french-horn" | "brass-section" | "synth-brass-1" | "synth-brass-2" | "soprano-sax" | "alto-sax" | "tenor-sax" | "baritone-sax" | "oboe" | "english-horn" | "bassoon" | "clarinet" | "piccolo" | "flute" | "recorder" | "pan-flute" | "blown-bottle" | "shakuhachi" | "whistle" | "ocarina" | "lead-1-square" | "lead-2-sawtooth" | "lead-3-calliope" | "lead-4-chiff" | "lead-5-charang" | "lead-6-voice" | "lead-7-fifths" | "lead-8-bass-and-lead" | "pad-1-new-age" | "pad-2-warm" | "pad-3-polysynth" | "pad-4-choir" | "pad-5-bowed" | "pad-6-metallic" | "pad-7-halo" | "pad-8-sweep" | "fx-1-rain" | "fx-2-soundtrack" | "fx-3-crystal" | "fx-4-atmosphere" | "fx-5-brightness" | "fx-6-goblins" | "fx-7-echoes" | "fx-8-sci-fi" | "sitar" | "banjo" | "shamisen" | "koto" | "kalimba" | "bagpipe" | "fiddle" | "shanai" | "tinkle-bell" | "agogo" | "steel-drums" | "woodblock" | "taiko-drum" | "melodic-tom" | "synth-drum" | "reverse-cymbal" | "guitar-fret-noise" | "breath-noise" | "seashore" | "bird-tweet" | "telephone-ring" | "helicopter" | "applause" | "gunshot" | "drum-kit";
-
-/** The families of the instrument catalogue: the 16 of General MIDI, and the drums. */
-export type InstrumentFamilyId = "piano" | "chromatic-percussion" | "organ" | "guitar" | "bass" | "strings" | "ensemble" | "brass" | "reed" | "pipe" | "synth-lead" | "synth-pad" | "synth-effects" | "ethnic" | "percussive" | "sound-effects" | "drums";
-
-/** The shape of the curve between two automation points. */
-export type CurveShapeName = "step" | "linear" | "exponential" | "sCurve";
-
-/** What an automation lane controls. */
-export type AutomationTargetName = "masterVolume" | "trackVolume" | "trackPan";
-
-/** The bend presets. */
-export const BEND_KINDS = ["bend", "bendRelease", "preBend", "preBendRelease", "release"] as const;
-export type BendKind = (typeof BEND_KINDS)[number];
-
-/** The whammy-bar presets. */
-export const WHAMMY_KINDS = ["dive", "dip", "hold", "release"] as const;
-export type WhammyKind = (typeof WHAMMY_KINDS)[number];
-
-/** The sizes of bends, in hundredths of a whole tone (100 = a whole tone). */
-export const BEND_AMOUNTS = [25, 50, 100, 150, 200, 300] as const;
-
-/** The sizes of the whammy bar's presets, in hundredths of a whole tone. */
-export const WHAMMY_AMOUNTS = [50, 100, 150, 200, 250] as const;
-
-/** How many times a repeated range can be played (the engine's limit). */
-export const MAX_REPEAT = 32;
+export * from "./names.gen";
 
 // ---- Requests (crates/engine/src/api.rs) ----
 
@@ -126,6 +66,16 @@ export type KeyJson = {
   minor: boolean;
 };
 
+/** A clef as it is written. */
+export type ClefJson = {
+  name: ClefName;
+  /**
+   * How many octaves the notes sound above what is written: -1 with a small 8 under the
+   * clef, 2 with a 15 over it.
+   */
+  octaves: number;
+};
+
 export type TempoJson = {
   beatsPerMinute: number;
   /** The beat's length in whole notes, as `[numerator, denominator]` (a quarter: `[1, 4]`). */
@@ -167,7 +117,8 @@ export type PartialNoteFx = {
   letRing?: boolean | null;
   dead?: boolean | null;
   ghost?: boolean | null;
-  vibrato?: boolean | null;
+  /** By hand; `null` for none. */
+  vibrato?: VibratoName | null;
   hammerPull?: boolean | null;
   tapped?: boolean | null;
   tied?: boolean | null;
@@ -177,6 +128,8 @@ export type PartialNoteFx = {
   accent?: "none" | "accent" | "heavy";
   /** "none", "shift" or "legato". */
   slide?: "none" | "shift" | "legato";
+  /** The pick scrapes along the string, `null` for none (#185). */
+  pickScrape?: "down" | "up" | null;
   harmonic?: string | null;
   bend?: boolean | null;
   /** A bend preset (`crate::techniques`: kind and amount), `null` for none. */
@@ -218,6 +171,11 @@ export type PartialBeatFx = {
   fade?: string | null;
   /** "crescendo" or "decrescendo", `null` for none. */
   hairpin?: string | null;
+  /**
+   * The octave sign (#178), `null` for none. The notes sound as before: they are written an
+   * octave or two away.
+   */
+  octave?: OctaveName | null;
   slap?: string | null;
   grace?: string | null;
   /** A whammy-bar preset (`crate::techniques`: kind and amount), `null` for none. */
@@ -227,6 +185,19 @@ export type PartialBeatFx = {
    * below the pitch), `null` for none.
    */
   whammyPoints?: Array<[number, number]> | null;
+  /** The beat is written with slash noteheads (#176). */
+  slashed?: boolean | null;
+  /** A vibrato with the whammy bar, `null` for none (#185). */
+  barVibrato?: VibratoName | null;
+  /** The pattern of a rasgueado, `null` for none. */
+  rasgueado?: RasgueadoName | null;
+  /** The finger of a knock on the guitar's top, `null` for none. */
+  golpe?: GolpeName | null;
+  /**
+   * A slur for legato playing: from a beat to the one after it, or over several beats of a
+   * selection.
+   */
+  legato?: boolean | null;
 };
 
 /**
@@ -294,8 +265,8 @@ export type PartialTrackJson = {
    * saved with the lanes in the same step; without `drumLanes`, with the saved ones.
    */
   drumCollapsed?: Array<DrumGroupId>;
-  /** Which notation the track shows (issue #141). */
-  notation?: NotationJson | null;
+  /** Which notation the track shows (issue #141); what is absent stays as it is. */
+  notation?: PartialNotationJson | null;
   /**
    * How much the track's player varies timing, strength and touch, in percent, 0 (exact)
    * to 100; a new track starts at 50 (#606).
@@ -323,10 +294,20 @@ export type PartialTrackJson = {
   instrument?: InstrumentId;
 };
 
-/** Which notation a track shows: standard notation, tab or both (issue #141). */
+/**
+ * Which notation a track shows: standard notation, tab or both (issue #141), and a staff of
+ * slashes with the rhythm (#176).
+ */
 export type NotationJson = {
   standard: boolean;
   tab: boolean;
+  slash: boolean;
+};
+
+export type PartialNotationJson = {
+  standard?: boolean | null;
+  tab?: boolean | null;
+  slash?: boolean | null;
 };
 
 /**
@@ -428,6 +409,11 @@ export type Changes = {
   beatEffects?: PartialBeatFx | null;
   timeSignature?: SignatureChange<[number, number]> | null;
   keySignature?: SignatureChange<KeyJson> | null;
+  /**
+   * The clef (#177) of the target's bar in its staff; with several bars selected, of those
+   * in the selection's staves, whatever `scope` is.
+   */
+  clef?: SignatureChange<ClefJson> | null;
   /** Polymeter: the meter of the target's staff. */
   meter?: MeterChange | null;
   /** `null` removes the tempo change at the target's bar. */
@@ -729,6 +715,8 @@ export type BarJson = {
   id: string;
   timeSignature: [number, number];
   keySignature: KeyJson;
+  /** The clef of the bar in the cursor's staff; null without a five-line staff, and for drums. */
+  clef: ClefJson | null;
   tempo: TempoJson | null;
   tempoChangeHere: string | null;
   section: SectionJson | null;
@@ -799,10 +787,19 @@ export type BeatsJson = {
   fade: Tri<string | null>;
   /** "crescendo" or "decrescendo" (issue #136). */
   hairpin: Tri<string | null>;
+  /** The octave sign (#178). */
+  octave: Tri<OctaveName | null>;
   slap: Tri<string | null>;
   whammy: Tri<CurvePreset | null>;
   /** The whammy-bar curve's points (see `CurvePoint`), null for none. */
   whammyPoints: Tri<Array<[number, number]> | null>;
+  /** Slash noteheads (#176). */
+  slashed: Tri<boolean>;
+  barVibrato: Tri<VibratoName | null>;
+  rasgueado: Tri<RasgueadoName | null>;
+  golpe: Tri<GolpeName | null>;
+  /** Under a legato slur; that the last of several beats goes on doesn't count (#185). */
+  legato: Tri<boolean>;
   /** The ID of the beat's chord (one of `Inspection.chords`). */
   chord: Tri<string | null>;
   /** The syllable of each of the five lyric lines. */
@@ -819,7 +816,7 @@ export type NotesJson = {
   letRing: Tri<boolean>;
   dead: Tri<boolean>;
   ghost: Tri<boolean>;
-  vibrato: Tri<boolean>;
+  vibrato: Tri<VibratoName | null>;
   hammerPull: Tri<boolean>;
   tapped: Tri<boolean>;
   tied: Tri<boolean>;
@@ -827,6 +824,7 @@ export type NotesJson = {
   tenuto: Tri<boolean>;
   accent: Tri<"none" | "accent" | "heavy">;
   slide: Tri<"none" | "shift" | "legato">;
+  pickScrape: Tri<"down" | "up" | null>;
   harmonic: Tri<string | null>;
   bend: Tri<boolean>;
   bendPreset: Tri<CurvePreset | null>;

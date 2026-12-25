@@ -411,7 +411,7 @@ impl Writer {
         let notes = self.line(QUARTER, &[(4, 15), (5, 12), (4, 12), (4, 15)]);
         self.put(GUITAR, 43, vec![notes]);
         self.effects(GUITAR, 43, 0).bend = Some(bend(100.0));
-        self.effects(GUITAR, 43, 1).vibrato = true;
+        self.effects(GUITAR, 43, 1).vibrato = Some(model::Vibrato::Slight);
         self.effects(GUITAR, 43, 2).slide_flags = slide::SHIFT;
         // Palm mutes, then dead notes.
         let notes = [
@@ -606,6 +606,7 @@ fn track(ids: &mut IdGen, at: usize, name: &str, short: &str, instrument: &str) 
     let setup = &entry.staves()[0];
     let bar = Bar {
         simile: None,
+        clef_octave: None,
         clef: setup.clef,
         voices: Vec::new(),
     };

@@ -208,6 +208,7 @@ impl Converter {
             let measure = track.measures.get(index);
             converted.push(Bar {
                 simile: None,
+                clef_octave: None,
                 clef: match measure.map(|m| m.clef) {
                     _ if drums => model::Clef::Neutral,
                     Some(Clef::Bass) => model::Clef::Bass,
@@ -240,6 +241,7 @@ impl Converter {
             drum_lanes: None,
             humanize: Default::default(),
             notation: Notation {
+                slash: false,
                 standard: true,
                 tab: !drums,
             },

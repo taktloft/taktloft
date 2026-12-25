@@ -81,6 +81,8 @@ can change all of it while the music plays: it goes on from the same place.
   reacts faster, but no other program can play on that device while Taktloft uses it. If another
   program holds the device, Taktloft says so and shares it.
 
+- **Input** and **Concert pitch** are the tuner's: [Tune your instrument](/how-to/tune/).
+
 In a browser, these are the devices of the computer Taktloft runs on.
 
 ## Notation checks

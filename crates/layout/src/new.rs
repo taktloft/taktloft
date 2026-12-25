@@ -83,12 +83,16 @@ impl Layout {
                     kind,
                     standard: None,
                     tab: None,
+                    slash: None,
                     has_regions: !staff.regions.is_empty(),
                     octave_up: track.instrument.written_octave_up(),
                 };
                 let fretted = kind == InstrumentKind::Fretted && !staff.tuning.is_empty();
                 // The track's choice of notation (issue #141); only fretted staves have tab.
-                let (show_standard, show_tab) = track.notation.shown(fretted);
+                let shown = track.notation.shown(fretted);
+                let (show_standard, show_tab) = (shown.standard, shown.tab);
+                // One staff of slashes for a grand staff, above it.
+                let show_slash = shown.slash && (staff_index == 0 || !show_standard);
                 let uses = Uses::of(staff, style);
                 // The chords of the first staff go above the system's lanes; those of the
                 // others get room above their own top staff, inside its band.
@@ -115,6 +119,49 @@ impl Layout {
                     fermata = Some(y + FERMATA_BASELINE);
                     y += FERMATA_LANE;
                 }
+                if show_slash {
+                    first_edge.get_or_insert(y);
+                    let alone = !show_standard && !show_tab;
+                    let mut staff_lanes = Lanes::default();
+                    if alone {
+                        let edge;
+                        (staff_lanes, edge) = uses.stack(0.0);
+                        y -= edge;
+                        staff_lanes.shift(y);
+                    }
+                    let top = y + ABOVE_SLASH;
+                    staff_lanes.text = text.take();
+                    staff_lanes.fermata = fermata.take();
+                    staff_lanes.chord_name = chord_lanes.chord_name.take();
+                    staff_lanes.chord_diagram = chord_lanes.chord_diagram.take();
+                    entry.slash = Some(staves.len());
+                    staves.push(StaffLayout {
+                        kind: StaffKind::Slash,
+                        model,
+                        top,
+                        lines: 5,
+                        line_spacing: 1.0,
+                        joined: false,
+                    });
+                    y = top + 4.0 + BELOW_SLASH;
+                    if alone && uses.dynamics {
+                        staff_lanes.dynamics = Some(y + DYNAMICS_TAB_BASELINE);
+                        y += DYNAMICS_TAB_LANE;
+                    }
+                    if alone && uses.lyric_lines > 0 {
+                        staff_lanes.lyrics = Some(y + LYRIC_BASELINE);
+                        staff_lanes.lyric_lines = uses.lyric_lines;
+                        y += f32::from(uses.lyric_lines) * lyric_line;
+                    }
+                    lanes.push(staff_lanes);
+                }
+                let octaves = show_standard && kind != InstrumentKind::Drums;
+                let mut octave_above = None;
+                if uses.octave_above && octaves {
+                    first_edge.get_or_insert(y);
+                    octave_above = Some(y + OCTAVE_BASELINE);
+                    y += OCTAVE_LANE;
+                }
                 if show_standard {
                     // The skyline: how far the song's notes reach beyond the lines.
                     let (reach_above, reach_below) = if kind == InstrumentKind::Drums {
@@ -133,11 +180,18 @@ impl Layout {
                         ABOVE_STANDARD.max(reach_above + REACH_MARGIN)
                     };
                     let mut below = BELOW_STANDARD.max(reach_below + REACH_MARGIN);
+                    // The octave signs below the staff, and what comes after them.
+                    let mut under = (reach_below + REACH_MARGIN).max(DYNAMICS_CLEAR);
+                    let octave_below = (uses.octave_below && octaves).then(|| {
+                        let baseline = under + OCTAVE_BASELINE;
+                        under += OCTAVE_LANE;
+                        below = below.max(under);
+                        baseline
+                    });
                     // Dynamics right under the notes, inside the room below the staff when
                     // it is enough.
                     let dynamics = uses.dynamics.then(|| {
-                        let baseline =
-                            (reach_below + REACH_MARGIN).max(DYNAMICS_CLEAR) + DYNAMICS_BASELINE;
+                        let baseline = under + DYNAMICS_BASELINE;
                         below = below.max(baseline + DYNAMICS_DESCENT);
                         baseline
                     });
@@ -160,6 +214,8 @@ impl Layout {
                     staff_lanes.chord_diagram = chord_lanes.chord_diagram.take();
                     // Lyrics go below the standard notation when it is shown (below the
                     // tab it would be too far from the notes), else below the tab.
+                    staff_lanes.octave_above = octave_above;
+                    staff_lanes.octave_below = octave_below.map(|baseline| top + 4.0 + baseline);
                     staff_lanes.dynamics = dynamics.map(|baseline| top + 4.0 + baseline);
                     let lyrics_room = f32::from(uses.lyric_lines) * lyric_line;
                     if uses.lyric_lines > 0 {

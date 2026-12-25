@@ -342,7 +342,7 @@ impl<'a> Builder<'a, '_> {
             return (lanes.chord_name, lanes.chord_diagram);
         }
         let staff = &layout.model_staves[model];
-        match staff.standard.or(staff.tab) {
+        match staff.top_staff() {
             Some(drawn) => (
                 layout.lanes[drawn].chord_name,
                 layout.lanes[drawn].chord_diagram,
@@ -383,7 +383,7 @@ impl<'a> Builder<'a, '_> {
         let look = self.chord_look();
         let (name_lane, diagram_lane) = self.chord_lanes(model);
         let staff = &self.cx.layout.model_staves[model];
-        let Some(drawn) = staff.standard.or(staff.tab) else {
+        let Some(drawn) = staff.top_staff() else {
             return;
         };
         let found = self.shown_chords(model);
