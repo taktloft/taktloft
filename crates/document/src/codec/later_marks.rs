@@ -11,7 +11,7 @@ use model::{Beat, BeatMarks, Golpe, Rasgueado, Vibrato};
 // The later marks of a beat (version 11): a bit for each; what belongs to them follows in the
 // order of the bits. A new mark takes the next bit: what doesn't know it says that the file
 // is newer.
-const OCTAVE: u16 = 1 << 0;
+const OCTAVE: u16 = 1;
 const SLASHED: u16 = 1 << 1;
 const BAR_VIBRATO: u16 = 1 << 2;
 const RASGUEADO: u16 = 1 << 3;
