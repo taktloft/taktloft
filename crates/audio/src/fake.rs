@@ -143,7 +143,8 @@ impl FakeOutput {
 }
 
 impl FakeStream {
-    /// Calls `buffer` once per `period` until the stream is dropped or the device is `gone`.
+    /// Calls `buffer` once per `period`, never sooner, until the stream is dropped or the device
+    /// is `gone`.
     pub(crate) fn run(
         period: Duration,
         gone: Arc<AtomicBool>,
@@ -155,16 +156,16 @@ impl FakeStream {
         let thread = std::thread::Builder::new()
             .name("fake audio device".to_string())
             .spawn(move || {
-                let started = Instant::now();
-                let mut periods = 0_u32;
+                let mut next = Instant::now();
                 while !stopped.load(Ordering::Acquire) {
                     if gone.load(Ordering::Acquire) {
                         on_error(cpal::ErrorKind::DeviceNotAvailable);
                         return;
                     }
                     buffer(period);
-                    periods += 1;
-                    let next = started + period * periods;
+                    // A buffer that came too late is lost, as with a real device: caught up on, the
+                    // music would race on after every pause of a busy computer.
+                    next = (next + period).max(Instant::now());
                     std::thread::sleep(next.saturating_duration_since(Instant::now()));
                 }
             })
@@ -184,5 +185,37 @@ impl Drop for FakeStream {
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::mpsc;
+
+    use super::*;
+
+    #[test]
+    fn a_stream_that_was_held_up_does_not_catch_up() {
+        const PERIOD: Duration = Duration::from_millis(5);
+        let (sender, calls) = mpsc::channel();
+        let mut held_up = false;
+        let stream = FakeStream::run(
+            PERIOD,
+            Arc::default(),
+            move |_| {
+                if !held_up {
+                    std::thread::sleep(PERIOD * 40);
+                    held_up = true;
+                }
+                let _ = sender.send(Instant::now());
+            },
+            |_| {},
+        )
+        .unwrap();
+        let times: Vec<Instant> = calls.iter().take(21).collect();
+        drop(stream);
+        // The first comes at once; from then on there are 19 whole periods.
+        let taken = times[20].duration_since(times[0]);
+        assert!(taken >= PERIOD * 18, "20 buffers in {taken:?}");
     }
 }

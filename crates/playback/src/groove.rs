@@ -143,6 +143,22 @@ mod tests {
     }
 
     #[test]
+    fn a_pickup_has_the_loudness_of_the_end_of_the_bar() {
+        let feel = BarFeel {
+            gap: Rational::new(1, 16),
+            ..feel(Groove {
+                grid: SwingGrid::Eighth,
+                swing: Groove::straight(),
+                template: Some(GrooveTemplate::Funk16ths),
+                amount: 100,
+            })
+        };
+        // The second, third, fourth and first sixteenth of a beat.
+        let gains = [0, 1, 2, 3].map(|n| feel.gain(Rational::new(n, 16)));
+        assert_eq!(gains, [62, 100, 66, 112]);
+    }
+
+    #[test]
     fn fifty_percent_is_the_identity() {
         let f = swing_only(SwingGrid::Eighth, Groove::straight());
         for n in 0..32 {

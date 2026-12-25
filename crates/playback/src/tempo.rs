@@ -67,11 +67,9 @@ impl Segment {
     /// count-in before the first segment) the tempo is the segment's first: a ramp doesn't
     /// reach back (#636: extending it gave no time, or not a number).
     fn seconds_at(&self, x: f64) -> f64 {
-        if x < 0.0 {
-            // A fermata doesn't reach back either.
-            return x * WHOLE_AT_ONE_QPM / self.from_qpm;
-        }
-        self.stretch * self.unheld_seconds_at(x)
+        // A fermata doesn't reach back either.
+        let before = x.min(0.0) * WHOLE_AT_ONE_QPM / self.from_qpm;
+        before + self.stretch * self.unheld_seconds_at(x.max(0.0))
     }
 
     fn unheld_seconds_at(&self, x: f64) -> f64 {
@@ -85,10 +83,11 @@ impl Segment {
 
     /// Whole notes from the segment start after `t` seconds (inverse of `seconds_at`).
     fn position_at(&self, t: f64) -> f64 {
-        if t < 0.0 {
-            return t * self.from_qpm / WHOLE_AT_ONE_QPM;
-        }
-        let t = t / self.stretch;
+        let before = t.min(0.0) * self.from_qpm / WHOLE_AT_ONE_QPM;
+        before + self.unheld_position_at(t.max(0.0) / self.stretch)
+    }
+
+    fn unheld_position_at(&self, t: f64) -> f64 {
         if !self.ramps() {
             return t * self.from_qpm / WHOLE_AT_ONE_QPM;
         }
@@ -317,6 +316,27 @@ mod tests {
         // After the ramp the tempo stays at 180.
         let after = map.seconds(Rational::integer(5)) - map.seconds(Rational::integer(4));
         assert!((after - 240.0 / 180.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_hold_splits_a_segment_only_where_it_begins_or_ends_inside() {
+        let map = TempoMap::new(&[
+            point(Rational::ZERO, 120.0, false),
+            point(Rational::integer(2), 60.0, false),
+        ]);
+        let hold = |start, end| Held {
+            start,
+            end,
+            stretch: 2.0,
+        };
+        let starts = |map: &TempoMap| map.segments.iter().map(|s| s.start).collect::<Vec<_>>();
+        let (one, two, half) = (Rational::ONE, Rational::integer(2), Rational::new(1, 2));
+        let held = map.clone().held(&[hold(Rational::ZERO, one)]);
+        assert_eq!(starts(&held), [Rational::ZERO, one, two]);
+        let held = map.clone().held(&[hold(half, one)]);
+        assert_eq!(starts(&held), [Rational::ZERO, half, one, two]);
+        let held = map.held(&[hold(one, two)]);
+        assert_eq!(starts(&held), [Rational::ZERO, one, two]);
     }
 
     #[test]

@@ -136,12 +136,15 @@ check("and open at that size again", Math.abs(again.width - own.width) <= 2 && M
 await page.evaluate(() => localStorage.removeItem("floatSizes"));
 await page.click("#settings");
 await page.setViewportSize({ width: 640, height: 480 });
+// The window hears of its size a little later, and then changes to the small layout or back.
+await page.waitForFunction(() => document.body.dataset.compact === "true");
 await page.click("#settings");
 await page.waitForSelector(".settings");
 const box = await page.evaluate(() => document.querySelector(".settings").getBoundingClientRect().toJSON());
 check("a small window: as large as fits", box.left >= 0 && box.right <= 640 && box.bottom <= 480, box);
 await page.click("#settings");
 await page.setViewportSize({ width: 1440, height: 900 });
+await page.waitForFunction(() => !document.body.dataset.compact);
 await page.waitForTimeout(200);
 
 // They dock like any panel.
