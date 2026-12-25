@@ -92,6 +92,12 @@ export interface ViewState {
   tracks: number[] | null;
 }
 
+/** Where in a song one was: what comes back when its file is opened again (#206). The view mode
+ *  and the zoom are remembered on their own (main/songdata.ts, shell/memory.ts). */
+export type SongPlace = Pick<ViewState, "x" | "y" | "cursor" | "tracks">;
+/** Its key in what is remembered about the song. */
+export const PLACE_KEY = "place";
+
 /** The zoom a saved view has in today's unit (a view saved before #350 counted from 8 px per
  *  staff space, now it is 6.4). */
 export function viewZoom(state: ViewState): number {

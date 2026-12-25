@@ -9,7 +9,7 @@
 import { type Action, commandById, digitOf, type Resolved, resolve } from "./input";
 import { m } from "./i18n";
 import { installPasteSpecial } from "./pastespecial";
-import { EDIT_AFTER, EDIT_KEEP_FRET, EditCode, encodeSelection, type PasteOptions, sameId } from "./bridge/protocol";
+import { EDIT_AFTER, EDIT_KEEP_FRET, EditCode, encodeSelection, type PasteOptions, sameId, StaffKind } from "./bridge/protocol";
 import { popoutCaptureHandlers, popoutKeyHandlers } from "./popoutkeys";
 import type { CopyResult, Transport } from "./bridge/transport";
 import { DIGIT_WINDOW_MS, type Pos, type ScoreView, type SelectedNote } from "./view";
@@ -30,6 +30,9 @@ export interface EditorHooks {
    * goes on from there. */
   clickedPlace(): void;
   toggleLoop(): void;
+  /** The keys of the note value (+ and −) while the music plays: faster (1) or slower (-1).
+   * False when nothing plays: then they are the note value's. */
+  changeSpeed(direction: -1 | 1): boolean;
   toggleView(): void;
   /** The commands of the views and page zooms; false if `id` is another one. */
   viewCommand(id: string): boolean;
@@ -199,6 +202,12 @@ export function problemText(code: number, detail: string): string {
       return m.problemNoBeat();
     case 34:
       return m.problemDrumsDropped({ detail });
+    case 35:
+      return m.problemSimileFirst();
+    case 36:
+      return m.problemSimileLast();
+    case 37:
+      return m.problemSimileRegion();
     default:
       return m.problemUnknown({ code: String(code) });
   }
@@ -491,6 +500,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
     if (!action) return;
     if (hooks.startShown?.() && action.kind !== "newSong" && action.kind !== "reopenSong" && action.kind !== "open") return;
     event.preventDefault();
+    if (action.kind === "edit" && (action.code === "Shorter" || action.code === "Longer") && hooks.changeSpeed(action.code === "Shorter" ? 1 : -1)) return;
     if (action.kind === "digit") typeDigit(digitOf(event), event.timeStamp);
     else perform(action, event.timeStamp, event.repeat);
   }
@@ -761,6 +771,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
     const system = view.system;
     if (!hit || !system) return;
     const staff = system.staves[hit.drawn];
+    if (!staff) return;
     view.setCursor(hit.cursor);
     // On a beat: its bar, on its track, is selected (the same as a double-click in the track
     // overview). Where there is no beat (the end slot of a bar), it still adds a note (#471).
@@ -772,7 +783,9 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
     const cursor = view.cursorRef();
     if (!cursor) return;
     const time = event.timeStamp;
-    if (staff.kind === 1) {
+    // Slashes don't say which note it would be.
+    if (staff.kind === StaffKind.Slash) return;
+    if (staff.kind === StaffKind.Tab) {
       // A tab line: the note of the last fret typed.
       void view.edit(EditCode.SetFret, time, { a: view.lastFret });
     } else {

@@ -9,23 +9,29 @@ use model::{
     LocalBar, MasterBar, MeterRegion, Notation, Note, NoteEffects, NotePitch, NoteValue, Score,
     Staff, Track, TripletFeel, Tuplet, Voice,
 };
-use timing::TimeSignature;
+use timing::{Rational, TimeSignature};
 
 use crate::display::{color, quad_kind};
-use crate::glyphs::{Smufl, text_glyph};
-use crate::{Layout, Options, StaffKind};
+use crate::glyphs::{GlyphId, Smufl, text_glyph};
+use crate::{Column, Layout, Options, StaffKind};
 
+mod checks;
 mod chords;
+mod clefs;
 mod columns;
 mod corpus;
 mod dynamics;
+mod fermatas;
 mod hairpins;
 mod lanes;
 mod lyrics;
 mod notation;
 mod page;
+mod pickup;
 mod placement;
 mod regions;
+mod similes;
+mod slashes;
 mod staves;
 mod strokes;
 mod stylesheet;
@@ -78,6 +84,8 @@ fn fretted(string: u8, fret: u8) -> NotePitch {
 
 fn bar(beats: Vec<Beat>) -> Bar {
     Bar {
+        simile: None,
+        clef_octave: None,
         clef: Clef::Treble,
         voices: vec![Voice { slot: 0, beats }],
     }
@@ -96,6 +104,8 @@ fn master_bar(ids: &mut IdGen, time_signature: TimeSignature) -> MasterBar {
         triplet_feel: TripletFeel::None,
         double_bar: false,
         free_time: false,
+        fermatas: Vec::new(),
+        pickup: false,
     }
 }
 

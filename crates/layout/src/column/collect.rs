@@ -17,7 +17,7 @@ impl<'a> Builder<'a, '_> {
                         model,
                         master.id,
                         false,
-                        self.t0,
+                        (self.t0, self.t1 - self.t0),
                         master.time_signature,
                         false,
                         bar,
@@ -25,7 +25,7 @@ impl<'a> Builder<'a, '_> {
                 }
                 Some(timeline) => {
                     for (k, entry) in timeline.iter().enumerate() {
-                        let end = entry.start + entry.time_signature.bar_length();
+                        let end = entry.start + entry.length;
                         let overlaps = entry.start < self.t1 && end > self.t0;
                         if !(overlaps || entry.start == self.t0) {
                             continue;
@@ -38,7 +38,7 @@ impl<'a> Builder<'a, '_> {
                             model,
                             entry.id,
                             entry.region.is_some(),
-                            entry.start,
+                            (entry.start, entry.length),
                             entry.time_signature,
                             show,
                             entry.bar,
@@ -48,7 +48,7 @@ impl<'a> Builder<'a, '_> {
                             .is_some_and(|region| self.cx.flagged_regions.contains(&region))
                             && let Some(pushed) = self.bars.last_mut()
                         {
-                            pushed.overfull = true;
+                            pushed.wrong_length = self.cx.layout.options.checks.bars;
                         }
                     }
                 }
@@ -62,29 +62,43 @@ impl<'a> Builder<'a, '_> {
         model: usize,
         id: Id,
         local: bool,
-        start: Rational,
+        (start, length): (Rational, Rational),
         time_signature: TimeSignature,
         show_time_signature: bool,
         bar: &'a Bar,
     ) {
-        let length = time_signature.bar_length();
         let voices = bar.voices.iter().filter(|v| !v.beats.is_empty()).count();
-        let overfull = bar
-            .voices
-            .iter()
-            .any(|voice| voice.beats.iter().map(Beat::bar_fill).sum::<Rational>() > length);
+        let full = time_signature.bar_length();
+        let wrong_length = self.cx.layout.options.checks.bars && self.wrong_length(bar, length);
         self.bars.push(ColumnBar {
             model,
             id,
             local,
             start,
             end: start + length,
+            gap: full - length,
             time_signature,
             show_time_signature,
             bar,
             multi_voice: voices > 1,
-            overfull,
+            wrong_length,
         });
+    }
+
+    /// Whether the beats of `bar` don't add up to `length`: a voice has too many, or no voice
+    /// has enough (a second voice may stop early). A pickup bar is as long as its longest voice,
+    /// so another staff may stop before it; a bar with a simile sign has no beats.
+    fn wrong_length(&self, bar: &Bar, length: Rational) -> bool {
+        let longest = bar
+            .voices
+            .iter()
+            .map(model::Voice::length)
+            .max()
+            .unwrap_or(length);
+        let may_be_short = self.cx.score.is_pickup(self.index)
+            || self.cx.score.master_bars[self.index].free_time
+            || bar.beats().all(Beat::is_rest);
+        longest > length || (longest < length && !may_be_short)
     }
 
     pub(super) fn collect_slots(&mut self) {
@@ -149,7 +163,7 @@ impl<'a> Builder<'a, '_> {
                             beat,
                             onset: t,
                             event: 0,
-                            window: floor_div(t - bar.start, window),
+                            window: floor_div(t - bar.start + bar.gap, window),
                             graces: std::mem::take(&mut graces),
                             previous,
                             next,
@@ -171,6 +185,9 @@ impl<'a> Builder<'a, '_> {
         self.events.push((self.t0, EVENT_BEATS));
         for slot in &self.slots {
             self.events.push((slot.onset, EVENT_BEATS));
+        }
+        for fermata in self.fermatas() {
+            self.events.push((self.t0 + fermata.offset, EVENT_BEATS));
         }
         for bar in &self.bars {
             if bar.local && bar.start > self.t0 && bar.start < self.t1 {

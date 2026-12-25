@@ -225,11 +225,9 @@ impl Engine {
                 .iter()
                 .map(|l| lane_json(l, score))
                 .collect(),
-            bars: score
-                .master_bars
-                .iter()
-                .map(|b| {
-                    let length = b.time_signature.bar_length();
+            bars: (0..score.master_bars.len())
+                .map(|bar| {
+                    let length = score.bar_length(bar);
                     [length.num(), length.den()]
                 })
                 .collect(),

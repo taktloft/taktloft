@@ -42,8 +42,9 @@ mod tracks;
 use model::{AmpSpec, ChannelMix, InsertSpec, SoundSpec, StyleField, StyleValue};
 use model::{AutomationTarget, CurveShape};
 use model::{
-    Beat, BeatProperties, Chord, Clef, DrumLanes, Duration, Groove, Humanize, Id, Instrument,
-    MasterBarProperties, MetaField, MeterRegion, Notation, Note, NoteEffects, NotePitch, Tempo,
+    BarClef, Beat, BeatProperties, Chord, Clef, DrumLanes, Duration, Groove, Humanize, Id,
+    Instrument, MasterBarProperties, MetaField, MeterRegion, Notation, Note, NoteEffects,
+    NotePitch, Simile, Tempo,
 };
 use timing::TimeSignature;
 
@@ -348,6 +349,19 @@ pub enum Op {
         staff: Id,
         clef: Clef,
     },
+    /// Gives one bar of a staff, a master bar or one of a meter region, the clef `clef` (#177).
+    SetBarClef {
+        staff: Id,
+        bar: Id,
+        clef: BarClef,
+    },
+    /// Gives a bar of a staff a simile sign, or takes it away (#179). It counts only while the
+    /// bar has no beats, see [`model::Score::simile`].
+    SetSimile {
+        staff: Id,
+        bar: Id,
+        simile: Option<Simile>,
+    },
     /// Adds a chord to a staff's list. Creates the chord; the `id` of `chord` is ignored.
     AddChord {
         staff: Id,
@@ -498,8 +512,8 @@ pub(crate) enum Action {
     /// inverse is the same action with what it replaced (#523).
     PutClefs {
         staff: Id,
-        default: Clef,
-        bars: Vec<(Id, Clef)>,
+        default: BarClef,
+        bars: Vec<(Id, BarClef)>,
     },
     /// Several actions in one: each is performed, those whose target no longer exists are
     /// skipped, and the inverse is the several inverses in the opposite order.
@@ -741,12 +755,17 @@ impl Document {
                     default: schema::read_default_clef(&map)?,
                     bars: bars
                         .iter()
-                        .map(|&(bar, _)| Ok((bar, schema::read_clef(&self.store, staff, bar)?)))
+                        .map(|&(bar, _)| {
+                            let stored = schema::read_bar_properties(&self.store, staff, bar)?;
+                            Ok((bar, stored.clef))
+                        })
                         .collect::<Result<_, Error>>()?,
                 };
                 map.insert(schema::CLEF_KEY, codec::encode_bar_properties(default))?;
                 for (bar, clef) in bars {
-                    map.insert(&schema::bar_key(bar), codec::encode_bar_properties(clef))?;
+                    let old = schema::read_bar_properties(&self.store, staff, bar)?;
+                    let new = codec::BarProperties { clef, ..old };
+                    map.insert(&schema::bar_key(bar), codec::encode_bar_properties(new))?;
                 }
                 Ok((None, undo))
             }
@@ -810,6 +829,8 @@ impl Document {
             | Op::SetTuning { .. }
             | Op::SetCapo { .. }
             | Op::SetClef { .. }
+            | Op::SetBarClef { .. }
+            | Op::SetSimile { .. }
             | Op::AddChord { .. }
             | Op::SetChord { .. }
             | Op::RemoveChord { .. }) => self.perform_staves(op),

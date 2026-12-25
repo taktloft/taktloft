@@ -98,14 +98,16 @@ impl Default for Humanize {
     }
 }
 
-/// Which notation a track shows: standard notation (five lines), tab, or both (Guitar Pro's
-/// per-track choice, issue #141). Only fretted tracks have tab; the others always show
-/// standard notation (or drum notation). A track shows at least one of them: with neither
-/// set, it shows standard notation.
+/// Which notation a track shows: standard notation (five lines; a drum track's drum
+/// notation), tab, slashes (the rhythm alone, #176), or several of them (Guitar Pro's
+/// per-track choice, issue #141). Only fretted tracks have tab. A track shows at least one of
+/// them: with none set, it shows standard notation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Notation {
     pub standard: bool,
     pub tab: bool,
+    /// A staff above the others with a slash for each beat of the first voice.
+    pub slash: bool,
 }
 
 impl Default for Notation {
@@ -114,6 +116,7 @@ impl Default for Notation {
         Notation {
             standard: true,
             tab: true,
+            slash: false,
         }
     }
 }
@@ -122,19 +125,23 @@ impl Notation {
     pub const TAB_ONLY: Notation = Notation {
         standard: false,
         tab: true,
+        slash: false,
     };
     pub const STANDARD_ONLY: Notation = Notation {
         standard: true,
         tab: false,
+        slash: false,
     };
 
     /// What a staff shows, given whether it has tab at all (a fretted instrument with
-    /// strings): `(standard notation, tab)`, at least one of them true.
-    pub fn shown(self, fretted: bool) -> (bool, bool) {
-        if !fretted {
-            return (true, false);
+    /// strings): at least one of them.
+    pub fn shown(self, fretted: bool) -> Notation {
+        let tab = self.tab && fretted;
+        Notation {
+            standard: self.standard || !(tab || self.slash),
+            tab,
+            slash: self.slash,
         }
-        (self.standard || !self.tab, self.tab)
     }
 }
 
@@ -395,6 +402,30 @@ mod tests {
             adrian.with_percent(40).with_adrian(false),
             Humanize::new(40)
         );
+    }
+
+    #[test]
+    fn a_track_shows_what_is_chosen_and_never_nothing() {
+        for bits in 0..8 {
+            let chosen = Notation {
+                standard: bits & 1 != 0,
+                tab: bits & 2 != 0,
+                slash: bits & 4 != 0,
+            };
+            // With strings, only a track with nothing chosen gets something more.
+            let expected = if bits == 0 {
+                Notation::STANDARD_ONLY
+            } else {
+                chosen
+            };
+            assert_eq!(chosen.shown(true), expected);
+            // Without, the tab doesn't count.
+            let without = Notation {
+                tab: false,
+                ..chosen
+            };
+            assert_eq!(chosen.shown(false), without.shown(true));
+        }
     }
 
     #[test]

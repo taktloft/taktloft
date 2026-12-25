@@ -7,17 +7,19 @@
 
 use std::f32::consts::FRAC_PI_2;
 
-use model::{Beat, Note, Switch};
+use model::{Beat, InstrumentKind, Note, Rasgueado, Switch, Vibrato, slide};
 
 use super::Builder;
 use super::marks::spread;
-use crate::curves::dashed;
-use crate::display::color;
+use crate::Lanes;
+use crate::curves::{dashed, saw_tooth};
+use crate::display::{DisplayList, color};
 use crate::glyphs::{GlyphId, Smufl, text_width};
 use crate::notation::{bend_label, bend_shape};
 use crate::rows::Row;
-use crate::{Lanes, StaffKind};
 
+const SCRAPE_LENGTH: f32 = 2.6;
+const SCRAPE_RISE: f32 = 1.4;
 const LANE_TEXT: f32 = 1.1;
 const LANE_LINE: f32 = 0.1;
 /// From a lane's baseline up to where its dashed line runs.
@@ -46,6 +48,22 @@ pub(super) fn bend_width(note: &Note) -> f32 {
         })
 }
 
+/// The jagged line of a pick scrape from (`x`, `y`) on, up or down. Returns where it ends;
+/// nothing for a note without one.
+pub(super) fn pick_scrape(list: &mut DisplayList, note: &Note, x: f32, y: f32, role: u8) -> f32 {
+    let flags = note.effects.slide_flags;
+    let rise = if flags & slide::SCRAPE_UP != 0 {
+        -SCRAPE_RISE
+    } else if flags & slide::SCRAPE_DOWN != 0 {
+        SCRAPE_RISE
+    } else {
+        return 0.0;
+    };
+    let to = (x + SCRAPE_LENGTH, y + rise / 2.0);
+    saw_tooth(list, (x, y - rise / 2.0), to, 0.22, 0.4, role);
+    to.0
+}
+
 /// What happens at one point in time on a staff, over all its voices.
 pub(super) struct Moment<'a> {
     pub(super) x: f32,
@@ -56,10 +74,6 @@ pub(super) struct Moment<'a> {
     previous: Vec<&'a Beat>,
     next: Vec<&'a Beat>,
     shapes: Vec<usize>,
-}
-
-fn any_note(beats: &[&Beat], test: impl Fn(&Note) -> bool) -> bool {
-    beats.iter().flat_map(|b| &b.notes).any(test)
 }
 
 fn harmonic_text(kind: &str) -> &'static str {
@@ -78,10 +92,8 @@ impl<'a> Builder<'a, '_> {
     pub(super) fn draw_techniques(&mut self, x: &[f32], width: f32) {
         let layout = self.cx.layout;
         for staff in &layout.model_staves {
-            let drawn = staff.tab.or(staff
-                .standard
-                .filter(|&s| layout.staves[s].kind == StaffKind::Standard));
-            let Some(drawn) = drawn else {
+            let drawn = staff.technique_staff();
+            let Some(drawn) = drawn.filter(|_| staff.kind != InstrumentKind::Drums) else {
                 continue;
             };
             let lanes = layout.lanes[drawn];
@@ -95,11 +107,21 @@ impl<'a> Builder<'a, '_> {
             if let Some(y) = lanes.let_ring {
                 self.row(drawn, Row::LetRing);
                 // A ring break (#697) ends the line before its beat and starts a new one there.
-                self.lane_line(&moments, |n| n.effects.let_ring, true, "let ring", y, width);
+                let has = |b: &Beat| b.notes.iter().any(|n| n.effects.let_ring).then_some("");
+                self.lane_line(&moments, has, true, "let ring", y, width);
             }
             if let Some(y) = lanes.palm_mute {
                 self.row(drawn, Row::PalmMute);
-                self.lane_line(&moments, |n| n.effects.palm_mute, false, "P.M.", y, width);
+                let has = |b: &Beat| b.notes.iter().any(|n| n.effects.palm_mute).then_some("");
+                self.lane_line(&moments, has, false, "P.M.", y, width);
+            }
+            if let Some(y) = lanes.rasgueado {
+                self.row(drawn, Row::Rasgueado);
+                let has = |b: &Beat| {
+                    let pattern = b.marks.rasgueado.filter(|_| !b.is_rest());
+                    pattern.map(Rasgueado::fingers)
+                };
+                self.lane_line(&moments, has, false, "rasg. ", y, width);
             }
             if let Some(y) = lanes.harmonic {
                 self.row(drawn, Row::Harmonic);
@@ -123,11 +145,36 @@ impl<'a> Builder<'a, '_> {
             if let Some(y) = lanes.vibrato {
                 self.row(drawn, Row::Vibrato);
                 for (k, moment) in moments.iter().enumerate() {
-                    if !any_note(&moment.beats, |n| n.effects.vibrato) {
+                    let notes = moment.beats.iter().flat_map(|b| &b.notes);
+                    let Some(vibrato) = notes.filter_map(|n| n.effects.vibrato).max() else {
                         continue;
-                    }
+                    };
                     let end = moments.get(k + 1).map_or(width - 0.4, |m| m.x - 0.6);
-                    self.vibrato(moment.x - 0.4, end, y);
+                    self.vibrato(vibrato, moment.x - 0.4, end, y);
+                }
+            }
+            if let Some(y) = lanes.bar_vibrato {
+                self.row(drawn, Row::BarVibrato);
+                for (k, moment) in moments.iter().enumerate() {
+                    let beats = moment.beats.iter().filter(|b| !b.is_rest());
+                    let Some(vibrato) = beats.filter_map(|b| b.marks.bar_vibrato).max() else {
+                        continue;
+                    };
+                    let from = moment.x - 0.4;
+                    let end = moments.get(k + 1).map_or(width - 0.4, |m| m.x - 0.6);
+                    let to = end.max(from + 1.0);
+                    let (swing, step) = match vibrato {
+                        Vibrato::Slight => (0.2, 0.45),
+                        Vibrato::Wide => (0.42, 0.7),
+                    };
+                    saw_tooth(
+                        &mut self.display,
+                        (from, y),
+                        (to, y),
+                        swing,
+                        step,
+                        color::INK,
+                    );
                 }
             }
             if let Some(y) = lanes.marks {
@@ -191,33 +238,38 @@ impl<'a> Builder<'a, '_> {
     fn lane_line(
         &mut self,
         moments: &[Moment],
-        has: impl Fn(&Note) -> bool + Copy,
+        has: impl Fn(&Beat) -> Option<&'static str>,
         split_at_ring_breaks: bool,
         label: &str,
         baseline: f32,
         width: f32,
     ) {
-        let flagged: Vec<bool> = moments.iter().map(|m| any_note(&m.beats, has)).collect();
+        let any = |beats: &[&Beat]| beats.iter().find_map(|b| has(b));
+        let kinds: Vec<_> = moments.iter().map(|m| any(&m.beats)).collect();
         let broken =
             |beats: &[&Beat]| split_at_ring_breaks && beats.iter().any(|b| b.marks.ring_break);
         let line_y = baseline - LINE_ABOVE_BASELINE;
         let mut k = 0;
         while k < moments.len() {
-            if !flagged[k] {
+            let Some(kind) = kinds[k] else {
                 k += 1;
                 continue;
-            }
+            };
+            let full = format!("{label}{kind}");
             let a = k;
-            while k + 1 < moments.len() && flagged[k + 1] && !broken(&moments[k + 1].beats) {
+            while k + 1 < moments.len()
+                && kinds[k + 1] == Some(kind)
+                && !broken(&moments[k + 1].beats)
+            {
                 k += 1;
             }
             let b = k;
             k += 1;
             // The line carries on from, or into, the next system unless a ring break is there.
             let from_edge =
-                a == 0 && any_note(&moments[a].previous, has) && !broken(&moments[a].beats);
+                a == 0 && any(&moments[a].previous) == Some(kind) && !broken(&moments[a].beats);
             let to_edge = b + 1 == moments.len()
-                && any_note(&moments[b].next, has)
+                && any(&moments[b].next) == Some(kind)
                 && !broken(&moments[b].next);
             // To the end of the last beat: where the next one starts.
             let end = if to_edge {
@@ -231,17 +283,23 @@ impl<'a> Builder<'a, '_> {
             let mut line_start = 0.0;
             if !from_edge {
                 let start = moments[a].left;
-                // A run cut short by a ring break may be too short for its label: only the
-                // line and its end are drawn, so the label doesn't run into the next one.
-                let cut_short = b + 1 < moments.len() && broken(&moments[b + 1].beats);
-                if cut_short && start + text_width(label) * LANE_TEXT + 0.6 > end {
-                    line_start = start;
-                } else {
-                    let w = self
-                        .display
-                        .text(label, start, baseline, LANE_TEXT, color::INK);
-                    line_start = start + w + 0.3;
-                }
+                // A run cut short by a ring break (or another rasgueado) may be too short for its
+                // label: the fingers alone or only the line and its end are drawn, so the label
+                // doesn't run into the next one.
+                let cut_short = b + 1 < moments.len()
+                    && (broken(&moments[b + 1].beats) || kinds[b + 1].is_some());
+                let fits = |label: &&str| {
+                    !label.is_empty()
+                        && (!cut_short || start + text_width(label) * LANE_TEXT + 0.6 <= end)
+                };
+                line_start = match [full.as_str(), kind].into_iter().find(fits) {
+                    Some(label) => {
+                        let list = &mut self.display;
+                        let w = list.text(label, start, baseline, LANE_TEXT, color::INK);
+                        start + w + 0.3
+                    }
+                    None => start,
+                };
             }
             if end > line_start + 0.3 && self.style().switch(Switch::TechniqueLines) {
                 dashed(
@@ -267,8 +325,11 @@ impl<'a> Builder<'a, '_> {
     }
 
     /// A wavy line from `x1` to `x2`, centred on `y`.
-    fn vibrato(&mut self, x1: f32, x2: f32, y: f32) {
-        let glyph = GlyphId::from(Smufl::WiggleTrill);
+    fn vibrato(&mut self, vibrato: Vibrato, x1: f32, x2: f32, y: f32) {
+        let glyph = GlyphId::from(match vibrato {
+            Vibrato::Slight => Smufl::WiggleTrill,
+            Vibrato::Wide => Smufl::GuitarWideVibratoStroke,
+        });
         let metrics = glyph.metrics();
         let step = metrics.advance.max(glyph.width()) * VIBRATO_SIZE;
         let baseline = y + (metrics.bbox[1] + metrics.bbox[3]) / 2.0 * VIBRATO_SIZE;

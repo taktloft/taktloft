@@ -8,13 +8,13 @@
 //! channel. Ramps of the tempo and curves of bends, fades and automation are written as small
 //! steps, because MIDI only knows steps.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use model::{Id, Score, Track};
 use playback::automation::{Knot, Target, value_at, value_before};
 use playback::staff::StaffBars;
 use playback::{NoteCurve, Occurrence, Part, Performance, PlayedNote, TempoMap};
-use timing::Rational;
+use timing::{Rational, TimeSignature};
 
 use crate::channels::{Channels, Sounding, needs_own, place, share_out};
 use crate::smf::{BEND_CENTER, DRUM_CHANNEL, Event, File, Kind, control, meta, write};
@@ -97,11 +97,7 @@ pub fn export(
     progress: &mut dyn FnMut(f64) -> bool,
 ) -> Option<Vec<u8>> {
     if let Some(wanted) = tracks {
-        let mut index = 0;
-        score.tracks.retain(|_| {
-            index += 1;
-            wanted.contains(&(index - 1))
-        });
+        score.keep_tracks(wanted);
     }
     let exporter = Exporter {
         performance: Performance::compile(&score),
@@ -185,12 +181,14 @@ impl Exporter<'_> {
             out.meta(0, meta::COPYRIGHT, song.copyright.trim());
         }
         let mut last = (None, None);
+        let pickup = pickup_time(self.score);
         for occurrence in &self.performance.bars {
             let at = ticks(occurrence.start);
             let Some(bar) = self.score.master_bars.get(occurrence.bar) else {
                 continue;
             };
-            let time = bar.time_signature;
+            let own = pickup.filter(|_| occurrence.bar == 0);
+            let time = own.unwrap_or(bar.time_signature);
             if last.0.replace(time) != Some(time) {
                 let power = time.denominator.max(1).ilog2() as u8;
                 // The metronome's clicks in 24ths of a quarter note, and 32nds in a quarter.
@@ -214,28 +212,26 @@ impl Exporter<'_> {
     }
 
     fn write_tempo(&self, out: &mut Events) {
-        let mut last = None;
-        let mut set = |position: Rational, always: bool| {
-            let microseconds = (60e6 / self.tempo().qpm(position)).round();
-            let microseconds = microseconds.clamp(1.0, f64::from(0xFF_FFFF)) as u32;
-            if last.replace(microseconds) != Some(microseconds) || always {
-                let [_, data @ ..] = microseconds.to_be_bytes();
-                out.meta(ticks(position), meta::TEMPO, data);
-            }
-        };
-        set(Rational::ZERO, false);
-        // Every change as it is played, with whether it leads to the next one.
+        // Every change as it is played, with whether it leads to the next one, and where a
+        // fermata begins and ends.
         let mut changes: Vec<(Rational, bool)> = Vec::new();
+        // Where the tempo is written, and whether that is worth an event even if it is the same
+        // as before.
+        let mut places = BTreeMap::from([(Rational::ZERO, false)]);
         for occurrence in &self.performance.bars {
             let here = self.score.tempo_changes.iter();
             changes.extend(
                 here.filter(|c| c.bar == occurrence.bar)
                     .map(|c| (occurrence.start + c.offset, c.ramp_to_next)),
             );
+            for hold in self.score.holds(occurrence.bar) {
+                places.insert(occurrence.start + hold.start, false);
+                places.insert(occurrence.start + hold.end, false);
+            }
         }
         for (index, &(position, ramp)) in changes.iter().enumerate() {
             // Where a ramp starts is worth an event even if the tempo is the same so far.
-            set(position, ramp && position > Rational::ZERO);
+            *places.entry(position).or_default() |= ramp && position > Rational::ZERO;
             let Some(&(next, _)) = changes.get(index + 1) else {
                 continue;
             };
@@ -247,8 +243,17 @@ impl Exporter<'_> {
             let step = Rational::new(1, if long { 16 } else { 64 });
             let mut at = position + step;
             while at < next {
-                set(at, false);
+                places.entry(at).or_default();
                 at += step;
+            }
+        }
+        let mut last = None;
+        for (position, always) in places {
+            let microseconds = (60e6 / self.tempo().qpm(position)).round();
+            let microseconds = microseconds.clamp(1.0, f64::from(0xFF_FFFF)) as u32;
+            if last.replace(microseconds) != Some(microseconds) || always {
+                let [_, data @ ..] = microseconds.to_be_bytes();
+                out.meta(ticks(position), meta::TEMPO, data);
             }
         }
     }
@@ -504,14 +509,31 @@ impl Default for Wheel {
 /// The smallest range of the pitch wheel that holds the part's bends.
 fn bend_range(part: &Part) -> f64 {
     let points = part.curves.iter().flat_map(|c| &c.pitch);
-    let vibrato = part.curves.iter().any(|c| c.vibrato.is_some());
-    let widest = points.map(|p| p.1.abs()).fold(0.0, f64::max) + if vibrato { 0.25 } else { 0.0 };
+    let vibratos = part.curves.iter().filter_map(|c| c.vibrato);
+    let vibrato = vibratos.map(|v| v.depth).fold(0.0, f64::max);
+    let widest = points.map(|p| p.1.abs()).fold(0.0, f64::max) + vibrato;
     let [small, middle, wide] = BEND_RANGES;
     match widest {
         w if w <= small => small,
         w if w <= middle => middle,
         _ => wide,
     }
+}
+
+/// The time signature a pickup bar has in the file: as long as the bar, so that the next one
+/// begins where it should. `None` without a pickup, or for a length no time signature has.
+fn pickup_time(score: &Score) -> Option<TimeSignature> {
+    let full = score.master_bars.first()?.time_signature;
+    let length = score.bar_length(0);
+    let denominator = full.denominator.max(u8::try_from(length.den()).ok()?);
+    let numerator = length * Rational::integer(denominator.into());
+    let numerator = u8::try_from(numerator.num())
+        .ok()
+        .filter(|_| numerator.den() == 1)?;
+    (score.is_pickup(0) && denominator.is_power_of_two()).then_some(TimeSignature {
+        numerator,
+        denominator,
+    })
 }
 
 /// The volume controller for decibels, the way back of [`model::db_from_gp_fader`].

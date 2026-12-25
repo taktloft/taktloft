@@ -70,8 +70,8 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Ctrl</kbd>+<kbd>+</kbd> | Zoom in ([More](/getting-started/settings/)) |
 | <kbd>Ctrl</kbd>+<kbd>-</kbd> | Zoom out ([More](/getting-started/settings/)) |
 | <kbd>Ctrl</kbd>+<kbd>0</kbd> | Reset the score to its default size ([More](/getting-started/settings/)) |
-| <kbd>+</kbd> | Make the note value one step shorter ([More](/how-to/enter-tab/#note-values-dots-and-tuplets)) |
-| <kbd>-</kbd> | Make the note value one step longer ([More](/how-to/enter-tab/#note-values-dots-and-tuplets)) |
+| <kbd>+</kbd> | Make the note value one step shorter; while the music plays: faster ([More](/how-to/enter-tab/#note-values-dots-and-tuplets)) |
+| <kbd>-</kbd> | Make the note value one step longer; while the music plays: slower ([More](/how-to/enter-tab/#note-values-dots-and-tuplets)) |
 | <kbd>.</kbd> | Dot the note value (again: remove the dot) ([More](/how-to/enter-tab/#note-values-dots-and-tuplets)) |
 | <kbd>Shift</kbd>+<kbd>T</kbd> | Make a triplet (again: remove it) ([More](/how-to/enter-tab/#note-values-dots-and-tuplets)) |
 | <kbd>T</kbd> | Tie the note to the one before it, or copy that note and tie it ([More](/how-to/enter-tab/#rests-ties-and-beats)) |
@@ -98,6 +98,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>P</kbd> | Palm mute ([More](/how-to/enter-tab/#effects)) |
 | <kbd>I</kbd> | Let ring ([More](/how-to/enter-tab/#effects)) |
 | <kbd>Shift</kbd>+<kbd>I</kbd> | Ring break ([More](/how-to/enter-tab/#effects)) |
+| <kbd>Shift</kbd>+<kbd>H</kbd> | Fermata: all tracks hold here ([More](/how-to/fermatas/)) |
 | <kbd>X</kbd> | Dead (muted) note ([More](/how-to/enter-tab/#effects)) |
 | <kbd>G</kbd> | Ghost note ([More](/how-to/enter-tab/#effects)) |
 | <kbd>W</kbd> | Vibrato ([More](/how-to/enter-tab/#effects)) |
@@ -157,7 +158,9 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>F8</kbd> | Show the mixer and focus it, or hide it if it has the focus ([More](/getting-started/panels/)) |
 | <kbd>F9</kbd> | Show the track overview and focus it, or hide it if it has the focus ([More](/getting-started/panels/)) |
 | <kbd>Ctrl</kbd>+<kbd>,</kbd> | Show the settings and focus them, or hide them if they have the focus ([More](/getting-started/settings/)) |
+| <kbd>F3</kbd> | Show the instrument (fretboard, keyboard or drum kit) and focus it, or hide it if it has the focus ([More](/how-to/instrument-view/)) |
 | <kbd>F4</kbd> | Show the automation lanes and focus them, or hide them if they have the focus ([More](/how-to/automation/)) |
+| <kbd>F10</kbd> | Show the tuner and focus it, or hide it if it has the focus ([More](/how-to/tune/)) |
 | – | Show Page and style and focus it, or hide it if it has the focus ([More](/how-to/stylesheet/)) |
 | <kbd>Shift</kbd>+<kbd>F1</kbd> | Show the Edit panel's Note tab ([More](/getting-started/inspector/)) |
 | <kbd>Shift</kbd>+<kbd>F2</kbd> | Show the Edit panel's Bar tab ([More](/getting-started/inspector/)) |

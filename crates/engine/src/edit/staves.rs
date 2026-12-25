@@ -144,7 +144,7 @@ pub(super) fn perform(doc: &mut Document, command: &EditCommand) -> Result<Outco
         ) else {
             return Ok(Outcome::stopped(
                 Problem::StaffHasNoRoom,
-                (index + 1).to_string(),
+                score.bar_number(index).to_string(),
                 cursor,
             ));
         };

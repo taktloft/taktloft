@@ -7,6 +7,8 @@
 
 /// Vibrato as a finger plays it: ±¼ semitone at 5.5 Hz, setting in after a short delay.
 pub const VIBRATO_DEPTH: f64 = 0.25;
+/// A wide one goes twice as far.
+pub const WIDE_VIBRATO_DEPTH: f64 = 0.5;
 pub const VIBRATO_RATE: f64 = 5.5;
 const VIBRATO_DELAY: f64 = 0.15;
 const VIBRATO_RAMP: f64 = 0.2;
@@ -19,6 +21,8 @@ pub struct Vibrato {
     pub start: f64,
     /// When it stops.
     pub until: f64,
+    /// How far it swings to each side, in semitones.
+    pub depth: f64,
 }
 
 /// A note's pitch and volume over time. Points are (seconds from the note's start, value),
@@ -126,7 +130,7 @@ impl NoteCurve {
                 return 0.0;
             }
             let ramp = (since / VIBRATO_RAMP).min(1.0);
-            VIBRATO_DEPTH * ramp * (std::f64::consts::TAU * VIBRATO_RATE * since).sin()
+            v.depth * ramp * (std::f64::consts::TAU * VIBRATO_RATE * since).sin()
         })
     }
 
@@ -175,6 +179,7 @@ impl NoteCurve {
             vibrato: self.vibrato.map(|v| Vibrato {
                 start: v.start - dt,
                 until: v.until - dt,
+                depth: v.depth,
             }),
         }
     }
@@ -236,6 +241,7 @@ mod tests {
             vibrato: Some(Vibrato {
                 start: 0.0,
                 until: 2.0,
+                depth: VIBRATO_DEPTH,
             }),
             ..NoteCurve::default()
         };

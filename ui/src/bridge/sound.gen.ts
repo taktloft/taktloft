@@ -25,15 +25,115 @@ export type MeterFrame = {
   master: [number, number];
 };
 
+/** What of the chosen output couldn't be had. */
+export type OutputProblem = {
+  /**
+   * `device`: it isn't there, the system's default plays. `exclusive`: it is shared.
+   * `buffer`: it doesn't take the buffer size and uses its own.
+   */
+  kind: "device" | "exclusive" | "buffer";
+  /** The device chosen. */
+  wanted: string;
+  /** The device that plays. */
+  device: string;
+};
+
+/** Where the speed trainer is; everything counts from 1. */
+export type TrainerStatus = {
+  step: number;
+  steps: number;
+  /** The pass at this speed; at the last speed it goes on past `passes`. */
+  pass: number;
+  passes: number;
+};
+
 /**
  * Where playback is; `x` is in staff spaces from the system start (null where the bar has
  * none). While playing or counting in, `meters` (if the player reports any) adds the levels.
  */
-export type PlaybackStatus = { "state": "stopped" } | { "state": "countIn", beat: number, beats: number, meters?: MeterFrame, } | { "state": "playing", bar: number, offset: number, 
+export type PlaybackStatus = { "state": "stopped" } | { "state": "countIn", 
+/**
+ * The beat that is counted, from 1, and how many a bar has.
+ */
+beat: number, beats: number, 
+/**
+ * The bar of the count-in, from 1, and how many there are.
+ */
+bar: number, bars: number, speed: number, trainer?: TrainerStatus, meters?: MeterFrame, } | { "state": "playing", bar: number, offset: number, 
 /**
  * Seconds from the start of the song (its own time, whatever the speed).
  */
-seconds: number, x: number | null, meters?: MeterFrame, };
+seconds: number, x: number | null, 
+/**
+ * The metronome's beat, from 1, and how many the bar has.
+ */
+beat: number, beats: number, 
+/**
+ * The speed it plays at (1.0: as written).
+ */
+speed: number, trainer?: TrainerStatus, meters?: MeterFrame, 
+/**
+ * The output isn't the one chosen.
+ */
+output?: OutputProblem, };
+
+/** An output device to choose. */
+export type OutputDevice = {
+  /** Names it lastingly; what is kept as the choice. */
+  id: string;
+  name: string;
+};
+
+/** The audio output's settings (#203). */
+export type AudioOutput = {
+  devices: Array<OutputDevice>;
+  /** The name of the system's default device. */
+  default: string | null;
+  /** Whether a device can play for Taktloft alone (WASAPI exclusive mode, on Windows). */
+  canBeExclusive: boolean;
+  /** The rate the output opened at, once it has. */
+  sampleRate: number | null;
+  problem: OutputProblem | null;
+};
+
+/** An input device to choose (#202). */
+export type AudioInput = {
+  /** Names it lastingly; what is kept as the choice. */
+  id: string;
+  name: string;
+  /** How many channels it records: an interface's sockets, each of which can be chosen. */
+  channels: number;
+};
+
+/** The input devices there are. */
+export type AudioInputs = {
+  devices: Array<AudioInput>;
+  /** The name of the system's default device. */
+  default: string | null;
+};
+
+/** What the tuner hears of one string. */
+export type TunerString = {
+  /** How far it is above its pitch, in cents. */
+  cents: number;
+  /** Whether it sounds now; if not, this is what was last heard. */
+  sounding: boolean;
+};
+
+/** What the tuner hears. */
+export type TunerStatus = {
+  /** The device that is open. */
+  device: string | null;
+  /**
+   * Why there is no sound: the input isn't there, the system doesn't let Taktloft record,
+   * another program has it, or anything else.
+   */
+  problem: "missing" | "denied" | "busy" | "other" | null;
+  /** The loudest sample since the last answer (1.0 is full scale). */
+  level: number;
+  /** Per string asked for, in that order. */
+  strings: Array<TunerString | null>;
+};
 
 /** How the audio export goes. */
 export type AudioExportStatus = { "state": "idle" } | { "state": "running", progress: number, } | { "state": "done", files: Array<string>, } | { "state": "failed", error: string, } | { "state": "cancelled" };

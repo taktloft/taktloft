@@ -337,7 +337,7 @@ input[type="range"] {
   accent-color: var(--primary);
 }
 
-/* Toggles (Loop, Click, Count-in, Page view): soft accent when on. */
+/* Toggles (Loop, Metronome): soft accent when on. */
 .toggle {
   display: inline-flex;
   align-items: center;
@@ -384,11 +384,6 @@ button[aria-pressed="true"] {
 button:disabled {
   opacity: 0.4;
   cursor: default;
-}
-
-#metronome-volume {
-  width: 5em;
-  margin-inline-start: -2px;
 }
 
 /* The play button: the one solid accent on the bar. */
@@ -616,6 +611,12 @@ input:focus-visible,
 }
 
 #recent-menu li,
+/* A panel's menu, at the end of the page: over the toolbar and the sheet of the small layout. */
+.popup-overlay {
+  zoom: var(--ui-zoom);
+  z-index: 200;
+}
+
 .popup-menu li {
   padding: 4px 12px;
   overflow: hidden;
@@ -1132,8 +1133,7 @@ input:focus-visible,
 body[data-layout="focus"] #rail,
 body[data-layout="focus"] #statusbar,
 body[data-layout="focus"] #transport .file-group,
-body[data-layout="focus"] #transport .separator,
-body[data-layout="focus"] #metronome-volume {
+body[data-layout="focus"] #transport .separator {
   display: none;
 }
 
@@ -1234,7 +1234,6 @@ body[data-layout="focus"] #transport .spacer {
    px, the window divided by the interface size (data-width, shell/compact.ts, #647). */
 body[data-width="narrow"] #rail,
 body[data-width="narrow"] #search-hint,
-body[data-width="narrow"] #metronome-volume,
 body[data-width="narrow"] #transport .separator {
   display: none;
 }
@@ -1320,8 +1319,7 @@ body:is([data-width="narrow"], [data-width="medium"]) #new .button-label {
 }
 
 /* The time cell (#645) needs room: below 1500 px the view dropdown keeps its icon (its
- * name is the tooltip), the display's cells sit closer, the gaps and the metronome's volume
- * slider are smaller, so the transport stays on one row at 1280 px, also in German with a wide fallback
+ * name is the tooltip), the display's cells sit closer and the gaps are smaller, so the transport stays on one row at 1280 px, also in German with a wide fallback
  * font (the UI asks for Inter; a machine without it may fall back to DejaVu Sans). */
 body:is([data-width="narrow"], [data-width="medium"]) #view-mode .button-label,
 body:is([data-width="narrow"], [data-width="medium"]) #view-mode .icon-box:last-child {
@@ -1330,10 +1328,6 @@ body:is([data-width="narrow"], [data-width="medium"]) #view-mode .icon-box:last-
 
 body:is([data-width="narrow"], [data-width="medium"]) #transport {
   column-gap: 6px;
-}
-
-body:is([data-width="narrow"], [data-width="medium"]) #metronome-volume {
-  width: 3.5em;
 }
 
 body:is([data-width="narrow"], [data-width="medium"]) .lcd > div {

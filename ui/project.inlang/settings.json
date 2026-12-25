@@ -4,6 +4,6 @@
   "locales": ["en", "de"],
   "modules": ["./node_modules/@inlang/plugin-message-format/dist/index.js"],
   "plugin.inlang.messageFormat": {
-    "pathPattern": ["./messages/{locale}.json", "./messages/notation.{locale}.json", "./messages/page.{locale}.json", "./messages/export.{locale}.json"]
+    "pathPattern": ["./messages/{locale}.json", "./messages/notation.{locale}.json", "./messages/page.{locale}.json", "./messages/export.{locale}.json", "./messages/settings.{locale}.json", "./messages/practice.{locale}.json", "./messages/instrument.{locale}.json", "./messages/tuner.{locale}.json"]
   }
 }

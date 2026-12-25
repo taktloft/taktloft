@@ -32,6 +32,8 @@ import { m } from "../i18n";
 import { type AreaOrder, DEFAULT_ORDER, isSide, isWhole, normalizeOrder, withWhole } from "./areas";
 import { arrangeAreas } from "./arrange";
 import { areaMinimum } from "./room";
+import { keepFloatsInside } from "./floatfit";
+import { floatSize, watchFloatSizes } from "./floatsize";
 import { createSheet } from "./sheet";
 import { attachCorners } from "./corners";
 import { areaGroups, type DropRules, type DropSource, dropAllowed, watchDragOut } from "./dockdrop";
@@ -87,7 +89,7 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
   const canvas = document.getElementById("score") as HTMLCanvasElement;
   const dropOverlay = document.getElementById("drop-overlay") as HTMLElement;
   const holder = document.getElementById("score-holder");
-  const scoreExtras = ["score-scroll-x", "score-scroll-y", "follow-playback", "track-headers-host", "no-webgl"]
+  const scoreExtras = ["score-scroll-x", "score-scroll-y", "follow-playback", "track-headers-host", "no-webgl", "countdown"]
     .map((id) => document.getElementById(id))
     .filter((element) => element !== null);
   const elements = new Map<string, HTMLElement>();
@@ -138,6 +140,7 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
       visible: () => dock.isVisible(id),
       focus: () => dock.show(id, true),
       close: () => dock.hide(id),
+      setTitle: (title) => api.getPanel(id)?.setTitle(title),
     };
   }
 
@@ -271,13 +274,15 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
   }
 
   /** Where a panel floats: offset from the others that float; a panel with a size of its own
-   *  (`float`, the settings) in the middle of the dock, as large as fits. */
+   *  (`float`, the settings) in the middle of the dock, as large as fits. The size the user
+   *  gave it wins. */
   function floatRect(def: PanelDefinition | undefined): { x: number; y: number; width: number; height: number } {
     const zoom = uiZoom();
     const slot = api.panels.filter((p) => p.group.api.location.type === "floating").length;
-    if (!def?.float) return { x: 80 + slot * 24, y: 80 + slot * 24, width: 360 * zoom, height: 420 * zoom };
-    const width = Math.min(def.float.width * zoom, host.clientWidth - 32);
-    const height = Math.min(def.float.height * zoom, host.clientHeight - 32);
+    const own = (def && floatSize(def.id)) ?? def?.float ?? { width: 360, height: 420 };
+    const width = Math.min(own.width * zoom, host.clientWidth - 32);
+    const height = Math.min(own.height * zoom, host.clientHeight - 32);
+    if (!def?.float) return { x: 80 + slot * 24, y: 80 + slot * 24, width, height };
     return {
       x: Math.max(16, (host.clientWidth - width) / 2) + slot * 24,
       y: Math.max(16, (host.clientHeight - height) / 2) + slot * 24,
@@ -518,6 +523,8 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
   }
 
   // ---- The sheet of the compact layout (#647) --------------------------------------------------
+
+  watchFloatSizes(host, uiZoom, (box) => api.panels.filter((p) => box.contains(p.group.element)).map((p) => p.id));
 
   const sheet = createSheet(host, () => {
     closeSheet();
@@ -826,6 +833,7 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
   });
   saveLayout = saveLayoutOnChange(api, rememberPlaces, () => dock.layout());
   new ResizeObserver(() => fitMinimums()).observe(host);
+  keepFloatsInside(api, host);
   watchPopouts(dock);
   notify();
   return dock;

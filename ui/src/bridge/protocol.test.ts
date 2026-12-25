@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { type Id, idText, parseIdText, sameId } from "./protocol";
+import { drawnLines, type Id, idText, parseIdText, sameId, StaffKind } from "./protocol";
 
 describe("element IDs", () => {
   it("round-trip through their text form", () => {
@@ -24,5 +24,14 @@ describe("element IDs", () => {
 
   it("refuse what isn't one", () => {
     for (const text of ["", "1f3a", "1f3a.", "XYZ.1", "1.2.3", "11111111111111111.1"]) expect(parseIdText(text)).toBeNull();
+  });
+});
+
+describe("the lines of a staff", () => {
+  const lines = (kind: StaffKind, count: number) => drawnLines({ kind, lines: count, top: 0, lineSpacing: 1, model: 0 });
+  it("are all drawn, but only the middle one of slashes", () => {
+    expect(lines(StaffKind.Standard, 5)).toEqual([0, 1, 2, 3, 4]);
+    expect(lines(StaffKind.Tab, 6)).toHaveLength(6);
+    expect(lines(StaffKind.Slash, 5)).toEqual([2]);
   });
 });

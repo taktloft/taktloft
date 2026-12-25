@@ -26,9 +26,10 @@ notation shows ([Page and style](/how-to/stylesheet/)).
 
 ## Every song has its own view
 
-Taktloft remembers the view of each song for you and opens it that way again. A song you open
-for the first time starts as the horizontal line. The view is not part of the song: choosing
-another one doesn't mark the song as changed, and someone you send it to sees it in their own.
+Taktloft remembers how you left each song and opens it that way again: the view, the zoom, the
+tracks shown, the place you had scrolled to and the cursor. A song you open for the first time
+starts at its beginning as the horizontal line. None of this is part of the song: it doesn't mark
+the song as changed, and someone you send it to sees it in their own way.
 
 Songs are recognised by where their file is, like the recent songs. **Save as** takes the view
 along; a file you move or rename outside Taktloft starts as the horizontal line again.
@@ -112,16 +113,16 @@ To hide the column, untick **Track names** in the **View** menu or in the
 
 ## What the score shows
 
-Every track shows tab, standard notation or both ([Track tab](/getting-started/inspector/#the-track-tab));
-drums show a drum staff. Most marks can be hidden in
+Every track shows tab, standard notation, [slashes](/how-to/slash-notation/) or any of them together
+([Track tab](/getting-started/inspector/#the-track-tab)); drums show a drum staff, slashes or both. Most marks can be hidden in
 [Page and style](/how-to/stylesheet/#notation). Besides the notes the score draws:
 
-- **Form:** repeat signs with "×3", endings ("1.", "2."), Segno, Coda, D.C., D.S. and Fine,
-  section names, tempo marks, triplet feels and grooves, free time.
-- **Techniques:** tuplet brackets, grace notes, ties and slurs, hammer-ons and pull-offs ("H", "P"), slides, bends ("full",
+- **Form:** repeat signs with "×3", endings ("1.", "2."), simile signs, Segno, Coda, D.C., D.S. and Fine,
+  section names, tempo marks, triplet feels and grooves, free time, fermatas, octave signs.
+- **Techniques:** tuplet brackets (also one inside another), grace notes, ties and slurs, hammer-ons and pull-offs ("H", "P"), slides, bends ("full",
   "½") and whammy bar dips, vibrato, palm mute (P.M.), let ring, harmonics, dead notes (x), ghost
   notes in brackets, accents, tremolo picking, trills ("tr"), slap, pop and tap ("S", "P", "T"),
-  strokes and arpeggios.
+  strokes and arpeggios, and the rarer [guitar techniques](/how-to/guitar-techniques/).
 - **Dynamics:** *ppp* to *fff*, crescendo and decrescendo hairpins, fades and volume swells.
 - **Text:** [text above a beat](/how-to/text-and-free-time/), chord names and diagrams
   ([Chord diagrams](/how-to/chord-diagrams/)) and lyrics ([Lyrics](/how-to/lyrics/)).
@@ -129,5 +130,5 @@ drums show a drum staff. Most marks can be hidden in
 Marks keep clear of the notes and of each other: labels in one row move apart, very high and low
 notes push what is above and below them away, and a section name is shortened when the next
 section starts soon. In the horizontal line the staves move apart only where something would
-collide, and then stay there while you edit. The Guitar Pro marks still to come (fermatas,
-fingering, wah and others) are on the roadmap: [Guitar Pro parity](/coming-from-guitar-pro/parity/).
+collide, and then stay there while you edit. The Guitar Pro marks still to come (fingering,
+wah and others) are on the roadmap: [Guitar Pro parity](/coming-from-guitar-pro/parity/).

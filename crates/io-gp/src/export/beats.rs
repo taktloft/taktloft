@@ -6,7 +6,7 @@
 use fingering::Fretboard;
 use model::{
     Beat, Bend, Dynamic, ExportIssue, Id, InstrumentKind, MAX_LYRIC_LINES, MAX_STRUM_EARLY, Note,
-    NotePitch, Slap, Staff, StrokeKind, one_line,
+    NotePitch, Ratio, Slap, Staff, StrokeKind, Tuplet, one_line,
 };
 use timing::Rational;
 
@@ -45,11 +45,20 @@ pub(super) fn fit(staff: &mut Staff, player: &Player, issues: &mut Issues) {
     }
 }
 
+/// Without a ratio that changes nothing or can't be.
+fn fit_tuplet(tuplet: Tuplet) -> Option<Tuplet> {
+    let is = |r: &Ratio| r.actual != r.normal && r.actual > 0 && r.normal > 0;
+    let outer = tuplet.outer.filter(is);
+    match Some(tuplet.inner()).filter(is) {
+        Some(_) => Some(Tuplet { outer, ..tuplet }),
+        None => outer.map(|r| Tuplet::new(r.actual, r.normal)),
+    }
+}
+
 fn fit_beat(beat: &mut Beat, issues: &mut Issues) {
     let duration = &mut beat.duration;
     duration.dots = duration.dots.min(4);
-    let tuplet = duration.tuplet;
-    duration.tuplet = tuplet.filter(|t| t.actual != t.normal && t.actual > 0 && t.normal > 0);
+    duration.tuplet = duration.tuplet.and_then(fit_tuplet);
     beat.text = one_line(&clean(&beat.text));
     beat.lyrics.truncate(MAX_LYRIC_LINES);
     for syllable in &mut beat.lyrics {
@@ -179,4 +188,26 @@ fn fit_trill(note: &mut Note, open: Option<&u8>, capo: i32) {
     let open = open.map_or(0, |&open| i32::from(open));
     let heard = |fret: &u8| open + capo + i32::from(*fret) <= 127;
     note.effects.trill = note.effects.trill.filter(heard);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ratios_that_change_nothing_are_left_out() {
+        let fit = |own: (u8, u8), outer: Option<(u8, u8)>| {
+            fit_tuplet(Tuplet {
+                outer: outer.map(|(a, n)| Ratio::new(a, n)),
+                ..Tuplet::new(own.0, own.1)
+            })
+        };
+        let (three, five) = (Tuplet::new(3, 2), Tuplet::new(5, 4));
+        assert_eq!(fit((3, 2), None), Some(three));
+        assert_eq!(fit((3, 2), Some((5, 4))), Some(three.inside(five.inner())));
+        assert_eq!(fit((3, 2), Some((4, 4))), Some(three));
+        assert_eq!(fit((2, 2), Some((5, 4))), Some(five));
+        assert_eq!(fit((0, 2), Some((3, 0))), None);
+        assert_eq!(fit((3, 0), None), None);
+    }
 }

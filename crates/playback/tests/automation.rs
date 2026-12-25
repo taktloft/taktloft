@@ -32,6 +32,8 @@ fn master_bar(counter: u32) -> MasterBar {
         triplet_feel: TripletFeel::None,
         double_bar: false,
         free_time: false,
+        fermatas: Vec::new(),
+        pickup: false,
     }
 }
 
@@ -59,6 +61,8 @@ fn track(counter: u32, bars: usize) -> Track {
             capo_fret: 0,
             bars: vec![
                 Bar {
+                    simile: None,
+                    clef_octave: None,
                     clef: Clef::Treble,
                     voices: Vec::new(),
                 };

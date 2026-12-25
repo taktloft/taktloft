@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-24
+updated: 2026-12-25
 area: competitors, notation, sounds
 ---
 
@@ -11,7 +11,7 @@ plugins, repeats, chords, lyrics, automation, polymeter and a drum kit. It lacks
 weight: sounds and instruments beyond guitar, bass, drums and General MIDI (GP8's "Orchestra"
 and keyboard families); output (print, PDF/PNG/SVG, MIDI, MusicXML, ASCII; audio export
 exists since 2026-12-03, without a sample-rate choice or AIFF);
-part of the notation that GP8 draws (fermatas, slash and numbered notation, octave signs,
+part of the notation that GP8 draws (numbered notation,
 ornaments, fingering); design mode (manual breaks, bars per system, #147); GP8's tools (scales, transposition, tuner, MIDI capture, line-in, assistants,
 command palette, file protection); and the audio track. The gap list of issue #97 is built
 from this note; since 2026-11-27 every gap is a GitHub issue labelled `gp-parity`, its ID
@@ -132,7 +132,7 @@ read 2026-11-25 through a summarizing fetcher (pages named below).
 `crates/layout` (glyph list and drawing code), `crates/io-gp` (what `skip` counts),
 `crates/player` (sound choices), `ui/messages/en.json`.
 
-- Has: tab, standard and drum notation; 4 voices; durations from the longa to the 256th, tuplets (one level), ties, grace notes, rests; palm mute, let ring, dead, ghost,
+- Has: tab, standard and drum notation; 4 voices; durations from the longa to the 256th, tuplets of any ratio (two levels), ties, grace notes, rests; palm mute, let ring, dead, ghost,
   vibrato, hammer/pull, tapping, slides, harmonics, bends (presets), whammy, trills, tremolo
   picking, slap/pop/tap, fades, strokes, accents/staccato/tenuto; chord diagrams; lyrics;
   sections; repeats, endings, jumps; time/key signatures; triplet feel; polymeter; swing and
@@ -140,11 +140,10 @@ read 2026-11-25 through a summarizing fetcher (pages named below).
   drum grid; mouse editing; mixer with VST3/CLAP inserts and instruments; GM SoundFont; guitar
   and bass engine with amp; Rock Kit; speed 25–150 %, loop, metronome, count-in (one bar);
   `.tlft`; import of GP3 to 8 and TuxGuitar.
-- Everything stored is drawn; the glyph list has no fermata or ornament glyphs.
-- No model or UI for: fermata, octave signs, simile bars, ornaments (mordent,
-  turn), wah, golpe, rasgueado, pick scrape, fingering marks, wide vibrato, quarter-tone bar,
-  slash/numbered notation (N9 #176, N10 #288), clef or transposition setting,
-  nested tuplets, beaming and stem control, courtesy accidentals, piano pedal.
+- Everything stored is drawn; the glyph list has no ornament glyphs.
+- No model or UI for: ornaments (mordent,
+  turn), wah, dead slap, fingering marks, numbered notation (N10 #288), transposition setting,
+  beaming and stem control, courtesy accidentals, piano pedal.
 - No: print, PDF/PNG/SVG, MIDI/MusicXML/ASCII export, MusicXML or ASCII
   import, design mode, scale/transposition/tuner/capture/line-in tools,
   speed trainer, file protection, audio track, MIDI input, instrument views
@@ -217,3 +216,7 @@ read 2026-11-25 through a summarizing fetcher (pages named below).
 - 2026-12-23: held notes swell under a hairpin (#390). Rest unchecked since 2026-12-13.
 - 2026-12-24: pages, view modes and Page and style; free text, feel and free-time marks; summary
   and lists corrected. GP8's manual unchecked since 2026-12-03.
+- 2026-12-24: pickup bars, fermatas, simile signs and nested tuplets exist (#399, #175, #179, #181); the storage of the time marks is in
+  [gpif-time-marks](gpif-time-marks.md). Rest unchecked.
+- 2026-12-25: octave signs and clefs per bar exist (#177, #178). Rest unchecked.
+- 2026-12-25: slash notation and the techniques of #185 exist. Rest unchecked.

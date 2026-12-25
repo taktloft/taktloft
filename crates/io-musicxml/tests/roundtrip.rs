@@ -7,8 +7,8 @@ use std::fmt::Write;
 
 use io_musicxml::Staves;
 use model::{
-    Beat, Bend, Clef, DirectionTarget, DrumPiece, Duration, Harmonic, InstrumentKind, NotePitch,
-    Score, Slap, Staff, StrokeKind, Track, Tuplet, one_line, slide,
+    Bar, Beat, Bend, Clef, DirectionTarget, DrumPiece, Duration, Harmonic, InstrumentKind,
+    NotePitch, Score, Slap, Staff, StrokeKind, Track, Tuplet, one_line, slide,
 };
 use proptest::prelude::*;
 use timing::Rational;
@@ -23,10 +23,7 @@ fn read(xml: &str) -> Score {
 
 /// Values that make up a length, with triplets if they are needed.
 fn fill(length: Rational) -> Option<Vec<Duration>> {
-    let triplet = Tuplet {
-        actual: 3,
-        normal: 2,
-    };
+    let triplet = Tuplet::new(3, 2);
     let of = |tuplet| Duration::decompose(length, tuplet);
     of(None).or_else(|| of(Some(triplet)))
 }
@@ -37,7 +34,12 @@ fn tidy(score: &mut Score) {
         // A swing of its own may need a section to begin, so it is not what this compares.
         section.groove = None;
     }
-    let bars = score.master_bars.clone();
+    let mut lengths = score.bar_lengths();
+    if score.is_pickup(0) {
+        // A pickup bar whose voices agree on a length that notes can have.
+        let units = (lengths[0] * Rational::integer(32)).to_f64().floor() as i64;
+        lengths[0] = Rational::new(units.max(1), 32);
+    }
     for track in &mut score.tracks {
         let kind = track.instrument.kind;
         // Two pieces that are the same in everything are one.
@@ -45,11 +47,10 @@ fn tidy(score: &mut Score) {
             piece.name = format!("{} {index}", piece.name.trim());
         }
         for staff in &mut track.staves {
-            for (bar, master) in staff.bars.iter_mut().zip(&bars) {
+            for (bar, &length) in staff.bars.iter_mut().zip(&lengths) {
                 if bar.clef == Clef::Neutral && kind != InstrumentKind::Drums {
                     bar.clef = Clef::Treble;
                 }
-                let length = master.time_signature.bar_length();
                 for voice in &mut bar.voices {
                     voice.beats.retain(|b| b.grace.is_none() || !b.is_rest());
                     let whole = voice.beats.clone();
@@ -59,6 +60,11 @@ fn tidy(score: &mut Score) {
                         voice.beats.retain_mut(|beat| {
                             let tuplet = beat.duration.tuplet.filter(|_| tuplets);
                             beat.duration.tuplet = tuplet.filter(|t| t.actual != t.normal);
+                            if let Some(tuplet) = &mut beat.duration.tuplet {
+                                // Grace notes have no brackets that say which two it is in.
+                                let outer = tuplet.outer.filter(|_| beat.grace.is_none());
+                                tuplet.outer = outer.filter(|t| t.actual != t.normal);
+                            }
                             if !tuplets {
                                 beat.duration.dots = 0;
                             }
@@ -118,6 +124,29 @@ fn tidy(score: &mut Score) {
                 }
             }
         }
+    }
+}
+
+/// Leaves the fermatas that are over a beat: only notes and rests can have them.
+fn fermatas_on_beats(score: &mut Score) {
+    for index in 0..score.master_bars.len() {
+        let length = score.bar_length(index);
+        let mut starts = Vec::new();
+        for staff in score.tracks.iter().flat_map(|t| &t.staves) {
+            let voices = &staff.bars[index].voices;
+            if voices.iter().all(|v| v.beats.is_empty()) {
+                starts.push(Rational::ZERO);
+            }
+            for voice in voices {
+                let mut at = Rational::ZERO;
+                for beat in &voice.beats {
+                    starts.extend(beat.grace.is_none().then_some(at));
+                    at += beat.bar_fill();
+                }
+            }
+        }
+        let fermatas = &mut score.master_bars[index].fermatas;
+        fermatas.retain(|f| f.offset < length && starts.contains(&f.offset));
     }
 }
 
@@ -225,7 +254,11 @@ fn staff_text(track: &Track, staff: &Staff, expected: bool) -> Sung {
                 let chord =
                     chord.is_some_and(|c| !plain(&c.name).is_empty() || c.diagram.has_shape());
                 let lyrics = b.lyrics.iter().any(|l| !l.trim().is_empty());
-                !b.is_rest() || chord || !one_line(&b.text).is_empty() || lyrics
+                !b.is_rest()
+                    || b.marks.golpe.is_some()
+                    || chord
+                    || !one_line(&b.text).is_empty()
+                    || lyrics
             };
             if !voice.beats.iter().any(shows) {
                 before[slot].clear();
@@ -265,6 +298,17 @@ fn staff_text(track: &Track, staff: &Staff, expected: bool) -> Sung {
                 write!(out, " {:?}", &lyrics[..count]).unwrap();
                 let hairpin = beat.marks.hairpin.filter(|_| beat.grace.is_none());
                 write!(out, " {hairpin:?}").unwrap();
+                let shown = track
+                    .notation
+                    .shown(track.instrument.kind == InstrumentKind::Fretted);
+                // Drums have no octaves, and a tab alone no notes that a sign could move.
+                let signs = track.instrument.kind != InstrumentKind::Drums
+                    && (shown.standard || !shown.tab);
+                let octave = beat.marks.octave.filter(|_| signs);
+                write!(out, " {octave:?}").unwrap();
+                let golpe = beat.marks.golpe;
+                let legato = beat.marks.legato && beat.grace.is_none();
+                write!(out, " {golpe:?} legato {legato}").unwrap();
                 if rest {
                     out.push('\n');
                     before[slot].clear();
@@ -284,6 +328,12 @@ fn staff_text(track: &Track, staff: &Staff, expected: bool) -> Sung {
                     out,
                     " {:?} {stroke:?} {} {:?} {slap:?}",
                     beat.dynamic, marks.tremolo_picking, marks.fade
+                )
+                .unwrap();
+                write!(
+                    out,
+                    " slashed {} {:?} {:?}",
+                    marks.slashed, marks.bar_vibrato, marks.rasgueado
                 )
                 .unwrap();
                 curves.push(marks.whammy);
@@ -337,14 +387,14 @@ fn staff_text(track: &Track, staff: &Staff, expected: bool) -> Sung {
                     }
                     write!(
                         out,
-                        " tied {tied} {} {} {} {} vibrato {} accents {} hammer {} tap {} slides {slides} \
+                        " tied {tied} {} {} {} {} vibrato {:?} accents {} hammer {} tap {} slides {slides} \
                          {harmonic:?} {trill:?} {:?};",
                         e.palm_mute,
                         e.let_ring,
                         e.dead && !drums,
                         e.ghost,
                         // The line after a trill is the trill's.
-                        e.vibrato && !(expected && e.trill.is_some()),
+                        e.vibrato.filter(|_| !(expected && e.trill.is_some())),
                         e.accent_flags & 0x1d,
                         e.hammer_pull && !drums,
                         e.tapped || tap,
@@ -370,10 +420,10 @@ fn compare(score: &Score, back: &Score) {
         assert_eq!(plain(a.get(field)), b.get(field), "{field:?}");
     }
     assert_eq!(score.master_bars.len(), back.master_bars.len());
-    for (a, b) in score.master_bars.iter().zip(&back.master_bars) {
-        if a.free_time {
-            assert!(b.free_time);
-            assert_eq!(a.time_signature.bar_length(), b.time_signature.bar_length());
+    for (index, (a, b)) in score.master_bars.iter().zip(&back.master_bars).enumerate() {
+        assert_eq!(a.free_time, b.free_time);
+        if a.free_time || score.is_pickup(index) {
+            assert_eq!(score.bar_length(index), back.bar_length(index));
         } else {
             assert_eq!(a.time_signature, b.time_signature);
         }
@@ -389,8 +439,13 @@ fn compare(score: &Score, back: &Score) {
         assert_eq!(targets(a), targets(b));
         assert_eq!(a.jumps, b.jumps);
         assert_eq!(a.triplet_feel, b.triplet_feel);
+        let fermatas = |b: &model::MasterBar| -> Vec<_> {
+            b.fermatas.iter().map(|f| (f.offset, f.kind)).collect()
+        };
+        assert_eq!(fermatas(a), fermatas(b));
         assert_eq!(a.double_bar && a.repeat_end.is_none(), b.double_bar);
     }
+    assert_eq!(score.is_pickup(0), back.is_pickup(0));
     let sections = |score: &Score| -> Vec<(usize, String)> {
         let text = |s: &model::Section| one_line(&format!("{} {}", s.letter, s.name));
         let all = score.sections.iter().map(|s| (s.first_bar, text(s)));
@@ -406,17 +461,30 @@ fn compare(score: &Score, back: &Score) {
             b.instrument.midi_program
         );
         assert_eq!(a.staves.len(), b.staves.len());
-        if a.instrument.kind == InstrumentKind::Fretted {
-            assert_eq!(a.notation.shown(true), b.notation.shown(true));
-        }
+        let shown = |track: &Track| {
+            let fretted = track.instrument.kind == InstrumentKind::Fretted;
+            track.notation.shown(fretted)
+        };
+        assert_eq!(shown(a), shown(b));
         for (x, y) in a.staves.iter().zip(&b.staves) {
             if a.instrument.kind == InstrumentKind::Fretted {
                 assert_eq!((&x.tuning, x.capo_fret), (&y.tuning, y.capo_fret));
             }
-            if a.instrument.kind != InstrumentKind::Drums && a.notation.shown(true).0 {
-                let clefs = |s: &Staff| s.bars.iter().map(|b| b.clef).collect::<Vec<_>>();
-                assert_eq!(clefs(x), clefs(y));
+            if a.instrument.kind != InstrumentKind::Drums && (shown(a).standard || !shown(a).tab) {
+                // As written: an instrument that isn't known as a guitar again has a clef with an
+                // octave sign instead (and none for three octaves).
+                let clefs = |track: &Track, staff: &Staff| -> Vec<_> {
+                    let up = track.instrument.written_octave_up();
+                    let clefs = staff.bars.iter().map(Bar::bar_clef);
+                    clefs.map(|c| (c.clef, c.octaves(up).max(-2))).collect()
+                };
+                assert_eq!(clefs(a, x), clefs(b, y));
             }
+            let signs = |score: &Score, s: &Staff| -> Vec<_> {
+                let bars = 0..s.bars.len();
+                bars.map(|bar| score.simile(s, bar)).collect()
+            };
+            assert_eq!(signs(score, x), signs(back, y));
             let (x, y) = (staff_text(a, x, true), staff_text(b, y, false));
             pretty(&x.text, &y.text);
             assert_eq!(x.curves.len(), y.curves.len());
@@ -441,14 +509,33 @@ proptest! {
     #[test]
     fn a_song_comes_back(mut score in testgen::score()) {
         tidy(&mut score);
+        fermatas_on_beats(&mut score);
         compare(&score, &read(&write(&score)));
     }
 
     /// Voices that are too long or too short, and rhythms no program writes: what is read once
     /// stays as it is.
     #[test]
-    fn any_song_settles(score in testgen::score()) {
-        let once = read(&write(&score));
+    fn any_song_settles(mut score in testgen::score()) {
+        // In a pickup bar every beat, and so what is left after it, has a length notes can have,
+        // or nothing says where the song goes on. What was read can be shorter than what was
+        // written: a voice of rests is left out, and no rests fill the others up to its end if
+        // they stop off that grid.
+        let sayable = |score: &mut Score| {
+            let on_grid = |length: Rational| (length * Rational::integer(128)).den() == 1;
+            let staves = score.tracks.iter().flat_map(|t| &t.staves);
+            let voices = staves.flat_map(|s| &s.bars[0].voices);
+            let mut lengths = voices.flat_map(|v| &v.beats).map(Beat::bar_fill);
+            if !on_grid(score.bar_length(0)) || !lengths.all(on_grid) {
+                score.master_bars[0].pickup = false;
+            }
+        };
+        sayable(&mut score);
+        let mut once = read(&write(&score));
+        sayable(&mut once);
+        // A fermata over a rest stays when its voice of rests is left out, and then has no rest
+        // to be written over.
+        fermatas_on_beats(&mut once);
         for staff in once.tracks.iter().flat_map(|t| &t.staves) {
             assert_eq!(staff.bars.len(), once.master_bars.len());
         }

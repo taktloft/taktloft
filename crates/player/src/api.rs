@@ -43,8 +43,16 @@ pub struct MeterFrame {
 pub enum PlaybackStatus {
     Stopped,
     CountIn {
+        /// The beat that is counted, from 1, and how many a bar has.
         beat: u32,
         beats: u32,
+        /// The bar of the count-in, from 1, and how many there are.
+        bar: u32,
+        bars: u32,
+        speed: f64,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        trainer: Option<TrainerStatus>,
         #[serde(skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         meters: Option<MeterFrame>,
@@ -55,10 +63,109 @@ pub enum PlaybackStatus {
         /// Seconds from the start of the song (its own time, whatever the speed).
         seconds: f64,
         x: Option<f64>,
+        /// The metronome's beat, from 1, and how many the bar has.
+        beat: u32,
+        beats: u32,
+        /// The speed it plays at (1.0: as written).
+        speed: f64,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        trainer: Option<TrainerStatus>,
         #[serde(skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         meters: Option<MeterFrame>,
+        /// The output isn't the one chosen.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        output: Option<OutputProblem>,
     },
+}
+
+/// Where the speed trainer is; everything counts from 1.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct TrainerStatus {
+    pub step: u32,
+    pub steps: u32,
+    /// The pass at this speed; at the last speed it goes on past `passes`.
+    pub pass: u32,
+    pub passes: u32,
+}
+
+/// An output device to choose.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct OutputDevice {
+    /// Names it lastingly; what is kept as the choice.
+    pub id: String,
+    pub name: String,
+}
+
+/// What of the chosen output couldn't be had.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct OutputProblem {
+    /// `device`: it isn't there, the system's default plays. `exclusive`: it is shared.
+    /// `buffer`: it doesn't take the buffer size and uses its own.
+    #[ts(type = "\"device\" | \"exclusive\" | \"buffer\"")]
+    pub kind: &'static str,
+    /// The device chosen.
+    pub wanted: String,
+    /// The device that plays.
+    pub device: String,
+}
+
+/// The audio output's settings (#203).
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct AudioOutput {
+    pub devices: Vec<OutputDevice>,
+    /// The name of the system's default device.
+    pub default: Option<String>,
+    /// Whether a device can play for Taktloft alone (WASAPI exclusive mode, on Windows).
+    pub can_be_exclusive: bool,
+    /// The rate the output opened at, once it has.
+    pub sample_rate: Option<u32>,
+    pub problem: Option<OutputProblem>,
+}
+
+/// An input device to choose (#202).
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct AudioInput {
+    /// Names it lastingly; what is kept as the choice.
+    pub id: String,
+    pub name: String,
+    /// How many channels it records: an interface's sockets, each of which can be chosen.
+    pub channels: u16,
+}
+
+/// The input devices there are.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct AudioInputs {
+    pub devices: Vec<AudioInput>,
+    /// The name of the system's default device.
+    pub default: Option<String>,
+}
+
+/// What the tuner hears of one string.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, TS)]
+pub struct TunerString {
+    /// How far it is above its pitch, in cents.
+    pub cents: f64,
+    /// Whether it sounds now; if not, this is what was last heard.
+    pub sounding: bool,
+}
+
+/// What the tuner hears.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, TS)]
+pub struct TunerStatus {
+    /// The device that is open.
+    pub device: Option<String>,
+    /// Why there is no sound: the input isn't there, the system doesn't let Taktloft record,
+    /// another program has it, or anything else.
+    #[ts(type = "\"missing\" | \"denied\" | \"busy\" | \"other\" | null")]
+    pub problem: Option<&'static str>,
+    /// The loudest sample since the last answer (1.0 is full scale).
+    pub level: f64,
+    /// Per string asked for, in that order.
+    pub strings: Vec<Option<TunerString>>,
 }
 
 /// How the audio export goes.

@@ -3,7 +3,7 @@
 
 //! Master bars, sections and tempo changes: what all tracks share.
 
-use crate::{Groove, Id, Score};
+use crate::{Fermata, Groove, Id, Score};
 use timing::{Rational, TimeSignature};
 
 /// A bar line-to-bar line slice of the song, shared by all tracks.
@@ -24,6 +24,11 @@ pub struct MasterBar {
     pub triplet_feel: TripletFeel,
     pub double_bar: bool,
     pub free_time: bool,
+    /// On the first bar: the song starts with a pickup (anacrusis), a bar that is only as long
+    /// as what its beats hold. Ask [`Score::is_pickup`]; on any other bar it means nothing.
+    pub pickup: bool,
+    /// Where the band holds, in order, one per position ([`crate::set_fermata`]).
+    pub fermatas: Vec<Fermata>,
 }
 
 /// Everything about a master bar except its ID (its section and tempo changes live
@@ -40,6 +45,8 @@ pub struct MasterBarProperties {
     pub triplet_feel: TripletFeel,
     pub double_bar: bool,
     pub free_time: bool,
+    pub pickup: bool,
+    pub fermatas: Vec<Fermata>,
 }
 
 impl MasterBar {
@@ -55,6 +62,8 @@ impl MasterBar {
             triplet_feel: self.triplet_feel,
             double_bar: self.double_bar,
             free_time: self.free_time,
+            pickup: self.pickup,
+            fermatas: self.fermatas.clone(),
         }
     }
 
@@ -69,6 +78,8 @@ impl MasterBar {
         self.triplet_feel = p.triplet_feel;
         self.double_bar = p.double_bar;
         self.free_time = p.free_time;
+        self.pickup = p.pickup;
+        self.fermatas = p.fermatas;
     }
 
     /// A master bar with these properties.
@@ -85,6 +96,8 @@ impl MasterBar {
             triplet_feel: p.triplet_feel,
             double_bar: p.double_bar,
             free_time: p.free_time,
+            pickup: p.pickup,
+            fermatas: p.fermatas,
         }
     }
 }

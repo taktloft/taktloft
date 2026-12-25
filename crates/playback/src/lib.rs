@@ -12,7 +12,7 @@
 //!
 //! 1. [`unroll`] expands repeats, alternate endings and jumps (D.C., D.S., Coda, Fine) into
 //!    the order bars are played in: the *performance* timeline of plan §10.1.
-//! 2. [`tempo`] builds the tempo map on that timeline, with ramps.
+//! 2. [`tempo`] builds the tempo map on that timeline, with ramps and fermatas.
 //! 3. [`compile`](Performance::compile) walks every track through the occurrences and
 //!    performs the notes: ties, triplet feel, grace notes, dynamics and hairpins ([`hairpin`]),
 //!    accents, staccato, palm mutes, dead and ghost notes, let ring. A staff with meter regions plays their local
@@ -23,7 +23,9 @@
 //! a [`curve::NoteCurve`] per note, which the player turns into pitch-bend and expression
 //! events.
 //!
-//! A marked strum or arpeggio strikes its strings one after the other ([`strum`]).
+//! A marked strum or arpeggio strikes its strings one after the other ([`strum`]), and so does
+//! each stroke of a rasgueado. Knocks on the guitar's top are notes of their own
+//! ([`Part::knocks`]).
 //!
 //! Automation lanes of volume and pan become curves in seconds on the same timeline
 //! ([`automation`]).
@@ -38,6 +40,7 @@ pub mod groove;
 pub mod hairpin;
 pub mod humanize;
 mod once;
+mod spans;
 pub mod staff;
 pub mod strum;
 pub mod swing;
@@ -45,13 +48,14 @@ pub mod tempo;
 pub mod unroll;
 
 pub use compile::{
-    BarTimes, BeatTime, Click, Cursor, Part, Performance, PlayedNote, beat_times, velocity,
+    BarTimes, BeatTime, Click, Cursor, GOLPE_FINGER, GOLPE_THUMB, Part, Performance, PlayedNote,
+    beat_times, velocity,
 };
 pub use curve::NoteCurve;
 pub use groove::BarFeel;
 pub use humanize::{Humanizer, Variation};
 pub use once::{Once, bars_once};
-pub use tempo::{TempoMap, TempoPoint};
-pub use unroll::{Occurrence, unroll};
+pub use tempo::{Held, TempoMap, TempoPoint};
+pub use unroll::{Occurrence, play_order, unroll};
 // Moved to `technique` (#465), which the guitar engine shares; kept here for the callers.
 pub use technique::{curve, harmonic, repeat};

@@ -68,8 +68,12 @@ pub struct TimelineBar<'a> {
     /// Where the bar starts, in whole notes from the beginning of the song as written
     /// (repeats not unrolled).
     pub start: Rational,
+    /// How long the bar is: its time signature's length, less for a pickup bar.
+    pub length: Rational,
     pub time_signature: TimeSignature,
     pub bar: &'a Bar,
+    /// The bar whose beats it plays: itself, or the one its simile sign repeats (#179).
+    pub played: &'a Bar,
 }
 
 /// A region whose range exists, with the indices of its first and last master bar.
@@ -77,6 +81,17 @@ struct PlacedRegion<'a> {
     first: usize,
     last: usize,
     region: &'a MeterRegion,
+}
+
+/// Whether one of the regions that are in use covers the master bar.
+fn covered(placed: &[PlacedRegion], bar: usize) -> bool {
+    let mut free = 0;
+    placed.iter().any(|p| {
+        // One that starts inside a region already used loses.
+        let used = p.first >= free;
+        free = if used { p.last + 1 } else { free };
+        used && (p.first..=p.last).contains(&bar)
+    })
 }
 
 impl Score {
@@ -91,11 +106,20 @@ impl Score {
         let mut starts = Vec::with_capacity(self.master_bars.len() + 1);
         let mut position = Rational::ZERO;
         starts.push(position);
-        for bar in &self.master_bars {
-            position += bar.time_signature.bar_length();
+        for length in self.lengths() {
+            position += length;
             starts.push(position);
         }
         starts
+    }
+
+    /// How long each master bar is: only the first one can be a pickup.
+    fn lengths(&self) -> impl Iterator<Item = Rational> {
+        let bars = self.master_bars.iter().enumerate();
+        bars.map(|(index, bar)| match index {
+            0 => self.bar_length(0),
+            _ => bar.time_signature.bar_length(),
+        })
     }
 
     /// The staff's regions whose range exists, ordered by first bar, then by ID. The order
@@ -117,6 +141,11 @@ impl Score {
             .collect();
         placed.sort_by_key(|p| (p.first, p.region.id));
         placed
+    }
+
+    /// Whether a staff has a meter region's bars in place of this master bar.
+    pub fn in_region(&self, staff: &Staff, bar: usize) -> bool {
+        !staff.regions.is_empty() && covered(&self.placed_regions(staff), bar)
     }
 
     /// Everything that is wrong with the staff's meter regions, as (region ID, problem).
@@ -175,10 +204,22 @@ impl Score {
     /// lines are independent of the master bar lines; layout aligns staves by `start`, not by
     /// bar (plan §11).
     pub fn staff_timeline<'a>(&self, staff: &'a Staff) -> Vec<TimelineBar<'a>> {
-        let starts = self.master_bar_starts();
+        // Every edit asks for this, for whole songs: each length is worked out once.
+        let mut end = Rational::ZERO;
+        let spans: Vec<(Rational, Rational)> = self
+            .lengths()
+            .map(|length| {
+                let start = end;
+                end += length;
+                (start, length)
+            })
+            .collect();
         let placed = self.placed_regions(staff);
         let mut timeline = Vec::with_capacity(self.master_bars.len());
         let mut regions = placed.iter().peekable();
+        // What each master bar plays, for the simile signs after it, if there are any.
+        let signs = staff.bars.iter().any(|bar| bar.simile.is_some());
+        let mut played: Vec<Option<&Bar>> = Vec::new();
         let mut index = 0;
         while index < self.master_bars.len() {
             // Skip regions that start inside a region already used (overlaps).
@@ -188,18 +229,23 @@ impl Score {
             if let Some(p) = regions.peek()
                 && p.first == index
             {
-                let mut start = starts[index];
+                let mut start = spans[index].0;
                 for local in &p.region.bars {
                     timeline.push(TimelineBar {
                         id: local.id,
                         region: Some(p.region.id),
                         start,
+                        length: local.time_signature.bar_length(),
                         time_signature: local.time_signature,
                         bar: &local.bar,
+                        played: &local.bar,
                     });
                     start += local.time_signature.bar_length();
                 }
                 index = p.last + 1;
+                if signs {
+                    played.resize(index, None);
+                }
                 regions.next();
                 continue;
             }
@@ -209,12 +255,22 @@ impl Score {
             let Some(bar) = staff.bars.get(index) else {
                 break;
             };
+            let mut source = bar;
+            if signs {
+                let simile = self.simile_outside(staff, index, &|i| covered(&placed, i));
+                let before = simile.and_then(|s| index.checked_sub(s.back()));
+                source = before.and_then(|b| *played.get(b)?).unwrap_or(bar);
+                played.push(Some(source));
+            }
+            let (start, length) = spans[index];
             timeline.push(TimelineBar {
                 id: master.id,
                 region: None,
-                start: starts[index],
+                start,
+                length,
                 time_signature: master.time_signature,
                 bar,
+                played: source,
             });
             index += 1;
         }
@@ -223,7 +279,7 @@ impl Score {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::{
         Clef, IdGen, Instrument, InstrumentKind, KeySignature, MasterBar, Section, Track,
@@ -250,18 +306,22 @@ mod tests {
             triplet_feel: TripletFeel::None,
             double_bar: false,
             free_time: false,
+            fermatas: Vec::new(),
+            pickup: false,
         }
     }
 
     fn empty_bar() -> Bar {
         Bar {
+            simile: None,
+            clef_octave: None,
             clef: Clef::Treble,
             voices: Vec::new(),
         }
     }
 
     /// A score with one track, one staff and `bars` master bars of 4/4.
-    fn score_in_four_four(ids: &mut IdGen, bars: usize) -> Score {
+    pub(crate) fn score_in_four_four(ids: &mut IdGen, bars: usize) -> Score {
         let master_bars: Vec<MasterBar> = (0..bars)
             .map(|_| master_bar(ids, signature(4, 4)))
             .collect();
@@ -447,6 +507,23 @@ mod tests {
             score.region_problems(staff(&score)),
             vec![(riff_id, RegionProblem::BrokenRange)]
         );
+    }
+
+    #[test]
+    fn a_region_that_loses_an_overlap_covers_no_bar() {
+        let mut ids = IdGen::new(1);
+        let mut score = score_in_four_four(&mut ids, 5);
+        let four = [signature(4, 4), signature(4, 4)];
+        // The second starts on the first one's last bar, the third right after it.
+        for (first, last) in [(1, 2), (2, 3), (4, 4)] {
+            let region = region(&mut ids, &score, first, last, &four);
+            add_region(&mut score, region);
+        }
+        let covered: Vec<bool> = (0..5).map(|b| score.in_region(staff(&score), b)).collect();
+        assert_eq!(covered, [false, true, true, false, true]);
+        let next = region(&mut ids, &score, 3, 3, &four);
+        add_region(&mut score, next);
+        assert!(score.in_region(staff(&score), 3));
     }
 
     #[test]

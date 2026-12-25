@@ -99,6 +99,7 @@ pub const FLAG_SELECTION: u32 = 32;
 pub const FLAG_PROBLEM: u32 = 64;
 pub const FLAG_TITLE: u32 = 128;
 pub const FLAG_DIRTY: u32 = 256;
+pub const FLAG_PICKUP: u32 = 512;
 
 /// What a request cost inside the engine, in microseconds.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -176,6 +177,7 @@ pub(crate) fn encode_update(update: &Update) -> Vec<u8> {
                 layout::StaffKind::Standard => 0,
                 layout::StaffKind::Tab => 1,
                 layout::StaffKind::Percussion => 2,
+                layout::StaffKind::Slash => 3,
             });
             out.extend_from_slice(&staff.model.to_le_bytes());
         }
@@ -189,7 +191,7 @@ pub(crate) fn encode_update(update: &Update) -> Vec<u8> {
                 .len();
             out.push(strings.min(255) as u8);
             let index = |i: Option<usize>| i.map_or(-1i16, |i| i as i16);
-            out.extend_from_slice(&index(staff.standard).to_le_bytes());
+            out.extend_from_slice(&index(staff.on_lines()).to_le_bytes());
             out.extend_from_slice(&index(staff.tab).to_le_bytes());
         }
         put_u32(&mut out, update.score.tracks.len() as u32);

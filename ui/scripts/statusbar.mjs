@@ -11,7 +11,7 @@
 // Needs `tools/devserver` with the demo song (a fresh one: the test edits the song). With
 // SHOTS=<dir> it also writes screenshots there.
 
-import { launchBrowser } from "./browser.mjs";
+import { launchBrowser, settingsTopic } from "./browser.mjs";
 
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
 const shots = process.env.SHOTS;
@@ -127,10 +127,11 @@ await page.evaluate(() => window.taktloft.app.actions.focusScore());
 // ---- Settings -----------------------------------------------------------------------------
 
 await page.keyboard.press("Control+,");
-await page.waitForSelector("#setting-statusTips");
-await shot("settings");
+await page.waitForSelector(".settings");
 await page.focus("#setting-language");
 check("no tip while typing goes into a field", (await tip()).text === "", await tip());
+await settingsTopic(page, "statusbar");
+await shot("settings");
 check("a checkbox per field", (await page.locator('[id^="setting-status"]').count()) === 14, await page.locator('[id^="setting-status"]').count());
 await page.click("#setting-statusVoice");
 await page.click("#setting-statusFill");
@@ -142,6 +143,8 @@ await page.reload();
 await ready();
 now = await fields();
 check("both are remembered", now.voice === undefined && !!now.fill && (await tip()).text === "", now);
+// Closed first: a layout saved late, after the clearing, would bring the settings back.
+await page.evaluate(() => window.taktloft.dock.hide("settings"));
 await page.evaluate(() => localStorage.clear());
 await page.reload();
 await ready();

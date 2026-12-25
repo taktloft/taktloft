@@ -37,6 +37,7 @@ mod beat;
 mod chord;
 mod duration;
 mod export;
+mod fermata;
 mod groove;
 mod ids;
 mod import;
@@ -47,9 +48,15 @@ mod meta;
 mod meter;
 mod mix;
 mod note;
+mod octave;
+mod pickup;
+mod playing;
+mod range;
+mod simile;
 mod spelling;
 mod stylesheet;
 mod track;
+mod tuplets;
 
 pub use automation::{
     AutomationLane, AutomationPoint, AutomationTarget, CurveShape, EXPONENTIAL_STEEPNESS,
@@ -60,10 +67,15 @@ pub use chord::{
     name_from_pitches,
 };
 pub use export::ExportIssue;
+pub use fermata::{Fermata, FermataKind, Hold, set_fermata};
 pub use groove::{Groove, GrooveTemplate, SwingGrid, TemplateStep, TemplateTable};
 pub use import::{ImportIssue, ImportReport};
 pub use lyrics::{MAX_LYRIC_LINES, apply_lyrics_text, lyric_line, set_lyric_line, split_lyrics};
 pub use meter::{LocalBar, MeterRegion, RegionProblem, TimelineBar};
+pub use octave::{BarClef, OctaveSign};
+pub use playing::{Golpe, Rasgueado, Vibrato};
+pub use range::can_play;
+pub use simile::Simile;
 pub use spelling::{Diatonic, Spelled, spell};
 pub use stylesheet::{
     Align, Amount, Choice, MAX_LINE_CHARS, MAX_MARGIN_MM, Paper, STAFF_SIZE_MM, StyleField,
@@ -74,7 +86,7 @@ pub use beat::{
     Bar, Beat, BeatMarks, BeatProperties, Clef, Fade, Hairpin, MAX_STRUM_EARLY, Slap, Staff,
     Stroke, StrokeDirection, StrokeKind, Voice, one_line,
 };
-pub use duration::{Duration, NoteValue, Tuplet};
+pub use duration::{Duration, NoteValue, Ratio, Tuplet};
 pub use ids::{Id, IdGen};
 pub use master::{
     DirectionJump, DirectionTarget, KeySignature, MasterBar, MasterBarProperties, Section, Tempo,
@@ -89,6 +101,7 @@ pub use track::{
     DrumGroup, DrumLane, DrumLanes, DrumPiece, GpSound, Humanize, Instrument, InstrumentKind,
     Notation, Pickup, Track,
 };
+pub use tuplets::{TupletGroup, tuplet_groups};
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Score {

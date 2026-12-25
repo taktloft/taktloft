@@ -33,6 +33,7 @@ import type { Overview } from "../bridge/transport";
 import { HEAD_DEFAULT, HEAD_MAX, HEAD_MIN, headWidth, setHeadWidth } from "./headwidth";
 import { TrackMenu } from "./trackmenu";
 import { wheelScrollPanel } from "../wheel";
+import { barNumber } from "../barnumbers";
 
 /** The width of a bar in the grid, in CSS px: the same for every song and panel width (#529). */
 const CELL = 20;
@@ -378,7 +379,7 @@ function OverviewPanel(props: PanelProps) {
               <div class="ov-head ov-corner" />
               <div class="ov-cells">
                 <Index each={Array.from({ length: overview().bars })}>
-                  {(_, bar) => <span class="ov-number">{bar === 0 || (bar + 1) % 4 === 1 ? bar + 1 : ""}</span>}
+                  {(_, bar) => <span class="ov-number">{bar === 0 || barNumber(bar) % 4 === 1 ? barNumber(bar) : ""}</span>}
                 </Index>
               </div>
             </div>
@@ -402,7 +403,7 @@ function OverviewPanel(props: PanelProps) {
                       {(on, bar) => (
                         <span
                           class="ov-cell"
-                          title={m.overviewBarTooltip({ n: bar + 1 })}
+                          title={m.overviewBarTooltip({ n: barNumber(bar) })}
                           classList={{
                             filled: on() === "1",
                             "section-start": overview().sections.some((s) => s.firstBar === bar),

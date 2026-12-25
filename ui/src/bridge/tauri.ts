@@ -3,7 +3,7 @@
 
 // The transport of the desktop app: Tauri's IPC.
 
-import type { BeatText, DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, Inspection, InspectorSet, LyricText, SectionList, StatusInfo, Target } from "./api";
+import type { BeatText, DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, Inspection, InspectorSet, InstrumentNotes, InstrumentRequest, LyricText, SectionList, StatusInfo, Target } from "./api";
 import { ProblemError } from "./api";
 import type { AutomationData } from "./automation";
 import type { AutomationSet, Config, CopyResult, EditorInfo, Overview, Transport } from "./contract";
@@ -41,7 +41,12 @@ import {
   type InsertState,
   type InstrumentEntry,
   type MixChange,
+  type AudioInputs,
+  type AudioOutput,
+  type TunerRequest,
+  type TunerStatus,
   type MixState,
+  type OutputChoice,
   type PlaybackStatus,
   type PlaySettings,
   type PluginList,
@@ -91,6 +96,9 @@ export class TauriTransport implements Transport {
   }
   columns(from: number, to: number) {
     return this.bytes("columns", { from, to });
+  }
+  async setChecks(bars: boolean, notes: boolean) {
+    await this.tauri.core.invoke("set_checks", { bars, notes });
   }
   showTracks(tracks: number[] | null, width: number, kind: LayoutKind, room: number) {
     return this.bytes("tracks", { tracks, width, ...kindArguments(kind), room });
@@ -204,6 +212,12 @@ export class TauriTransport implements Transport {
       speed: settings.speed,
       metronome: settings.metronome,
       countIn: settings.countIn,
+      silentCountIn: settings.silentCountIn,
+      trainerFrom: settings.trainer?.from ?? null,
+      trainerTo: settings.trainer?.to ?? null,
+      trainerStep: settings.trainer?.step ?? null,
+      trainerRepeats: settings.trainer?.repeats ?? null,
+      trainerAt: settings.trainer?.at ?? null,
       keep: settings.keep ? 1 : null,
       loopFrom: settings.loop?.from.bar ?? null,
       loopFromBeat: settings.loop?.from.beat ? idText(settings.loop.from.beat) : null,
@@ -220,6 +234,26 @@ export class TauriTransport implements Transport {
   }
   async playback(): Promise<PlaybackStatus> {
     return JSON.parse((await this.tauri.core.invoke("playback")) as string) as PlaybackStatus;
+  }
+  async audioOutput(): Promise<AudioOutput> {
+    return JSON.parse((await this.tauri.core.invoke("audio_output")) as string) as AudioOutput;
+  }
+  async setAudioOutput(choice: OutputChoice): Promise<AudioOutput> {
+    const { device, exclusive, buffer } = choice;
+    const args = { id: device?.id ?? null, name: device?.name ?? null, exclusive, buffer };
+    return JSON.parse((await this.tauri.core.invoke("set_audio_output", args)) as string) as AudioOutput;
+  }
+  async testSound(): Promise<AudioOutput> {
+    return JSON.parse((await this.tauri.core.invoke("test_sound")) as string) as AudioOutput;
+  }
+  async audioInputs(): Promise<AudioInputs> {
+    return (await this.tauri.core.invoke("audio_inputs")) as AudioInputs;
+  }
+  async tuner({ input, strings, a4 }: TunerRequest): Promise<TunerStatus> {
+    return (await this.tauri.core.invoke("tuner", { ...input, strings, a4 })) as TunerStatus;
+  }
+  async tunerStop(): Promise<void> {
+    await this.tauri.core.invoke("tuner_stop");
   }
   async mixer(): Promise<MixState> {
     return JSON.parse((await this.tauri.core.invoke("mixer")) as string) as MixState;
@@ -326,8 +360,8 @@ export class TauriTransport implements Transport {
   async printWindow(width: number, height: number): Promise<boolean | null> {
     return (await this.tauri.core.invoke("print_window", { width, height })) as boolean | null;
   }
-  async exportIssues(format: string, tracks: number[] | null): Promise<ExportReport> {
-    return (await this.tauri.core.invoke("export_issues", { format, tracks })) as ExportReport;
+  async exportIssues(format: string, tracks: number[] | null, staves: string | null): Promise<ExportReport> {
+    return (await this.tauri.core.invoke("export_issues", { format, tracks, staves })) as ExportReport;
   }
   async exportScore(request: ScoreExportRequest): Promise<ExportStart> {
     return (await this.tauri.core.invoke("export_score", { ...request })) as ExportStart;
@@ -386,6 +420,9 @@ export class TauriTransport implements Transport {
   }
   async inspectSet(change: InspectorSet): Promise<ArrayBuffer> {
     return this.bytesFrom(await this.call("inspect_set", { request: JSON.stringify(change) }));
+  }
+  async instrumentNotes(request: InstrumentRequest): Promise<InstrumentNotes> {
+    return JSON.parse((await this.call("instrument_notes", { request: JSON.stringify(request) })) as string) as InstrumentNotes;
   }
   async drumGrid(request: DrumGridRequest): Promise<DrumGrid> {
     return JSON.parse((await this.call("drum_grid", { request: JSON.stringify(request) })) as string) as DrumGrid;

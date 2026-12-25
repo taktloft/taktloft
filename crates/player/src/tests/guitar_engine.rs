@@ -103,7 +103,7 @@ fn guitar_follows_repeats_speed_and_count_in() {
         2,
         &Settings {
             speed: 0.7,
-            count_in: true,
+            count_in: 1,
             metronome: true,
             ..di()
         },
@@ -131,7 +131,7 @@ fn guitar_loops_with_the_other_tracks() {
     let score = score("gp5/repeat-close.gp5");
     let settings = Settings {
         looping: Some(2..3),
-        count_in: true,
+        count_in: 1,
         ..di()
     };
     let plan = Plan::new(&score, 2, &settings).unwrap();
@@ -163,10 +163,32 @@ fn guitar_loops_with_the_other_tracks() {
 
 #[test]
 fn the_guitar_instrument_sounds_without_allocating() {
+    sounds_without_allocating(&score("gp5/repeat-close.gp5"), 3);
+}
+
+/// Knocks, pick scrapes, rasgueados, wide vibratos and slurs (#185).
+#[test]
+fn guitar_techniques_sound_without_allocating() {
+    use model::{Golpe, Rasgueado, Vibrato, slide};
+    let mut song = score("gp5/repeat-close.gp5");
+    let bars = song.tracks[0].staves[0].bars.iter_mut();
+    let beats = bars.flat_map(|b| &mut b.voices).flat_map(|v| &mut v.beats);
+    for (k, beat) in beats.enumerate() {
+        beat.marks.golpe = Some([Golpe::Finger, Golpe::Thumb][k % 2]);
+        beat.marks.legato = k % 3 == 0;
+        beat.marks.bar_vibrato = (k % 4 == 1).then_some(Vibrato::Wide);
+        beat.marks.rasgueado = (k % 4 == 2).then_some(Rasgueado::Eamii);
+        for note in &mut beat.notes {
+            note.effects.slide_flags = [0, 0, 0, slide::SCRAPE_DOWN, slide::SCRAPE_UP][k % 5];
+        }
+    }
+    sounds_without_allocating(&song, 4);
+}
+
+fn sounds_without_allocating(score: &Score, seconds: usize) {
     use audio::{Cue, Graph};
 
-    let score = score("gp5/repeat-close.gp5");
-    let plan = Plan::new(&score, 0, &di()).unwrap();
+    let plan = Plan::new(score, 0, &di()).unwrap();
     let Sound::Guitar(setup) = &plan.instruments[0] else {
         panic!("not a guitar");
     };
@@ -179,17 +201,17 @@ fn the_guitar_instrument_sounds_without_allocating() {
         gain: guitar::GUITAR_GAIN,
     };
     let mut graph = Graph::with_workers(vec![track], Vec::new(), 0);
-    let mut sequences = plan.sequences(&score, f64::from(rate), &[]);
+    let mut sequences = plan.sequences(score, f64::from(rate), &[]);
     sequences.truncate(1);
     graph.cue(&mut Cue {
         sequences,
         automation: Default::default(),
         position: 0,
         at: None,
+        keep_notes: false,
         instruments: Vec::new(),
     });
     graph.set_playing(true);
-    let seconds = 3;
     let mut left = vec![0.0; seconds * rate as usize];
     let mut right = left.clone();
     audio::set_audio_thread(true);

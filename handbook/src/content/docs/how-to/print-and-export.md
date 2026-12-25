@@ -81,7 +81,7 @@ song, the window says so above the button before you save:
 | Pinch, tapped and other artificial harmonics | Artificial harmonics |
 | Trills wider than a whole tone | Trills of a whole tone |
 | Gradual tempo changes | The tempo at the start and at the end |
-| Notes behind the end of their bar, the grooves of sections, how long a strum takes, ring breaks, volume and pan curves | Left out |
+| Notes behind the end of their bar, the grooves of sections, how long a strum takes, ring breaks, volume and pan curves, octave signs where only tab is written | Left out |
 
 Effects, plugins, mute, solo and the page style are never in it.
 
@@ -124,7 +124,7 @@ A MIDI file holds what is played, not what is written:
   whammy bar are pitch bends; palm mutes are short, ghost notes and dead notes soft.
 - Every staff is a track with its instrument, volume and pan. Drums are on channel 10.
 - Tempo, time and key signatures, section names and lyrics are in it. Strings and frets, chord
-  names, dynamics as marks, effects and plugins are not. Muted tracks are.
+  names, dynamics as marks, golpes, effects and plugins are not. Muted tracks are.
 
 ## Paper, margins and what is on the page
 

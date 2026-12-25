@@ -19,8 +19,8 @@
 use std::ops::Range;
 
 use model::{
-    Bar, Beat, Choice, Id, KeySignature, NotePitch, RegionProblem, Score, Stylesheet, Switch,
-    TextStyle, TimelineBar,
+    Bar, Beat, Choice, Id, KeySignature, NotePitch, OctaveSign, RegionProblem, Score, Stylesheet,
+    Switch, TextStyle, TimelineBar,
 };
 use timing::{Rational, TimeSignature};
 
@@ -29,23 +29,29 @@ use crate::glyphs::{GlyphId, Smufl, text_glyph, text_width, time_signature_digit
 use crate::notation::{
     Spelled, articulation_glyphs, beam_count, beam_window, clef_info, drum_notehead, flag_glyph,
     harmonic_notehead, has_stem, key_alter, key_signature_positions, notehead_glyph, rest_glyph,
-    spell,
+    slash_notehead, spell, written_at,
 };
 use crate::rows::{self, Row, Run};
 use crate::{Column, Layout, StaffKind, StaffLayout, curves, timeline};
 
 mod bar_lines;
 pub(crate) mod chords;
+mod clefs;
 mod collect;
 pub(crate) mod dynamics;
 pub(crate) mod feel;
+mod fermata;
 mod form;
 mod hairpins;
 mod header;
 mod lyrics;
 pub(crate) mod marks;
+mod octaves;
 mod place;
 mod shapes;
+mod similes;
+mod slash;
+mod slurs;
 mod spacing;
 mod spanners;
 mod standard;
@@ -153,18 +159,22 @@ struct ColumnBar<'a> {
     local: bool,
     start: Rational,
     end: Rational,
+    /// Where in its meter the bar starts: past 0 for a pickup bar.
+    gap: Rational,
     time_signature: TimeSignature,
     /// For local bars: whether its time signature has to be shown (the first bar of a region,
     /// or a change).
     show_time_signature: bool,
     bar: &'a Bar,
     multi_voice: bool,
-    overfull: bool,
+    /// Its bar line says that its beats don't fill it exactly ([`crate::Checks::bars`]).
+    wrong_length: bool,
 }
 
-/// Bit `k` set: voice `k` of the bar has beats that add up to the bar's length.
+/// Bit `k` set: voice `k` of the bar has as many beats as the bar can hold. A pickup bar can
+/// get longer up to its meter.
 fn bar_full(bar: &ColumnBar) -> u8 {
-    let length = bar.end - bar.start;
+    let length = bar.time_signature.bar_length();
     let mut full = 0;
     for voice in &bar.bar.voices {
         let fill: Rational = voice.beats.iter().map(|beat| beat.bar_fill()).sum();
@@ -211,6 +221,8 @@ pub(super) struct Head {
     accidental: Option<Smufl>,
     /// Index of the note in its beat.
     note: u16,
+    /// [`color::INK`], or [`color::ERROR`] if the instrument can't play it.
+    role: u8,
     /// Left edge relative to the beat's x, and width.
     x: f32,
     width: f32,

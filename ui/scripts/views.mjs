@@ -301,6 +301,64 @@ for (const [name, mode] of [["first", "grid"], ["second", "page"]]) {
   await page.locator(".recent-open").first().waitFor({ timeout: 5000 });
 }
 
+// ---- Where a song was left (#206) ------------------------------------------------------------
+
+// The demo song, saved, has bars enough to scroll and tracks to hide.
+await load("?demo");
+await settle();
+await save("long");
+const place = () =>
+  page.evaluate(() => {
+    const v = window.taktloft.view;
+    return { mode: v.mode, zoom: v.zoom, x: v.x, y: v.y, bar: v.cursor?.column, string: v.cursor?.string, tracks: v.shown, beat: v.cursor?.beat && JSON.stringify(v.cursor.beat) };
+  });
+const leaveAt = async (bar, tracks, zoom) => {
+  await page.evaluate((shown) => window.taktloft.app.actions.showTracks(shown), tracks);
+  await page.evaluate(([bar, zoom]) => {
+    window.taktloft.view.setZoom(zoom);
+    return window.taktloft.view.ensureColumn(bar);
+  }, [bar, zoom]);
+  await page.evaluate((bar) => {
+    const v = window.taktloft.view;
+    v.placeCursor(bar, v.columns.get(bar).beats[1].id);
+    v.setCursor({ ...v.cursor, string: 2 });
+  }, bar);
+  await settle();
+  return place();
+};
+const same = (a, b) => Object.keys(a).every((k) => (typeof a[k] === "number" ? Math.abs(a[k] - b[k]) < 0.02 : JSON.stringify(a[k]) === JSON.stringify(b[k])));
+const closeAndOpen = async (restart) => {
+  await page.evaluate(() => document.getElementById("score").focus());
+  await page.keyboard.press("Control+w");
+  await page.locator(".recent-open").first().waitFor({ timeout: 5000 });
+  if (restart) {
+    await settle(); // What the start page asked for has come.
+    const ended = new Promise((done) => server.once("exit", done));
+    server.kill("SIGKILL");
+    await ended;
+    await start();
+    await load();
+  }
+  await page.locator(".recent-open", { hasText: "long" }).first().click();
+  await poll(async () => (await tab("long").count()) === 1, { timeout: 8000 });
+  // Its tab is there before its place: the status line says when it is all there.
+  await poll(async () => (await page.locator("#status").textContent()).startsWith("Opened"), { timeout: 8000 });
+  await settle();
+  return place();
+};
+let left = await leaveAt(20, [0, 2], 1.3);
+check(left.x > 50 && left.bar === 20 && left.tracks?.join() === "0,2", "the song was scrolled to bar 21, with two tracks", left);
+let back = await closeAndOpen(false);
+check(same(left, back), "closed and opened again: the same tracks, place and cursor", { left, back });
+check((await info()).dirty === false, "that doesn't change the song");
+back = await closeAndOpen(true);
+check(same(left, back), "also after Taktloft was started again", { left, back });
+await choose("page");
+left = await leaveAt(28, null, 1);
+check(left.y > 10 && left.mode === "page", "the continuous scroll, further down", left);
+back = await closeAndOpen(true);
+check(same(left, back), "opens there again", { left, back });
+
 console.log(failed ? `${failed} failed` : "all passed");
 await browser.close();
 process.exit(failed ? 1 : 0);

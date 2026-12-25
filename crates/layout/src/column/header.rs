@@ -13,11 +13,7 @@ impl<'a> Builder<'a, '_> {
     pub(super) fn draw_clef_and_key(&mut self, staff: StaffLayout, header: &Header) {
         let layout = self.cx.layout;
         let model = usize::from(staff.model);
-        let clef = self
-            .bars
-            .iter()
-            .find(|b| b.model == model)
-            .map_or(model::Clef::Treble, |b| b.bar.clef);
+        let clef = self.first_clef(model);
         let octave_up = layout.model_staves[model].octave_up;
         if header.show_clef {
             match staff.kind {
@@ -33,6 +29,7 @@ impl<'a> Builder<'a, '_> {
                         color::INK,
                     );
                 }
+                StaffKind::Slash => {}
                 StaffKind::Percussion => self.display.glyph(
                     Smufl::UnpitchedPercussionClef1,
                     header.clef_x + 0.4,
@@ -41,14 +38,7 @@ impl<'a> Builder<'a, '_> {
                     color::INK,
                 ),
                 StaffKind::Standard => {
-                    let info = clef_info(clef, octave_up);
-                    self.display.glyph(
-                        info.glyph,
-                        header.clef_x,
-                        staff.top + info.position as f32 * 0.5,
-                        MUSIC,
-                        color::INK,
-                    );
+                    self.draw_clef(staff, clef, header.clef_x, MUSIC);
                 }
             }
         }
@@ -105,11 +95,11 @@ impl<'a> Builder<'a, '_> {
         // Bar number and section name above the first staff.
         let lanes = layout.system_lanes();
         if !layout.staves.is_empty() {
-            if layout.bar_numbered(self.index) {
+            let number = score.bar_number(self.index);
+            if layout.bar_numbered(number) {
                 self.row(0, Row::BarNumber);
-                let number = (self.index + 1).to_string();
                 self.display.text(
-                    &number,
+                    &number.to_string(),
                     0.3,
                     lanes.bar_number,
                     self.text_size(TextStyle::BarNumbers, BAR_NUMBER_SIZE),

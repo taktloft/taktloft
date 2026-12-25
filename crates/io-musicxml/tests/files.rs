@@ -6,8 +6,8 @@
 
 use io_musicxml::{Staves, compress, import, import_text, issues};
 use model::{
-    Clef, DirectionTarget, ExportIssue, IdGen, ImportIssue, InstrumentKind, LocalBar, MeterRegion,
-    NotePitch, Score, Staff,
+    Clef, DirectionTarget, ExportIssue, IdGen, InstrumentKind, LocalBar, MeterRegion, NotePitch,
+    Score, Staff,
 };
 use timing::{Rational, TimeSignature};
 
@@ -193,9 +193,12 @@ fn a_pickup_and_repeats() {
     ];
     let import = import_text(&song(&[part("P1", &measures.concat())])).unwrap();
     let score = import.score;
-    let issues: Vec<ImportIssue> = import.report.iter().map(|(issue, _)| issue).collect();
-    assert_eq!(issues, [ImportIssue::PickupBar]);
-    assert_eq!(beats(&score.tracks[0].staves[0])[0], ["/3 67/1"]);
+    assert!(import.report.is_empty());
+    // The first measure isn't counted: a pickup, as long as its note.
+    assert_eq!(beats(&score.tracks[0].staves[0])[0], ["67/1"]);
+    assert!(score.is_pickup(0));
+    assert_eq!(score.bar_length(0), Rational::new(1, 4));
+    assert_eq!((score.bar_number(0), score.bar_number(1)), (0, 1));
     let bars = &score.master_bars;
     let repeats: Vec<_> = bars
         .iter()
@@ -274,16 +277,53 @@ fn meter_regions_are_cut_at_the_shared_bar_lines() {
         last_bar: score.master_bars[2].id,
         bars: bars.collect(),
     };
-    assert!(issues(&score, None).is_empty());
+    assert!(issues(&score, None, Staves::Shown).is_empty());
     score.tracks[0].staves[0].regions.push(region);
-    assert!(issues(&score, None).contains(&ExportIssue::MeterRegions));
+    assert!(issues(&score, None, Staves::Shown).contains(&ExportIssue::MeterRegions));
     // Of a track that isn't exported, it doesn't matter.
-    assert!(issues(&score, Some(&[])).is_empty());
+    assert!(issues(&score, Some(&[]), Staves::Shown).is_empty());
     let back = import_text(&export(&score)).unwrap().score;
     assert_eq!(
         beats(&back.tracks[0].staves[0]),
         [["60/3 62/1"], ["~62/2 64/2"], ["~64/1 65/3"], ["60/4"]]
     );
+}
+
+/// A staff of tab alone has no octave signs, and the user hears of it before saving (#178).
+#[test]
+fn octave_signs_are_missing_where_only_tab_is_written() {
+    let files = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/testing/m06/files");
+    let file = std::fs::read(format!("{files}/guitar-marks.musicxml")).unwrap();
+    let mut score = import(&file).unwrap().score;
+    let is_guitar = |t: &&mut model::Track| {
+        t.instrument.kind == InstrumentKind::Fretted && !t.staves[0].tuning.is_empty()
+    };
+    for track in &mut score.tracks {
+        track.notation = model::Notation::default();
+        let bars = track.staves.iter_mut().flat_map(|s| &mut s.bars);
+        for beat in bars.flat_map(|b| &mut b.voices).flat_map(|v| &mut v.beats) {
+            beat.marks.octave = None;
+        }
+    }
+    let lost =
+        |score: &Score, staves| issues(score, None, staves).contains(&ExportIssue::OctaveSigns);
+    assert!(!lost(&score, Staves::Tab));
+    let guitar = score.tracks.iter_mut().find(is_guitar).unwrap();
+    guitar.staves[0].bars[0].voices[0].beats[0].marks.octave = Some(model::OctaveSign::Up8);
+    assert!(lost(&score, Staves::Tab));
+    assert!(!lost(&score, Staves::Standard));
+    let mut shown = |standard, tab, slash| {
+        let guitar = score.tracks.iter_mut().find(is_guitar).unwrap();
+        guitar.notation = model::Notation {
+            standard,
+            tab,
+            slash,
+        };
+        lost(&score, Staves::Shown)
+    };
+    assert!(shown(false, true, false));
+    assert!(!shown(true, true, false));
+    assert!(!shown(false, true, true));
 }
 
 /// The export stops when it is told to, and writes only the chosen tracks and staves.
@@ -303,4 +343,34 @@ fn tracks_and_staves_can_be_chosen() {
     let one = import_text(&one).unwrap().score;
     let names: Vec<_> = one.tracks.iter().map(|t| t.name.as_str()).collect();
     assert_eq!(names, ["Part 2"]);
+}
+
+/// A note that lasts to the end of the bar, for a time that no note values make: what stands for
+/// it isn't longer, so that nothing changes when the song is written and read again (#770).
+#[test]
+fn a_length_without_note_values_stays_in_its_bar() {
+    let tuplet = "<type>256th</type><dot/><time-modification><actual-notes>7</actual-notes>\
+                  <normal-notes>4</normal-notes></time-modification>";
+    // A quarter is 10752 long, the bar 26880.
+    let measure = format!(
+        "<measure number=\"1\"><attributes><divisions>10752</divisions><time><beats>5</beats>\
+         <beat-type>8</beat-type></time></attributes>{}{}{}</measure>",
+        note("C4", 144, tuplet),
+        note("D4", 672, "<type>64th</type>"),
+        note("E4", 26064, ""),
+    );
+    let once = import_text(&song(&[part("P1", &measure)])).unwrap().score;
+    let durations = |score: &Score| -> Vec<_> {
+        let voice = &score.tracks[0].staves[0].bars[0].voices[0];
+        voice.beats.iter().map(|b| b.duration).collect()
+    };
+    let lengths = durations(&once).into_iter().map(|d| d.length());
+    let total = lengths.fold(Rational::ZERO, |a, b| a + b);
+    let bar = Rational::new(5, 8);
+    assert!(
+        total <= bar && bar - total < Rational::new(1, 64),
+        "{total}"
+    );
+    let twice = import_text(&export(&once)).unwrap().score;
+    assert_eq!(durations(&twice), durations(&once));
 }

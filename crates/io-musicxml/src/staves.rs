@@ -8,15 +8,16 @@ use std::collections::{BTreeSet, HashMap};
 
 use fingering::{MAX_FRET, midi_of};
 use model::{
-    Bar, Beat, BeatMarks, Chord, Clef, Duration, Dynamic, Hairpin, IdGen, ImportIssue,
-    ImportReport, InstrumentKind, MAX_LYRIC_LINES, Note, NotePitch, NoteValue, Staff, Tuplet,
-    Voice,
+    Bar, BarClef, Beat, BeatMarks, Chord, Clef, Duration, Dynamic, Hairpin, IdGen, ImportIssue,
+    ImportReport, InstrumentKind, MAX_LYRIC_LINES, Note, NotePitch, NoteValue, OctaveSign, Staff,
+    Tuplet, Voice,
 };
 use timing::Rational;
 
 use crate::directions::DYNAMICS;
 use crate::drums::Kit;
 use crate::notes::percent;
+use crate::octaves;
 use crate::part::{Event, Heard, Mark, MarkKind, PartData, Sound, accent};
 use crate::song::Bars;
 use crate::strings;
@@ -28,6 +29,8 @@ pub(crate) struct Lane {
     pub tab: Option<usize>,
     /// It isn't a tab staff itself.
     pub standard: bool,
+    /// All of it is slashes: the track shows a slash staff instead of its notes.
+    pub slashes: bool,
 }
 
 pub(crate) struct StaffPlan {
@@ -35,6 +38,8 @@ pub(crate) struct StaffPlan {
     /// The tuning the instrument usually has.
     pub usual: Vec<u8>,
     pub bass: bool,
+    /// [`model::Instrument::written_octave_up`].
+    pub octave_up: bool,
     /// Taktloft wrote the file: its marks belong to the voices they name.
     pub ours: bool,
 }
@@ -58,7 +63,12 @@ fn onsets(data: &PartData, measure: usize, staff: usize) -> BTreeSet<(Rational, 
     notes.collect()
 }
 
-/// Whether a tab staff has the same notes as the staff above, but for a few.
+/// Whether a staff is slashes from the first measure to the last.
+pub(crate) fn all_slashes(data: &PartData, staff: usize) -> bool {
+    data.measures.iter().all(|m| m.slashes.contains(&staff))
+}
+
+/// Whether a tab staff (or one of slashes) has the same notes as another staff, but for a few.
 pub(crate) fn same_notes(data: &PartData, staff: usize, tab: usize) -> bool {
     let (mut same, mut other) = (0, 0);
     for measure in 0..data.measures.len() {
@@ -112,12 +122,14 @@ fn join_tab(events: &mut [Event], tab: &[&Event]) {
             own.slap = own.slap.or(other.slap);
             own.whammy = own.whammy.or(other.whammy);
             own.trill = own.trill.or(other.trill);
+            own.bar_vibrato = own.bar_vibrato.max(other.bar_vibrato);
+            own.rasgueado = own.rasgueado.or(other.rasgueado);
             let (own, other) = (&mut own.effects, &other.effects);
             own.palm_mute |= other.palm_mute;
             own.let_ring |= other.let_ring;
             own.dead |= other.dead;
             own.ghost |= other.ghost;
-            own.vibrato |= other.vibrato;
+            own.vibrato = own.vibrato.max(other.vibrato);
             own.accent_flags |= other.accent_flags;
             own.hammer_pull |= other.hammer_pull;
             own.tapped |= other.tapped;
@@ -255,23 +267,17 @@ impl<'a> Builder<'a> {
 
     fn staff(mut self, bars: &Bars, dynamics: Option<usize>) -> Staff {
         let mut found = Vec::with_capacity(self.data.measures.len());
-        let places = self
-            .data
-            .measures
-            .iter()
-            .zip(&bars.master)
-            .zip(&bars.starts);
-        for ((measure, master), &start) in places {
-            let clef = match self.plan.kind {
-                InstrumentKind::Drums => Clef::Neutral,
+        let places = self.data.measures.iter().zip(&bars.lengths);
+        for (measure, &length) in places {
+            let clef: BarClef = match self.plan.kind {
+                InstrumentKind::Drums => Clef::Neutral.into(),
                 // A tab staff doesn't say what the notes would have.
-                _ if !self.lane.standard && self.plan.bass => Clef::Bass,
-                _ if !self.lane.standard => Clef::Treble,
-                _ => measure
-                    .clefs
-                    .get(self.lane.staff)
-                    .copied()
-                    .unwrap_or_default(),
+                _ if !self.lane.standard && self.plan.bass => Clef::Bass.into(),
+                _ if !self.lane.standard => Clef::Treble.into(),
+                _ => {
+                    let found = measure.clefs.get(self.lane.staff).copied();
+                    octaves::clef(found.unwrap_or_default(), measure.octaves, self.plan)
+                }
             };
             let own = |mark: &&Mark| {
                 mark.staff == self.lane.staff
@@ -280,7 +286,6 @@ impl<'a> Builder<'a> {
             };
             let mut marks: Vec<&Mark> = measure.marks.iter().filter(own).collect();
             marks.sort_by_key(|m| m.at);
-            let length = master.time_signature.bar_length();
             let mut voices: [Vec<Placed>; SLOTS] = Default::default();
             for ((staff, name), events) in &measure.voices {
                 if *staff != self.lane.staff {
@@ -291,6 +296,11 @@ impl<'a> Builder<'a> {
                 match slot.and_then(|slot| voices.get_mut(slot)) {
                     Some(voice) => {
                         let mut events = events.clone();
+                        if measure.slashes.contains(staff) && !self.lane.slashes {
+                            for note in events.iter_mut().flat_map(|e| &mut e.notes) {
+                                note.marks.slashed = true;
+                            }
+                        }
                         if let Some(tab) = self.lane.tab {
                             let of = |wanted| {
                                 let all = measure.voices.iter();
@@ -308,21 +318,23 @@ impl<'a> Builder<'a> {
                                 voices.iter().flat_map(|(_, (_, e))| *e).collect();
                             join_tab(&mut events, &tab);
                         }
-                        *voice = self.voice(&events, start, length);
+                        *voice = self.voice(&events, length);
                     }
                     _ => self.report.add_many(ImportIssue::Notes, sounds),
                 }
             }
-            self.marks(&mut voices, &marks, start, length);
+            self.marks(&mut voices, &marks, length);
             let mut bar = Bar {
-                clef,
+                simile: None,
+                clef_octave: clef.octave,
+                clef: clef.clef,
                 voices: Vec::new(),
             };
             for (slot, voice) in voices.into_iter().enumerate() {
                 let beats: Vec<Beat> = voice.into_iter().map(|p| p.beat).collect();
                 let says = |b: &Beat| {
                     let words = !b.text.is_empty() || !b.lyrics.is_empty();
-                    !b.is_rest() || b.chord.is_some() || words
+                    !b.is_rest() || b.chord.is_some() || words || b.marks.golpe.is_some()
                 };
                 if beats.iter().any(says) {
                     bar.voices.push(Voice {
@@ -330,6 +342,11 @@ impl<'a> Builder<'a> {
                         beats,
                     });
                 }
+            }
+            let sign = |staff: usize| measure.similes.get(staff).copied().flatten();
+            let sign = sign(self.lane.staff).or(self.lane.tab.and_then(sign));
+            if sign.is_some_and(|sign| !bar.take_simile(sign)) {
+                self.report.add(ImportIssue::SimileMarks);
             }
             found.push(bar);
         }
@@ -362,13 +379,13 @@ impl<'a> Builder<'a> {
 
     // ---- The rhythm -------------------------------------------------------------------------
 
-    /// The beats of a voice in a bar of `length`, in which the measure begins at `start`.
+    /// The beats of a voice in a bar of `length`.
     /// Programs round note values their divisions can't say; the note values are right then, so
     /// `now` counts those, and `drift` says how far it is ahead of the file.
-    fn voice(&mut self, events: &[Event], start: Rational, length: Rational) -> Vec<Placed> {
+    fn voice(&mut self, events: &[Event], length: Rational) -> Vec<Placed> {
         let mut found: Vec<Placed> = Vec::new();
         let mut now = Rational::ZERO;
-        let mut drift = start;
+        let mut drift = Rational::ZERO;
         let mut events: Vec<&Event> = events.iter().collect();
         events.sort_by_key(|e| e.at);
         let mut tuplet = None;
@@ -433,8 +450,10 @@ impl<'a> Builder<'a> {
             for (index, value) in values.iter().enumerate() {
                 let beat = if event.notes.is_empty() {
                     let mut rest = self.beat(*value);
+                    rest.marks.legato = event.legato;
                     if index == 0 {
                         self.lyrics(&mut rest, &event.lyrics);
+                        rest.marks.golpe = event.golpe;
                     }
                     rest
                 } else {
@@ -473,6 +492,8 @@ impl<'a> Builder<'a> {
     fn sounding_beat(&mut self, event: &Event, value: Duration, first: bool) -> Beat {
         let mut beat = self.beat(value);
         beat.grace = event.grace;
+        beat.marks.legato = event.legato;
+        beat.marks.golpe = event.golpe.filter(|_| first);
         for heard in &event.notes {
             let pitch = match &heard.sound {
                 Sound::Pitch(midi) => {
@@ -518,6 +539,8 @@ impl<'a> Builder<'a> {
                 continue;
             }
             let marks = &heard.marks;
+            beat.marks.slashed |= marks.slashed;
+            beat.marks.bar_vibrato = beat.marks.bar_vibrato.max(marks.bar_vibrato);
             let mut effects = marks.effects.clone();
             if !first {
                 // The rest of a note that needs several note values.
@@ -540,6 +563,7 @@ impl<'a> Builder<'a> {
                 beat.marks.fade = beat.marks.fade.or(marks.fade);
                 beat.marks.slap = beat.marks.slap.or(marks.slap);
                 beat.marks.whammy = beat.marks.whammy.or(marks.whammy);
+                beat.marks.rasgueado = beat.marks.rasgueado.or(marks.rasgueado);
             }
             if effects.bend.is_some() && event.grace.is_some() {
                 effects.bend = None;
@@ -614,13 +638,7 @@ impl<'a> Builder<'a> {
     // ---- Marks ------------------------------------------------------------------------------
 
     /// Puts the marks of a measure on the beats of its voices.
-    fn marks(
-        &mut self,
-        voices: &mut [Vec<Placed>; SLOTS],
-        marks: &[&Mark],
-        start: Rational,
-        length: Rational,
-    ) {
+    fn marks(&mut self, voices: &mut [Vec<Placed>; SLOTS], marks: &[&Mark], length: Rational) {
         let slot_of = |mark: &Mark| -> Option<usize> {
             let name = mark.voice.as_ref().filter(|_| self.plan.ours)?;
             self.slots.get(name).copied()
@@ -629,8 +647,7 @@ impl<'a> Builder<'a> {
         for (mark, slot) in marks.iter().zip(&targets) {
             match &mark.kind {
                 MarkKind::Text(text) => {
-                    let beat =
-                        self.beat_at(voices, *slot, (mark.at, mark.order), false, start, length);
+                    let beat = self.beat_at(voices, *slot, (mark.at, mark.order), false, length);
                     match beat {
                         Some(beat) if beat.text.is_empty() => beat.text.clone_from(text),
                         // The tab says it again.
@@ -659,7 +676,7 @@ impl<'a> Builder<'a> {
                         }
                     };
                     if let Some(beat) =
-                        self.beat_at(voices, *slot, (mark.at, mark.order), true, start, length)
+                        self.beat_at(voices, *slot, (mark.at, mark.order), true, length)
                     {
                         beat.chord = Some(id);
                     }
@@ -682,6 +699,8 @@ impl<'a> Builder<'a> {
                 if accented {
                     accent(beat);
                 }
+                // Grace notes stand under the sign as well.
+                beat.marks.octave = running.octave.as_ref().map(|(sign, _)| *sign);
                 if beat.grace.is_none() {
                     beat.marks.hairpin = running.hairpin.as_ref().map(|(hairpin, _)| *hairpin);
                 }
@@ -707,7 +726,6 @@ impl<'a> Builder<'a> {
         slot: Option<usize>,
         (at, order): (Rational, usize),
         cut: bool,
-        start: Rational,
         length: Rational,
     ) -> Option<&'v mut Beat> {
         let slots: Vec<usize> = match slot {
@@ -734,7 +752,7 @@ impl<'a> Builder<'a> {
         let slot = used.or(slot).unwrap_or(0);
         if voices.get(slot)?.is_empty() {
             // Silence with something written over it.
-            let silence = self.voice(&[], start, length);
+            let silence = self.voice(&[], length);
             *voices.get_mut(slot)? = silence;
         }
         let voice = voices.get_mut(slot)?;
@@ -783,8 +801,16 @@ impl<'a> Builder<'a> {
             beat.duration = *value;
             if piece > 0 {
                 let rest = self.beat(*value);
+                // What goes on over all of the beat.
+                let marks = BeatMarks {
+                    legato: beat.marks.legato,
+                    slashed: beat.marks.slashed,
+                    bar_vibrato: beat.marks.bar_vibrato,
+                    ..BeatMarks::default()
+                };
                 beat = Beat {
                     notes: beat.notes,
+                    marks,
                     ..rest
                 };
                 for note in &mut beat.notes {
@@ -825,6 +851,7 @@ struct Running {
     dynamic: Dynamic,
     /// With its number.
     hairpin: Option<(Hairpin, String)>,
+    octave: Option<(OctaveSign, String)>,
 }
 
 impl Running {
@@ -833,6 +860,14 @@ impl Running {
             MarkKind::Dynamic(dynamic) => self.dynamic = *dynamic,
             MarkKind::Wedge(Some(hairpin), number) => {
                 self.hairpin = Some((*hairpin, number.clone()));
+            }
+            MarkKind::Octave(Some(sign), number) => {
+                self.octave = Some((*sign, number.clone()));
+            }
+            MarkKind::Octave(None, number)
+                if self.octave.as_ref().is_some_and(|(_, n)| n == number) =>
+            {
+                self.octave = None;
             }
             MarkKind::Wedge(None, number)
                 if self.hairpin.as_ref().is_some_and(|(_, n)| n == number) =>
@@ -859,7 +894,7 @@ const TUPLETS: [(u8, u8); 6] = [(3, 2), (5, 4), (6, 4), (7, 4), (9, 8), (7, 8)];
 fn rests(length: Rational, likely: [Option<Tuplet>; 3]) -> Option<Vec<Duration>> {
     let usual = TUPLETS
         .iter()
-        .map(|&(actual, normal)| Some(Tuplet { actual, normal }));
+        .map(|&(actual, normal)| Some(Tuplet::new(actual, normal)));
     let mut all = likely.into_iter().chain(usual);
     all.find_map(|tuplet| Duration::decompose(length, tuplet))
 }
@@ -881,7 +916,9 @@ fn values(event: &Event) -> (Vec<Duration>, bool) {
     match event.written {
         Some(written) => (vec![written], false),
         None => {
-            let sixtyfourths = (event.length.to_f64() * 64.0).round().max(1.0) as i64;
+            // Not longer than it is, or the voice wouldn't fit its bar (#770); a length that is
+            // short of one by rounding counts as whole.
+            let sixtyfourths = (event.length.to_f64() * 64.0 + 0.05).floor().max(1.0) as i64;
             let near = Duration::decompose(Rational::new(sixtyfourths, 64), None);
             (near.unwrap_or(vec![plain(NoteValue::Quarter)]), false)
         }

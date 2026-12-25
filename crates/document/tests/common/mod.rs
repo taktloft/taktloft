@@ -73,6 +73,8 @@ fn master_bar(ids: &mut IdGen, time_signature: TimeSignature) -> MasterBar {
         triplet_feel: TripletFeel::None,
         double_bar: false,
         free_time: false,
+        fermatas: Vec::new(),
+        pickup: false,
     }
 }
 
@@ -163,6 +165,8 @@ pub fn fixture() -> Score {
             voices.push(Voice { slot: 0, beats });
         }
         guitar_bars.push(Bar {
+            simile: None,
+            clef_octave: None,
             clef: Clef::Bass,
             voices,
         });
@@ -207,6 +211,8 @@ pub fn fixture() -> Score {
             voices.push(Voice { slot: 0, beats });
         }
         drum_bars.push(Bar {
+            simile: None,
+            clef_octave: None,
             clef: Clef::Neutral,
             voices,
         });

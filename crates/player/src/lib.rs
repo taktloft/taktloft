@@ -51,6 +51,7 @@ mod inserts;
 pub mod instruments;
 mod mix;
 mod offline;
+mod output;
 mod plan;
 mod player;
 pub mod presets;
@@ -58,6 +59,8 @@ pub mod saved;
 mod session;
 mod sounds;
 mod timeline;
+mod trainer;
+mod tuner_input;
 pub mod typescript;
 
 pub use ampinsert::{AMP_FORMAT, AMP_KEY, AMP_NAME, AmpSettings};
@@ -70,6 +73,11 @@ pub use offline::{Rendered, Sounds, render};
 /// The window plugin editors belong to (the app's main window; issue #322).
 pub use plugins::{WindowId as NativeWindowId, set_editor_owner as set_plugin_window_owner};
 
+pub use audio::{
+    DeviceInfo, FakeDevice, FakeInput, FakeInputs, FakeOutputs, FakeString, OutputRequest,
+    device_choices, strum,
+};
+pub use output::{Fallback, OutputChoice, OutputState};
 pub use player::Player;
 pub use saved::{SavedInsert, SavedSong, SavedSound, SongKey, hash_bytes, migrate_old_settings};
 pub use session::{
@@ -77,6 +85,9 @@ pub use session::{
     settings_from, status_json,
 };
 pub use sounds::{KIT_COVERAGE, SoundChoice};
+pub use trainer::{Practice, SPEEDS, Trainer, TrainerPlace};
+pub use tuner::pitch;
+pub use tuner_input::{InputChoice, Tuner, TunerRequest};
 
 use std::ops::Range;
 
@@ -158,11 +169,16 @@ pub use audio::{MASTER, StatsSnapshot};
 /// How to play.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
-    /// Playback speed: 1.0 is the written tempo.
+    /// Playback speed: 1.0 is the written tempo ([`SPEEDS`]).
     pub speed: f64,
+    /// The speed trainer, which sets the speed instead (#198). It needs a loop: without one the
+    /// whole song repeats.
+    pub trainer: Option<Trainer>,
     pub metronome: bool,
-    /// One bar of clicks before the music starts.
-    pub count_in: bool,
+    /// Bars counted in before the music starts (#201).
+    pub count_in: u32,
+    /// The count-in makes no sound; the UI shows it.
+    pub silent_count_in: bool,
     /// Repeat these master bars (first..=last as a range of indices) until stopped.
     pub looping: Option<Range<usize>>,
     /// Where the loop starts: whole notes into its first bar (0: at the bar's start).
@@ -183,8 +199,10 @@ impl Default for Settings {
     fn default() -> Settings {
         Settings {
             speed: 1.0,
+            trainer: None,
             metronome: false,
-            count_in: false,
+            count_in: 0,
+            silent_count_in: false,
             looping: None,
             loop_start: 0.0,
             loop_end: None,
@@ -233,10 +251,13 @@ impl PlayFrom {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Status {
     Stopped,
-    /// Beat `beat` (1-based) of `beats` of the count-in.
+    /// Beat `beat` (1-based) of the `beats` a bar has, in bar `bar` of the `bars` of the
+    /// count-in.
     CountIn {
         beat: u32,
         beats: u32,
+        bar: u32,
+        bars: u32,
     },
     Playing(Cursor),
 }

@@ -3,14 +3,20 @@
 
 //! Meter regions.
 
-use super::tables::CLEFS;
+use super::tables::{CLEFS, OCTAVE_SIGNS};
 use super::{Reader, Result, Writer};
 use model::{Bar, LocalBar, MeterRegion};
+
+/// Version 2 added the octave signs of the clefs (#177); only a region with one is written as
+/// version 2.
+const REGION_VERSION: u8 = 2;
 
 /// A region with its local bars' IDs, time signatures and clefs. The notes of the local bars
 /// are not part of the value: they live in voice lists, like those of every other bar.
 pub fn encode_region(region: &MeterRegion) -> Vec<u8> {
-    let mut w = Writer::new(48 + region.bars.len() * 15);
+    let octaves = region.bars.iter().any(|b| b.bar.clef_octave.is_some());
+    let version = if octaves { REGION_VERSION } else { 1 };
+    let mut w = Writer::with_version(256, version);
     w.id(region.id);
     w.id(region.first_bar);
     w.id(region.last_bar);
@@ -19,13 +25,16 @@ pub fn encode_region(region: &MeterRegion) -> Vec<u8> {
         w.id(local.id);
         w.time_signature(local.time_signature);
         w.u8(local.bar.clef as u8);
+        if octaves {
+            w.u8(local.bar.clef_octave.map_or(0, |sign| sign as u8 + 1));
+        }
     }
     w.bytes
 }
 
 /// The decoded local bars have no voices yet.
 pub fn decode_region(bytes: &[u8]) -> Result<MeterRegion> {
-    let mut r = Reader::new(bytes, "meter region")?;
+    let (mut r, version) = Reader::with_versions(bytes, "meter region", REGION_VERSION)?;
     let id = r.id()?;
     let first_bar = r.id()?;
     let last_bar = r.id()?;
@@ -35,10 +44,16 @@ pub fn decode_region(bytes: &[u8]) -> Result<MeterRegion> {
         let id = r.id()?;
         let time_signature = r.time_signature()?;
         let clef = r.lookup(&CLEFS)?;
+        let clef_octave = match version {
+            1 => None,
+            _ => r.option(&OCTAVE_SIGNS)?,
+        };
         bars.push(LocalBar {
             id,
             time_signature,
             bar: Bar {
+                simile: None,
+                clef_octave,
                 clef,
                 voices: Vec::new(),
             },
@@ -74,6 +89,8 @@ mod tests {
                         denominator: 16,
                     },
                     bar: Bar {
+                        simile: None,
+                        clef_octave: None,
                         clef: Clef::Bass,
                         voices: Vec::new(),
                     },
@@ -85,6 +102,8 @@ mod tests {
                         denominator: 16,
                     },
                     bar: Bar {
+                        simile: None,
+                        clef_octave: None,
                         clef: Clef::Bass,
                         voices: Vec::new(),
                     },

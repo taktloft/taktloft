@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-22
+updated: 2026-12-24
 area: audio, platforms
 ---
 
@@ -7,7 +7,8 @@ area: audio, platforms
 
 **Summary:** cpal 0.18 opens WASAPI only in shared mode, where the callback size is the Windows
 audio engine's period (typically 10 ms), so 128-frame buffers on Windows need cpal's ASIO
-backend. On Linux cpal goes through ALSA; behind PipeWire's ALSA bridge, buffers smaller than
+backend or WASAPI's exclusive mode, which `crates/audio` opens through the `wasapi` crate
+(#203; not tried on a real device yet). On Linux cpal goes through ALSA; behind PipeWire's ALSA bridge, buffers smaller than
 PipeWire's quantum underrun. On our dev VM the quantum is 1024 frames; forced to 128,
 playback at 128 frames ran without xruns. Our audio worker threads ask for real-time priority
 with `audio_thread_priority` (MMCSS on Windows, `SCHED_FIFO` on Linux, which needs
@@ -19,7 +20,7 @@ engine asks rtkit instead and opens ALSA at 1024 frames, which cut xruns on the 
 **Used by:** [ADR 0002](../docs/adr/0002-audio-and-plugins.md), `docs/PLAN.md` §8, §10.3, §17 (S3),
 `crates/player`
 
-**Related:** [rust-crates](rust-crates.md) (cpal version, features), [plugin-hosting](plugin-hosting.md), [tauri-webview](tauri-webview.md) (driving the desktop app in a container)
+**Related:** [rust-crates](rust-crates.md) (cpal version, features), [plugin-hosting](plugin-hosting.md), [tauri-webview](tauri-webview.md) (driving the desktop app in a container), [tuner-pitch-detection](tuner-pitch-detection.md) (the input side)
 
 ## Findings
 
@@ -58,6 +59,23 @@ engine asks rtkit instead and opens ALSA at 1024 frames, which cut xruns on the 
   the playback instant isn't later). The player subtracts it as the output latency. WASAPI's
   `Stream` is `Send` and `Sync` (`unsafe impl`), so a player can live behind a mutex.
   **verified**: cpal source, 2026-11-16
+
+### WASAPI exclusive mode: the `wasapi` crate (2026-12-24)
+
+- cpal 0.18.2 is the latest version and still has no exclusive mode. **verified**: crates.io,
+  cpal `src/host/wasapi/device.rs`, 2026-12-24
+- `wasapi` 0.28.0 (MIT, <https://github.com/HEnquist/wasapi-rs>) has safe wrappers for
+  exclusive, event-driven streams, so our code needs no `unsafe`. **verified**: crates.io, crate
+  source, 2026-12-24
+- An exclusive stream needs a device from a `DeviceEnumerator`; a client activated for "the
+  default device" as such can't be exclusive. **verified**: crate source, 2026-12-24
+- `Initialize` can refuse the buffer with `AUDCLNT_E_BUFFER_SIZE_NOT_ALIGNED` (0x88890019):
+  `GetBufferSize` then gives the size to ask for with a new client. Intel HD Audio wants
+  multiples of 128 bytes. **verified**: crate documentation and examples; Microsoft's
+  `IAudioClient::Initialize` page describes the same, 2026-12-24
+- A device that goes away ends the stream with `ErrorKind::DeviceNotAvailable` or
+  `StreamInvalidated` in cpal's error callback; cpal never moves the stream to another device,
+  the player does (`crates/player/src/output.rs`). **verified**: cpal source, 2026-12-24
 
 ### The WSL2 container (no sound card)
 
@@ -144,6 +162,8 @@ engine asks rtkit instead and opens ALSA at 1024 frames, which cut xruns on the 
 
 ## Open questions
 
+- Does the exclusive mode run on real devices, and how short a buffer do they take (#203)? No
+  Windows machine with a sound card was at hand.
 - What causes the remaining callbacks over 21 ms in the VM with every audio thread real-time
   (65 a minute), and does a real Linux desktop have any (#248, #321)?
 
@@ -158,6 +178,7 @@ engine asks rtkit instead and opens ALSA at 1024 frames, which cut xruns on the 
   period marked verified (measured 2026-11-13)
 - 2026-11-16: output latency from cpal timestamps; testing in the container (ALSA discard
   device too fast, PulseAudio null sink in real time)
+- 2026-12-24: WASAPI's exclusive mode through the `wasapi` crate; a lost device in cpal (#203)
 - 2026-12-22: `PULSE_LATENCY_MSEC` for long blocks on the null sink (#720)
 - 2026-11-28: the installed app on the VM: default 512-frame buffer, no real-time priority on
   a stock desktop, rtkit unused (owner check #248); the fix measured, rtkit facts and its

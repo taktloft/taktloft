@@ -4,19 +4,22 @@
 //! Reads the measures of a part: the notes with their place in the measure, and the marks
 //! around them. What belongs to the whole song goes into a [`Song`](crate::song::Song).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use model::{
-    ChordDiagram, Clef, Duration, Dynamic, Grace, Hairpin, ImportIssue, ImportReport, KeySignature,
-    NoteValue, Tuplet, articulation,
+    ChordDiagram, Clef, Duration, Dynamic, Golpe, Grace, Hairpin, ImportIssue, ImportReport,
+    KeySignature, NoteValue, OctaveSign, Simile, Tuplet, articulation,
 };
 use timing::Rational;
 
 use crate::marks::{self, Lines, Marks};
 use crate::notes::TYPES;
+use crate::similes::Running;
+use crate::slurs::Slurs;
 use crate::song::Song;
+use crate::tuplets::{Brackets, merged};
 use crate::xml::{Node, attribute, child, children, content, elements, number, text};
-use crate::{Result, damaged, directions, harmony};
+use crate::{Result, damaged, directions, harmony, octaves};
 
 /// A measure longer than this many whole notes is a damaged file.
 const MAX_MEASURE: i64 = 64;
@@ -61,6 +64,9 @@ pub(crate) struct Event {
     pub notes: Vec<Heard>,
     /// By the name of their line.
     pub lyrics: Vec<(String, String)>,
+    /// A slur goes on from here to the next one.
+    pub legato: bool,
+    pub golpe: Option<Golpe>,
 }
 
 #[derive(Clone, Debug)]
@@ -70,6 +76,8 @@ pub(crate) enum MarkKind {
     Accent,
     /// The start of a hairpin or its end, with its number.
     Wedge(Option<Hairpin>, String),
+    /// The start of an octave sign or its end, with its number.
+    Octave(Option<OctaveSign>, String),
     Chord {
         name: String,
         diagram: ChordDiagram,
@@ -93,8 +101,15 @@ pub(crate) struct PartMeasure {
     /// By staff (0-based) and the name of the voice.
     pub voices: BTreeMap<(usize, String), Vec<Event>>,
     pub marks: Vec<Mark>,
-    pub clefs: Vec<Clef>,
+    /// With the octaves that the notes sound above the written ones, by the clef alone.
+    pub clefs: Vec<(Clef, i32)>,
+    /// The octaves of the part's transposition.
+    pub octaves: i32,
     pub key: KeySignature,
+    /// The simile signs by staff; staves without any can be missing.
+    pub similes: Vec<Option<Simile>>,
+    /// The staves whose notes are slashes in it.
+    pub slashes: BTreeSet<usize>,
 }
 
 /// The strings of a staff, lowest first.
@@ -120,11 +135,17 @@ struct Reader<'s> {
     divisions: i64,
     /// Semitones from the written to the sounding pitch.
     transpose: i32,
-    clefs: Vec<Clef>,
+    /// The whole octaves of it that are given as such.
+    octaves: i32,
+    clefs: Vec<(Clef, i32)>,
     /// Clefs in the middle of a measure count from the next one on.
-    next_clefs: Vec<Option<Clef>>,
+    next_clefs: Vec<Option<(Clef, i32)>>,
     key: KeySignature,
     lines: Lines,
+    similes: Running,
+    /// The staves whose notes are slashes from here on (`<slash>`).
+    slashes: BTreeSet<usize>,
+    slurs: Slurs,
     // In the measure:
     index: usize,
     cursor: Rational,
@@ -134,6 +155,8 @@ struct Reader<'s> {
     /// grace note.
     last: Option<(Rational, bool)>,
     measure: PartMeasure,
+    /// The open tuplets by staff and voice.
+    brackets: BTreeMap<(usize, String), Brackets>,
 }
 
 /// The reading of one part: `measures` are its `<measure>` elements.
@@ -151,15 +174,20 @@ pub(crate) fn read(
         },
         divisions: 1,
         transpose: 0,
-        clefs: vec![Clef::Treble],
+        octaves: 0,
+        clefs: vec![(Clef::Treble, 0)],
         next_clefs: Vec::new(),
         key: KeySignature::default(),
         lines: Lines::default(),
+        similes: Running::default(),
+        slashes: BTreeSet::new(),
+        slurs: Slurs::default(),
         index: 0,
         cursor: Rational::ZERO,
         end: Rational::ZERO,
         last: None,
         measure: PartMeasure::default(),
+        brackets: BTreeMap::new(),
     };
     for (index, &measure) in measures.iter().enumerate() {
         reader.measure(index, measure)?;
@@ -176,16 +204,18 @@ fn sounding_key(fifths: i32, transpose: i32) -> i32 {
     if shifted > 6 { shifted - 12 } else { shifted }
 }
 
-fn clef_of(clef: Node) -> Option<Clef> {
+fn clef_of(clef: Node) -> Option<(Clef, i32)> {
     let line = number(clef, "line").unwrap_or(0);
-    match text(clef, "sign") {
+    let octaves: i32 = number(clef, "clef-octave-change").unwrap_or(0);
+    let clef = match text(clef, "sign") {
         "G" => Some(Clef::Treble),
         "F" => Some(Clef::Bass),
         "C" if line == 4 => Some(Clef::Tenor),
         "C" => Some(Clef::Alto),
         "percussion" => Some(Clef::Neutral),
         _ => None,
-    }
+    };
+    Some((clef?, octaves.clamp(-3, 3)))
 }
 
 fn semitones(step: &str) -> Option<i32> {
@@ -233,7 +263,7 @@ impl Reader<'_> {
                 "attributes" => self.attributes(element)?,
                 "direction" => self.direction(element),
                 "harmony" => self.harmony(element),
-                "barline" => self.song.barline(index, element),
+                "barline" => self.song.barline(index, element, self.report),
                 "sound" => {
                     self.sound_changes(element);
                     let at = self.cursor;
@@ -244,7 +274,10 @@ impl Reader<'_> {
         }
         let mut measure = std::mem::take(&mut self.measure);
         measure.clefs.clone_from(&self.clefs);
+        measure.octaves = self.octaves;
         measure.key = self.key;
+        measure.similes = self.similes.signs(index, self.report);
+        measure.slashes.clone_from(&self.slashes);
         self.data.measures.push(measure);
         self.song.length(index, self.end, implicit);
         Ok(())
@@ -287,7 +320,7 @@ impl Reader<'_> {
             self.data.strings.resize(count, Strings::default());
         }
         if self.clefs.len() < count {
-            self.clefs.resize(count, Clef::Treble);
+            self.clefs.resize(count, (Clef::Treble, 0));
         }
     }
 
@@ -316,7 +349,8 @@ impl Reader<'_> {
         }
         if let Some(transpose) = child(node, "transpose") {
             let of = |name| number::<i32>(transpose, name).unwrap_or(0).clamp(-60, 60);
-            self.transpose = of("chromatic") + 12 * of("octave-change").clamp(-5, 5);
+            self.octaves = of("octave-change").clamp(-5, 5);
+            self.transpose = of("chromatic") + 12 * self.octaves;
             if self.transpose % 12 != 0 {
                 self.report.add(ImportIssue::Transposition);
             }
@@ -357,10 +391,29 @@ impl Reader<'_> {
             self.strings(details);
         }
         for style in children(node, "measure-style") {
-            for kind in elements(style).filter(|k| k.attribute("type") != Some("stop")) {
+            let starts = |node: Node| node.attribute("type") != Some("stop");
+            for kind in elements(style) {
                 match kind.tag_name().name() {
-                    "measure-repeat" | "beat-repeat" => self.report.add(ImportIssue::SimileMarks),
-                    "slash" => self.report.add(ImportIssue::SlashNotation),
+                    "measure-repeat" => {
+                        let staff = attribute::<usize>(style, "number");
+                        let staff = staff.map(|staff| staff.clamp(1, MAX_STAVES) - 1);
+                        let count = self.clefs.len().max(staff.map_or(0, |staff| staff + 1));
+                        self.similes.read(kind, staff, count, self.index);
+                    }
+                    "beat-repeat" if starts(kind) => self.report.add(ImportIssue::SimileMarks),
+                    "slash" => {
+                        let of = attribute::<usize>(style, "number");
+                        for staff in 0..self.clefs.len() {
+                            if of.is_some_and(|of| of != staff + 1) {
+                                continue;
+                            }
+                            if starts(kind) {
+                                self.slashes.insert(staff);
+                            } else {
+                                self.slashes.remove(&staff);
+                            }
+                        }
+                    }
                     _ => {}
                 }
             }
@@ -425,10 +478,25 @@ impl Reader<'_> {
             self.last = Some((at, grace.is_some()));
             self.advance(length)?;
         }
+        if grace.is_none() {
+            let signs = children(node, "notations").flat_map(|n| children(n, "fermata"));
+            for sign in signs {
+                self.song
+                    .fermata(self.index, (at, at + length), content(sign));
+            }
+        }
         let key = (staff, text(node, "voice").to_string());
         let heard = self.heard(node, length.is_zero() && grace.is_none())?;
+        let legato = self.slurs.read(node, &key, grace.is_some(), self.report);
+        let golpe = marks::golpe(node);
         let lyrics = self.lyrics(node);
-        let written = written(node);
+        // The other notes of a chord have what the first one has.
+        let tuplet = if grace.is_some() || chord {
+            merged(node)
+        } else {
+            self.brackets.entry(key.clone()).or_default().note(node)
+        };
+        let written = written(node, tuplet);
         let unit = self.unit();
         let events = self.measure.voices.entry(key).or_default();
         if chord
@@ -438,6 +506,8 @@ impl Reader<'_> {
         {
             event.notes.extend(heard);
             event.lyrics.extend(lyrics);
+            event.legato = legato;
+            event.golpe = event.golpe.or(golpe);
             return Ok(());
         }
         events.push(Event {
@@ -449,6 +519,8 @@ impl Reader<'_> {
             grace,
             notes: heard.into_iter().collect(),
             lyrics,
+            legato,
+            golpe,
         });
         Ok(())
     }
@@ -567,9 +639,14 @@ impl Reader<'_> {
                     let number = element.attribute("number").unwrap_or("1").to_string();
                     self.mark(node, at, MarkKind::Wedge(kind, number));
                 }
-                "octave-shift" if element.attribute("type") != Some("stop") => {
-                    self.report.add(ImportIssue::OctaveMarks);
-                }
+                "octave-shift" => match octaves::read(element) {
+                    Some(sign) => {
+                        let number = element.attribute("number").unwrap_or("1").to_string();
+                        self.mark(node, at, MarkKind::Octave(sign, number));
+                    }
+                    None if element.attribute("type") == Some("continue") => {}
+                    None => self.report.add(ImportIssue::OctaveMarks),
+                },
                 "pedal" if element.attribute("type") != Some("stop") => {
                     self.report.add(ImportIssue::Pedal);
                 }
@@ -605,19 +682,14 @@ impl Reader<'_> {
     }
 }
 
-/// The note value of a note, if it names one.
-fn written(node: Node) -> Option<Duration> {
+/// The note value of a note in a tuplet, if it names one.
+fn written(node: Node, tuplet: Option<Tuplet>) -> Option<Duration> {
     let name = text(node, "type");
     let value = match name {
         "maxima" => NoteValue::Long,
         "512th" | "1024th" => NoteValue::TwoHundredFiftySixth,
         _ => TYPES.iter().find(|(_, n)| *n == name)?.0,
     };
-    let tuplet = child(node, "time-modification").and_then(|modification| {
-        let of = |name| number::<u8>(modification, name).filter(|n| (1..=64).contains(n));
-        let (actual, normal) = (of("actual-notes")?, of("normal-notes")?);
-        (actual != normal).then_some(Tuplet { actual, normal })
-    });
     Some(Duration {
         value,
         dots: children(node, "dot").count().min(3) as u8,

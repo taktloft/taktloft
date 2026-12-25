@@ -5,7 +5,7 @@
 //! staff with bars of its own (a meter region) is cut at the song's bar lines, with ties, and
 //! a voice that is longer than its bar ends with it.
 
-use model::{Beat, Clef, Duration, Score, Staff};
+use model::{BarClef, Beat, Duration, Score, Simile, Staff};
 use timing::Rational;
 
 /// A beat, or the part of one that is in the measure.
@@ -24,7 +24,8 @@ pub(crate) struct Piece<'a> {
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Measure<'a> {
-    pub clef: Clef,
+    pub clef: BarClef,
+    pub simile: Option<Simile>,
     /// Per voice (0 to 3) its beats in order.
     pub voices: [Vec<Piece<'a>>; 4],
 }
@@ -82,10 +83,17 @@ pub(crate) fn measures<'a>(score: &Score, staff: &'a Staff) -> (Vec<Measure<'a>>
     for placed in score.staff_timeline(staff) {
         let first = starts.partition_point(|&s| s <= placed.start) - 1;
         changed.regions |= placed.region.is_some();
-        if let Some(measure) = found.get_mut(first) {
-            measure.clef = placed.bar.clef;
+        // A bar of a region can go on in the next measures.
+        let after = starts.partition_point(|&s| s < placed.start + placed.length);
+        for measure in found.iter_mut().take(after).skip(first) {
+            measure.clef = placed.bar.bar_clef();
         }
-        let bar_end = placed.start + placed.time_signature.bar_length();
+        if let Some(measure) = found.get_mut(first)
+            && placed.region.is_none()
+        {
+            measure.simile = score.simile(staff, first);
+        }
+        let bar_end = placed.start + placed.length;
         for voice in &placed.bar.voices {
             let mut at = placed.start;
             for beat in &voice.beats {

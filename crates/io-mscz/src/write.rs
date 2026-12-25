@@ -7,10 +7,11 @@ use std::collections::BTreeMap;
 
 use io_musicxml::xml::{Node, attribute, child, children, content, text};
 use io_musicxml::{Xml, parse, techniques};
-use model::{ImportIssue, ImportReport};
+use model::{ImportIssue, ImportReport, OctaveSign, Ratio};
 use timing::Rational;
 
 use crate::chord::{Curve, Event, Grace, NATURAL, Note};
+use crate::octaves;
 use crate::part::{self, Part, Player, StaffInfo, StaffKind};
 use crate::staff::{self, Bar, ChordName, Frame, Mark, Measure, Placed, VOICES};
 use crate::{Error, Result, damaged, text as words};
@@ -97,6 +98,7 @@ pub(crate) fn to_musicxml(source: &str) -> Result<(String, ImportReport)> {
         let id = part_id(index);
         xml.start("part", &[("id", &id)]);
         let mut content = Vec::new();
+        let mut raised = Vec::new();
         for info in &part.staves {
             let node = staff_of(info, number);
             number += 1;
@@ -105,7 +107,12 @@ pub(crate) fn to_musicxml(source: &str) -> Result<(String, ImportReport)> {
                 break;
             }
             let Some(node) = node else { continue };
-            let measures = staff::read(node, &part.player, &lengths, old, &mut report)?;
+            let linked = if info.linked { &raised[..] } else { &[] };
+            let (measures, own) =
+                staff::read(node, &part.player, &lengths, (old, linked), &mut report)?;
+            if !info.linked {
+                raised = own;
+            }
             let keys = keys(node, if old && !concert { part.transpose } else { 0 });
             content.push(Content {
                 info,
@@ -267,19 +274,6 @@ struct PartWriter<'a> {
     bars: &'a [Bar],
 }
 
-/// The sign and line of a clef; MuseScore's names have the octave in them.
-fn clef(kind: &str, staff: StaffKind) -> (&'static str, u8) {
-    match kind {
-        _ if staff == StaffKind::Tab => ("TAB", 5),
-        _ if staff == StaffKind::Drums => ("percussion", 2),
-        k if k.starts_with("PERC") => ("percussion", 2),
-        k if k.starts_with('F') => ("F", 4),
-        "C4" | "C5" => ("C", 4),
-        k if k.starts_with('C') => ("C", 3),
-        _ => ("G", 2),
-    }
-}
-
 fn step(pitch: i32) -> (&'static str, i32, i32) {
     let names = [
         ("C", 0),
@@ -301,6 +295,18 @@ fn step(pitch: i32) -> (&'static str, i32, i32) {
 }
 
 impl PartWriter<'_> {
+    /// A guitar can also be written an octave up by its transposition.
+    fn clef(&self, kind: &str, content: &Content) -> (&'static str, u8, i32) {
+        let (sign, line, octaves) = octaves::clef(kind, content.info.kind);
+        let written_up = self.part.player.plucked && self.part.transpose % 12 == 0;
+        let more = if written_up {
+            self.part.transpose / 12
+        } else {
+            0
+        };
+        (sign, line, octaves + more)
+    }
+
     fn write(&self, xml: &mut Xml) -> Result<()> {
         for (index, bar) in self.bars.iter().enumerate() {
             let number = (index + 1).to_string();
@@ -342,7 +348,7 @@ impl PartWriter<'_> {
                 // Between the notes there is no place for it here: it stands at its time.
                 forward(xml, units(*at));
                 xml.inside("attributes", &[], |xml| {
-                    write_clef(xml, staff, clef(kind, content.info.kind));
+                    write_clef(xml, staff, self.clef(kind, content));
                 });
                 backup(xml, units(*at));
             }
@@ -398,7 +404,17 @@ impl PartWriter<'_> {
             first.map(|(_, kind)| kind.clone())
         };
         let changes = self.staves.iter().any(|s| clefs(s).is_some());
-        if !(start || key.is_some() || bar.time.is_some() || changes) {
+        let sign = |content: &Content, index: usize| content.measures.get(index)?.simile;
+        let signs = |content: &Content| {
+            let before = index.checked_sub(1).and_then(|i| sign(content, i));
+            (before, sign(content, index))
+        };
+        let similes = self
+            .staves
+            .iter()
+            .map(signs)
+            .any(|(before, now)| before != now);
+        if !(start || key.is_some() || bar.time.is_some() || changes || similes) {
             return;
         }
         xml.start("attributes", &[]);
@@ -423,13 +439,17 @@ impl PartWriter<'_> {
         for (staff, content) in self.staves.iter().enumerate() {
             let own = clefs(content).or(start.then(|| content.info.clef.clone()));
             if let Some(kind) = own {
-                write_clef(xml, staff, clef(&kind, content.info.kind));
+                write_clef(xml, staff, self.clef(&kind, content));
             }
         }
         if start {
             for (staff, content) in self.staves.iter().enumerate() {
                 staff_details(xml, staff, content.info, &self.part.player);
             }
+        }
+        for (staff, content) in self.staves.iter().enumerate() {
+            let (before, now) = signs(content);
+            io_musicxml::similes(xml, Some(staff), before, now);
         }
         xml.end();
     }
@@ -449,10 +469,12 @@ impl PartWriter<'_> {
                     xml.empty("dot", &[]);
                 }
             }
-            if let Some((actual, normal)) = event.tuplet {
+            if let Some(tuplet) = event.tuplet {
+                let outer = tuplet.outer.unwrap_or(Ratio::new(1, 1));
+                let both = |a: u8, b: u8| u32::from(a) * u32::from(b);
                 xml.inside("time-modification", &[], |xml| {
-                    xml.text("actual-notes", actual);
-                    xml.text("normal-notes", normal);
+                    xml.text("actual-notes", both(tuplet.actual, outer.actual));
+                    xml.text("normal-notes", both(tuplet.normal, outer.normal));
                 });
             }
         };
@@ -462,6 +484,13 @@ impl PartWriter<'_> {
                 xml.empty("rest", &[]);
                 around(xml, &|_| {});
                 xml.text("staff", staff + 1);
+                xml.start("notations", &[]);
+                slurs(xml, event);
+                nested(xml, event);
+                if let Some(shape) = event.play.fermata {
+                    xml.text("fermata", shape);
+                }
+                xml.end();
                 lyrics(xml, event);
                 xml.end();
             }
@@ -487,7 +516,9 @@ impl PartWriter<'_> {
                     xml.empty("instrument", &[("id", &id)]);
                 }
             });
-            let head = if note.dead || (note.cross && self.part.player.drums) {
+            let head = if note.slash {
+                "slash"
+            } else if note.dead || (note.cross && self.part.player.drums) {
                 "x"
             } else {
                 "normal"
@@ -548,11 +579,14 @@ fn backup(xml: &mut Xml, by: i64) {
     }
 }
 
-fn write_clef(xml: &mut Xml, staff: usize, (sign, line): (&str, u8)) {
+fn write_clef(xml: &mut Xml, staff: usize, (sign, line, octaves): (&str, u8, i32)) {
     let number = (staff + 1).to_string();
     xml.inside("clef", &[("number", &number)], |xml| {
         xml.text("sign", sign);
         xml.text("line", line);
+        if octaves != 0 {
+            xml.text("clef-octave-change", octaves);
+        }
     });
 }
 
@@ -593,9 +627,52 @@ fn lyrics(xml: &mut Xml, event: &Event) {
 
 // ---- How it is played ------------------------------------------------------------------------
 
+/// Which two tuplets a note is in: brackets over it alone say that, for the import.
+fn nested(xml: &mut Xml, event: &Event) {
+    let Some((own, outer)) = event.tuplet.and_then(|t| Some((t.inner(), t.outer?))) else {
+        return;
+    };
+    for (number, ratio) in [("1", outer), ("2", own)] {
+        xml.inside("tuplet", &[("type", "start"), ("number", number)], |xml| {
+            for (name, notes) in [
+                ("tuplet-actual", ratio.actual),
+                ("tuplet-normal", ratio.normal),
+            ] {
+                xml.inside(name, &[], |xml| {
+                    xml.text("tuplet-number", notes);
+                });
+            }
+        });
+    }
+    for number in ["2", "1"] {
+        xml.empty("tuplet", &[("type", "stop"), ("number", number)]);
+    }
+}
+
+/// Slurs for legato playing go from beat to beat: the import joins them.
+fn slurs(xml: &mut Xml, event: &Event) {
+    // Above the numbers of slides.
+    const NUMBER: &str = "7";
+    for (is, kind) in [
+        (event.play.slur_stops, "stop"),
+        (event.play.legato, "start"),
+    ] {
+        if is {
+            xml.empty("slur", &[("type", kind), ("number", NUMBER)]);
+        }
+    }
+}
+
 fn notations(xml: &mut Xml, event: &Event, note: &Note, first: bool) {
     let play = &event.play;
     xml.start("notations", &[]);
+    if first {
+        slurs(xml, event);
+        nested(xml, event);
+    }
+    if let Some(shape) = play.fermata.filter(|_| first) {
+        xml.text("fermata", shape);
+    }
     if note.tied {
         xml.empty("tied", &[("type", "stop")]);
     }
@@ -614,9 +691,12 @@ fn notations(xml: &mut Xml, event: &Event, note: &Note, first: bool) {
     if play.trill && first {
         xml.empty("trill-mark", &[]);
     }
-    if play.vibrato {
-        xml.empty("wavy-line", &[("type", "start")]);
-        xml.empty("wavy-line", &[("type", "stop")]);
+    if let Some(glyph) = play.vibrato {
+        for kind in ["start", "stop"] {
+            let mut attributes = vec![("type", kind)];
+            attributes.extend(glyph.map(|glyph| ("smufl", glyph)));
+            xml.empty("wavy-line", &attributes);
+        }
     }
     if play.tremolo > 0 && first {
         xml.text_with("tremolo", &[("type", "single")], play.tremolo);
@@ -646,6 +726,12 @@ fn notations(xml: &mut Xml, event: &Event, note: &Note, first: bool) {
         }
     }
     bend(xml, &note.bend, false);
+    if play.scrape {
+        xml.text("other-technical", techniques::SCRAPE_DOWN);
+    }
+    if note.slash && note.dead {
+        xml.text("other-technical", techniques::DEAD);
+    }
     if first {
         bend(xml, &play.whammy, true);
         for name in &play.technical {
@@ -736,6 +822,10 @@ fn mark(xml: &mut Xml, placed: &Placed, staff: usize) {
             kind(xml, &|xml| {
                 xml.empty("wedge", &[("type", name), ("number", &number)]);
             });
+        }
+        Mark::Octave(octaves, number) => {
+            let sign = OctaveSign::from_octaves(*octaves);
+            kind(xml, &|xml| io_musicxml::octave_shift(xml, sign, *number));
         }
         Mark::Tempo { text, quarters } => {
             if let Some(text) = text {

@@ -27,10 +27,16 @@ const TOLERANCE: f64 = 0.015;
 /// Empty space around the drawing, and between systems.
 const MARGIN: f32 = 2.0;
 
+#[path = "fixtures/clefs.rs"]
+mod clefs;
 #[path = "fixtures/collisions.rs"]
 mod collisions;
+#[path = "fixtures/guitar_marks.rs"]
+mod guitar_marks;
 #[path = "fixtures/notation.rs"]
 mod notation;
+#[path = "fixtures/tuplets.rs"]
+mod tuplets;
 
 /// One drawing: a few systems of a song, or a page on paper.
 struct Case {
@@ -51,10 +57,16 @@ enum Song {
     /// A file in alphaTab's folder.
     File(&'static str),
     Demo,
+    /// `fixtures/clefs.rs`.
+    Clefs,
     /// `fixtures/collisions.rs`.
     Collisions,
+    /// `fixtures/guitar_marks.rs`.
+    GuitarMarks,
     /// `fixtures/notation.rs`.
     Notation,
+    /// `fixtures/tuplets.rs`.
+    Tuplets,
     /// The demo song with another stylesheet.
     Styled,
 }
@@ -107,14 +119,33 @@ const CASES: &[Case] = &[
     file("bends", "gp/bends.gp"),
     file("chords", "gp/chords.gp"),
     file("directions", "gp5/directions.gp5"),
+    // Clef changes and octave signs, over bar lines and into the next system.
+    Case {
+        name: "clefs",
+        song: Song::Clefs,
+        part: Part::Systems(90.0, 0..4),
+    },
     file("dead-notes", "gp/dead.gp"),
     file("drums", "gp5/percussion-all.gp5"),
     file("fermatas", "gp/fermata.gp"),
+    // Signs over one bar and over two.
+    Case {
+        name: "similes",
+        song: Song::File("gp/simile-mark.gp"),
+        part: Part::Systems(90.0, 0..2),
+    },
     file("grace-notes", "gp/grace.gp"),
+    // Slash staves and beats; vibratos, golpes, rasgueados, pick scrapes and a legato slur.
+    Case {
+        name: "slashes-and-guitar",
+        song: Song::GuitarMarks,
+        part: Part::Systems(110.0, 0..4),
+    },
     file("harmonics", "gp/harmonics.gp"),
     file("key-signatures", "gp/key-signatures.gp"),
     file("lyrics", "gp/beat-lyrics.gp"),
     file("octaves", "gp/ottavia.gp"),
+    file("pickup", "gp/anacrusis.gp"),
     file("repeats", "gp/repeat-close-alternate-endings.gp"),
     file("slides", "gp/slides.gp"),
     file("strokes", "gp/strokes.gp"),
@@ -122,6 +153,12 @@ const CASES: &[Case] = &[
     file("tremolo", "gp/tremolo.gp"),
     file("trills", "gp/trills.gp"),
     file("tuplets", "gp/tuplets.gp"),
+    // Ratios that name both numbers, and tuplets inside others.
+    Case {
+        name: "tuplets-nested",
+        song: Song::Tuplets,
+        part: Part::Systems(110.0, 0..3),
+    },
     file("whammy", "gp/whammy-advanced.gp"),
 ];
 
@@ -129,8 +166,11 @@ fn score(case: &Case) -> Score {
     let file = match case.song {
         Song::File(file) => file,
         Song::Demo => return engine::demo::score(),
+        Song::Clefs => return clefs::score(),
         Song::Collisions => return collisions::score(),
+        Song::GuitarMarks => return guitar_marks::score(),
         Song::Notation => return notation::score(),
+        Song::Tuplets => return tuplets::score(),
         Song::Styled => return styled(),
     };
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))

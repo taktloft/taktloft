@@ -81,7 +81,7 @@ as a note and how many per minute (♩ = 120, ♩. = 80 for dotted quarters), af
 text if it has one ("Moderate ♩ = 120"). A gradual change says **accel.** when the next tempo
 is faster and **rit.** when it is slower.
 
-The text is the **Tempo text** field in the [Edit panel's Bar tab](/getting-started/inspector/#the-bar-tab):
+The text is the second field after **Tempo** in the [Edit panel's Bar tab](/getting-started/inspector/#the-bar-tab):
 it belongs to the tempo change at the start of the cursor's bar, and typing a text at a bar
 without one starts a tempo change there, at the tempo in force. Guitar Pro files bring their
 tempo texts along (Guitar Pro 5 to 8). **Tempo** in

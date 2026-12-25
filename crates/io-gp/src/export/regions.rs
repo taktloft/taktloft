@@ -4,7 +4,9 @@
 //! The bars of a staff that has bars of its own (a meter region), cut at the bar lines of the
 //! song: a beat that goes across one becomes tied beats.
 
-use model::{Bar, Beat, Clef, Duration, ExportIssue, Id, NoteEffects, Score, Staff, Voice, slide};
+use model::{
+    Bar, BarClef, Beat, Duration, ExportIssue, Id, NoteEffects, Score, Staff, Voice, slide,
+};
 use timing::Rational;
 
 use super::fit::{Issues, NEW};
@@ -16,12 +18,17 @@ const SLIDES_IN: u8 = slide::IN_FROM_BELOW + slide::IN_FROM_ABOVE;
 pub(super) fn bars(score: &Score, staff: &Staff, issues: &mut Issues) -> Vec<Bar> {
     let count = score.master_bars.len();
     let mut out = staff.bars.clone();
-    let clef = out.last().map_or(Clef::default(), |bar| bar.clef);
-    let empty = |clef| Bar {
-        clef,
+    let clef = out.last().map(Bar::bar_clef).unwrap_or_default();
+    let empty = |clef: BarClef| Bar {
+        simile: None,
+        clef_octave: clef.octave,
+        clef: clef.clef,
         voices: Vec::new(),
     };
     out.resize(count, empty(clef));
+    for (index, bar) in out.iter_mut().enumerate() {
+        bar.simile = score.simile(staff, index);
+    }
     let timeline = score.staff_timeline(staff);
     if timeline.iter().all(|bar| bar.region.is_none()) {
         return out;
@@ -39,15 +46,15 @@ pub(super) fn bars(score: &Score, staff: &Staff, issues: &mut Issues) -> Vec<Bar
         if !timeline.iter().any(|t| t.id == bar.id)
             && let Some(slot) = out.get_mut(index)
         {
-            *slot = empty(slot.clef);
+            *slot = empty(slot.bar_clef());
         }
     }
     for local in timeline.iter().filter(|bar| bar.region.is_some()) {
         if let Some(bar) = out.get_mut(index_at(local.start)) {
-            bar.clef = local.bar.clef;
+            bar.set_bar_clef(local.bar.bar_clef());
         }
         // Bars that go on behind the region's last one have no bar to be in.
-        let end = local.start + local.time_signature.bar_length();
+        let end = local.start + local.length;
         let end = region_end(local.region).map_or(end, |last| end.min(last));
         for voice in &local.bar.voices {
             let mut at = local.start;

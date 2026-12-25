@@ -47,7 +47,7 @@ fn starting_later_skips_earlier_notes_and_shifts_time() {
 fn count_in_and_metronome_click() {
     let score = score("gp/time-signatures.gp");
     let settings = Settings {
-        count_in: true,
+        count_in: 1,
         metronome: true,
         ..Settings::default()
     };
@@ -58,7 +58,9 @@ fn count_in_and_metronome_click() {
         t.status(0.0),
         Status::CountIn {
             beat: 1,
-            beats: t.count_in_beats
+            beats: t.count_in_beats,
+            bar: 1,
+            bars: 1
         }
     );
     let mut clicks = plan.sequences(&score, RATE, &[]).pop().unwrap();
@@ -407,4 +409,41 @@ fn an_early_strum_belongs_to_its_beat() {
     assert_eq!(keys(1..2), without);
     // All three strings, in both passes.
     assert_eq!(keys(2..3).len(), 6);
+}
+
+/// A golpe (#185) is a sound of the SoundFont's drum kit at its beat; a plugin has none.
+#[test]
+fn golpes_are_knocks_on_the_drum_channel() {
+    let score = score("gp/golpe.gp");
+    let knocks = |settings: &Settings| -> Vec<(u32, u8)> {
+        let plan = Plan::new(&score, 0, settings).unwrap();
+        let mut sequence = plan.sequences(&score, RATE, &[])[0].clone();
+        let mut out = Vec::with_capacity(4096);
+        sequence.seek(0);
+        sequence.collect(0, 1_000_000, &mut out);
+        let on = out.iter().filter_map(|e| match e.kind {
+            EventKind::NoteOn { channel, key, .. } if channel == DRUM_CHANNEL => {
+                Some((e.frame, key))
+            }
+            _ => None,
+        });
+        on.collect()
+    };
+    let performance = Performance::compile(&score);
+    let expected = performance.parts[0].knocks.iter();
+    let expected: Vec<(u32, u8)> = expected
+        .map(|k| ((k.start * RATE).round() as u32, k.key))
+        .collect();
+    let heard = knocks(&soundfont());
+    assert!(!expected.is_empty());
+    assert_eq!(heard.len(), expected.len());
+    for (heard, expected) in heard.iter().zip(&expected) {
+        assert_eq!(heard.1, expected.1);
+        assert!(heard.0.abs_diff(expected.0) <= 1, "{heard:?} {expected:?}");
+    }
+    let plugin = Settings {
+        sounds: vec![SoundChoice::Plugin("clap:x:1".into()); 64],
+        ..Settings::default()
+    };
+    assert_eq!(knocks(&plugin), []);
 }

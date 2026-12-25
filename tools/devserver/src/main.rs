@@ -16,6 +16,8 @@
 //!                                  tall; with `keep`, the UI still holds view G of
 //!                                  this song: no reset if it is current (`Engine::resume`)
 //! GET  /api/columns?from=A&to=B    columns A..B
+//! POST /api/checks?bars=0|1&notes=0|1
+//!                                  what the score marks as probably wrong, from the next view on
 //! POST /api/tracks?width=W[&tracks=0,2][&room=R]   show only these tracks (all without the
 //!                                  parameter), then a new view as /api/view
 //! GET  /api/start                  the song opened at start: {"name": …, "error": null,
@@ -74,12 +76,25 @@
 //! POST /api/automation/set         {"op": "add"|"set"|"put"|"remove", …} → update (one undo
 //!                                  step; 422 as above); music that plays is cued again
 //! GET  /api/sections               the song's sections: JSON
-//! POST /api/play?bar=B[&beat=ID|&offset=O]&speed=S&metronome=0|1&countIn=0|1[&keep=1][&loopFrom=A[&loopFromBeat=ID]&loopTo=B[&loopToBeat=ID]]
+//! POST /api/play?bar=B[&beat=ID|&offset=O]&speed=S&metronome=0|1&countIn=0..4[&silentCountIn=1][&keep=1][&loopFrom=A[&loopFromBeat=ID]&loopTo=B[&loopToBeat=ID]]
 //!                                  plays from master bar B (0-based): from beat ID of it
-//!                                  (its first pass), or O whole notes into it
+//!                                  (its first pass), or O whole notes into it; keep=1: the
+//!                                  music that plays goes on with these settings instead.
+//!                                  &trainerFrom=S&trainerTo=S&trainerStep=S&trainerRepeats=N
+//!                                  [&trainerAt=K] turns the speed trainer on (K: its step,
+//!                                  0-based)
 //! POST /api/pause
 //! GET  /api/beat-at?bar=B&offset=O&staff=ID&voice=V   the beat of that voice that plays O
 //!                                  whole notes into bar B: {"beat":"ID"} or {"beat":null}
+//! GET  /api/audio-output           the output devices and what is wrong with the choice
+//! POST /api/audio-output?id=I&name=N&buffer=F&exclusive=0|1
+//!                                  plays there from now on (without: the system's default)
+//! POST /api/audio-output/test      plays a few notes; 409 while music plays
+//! GET  /api/audio-inputs           the input devices (`player::api::AudioInputs`)
+//! GET  /api/tuner?strings=40,45[&id=I&name=N][&channel=C][&a4=440]   what the tuner hears of
+//!                                  these strings (`player::api::TunerStatus`); the input is
+//!                                  open while this is asked again and again
+//! POST /api/tuner/stop             closes it
 //! GET  /api/mixer                  the mixer of the open song as JSON: {"master":dB,
 //!                                  "metronome":dB,
 //!                                  "tracks":[{"volume":dB,"pan":-1..1,"mute":false,"solo":false}]};
@@ -176,6 +191,7 @@ use std::sync::Arc;
 
 use anyhow::Result;
 
+mod fakeaudio;
 mod updates;
 use clap::Parser;
 use serde_json::{Map, Value};
@@ -224,6 +240,12 @@ struct Args {
     /// with the pre-release channel), `none` (always up to date) or `fail` (looking fails)
     #[arg(long, num_args = 0..=1, default_missing_value = "available", value_parser = parse_fake_updates)]
     fake_updates: Option<updates::Mode>,
+    /// Play on and record from pretend devices (browser tests, #203, #202): "Speakers" and
+    /// "Headphones", "Microphone" and "USB interface". `POST /api/fake-audio` changes them
+    /// (`?unplug=1|0` the headphones, `?input=unplugged|denied|back` the interface,
+    /// `?strings=40:21,45:-3` the strings strummed on it: MIDI note and cents)
+    #[arg(long)]
+    fake_audio: bool,
     /// Where the autosave journal and the session (open song, view) are kept; without it,
     /// nothing is restored after a restart
     #[arg(long)]
@@ -302,8 +324,14 @@ fn parse_fake_updates(text: &str) -> Result<updates::Mode, String> {
 /// The pretend updates, when asked for.
 static FAKE_UPDATES: std::sync::OnceLock<updates::FakeUpdates> = std::sync::OnceLock::new();
 
+/// The pretend sound devices, when asked for.
+static FAKE_AUDIO: std::sync::OnceLock<fakeaudio::FakeAudio> = std::sync::OnceLock::new();
+
 fn main() -> Result<()> {
     let args = Args::parse();
+    let fake_audio = args
+        .fake_audio
+        .then(|| FAKE_AUDIO.get_or_init(fakeaudio::FakeAudio::new));
     if let Some(mode) = args.fake_updates {
         let _ = FAKE_UPDATES.set(updates::FakeUpdates::new(mode));
     }
@@ -316,6 +344,8 @@ fn main() -> Result<()> {
     let options = Options {
         soundfont: args.soundfont.clone(),
         kit: args.kit.clone(),
+        fake_outputs: fake_audio.map(|a| a.outputs.clone()),
+        fake_inputs: fake_audio.map(|a| a.inputs.clone()),
         ..Options::default()
     };
     let app = Arc::new(App::new(
@@ -376,6 +406,7 @@ const ROUTES: &[(&str, &str, &str)] = &[
     ("GET", "/api/view", "view"),
     ("GET", "/api/columns", "columns"),
     ("POST", "/api/tracks", "tracks"),
+    ("POST", "/api/checks", "set_checks"),
     ("GET", "/api/start", "start_file"),
     ("GET", "/api/last-session", "last_session"),
     ("GET", "/api/recent", "recent_files"),
@@ -407,6 +438,7 @@ const ROUTES: &[(&str, &str, &str)] = &[
     ("POST", "/api/drums", "drum_grid"),
     ("POST", "/api/drums/set", "drum_grid_set"),
     ("POST", "/api/drums/write", "drum_grid_write"),
+    ("POST", "/api/instrument", "instrument_notes"),
     ("GET", "/api/automation", "automation"),
     ("POST", "/api/automation/set", "automation_set"),
     ("GET", "/api/overview", "overview"),
@@ -415,6 +447,12 @@ const ROUTES: &[(&str, &str, &str)] = &[
     ("POST", "/api/pause", "pause"),
     ("GET", "/api/beat-at", "beat_at"),
     ("GET", "/api/playback", "playback"),
+    ("GET", "/api/audio-output", "audio_output"),
+    ("POST", "/api/audio-output", "set_audio_output"),
+    ("POST", "/api/audio-output/test", "test_sound"),
+    ("GET", "/api/audio-inputs", "audio_inputs"),
+    ("GET", "/api/tuner", "tuner"),
+    ("POST", "/api/tuner/stop", "tuner_stop"),
     ("GET", "/api/mixer", "mixer"),
     ("POST", "/api/mixer", "set_mixer"),
     ("GET", "/api/plugins", "plugins"),
@@ -541,6 +579,13 @@ fn answer(app: &Arc<App>, ui: &Path, method: &str, target: &str, body: &[u8]) ->
                     Err(message) => (400, "text/plain", message.into_bytes()).into(),
                 },
             };
+        }
+        ("POST", "/api/fake-audio") => {
+            let Some(fake) = FAKE_AUDIO.get() else {
+                return (404, "text/plain", b"no pretend devices".to_vec()).into();
+            };
+            let recording = format!("{{\"recording\":{}}}", fake.change(&args));
+            return (200, "application/json", recording.into_bytes()).into();
         }
         ("POST", "/api/report") => {
             let kind = query.strip_prefix("kind=").unwrap_or("report");

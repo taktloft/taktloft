@@ -210,6 +210,34 @@ fn gp_file(entries: &[(&str, &str)]) -> Vec<u8> {
     zip.finish().unwrap().into_inner()
 }
 
+/// A second ratio is that of a tuplet inside the first one (#181).
+#[test]
+fn a_secondary_tuplet_is_inside_the_primary_one() {
+    use model::{Ratio, Tuplet};
+    let primary = r#"<PrimaryTuplet num="3" den="2" />"#;
+    let read = |tuplets: &str| {
+        let score = import_gpif(&FIXTURE.replace(primary, tuplets))
+            .unwrap()
+            .score;
+        let staves = score.tracks.iter().flat_map(|t| &t.staves);
+        let voices = staves.flat_map(|s| &s.bars).flat_map(|b| &b.voices);
+        let mut beats = voices.flat_map(|v| &v.beats);
+        beats.find_map(|b| b.duration.tuplet)
+    };
+    let second = r#"<SecondaryTuplet num="5" den="4" />"#;
+    let (three, five) = (Tuplet::new(3, 2), Tuplet::new(5, 4));
+    assert_eq!(read(primary), Some(three));
+    let both = format!("{primary}{second}");
+    assert_eq!(read(&both), Some(five.inside(Ratio::new(3, 2))));
+    let both = format!("{second}{primary}");
+    assert_eq!(read(&both), Some(five.inside(Ratio::new(3, 2))));
+    // One alone is the tuplet, and 1:1 is none.
+    assert_eq!(read(second), Some(five));
+    let none = primary.replace('3', "2");
+    assert_eq!(read(&format!("{none}{second}")), Some(five));
+    assert_eq!(read(&none), None);
+}
+
 #[test]
 fn reads_a_gp_archive() {
     let file = gp_file(&[("VERSION", "7.0"), ("Content/score.gpif", FIXTURE)]);
@@ -438,7 +466,7 @@ fn note_pitches_and_effects() {
     let second = &guitar_beats[2].notes[1];
     assert_eq!(second.pitch, NotePitch::Fretted { string: 1, fret: 5 });
     let effects = &second.effects;
-    assert!(effects.ghost && effects.vibrato && effects.hammer_pull);
+    assert!(effects.ghost && effects.vibrato.is_some() && effects.hammer_pull);
     assert_eq!(effects.accent_flags, 4);
     assert_eq!(effects.slide_flags, 2);
     let harmonic = effects.harmonic.as_ref().unwrap();
@@ -752,4 +780,36 @@ fn a_gp_bank_select_leaves_the_soundfont_bank_at_0() {
     let score = import_gpif(&xml).unwrap().score;
     assert_eq!(score.tracks[0].instrument.midi_program, 29);
     assert_eq!(score.tracks[0].instrument.midi_bank, 0);
+}
+
+/// Fermatas (#175) that can't be anywhere in the bar are left out, and the report says so.
+#[test]
+fn fermatas_outside_their_bar_are_left_out() {
+    let fermata = |offset: &str| {
+        format!(
+            "<Fermata><Type>Short</Type><Offset>{offset}</Offset><Length>0.5</Length></Fermata>"
+        )
+    };
+    let offsets = ["0/1", "7/2", "4/1", "-1/2", "1/0"].map(fermata).concat();
+    let with = format!("<Time>4/4</Time><Fermatas>{offsets}</Fermatas>");
+    let import = import_gpif(&FIXTURE.replacen("<Time>4/4</Time>", &with, 1)).unwrap();
+    let fermatas = import.score.master_bars[0].fermatas.iter();
+    let places: Vec<_> = fermatas.map(|f| f.offset).collect();
+    assert_eq!(places, [Rational::ZERO, Rational::new(7, 8)]);
+    assert_eq!(import.info.not_imported["MasterBar/Fermatas/Fermata"], 3);
+}
+
+/// A bar that says it has no simile sign (#179) isn't something left out; an unknown sign is.
+#[test]
+fn no_simile_sign_is_not_a_loss() {
+    let read = |sign: &str| {
+        let with = format!("<Clef>F4</Clef><SimileMark>{sign}</SimileMark>");
+        let import = import_gpif(&FIXTURE.replacen("<Clef>F4</Clef>", &with, 1)).unwrap();
+        let left_out = import.info.not_imported.into_iter();
+        left_out.filter(|(what, _)| what.contains("Simile")).count()
+    };
+    assert_eq!(
+        [read("None"), read(""), read("Simple"), read("Triple")],
+        [0, 0, 0, 1]
+    );
 }

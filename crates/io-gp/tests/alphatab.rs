@@ -643,24 +643,119 @@ fn the_notation_of_each_track_is_imported() {
             .score;
         assert_eq!(notations(&score), [notation], "flags {flags}");
     }
-    // Slash notation is not drawn yet (N9): it is reported, and the others stay.
+    // With a slash staff (#176).
+    let with_slashes = Notation {
+        slash: true,
+        ..Notation::default()
+    };
     for file in ["gp/slash.gp", "gpx/slash.gpx"] {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/alphatab")
-            .join(file);
-        let import = io_gp::import(&std::fs::read(path).unwrap()).unwrap();
-        assert_eq!(
-            import
-                .info
-                .not_imported
-                .get("PartConfiguration/slash notation"),
-            Some(&1),
-            "{file}"
-        );
-        assert_eq!(
-            import.score.tracks[0].notation,
-            Notation::default(),
-            "{file}"
-        );
+        assert_eq!(notations(&import(file))[0], with_slashes, "{file}");
     }
+}
+
+/// A pickup bar (#399) is as long as its beats, and what follows starts right after it.
+#[test]
+fn a_pickup_bar_is_imported() {
+    let score = import("gp/anacrusis.gp");
+    assert!(score.is_pickup(0));
+    let time = score.master_bars[0].time_signature;
+    assert_eq!((time.numerator, time.denominator), (4, 4));
+    let length = score.bar_length(0);
+    assert!(length < time.bar_length());
+    assert_eq!(score.master_bar_starts()[1], length);
+    assert!(score.master_bars.iter().skip(1).all(|b| !b.pickup));
+    // Other files have none.
+    assert!(!import("gp/notes.gp").is_pickup(0));
+}
+
+/// Fermatas (#175) are on the bar, at a place that the file gives in quarter notes.
+#[test]
+fn fermatas_are_imported() {
+    use model::FermataKind::{Long, Medium, Short};
+    let score = import("gp/fermata.gp");
+    let sixteenths = |bar: usize| -> Vec<_> {
+        let fermatas = score.master_bars[bar].fermatas.iter();
+        fermatas
+            .map(|f| {
+                let place = f.offset * timing::Rational::integer(16);
+                assert_eq!(place.den(), 1);
+                (place.num(), f.kind, f.gp_length.unwrap())
+            })
+            .collect()
+    };
+    let same = |kind, lengths: [u8; 5]| -> Vec<_> {
+        let places = [0, 2, 4, 8, 12].into_iter().zip(lengths);
+        places.map(|(at, length)| (at, kind, length)).collect()
+    };
+    assert_eq!(sixteenths(0), same(Short, [0, 0, 26, 50, 100]));
+    assert_eq!(sixteenths(1), same(Medium, [0, 50, 26, 50, 100]));
+    assert_eq!(sixteenths(2), same(Long, [100, 100, 50, 21, 0]));
+}
+
+/// Simile signs (#179) in every format that has them.
+#[test]
+fn simile_signs_are_imported() {
+    use model::Simile::{DoubleFirst, DoubleSecond, Single};
+    let score = import("gp/simile-mark.gp");
+    let staff = &score.tracks[0].staves[0];
+    let bars = 0..score.master_bars.len();
+    let signs: Vec<_> = bars
+        .filter_map(|b| Some((b, score.simile(staff, b)?)))
+        .collect();
+    let double = |bar| [(bar, DoubleFirst), (bar + 1, DoubleSecond)];
+    let single = |bar| [(bar, Single)].into_iter();
+    let expected = single(1).chain(double(4)).chain(single(7)).chain(double(8));
+    let expected: Vec<_> = expected.chain(single(11)).chain(double(15)).collect();
+    assert_eq!(signs, expected);
+}
+
+/// Octave signs over beats (#178), and clefs with one (#177).
+#[test]
+fn octave_signs_are_read() {
+    use model::OctaveSign::{self, Down8, Down15, Up8, Up15};
+
+    let signs = |score: &model::Score| -> Vec<(Option<OctaveSign>, Vec<Option<OctaveSign>>)> {
+        let bars = score.tracks[0].staves[0].bars.iter();
+        let beats = |bar: &model::Bar| bar.beats().map(|beat| beat.marks.octave).collect();
+        bars.map(|bar| (bar.clef_octave, beats(bar))).collect()
+    };
+    let all = vec![Some(Up8), Some(Down8), Some(Up15), Some(Down15)];
+    let old = signs(&import("gp5/ottavia.gp5"));
+    assert_eq!(old[0], (None, all.clone()));
+    let new = signs(&import("gp/ottavia.gp"));
+    for (bar, sign) in new.iter().zip(&all) {
+        assert_eq!(*bar, (*sign, vec![None; 4]));
+    }
+    assert_eq!(new[4], (None, all));
+    assert_eq!(new[5], (None, vec![Some(Up8); 4]));
+    assert_eq!(new[6], (None, vec![None, Some(Up8), None, Some(Up8)]));
+}
+
+/// In a GP5 file the grace notes of a beat are written under its sign. No test file has both, so
+/// this sets the sign's bit in one with grace notes: at the one place where it is a beat's flag.
+#[test]
+fn a_gp5_grace_note_is_under_the_sign_of_its_beat() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/alphatab/gp5/grace.gp5");
+    let bytes = std::fs::read(path).unwrap();
+    let under = Some(model::OctaveSign::Up8);
+    let mut found = 0;
+    for at in 0..bytes.len() {
+        let mut changed = bytes.clone();
+        changed[at] |= 0x10;
+        let Ok(import) = io_gp::import(&changed) else {
+            continue;
+        };
+        let staves = import.score.tracks.iter().flat_map(|t| &t.staves);
+        let beats: Vec<_> = staves
+            .flat_map(|s| &s.bars)
+            .flat_map(|b| b.beats())
+            .collect();
+        for pair in beats.windows(2) {
+            if pair[0].grace.is_some() && pair[1].marks.octave == under {
+                assert_eq!(pair[0].marks.octave, under, "byte {at}");
+                found += 1;
+            }
+        }
+    }
+    assert!(found > 0);
 }

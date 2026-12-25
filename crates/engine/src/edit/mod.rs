@@ -52,12 +52,15 @@ use model::Id;
 
 mod arranger;
 mod automation;
+pub(crate) mod clef;
 mod clipboard;
 mod cursor;
 mod entry;
+pub(crate) mod fermata;
 mod lyrics;
 mod paste;
 mod selection;
+pub(crate) mod simile;
 mod staves;
 mod targets;
 #[cfg(test)]
@@ -67,7 +70,7 @@ mod transpose;
 
 pub use clipboard::Clip;
 pub(crate) use clipboard::{copy, musicxml::write as clip_musicxml};
-pub(crate) use cursor::locate;
+pub(crate) use cursor::{locate, staff_of};
 pub(crate) use entry::{DYNAMICS, NOTE_VALUES, new_beat, note_at};
 pub use paste::{PasteOptions, PasteWhat};
 pub(crate) use selection::{beats_in, master_range, resolve as resolve_selection};
@@ -101,6 +104,8 @@ pub const FLAG_OPTIONS: u8 = 16;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u8)]
 pub enum EditCode {
+    /// Fret, MIDI note or drum sound `a`. With `b` = 1 a drum sound the kit lacks is added to it
+    /// (the drum kit view, #192), as the drum grid does.
     SetFret = 1,
     RemoveNote = 2,
     Undo = 3,
@@ -362,6 +367,12 @@ pub enum Problem {
     /// A paste from another program left out drum notes whose sound the kit doesn't have (the
     /// detail is how many).
     DrumsDropped = 34,
+    /// A simile sign (#179) would have no bar, or no two, before it to repeat.
+    SimileFirst = 35,
+    /// A simile sign for two bars would need a bar after the last one.
+    SimileLast = 36,
+    /// Where a track has its own meter there are no simile signs.
+    SimileRegion = 37,
 }
 
 /// What a command did.

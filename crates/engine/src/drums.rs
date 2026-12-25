@@ -6,9 +6,11 @@
 //! voices, so a bandmate's edits elsewhere in the same bar survive a merge.
 
 mod cells;
-mod fill;
+pub(crate) mod fill;
 mod grid;
 mod triplets;
+
+pub(crate) use cells::add_to_kit;
 
 use model::{
     Beat, BeatProperties, DrumGroup, DrumLane, Duration, Dynamic, Id, Note, NoteEffects, NotePitch,
@@ -198,10 +200,7 @@ fn velocity(beat: &Beat, note: &Note) -> Dynamic {
 /// Writes `length` as durations, with a triplet if the plain notes can't (so a triplet grid
 /// works in a bar that has no triplets yet).
 fn decompose(length: Rational, prefer: Option<Tuplet>) -> Option<Vec<Duration>> {
-    let triplet = Some(Tuplet {
-        actual: 3,
-        normal: 2,
-    });
+    let triplet = Some(Tuplet::new(3, 2));
     let order = if prefer.is_some() {
         [prefer, None, triplet]
     } else {

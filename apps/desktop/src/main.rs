@@ -492,6 +492,8 @@ fn main() -> ExitCode {
             prepare_playback: true,
             measure: true,
             test_inserts: options.test_inserts.clone(),
+            fake_outputs: None,
+            fake_inputs: None,
         },
         Box::new(host),
     ));

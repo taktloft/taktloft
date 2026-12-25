@@ -77,7 +77,6 @@
     "TS2532": 2
   },
   "src/editor.ts": {
-    "TS18048": 2,
     "TS2532": 3
   },
   "src/inspector/inspector.tsx": {
@@ -86,9 +85,6 @@
   "src/keys.ts": {
     "TS2322": 1,
     "TS2532": 1
-  },
-  "src/lcd.tsx": {
-    "TS2322": 2
   },
   "src/main/songs.ts": {
     "TS2322": 1
@@ -164,7 +160,7 @@
     "TS2532": 2
   },
   "src/view/cursor.ts": {
-    "TS18048": 31,
+    "TS18048": 12,
     "TS2322": 1,
     "TS2532": 8
   },
@@ -216,9 +212,6 @@
   },
   "src/widgets/edit/addtrack.tsx": {
     "TS2345": 2
-  },
-  "src/widgets/edit/bar.tsx": {
-    "TS2322": 1
   },
   "src/widgets/edit/meter.tsx": {
     "TS2532": 4

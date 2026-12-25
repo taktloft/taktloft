@@ -33,7 +33,12 @@ fn bar(song: &mut Song, clef: Clef, voices: &[(u8, &[(NoteValue, u8)])]) -> Bar 
         beats: beats.iter().map(&mut of).collect(),
     });
     let voices = voices.collect();
-    Bar { clef, voices }
+    Bar {
+        simile: None,
+        clef_octave: None,
+        clef,
+        voices,
+    }
 }
 
 /// Lengths and pitches, `-` for a rest, `~` for a note that is held and `!` for a beat
@@ -252,10 +257,7 @@ fn a_length_in_note_values() {
     // No sum of note values: the shorter one that is closest.
     assert_eq!(sum(r(1, 3)), r(85, 256));
     // The end of a triplet's beat.
-    let triplet = Some(model::Tuplet {
-        actual: 3,
-        normal: 2,
-    });
+    let triplet = Some(model::Tuplet::new(3, 2));
     assert_eq!(lengths(r(1, 6), triplet), [r(1, 6)]);
     // What a triplet can't be.
     assert_eq!(
@@ -298,6 +300,8 @@ fn too_many_notes_for_the_strings() {
             beats: vec![chord],
         }];
         staff.bars = vec![Bar {
+            simile: None,
+            clef_octave: None,
             clef: Clef::Bass,
             voices,
         }];

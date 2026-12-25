@@ -26,6 +26,7 @@ export {
   FLAG_CAN_UNDO,
   FLAG_CURSOR,
   FLAG_DIRTY,
+  FLAG_PICKUP,
   FLAG_OFFSETS,
   FLAG_PROBLEM,
   FLAG_RESET,
@@ -65,6 +66,15 @@ export enum StaffKind {
   Standard = 0,
   Tab = 1,
   Percussion = 2,
+  /** One line with slashes for the rhythm (#176). */
+  Slash = 3,
+}
+
+/** The lines of a staff that are drawn, from the top: a slash staff has the middle one of its
+ *  five. */
+export function drawnLines(staff: Staff): number[] {
+  if (staff.kind === StaffKind.Slash) return [Math.floor(staff.lines / 2)];
+  return Array.from({ length: staff.lines }, (_, line) => line);
 }
 
 export interface Staff {
@@ -557,6 +567,7 @@ export const enum EditCode {
   Shorter,
   ToggleDot,
   ToggleDoubleDot,
+  /** a in the time of b; c: 1 inside the beat's tuplet, 2 never takes it off (#181). */
   ToggleTuplet,
   ToggleRest,
   ToggleTie,

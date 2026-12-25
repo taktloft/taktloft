@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::request::number;
 use super::{App, Failure, Reply, Request, lock};
@@ -282,11 +282,11 @@ impl App {
 }
 
 /// Starts playback at master bar `bar` (0-based): at beat `beat` of it (its text ID) if
-/// given, else `offset` whole notes into it; `speed`, `metronome`, `countIn`, and
+/// given, else `offset` whole notes into it; `speed`, `metronome`, `countIn` and the other
+/// settings of `player::settings_from`, and
 /// `loopFrom..=loopTo` to loop those bars, from the beat `loopFromBeat` to the end of the
 /// beat `loopToBeat` if given (#614). With `keep`, music that plays goes on where it is with
-/// the loop given (turning the loop on or off while playing), and only otherwise starts at
-/// `bar`.
+/// the loop, the speed and the metronome given, and only otherwise starts at `bar`.
 pub fn play(app: &Arc<App>, request: &Request) -> Answer {
     let pressed = Instant::now();
     let bar = request.number("bar").unwrap_or(0.0) as usize;
@@ -335,10 +335,11 @@ pub fn play(app: &Arc<App>, request: &Request) -> Answer {
     let mut session = lock(&app.player);
     let locked = locking.elapsed();
     let font_loading = session.font_loading();
-    // `keep`: the loop was turned on or off while the music plays; it goes on where it is.
+    // `keep`: the loop, the speed or the metronome changed while the music plays; it goes on
+    // where it is.
     if request.number("keep").is_some_and(|k| k != 0.0)
         && session
-            .change_loop(&score, &settings)
+            .change_play(&score, &settings)
             .map_err(Failure::Internal)?
     {
         return Ok(Reply::Empty);
@@ -379,20 +380,116 @@ pub fn pause(app: &Arc<App>, _: &Request) -> Answer {
 /// call while playing. Asked on every frame while playing.
 pub fn playback(app: &Arc<App>, _: &Request) -> Answer {
     let mut session = lock(&app.player);
+    if session.output_lost() {
+        // The device is gone: the music goes on, on the system's default one (#203).
+        drop(session);
+        let score = app.score()?;
+        session = lock(&app.player);
+        if let Err(error) = session.recover_output(&score) {
+            app.playing.store(false, Ordering::Relaxed);
+            return Err(Failure::Internal(error));
+        }
+    }
     let status = session.status();
     if status == player::Status::Stopped {
         app.playing.store(false, Ordering::Relaxed);
         app.report_audio(&session);
     }
     let meters = session.meters();
+    let practice = session.practice();
+    let output = session.output_problem();
     drop(session);
     Ok(Reply::JsonText(app.with_engine(|engine| {
         player::status_json(
             status,
+            practice,
             |bar, offset| engine.playhead_x(bar, offset),
             meters.as_ref(),
+            output,
         )
     })?))
+}
+
+/// The output devices, the one that plays and what is wrong with the choice, as JSON
+/// (`player::api::AudioOutput`).
+pub fn audio_output(app: &Arc<App>, _: &Request) -> Answer {
+    Ok(Reply::JsonText(lock(&app.player).audio_output_json()))
+}
+
+/// Plays on the device `id` (named `name`; the system's default without) from now on, with a
+/// buffer of `buffer` frames (the device's own without) and, on Windows, `exclusive`ly. Music
+/// that plays goes on from where it is. The UI keeps the choice and sends it at its start.
+/// Answers like `audio_output`.
+pub fn set_audio_output(app: &Arc<App>, request: &Request) -> Answer {
+    let text = |name| request.text(name).filter(|t| !t.is_empty());
+    let id = text("id");
+    let choice = player::OutputChoice {
+        name: id.is_some().then(|| text("name")).flatten(),
+        id,
+        exclusive: request.flag("exclusive").unwrap_or(false),
+        buffer_frames: request
+            .number("buffer")
+            .filter(|n| (16.0..=16_384.0).contains(n))
+            .map(|n| n as u32),
+    };
+    let score = app.score()?;
+    let mut session = lock(&app.player);
+    session
+        .set_output(&score, choice)
+        .map_err(Failure::Internal)?;
+    Ok(Reply::JsonText(session.audio_output_json()))
+}
+
+/// Plays a few notes on the chosen output; refused while music plays. Answers like
+/// `audio_output`.
+pub fn test_sound(app: &Arc<App>, _: &Request) -> Answer {
+    let mut session = lock(&app.player);
+    if session.status() != player::Status::Stopped {
+        return Err(Failure::Busy("the music is playing".into()));
+    }
+    session.test_sound().map_err(Failure::Internal)?;
+    Ok(Reply::JsonText(session.audio_output_json()))
+}
+
+/// The input devices there are (`player::api::AudioInputs`).
+pub fn audio_inputs(app: &Arc<App>, _: &Request) -> Answer {
+    let inputs = lock(&app.tuner).inputs();
+    Ok(Reply::Value(json!(inputs)))
+}
+
+/// What the tuner hears (`player::api::TunerStatus`) of the `strings` (MIDI notes) on the
+/// input `id` (named `name`; the system's default without), `channel` (from 0; all of them
+/// together without), with A4 at `a4` Hz. The first call opens the input; the panel asks again
+/// and again, and the input is closed by `tuner_stop` or when nobody asks any more.
+pub fn tuner(app: &Arc<App>, request: &Request) -> Answer {
+    let text = |name| request.text(name).filter(|t| !t.is_empty());
+    let id = text("id");
+    let wanted = player::TunerRequest {
+        input: player::InputChoice {
+            name: id.is_some().then(|| text("name")).flatten(),
+            channel: request.number("channel").map(|n| n as u16),
+            id,
+        },
+        strings: request
+            .numbers("strings")
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|&n| n < 128)
+            .take(16)
+            .map(|n| n as u8)
+            .collect(),
+        a4: request
+            .number("a4")
+            .filter(|hz| (400.0..=480.0).contains(hz))
+            .unwrap_or(440.0),
+    };
+    Ok(Reply::Value(json!(lock(&app.tuner).listen(&wanted))))
+}
+
+/// Closes the tuner's input.
+pub fn tuner_stop(app: &Arc<App>, _: &Request) -> Answer {
+    lock(&app.tuner).stop();
+    Ok(Reply::Empty)
 }
 
 /// The beat of voice `voice` of staff `staff` (text ID) that plays `offset` whole notes into

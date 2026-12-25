@@ -4,8 +4,8 @@
 //! What the elements inside a `<note>` say about how it is played.
 
 use model::{
-    Bend, Fade, Harmonic, ImportIssue, ImportReport, KeySignature, NoteEffects, Slap, Stroke,
-    StrokeDirection, StrokeKind, articulation, slide,
+    Bend, Fade, Golpe, Harmonic, ImportIssue, ImportReport, KeySignature, NoteEffects, Rasgueado,
+    Slap, Stroke, StrokeDirection, StrokeKind, Vibrato, articulation, slide,
 };
 use timing::Rational;
 
@@ -23,15 +23,44 @@ pub(crate) struct Marks {
     pub fade: Option<Fade>,
     pub slap: Option<Slap>,
     pub whammy: Option<Bend>,
+    /// The notehead is a slash.
+    pub slashed: bool,
+    pub bar_vibrato: Option<Vibrato>,
+    pub rasgueado: Option<Rasgueado>,
     /// How many semitones above the note a trill goes.
     pub trill: Option<u8>,
 }
 
 /// Lines that go on over several notes.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct Lines {
-    pub vibrato: bool,
+    /// The open wavy lines, by their number.
+    waves: Vec<(String, Wave)>,
 }
+
+/// A vibrato, by hand or with the whammy bar.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Wave {
+    Hand(Vibrato),
+    Bar(Vibrato),
+}
+
+impl Wave {
+    /// What a `<wavy-line>` stands for: its glyph says so, if it names one.
+    fn of(line: Node) -> Wave {
+        match line.attribute("smufl") {
+            Some(BAR_VIBRATO_WIDE) => Wave::Bar(Vibrato::Wide),
+            Some(glyph) if glyph.starts_with(BAR_VIBRATO) => Wave::Bar(Vibrato::Slight),
+            Some(WIDE_VIBRATO) => Wave::Hand(Vibrato::Wide),
+            _ => Wave::Hand(Vibrato::Slight),
+        }
+    }
+}
+
+/// The glyphs of the wavy lines that are more than a slight vibrato by hand.
+pub(crate) const WIDE_VIBRATO: &str = "guitarWideVibratoStroke";
+pub(crate) const BAR_VIBRATO: &str = "wiggleSawtooth";
+pub(crate) const BAR_VIBRATO_WIDE: &str = "wiggleSawtoothWide";
 
 /// Semitones from a pitch to the next step of the key.
 fn step_above(midi: i32, key: KeySignature) -> u8 {
@@ -54,13 +83,12 @@ pub(crate) fn read(
     if let Some(head) = child(note, "notehead") {
         marks.effects.ghost = head.attribute("parentheses") == Some("yes");
         marks.effects.dead = !drum && content(head) == "x";
-        if content(head) == "slash" {
-            report.add(ImportIssue::SlashNotation);
-        }
+        marks.slashed = content(head) == "slash";
     }
     let play = child(note, "play").map_or("", |play| text(play, "mute"));
     marks.effects.palm_mute = play == "palm";
-    let mut vibrato = lines.vibrato;
+    // The lines this note is under, those that end at it included.
+    let mut waves: Vec<Wave> = lines.waves.iter().map(|w| w.1).collect();
     let slurs = |kind: &str| -> Vec<Option<&str>> {
         let all = children(note, "notations").flat_map(|n| children(n, "slur"));
         let of = all.filter(|n| n.attribute("type") == Some(kind));
@@ -74,7 +102,7 @@ pub(crate) fn read(
                 let legato = slur_starts.contains(&group.attribute("number"));
                 marks.effects.slide_flags |= if legato { slide::LEGATO } else { slide::SHIFT };
             }
-            "ornaments" => ornaments(group, midi, key, &mut marks, lines, &mut vibrato, report),
+            "ornaments" => ornaments(group, midi, key, &mut marks, lines, &mut waves, report),
             "technical" => technical(group, &mut marks, report),
             "articulations" => articulations(group, &mut marks, report),
             "arpeggiate" => {
@@ -87,7 +115,6 @@ pub(crate) fn read(
                     kind: StrokeKind::Arpeggio,
                 });
             }
-            "fermata" => report.add(ImportIssue::Fermatas),
             _ => {}
         }
     }
@@ -101,11 +128,14 @@ pub(crate) fn read(
             early: 0,
         };
     }
-    let joined = marks.effects.hammer_pull || marks.effects.slide_flags != 0;
-    if !slur_starts.is_empty() && !joined {
-        report.add(ImportIssue::Slurs);
+    for wave in waves {
+        match wave {
+            Wave::Hand(vibrato) => {
+                marks.effects.vibrato = marks.effects.vibrato.max(Some(vibrato));
+            }
+            Wave::Bar(vibrato) => marks.bar_vibrato = marks.bar_vibrato.max(Some(vibrato)),
+        }
     }
-    marks.effects.vibrato = vibrato;
     marks
 }
 
@@ -115,7 +145,7 @@ fn ornaments(
     key: KeySignature,
     marks: &mut Marks,
     lines: &mut Lines,
-    vibrato: &mut bool,
+    waves: &mut Vec<Wave>,
     report: &mut ImportReport,
 ) {
     let trill = child(group, "trill-mark");
@@ -129,15 +159,20 @@ fn ornaments(
     }
     for ornament in elements(group) {
         match ornament.tag_name().name() {
-            // The line after a trill belongs to it.
-            "wavy-line" => match ornament.attribute("type") {
-                Some("stop") => lines.vibrato = false,
-                Some("start") if trill.is_none() => {
-                    lines.vibrato = true;
-                    *vibrato = true;
+            "wavy-line" => {
+                let number = ornament.attribute("number").unwrap_or("1");
+                let wave = Wave::of(ornament);
+                match ornament.attribute("type") {
+                    Some("stop") => lines.waves.retain(|(n, _)| n != number),
+                    // The line after a trill belongs to it.
+                    Some("start") if trill.is_none() || matches!(wave, Wave::Bar(_)) => {
+                        lines.waves.retain(|(n, _)| n != number);
+                        lines.waves.push((number.to_string(), wave));
+                        waves.push(wave);
+                    }
+                    _ => {}
                 }
-                _ => {}
-            },
+            }
             "tremolo" => marks.tremolo = content(ornament).parse().unwrap_or(3).min(8),
             "trill-mark" | "accidental-mark" => {}
             _ => report.add(ImportIssue::Ornaments),
@@ -181,6 +216,16 @@ fn technical(group: Node, marks: &mut Marks, report: &mut ImportReport) {
                 other::FADE_OUT => marks.fade = Some(Fade::Out),
                 other::VOLUME_SWELL => marks.fade = Some(Fade::VolumeSwell),
                 other::BRUSH => {}
+                other::DEAD => marks.effects.dead = true,
+                other::SCRAPE_DOWN => marks.effects.slide_flags |= slide::SCRAPE_DOWN,
+                other::SCRAPE_UP => marks.effects.slide_flags |= slide::SCRAPE_UP,
+                text if text.starts_with(other::RASGUEADO) => {
+                    let pattern = text.strip_prefix(other::RASGUEADO);
+                    marks.rasgueado = pattern.and_then(Rasgueado::from_name);
+                    if marks.rasgueado.is_none() {
+                        report.add(ImportIssue::Ornaments);
+                    }
+                }
                 text => match (
                     text.strip_prefix(other::HARMONIC),
                     &mut marks.effects.harmonic,
@@ -189,7 +234,8 @@ fn technical(group: Node, marks: &mut Marks, report: &mut ImportReport) {
                     _ => report.add(ImportIssue::Ornaments),
                 },
             },
-            "string" | "fret" | "bend" | "open-string" => {}
+            // A golpe is the beat's ([`golpe`]).
+            "string" | "fret" | "bend" | "open-string" | "golpe" => {}
             "fingering" | "pluck" | "thumb-position" => report.add(ImportIssue::Fingering),
             _ => report.add(ImportIssue::Ornaments),
         }
@@ -215,6 +261,16 @@ fn exact_harmonic(text: &str, harmonic: &mut Harmonic) {
             12.0
         };
     }
+}
+
+/// The knock on the guitar's top at a note or rest: below the staff it is the thumb's.
+pub(crate) fn golpe(note: Node) -> Option<Golpe> {
+    let technical = children(note, "notations").flat_map(|n| children(n, "technical"));
+    let sign = technical.flat_map(|n| children(n, "golpe")).next()?;
+    Some(match sign.attribute("placement") {
+        Some("below") => Golpe::Thumb,
+        _ => Golpe::Finger,
+    })
 }
 
 fn articulations(group: Node, marks: &mut Marks, report: &mut ImportReport) {

@@ -3,7 +3,7 @@
 
 //! Operations on master bars, their time signatures and meter regions.
 
-use model::{Bar, Clef, Id, LocalBar, MasterBar, MasterBarProperties, MeterRegion};
+use model::{Bar, BarClef, Id, LocalBar, MasterBar, MasterBarProperties, MeterRegion};
 use model::{KeySignature, TripletFeel};
 use timing::TimeSignature;
 
@@ -123,7 +123,7 @@ impl Document {
                     .ok_or(Error::NotFound("staff", staff))?
                     .bars
                     .get(first_index)
-                    .map(|bar| bar.clef)
+                    .map(Bar::bar_clef)
                     .unwrap_or_default();
                 let id = self.new_id();
                 let bars = time_signatures
@@ -132,7 +132,9 @@ impl Document {
                         id: self.new_id(),
                         time_signature,
                         bar: Bar {
-                            clef,
+                            simile: None,
+                            clef: clef.clef,
+                            clef_octave: clef.octave,
                             voices: Vec::new(),
                         },
                     })
@@ -204,6 +206,8 @@ impl Document {
             triplet_feel: TripletFeel::None,
             double_bar: false,
             free_time: false,
+            fermatas: Vec::new(),
+            pickup: false,
         };
         Ok(self.insert_master_bars(before, vec![properties])?[0])
     }
@@ -229,7 +233,7 @@ impl Document {
             Some(next) => Some(next - 1),
             None => self.score.master_bars.len().checked_sub(1),
         };
-        let clefs: Vec<(Id, Clef)> = self
+        let clefs: Vec<(Id, BarClef)> = self
             .score
             .tracks
             .iter()
@@ -237,7 +241,7 @@ impl Document {
             .map(|staff| {
                 let clef = neighbour
                     .and_then(|index| staff.bars.get(index))
-                    .map(|bar| bar.clef)
+                    .map(Bar::bar_clef)
                     .unwrap_or_default();
                 (staff.id, clef)
             })

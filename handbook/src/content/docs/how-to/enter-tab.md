@@ -17,7 +17,7 @@ command, and every key is in the [shortcut reference](/reference/keyboard-shortc
 |---|---|
 | <kbd>0</kbd> … <kbd>9</kbd> | Set the fret, or add a note on an empty string |
 | <kbd>←</kbd> <kbd>→</kbd> / <kbd>↑</kbd> <kbd>↓</kbd> | Previous or next beat / string above or below |
-| <kbd>+</kbd> <kbd>-</kbd> | Shorter or longer note value |
+| <kbd>+</kbd> <kbd>-</kbd> | Shorter or longer note value (while the song plays: [faster or slower](/how-to/practise/#speed)) |
 | <kbd>.</kbd> | Dot |
 | <kbd>R</kbd> | Rest |
 | <kbd>T</kbd> | Tie to the note before; a new tied note takes its pitch and effects |
@@ -57,8 +57,19 @@ the last bar adds one at once. A held key and <kbd>Shift</kbd>+arrows never add 
 
 <kbd>+</kbd> makes the note value one step shorter, <kbd>-</kbd> one step longer (also on the
 number pad); <kbd>.</kbd> adds or removes a dot. <kbd>Shift</kbd>+<kbd>T</kbd> makes a triplet,
-or removes it. Double dots, quintuplets and septuplets are in the Note tab. At the end slot the
-value applies to the next beat; with a selection, to every selected beat.
+or removes it. The Edit panel's **Note** tab has tiles for the tuplets 6 and 5 and the double dot, and
+the 64th and the 7 behind **▾**.
+At the end slot the value applies to the next beat; with a selection, to every selected beat.
+
+**Any other tuplet:** click **7:4** in the Note tab and type how many notes are played in the time
+of how many, for example 7 : 5, then **Set** or <kbd>Enter</kbd>. The score shows both numbers when
+the second isn't the usual one.
+
+**A tuplet inside another one,** for example a triplet in a quintuplet: select the beats of the
+quintuplet that become the triplet, click **▾** at the end of the note values and choose
+**Tuplet in a tuplet…**, type 3 : 2 and click **Set**. The score draws one bracket around the other, and the status bar shows "3:2 in
+5:4". A click on the pressed **3** takes the inner tuplet away and leaves the outer one;
+**No tuplet** takes both away. Two levels are possible.
 
 ## Rests, ties and beats
 
@@ -89,13 +100,14 @@ it removes it from all):
 | <kbd>W</kbd> | Vibrato | <kbd>O</kbd> | Harmonic |
 
 For the whole beat: <kbd>K</kbd> tremolo picking, <kbd>D</kbd> down-stroke, <kbd>U</kbd>
-up-stroke. The rarer techniques are under **More…** in the Note tab.
+up-stroke. The rarer techniques are behind **▾** in the Note tab's **Technique** group
+([Guitar techniques](/how-to/guitar-techniques/)).
 
 ### Stop a let ring: ring break
 
 A let ring note sounds until the next note on its string, so the strings a new chord doesn't
 use keep ringing. To stop everything at a chord change, select the first beat of the new chord
-and press <kbd>Shift</kbd>+<kbd>I</kbd> (or click **Ring break** in the Note tab). Every note of
+and press <kbd>Shift</kbd>+<kbd>I</kbd> (or choose **Ring break** behind **▾** in the Note tab's **Technique** group). Every note of
 that staff that is still ringing on from a let ring stops where the beat starts; a note keeps at
 least its written length. The dashed let ring line ends before the beat and a new one starts on
 it, with its own "let ring" label.
@@ -103,7 +115,7 @@ it, with its own "let ring" label.
 - The beat can be a rest, or have notes without let ring: the break stops what rang before it.
   Notes on the break beat itself ring as usual.
 - With several beats selected, the break goes on the first of them. Press the key again, or
-  click the pressed tile, to remove it.
+  choose **Ring break** again, to remove it.
 
 ## Strokes
 
@@ -115,7 +127,7 @@ click on the pressed tile removes the stroke.
   towards the higher notes.
 - **Arpeggio** down or up: a wavy arrow, the chord rolled slowly.
 
-A strum has two sliders under **Details**. With several beats selected they set all strums among
+A strum has two sliders below the tiles. With several beats selected they set all strums among
 them; each drag is one undo step.
 
 - **Strum length:** the time from the first to the last string, from very short to a quarter
@@ -135,8 +147,8 @@ plays. The score shows it where it changes, under the staff.
 
 ### Crescendo and decrescendo
 
-Select the beats and click **Crescendo** or **Decrescendo** under the Dynamics tiles (click again
-to remove it). The hairpin leads to the dynamic of the beat after it: *p* on its first beat and
+Select the beats and click the crescendo or decrescendo sign under **Marks** (click again to
+remove it). The hairpin leads to the dynamic of the beat after it: *p* on its first beat and
 *f* after it is a crescendo from *p* to *f*. Each beat under it starts a little louder (or
 softer), and a held note or chord swells or fades while it sounds, right up to the next attack.
 Without a fitting target dynamic, the loudness changes by one step.

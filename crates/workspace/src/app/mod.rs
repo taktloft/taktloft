@@ -78,6 +78,10 @@ pub struct Options {
     pub prepare_playback: bool,
     /// Prints where the time of a play goes and how the audio did (the desktop app).
     pub measure: bool,
+    /// Output devices without a sound card, for tests.
+    pub fake_outputs: Option<player::FakeOutputs>,
+    /// Input devices without a sound card, for tests.
+    pub fake_inputs: Option<player::FakeInputs>,
     /// Plugins to put on every track of the song opened at start (load tests).
     pub test_inserts: Vec<String>,
 }
@@ -114,6 +118,8 @@ pub struct App {
     /// plugin host thread, which waits for the main thread while it opens or closes a plugin
     /// window. The hosts run commands that take it on worker threads.
     player: Mutex<player::Session>,
+    /// The tuner (#202); its own lock, so it works while the player is busy.
+    tuner: Mutex<player::Tuner>,
     start: Mutex<StartInfo>,
     recent: OnceLock<RecentFiles>,
     song_data: OnceLock<SongData>,
@@ -131,6 +137,8 @@ pub struct App {
     export_folder: Mutex<Option<PathBuf>>,
     /// The pages of the print preview.
     printouts: Mutex<export::Printouts>,
+    /// What every song's score marks as probably wrong (#203).
+    checks: Mutex<engine::Checks>,
     /// Whether music plays, so an edit has to be cued into it.
     playing: AtomicBool,
     /// The number of the latest edit; only the latest is cued into the music.
@@ -173,9 +181,16 @@ impl App {
         let resources = options.resources.as_deref();
         let font = player::find_soundfont(options.soundfont.as_deref(), resources);
         let kit = player::find_kit(options.kit.as_deref(), resources);
-        let mut session = player::Session::new(font.clone(), Default::default());
+        let mut session = player::Session::new(
+            font.clone(),
+            player::OutputRequest {
+                fake: options.fake_outputs.clone(),
+                ..Default::default()
+            },
+        );
         // Loads next to the font; drum tracks play it once it is ready (ADR 0006).
         session.load_kit(kit.clone());
+        let fake_inputs = options.fake_inputs.clone();
         App {
             started: Instant::now(),
             host,
@@ -186,6 +201,7 @@ impl App {
             loaded: Condvar::new(),
             tabs: Mutex::new(None),
             player: Mutex::new(session),
+            tuner: Mutex::new(player::Tuner::new(fake_inputs)),
             start: Mutex::new(StartInfo::default()),
             recent: OnceLock::new(),
             song_data: OnceLock::new(),
@@ -196,6 +212,7 @@ impl App {
             export: Mutex::new(None),
             export_folder: Mutex::new(None),
             printouts: Mutex::new(export::Printouts::default()),
+            checks: Mutex::default(),
             playing: AtomicBool::new(false),
             latest_edit: AtomicU64::new(0),
             latest_open: AtomicU64::new(0),
@@ -578,5 +595,7 @@ pub fn args(pairs: impl IntoIterator<Item = (String, Value)>) -> Map<String, Val
     pairs.into_iter().collect()
 }
 
+#[cfg(test)]
+mod sound_tests;
 #[cfg(test)]
 mod tests;

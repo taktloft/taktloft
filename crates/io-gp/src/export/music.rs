@@ -8,7 +8,8 @@ use std::fmt::Display;
 
 use model::{
     Beat, Bend, Clef, Duration, Dynamic, Fade, Grace, Hairpin, Id, InstrumentKind, KeySignature,
-    Note, NotePitch, NoteValue, Score, Slap, Staff, StrokeDirection, StrokeKind, Track, spell,
+    Note, NotePitch, NoteValue, Ratio, Score, Simile, Slap, Staff, StrokeDirection, StrokeKind,
+    Track, spell,
 };
 
 use super::beats::TICKS;
@@ -75,6 +76,8 @@ impl<'a> Music<'a> {
             chords: staff.chords.iter().map(|c| c.id).collect(),
         };
         let links = links(bars);
+        // Per voice, whether its last beat has a legato slur.
+        let mut legato = [false; 4];
         for (b, (bar, master)) in bars.iter().zip(&self.score.master_bars).enumerate() {
             let mut slots = [-1; 4];
             for (v, voice) in bar.voices.iter().enumerate() {
@@ -93,8 +96,19 @@ impl<'a> Music<'a> {
                         notes.push(id);
                     }
                     let id = next(&mut self.counts.beats);
+                    let slurred = legato.get_mut(usize::from(voice.slot));
                     let rhythm = self.rhythm(beat.duration);
-                    write_beat(&mut self.beats, id, beat, rhythm, &notes, &player);
+                    let slurred_to =
+                        slurred.is_some_and(|s| std::mem::replace(s, beat.marks.legato));
+                    write_beat(
+                        &mut self.beats,
+                        id,
+                        beat,
+                        rhythm,
+                        &notes,
+                        &player,
+                        slurred_to,
+                    );
                     beats.push(id);
                 }
                 let id = next(&mut self.counts.voices);
@@ -108,6 +122,12 @@ impl<'a> Music<'a> {
             let id = next(&mut self.counts.bars);
             self.bars.node("Bar", &[("id", &id)], |xml| {
                 xml.leaf("Clef", clef_name(bar.clef));
+                if let Some(octave) = bar.clef_octave {
+                    xml.leaf("Ottavia", octave.name());
+                }
+                if let Some(simile) = bar.simile {
+                    xml.leaf("SimileMark", simile_name(simile));
+                }
                 xml.leaf("Voices", list(slots));
             });
         }
@@ -135,6 +155,14 @@ impl<'a> Music<'a> {
                 write_rhythm(xml, id, rhythm);
             }
         });
+    }
+}
+
+fn simile_name(simile: Simile) -> &'static str {
+    match simile {
+        Simile::Single => "Simple",
+        Simile::DoubleFirst => "FirstOfDouble",
+        Simile::DoubleSecond => "SecondOfDouble",
     }
 }
 
@@ -168,10 +196,12 @@ fn write_rhythm(xml: &mut Xml, id: usize, rhythm: &Duration) {
             xml.empty("AugmentationDot", &[("count", &rhythm.dots)]);
         }
         if let Some(tuplet) = rhythm.tuplet {
-            xml.empty(
-                "PrimaryTuplet",
-                &[("num", &tuplet.actual), ("den", &tuplet.normal)],
-            );
+            let mut ratio =
+                |name, r: Ratio| xml.empty(name, &[("num", &r.actual), ("den", &r.normal)]);
+            ratio("PrimaryTuplet", tuplet.outermost());
+            if tuplet.outer.is_some() {
+                ratio("SecondaryTuplet", tuplet.inner());
+            }
         }
     });
 }
@@ -196,6 +226,7 @@ fn direction_name(direction: StrokeDirection) -> &'static str {
     }
 }
 
+/// `slurred_to`: the beat before it in its voice has a legato slur.
 fn write_beat(
     xml: &mut Xml,
     id: usize,
@@ -203,6 +234,7 @@ fn write_beat(
     rhythm: usize,
     notes: &[usize],
     player: &Player,
+    slurred_to: bool,
 ) {
     let marks = &beat.marks;
     xml.start("Beat", &[("id", &id)]);
@@ -244,9 +276,24 @@ fn write_beat(
         Some(Hairpin::Decrescendo) => xml.leaf("Hairpin", "Decrescendo"),
         None => {}
     }
+    if let Some(octave) = marks.octave {
+        xml.leaf("Ottavia", octave.name());
+    }
     let stroke = beat.stroke.map(|s| (direction_name(s.direction), s.kind));
     if let Some((direction, StrokeKind::Arpeggio)) = stroke {
         xml.leaf("Arpeggio", direction);
+    }
+    if marks.slashed {
+        xml.empty("Slashed", &[]);
+    }
+    if let Some(golpe) = marks.golpe {
+        xml.leaf("Golpe", golpe.name());
+    }
+    if marks.legato || slurred_to {
+        xml.empty(
+            "Legato",
+            &[("origin", &marks.legato), ("destination", &slurred_to)],
+        );
     }
     if !notes.is_empty() {
         xml.leaf("Notes", list(notes));
@@ -265,6 +312,12 @@ fn write_beat(
             Some(Slap::Slap) => xml.flag("Slapped"),
             Some(Slap::Pop) => xml.flag("Popped"),
             Some(Slap::Tap) | None => {}
+        }
+        if let Some(rasgueado) = marks.rasgueado {
+            xml.property("Rasgueado", "Rasgueado", rasgueado.name());
+        }
+        if let Some(vibrato) = marks.bar_vibrato {
+            xml.property("VibratoWTremBar", "Strength", vibrato.name());
         }
     });
     if let Some((_, StrokeKind::Brush { length, early })) = stroke
@@ -384,8 +437,8 @@ fn write_note(
             &[("origin", &joined.tied_on), ("destination", &note.tied)],
         );
     }
-    if effects.vibrato {
-        xml.leaf("Vibrato", "Slight");
+    if let Some(vibrato) = effects.vibrato {
+        xml.leaf("Vibrato", vibrato.name());
     }
     if let Some(trill) = effects.trill {
         // In the file a trill goes to a pitch.

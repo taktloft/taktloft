@@ -27,12 +27,15 @@ mod humanize;
 mod inserts;
 mod kit;
 mod mixer;
+mod output;
 mod presets;
 mod recue;
 mod session;
 mod swells;
 mod timeline;
 mod track_sounds;
+mod trainer;
+mod tuner;
 
 // Counts allocations on threads marked as the audio thread.
 #[global_allocator]

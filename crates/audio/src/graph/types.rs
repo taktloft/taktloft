@@ -78,7 +78,6 @@ pub enum Discard {
 }
 
 /// Messages from the main thread to the audio thread.
-#[derive(Debug)]
 pub enum Command {
     Play,
     Pause,
@@ -88,8 +87,23 @@ pub enum Command {
     Cue(Box<Cue>),
     /// Change a chain of inserts (applied between blocks, without allocating).
     Inserts(Box<InsertChange>),
+    /// The graph to play: the engine sends it when the stream has started.
+    Graph(Box<super::Graph>),
     /// Stop processing and send the graph back to the main thread.
     Shutdown,
+}
+
+impl std::fmt::Debug for Command {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Command::Play => "Play",
+            Command::Pause => "Pause",
+            Command::Cue(_) => "Cue",
+            Command::Inserts(_) => "Inserts",
+            Command::Graph(_) => "Graph",
+            Command::Shutdown => "Shutdown",
+        })
+    }
 }
 
 /// New sequences, one per track in track order, and where to start in them (frames).
@@ -103,8 +117,12 @@ pub struct Cue {
     /// Swap the sequences in while the music plays, without moving the position: when the
     /// graph's position reaches `at` frames (at once if it is past), at that exact frame.
     /// The sequences are in the position's own frames (frame `at` is where they start), so
-    /// `position` is not used. Notes are released at the swap.
+    /// `position` is not used. Notes are released at the swap, unless `keep_notes`.
     pub at: Option<u64>,
+    /// With `at`: what sounds rings on, as where a sequence goes back to its loop's start. For
+    /// sequences that go on from the end of the old ones' loop, where these have ended their
+    /// notes themselves.
+    pub keep_notes: bool,
     /// New instruments for some tracks, swapped in with the sequences (the sound of a track
     /// changes while the music plays). The old ones travel back in the cue, to be freed on
     /// the main thread.

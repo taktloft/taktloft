@@ -288,10 +288,7 @@ impl Writer {
         // The first ending: a bracket of a triplet under a high note.
         let mut triplet = self.line(HALF, &[(3, 2), (3, 4), (3, 2)]);
         for beat in &mut triplet {
-            beat.duration.tuplet = Some(Tuplet {
-                actual: 3,
-                normal: 2,
-            });
+            beat.duration.tuplet = Some(Tuplet::new(3, 2));
         }
         let second = self.line(QUARTER, &[(2, 0), (5, 14), (2, 0), (2, 4)]);
         self.put(GUITAR, 12, vec![triplet, second]);
@@ -414,7 +411,7 @@ impl Writer {
         let notes = self.line(QUARTER, &[(4, 15), (5, 12), (4, 12), (4, 15)]);
         self.put(GUITAR, 43, vec![notes]);
         self.effects(GUITAR, 43, 0).bend = Some(bend(100.0));
-        self.effects(GUITAR, 43, 1).vibrato = true;
+        self.effects(GUITAR, 43, 1).vibrato = Some(model::Vibrato::Slight);
         self.effects(GUITAR, 43, 2).slide_flags = slide::SHIFT;
         // Palm mutes, then dead notes.
         let notes = [
@@ -438,10 +435,7 @@ impl Writer {
         // Hammer-on and pull-off in a triplet, then let ring.
         let mut notes = self.line(EIGHTH, &[(3, 7), (3, 9), (3, 7)]);
         for beat in &mut notes {
-            beat.duration.tuplet = Some(Tuplet {
-                actual: 3,
-                normal: 2,
-            });
+            beat.duration.tuplet = Some(Tuplet::new(3, 2));
         }
         notes.extend(self.line(QUARTER, &[(3, 7), (4, 8), (5, 7)]));
         self.put(GUITAR, 45, vec![notes]);
@@ -611,6 +605,8 @@ fn track(ids: &mut IdGen, at: usize, name: &str, short: &str, instrument: &str) 
     let entry = instruments::find(instrument).unwrap();
     let setup = &entry.staves()[0];
     let bar = Bar {
+        simile: None,
+        clef_octave: None,
         clef: setup.clef,
         voices: Vec::new(),
     };

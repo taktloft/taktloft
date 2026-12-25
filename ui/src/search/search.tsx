@@ -23,11 +23,11 @@ import { Icon } from "../icon";
 import { m } from "../i18n";
 import { type EditTab, showEditTab } from "../app/edit-tab";
 import type { SectionInfo } from "../bridge/protocol";
-import { SETTING_SECTIONS, SETTINGS } from "../app/settings";
+import { SETTING_GROUPS, SETTING_TOPICS, settingShown, SETTINGS } from "../app/settings";
 import { openPageStyle, STYLE_GROUPS, subjectTitle } from "../app/stylesheet";
-import { hasUpdates } from "../updates";
 import { panelDefinitions } from "../shell/registry";
 import { commandName, matchesCommand, shortcutCommands, shortcutLabel } from "../shortcuts";
+import { barIndex, barNumber } from "../barnumbers";
 
 export type SearchGroup = "recent" | "goto" | "lyrics" | "commands" | "settings" | "preferences" | "panels" | "tracks";
 
@@ -120,20 +120,22 @@ const EDIT_SETTINGS: EditSetting[] = [
   { id: "strum", label: () => m.paletteStrum(), tab: "note", selector: '.palette-group[data-group="strum"] [role="toolbar"]' },
   { id: "dynamics", label: () => m.paletteDynamics(), synonyms: () => m.searchSynonymsDynamics(), tab: "note", selector: '.palette-group[data-group="dynamics"] [role="toolbar"]' },
   { id: "technique", label: () => m.paletteTechnique(), synonyms: () => m.searchSynonymsTechnique(), tab: "note", selector: '.palette-group[data-group="effects"] [role="toolbar"]' },
+  { id: "marks", label: () => m.paletteMarks(), tab: "note", selector: '.palette-group[data-group="marks"] [role="toolbar"]' },
   { id: "pitch", label: () => m.palettePitch(), synonyms: () => m.searchSynonymsPitch(), tab: "note", selector: '.palette-group[data-group="pitch"] [role="toolbar"]' },
-  { id: "bend", label: () => m.inspectorBend(), tab: "note", selector: 'select[data-field="bend"]' },
-  { id: "whammy", label: () => m.inspectorWhammy(), synonyms: () => m.searchSynonymsWhammy(), tab: "note", section: "note.whammy", selector: 'select[data-field="whammy"]' },
+  { id: "bend", label: () => m.inspectorBend(), tab: "note", section: "note.curves", selector: 'select[data-field="bend"]' },
+  { id: "whammy", label: () => m.inspectorWhammy(), synonyms: () => m.searchSynonymsWhammy(), tab: "note", section: "note.curves", selector: 'select[data-field="whammy"]' },
   { id: "chord", label: () => m.inspectorChord(), synonyms: () => m.searchSynonymsChord(), tab: "note", section: "note.chord", selector: ".chord-fields select" },
   { id: "lyrics", label: () => m.inspectorLyrics(), synonyms: () => m.searchSynonymsLyrics(), tab: "note", section: "note.lyrics", selector: ".lyric-syllable" },
   { id: "text", label: () => m.textLabel(), tab: "note", section: "note.text", selector: ".beat-text" },
-  { id: "timeSignature", label: () => m.inspectorTimeSignature(), synonyms: () => m.searchSynonymsTimeSignature(), tab: "bar" },
-  { id: "freeTime", label: () => m.barFreeTime(), tab: "bar" },
-  { id: "keySignature", label: () => m.inspectorKeySignature(), synonyms: () => m.searchSynonymsKeySignature(), tab: "bar" },
-  { id: "tempo", label: () => m.inspectorTempo(), synonyms: () => m.searchSynonymsTempo(), tab: "bar" },
-  { id: "section", label: () => m.inspectorSection(), synonyms: () => m.searchSynonymsSection(), tab: "bar" },
-  { id: "repeat", label: () => m.inspectorRepeatStart(), synonyms: () => m.searchSynonymsRepeat(), tab: "bar" },
-  { id: "endings", label: () => m.inspectorEndings(), synonyms: () => m.searchSynonymsEndings(), tab: "bar" },
-  { id: "jump", label: () => m.inspectorJump(), synonyms: () => m.searchSynonymsJump(), tab: "bar" },
+  { id: "timeSignature", label: () => m.inspectorTimeSignature(), synonyms: () => m.searchSynonymsTimeSignature(), tab: "bar", selector: '[data-field="time"]' },
+  { id: "freeTime", label: () => m.barFreeTime(), tab: "bar", selector: '[data-field="time"]' },
+  { id: "keySignature", label: () => m.inspectorKeySignature(), synonyms: () => m.searchSynonymsKeySignature(), tab: "bar", selector: '[data-field="key"]' },
+  { id: "clef", label: () => m.barClef(), tab: "bar", selector: '[data-field="clef"]' },
+  { id: "tempo", label: () => m.inspectorTempo(), synonyms: () => m.searchSynonymsTempo(), tab: "bar", selector: '[data-field="tempo"] input' },
+  { id: "section", label: () => m.inspectorSection(), synonyms: () => m.searchSynonymsSection(), tab: "bar", selector: '[data-field="section"] input' },
+  { id: "repeat", label: () => m.inspectorRepeatStart(), synonyms: () => m.searchSynonymsRepeat(), tab: "bar", selector: '.palette-group[data-group="repeats"] [role="toolbar"]' },
+  { id: "endings", label: () => m.inspectorEndings(), synonyms: () => m.searchSynonymsEndings(), tab: "bar", selector: '.palette-group[data-group="repeats"] [role="toolbar"]' },
+  { id: "jump", label: () => m.inspectorJump(), synonyms: () => m.searchSynonymsJump(), tab: "bar", selector: '.palette-group[data-group="signs"] [role="toolbar"]' },
   { id: "groove", label: () => m.inspectorGroove(), synonyms: () => m.searchSynonymsGroove(), tab: "bar", section: "bar.groove" },
   { id: "tripletFeel", label: () => m.inspectorTripletFeel(), synonyms: () => m.searchSynonymsGroove(), tab: "bar" },
   { id: "meter", label: () => m.inspectorMeterTitle(), synonyms: () => m.searchSynonymsMeter(), tab: "bar", section: "bar.meter" },
@@ -224,16 +226,16 @@ function settingResults(hooks: SearchHooks): SearchResult[] {
       run: () => (s.run ? s.run(hooks) : openEditSetting(hooks, s)),
     };
   });
-  // The Updates settings only exist where the app updates itself (updates.tsx).
-  const preferences = SETTINGS.filter((s) => s.section !== "updates" || hasUpdates()).map((s) => {
-    const section = SETTING_SECTIONS.find((x) => x.id === s.section)?.title() ?? "";
-    const detail = `${m.settings()} › ${section}`;
+  const preferences = SETTINGS.filter(settingShown).map((s) => {
+    const group = SETTING_GROUPS.find((x) => x.id === s.group);
+    const topic = SETTING_TOPICS.find((x) => x.id === group?.topic);
+    const detail = `${m.settings()} › ${topic?.title() ?? ""}`;
     return {
       key: `preference:${s.id}`,
       group: "preferences" as const,
       label: s.label(),
       detail,
-      terms: lower(`${s.label()} ${s.description?.() ?? ""} ${detail}`),
+      terms: lower(`${s.label()} ${group?.title() ?? ""} ${s.description?.() ?? ""} ${detail}`),
       run: () => hooks.focusPreference(s.id),
     };
   });
@@ -290,7 +292,7 @@ function sectionResults(hooks: SearchHooks): SearchResult[] {
       key: `section:${section.firstBar}`,
       group: "goto" as const,
       label,
-      detail: m.editCrumbBar({ n: section.firstBar + 1 }),
+      detail: m.editCrumbBar({ n: barNumber(section.firstBar) }),
       terms: lower(`${label} ${m.inspectorSection()}`),
       run: () => hooks.goTo(hooks.cursorAt()?.track ?? 0, section.firstBar),
     };
@@ -305,13 +307,14 @@ function barResult(hooks: SearchHooks, query: string): SearchResult | null {
   const barWord = lower(m.editTabBar());
   if (words !== "" && !barWord.startsWith(lower(words)) && !"bar".startsWith(lower(words))) return null;
   const n = Number(match[1]);
-  if (n < 1 || n > hooks.barCount()) return null;
+  const bar = barIndex(n);
+  if (bar < 0 || bar >= hooks.barCount()) return null;
   return {
     key: `bar:${n}`,
     group: "goto",
     label: m.searchGoToBar({ n }),
     terms: "",
-    run: () => hooks.goTo(hooks.cursorAt()?.track ?? 0, n - 1),
+    run: () => hooks.goTo(hooks.cursorAt()?.track ?? 0, bar),
   };
 }
 
@@ -325,7 +328,7 @@ function lyricResults(hooks: SearchHooks, lyrics: LyricText[], words: string[]):
       key: `lyrics:${l.track}:${l.bar}:${l.line}`,
       group: "lyrics" as const,
       label: l.text,
-      detail: `${m.editCrumbBar({ n: l.bar + 1 })} · ${tracks[l.track]?.name ?? ""}`,
+      detail: `${m.editCrumbBar({ n: barNumber(l.bar) })} · ${tracks[l.track]?.name ?? ""}`,
       terms: lower(l.text),
       run: () => hooks.goTo(l.track, l.bar),
     }));

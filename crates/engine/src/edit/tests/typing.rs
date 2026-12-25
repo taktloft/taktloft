@@ -78,10 +78,7 @@ fn a_note_value_at_the_end_slot_is_used_by_the_next_beat() {
     );
     assert_eq!(
         beats(&engine, 0, new_bar, 0)[0].duration.tuplet,
-        Some(model::Tuplet {
-            actual: 3,
-            normal: 2
-        })
+        Some(model::Tuplet::new(3, 2))
     );
     run(&mut engine, &EditCommand::new(EditCode::Shorter, on_beat));
     assert_eq!(
@@ -93,6 +90,46 @@ fn a_note_value_at_the_end_slot_is_used_by_the_next_beat() {
         beats(&engine, 0, new_bar, 0)[0].duration.value,
         NoteValue::Half
     );
+}
+
+/// Any ratio, and one inside the tuplet that a beat is in (#181).
+#[test]
+fn tuplets_of_any_ratio_and_inside_others() {
+    use model::{Ratio, Tuplet};
+    let mut engine = engine();
+    let new_bar = with_empty_bar(&mut engine);
+    let at = cursor(&engine, 0, new_bar, 0, None, 2);
+    let first = run(&mut engine, &fret_command(at, 5)).cursor.unwrap();
+    let mut step = |a: u8, b: u8, c: u8| {
+        let command = EditCommand {
+            a,
+            b,
+            c,
+            ..EditCommand::new(EditCode::ToggleTuplet, first)
+        };
+        run(&mut engine, &command);
+        beats(&engine, 0, new_bar, 0)[0].duration.tuplet
+    };
+    let (three, five, seven) = (Tuplet::new(3, 2), Tuplet::new(5, 4), Tuplet::new(7, 5));
+    let (toggle, inside, set) = (0, 1, 2);
+    // Without one around it, `inside` makes a tuplet like any other; again takes it off.
+    assert_eq!(step(5, 4, inside), Some(five));
+    assert_eq!(step(5, 4, inside), Some(five.inside(Ratio::new(5, 4))));
+    assert_eq!(step(5, 4, toggle), Some(five));
+    let nested = three.inside(Ratio::new(5, 4));
+    assert_eq!(step(3, 2, inside), Some(nested));
+    // The outer one stays when the inner one changes, is set again or goes.
+    assert_eq!(step(7, 5, inside), Some(seven.inside(Ratio::new(5, 4))));
+    assert_eq!(step(3, 2, inside | set), Some(nested));
+    assert_eq!(step(3, 2, inside | set), Some(nested));
+    assert_eq!(step(3, 2, inside), Some(five));
+    assert_eq!(step(5, 4, set), Some(five));
+    assert_eq!(step(7, 5, set), Some(seven));
+    assert_eq!(step(7, 5, toggle), None);
+    // 1:1 takes everything off.
+    step(5, 4, toggle);
+    step(3, 2, inside);
+    assert_eq!(step(1, 1, toggle), None);
 }
 
 #[test]
@@ -171,6 +208,85 @@ fn a_fret_out_of_range_changes_nothing() {
     let outcome = run(&mut engine, &fret_command(drums, 99));
     assert_eq!(outcome.problems[0].0, Problem::NotInKit);
     assert_eq!(score(&engine), &before);
+}
+
+#[test]
+fn the_kit_view_adds_a_sound_the_kit_lacks() {
+    let mut engine = engine();
+    let before = score(&engine).clone();
+    let kit = |engine: &Engine| score(engine).tracks[3].instrument.drum_pieces.clone();
+    let at = cursor(&engine, 3, 0, 0, Some(1), 0);
+    let hit = |midi| EditCommand {
+        b: 1,
+        ..fret_command(at, midi)
+    };
+    // Typed, the ride is refused; the view adds it, with its hit in one step.
+    assert_eq!(run(&mut engine, &fret_command(at, 51)).problems.len(), 1);
+    let had = beats(&engine, 3, 0, 0)[1].notes.len();
+    assert!(run(&mut engine, &hit(51)).problems.is_empty());
+    let added = kit(&engine);
+    assert_eq!(added.len(), 5);
+    assert_eq!(
+        (added[4].midi_note, added[4].name.as_str()),
+        (51, "Ride (middle)")
+    );
+    let notes = &beats(&engine, 3, 0, 0)[1].notes;
+    assert_eq!(notes.len(), had + 1);
+    assert!(
+        notes
+            .iter()
+            .any(|n| n.pitch == NotePitch::Drum { piece: 4 })
+    );
+    // Again: the hit goes, the kit stays as it is.
+    run(&mut engine, &hit(51));
+    assert_eq!(beats(&engine, 3, 0, 0)[1].notes.len(), had);
+    assert_eq!(kit(&engine), added);
+    // A sound the kit has is not added again, one that isn't General MIDI not at all.
+    run(&mut engine, &hit(49));
+    let outcome = run(&mut engine, &hit(99));
+    assert_eq!(outcome.problems[0].0, Problem::NotInKit);
+    assert_eq!(kit(&engine), added);
+    for _ in 0..3 {
+        run(&mut engine, &EditCommand::new(EditCode::Undo, at));
+    }
+    assert_eq!(score(&engine), &before);
+    // On a guitar it is a fret like any other.
+    let string = cursor(&engine, 0, 0, 0, Some(0), 5);
+    let fret = EditCommand {
+        b: 1,
+        ..fret_command(string, 7)
+    };
+    assert!(run(&mut engine, &fret).problems.is_empty());
+    assert!(score(&engine).tracks[0].instrument.drum_pieces.is_empty());
+}
+
+#[test]
+fn a_selected_hit_changes_to_a_sound_the_kit_lacks() {
+    let mut engine = engine();
+    let at = cursor(&engine, 3, 0, 0, Some(0), 0);
+    let note = beats(&engine, 3, 0, 0)[0].notes[0].id;
+    let command = EditCommand {
+        b: 1,
+        selection: Some(Selection {
+            start_bar: at.bar,
+            start_beat: at.beat,
+            end_bar: at.bar,
+            end_beat: at.beat,
+            staves: vec![at.staff],
+            voices: 1,
+            pieces: None,
+            notes: Some(vec![note]),
+            whole_bars: false,
+            whole_tracks: false,
+        }),
+        ..fret_command(at, 46)
+    };
+    assert!(run(&mut engine, &command).problems.is_empty());
+    let changed = &beats(&engine, 3, 0, 0)[0].notes;
+    let changed = changed.iter().find(|n| n.id == note).unwrap();
+    assert_eq!(changed.pitch, NotePitch::Drum { piece: 4 });
+    let kit = &score(&engine).tracks[3].instrument.drum_pieces;
+    assert_eq!(kit[4].midi_note, 46);
 }
 
 #[test]
@@ -713,7 +829,7 @@ fn a_new_tied_note_takes_the_effects_of_the_note_before() {
     let list = beats(&engine, 0, new_bar, 0);
     assert_eq!(list.len(), 2);
     let (before, tied) = (&list[0].notes[0], &list[1].notes[0]);
-    assert!(before.effects.palm_mute && before.effects.vibrato);
+    assert!(before.effects.palm_mute && before.effects.vibrato.is_some());
     assert!(tied.tied);
     assert_eq!(tied.effects, before.effects);
 }

@@ -5,11 +5,12 @@
 
 use document::{BeatRef, Document, Error, NoteRef, Op, VoiceRef};
 use model::{
-    Beat, Bend, Fade, Grace, Harmonic, Note, NoteEffects, NotePitch, Slap, Stroke, StrokeDirection,
-    StrokeKind,
+    Beat, Bend, Fade, FermataKind, Grace, Harmonic, Note, NoteEffects, NotePitch, Slap, Stroke,
+    StrokeDirection, StrokeKind, Vibrato,
 };
 
 use crate::edit::cursor::{beat_ref, locate};
+use crate::edit::fermata;
 use crate::edit::selection::{self};
 use crate::edit::{EditCommand, Outcome};
 
@@ -54,7 +55,7 @@ fn has_note_fx(e: &NoteEffects, fx: u8) -> bool {
         note_fx::LET_RING => e.let_ring,
         note_fx::DEAD => e.dead,
         note_fx::GHOST => e.ghost,
-        note_fx::VIBRATO => e.vibrato,
+        note_fx::VIBRATO => e.vibrato.is_some(),
         note_fx::HAMMER_PULL => e.hammer_pull,
         note_fx::TAPPED => e.tapped,
         note_fx::STACCATO => e.accent_flags & STACCATO != 0,
@@ -89,7 +90,7 @@ fn apply_note_fx(e: &mut NoteEffects, fx: u8, on: bool, fret: u8) {
         note_fx::LET_RING => e.let_ring = on,
         note_fx::DEAD => e.dead = on,
         note_fx::GHOST => e.ghost = on,
-        note_fx::VIBRATO => e.vibrato = on,
+        note_fx::VIBRATO => e.vibrato = on.then_some(Vibrato::Slight),
         note_fx::HAMMER_PULL => e.hammer_pull = on,
         note_fx::TAPPED => e.tapped = on,
         note_fx::STACCATO => bit(&mut e.accent_flags, STACCATO),
@@ -233,6 +234,19 @@ mod beat_fx {
     pub const GRACE_ON: u8 = 13;
     /// A ring break (#697): stops everything still ringing where the beat starts.
     pub const RING_BREAK: u8 = 14;
+    /// Fermatas (#175), which are on the master bar where the beat starts.
+    pub const FERMATA: u8 = 15;
+    pub const FERMATA_SHORT: u8 = 16;
+    pub const FERMATA_LONG: u8 = 17;
+}
+
+fn beat_fx_fermata(fx: u8) -> Option<FermataKind> {
+    match fx {
+        beat_fx::FERMATA => Some(FermataKind::Medium),
+        beat_fx::FERMATA_SHORT => Some(FermataKind::Short),
+        beat_fx::FERMATA_LONG => Some(FermataKind::Long),
+        _ => None,
+    }
 }
 
 fn beat_fx_stroke(fx: u8) -> Option<Stroke> {
@@ -287,6 +301,16 @@ pub(super) fn toggle_beat_effect(
         } else {
             Outcome::at(command.cursor)
         });
+    }
+    if let Some(kind) = beat_fx_fermata(fx) {
+        let score = doc.score();
+        let place = fermata::place(score, &command.cursor, command.selection.as_ref());
+        if let Some(place) = place {
+            let on = fermata::kind_at(score, place) != Some(kind);
+            let op = fermata::set(score, place, on.then_some(kind));
+            doc.apply(op)?;
+        }
+        return Ok(Outcome::at(command.cursor));
     }
     if fx == beat_fx::RING_BREAK {
         // A selection of several beats gets one break, on its first beat.

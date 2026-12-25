@@ -4,9 +4,11 @@
 //! What all parts of a file share: the measures with their time and key, repeats, jumps,
 //! sections, tempo and swing. Programs write it into one part or into all of them.
 
+use std::collections::BTreeMap;
+
 use model::{
-    DirectionJump, DirectionTarget, Groove, IdGen, ImportIssue, ImportReport, KeySignature,
-    MasterBar, NoteValue, Section, SwingGrid, TempoChange, TripletFeel, one_line,
+    DirectionJump, DirectionTarget, Fermata, FermataKind, Groove, IdGen, ImportIssue, ImportReport,
+    KeySignature, MasterBar, NoteValue, Section, SwingGrid, TempoChange, TripletFeel, one_line,
 };
 use timing::{Rational, TimeSignature};
 
@@ -39,6 +41,8 @@ struct Measure {
     tempos: Vec<Tempo>,
     section: Option<(String, String)>,
     swing: Option<Swing>,
+    /// By where they are: what kind, and where the first note under one of them ends.
+    fermatas: BTreeMap<Rational, (FermataKind, Rational)>,
     /// How long the longest part of it is.
     length: Rational,
     /// It isn't counted: a pickup, or a part of a measure.
@@ -65,12 +69,12 @@ pub(crate) struct Rest {
     pub texts: Vec<String>,
 }
 
-/// The song's bars, and where the content of each one starts: a pickup begins with silence.
+/// The song's bars.
 pub(crate) struct Bars {
     pub master: Vec<MasterBar>,
     pub tempo: Vec<TempoChange>,
     pub sections: Vec<Section>,
-    pub starts: Vec<Rational>,
+    pub lengths: Vec<Rational>,
 }
 
 impl Default for Measure {
@@ -88,6 +92,7 @@ impl Default for Measure {
             tempos: Vec::new(),
             section: None,
             swing: None,
+            fermatas: BTreeMap::new(),
             length: Rational::ZERO,
             implicit: false,
         }
@@ -187,7 +192,23 @@ impl Song {
         }
     }
 
-    pub fn barline(&mut self, index: usize, node: Node) {
+    /// A fermata over a note that is `from` here `to` there.
+    pub fn fermata(&mut self, index: usize, (from, to): (Rational, Rational), shape: &str) {
+        let kind = match shape {
+            "angled" | "double-angled" | "half-curve" => FermataKind::Short,
+            "square" | "double-square" => FermataKind::Long,
+            _ => FermataKind::Medium,
+        };
+        if let Some(measure) = self.measures.get_mut(index) {
+            let (_, end) = measure.fermatas.entry(from).or_insert((kind, to));
+            *end = to.min(*end);
+        }
+    }
+
+    pub fn barline(&mut self, index: usize, node: Node, report: &mut ImportReport) {
+        if child(node, "fermata").is_some() {
+            report.add(ImportIssue::Fermatas);
+        }
         let Some(measure) = self.measures.get_mut(index) else {
             return;
         };
@@ -346,14 +367,14 @@ impl Song {
         measure.swing(node);
     }
 
-    /// The song's bars. A pickup is a whole bar that starts with rests; other parts of a
-    /// measure are bars of their own length.
-    pub fn bars(self, ids: &mut IdGen, report: &mut ImportReport) -> Bars {
+    /// The song's bars. Apart from a pickup, a part of a measure is a bar with a time signature
+    /// of its own.
+    pub fn bars(self, ids: &mut IdGen) -> Bars {
         let mut bars = Bars {
             master: Vec::with_capacity(self.measures.len()),
             tempo: Vec::new(),
             sections: Vec::new(),
-            starts: Vec::with_capacity(self.measures.len()),
+            lengths: Vec::with_capacity(self.measures.len()),
         };
         let mut time = TimeSignature {
             numerator: 4,
@@ -369,14 +390,22 @@ impl Song {
             free = measure.free.unwrap_or(free);
             swing = measure.swing.or(swing);
             let full = time.bar_length();
-            let length = measure.length;
-            let mut start = Rational::ZERO;
+            let length = match free {
+                true => near(measure.length),
+                false => measure.length,
+            };
             let mut own = time;
             let short = !length.is_zero() && length < full && (measure.implicit || free);
-            if short && index == 0 && !free {
-                start = full - length;
-                report.add(ImportIssue::PickupBar);
-            } else if short || length > full {
+            // A first measure that isn't counted. It is as long as its notes and rests, which
+            // fill the measure.
+            let fits = length <= full || free;
+            let pickup = index == 0 && measure.implicit && !length.is_zero() && fits;
+            if pickup && free {
+                // Free time says no meter: one that holds it.
+                let quarters = (length * Rational::integer(4)).to_f64().ceil() as i64;
+                let holds = || signature(Rational::new(quarters, 4), time);
+                own = signature(length, time).or_else(holds).unwrap_or(time);
+            } else if !pickup && (short || length > full) {
                 own = signature(length, time).unwrap_or(time);
             }
             let first = index == 0 && measure.tempos.first().is_none_or(|t| !t.at.is_zero());
@@ -388,20 +417,15 @@ impl Song {
                 text: String::new(),
                 written: false,
             });
-            let last = own.bar_length();
+            let last = if pickup { length } else { own.bar_length() };
             for tempo in usual.into_iter().chain(measure.tempos) {
-                let at = if tempo.at.is_zero() {
-                    tempo.at
-                } else {
-                    tempo.at + start
-                };
-                if at > last {
+                if tempo.at > last {
                     continue;
                 }
                 bars.tempo.push(TempoChange {
                     id: ids.next_id(),
                     bar: index,
-                    offset: at,
+                    offset: tempo.at,
                     quarters_per_minute: tempo.quarters,
                     beats_per_minute: tempo.beats,
                     beat_unit: tempo.unit,
@@ -409,6 +433,8 @@ impl Song {
                     text: tempo.text,
                 });
             }
+            bars.lengths.push(last);
+            let fermatas = held(measure.fermatas, self.ours);
             swings.push(swing);
             if let Some((letter, name)) = measure.section {
                 bars.sections.push(Section {
@@ -433,8 +459,9 @@ impl Song {
                     .unwrap_or_default(),
                 double_bar: measure.double_bar,
                 free_time: free,
+                pickup,
+                fermatas,
             });
-            bars.starts.push(start);
         }
         // A swing that no feel is needs a section that has it from its start to its end.
         let firsts: Vec<usize> = bars.sections.iter().map(|s| s.first_bar).collect();
@@ -453,8 +480,30 @@ impl Song {
     }
 }
 
+/// The fermatas of a bar. A long note is held where the others' last note is: only that one
+/// counts then, except in our own files, which say where each one is.
+fn held(signs: BTreeMap<Rational, (FermataKind, Rational)>, ours: bool) -> Vec<Fermata> {
+    let places: Vec<Rational> = signs.keys().copied().collect();
+    let mut fermatas = Vec::with_capacity(signs.len());
+    for (offset, (kind, end)) in signs {
+        let later = places.iter().any(|&p| p > offset && p < end);
+        if ours || !later {
+            fermatas.push(Fermata::new(offset, kind));
+        }
+    }
+    fermatas
+}
+
+/// The length of a measure without a meter, whose notes may have been rounded to divisions: the
+/// one in 32nds if it is that close to it.
+fn near(length: Rational) -> Rational {
+    let whole = Rational::new((length.to_f64() * 32.0).round() as i64, 32);
+    let off = (whole - length).to_f64().abs();
+    if off < 1.0 / 4096.0 { whole } else { length }
+}
+
 /// A time signature for a bar of this length, with the beats of `like` if possible.
-fn signature(length: Rational, like: TimeSignature) -> Option<TimeSignature> {
+pub(crate) fn signature(length: Rational, like: TimeSignature) -> Option<TimeSignature> {
     let denominators = [like.denominator, 4, 8, 16, 32];
     denominators.into_iter().find_map(|denominator| {
         let beats = length * Rational::integer(denominator.into());
@@ -577,5 +626,21 @@ mod tests {
         assert_eq!(signature(Rational::new(3, 4), like(4, 4)), Some(like(3, 4)));
         assert_eq!(signature(Rational::new(3, 8), like(4, 4)), Some(like(3, 8)));
         assert_eq!(signature(Rational::new(1, 3), like(4, 4)), None);
+    }
+
+    #[test]
+    fn rounded_lengths_without_a_meter_are_put_right() {
+        let whole = Rational::new(7, 2);
+        for off in [
+            Rational::ZERO,
+            Rational::new(1, 100_000),
+            Rational::new(-1, 100_000),
+        ] {
+            assert_eq!(near(whole + off), whole);
+        }
+        let other = Rational::new(1, 3);
+        assert_eq!(near(other), other);
+        let other = Rational::new(3585, 1024);
+        assert_eq!(near(other), other);
     }
 }

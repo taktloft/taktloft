@@ -4,10 +4,11 @@
 //! The content of a staff: its measures with their voices, and what is written around the notes.
 
 use io_musicxml::xml::{Node, attribute, child, children, content, elements, number, text};
-use model::{ImportIssue, ImportReport};
+use model::{ImportIssue, ImportReport, OctaveSign, Ratio};
 use timing::Rational;
 
 use crate::chord::{self, Curve, Event, Play, Tuplet, Value};
+use crate::octaves::{self, Raised};
 use crate::part::Player;
 use crate::place::{Place, add, fraction};
 use crate::text::{self, TempoText};
@@ -16,6 +17,8 @@ use crate::{Result, damaged};
 pub(crate) const VOICES: usize = 4;
 /// The most lines over the notes at a time.
 const MAX_LINES: usize = 64;
+/// Octave signs over a staff: every note looks at all of them.
+const MAX_SIGNS: usize = 1000;
 /// Notes that repeat signs may add to a song.
 const MAX_REPEATED: usize = 200_000;
 
@@ -27,6 +30,8 @@ pub(crate) enum Mark {
     Dynamic(String),
     /// Louder, softer, or the end of one of them; with a number that both ends have.
     Wedge(Option<bool>, usize),
+    /// An octave sign or, with 0 octaves, its end.
+    Octave(i32, usize),
     Tempo {
         text: Shown,
         quarters: f64,
@@ -78,6 +83,8 @@ pub(crate) struct Measure {
     pub marks: Vec<Placed>,
     /// Where it changes, and to what.
     pub clefs: Vec<(Rational, String)>,
+    /// It has a simile sign, for one measure or two.
+    pub simile: Option<usize>,
 }
 
 /// What the song has of a measure; the first staff says it.
@@ -146,12 +153,18 @@ pub(crate) fn bars(staff: Node) -> Result<Vec<Bar>> {
     Ok(bars)
 }
 
+/// MuseScore's line doesn't say how the fingers follow each other: the simplest pattern, as from
+/// Guitar Pro 4 and 5.
+const RASGUEADO: &str = "rasgueado ii_1";
+
 /// A line above the staff that changes how the notes under it are played.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Line {
     PalmMute,
     LetRing,
-    Vibrato,
+    Vibrato(Option<&'static str>),
+    Rasgueado,
+    PickScrape,
     Harmonic(&'static str),
     Trill,
     Slur,
@@ -172,7 +185,12 @@ struct Reader<'a> {
     /// Ends of hairpins that lie ahead.
     ends: Vec<(Place, Placed)>,
     wedges: usize,
+    /// The octave signs of the staff, and those of the staff it shows as tab.
+    raised: Vec<Raised>,
+    linked: &'a [Raised],
     measures: Vec<Measure>,
+    /// The notes of this measure are slashes.
+    slashes: bool,
     /// Which measures repeat others, and which.
     repeats: Vec<(usize, usize)>,
 }
@@ -182,9 +200,9 @@ pub(crate) fn read(
     staff: Node,
     player: &Player,
     lengths: &[Rational],
-    old: bool,
+    (old, linked): (bool, &[Raised]),
     report: &mut ImportReport,
-) -> Result<Vec<Measure>> {
+) -> Result<(Vec<Measure>, Vec<Raised>)> {
     let mut reader = Reader {
         player,
         report,
@@ -193,6 +211,9 @@ pub(crate) fn read(
         lines: Vec::new(),
         ends: Vec::new(),
         wedges: 0,
+        slashes: false,
+        raised: Vec::new(),
+        linked,
         measures: Vec::new(),
         repeats: Vec::new(),
     };
@@ -201,18 +222,31 @@ pub(crate) fn read(
     }
     reader.place_ends();
     reader.repeat()?;
-    let mut measures = reader.measures;
+    let (mut measures, raised) = (reader.measures, reader.raised);
     crate::bends::apply(&mut measures);
     hammers(&mut measures, report);
-    Ok(measures)
+    Ok((measures, raised))
+}
+
+/// Tuplets inside one another as one, if it changes anything and its numbers aren't too large.
+fn product(tuplets: &[Tuplet]) -> Option<model::Tuplet> {
+    // Two in one another are the most that is music.
+    let of = |number: fn(&Tuplet) -> u8| {
+        let all = tuplets.iter().map(|t| u32::from(number(t)));
+        all.fold(1u32, |all, n| (all * n).min(1 << 16))
+    };
+    let (actual, normal) = (of(|t| t.0), of(|t| t.1));
+    let small = |n: i64| u8::try_from(n).ok().filter(|n| *n <= 64);
+    let ratio = Rational::new(actual.into(), normal.into());
+    let whole = small(actual.into()).zip(small(normal.into()));
+    let (actual, normal) = whole.or_else(|| small(ratio.num()).zip(small(ratio.den())))?;
+    (actual != normal).then_some(model::Tuplet::new(actual, normal))
 }
 
 impl Reader<'_> {
     fn measure(&mut self, index: usize, node: Node) -> Result<()> {
         self.measures.push(Measure::default());
-        if child(node, "slashStyle").is_some_and(|s| content(s) == "1") {
-            self.report.add(ImportIssue::SlashNotation);
-        }
+        self.slashes = child(node, "slashStyle").is_some_and(|s| content(s) == "1");
         for element in elements(node) {
             match element.tag_name().name() {
                 "Marker" => self.marker(index, element),
@@ -323,6 +357,8 @@ impl Reader<'_> {
         let mut whammy: Curve = Vec::new();
         // Grace notes after their main note are written before it.
         let mut after: Vec<Event> = Vec::new();
+        // It stands before what it is over.
+        let mut fermata = None;
         for element in elements(node) {
             let place = Place { measure: index, at };
             match element.tag_name().name() {
@@ -343,6 +379,7 @@ impl Reader<'_> {
                     }
                     if grace.is_none() {
                         event.play.whammy = std::mem::take(&mut whammy);
+                        event.play.fermata = fermata.take().or(event.play.fermata);
                         at = add(at, event.length)?;
                     }
                     self.push(index, voice, event);
@@ -354,15 +391,16 @@ impl Reader<'_> {
                     }
                 }
                 "Rest" => {
-                    let event = self.rest(place, element, &tuplets)?;
+                    let mut event = self.rest(place, element, &tuplets)?;
+                    event.play.fermata = fermata.take();
                     at = add(at, event.length)?;
                     self.push(index, voice, event);
                 }
                 "MeasureRepeat" | "RepeatMeasure" => {
-                    self.report.add(ImportIssue::SimileMarks);
                     let count = number::<usize>(element, "subtype").unwrap_or(1);
                     self.repeats.push((index, count.clamp(1, 4)));
                 }
+                "Fermata" => fermata = Some(chord::fermata(text(element, "subtype"))),
                 "TremoloBar" => whammy = chord::curve(element),
                 "Clef" => {
                     let kind = text(element, "concertClefType").to_string();
@@ -373,6 +411,10 @@ impl Reader<'_> {
                 "Spanner" => self.spanner(place, voice, element),
                 _ => self.around(place, voice, element),
             }
+        }
+        // One over the bar line.
+        if fermata.is_some() {
+            self.report.add(ImportIssue::Fermatas);
         }
         Ok(())
     }
@@ -393,31 +435,26 @@ impl Reader<'_> {
         (1, 1)
     }
 
-    /// The length of a note value in its tuplets, and the tuplets as one.
+    /// The length of a note value in its tuplets, and the tuplets: the outermost one and
+    /// what is inside it as one.
     fn length(
         &mut self,
         length: Rational,
         tuplets: &[Tuplet],
-    ) -> Result<(Rational, Option<Tuplet>)> {
+    ) -> Result<(Rational, Option<model::Tuplet>)> {
         let mut out = length;
-        let (mut actual, mut normal) = (1u32, 1u32);
         for &(a, n) in tuplets {
-            // Two in one another are the most that is music.
-            actual = (actual * u32::from(a)).min(1 << 16);
-            normal = (normal * u32::from(n)).min(1 << 16);
             out = add(out * Rational::new(n.into(), a.into()), Rational::ZERO)?;
         }
-        if actual == normal {
-            return Ok((out, None));
-        }
-        let ratio = Rational::new(actual.into(), normal.into());
-        let same = |n: i64| u8::try_from(n).ok().filter(|n| *n <= 64);
-        let whole = (u8::try_from(actual), u8::try_from(normal));
-        let tuplet = match whole {
-            (Ok(a), Ok(n)) if a <= 64 && n <= 64 => Some((a, n)),
-            _ => same(ratio.num()).zip(same(ratio.den())),
+        let real: Vec<Tuplet> = tuplets.iter().copied().filter(|(a, n)| a != n).collect();
+        let nested = match real.split_first() {
+            Some((&(a, n), inside)) if !inside.is_empty() => {
+                product(inside).map(|own| own.inside(Ratio::new(a, n)))
+            }
+            _ => None,
         };
-        if tuplet.is_none() {
+        let tuplet = nested.or_else(|| product(&real));
+        if tuplet.is_none() && out != length {
             self.report.add(ImportIssue::Rhythm);
         }
         Ok((out, tuplet))
@@ -458,7 +495,11 @@ impl Reader<'_> {
             event.length = Rational::ZERO;
             event.tuplet = None;
         }
-        event.notes = chord::notes(node, self.player, self.old, self.report);
+        let raised = octaves::raised(&self.raised, self.linked, place);
+        event.notes = chord::notes(node, self.player, (self.old, raised), self.report);
+        for note in &mut event.notes {
+            note.slash |= self.slashes;
+        }
         event.play = chord::play(node, self.report);
         for spanner in children(node, "Spanner") {
             if let Some(("Slur", to)) = chord::starting(spanner) {
@@ -479,7 +520,11 @@ impl Reader<'_> {
             match open.line {
                 Line::PalmMute => play.palm_mute = true,
                 Line::LetRing => play.let_ring = true,
-                Line::Vibrato => play.vibrato = event.grace.is_none(),
+                Line::Vibrato(kind) => {
+                    play.vibrato = event.grace.is_none().then_some(kind);
+                }
+                Line::Rasgueado => play.other.push(RASGUEADO),
+                Line::PickScrape => play.scrape = true,
                 Line::Harmonic(kind) => harmonic = Some(kind),
                 Line::Trill => play.trill = true,
                 Line::Slur => play.slurred = true,
@@ -500,11 +545,15 @@ impl Reader<'_> {
             return;
         };
         let until = to.from(place, self.lengths);
+        let drums = self.player.drums;
         let mut open = |line| self.open(line, voice, until);
         match kind {
             "PalmMute" => open(Line::PalmMute),
             "LetRing" => open(Line::LetRing),
-            "Vibrato" => open(Line::Vibrato),
+            "Vibrato" => {
+                let kind = child(node, "Vibrato").map_or("", |v| text(v, "subtype"));
+                open(Line::Vibrato(chord::vibrato(kind)));
+            }
             "HarmonicMark" => {
                 let line = child(node, "HarmonicMark");
                 let words = line.and_then(|l| child(l, "beginText"));
@@ -523,26 +572,31 @@ impl Reader<'_> {
             "HairPin" => {
                 let line = child(node, "HairPin");
                 let kind: u8 = line.and_then(|l| number(l, "subtype")).unwrap_or(0);
-                self.wedges += 1;
-                let number = self.wedges;
-                self.mark(
-                    place,
-                    voice,
-                    Mark::Wedge(Some(kind.is_multiple_of(2)), number),
-                );
-                let mut end = until;
-                if end.at.is_zero() && end.measure > place.measure {
-                    // At the end of the measure before.
-                    end = self.end_of(end.measure - 1);
-                }
-                let (at, mark) = (end.at, Mark::Wedge(None, number));
-                self.ends.push((end, Placed { at, voice, mark }));
+                self.line_mark((place, until), voice, |number, starts| {
+                    Mark::Wedge(starts.then_some(kind.is_multiple_of(2)), number)
+                });
             }
             "GradualTempoChange" => self.report.add(ImportIssue::Tempo),
-            "Ottava" => self.report.add(ImportIssue::OctaveMarks),
+            "Ottava" if drums => {}
+            "Ottava" => {
+                let octaves = octaves::octaves(node);
+                if OctaveSign::from_octaves(octaves).is_none() {
+                    self.report.add(ImportIssue::OctaveMarks);
+                }
+                if octaves != 0 && self.raised.len() < MAX_SIGNS {
+                    self.raised.push(Raised {
+                        from: place,
+                        until,
+                        octaves,
+                    });
+                    self.line_mark((place, until), voice, |number, starts| {
+                        Mark::Octave(if starts { octaves } else { 0 }, number)
+                    });
+                }
+            }
             "Pedal" => self.report.add(ImportIssue::Pedal),
-            "Rasgueado" => self.report.add(ImportIssue::Rasgueado),
-            "PickScrape" => self.report.add(ImportIssue::Ornaments),
+            "Rasgueado" => open(Line::Rasgueado),
+            "PickScrape" => open(Line::PickScrape),
             "TextLine" => {
                 let line = child(node, "TextLine").and_then(|l| child(l, "beginText"));
                 let words = line.map(text::plain).unwrap_or_default();
@@ -552,6 +606,25 @@ impl Reader<'_> {
             }
             _ => {}
         }
+    }
+
+    /// The two ends of a line under or over the staff, with a number of their own.
+    fn line_mark(
+        &mut self,
+        (from, until): (Place, Place),
+        voice: usize,
+        mark: impl Fn(usize, bool) -> Mark,
+    ) {
+        self.wedges += 1;
+        let number = self.wedges;
+        self.mark(from, voice, mark(number, true));
+        let mut end = until;
+        if end.at.is_zero() && end.measure > from.measure {
+            // At the end of the measure before.
+            end = self.end_of(end.measure - 1);
+        }
+        let (at, mark) = (end.at, mark(number, false));
+        self.ends.push((end, Placed { at, voice, mark }));
     }
 
     fn place_ends(&mut self) {
@@ -602,7 +675,6 @@ impl Reader<'_> {
                 self.report.add(ImportIssue::SoundChanges);
                 Mark::Words(text::of(node))
             }
-            "Fermata" => return self.report.add(ImportIssue::Fermatas),
             _ => return,
         };
         self.mark(place, voice, mark);
@@ -623,7 +695,8 @@ impl Reader<'_> {
         self.mark(place, 0, Mark::Swing(Some(pair)));
     }
 
-    /// Fills measures that only say "the same again".
+    /// Measures that only say "the same again": a sign for one or two stays a sign, the others
+    /// are filled.
     fn repeat(&mut self) -> Result<()> {
         let mut added = 0;
         let mut done = 0;
@@ -634,7 +707,14 @@ impl Reader<'_> {
                 1 => index,
                 _ => self.group_start(index, count).unwrap_or(group),
             };
+            let sign = (count <= 2 && start >= done).then_some(count);
+            if sign.is_none() {
+                self.report.add(ImportIssue::SimileMarks);
+            }
             for index in start.max(done)..start.saturating_add(count) {
+                if let Some(measure) = self.measures.get_mut(index) {
+                    measure.simile = sign;
+                }
                 let Some(from) = index.checked_sub(count) else {
                     continue;
                 };
@@ -655,6 +735,10 @@ impl Reader<'_> {
                 done = index + 1;
             }
         }
+        // Until here they had the notes for the ones that repeat them.
+        for measure in self.measures.iter_mut().filter(|m| m.simile.is_some()) {
+            measure.voices = Default::default();
+        }
         Ok(())
     }
 
@@ -670,7 +754,7 @@ impl Reader<'_> {
 }
 
 /// Under a slur, a note on the string of the one before is not played again: a hammer-on or a
-/// pull-off. A slur between other notes has no place in Taktloft.
+/// pull-off. A slur between other notes means that they are played legato.
 fn hammers(measures: &mut [Measure], report: &mut ImportReport) {
     for voice in 0..VOICES {
         let mut last: Option<(usize, usize)> = None;
@@ -704,8 +788,19 @@ fn hammers(measures: &mut [Measure], report: &mut ImportReport) {
                         note.hammer = note.slide.is_none() && *to != fret && !tied;
                     }
                 }
-                if !joined {
+                if joined {
+                    continue;
+                }
+                if slurred.grace.is_some() {
                     report.add(ImportIssue::Slurs);
+                    continue;
+                }
+                slurred.play.legato = true;
+                let next = measures
+                    .get_mut(index)
+                    .and_then(|m| m.voices.get_mut(voice));
+                if let Some(next) = next.and_then(|v| v.get_mut(event)) {
+                    next.play.slur_stops = true;
                 }
             }
         }

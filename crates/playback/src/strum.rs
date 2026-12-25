@@ -17,6 +17,53 @@ fn natural_gap(velocity: f32) -> f64 {
 /// Seconds from one string to the next in an arpeggio.
 const ARPEGGIO_GAP: f64 = 0.04;
 
+/// One stroke of a rasgueado (#185).
+pub struct RasgueadoStroke {
+    /// Where it starts and ends, in whole notes from the beat.
+    pub start: Rational,
+    pub end: Rational,
+    /// When it strikes each note, like [`offsets`], in seconds from its own start.
+    pub offsets: Option<Vec<f64>>,
+}
+
+/// The strokes of a beat with a rasgueado, none for any other beat. `seconds` turns written time
+/// from the beat on into seconds of the performance.
+pub fn rasgueado(
+    beat: &Beat,
+    velocity: f32,
+    seconds: impl Fn(Rational) -> f64,
+) -> Vec<RasgueadoStroke> {
+    let Some(pattern) = beat.marks.rasgueado.filter(|_| beat.grace.is_none()) else {
+        return Vec::new();
+    };
+    let length = beat.duration.length();
+    pattern
+        .strokes()
+        .map(|(direction, from, to)| {
+            let (start, end) = (length * from, length * to);
+            let kind = StrokeKind::Brush {
+                length: Rational::ZERO,
+                early: 0,
+            };
+            let at = seconds(start);
+            let most = 0.5 * (seconds(end) - at);
+            let stroke = Stroke { direction, kind };
+            let mut offsets = across(beat, stroke, velocity, at, &seconds);
+            // All strings are struck well before the next stroke.
+            let widest = offsets.iter().flatten().copied().fold(0.0, f64::max);
+            let scale = (most / widest).min(1.0);
+            for offset in offsets.iter_mut().flatten() {
+                *offset *= scale;
+            }
+            RasgueadoStroke {
+                start,
+                end,
+                offsets,
+            }
+        })
+        .collect()
+}
+
 /// Seconds from the beat to where each note of `beat` is struck (negative: before it), one
 /// for each note; `None` where nothing marks a strum or there is nothing to spread. A tied
 /// note isn't struck and gets 0. `start` is when the beat is played: nothing sounds before
@@ -28,7 +75,18 @@ pub fn offsets(
     start: f64,
     seconds: impl Fn(Rational) -> f64,
 ) -> Option<Vec<f64>> {
-    let Stroke { direction, kind } = beat.stroke?;
+    across(beat, beat.stroke?, velocity, start, seconds)
+}
+
+/// [`offsets`] of a given stroke.
+fn across(
+    beat: &Beat,
+    stroke: Stroke,
+    velocity: f32,
+    start: f64,
+    seconds: impl Fn(Rational) -> f64,
+) -> Option<Vec<f64>> {
+    let Stroke { direction, kind } = stroke;
     if kind == StrokeKind::Pick || beat.grace.is_some() {
         return None;
     }

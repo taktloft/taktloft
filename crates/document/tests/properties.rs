@@ -10,8 +10,8 @@ use document::{
     VoiceRef, check_score,
 };
 use model::{
-    AutomationTarget, Beat, Clef, CurveShape, Duration, Id, InstrumentKind, MetaField, Note,
-    NoteEffects, NotePitch, Score, Tempo,
+    AutomationTarget, BarClef, Beat, Clef, CurveShape, Duration, Id, InstrumentKind, MetaField,
+    Note, NoteEffects, NotePitch, OctaveSign, Score, Tempo,
 };
 use proptest::collection::vec;
 use proptest::prelude::*;
@@ -30,7 +30,7 @@ struct Step {
     beats: Vec<Beat>,
 }
 
-const KINDS: u8 = 36;
+const KINDS: u8 = 38;
 
 fn step() -> impl Strategy<Value = Step> {
     (
@@ -378,7 +378,33 @@ fn operation(score: &Score, step: &Step) -> Option<Op> {
             properties.repeat_start = !properties.repeat_start;
             Op::SetMasterBarProperties { bar, properties }
         }
-        34 => {
+        34 => Op::SetSimile {
+            staff: staff?.1,
+            bar: bar?,
+            simile: [
+                None,
+                Some(model::Simile::Single),
+                Some(model::Simile::DoubleFirst),
+                Some(model::Simile::DoubleSecond),
+            ][usize::from(u % 4)],
+        },
+        36 => {
+            // A bar of the song, or one of the staff's own meter.
+            let staff = staff?.1;
+            let of = score.tracks.iter().flat_map(|t| &t.staves);
+            let regions = of.filter(|s| s.id == staff).flat_map(|s| &s.regions);
+            let own: Vec<Id> = regions.flat_map(|r| &r.bars).map(|b| b.id).collect();
+            let clefs = [Clef::Treble, Clef::Bass, Clef::Alto, Clef::Tenor];
+            Op::SetBarClef {
+                staff,
+                bar: pick(&own, q).filter(|_| r % 2 == 0).or(bar)?,
+                clef: BarClef {
+                    clef: clefs[usize::from(u % 4)],
+                    octave: OctaveSign::ALL.get(usize::from(r % 5)).copied(),
+                },
+            }
+        }
+        35 => {
             let target = match pick(&t.tracks, q) {
                 Some(track) if r % 3 != 0 => AutomationTarget::TrackPan(track),
                 _ => AutomationTarget::MasterVolume,

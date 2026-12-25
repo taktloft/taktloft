@@ -42,12 +42,16 @@ use std::collections::{HashMap, HashSet};
 
 use loro::{LoroDoc, LoroMap, LoroMovableList, LoroValue, ValueOrContainer};
 use model::{
-    AutomationLane, AutomationPoint, Bar, Beat, Clef, Id, Instrument, InstrumentKind, MasterBar,
-    Meta, MeterRegion, Score, Section, Staff, TempoChange, Track, Voice,
+    AutomationLane, AutomationPoint, Bar, Beat, Id, Instrument, InstrumentKind, MasterBar, Meta,
+    MeterRegion, Score, Section, Staff, TempoChange, Track, Voice,
 };
 
 use crate::Error;
 use crate::codec::{self, SectionMark};
+
+mod bars;
+use bars::read_voices;
+pub(crate) use bars::{read_bar, read_bar_properties, read_default_clef};
 
 pub(crate) const META: &str = "meta";
 pub(crate) const MASTER_BARS: &str = "master_bars";
@@ -123,7 +127,7 @@ fn decode_humanize(
 }
 
 pub(crate) fn encode_notation(notation: model::Notation) -> i64 {
-    i64::from(notation.standard) | (i64::from(notation.tab) << 1)
+    i64::from(notation.standard) + (i64::from(notation.tab) << 1) + (i64::from(notation.slash) << 2)
 }
 
 fn decode_notation(value: &ValueOrContainer) -> Result<model::Notation, Error> {
@@ -131,6 +135,7 @@ fn decode_notation(value: &ValueOrContainer) -> Result<model::Notation, Error> {
         ValueOrContainer::Value(LoroValue::I64(bits)) => Ok(model::Notation {
             standard: bits & 1 != 0,
             tab: bits & 2 != 0,
+            slash: bits & 4 != 0,
         }),
         _ => Err(damaged("track notation")),
     }
@@ -635,8 +640,11 @@ pub(crate) fn read_staff(
     bar_index: &HashMap<Id, usize>,
 ) -> Result<Staff, Error> {
     let map = doc.get_map(staff_name(id));
+    let default = read_default_clef(&map)?;
     let empty_bar = Bar {
-        clef: read_default_clef(&map)?,
+        simile: None,
+        clef_octave: default.octave,
+        clef: default.clef,
         voices: Vec::new(),
     };
     let mut staff = Staff {
@@ -693,7 +701,10 @@ fn read_staff_entry(
             // Clefs of bars that no longer exist are skipped; local bars keep theirs in
             // the region.
             if let Some(&index) = bar_index.get(&bar) {
-                staff.bars[index].clef = codec::decode_bar_properties(binary(value, "bar")?)?;
+                let stored = codec::decode_bar_properties(binary(value, "bar")?)?;
+                let bar = &mut staff.bars[index];
+                bar.set_bar_clef(stored.clef);
+                bar.simile = stored.simile;
             }
         }
         StaffKey::Voice { bar, voice } => voices.push((bar, voice)),
@@ -730,46 +741,6 @@ pub(crate) fn read_staff_properties(doc: &LoroDoc, id: Id) -> Result<(Vec<u8>, u
         None => 0,
     };
     Ok((tuning, capo_fret))
-}
-
-/// The staff's default clef, for bars that store none; treble if the staff names none.
-pub(crate) fn read_default_clef(map: &LoroMap) -> Result<Clef, Error> {
-    match map.get(CLEF_KEY) {
-        Some(value) => Ok(codec::decode_bar_properties(binary(&value, "clef")?)?),
-        None => Ok(Clef::default()),
-    }
-}
-
-/// The clef a staff stores for a bar; the staff's default clef if it stores none.
-pub(crate) fn read_clef(doc: &LoroDoc, staff: Id, bar: Id) -> Result<Clef, Error> {
-    let map = doc.get_map(staff_name(staff));
-    match map.get(&bar_key(bar)) {
-        Some(value) => Ok(codec::decode_bar_properties(binary(&value, "bar")?)?),
-        None => read_default_clef(&map),
-    }
-}
-
-/// One bar of a staff: its clef and every voice that has beats.
-pub(crate) fn read_bar(doc: &LoroDoc, staff: Id, bar: Id) -> Result<Bar, Error> {
-    Ok(Bar {
-        clef: read_clef(doc, staff, bar)?,
-        voices: read_voices(doc, staff, bar)?,
-    })
-}
-
-fn read_voices(doc: &LoroDoc, staff: Id, bar: Id) -> Result<Vec<Voice>, Error> {
-    let map = doc.get_map(staff_name(staff));
-    let mut voices = Vec::new();
-    for slot in 0..VOICES_PER_BAR {
-        if map.get(&voice_key(bar, slot)).is_none() {
-            continue;
-        }
-        let beats = read_voice(doc, staff, bar, slot)?;
-        if !beats.is_empty() {
-            voices.push(Voice { slot, beats });
-        }
-    }
-    Ok(voices)
 }
 
 /// The chords of a staff, ordered by ID.
@@ -1012,7 +983,7 @@ fn write_staff(doc: &LoroDoc, staff: &Staff, master_bars: &[MasterBar]) -> Resul
     map.insert("tuning", codec::encode_tuning(&staff.tuning))?;
     map.insert("capo", i64::from(staff.capo_fret))?;
     for (bar, master) in staff.bars.iter().zip(master_bars) {
-        map.insert(&bar_key(master.id), codec::encode_bar_properties(bar.clef))?;
+        map.insert(&bar_key(master.id), codec::encode_bar_properties(bar))?;
         write_voices(doc, &map, staff.id, master.id, bar)?;
     }
     for chord in &staff.chords {
@@ -1047,6 +1018,20 @@ fn write_voices(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_tracks_notation_is_stored_as_bits() {
+        for bits in 0..8 {
+            let notation = model::Notation {
+                standard: bits & 1 != 0,
+                tab: bits & 2 != 0,
+                slash: bits & 4 != 0,
+            };
+            assert_eq!(encode_notation(notation), bits);
+            let stored = ValueOrContainer::Value(LoroValue::I64(bits));
+            assert_eq!(decode_notation(&stored).unwrap(), notation);
+        }
+    }
 
     fn id(origin: u64, counter: u32) -> Id {
         Id { origin, counter }

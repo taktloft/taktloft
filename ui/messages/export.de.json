@@ -98,6 +98,8 @@
   "exportIssueStrumLengths": "wie lange Anschläge dauern",
   "exportIssueTrills": "Triller über mehr als einen Ganzton (sie werden zum Ganzton)",
   "exportIssueRingBreaks": "beendetes Ausklingen",
+  "exportIssueFermatas": "Fermaten, an denen kein Schlag beginnt",
+  "exportIssueOctaveSigns": "Oktavierungszeichen, wo nur Tabulatur geschrieben wird",
   "exportIssueAutomation": "Lautstärke- und Panoramakurven",
   "cmdExportMusicXml": "Den Song als MusicXML für MuseScore, Dorico und andere Notenprogramme speichern",
   "cmdExportMidi": "Den Song als MIDI-Datei speichern, etwa für eine DAW",

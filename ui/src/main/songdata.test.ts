@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { describe, expect, it } from "vitest";
-import { ownZoom, refittedZoom, songView, stillFitted, viewAfter } from "./songdata";
+import type { SessionState } from "../bridge/songs";
+import { ownZoom, refittedZoom, songPlace, songView, stillFitted, viewAfter } from "./songdata";
 
 describe("the view a song remembers", () => {
   it("is the horizontal line for a song nothing is known about", () => {
@@ -48,5 +49,28 @@ describe("the view a song remembers", () => {
     const grid = viewAfter({ mode: "horizontal", last: "page" }, "grid");
     expect(grid).toEqual({ mode: "grid", last: "grid" });
     expect(viewAfter(grid, "horizontal")).toEqual({ mode: "horizontal", last: "grid" });
+  });
+});
+
+describe("where a song was left", () => {
+  const cursor = { staff: "1-2", bar: "1-3", beat: null, voice: 0, string: 2 };
+  const place = { x: 120.5, y: 3, cursor, tracks: [0, 2] };
+  const state = (data: Record<string, unknown>, view: unknown = null) => ({ song: {}, view, data }) as unknown as SessionState;
+
+  it("is the start for a song nothing is known about", () => {
+    expect(songPlace(null)).toBeNull();
+    expect(songPlace(state({}))).toBeNull();
+  });
+
+  it("is the open song's, else the one remembered with the file", () => {
+    expect(songPlace(state({ place }))).toEqual(place);
+    const open = { mode: "page", zoom: 1, x: 1, y: 2, cursor: null, tracks: null };
+    expect(songPlace(state({ place }, open))).toEqual(open);
+  });
+
+  it("ignores what it doesn't know", () => {
+    expect(songPlace(state({ place: "bar 7" }))).toBeNull();
+    expect(songPlace(state({ place: { ...place, x: "far" } }))).toBeNull();
+    expect(songPlace(state({ place: { ...place, cursor: { ...cursor, bar: 3 }, tracks: [1, "2"] } }))).toEqual({ ...place, cursor: null, tracks: null });
   });
 });

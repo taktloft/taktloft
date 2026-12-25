@@ -91,6 +91,8 @@ pub(crate) struct Note {
     /// The same where the file has another pitch for it: a harmonic's.
     held: Option<(u8, u8)>,
     pub cross: bool,
+    /// Its head is a slash.
+    pub slash: bool,
     pub dead: bool,
     pub ghost: bool,
     pub tied: bool,
@@ -152,6 +154,16 @@ pub(crate) fn harmonic_kind(text: &str) -> &'static str {
     }
 }
 
+/// The line of a vibrato as MusicXML names it: by hand or, jagged, with the whammy bar.
+pub(crate) fn vibrato(kind: &str) -> Option<&'static str> {
+    match kind {
+        "guitarVibratoWide" => Some("guitarWideVibratoStroke"),
+        "vibratoSawtooth" => Some("wiggleSawtooth"),
+        "vibratoSawtoothWide" => Some("wiggleSawtoothWide"),
+        _ => None,
+    }
+}
+
 /// How a chord is played.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Play {
@@ -167,9 +179,18 @@ pub(crate) struct Play {
     pub whammy: Curve,
     pub palm_mute: bool,
     pub let_ring: bool,
-    pub vibrato: bool,
+    /// The `smufl` name of the wavy line over it; `Some(None)` is a plain one.
+    pub vibrato: Option<Option<&'static str>>,
     /// Under a slur that goes on.
     pub slurred: bool,
+    /// That slur is one for legato playing, not a hammer-on or pull-off: it goes on from here.
+    pub legato: bool,
+    /// Such a slur comes from the beat before.
+    pub slur_stops: bool,
+    /// The pick scrapes along the strings.
+    pub scrape: bool,
+    /// The shape of the fermata over it, as MusicXML names it.
+    pub fermata: Option<&'static str>,
 }
 
 /// A rest (without notes) or a chord.
@@ -178,7 +199,7 @@ pub(crate) struct Event {
     pub at: Rational,
     pub length: Rational,
     pub value: Option<Value>,
-    pub tuplet: Option<Tuplet>,
+    pub tuplet: Option<model::Tuplet>,
     pub grace: Option<Grace>,
     pub notes: Vec<Note>,
     /// Line, `syllabic` and text.
@@ -276,6 +297,18 @@ fn ornament(subtype: &str, play: &mut Play, report: &mut ImportReport) {
     }
 }
 
+/// The shape MusicXML has for a fermata, whose names changed from version to version.
+pub(crate) fn fermata(subtype: &str) -> &'static str {
+    let name = subtype.to_ascii_lowercase();
+    if name.contains("short") {
+        "angled"
+    } else if name.contains("long") {
+        "square"
+    } else {
+        "normal"
+    }
+}
+
 fn articulation(subtype: &str, play: &mut Play, report: &mut ImportReport) {
     match subtype {
         "Slap" => return play.other.push(techniques::SLAP),
@@ -292,7 +325,8 @@ fn articulation(subtype: &str, play: &mut Play, report: &mut ImportReport) {
         _ => {}
     }
     if subtype.contains("ermata") {
-        return report.add(ImportIssue::Fermatas);
+        play.fermata = Some(fermata(subtype));
+        return;
     }
     let Some(name) = subtype.strip_prefix("artic") else {
         return ornament(subtype, play, report);
@@ -313,16 +347,19 @@ fn articulation(subtype: &str, play: &mut Play, report: &mut ImportReport) {
     }
 }
 
-/// Reads the `<Note>`s of a chord. `old`: MuseScore 3, which calls dead notes ghost notes.
+/// Reads the `<Note>`s of a chord. `old`: MuseScore 3, which calls dead notes ghost notes;
+/// `raised`: semitones that an octave sign makes them higher.
 pub(crate) fn notes(
     chord: Node,
     player: &Player,
-    old: bool,
+    (old, raised): (bool, i32),
     report: &mut ImportReport,
 ) -> Vec<Note> {
     let mut notes = Vec::new();
     for node in children(chord, "Note").take(MAX_NOTES) {
-        let Some(pitch) = number::<i32>(node, "pitch").filter(|p| (0..=127).contains(p)) else {
+        let pitch = number::<i32>(node, "pitch").filter(|p| (0..=127).contains(p));
+        let pitch = pitch.map(|p| p + raised).filter(|p| (0..=127).contains(p));
+        let Some(pitch) = pitch else {
             report.add(ImportIssue::Notes);
             continue;
         };
@@ -345,12 +382,11 @@ fn note(node: Node, pitch: i32, player: &Player, old: bool, report: &mut ImportR
         cross,
         dead: is("dead") || (old && is("ghost")) || (plucked && head == "cross"),
         ghost: !old && is("ghost"),
+        slash: head == "slash",
         ..Note::default()
     };
     if player.drums {
         note.dead = false;
-    } else if head == "slash" {
-        report.add(ImportIssue::SlashNotation);
     } else if plucked && head.starts_with("diamond") {
         note.harmonic = Some(Harmonic::NATURAL);
     }

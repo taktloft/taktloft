@@ -29,7 +29,7 @@ fn every_format_opens_and_says_what_is_missing() {
         ("import-tuxguitar.tg", vec![]),
         ("import-tuxguitar-1.2.tg", vec![]),
         ("import-guitar-pro-4.gp4", vec![]),
-        ("import-guitar-pro-3.gp3", vec![ImportIssue::BeatVibrato]),
+        ("import-guitar-pro-3.gp3", vec![]),
     ] {
         assert_eq!(open(name), (band.clone(), issues), "{name}");
     }

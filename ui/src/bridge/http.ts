@@ -3,7 +3,7 @@
 
 // The transport of a browser: HTTP to the same engine (tools/devserver).
 
-import type { BeatText, DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, Inspection, InspectorSet, LyricText, SectionList, StatusInfo, Target } from "./api";
+import type { BeatText, DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, Inspection, InspectorSet, InstrumentNotes, InstrumentRequest, LyricText, SectionList, StatusInfo, Target } from "./api";
 import { ProblemError } from "./api";
 import { m } from "../i18n";
 import type { AutomationData } from "./automation";
@@ -44,7 +44,12 @@ import {
   type InsertState,
   type InstrumentEntry,
   type MixChange,
+  type AudioInputs,
+  type AudioOutput,
+  type TunerRequest,
+  type TunerStatus,
   type MixState,
+  type OutputChoice,
   type PlaybackStatus,
   type PlaySettings,
   type PluginList,
@@ -86,6 +91,9 @@ export class HttpTransport implements Transport {
   }
   columns(from: number, to: number) {
     return this.bytes(`api/columns?from=${from}&to=${to}`);
+  }
+  async setChecks(bars: boolean, notes: boolean) {
+    await fetch(`api/checks?bars=${bars ? 1 : 0}&notes=${notes ? 1 : 0}`, { method: "POST" });
   }
   async showTracks(tracks: number[] | null, width: number, kind: LayoutKind, room: number) {
     const list = tracks === null ? "" : `&tracks=${tracks.join(",")}`;
@@ -248,8 +256,17 @@ export class HttpTransport implements Transport {
       ...(beat ? { beat: idText(beat) } : {}),
       speed: String(settings.speed),
       metronome: settings.metronome ? "1" : "0",
-      countIn: settings.countIn ? "1" : "0",
+      countIn: String(settings.countIn),
+      silentCountIn: settings.silentCountIn ? "1" : "0",
     });
+    if (settings.trainer) {
+      const { from, to, step, repeats, at } = settings.trainer;
+      params.set("trainerFrom", String(from));
+      params.set("trainerTo", String(to));
+      params.set("trainerStep", String(step));
+      params.set("trainerRepeats", String(repeats));
+      if (at !== undefined) params.set("trainerAt", String(at));
+    }
     if (settings.keep) params.set("keep", "1");
     if (settings.loop) {
       params.set("loopFrom", String(settings.loop.from.bar));
@@ -273,6 +290,44 @@ export class HttpTransport implements Transport {
   async playback(): Promise<PlaybackStatus> {
     const response = await fetch("api/playback");
     return (await response.json()) as PlaybackStatus;
+  }
+  private async output(path: string, init?: RequestInit): Promise<AudioOutput> {
+    const response = await fetch(path, init);
+    if (!response.ok) throw new Error(await response.text());
+    return (await response.json()) as AudioOutput;
+  }
+  audioOutput(): Promise<AudioOutput> {
+    return this.output("api/audio-output");
+  }
+  setAudioOutput(choice: OutputChoice): Promise<AudioOutput> {
+    const params = new URLSearchParams({
+      ...(choice.device ? { id: choice.device.id, name: choice.device.name } : {}),
+      exclusive: choice.exclusive ? "1" : "0",
+      buffer: String(choice.buffer),
+    });
+    return this.output(`api/audio-output?${params}`, { method: "POST" });
+  }
+  testSound(): Promise<AudioOutput> {
+    return this.output("api/audio-output/test", { method: "POST" });
+  }
+  async audioInputs(): Promise<AudioInputs> {
+    const response = await fetch("api/audio-inputs");
+    if (!response.ok) throw new Error(await response.text());
+    return (await response.json()) as AudioInputs;
+  }
+  async tuner({ input, strings, a4 }: TunerRequest): Promise<TunerStatus> {
+    const params = new URLSearchParams({ strings: strings.join(","), a4: String(a4) });
+    if (input) {
+      params.set("id", input.id);
+      params.set("name", input.name);
+      if (input.channel !== null) params.set("channel", String(input.channel));
+    }
+    const response = await fetch(`api/tuner?${params}`);
+    if (!response.ok) throw new Error(await response.text());
+    return (await response.json()) as TunerStatus;
+  }
+  async tunerStop(): Promise<void> {
+    await fetch("api/tuner/stop", { method: "POST", keepalive: true });
   }
   async mixer(): Promise<MixState> {
     const response = await fetch("api/mixer");
@@ -421,8 +476,8 @@ export class HttpTransport implements Transport {
   async printWindow(): Promise<boolean | null> {
     return null;
   }
-  async exportIssues(format: string, tracks: number[] | null): Promise<ExportReport> {
-    const response = await fetch(`api/export/issues?${queryText({ format })}&${trackParams(tracks)}`);
+  async exportIssues(format: string, tracks: number[] | null, staves: string | null): Promise<ExportReport> {
+    const response = await fetch(`api/export/issues?${queryText({ format, ...(staves ? { staves } : {}) })}&${trackParams(tracks)}`);
     if (!response.ok) throw new Error(await response.text());
     return (await response.json()) as ExportReport;
   }
@@ -512,6 +567,9 @@ export class HttpTransport implements Transport {
   }
   async inspectSet(change: InspectorSet): Promise<ArrayBuffer> {
     return (await this.post("api/inspect/set", change)).arrayBuffer();
+  }
+  async instrumentNotes(request: InstrumentRequest): Promise<InstrumentNotes> {
+    return (await (await this.post("api/instrument", request)).json()) as InstrumentNotes;
   }
   async drumGrid(request: DrumGridRequest): Promise<DrumGrid> {
     return (await (await this.post("api/drums", request)).json()) as DrumGrid;

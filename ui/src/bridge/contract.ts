@@ -4,7 +4,7 @@
 // The `Transport` interface, which tauri.ts and http.ts implement, and what it carries about
 // the engine itself and editing.
 
-import type { BeatText, DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, Inspection, InspectorSet, LyricText, Overview, SectionList, StatusInfo, Target } from "./api";
+import type { BeatText, DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, Inspection, InspectorSet, InstrumentNotes, InstrumentRequest, LyricText, Overview, SectionList, StatusInfo, Target } from "./api";
 import type { AutomationData, LaneTarget, Rat, Shape } from "./automation";
 import type { Id } from "./protocol";
 import type { UpdateState } from "./updates";
@@ -20,7 +20,12 @@ import type {
   InsertState,
   InstrumentEntry,
   MixChange,
+  AudioInputs,
+  AudioOutput,
+  TunerRequest,
+  TunerStatus,
   MixState,
+  OutputChoice,
   PlaybackStatus,
   PlaySettings,
   PluginList,
@@ -67,6 +72,8 @@ export interface Transport {
    * Every track is at least `room` staff spaces tall (room for the controls beside its name, #571). */
   view(width: number, kind: LayoutKind, room: number, keep?: number): Promise<ArrayBuffer>;
   columns(from: number, to: number): Promise<ArrayBuffer>;
+  /** What the score marks as probably wrong (#203), from the next view on. */
+  setChecks(bars: boolean, notes: boolean): Promise<void>;
   /** Shows only `tracks` (all with null) and starts a new view, like `view`. */
   showTracks(tracks: number[] | null, width: number, kind: LayoutKind, room: number): Promise<ArrayBuffer>;
   startFile(): Promise<StartFile>;
@@ -135,6 +142,17 @@ export interface Transport {
    * bar `bar` (where a pause stopped), or null. */
   beatAt(bar: number, offset: number, staff: Id, voice: number): Promise<Id | null>;
   playback(): Promise<PlaybackStatus>;
+  /** The output devices and what is wrong with the choice (#203). */
+  audioOutput(): Promise<AudioOutput>;
+  /** Plays there from now on; music that plays goes on there. */
+  setAudioOutput(choice: OutputChoice): Promise<AudioOutput>;
+  /** Plays a few notes on the output; fails while music plays. */
+  testSound(): Promise<AudioOutput>;
+  /** The input devices (#202). */
+  audioInputs(): Promise<AudioInputs>;
+  /** What the tuner hears. The first call opens the input; it closes when nobody asks any more. */
+  tuner(request: TunerRequest): Promise<TunerStatus>;
+  tunerStop(): Promise<void>;
   /** The mixer of the open song (starts from the file). */
   mixer(): Promise<MixState>;
   /** Changes the mixer; heard at once while playing. `track` is null for the master. */
@@ -197,8 +215,9 @@ export interface Transport {
   /** Opens the system's print window for this page on paper of this size (millimetres), where
    * the page can't do that itself. Whether it was printed; null: use `window.print()`. */
   printWindow(width: number, height: number): Promise<boolean | null>;
-  /** What of the tracks at these indices (null: all) a file of this format can't hold as it is. */
-  exportIssues(format: string, tracks: number[] | null): Promise<ExportReport>;
+  /** What of the tracks at these indices (null: all) a file of this format can't hold as it is,
+   * with these staves (MusicXML's option; null: those the song shows). */
+  exportIssues(format: string, tracks: number[] | null, staves: string | null): Promise<ExportReport>;
   /** Starts writing the notes as files, after asking where to (the desktop app). */
   exportScore(request: ScoreExportRequest): Promise<ExportStart>;
   /** Starts exporting the song as audio, after asking where to save it (the desktop app); the
@@ -240,6 +259,8 @@ export interface Transport {
   drumGridSet(request: DrumGridSet): Promise<ArrayBuffer>;
   /** Several hits set or cleared as one undo step; the answer is the update. */
   drumGridWrite(request: DrumGridWrite): Promise<ArrayBuffer>;
+  /** The instrument of a staff and the notes of some of its bars (the instrument panel, #192). */
+  instrumentNotes(request: InstrumentRequest): Promise<InstrumentNotes>;
   sections(): Promise<SectionList>;
   /** Which bars each track plays in, for the track overview. */
   overview(): Promise<Overview>;

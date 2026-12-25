@@ -1,0 +1,174 @@
+/* SPDX-FileCopyrightText: 2026 Taktloft contributors
+   SPDX-License-Identifier: GPL-3.0-or-later */
+
+/* A panel of topics (topics.tsx): Page and style, the settings. Theme tokens only, so both
+   themes and every accent work. */
+
+.topic-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: var(--panel);
+  color: var(--text);
+  white-space: normal;
+}
+
+.style-top,
+.style-end {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.style-end {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+}
+
+.topic-panel[data-low="true"] .style-top {
+  padding: 4px 10px;
+}
+
+.style-top .style-subject {
+  flex: 0 1 130px;
+  min-width: 0;
+}
+
+.style-search {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg1);
+  color: var(--muted);
+}
+
+.style-search:focus-within {
+  outline: 2px solid var(--primary-text);
+}
+
+.topic-panel .style-search input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: none;
+  color: var(--text);
+}
+
+.topic-panel button .icon-box {
+  flex: none;
+}
+
+.style-end button,
+.style-top > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.style-middle {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.style-nav {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 126px;
+  box-sizing: border-box;
+  padding: 2px 8px 8px;
+  overflow: auto;
+  border-right: 1px solid var(--line);
+}
+
+.topic-panel .style-nav button {
+  flex: none;
+  justify-content: flex-start;
+  min-height: 30px;
+  padding: 0 8px;
+  border: none;
+  background: none;
+  color: var(--muted);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.topic-panel .style-nav button:hover {
+  background: var(--bg3);
+}
+
+.topic-panel .style-nav button[aria-pressed="true"] {
+  background: var(--pressed);
+  color: var(--primary-text);
+  font-weight: 600;
+}
+
+.style-body {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 14px 14px;
+  overflow: auto;
+}
+
+.style-body h3 {
+  margin: 14px 0 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.style-body section:first-child h3 {
+  margin-top: 4px;
+}
+
+:is(.topic-panel, .practice-menu, .instrument) .style-switch {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 18px;
+  margin: 0;
+  border: 1px solid var(--muted);
+  border-radius: 9px;
+  background: var(--bg3);
+  cursor: pointer;
+}
+
+.style-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+:is(.topic-panel, .practice-menu, .instrument) .style-switch:checked {
+  border-color: var(--primary-text);
+  background: var(--primary-text);
+}
+
+.style-switch:checked::after {
+  left: 16px;
+  background: var(--bg1);
+}

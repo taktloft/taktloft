@@ -11,8 +11,9 @@ use document::{
     Change, Document, Error, NewStaff, NewTrack, NoteRef, Op, SectionText, TrackProperty,
 };
 use model::{
-    Align, Beat, BeatMarks, Clef, Dynamic, Fade, Humanize, Id, MasterBarProperties, MetaField,
-    NoteEffects, NotePitch, NoteValue, Score, StyleField, StyleValue, Switch, Tempo, TripletFeel,
+    Align, BarClef, Beat, BeatMarks, Clef, Dynamic, Fade, Humanize, Id, MasterBarProperties,
+    MetaField, NoteEffects, NotePitch, NoteValue, OctaveSign, Score, Simile, StyleField,
+    StyleValue, Switch, Tempo, TripletFeel,
 };
 use timing::Rational;
 
@@ -1154,4 +1155,91 @@ fn a_sections_groove_is_set_undone_kept_through_renames_and_refused_where_invali
     .unwrap();
     let reopened = Document::open(&d.snapshot().unwrap()).unwrap();
     assert_eq!(reopened.score().sections[0].groove, Some(groove));
+}
+
+/// #179: a simile sign is one change, undone as one, and stays when the clef changes.
+#[test]
+fn a_simile_sign_is_set_and_taken_away() {
+    let mut d = document();
+    let staff = d.score().tracks[0].staves[0].id;
+    let bars: Vec<Id> = d.score().master_bars.iter().map(|b| b.id).collect();
+    let set = |bar: usize, simile| Op::SetSimile {
+        staff,
+        bar: bars[bar],
+        simile,
+    };
+    let changed = |bar: usize| Change::Bar {
+        staff,
+        bar: bars[bar],
+    };
+    let (changes, score) = round_trip(&mut d, set(1, Some(Simile::Single)));
+    assert_eq!(changes, [changed(1)]);
+    let sign = |score: &Score, bar: usize| score.tracks[0].staves[0].bars[bar].simile;
+    assert_eq!(sign(&score, 1), Some(Simile::Single));
+    // Half of a double sign counts with the other one, so both bars are drawn again.
+    d.apply(set(0, Some(Simile::DoubleFirst))).unwrap();
+    d.take_changes();
+    d.apply(set(1, Some(Simile::DoubleSecond))).unwrap();
+    assert_eq!(d.take_changes(), [changed(0), changed(1)]);
+    let clef = Clef::Tenor;
+    d.apply(Op::SetClef { staff, clef }).unwrap();
+    assert_eq!(sign(d.score(), 0), Some(Simile::DoubleFirst));
+    d.apply(set(0, None)).unwrap();
+    assert_eq!(sign(d.score(), 0), None);
+    assert_eq!(d.score().tracks[0].staves[0].bars[0].clef, clef);
+    let nowhere = Op::SetSimile {
+        staff,
+        bar: staff,
+        simile: None,
+    };
+    assert!(d.apply(nowhere).is_err());
+}
+
+/// #177: the clef of single bars, also of a staff's own ones; bars inserted later have the clef
+/// of the bar in front of them.
+#[test]
+fn the_clef_of_one_bar_is_set_and_undone() {
+    let mut d = document();
+    let staff = d.score().tracks[0].staves[0].id;
+    let bars: Vec<Id> = d.score().master_bars.iter().map(|b| b.id).collect();
+    let clef = BarClef {
+        clef: Clef::Tenor,
+        octave: Some(OctaveSign::Down8),
+    };
+    let op = |bar| Op::SetBarClef { staff, bar, clef };
+    let old = d.score().tracks[0].staves[0].bars[0].bar_clef();
+    let (changes, score) = round_trip(&mut d, op(bars[1]));
+    let changed = Change::Bar {
+        staff,
+        bar: bars[1],
+    };
+    assert_eq!(changes, [changed]);
+    let now = &score.tracks[0].staves[0].bars;
+    assert_eq!((now[0].bar_clef(), now[1].bar_clef()), (old, clef));
+
+    let insert = Op::InsertMasterBar {
+        before: bars.get(2).copied(),
+        time_signature: score.master_bars[0].time_signature,
+    };
+    let (_, score) = round_trip(&mut d, insert);
+    assert_eq!(score.tracks[0].staves[0].bars[2].bar_clef(), clef);
+
+    let region = Op::AddMeterRegion {
+        staff,
+        first_bar: bars[1],
+        last_bar: bars[1],
+        time_signatures: vec![score.master_bars[0].time_signature],
+    };
+    d.apply(region).unwrap();
+    let local = &d.score().tracks[0].staves[0].regions[0].bars[0];
+    assert_eq!(local.bar.bar_clef(), clef);
+    let plain = Op::SetBarClef {
+        staff,
+        bar: local.id,
+        clef: Clef::Alto.into(),
+    };
+    let (_, score) = round_trip(&mut d, plain);
+    let local = &score.tracks[0].staves[0].regions[0].bars[0];
+    assert_eq!(local.bar.bar_clef(), Clef::Alto.into());
+    assert!(d.apply(op(staff)).is_err());
 }

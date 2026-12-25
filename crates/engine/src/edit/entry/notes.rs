@@ -5,7 +5,7 @@
 //! deleting beats.
 
 use document::{BeatRef, Document, Error, NoteRef, Op, VoiceRef};
-use model::{Duration, Id, InstrumentKind, NotePitch, NoteValue, Score, Tuplet};
+use model::{Duration, Id, InstrumentKind, NotePitch, NoteValue, Ratio, Score, Tuplet};
 
 use crate::edit::cursor::{beat_ref, entry_duration, locate, previous_note_on_string, voice_ref};
 use crate::edit::selection::{self};
@@ -27,6 +27,9 @@ pub(super) fn set_fret(
         return set_fret_selected(doc, command);
     }
     let cursor = command.cursor;
+    if command.b == 1 {
+        crate::drums::add_to_kit(doc, cursor.staff, command.a)?;
+    }
     let score = doc.score();
     let here = locate(score, cursor.staff, cursor.bar).ok_or_else(|| missing(command))?;
     let track = here.track;
@@ -127,6 +130,9 @@ pub(super) fn set_fret(
 /// on its string; a drum hit changes its piece, unless the beat has that piece already).
 fn set_fret_selected(doc: &mut Document, command: &EditCommand) -> Result<Outcome, Error> {
     let cursor = command.cursor;
+    if command.b == 1 {
+        crate::drums::add_to_kit(doc, cursor.staff, command.a)?;
+    }
     let score = doc.score();
     let Some(resolved) = command
         .selection
@@ -285,6 +291,32 @@ fn locate_staff_kind(score: &Score, staff: Id) -> Option<InstrumentKind> {
 
 // ---- Durations ------------------------------------------------------------------------------
 
+/// In `c` of `ToggleTuplet`: keeps the beat's tuplet around the new one (#181).
+const TUPLET_INSIDE: u8 = 1;
+/// In `c` of `ToggleTuplet`: a beat that has the tuplet keeps it.
+const TUPLET_SET: u8 = 2;
+
+/// Puts a tuplet's ratio on a beat, or takes it off a beat that has it: one that is inside
+/// another tuplet then has only the outer one. A ratio that changes nothing (1:1) takes all off.
+fn toggle_tuplet(old: Option<Tuplet>, ratio: Ratio, how: u8) -> Option<Tuplet> {
+    let alone = |r: Ratio| Tuplet::new(r.actual, r.normal);
+    let inside = how & TUPLET_INSIDE != 0;
+    if ratio.actual == ratio.normal {
+        return None;
+    }
+    match old {
+        Some(old)
+            if how & TUPLET_SET == 0
+                && old.inner() == ratio
+                && (old.outer.is_some() || !inside) =>
+        {
+            old.outer.map(alone)
+        }
+        Some(old) if inside => Some(alone(ratio).inside(old.outermost())),
+        _ => Some(alone(ratio)),
+    }
+}
+
 pub(super) fn set_duration(
     doc: &mut Document,
     entry: &mut EntryState,
@@ -320,13 +352,8 @@ pub(super) fn set_duration(
                 } else {
                     (command.a, command.b.max(1))
                 };
-                let wanted = Tuplet { actual, normal };
                 Duration {
-                    tuplet: if old.tuplet == Some(wanted) {
-                        None
-                    } else {
-                        Some(wanted)
-                    },
+                    tuplet: toggle_tuplet(old.tuplet, Ratio::new(actual, normal), command.c),
                     ..old
                 }
             }

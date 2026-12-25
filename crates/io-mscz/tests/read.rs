@@ -8,9 +8,11 @@ mod common;
 use common::{PIANO, beats, chord, end, file, first, guitar, issues, note, start};
 use io_mscz::{Error, import};
 use model::{
-    Bend, DirectionJump, Fade, Grace, Hairpin, ImportIssue, NotePitch, Slap, StrokeDirection,
-    StrokeKind, slide,
+    Bend, DirectionJump, Fade, FermataKind, Grace, Hairpin, ImportIssue, NotePitch, Slap,
+    StrokeDirection, StrokeKind, slide,
 };
+
+use timing::Rational;
 
 const WHOLE_REST: &str =
     "<Rest><durationType>measure</durationType><duration>4/4</duration></Rest>";
@@ -230,7 +232,42 @@ fn slurs_on_a_string_are_hammer_ons() {
         &[&bar.replacen(&note(2, 7, ""), &note(1, 3, ""), 1)],
     );
     assert!(!beats(&other.score, 0)[0].notes[0].effects.hammer_pull);
-    assert_eq!(issues(&other), [(ImportIssue::Slurs, 2)]);
+    let legato: Vec<bool> = beats(&other.score, 0)
+        .iter()
+        .map(|b| b.marks.legato)
+        .collect();
+    assert_eq!(legato, [true, true, false, false]);
+    assert!(other.report.is_empty());
+}
+
+#[test]
+fn fermatas() {
+    let sign = |name: &str| format!("<Fermata><subtype>{name}</subtype></Fermata>");
+    let half = |fret| chord("half", &note(2, fret, ""));
+    let rest = "<Rest><durationType>half</durationType></Rest>";
+    let bar = sign("fermataShortAbove") + &half(5) + &sign("fermataLongBelow") + rest;
+    // Before version 3, and one over the bar line at the end.
+    let old = "<Articulation><subtype>ufermata</subtype></Articulation>";
+    let second = chord("whole", &(old.to_string() + &note(2, 5, ""))) + &sign("fermataAbove");
+    let song = guitar("4.40", &[&bar, &second]);
+    let found: Vec<Vec<_>> = song
+        .score
+        .master_bars
+        .iter()
+        .map(|b| b.fermatas.iter().map(|f| (f.offset, f.kind)).collect())
+        .collect();
+    let half = Rational::new(1, 2);
+    assert_eq!(
+        found,
+        [
+            vec![
+                (Rational::ZERO, FermataKind::Short),
+                (half, FermataKind::Long)
+            ],
+            vec![(Rational::ZERO, FermataKind::Medium)],
+        ]
+    );
+    assert_eq!(issues(&song), [(ImportIssue::Fermatas, 1)]);
 }
 
 #[test]
@@ -250,10 +287,6 @@ fn marks_of_chords() {
     let stroke = |subtype| beat(subtype).stroke.unwrap().direction;
     assert_eq!(stroke("stringsUpBow"), StrokeDirection::Up);
     assert_eq!(stroke("stringsDownBow"), StrokeDirection::Down);
-    assert_eq!(
-        issues(&marked("ufermataAbove")),
-        [(ImportIssue::Fermatas, 1)]
-    );
     assert_eq!(
         issues(&marked("ornamentMordent")),
         [(ImportIssue::Ornaments, 1)]
@@ -354,6 +387,58 @@ fn grace_notes_before_and_after() {
     );
 }
 
+/// The outermost tuplet and what is inside it (#181).
+#[test]
+fn tuplets_in_tuplets() {
+    use model::{Ratio, Tuplet};
+    let open = |actual: u8, normal: u8| {
+        format!(
+            "<Tuplet><normalNotes>{normal}</normalNotes><actualNotes>{actual}</actualNotes></Tuplet>"
+        )
+    };
+    let end = "<endTuplet/>";
+    let eighth = chord("eighth", &note(4, 1, ""));
+    let small = |count| chord("16th", &note(4, 1, "")).repeat(count);
+    let rest = "<Rest><durationType>16th</durationType></Rest>";
+    let read = |bar: String| -> (bool, Vec<Option<Tuplet>>) {
+        let song = guitar("4.40", &[&bar]);
+        let tuplets = beats(&song.score, 0).iter().map(|b| b.duration.tuplet);
+        (song.report.is_empty(), tuplets.collect())
+    };
+    let five = Tuplet::new(5, 4);
+    let nested = Some(Tuplet::new(3, 2).inside(Ratio::new(5, 4)));
+    let (clean, all) = read(format!(
+        "{}{eighth}{}{}{rest}{end}{}{end}{}",
+        open(5, 4),
+        open(3, 2),
+        small(2),
+        eighth.repeat(3),
+        chord("half", &note(4, 1, "")),
+    ));
+    let (outer, plain) = (Some(five), None);
+    assert!(clean);
+    assert_eq!(
+        all,
+        [outer, nested, nested, nested, outer, outer, outer, plain]
+    );
+    // One around it that changes nothing, and three in one another: the inner two are one.
+    let (_, all) = read(format!(
+        "{}{}{}{end}{end}",
+        open(4, 4),
+        open(5, 4),
+        small(1)
+    ));
+    assert_eq!(all[0], Some(five));
+    let (_, all) = read(format!(
+        "{}{}{}{}{end}{end}{end}",
+        open(3, 2),
+        open(5, 4),
+        open(3, 2),
+        small(1)
+    ));
+    assert_eq!(all[0], Some(Tuplet::new(15, 8).inside(Ratio::new(3, 2))));
+}
+
 #[test]
 fn voices_places_and_tuplets() {
     // The second voice begins on the third beat; a quintuplet in it.
@@ -451,7 +536,26 @@ fn measures_that_repeat_others() {
     let one = chord("whole", &note(2, 1, ""));
     let two = chord("whole", &note(2, 2, ""));
     let song = guitar("4.40", &[&one, &same(1), &two, WHOLE_REST, &same(2)]);
-    assert_eq!(issues(&song), [(ImportIssue::SimileMarks, 2)]);
+    assert_eq!(issues(&song), []);
+    let staff = &song.score.tracks[0].staves[0];
+    let signs: Vec<_> = (0..5).map(|bar| song.score.simile(staff, bar)).collect();
+    use model::Simile::{DoubleFirst, DoubleSecond, Single};
+    // The sign stands in the second one of two measures.
+    let double = [Some(DoubleFirst), Some(DoubleSecond)];
+    assert_eq!(signs, [None, Some(Single), None, double[0], double[1]]);
+    // One for more measures is written out.
+    let four = [
+        &one,
+        &two,
+        &one,
+        &two,
+        &same(4),
+        WHOLE_REST,
+        WHOLE_REST,
+        WHOLE_REST,
+    ];
+    let song = guitar("4.40", &four);
+    assert_eq!(issues(&song), [(ImportIssue::SimileMarks, 1)]);
     let frets = |bar| {
         beats(&song.score, bar)
             .iter()
@@ -459,9 +563,8 @@ fn measures_that_repeat_others() {
             .map(|n| fretted(n).1)
             .collect::<Vec<_>>()
     };
-    assert_eq!((frets(1), frets(2)), (vec![1], vec![2]));
-    // The sign stands in the second one of two measures.
-    assert_eq!((frets(3), frets(4)), (vec![1], vec![2]));
+    assert_eq!((frets(4), frets(5)), (vec![1], vec![2]));
+    assert_eq!((frets(6), frets(7)), (vec![1], vec![2]));
     let old = guitar(
         "3.01",
         &[
@@ -469,7 +572,8 @@ fn measures_that_repeat_others() {
             "<RepeatMeasure><durationType>measure</durationType><duration>4/4</duration></RepeatMeasure>",
         ],
     );
-    assert_eq!(fretted(&beats(&old.score, 1)[0].notes[0]), (3, 1));
+    let sign = old.score.simile(&old.score.tracks[0].staves[0], 1);
+    assert_eq!(sign, Some(Single));
 }
 
 /// Guitar Pro files opened in MuseScore 4 have the strings an octave higher.
@@ -520,12 +624,14 @@ fn other_instruments_keep_their_pitches() {
         )
     );
     let piano = import(file("3.01", PIANO, &staff).as_bytes()).unwrap();
-    // The pickup bar is filled up with rests before the note.
+    // The pickup bar is as long as its note.
+    assert!(piano.score.is_pickup(0));
+    assert_eq!(piano.score.bar_length(0).to_f64(), 0.25);
     let sung = beats(&piano.score, 0).last().unwrap();
     assert_eq!(sung.notes[0].pitch, NotePitch::Pitched { midi: 61 });
     assert_eq!(sung.lyrics, ["", "la"]);
     assert_eq!(piano.score.master_bars[0].key_signature.accidentals, 2);
-    assert_eq!(issues(&piano), [(ImportIssue::PickupBar, 1)]);
+    assert_eq!(issues(&piano), []);
     assert!(piano.score.tracks[0].staves[0].bars[1].voices.is_empty());
 
     // A trumpet in B flat: written in D, it sounds in C. MuseScore 4 says how it sounds.
@@ -555,4 +661,41 @@ fn a_measure_that_is_far_too_long() {
         &format!("<Measure><voice>{long}</voice></Measure>"),
     );
     assert!(matches!(import(text.as_bytes()), Err(Error::Damaged(_))));
+}
+
+/// Slurs between other notes, slashes, both vibratos, a rasgueado and a pick scrape (#176, #185).
+#[test]
+fn guitar_lines_and_slashes() {
+    use model::{Rasgueado, Vibrato};
+    let vibrato = |kind: &str| start("Vibrato", &format!("<subtype>{kind}</subtype>"), 0, "1/4");
+    let bar = [
+        vibrato("guitarVibratoWide"),
+        chord("quarter", &note(2, 5, "")),
+        end("Vibrato"),
+        vibrato("vibratoSawtooth"),
+        chord("quarter", &note(2, 5, "<head>slash</head>")),
+        end("Vibrato"),
+        start("Rasgueado", "", 0, "1/4"),
+        chord("quarter", &note(2, 5, "")),
+        end("Rasgueado"),
+        start("PickScrape", "", 0, "1/4"),
+        chord("quarter", &note(2, 5, "")),
+        end("PickScrape"),
+    ]
+    .concat();
+    let whole = chord("whole", &note(2, 5, ""));
+    let slashes = format!("{whole}</voice><slashStyle>1</slashStyle><voice>");
+    let song = guitar("4.40", &[&bar, &slashes]);
+    assert!(song.report.is_empty(), "{:?}", issues(&song));
+    let first = beats(&song.score, 0);
+    let hand: Vec<_> = first.iter().map(|b| b.notes[0].effects.vibrato).collect();
+    assert_eq!(hand, [Some(Vibrato::Wide), None, None, None]);
+    let bar: Vec<_> = first.iter().map(|b| b.marks.bar_vibrato).collect();
+    assert_eq!(bar, [None, Some(Vibrato::Slight), None, None]);
+    let slashed: Vec<bool> = first.iter().map(|b| b.marks.slashed).collect();
+    assert_eq!(slashed, [false, true, false, false]);
+    assert_eq!(first[2].marks.rasgueado, Some(Rasgueado::ALL[0]));
+    assert_eq!(first[2].marks.rasgueado.unwrap().name(), "ii_1");
+    assert_eq!(first[3].notes[0].effects.slide_flags, slide::SCRAPE_DOWN);
+    assert!(beats(&song.score, 1)[0].marks.slashed);
 }

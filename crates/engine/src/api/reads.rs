@@ -13,7 +13,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 use ts_rs::TS;
 
-use super::{DurationJson, GrooveJson, KeyJson, NotationJson, TempoJson};
+use super::{ClefJson, DurationJson, GrooveJson, KeyJson, NotationJson, TempoJson};
 
 /// A value that is the same for every item of a selection, or `"mixed"` when they differ.
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
@@ -162,6 +162,8 @@ pub struct BarJson {
     pub id: String,
     pub time_signature: [u8; 2],
     pub key_signature: KeyJson,
+    /// The clef of the bar in the cursor's staff; null without a five-line staff, and for drums.
+    pub clef: Option<ClefJson>,
     pub tempo: Option<TempoJson>,
     pub tempo_change_here: Option<String>,
     pub section: Option<SectionJson>,
@@ -182,6 +184,11 @@ pub struct BarJson {
     pub triplet_feel: &'static str,
     pub double_bar: bool,
     pub free_time: bool,
+    /// The simile sign of the bar in the cursor's staff (#179).
+    #[ts(type = "SimileName | null")]
+    pub simile: Option<&'static str>,
+    /// The song starts with this bar, a pickup (#399). Its number in the score is 0.
+    pub pickup: bool,
     /// The text above the bar's first beat, in the cursor's staff and voice; null when the bar
     /// has no beat that could carry one (#138).
     pub text: Option<String>,
@@ -226,6 +233,9 @@ pub struct BeatsJson {
     pub tremolo_picking: Tri<u8>,
     /// A ring break on the beat (#697).
     pub ring_break: Tri<bool>,
+    /// The fermata where the beat starts, where the last one starts for a selection (#175).
+    #[ts(type = "FermataName | null")]
+    pub fermata: Option<&'static str>,
     pub stroke: Tri<Option<&'static str>>,
     /// The strums among the beats; null when there is none (#367).
     pub strum: Option<StrumJson>,
@@ -234,10 +244,23 @@ pub struct BeatsJson {
     pub fade: Tri<Option<&'static str>>,
     /// "crescendo" or "decrescendo" (issue #136).
     pub hairpin: Tri<Option<&'static str>>,
+    /// The octave sign (#178).
+    #[ts(type = "Tri<OctaveName | null>")]
+    pub octave: Tri<Option<&'static str>>,
     pub slap: Tri<Option<&'static str>>,
     pub whammy: Tri<Option<CurvePreset>>,
     /// The whammy-bar curve's points (see `CurvePoint`), null for none.
     pub whammy_points: Tri<Option<Vec<CurvePoint>>>,
+    /// Slash noteheads (#176).
+    pub slashed: Tri<bool>,
+    #[ts(type = "Tri<VibratoName | null>")]
+    pub bar_vibrato: Tri<Option<String>>,
+    #[ts(type = "Tri<RasgueadoName | null>")]
+    pub rasgueado: Tri<Option<&'static str>>,
+    #[ts(type = "Tri<GolpeName | null>")]
+    pub golpe: Tri<Option<String>>,
+    /// Under a legato slur; that the last of several beats goes on doesn't count (#185).
+    pub legato: Tri<bool>,
     /// The ID of the beat's chord (one of `Inspection.chords`).
     pub chord: Tri<Option<String>>,
     /// The syllable of each of the five lyric lines.
@@ -256,7 +279,8 @@ pub struct NotesJson {
     pub let_ring: Tri<bool>,
     pub dead: Tri<bool>,
     pub ghost: Tri<bool>,
-    pub vibrato: Tri<bool>,
+    #[ts(type = "Tri<VibratoName | null>")]
+    pub vibrato: Tri<Option<String>>,
     pub hammer_pull: Tri<bool>,
     pub tapped: Tri<bool>,
     pub tied: Tri<bool>,
@@ -266,6 +290,8 @@ pub struct NotesJson {
     pub accent: Tri<&'static str>,
     #[ts(type = r#"Tri<"none" | "shift" | "legato">"#)]
     pub slide: Tri<&'static str>,
+    #[ts(type = r#"Tri<"down" | "up" | null>"#)]
+    pub pick_scrape: Tri<Option<&'static str>>,
     pub harmonic: Tri<Option<String>>,
     pub bend: Tri<bool>,
     pub bend_preset: Tri<Option<CurvePreset>>,

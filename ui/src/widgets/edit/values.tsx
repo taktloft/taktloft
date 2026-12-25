@@ -4,6 +4,7 @@
 // The current value of an editing section, for the one line a strip shows it as (#726).
 
 import type { AppStore } from "../../app/store";
+import type { NotationJson, TrackJson } from "../../bridge/api";
 import { m } from "../../i18n";
 import { useInspection } from "./inspection";
 import { letters } from "./tunings";
@@ -18,13 +19,22 @@ export function TrackNameValue(props: { app: AppStore }) {
   return <>{props.app.state.song.tracks[onTrack(props.app)]?.name || m.trackUnnamed({ number: onTrack(props.app) + 1 })}</>;
 }
 
+/** What a track shows (`Notation::shown` in the engine): tab only with strings, and standard
+ *  notation when nothing is ticked. */
+export function shownNotation(track: TrackJson): NotationJson {
+  const fretted = track.instrument.kind === "fretted" && (track.staves[0]?.tuning.length ?? 0) > 0;
+  const { standard, tab, slash } = track.notation;
+  return { standard: standard || !((fretted && tab) || slash), tab: fretted && tab, slash };
+}
+
 export function NotationValue() {
   const data = useInspection(true);
   const shown = () => {
-    const notation = data()?.track?.notation;
-    if (!notation) return "";
-    const standard = notation.standard || !notation.tab;
-    return [standard ? m.inspectorNotationStandard() : "", notation.tab ? m.inspectorNotationTab() : ""].filter(Boolean).join(" + ");
+    const track = data()?.track;
+    if (!track) return "";
+    const { standard, tab, slash } = shownNotation(track);
+    const names = [standard && m.inspectorNotationStandard(), tab && m.inspectorNotationTab(), slash && m.inspectorNotationSlash()];
+    return names.filter(Boolean).join(" + ");
   };
   return <>{shown()}</>;
 }
@@ -32,6 +42,11 @@ export function NotationValue() {
 export function TuningValue() {
   const data = useInspection(true);
   return <>{letters(data()?.track?.staves[0]?.tuning ?? [])}</>;
+}
+
+export function BarTextValue() {
+  const data = useInspection();
+  return <>{data()?.bar?.text ?? ""}</>;
 }
 
 export function GrooveValue() {

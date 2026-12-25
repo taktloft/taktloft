@@ -63,7 +63,15 @@ pub fn parts() -> Vec<Part> {
     ];
     let p = &mut parts;
     decl::<MeterFrame>(p, &cfg);
+    decl::<OutputProblem>(p, &cfg);
+    decl::<TrainerStatus>(p, &cfg);
     decl::<PlaybackStatus>(p, &cfg);
+    decl::<OutputDevice>(p, &cfg);
+    decl::<AudioOutput>(p, &cfg);
+    decl::<AudioInput>(p, &cfg);
+    decl::<AudioInputs>(p, &cfg);
+    decl::<TunerString>(p, &cfg);
+    decl::<TunerStatus>(p, &cfg);
     decl::<AudioExportStatus>(p, &cfg);
     decl::<TrackMix>(p, &cfg);
     decl::<MixState>(p, &cfg);

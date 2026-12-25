@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The UI's TypeScript files generated from the engine's own types and constants (#376):
-//! `ui/src/bridge/api.gen.ts` (the JSON API of [`crate::api`]) and
-//! `ui/src/bridge/protocol.gen.ts` (the version and flags of the binary update of
+//! `ui/src/bridge/api.gen.ts` (the JSON API of [`crate::api`]), `names.gen.ts` (the names and
+//! constants it uses), `stylesheet.gen.ts` (the
+//! stylesheet's part of it) and `ui/src/bridge/protocol.gen.ts` (the version and flags of the binary update of
 //! [`crate::protocol`], and the editor command marker of [`crate::edit`]).
 //!
 //! `docgen write` writes them and `docgen check` (in `./build.sh check`) fails when they
@@ -25,6 +26,9 @@ use crate::automation::{
     AutomationData, AutomationLaneJson, LanePointJson, TARGET_NAMES as AUTOMATION_TARGETS,
     TempoPointJson,
 };
+use crate::instrument::{
+    InstrumentBar, InstrumentBeat, InstrumentNote, InstrumentNotes, InstrumentRequest,
+};
 use crate::overview::{Overview, OverviewSection, OverviewTrack};
 use crate::status::{StatusCursor, StatusInfo, StatusNote, StatusSelection, StatusTrack};
 use crate::{edit, protocol, techniques};
@@ -32,7 +36,9 @@ use crate::{edit, protocol, techniques};
 /// The generated files: their paths from the repository's root, and their text.
 pub fn files() -> Vec<(&'static str, String)> {
     vec![
+        ("ui/src/bridge/names.gen.ts", names()),
         ("ui/src/bridge/api.gen.ts", api()),
+        ("ui/src/bridge/stylesheet.gen.ts", stylesheet()),
         ("ui/src/bridge/protocol.gen.ts", protocol()),
     ]
 }
@@ -226,10 +232,10 @@ fn split_fields(body: &str) -> Vec<&str> {
     fields
 }
 
-fn api() -> String {
-    let cfg = Config::new().with_large_int("number");
+/// The names and constants the types of [`api`] use: from `api.rs`, `automation.rs`,
+/// `techniques.rs` and the model.
+fn names() -> String {
     let mut out = header("crates/engine/src/typescript.rs", "#376");
-    out.push_str("\n// ---- Names (crates/engine/src/api.rs, automation.rs, techniques.rs and the model) ----\n");
     union(&mut out, "A note value.", "NoteValueName", VALUE_NAMES);
     list(
         &mut out,
@@ -237,6 +243,45 @@ fn api() -> String {
         "DYNAMIC_NAMES",
         "DynamicName",
         DYNAMIC_NAMES,
+    );
+    list(
+        &mut out,
+        "The octave signs: one octave up, down, two up, down.",
+        "OCTAVE_NAMES",
+        "OctaveName",
+        OCTAVE_NAMES,
+    );
+    union(
+        &mut out,
+        "How wide a vibrato is.",
+        "VibratoName",
+        VIBRATO_NAMES,
+    );
+    union(
+        &mut out,
+        "The finger that knocks on the guitar's top.",
+        "GolpeName",
+        GOLPE_NAMES,
+    );
+    list(
+        &mut out,
+        "The rasgueado patterns, as Guitar Pro names them: the fingers, and which rhythm.",
+        "RASGUEADO_NAMES",
+        "RasgueadoName",
+        model::Rasgueado::ALL.map(model::Rasgueado::name),
+    );
+    union(&mut out, "A clef.", "ClefName", CLEF_NAMES);
+    union(
+        &mut out,
+        "A simile sign: for one bar or for two.",
+        "SimileName",
+        SIMILE_NAMES,
+    );
+    union(
+        &mut out,
+        "A fermata: the triangle, the round sign, the square one.",
+        "FermataName",
+        FERMATA_NAMES,
     );
     union(
         &mut out,
@@ -334,8 +379,27 @@ fn api() -> String {
         "\n/** How many times a repeated range can be played (the engine's limit). */\n\
          export const MAX_REPEAT = {MAX_REPEAT};"
     );
-    stylesheet(&mut out);
+    out
+}
 
+/// The import of the types of `from` (its text) that `body` uses.
+fn imported(from: &str, body: &str) -> String {
+    let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    let used: std::collections::BTreeSet<&str> = body.split(|c| !word(c)).collect();
+    let types = from.lines().filter_map(|l| l.strip_prefix("export type "));
+    let names = types
+        .filter_map(|l| l.split_once(" = "))
+        .map(|(name, _)| name);
+    let names: Vec<&str> = names.filter(|name| used.contains(name)).collect();
+    format!(
+        "import type {{ {} }} from \"./names.gen\";\n",
+        names.join(", ")
+    )
+}
+
+fn api() -> String {
+    let cfg = Config::new().with_large_int("number");
+    let mut out = String::new();
     out.push_str("\n// ---- Requests (crates/engine/src/api.rs) ----\n");
     decl::<IdText>(&mut out, &cfg);
     decl::<CursorJson>(&mut out, &cfg);
@@ -346,6 +410,7 @@ fn api() -> String {
     decl::<SignatureChange<()>>(&mut out, &cfg);
     decl::<MeterChange>(&mut out, &cfg);
     decl::<KeyJson>(&mut out, &cfg);
+    decl::<ClefJson>(&mut out, &cfg);
     decl::<TempoJson>(&mut out, &cfg);
     decl::<SectionTextJson>(&mut out, &cfg);
     decl::<GrooveJson>(&mut out, &cfg);
@@ -357,6 +422,7 @@ fn api() -> String {
     decl::<PartialBarJson>(&mut out, &cfg);
     decl::<PartialTrackJson>(&mut out, &cfg);
     decl::<NotationJson>(&mut out, &cfg);
+    decl::<PartialNotationJson>(&mut out, &cfg);
     decl::<DrumLaneJson>(&mut out, &cfg);
     decl::<TuningChange>(&mut out, &cfg);
     decl::<CapoChange>(&mut out, &cfg);
@@ -420,14 +486,31 @@ fn api() -> String {
     decl::<Overview>(&mut out, &cfg);
     decl::<OverviewSection>(&mut out, &cfg);
     decl::<OverviewTrack>(&mut out, &cfg);
-    out
+
+    out.push_str("\n// ---- The instrument panel (crates/engine/src/instrument.rs) ----\n");
+    decl::<InstrumentRequest>(&mut out, &cfg);
+    decl::<InstrumentNotes>(&mut out, &cfg);
+    decl::<InstrumentBar>(&mut out, &cfg);
+    decl::<InstrumentBeat>(&mut out, &cfg);
+    decl::<InstrumentNote>(&mut out, &cfg);
+    let head = header("crates/engine/src/typescript.rs", "#376");
+    let names = imported(&names(), &out);
+    let styles = "import type { StylesheetChange, StylesheetJson } from \"./stylesheet.gen\";\n";
+    format!("{head}\n{names}{styles}\nexport * from \"./names.gen\";\n{out}")
 }
 
 /// The stylesheet's JSON (module `crate::stylesheet`): one entry per [`StyleField`], typed by
 /// its default value.
-fn stylesheet(out: &mut String) {
+fn stylesheet() -> String {
+    let mut out = header("crates/engine/src/typescript.rs", "#376");
     let papers: Vec<&str> = Paper::ALL.iter().map(|p| p.key()).collect();
-    list(out, "The paper sizes.", "PAPER_NAMES", "PaperName", papers);
+    list(
+        &mut out,
+        "The paper sizes.",
+        "PAPER_NAMES",
+        "PaperName",
+        papers,
+    );
     let defaults = Stylesheet::default();
     let _ = writeln!(
         out,
@@ -467,6 +550,7 @@ fn stylesheet(out: &mut String) {
          export const STYLE_DEFAULTS: StylesheetJson = {};",
         serde_json::Value::Object(crate::stylesheet::stylesheet_json(&defaults))
     );
+    out
 }
 
 fn protocol() -> String {
@@ -533,6 +617,11 @@ fn protocol() -> String {
             protocol::FLAG_DIRTY,
             "The document changed since it was last saved.",
         ),
+        (
+            "FLAG_PICKUP",
+            protocol::FLAG_PICKUP,
+            "The first bar is a pickup bar: bar numbers start at 0.",
+        ),
     ];
     for (name, value, doc) in flags {
         constant(&mut out, doc, name, value.to_string());
@@ -573,11 +662,11 @@ fn protocol() -> String {
 mod tests {
     use super::*;
 
-    /// The generated text names only types it declares (or TypeScript's own), so the file
-    /// type-checks on its own; a type added to a field must be added to [`api`] too.
+    /// The generated text names only types it or the stylesheet's file declares (or
+    /// TypeScript's own); a type added to a field must be added to [`api`] too.
     #[test]
     fn every_named_type_is_declared() {
-        let text = api();
+        let text = names() + &api() + &stylesheet();
         let declared: Vec<&str> = text
             .lines()
             .filter_map(|l| l.strip_prefix("export type "))

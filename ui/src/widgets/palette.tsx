@@ -3,8 +3,8 @@
 
 // The edit tiles (issue #99, #106): the groups of quiet buttons the Edit panel's Note and Bar
 // tabs and the focus layout's edit bar are made of. Every group is a toolbar: the arrow keys
-// move between its buttons, Tab moves to the next group. A tile shows a music character (note
-// values, dynamics), a short word (techniques, bars) or an icon (actions), and what the
+// move between its buttons, Tab moves to the next group. A tile shows its sign (signs.tsx, #205), a
+// short word (beats, bars) or an icon (clipboard), and what the
 // selected notes have: pressed (in the primary colour) when all of them have it, "mixed" (a
 // dashed outline) when only some do. The editor core supplies the tiles (edit-tiles.tsx).
 // Until issue #99 this was the edit palette, a panel of its own on the left.
@@ -12,15 +12,16 @@
 import "./palette.css";
 import type { JSX } from "solid-js";
 import { Icon, type IconName } from "../icon";
+import { Sign, type SignName } from "./signs";
 
 export interface PaletteButtonProps {
   /** The name for people and screen readers. */
   label: () => string;
-  /** A music-font (SMuFL) character, or a short text. */
-  glyph?: string;
-  /** A short word shown instead of the glyph ("Let ring"); the label stays the name. */
+  /** The sign on it (signs.tsx) … */
+  sign?: SignName;
+  /** … or a short word ("+ Beat"); the label stays the name … */
   text?: () => string;
-  /** An icon shown instead of the glyph. */
+  /** … or an icon. */
   icon?: IconName;
   /** Columns the tile takes in its group's grid (default 1). */
   span?: number;
@@ -28,8 +29,11 @@ export interface PaletteButtonProps {
   /** Only some of the selected notes have it: a dashed outline, and `aria-pressed="mixed"`. */
   mixed?: () => boolean;
   disabled?: () => boolean;
-  /** A tile that opens more tiles (More…): `aria-expanded`. */
+  /** A tile that opens a box with more: `aria-expanded`. */
   expanded?: () => boolean;
+  /** Something behind this tile is on: it is in the primary colour. */
+  hint?: () => boolean;
+  ref?: (button: HTMLButtonElement) => void;
   /** Shown in the tooltip, e.g. "5". */
   shortcut?: string;
   onPress: () => void;
@@ -39,29 +43,50 @@ export function PaletteButton(props: PaletteButtonProps): JSX.Element {
   return (
     <button
       type="button"
+      ref={props.ref}
       class="palette-button"
       tabindex="-1"
       aria-label={props.label()}
       aria-pressed={props.mixed?.() ? "mixed" : props.pressed ? props.pressed() : undefined}
+      aria-haspopup={props.expanded ? "dialog" : undefined}
       aria-expanded={props.expanded ? props.expanded() : undefined}
+      data-hint={props.hint?.() ? "" : undefined}
       disabled={props.disabled?.() ?? false}
       title={props.shortcut ? `${props.label()} (${props.shortcut})` : props.label()}
       data-span={props.span && props.span > 1 ? String(props.span) : undefined}
       style={props.span && props.span > 1 ? { "grid-column": `span ${props.span}` } : undefined}
       onClick={() => props.onPress()}
     >
-      {props.icon ? (
-        <Icon name={props.icon} />
-      ) : props.text ? (
-        <span class="palette-text" aria-hidden="true">
-          {props.text()}
-        </span>
-      ) : (
-        <span class="palette-glyph" aria-hidden="true" data-glyph={props.glyph}>
-          {props.glyph}
-        </span>
-      )}
+      <TileFace sign={props.sign} text={props.text} icon={props.icon} />
     </button>
+  );
+}
+
+/** What stands on a tile. */
+export function TileFace(props: Pick<PaletteButtonProps, "sign" | "text" | "icon">): JSX.Element {
+  return props.sign ? (
+    <span class="palette-sign" aria-hidden="true" data-sign={props.sign}>
+      <Sign name={props.sign} />
+    </span>
+  ) : props.icon ? (
+    <Icon name={props.icon} />
+  ) : (
+    <span class="palette-text" aria-hidden="true">
+      {props.text?.()}
+    </span>
+  );
+}
+
+/** A group: a small uppercase title, then its tiles, and what belongs to them below. */
+export function TileGroup(props: { id: string; title: string; columns: number; plain?: boolean; below?: JSX.Element; children: JSX.Element }) {
+  return (
+    <section class="palette-group" data-group={props.id}>
+      {props.plain ? null : <h2>{props.title}</h2>}
+      <Toolbar label={props.title} columns={props.columns}>
+        {props.children}
+      </Toolbar>
+      {props.below}
+    </section>
   );
 }
 

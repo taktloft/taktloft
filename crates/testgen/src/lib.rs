@@ -15,12 +15,13 @@ use std::collections::BTreeSet;
 use model::{
     AutomationLane, AutomationPoint, AutomationTarget, Bar, Beat, BeatMarks, Bend, ChannelMix,
     Chord, ChordDiagram, Clef, CurveShape, DirectionJump, DirectionTarget, DrumGroup, DrumLane,
-    DrumLanes, DrumPiece, Duration, Dynamic, Fade, Finger, GpSound, Grace, Groove, GrooveTemplate,
-    Hairpin, Harmonic, Humanize, Id, IdGen, Instrument, InstrumentKind, KeySignature,
-    MAX_MARGIN_MM, MAX_STRUM_EARLY, MasterBar, MasterBarProperties, Meta, Notation, Note,
-    NoteEffects, NotePitch, NoteValue, Paper, Pickup, STAFF_SIZE_MM, Score, Section, Slap, Staff,
-    Stroke, StrokeDirection, StrokeKind, StyleField, StyleValue, Stylesheet, SwingGrid,
-    TempoChange, Track, TripletFeel, Tuplet, Voice,
+    DrumLanes, DrumPiece, Duration, Dynamic, Fade, Fermata, FermataKind, Finger, Golpe, GpSound,
+    Grace, Groove, GrooveTemplate, Hairpin, Harmonic, Humanize, Id, IdGen, Instrument,
+    InstrumentKind, KeySignature, MAX_MARGIN_MM, MAX_STRUM_EARLY, MasterBar, MasterBarProperties,
+    Meta, Notation, Note, NoteEffects, NotePitch, NoteValue, OctaveSign, Paper, Pickup, Rasgueado,
+    Ratio, STAFF_SIZE_MM, Score, Section, Simile, Slap, Staff, Stroke, StrokeDirection, StrokeKind,
+    StyleField, StyleValue, Stylesheet, SwingGrid, TempoChange, Track, TripletFeel, Tuplet,
+    Vibrato, Voice, set_fermata,
 };
 use proptest::collection::vec;
 use proptest::option;
@@ -72,16 +73,26 @@ const NOTE_VALUES: [NoteValue; 11] = [
     NoteValue::TwoHundredFiftySixth,
 ];
 
+/// A tuplet, now and then inside another one.
+pub fn tuplet() -> impl Strategy<Value = Tuplet> {
+    let ratio = || (2u8..=9, 1u8..=8).prop_map(|(actual, normal)| Ratio::new(actual, normal));
+    let outer = option::weighted(0.3, ratio());
+    (ratio(), outer).prop_map(|(own, outer)| Tuplet {
+        outer,
+        ..Tuplet::new(own.actual, own.normal)
+    })
+}
+
 pub fn duration() -> impl Strategy<Value = Duration> {
     (
         select(NOTE_VALUES.to_vec()),
         0u8..=2,
-        option::weighted(0.3, (2u8..=9, 1u8..=8)),
+        option::weighted(0.3, tuplet()),
     )
         .prop_map(|(value, dots, tuplet)| Duration {
             value,
             dots,
-            tuplet: tuplet.map(|(actual, normal)| Tuplet { actual, normal }),
+            tuplet,
         })
 }
 
@@ -123,7 +134,7 @@ pub fn master_bar_properties() -> impl Strategy<Value = MasterBarProperties> {
         subsequence(jumps, 0..=2),
         select(feels),
         any::<bool>(),
-        any::<bool>(),
+        (any::<bool>(), any::<bool>(), vec(fermata(), 0..=2)),
     )
         .prop_map(
             |(
@@ -136,7 +147,7 @@ pub fn master_bar_properties() -> impl Strategy<Value = MasterBarProperties> {
                 jumps,
                 triplet_feel,
                 double_bar,
-                free_time,
+                (free_time, pickup, marks),
             )| MasterBarProperties {
                 time_signature,
                 key_signature: KeySignature { accidentals, minor },
@@ -148,8 +159,32 @@ pub fn master_bar_properties() -> impl Strategy<Value = MasterBarProperties> {
                 triplet_feel,
                 double_bar,
                 free_time,
+                pickup,
+                fermatas: {
+                    let mut fermatas = Vec::new();
+                    for fermata in marks {
+                        if fermata.offset < time_signature.bar_length() {
+                            set_fermata(&mut fermatas, fermata);
+                        }
+                    }
+                    fermatas
+                },
             },
         )
+}
+
+/// A fermata at a sixteenth or a triplet eighth of a bar's first whole note.
+fn fermata() -> impl Strategy<Value = Fermata> {
+    let kinds = vec![FermataKind::Short, FermataKind::Medium, FermataKind::Long];
+    let offset = prop_oneof![
+        (0i64..16).prop_map(|k| Rational::new(k, 16)),
+        (0i64..12).prop_map(|k| Rational::new(k, 12)),
+    ];
+    (offset, select(kinds), option::of(0u8..=100)).prop_map(|(offset, kind, gp_length)| Fermata {
+        offset,
+        kind,
+        gp_length,
+    })
 }
 
 pub fn groove() -> impl Strategy<Value = Groove> {
@@ -246,7 +281,7 @@ pub fn note_effects() -> impl Strategy<Value = NoteEffects> {
     (
         any::<[bool; 8]>(),
         0u8..=0x1f,
-        0u8..=0x3f,
+        any::<u8>(),
         option::weighted(0.2, harmonic),
         option::weighted(0.2, bend()),
         option::weighted(0.2, 1u8..=24),
@@ -258,7 +293,11 @@ pub fn note_effects() -> impl Strategy<Value = NoteEffects> {
                 let_ring: flags[1],
                 dead: flags[2],
                 ghost: flags[3],
-                vibrato: flags[4],
+                vibrato: match (flags[4], flags[7]) {
+                    (false, _) => None,
+                    (true, false) => Some(Vibrato::Slight),
+                    (true, true) => Some(Vibrato::Wide),
+                },
                 hammer_pull: flags[5],
                 tapped: flags[6],
                 accent_flags,
@@ -281,6 +320,10 @@ fn note() -> impl Strategy<Value = Note> {
     })
 }
 
+fn octave_sign() -> impl Strategy<Value = OctaveSign> {
+    select(OctaveSign::ALL.to_vec())
+}
+
 fn beat_marks() -> impl Strategy<Value = BeatMarks> {
     (
         0u8..=3,
@@ -289,17 +332,39 @@ fn beat_marks() -> impl Strategy<Value = BeatMarks> {
         option::weighted(0.2, bend()),
         option::of(select(vec![Hairpin::Crescendo, Hairpin::Decrescendo])),
         any::<bool>(),
+        option::weighted(0.3, octave_sign()),
+        technique_marks(),
     )
         .prop_map(
-            |(tremolo_picking, fade, slap, whammy, hairpin, ring_break)| BeatMarks {
+            |(tremolo_picking, fade, slap, whammy, hairpin, ring_break, octave, more)| BeatMarks {
                 tremolo_picking,
                 fade,
                 slap,
                 whammy,
                 hairpin,
+                octave,
                 ring_break,
+                ..more
             },
         )
+}
+
+/// The techniques of a beat that came with #176 and #185.
+fn technique_marks() -> impl Strategy<Value = BeatMarks> {
+    (
+        any::<[bool; 2]>(),
+        option::weighted(0.2, select(vec![Vibrato::Slight, Vibrato::Wide])),
+        option::weighted(0.2, select(Rasgueado::ALL.to_vec())),
+        option::weighted(0.2, select(vec![Golpe::Finger, Golpe::Thumb])),
+    )
+        .prop_map(|(flags, bar_vibrato, rasgueado, golpe)| BeatMarks {
+            slashed: flags[0],
+            legato: flags[1],
+            bar_vibrato,
+            rasgueado,
+            golpe,
+            ..BeatMarks::default()
+        })
 }
 
 fn stroke() -> impl Strategy<Value = Stroke> {
@@ -347,6 +412,8 @@ pub fn beat() -> impl Strategy<Value = Beat> {
         )
 }
 
+const SIMILES: [Simile; 3] = [Simile::Single, Simile::DoubleFirst, Simile::DoubleSecond];
+
 fn bar() -> impl Strategy<Value = Bar> {
     let clef = select(vec![
         Clef::Treble,
@@ -365,7 +432,15 @@ fn bar() -> impl Strategy<Value = Bar> {
                 .collect::<Vec<_>>()
         })
     });
-    (clef, voices).prop_map(|(clef, voices)| Bar { clef, voices })
+    // A sign counts only in a bar without beats, but any bar can store one.
+    let simile = option::weighted(0.3, select(SIMILES.to_vec()));
+    let octave = option::weighted(0.3, octave_sign());
+    (clef, octave, simile, voices).prop_map(|(clef, clef_octave, simile, voices)| Bar {
+        simile,
+        clef_octave,
+        clef,
+        voices,
+    })
 }
 
 pub fn chord() -> impl Strategy<Value = Chord> {
@@ -400,15 +475,25 @@ fn staff() -> impl Strategy<Value = Staff> {
         vec(20u8..=90, 1..=7),
         0u8..=12,
         vec(bar(), MAX_BARS),
+        option::weighted(0.2, 0..MAX_BARS - 1),
         vec(chord(), 0..=2),
     )
-        .prop_map(|(tuning, capo_fret, bars, chords)| Staff {
-            id: PLACEHOLDER,
-            tuning,
-            capo_fret,
-            bars,
-            regions: Vec::new(),
-            chords,
+        .prop_map(|(tuning, capo_fret, mut bars, double, chords)| {
+            // Two halves next to each other are too rare otherwise.
+            if let Some(first) = double {
+                for (bar, half) in bars[first..].iter_mut().zip(&SIMILES[1..]) {
+                    bar.voices.clear();
+                    bar.simile = Some(*half);
+                }
+            }
+            Staff {
+                id: PLACEHOLDER,
+                tuning,
+                capo_fret,
+                bars,
+                regions: Vec::new(),
+                chords,
+            }
         })
 }
 
@@ -490,7 +575,7 @@ pub fn track() -> impl Strategy<Value = Track> {
         instrument(),
         vec(staff(), 1..=2),
         option::weighted(0.2, drum_lanes()),
-        (any::<bool>(), any::<bool>()),
+        any::<[bool; 3]>(),
         (0u16..=Humanize::ADRIAN_MAX, any::<bool>()),
     )
         .prop_map(
@@ -499,7 +584,7 @@ pub fn track() -> impl Strategy<Value = Track> {
                 instrument,
                 staves,
                 drum_lanes,
-                (standard, tab),
+                [standard, tab, slash],
                 (h, a),
             )| {
                 Track {
@@ -510,7 +595,11 @@ pub fn track() -> impl Strategy<Value = Track> {
                     instrument,
                     staves,
                     drum_lanes,
-                    notation: Notation { standard, tab },
+                    notation: Notation {
+                        standard,
+                        tab,
+                        slash,
+                    },
                     humanize: Humanize::DEFAULT.with_adrian(a).with_percent(h),
                 }
             },

@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: Play a song
-description: Listen to a song, loop a passage and practise with metronome, count-in and slower speeds.
+description: Listen to a song, loop a passage and practise with metronome, count-in and other speeds.
 sidebar:
   order: 3
 ---
@@ -68,16 +68,10 @@ click it or press <kbd>F</kbd> to follow the music again. Starting playback also
 
 ## Practise
 
-Next to the **Play** button:
-
-- **Speed:** 25 % to 150 % of the written tempo; the pitch stays the same.
-- **Metronome:** a click on every beat, louder on the first beat of each bar. The slider next to
-  it sets its volume, from silent to +6 dB (double-click for 0 dB); the volume is yours, the same
-  for every song.
-- **Count-in:** one bar of clicks before the music starts.
-
-Speed, metronome and count-in apply from the next **Play**; the metronome's volume at once. Which
-values Taktloft starts with is in the [settings](/getting-started/settings/#playback).
+Next to the **Play** button, **Metronome** switches the click on, and the **speed button** opens
+the speed (10 % to 300 %, or a tempo), the speed trainer, the count-in and the metronome's volume:
+[Practise a passage](/how-to/practise/). While the song plays, <kbd>+</kbd> and <kbd>-</kbd> make
+it faster and slower.
 
 Start in the middle of a held note (a long note, a tie, a note that rings on) and you hear it
 from there, a little quieter the longer it has been ringing; the same at the start of a loop and
@@ -111,7 +105,10 @@ Taktloft plays the techniques written in the song, on guitars and basses with
 - **The whammy bar** dips or dives all the notes of its beat, so a chord moves as one.
 - **Slides** glide to the next note: a *shift* slide strikes it again, a *legato* slide doesn't.
   A slide in starts a little below or above the note; a slide out leaves it and fades.
-- **Vibrato** sets in a moment after the note starts, about a quarter of a semitone either way.
+- **Vibrato** sets in a moment after the note starts, about a quarter of a semitone either way, a wide
+  one half a semitone.
+- **Legato slurs, rasgueados, golpes and pick scrapes** are played too
+  ([Guitar techniques](/how-to/guitar-techniques/)).
 - **Trills** alternate with the trill's fret in sixteenths (thirty-seconds on notes shorter than
   a quarter). **Tremolo picking** strikes the note again in eighths, sixteenths or
   thirty-seconds, as many as the slashes on the stem (on a whole note, above or below the

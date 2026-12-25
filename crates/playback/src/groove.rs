@@ -25,6 +25,9 @@ pub struct BarFeel {
     /// The bar's length in whole notes: a template shifts the bar line as it shifts the bar's
     /// first note, so notes ending on the line stay joined to the next bar.
     pub length: Rational,
+    /// Where in the meter the bar starts: a pickup bar has the end of a bar's feel
+    /// ([`Score::pickup_gap`]), every other bar starts at 0. `length` counts from 0 as well.
+    pub gap: Rational,
 }
 
 impl BarFeel {
@@ -34,24 +37,31 @@ impl BarFeel {
             triplet: TripletFeel::None,
             groove: None,
             length,
+            gap: Rational::ZERO,
         }
     }
 
     /// The feel of the master bar at `bar`: its section's groove if it has one, else its
     /// triplet feel.
     pub fn of(score: &Score, bar: usize, length: Rational) -> BarFeel {
+        let gap = score.pickup_gap(bar);
         BarFeel {
             triplet: score
                 .master_bars
                 .get(bar)
                 .map_or(TripletFeel::None, |b| b.triplet_feel),
             groove: score.section_at(bar).and_then(|s| s.groove),
-            length,
+            length: length + gap,
+            gap,
         }
     }
 
     /// Where `offset` (whole notes from the bar start) is played.
     pub fn place(&self, offset: Rational) -> Rational {
+        self.place_in_meter(offset + self.gap) - self.gap
+    }
+
+    fn place_in_meter(&self, offset: Rational) -> Rational {
         let Some(groove) = &self.groove else {
             return swing::apply(self.triplet, offset);
         };
@@ -88,7 +98,7 @@ impl BarFeel {
             return 100;
         };
         let table = template.table();
-        let (index, fraction) = step_position(offset, table.step, table.steps.len());
+        let (index, fraction) = step_position(offset + self.gap, table.step, table.steps.len());
         if !fraction.is_zero() {
             return 100;
         }
@@ -119,6 +129,7 @@ mod tests {
             triplet: TripletFeel::Dotted16th,
             groove: Some(groove),
             length: Rational::ONE,
+            gap: Rational::ZERO,
         }
     }
 
@@ -129,6 +140,22 @@ mod tests {
             template: None,
             amount: 100,
         })
+    }
+
+    #[test]
+    fn a_pickup_has_the_loudness_of_the_end_of_the_bar() {
+        let feel = BarFeel {
+            gap: Rational::new(1, 16),
+            ..feel(Groove {
+                grid: SwingGrid::Eighth,
+                swing: Groove::straight(),
+                template: Some(GrooveTemplate::Funk16ths),
+                amount: 100,
+            })
+        };
+        // The second, third, fourth and first sixteenth of a beat.
+        let gains = [0, 1, 2, 3].map(|n| feel.gain(Rational::new(n, 16)));
+        assert_eq!(gains, [62, 100, 66, 112]);
     }
 
     #[test]
@@ -174,6 +201,7 @@ mod tests {
             triplet: TripletFeel::Triplet8th,
             groove: Some(Groove::default()),
             length: Rational::ONE,
+            gap: Rational::ZERO,
         };
         assert_eq!(straight.place(Rational::new(1, 8)), Rational::new(1, 8));
         let plain = BarFeel {

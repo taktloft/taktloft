@@ -145,7 +145,11 @@ pub fn change_instrument(
                 fret: capo,
             });
         }
-        if staff.bars.iter().any(|bar| bar.clef != setup.clef) {
+        if staff
+            .bars
+            .iter()
+            .any(|bar| bar.bar_clef() != setup.clef.into())
+        {
             ops.push(Op::SetClef {
                 staff: staff.id,
                 clef: setup.clef,

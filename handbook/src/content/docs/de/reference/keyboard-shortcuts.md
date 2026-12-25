@@ -70,8 +70,8 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Strg</kbd>+<kbd>+</kbd> | Vergrößern ([Mehr](/de/getting-started/settings/)) |
 | <kbd>Strg</kbd>+<kbd>-</kbd> | Verkleinern ([Mehr](/de/getting-started/settings/)) |
 | <kbd>Strg</kbd>+<kbd>0</kbd> | Die Noten auf die Standardgröße zurücksetzen ([Mehr](/de/getting-started/settings/)) |
-| <kbd>+</kbd> | Notenwert um eine Stufe verkürzen ([Mehr](/de/how-to/enter-tab/)) |
-| <kbd>-</kbd> | Notenwert um eine Stufe verlängern ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>+</kbd> | Notenwert um eine Stufe verkürzen; beim Abspielen: schneller ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>-</kbd> | Notenwert um eine Stufe verlängern; beim Abspielen: langsamer ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>.</kbd> | Notenwert punktieren (nochmal: Punktierung entfernen) ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Umschalt</kbd>+<kbd>T</kbd> | Triole machen (nochmal: entfernen) ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>T</kbd> | Haltebogen zur vorigen Note setzen, oder diese Note kopieren und mit Haltebogen verbinden ([Mehr](/de/how-to/enter-tab/)) |
@@ -98,6 +98,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>P</kbd> | Palm Mute ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>I</kbd> | Ausklingen lassen ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Umschalt</kbd>+<kbd>I</kbd> | Ausklingen beenden ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>Umschalt</kbd>+<kbd>H</kbd> | Fermate: alle Spuren halten hier ([Mehr](/how-to/fermatas/)) |
 | <kbd>X</kbd> | Dead Note (gedämpfte Note) ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>G</kbd> | Ghost Note ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>W</kbd> | Vibrato ([Mehr](/de/how-to/enter-tab/)) |
@@ -157,7 +158,9 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>F8</kbd> | Das Mischpult zeigen und fokussieren, oder ausblenden, wenn es den Fokus hat ([Mehr](/de/getting-started/panels/)) |
 | <kbd>F9</kbd> | Die Spurübersicht zeigen und fokussieren, oder ausblenden, wenn sie den Fokus hat ([Mehr](/de/getting-started/panels/)) |
 | <kbd>Strg</kbd>+<kbd>,</kbd> | Die Einstellungen zeigen und fokussieren, oder ausblenden, wenn sie den Fokus haben ([Mehr](/de/getting-started/settings/)) |
+| <kbd>F3</kbd> | Das Instrument (Griffbrett, Klaviatur oder Schlagzeug) zeigen und fokussieren, oder ausblenden, wenn es den Fokus hat ([Mehr](/how-to/instrument-view/)) |
 | <kbd>F4</kbd> | Die Automationsspuren zeigen und fokussieren, oder ausblenden, wenn sie den Fokus haben ([Mehr](/de/how-to/automation/)) |
+| <kbd>F10</kbd> | Das Stimmgerät zeigen und fokussieren, oder ausblenden, wenn es den Fokus hat ([Mehr](/how-to/tune/)) |
 | – | Seite und Stil zeigen und den Fokus dorthin setzen, oder ausblenden, wenn der Fokus dort ist ([Mehr](/de/how-to/stylesheet/)) |
 | <kbd>Umschalt</kbd>+<kbd>F1</kbd> | Den Reiter Note des Bereichs Bearbeiten zeigen ([Mehr](/de/getting-started/inspector/)) |
 | <kbd>Umschalt</kbd>+<kbd>F2</kbd> | Den Reiter Takt des Bereichs Bearbeiten zeigen ([Mehr](/de/getting-started/inspector/)) |

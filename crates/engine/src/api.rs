@@ -14,7 +14,7 @@
 
 mod reads;
 
-use model::{Duration, Dynamic, Id, NoteValue, Tuplet};
+use model::{Duration, Dynamic, Id, NoteValue, Ratio, Tuplet};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 use ts_rs::TS;
@@ -158,6 +158,9 @@ pub struct DurationJson {
     pub dots: u8,
     #[serde(default)]
     pub tuplet: Option<[u8; 2]>,
+    /// The tuplet that `tuplet` is inside of (#181): `[5, 4]` for a triplet in a quintuplet.
+    #[serde(default)]
+    pub outer_tuplet: Option<[u8; 2]>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, TS)]
@@ -190,6 +193,16 @@ pub enum MeterChange {
     Remove,
     /// Makes the local bars add up to the master bars again.
     Fix,
+}
+
+/// A clef as it is written.
+#[derive(Clone, Debug, Deserialize, Serialize, TS)]
+pub struct ClefJson {
+    #[ts(type = "ClefName")]
+    pub name: String,
+    /// How many octaves the notes sound above what is written: -1 with a small 8 under the
+    /// clef, 2 with a 15 over it.
+    pub octaves: i32,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, TS)]
@@ -250,7 +263,10 @@ pub struct PartialNoteFx {
     pub let_ring: Option<bool>,
     pub dead: Option<bool>,
     pub ghost: Option<bool>,
-    pub vibrato: Option<bool>,
+    /// By hand; `null` for none.
+    #[serde(default, deserialize_with = "double_option")]
+    #[ts(optional, type = "VibratoName | null")]
+    pub vibrato: Option<Option<String>>,
     pub hammer_pull: Option<bool>,
     pub tapped: Option<bool>,
     pub tied: Option<bool>,
@@ -262,6 +278,10 @@ pub struct PartialNoteFx {
     /// "none", "shift" or "legato".
     #[ts(optional, type = r#""none" | "shift" | "legato""#)]
     pub slide: Option<String>,
+    /// The pick scrapes along the string, `null` for none (#185).
+    #[serde(default, deserialize_with = "double_option")]
+    #[ts(optional, type = r#""down" | "up" | null"#)]
+    pub pick_scrape: Option<Option<String>>,
     #[serde(default, deserialize_with = "double_option")]
     pub harmonic: Option<Option<String>>,
     pub bend: Option<bool>,
@@ -286,6 +306,11 @@ pub struct PartialBeatFx {
     pub tremolo_picking: Option<u8>,
     /// A ring break on the beat (#697).
     pub ring_break: Option<bool>,
+    /// A fermata where the beat starts, `null` for none (#175). A selection has one, on its last
+    /// beat.
+    #[serde(default, deserialize_with = "double_option")]
+    #[ts(optional, type = "FermataName | null")]
+    pub fermata: Option<Option<String>>,
     #[serde(default, deserialize_with = "double_option")]
     pub stroke: Option<Option<String>>,
     /// How long the strum takes from its first string to its last, in ticks of 960 a quarter
@@ -303,6 +328,11 @@ pub struct PartialBeatFx {
     /// "crescendo" or "decrescendo", `null` for none.
     #[serde(default, deserialize_with = "double_option")]
     pub hairpin: Option<Option<String>>,
+    /// The octave sign (#178), `null` for none. The notes sound as before: they are written an
+    /// octave or two away.
+    #[serde(default, deserialize_with = "double_option")]
+    #[ts(optional, type = "OctaveName | null")]
+    pub octave: Option<Option<String>>,
     #[serde(default, deserialize_with = "double_option")]
     pub slap: Option<Option<String>>,
     #[serde(default, deserialize_with = "double_option")]
@@ -314,6 +344,23 @@ pub struct PartialBeatFx {
     /// below the pitch), `null` for none.
     #[serde(default, deserialize_with = "double_option")]
     pub whammy_points: Option<Option<Vec<[f32; 2]>>>,
+    /// The beat is written with slash noteheads (#176).
+    pub slashed: Option<bool>,
+    /// A vibrato with the whammy bar, `null` for none (#185).
+    #[serde(default, deserialize_with = "double_option")]
+    #[ts(optional, type = "VibratoName | null")]
+    pub bar_vibrato: Option<Option<String>>,
+    /// The pattern of a rasgueado, `null` for none.
+    #[serde(default, deserialize_with = "double_option")]
+    #[ts(optional, type = "RasgueadoName | null")]
+    pub rasgueado: Option<Option<String>>,
+    /// The finger of a knock on the guitar's top, `null` for none.
+    #[serde(default, deserialize_with = "double_option")]
+    #[ts(optional, type = "GolpeName | null")]
+    pub golpe: Option<Option<String>>,
+    /// A slur for legato playing: from a beat to the one after it, or over several beats of a
+    /// selection.
+    pub legato: Option<bool>,
 }
 
 /// A chord to add or to replace (`id` set). Strings are lowest first, `null` is a string that
@@ -368,6 +415,13 @@ pub struct PartialBarJson {
     pub double_bar: Option<bool>,
     /// No meter from here to the next bar without it (#139).
     pub free_time: Option<bool>,
+    /// Makes the song's first bar a pickup bar, or a whole bar again; refused elsewhere.
+    pub pickup: Option<bool>,
+    /// The simile sign (#179) of the target's bars in its staves, in place of their notes;
+    /// `null` takes the signs away.
+    #[serde(default, deserialize_with = "double_option")]
+    #[ts(optional, type = "SimileName | null")]
+    pub simile: Option<Option<String>>,
     /// The text above the bar's first beat, in the target's staff and voice (#138).
     pub text: Option<String>,
 }
@@ -389,8 +443,8 @@ pub struct PartialTrackJson {
     /// saved with the lanes in the same step; without `drumLanes`, with the saved ones.
     #[ts(optional, type = "Array<DrumGroupId>")]
     pub drum_collapsed: Option<Vec<String>>,
-    /// Which notation the track shows (issue #141).
-    pub notation: Option<NotationJson>,
+    /// Which notation the track shows (issue #141); what is absent stays as it is.
+    pub notation: Option<PartialNotationJson>,
     /// How much the track's player varies timing, strength and touch, in percent, 0 (exact)
     /// to 100; a new track starts at 50 (#606).
     pub humanize: Option<u16>,
@@ -411,11 +465,21 @@ pub struct PartialTrackJson {
     pub instrument: Option<String>,
 }
 
-/// Which notation a track shows: standard notation, tab or both (issue #141).
-#[derive(Clone, Copy, Debug, Deserialize, Serialize, TS)]
+/// Which notation a track shows: standard notation, tab or both (issue #141), and a staff of
+/// slashes with the rhythm (#176).
+#[derive(Clone, Copy, Debug, Serialize, TS)]
 pub struct NotationJson {
     pub standard: bool,
     pub tab: bool,
+    pub slash: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, TS)]
+#[ts(optional_fields = nullable)]
+pub struct PartialNotationJson {
+    pub standard: Option<bool>,
+    pub tab: Option<bool>,
+    pub slash: Option<bool>,
 }
 
 /// A lane of the drum grid: `{"piece": index}` of the track's kit, or `{"midi": note}` for a
@@ -537,6 +601,9 @@ pub struct Changes {
     pub beat_effects: Option<PartialBeatFx>,
     pub time_signature: Option<SignatureChange<[u8; 2]>>,
     pub key_signature: Option<SignatureChange<KeyJson>>,
+    /// The clef (#177) of the target's bar in its staff; with several bars selected, of those
+    /// in the selection's staves, whatever `scope` is.
+    pub clef: Option<SignatureChange<ClefJson>>,
     /// Polymeter: the meter of the target's staff.
     pub meter: Option<MeterChange>,
     /// `null` removes the tempo change at the target's bar.
@@ -710,6 +777,17 @@ pub const VALUE_NAMES: [&str; 11] = [
 pub const DYNAMIC_NAMES: [&str; 8] = ["ppp", "pp", "p", "mp", "mf", "f", "ff", "fff"];
 
 /// The names of [`model::DirectionTarget`] in the inspector's JSON, in the enum's order.
+/// The clefs, in the order of [`model::Clef`].
+pub const CLEF_NAMES: [&str; 5] = ["treble", "bass", "alto", "tenor", "neutral"];
+/// The octave signs, in the order of [`model::OctaveSign`].
+pub const OCTAVE_NAMES: [&str; 4] = ["8va", "8vb", "15ma", "15mb"];
+/// How wide a vibrato is, and the finger of a golpe ([`model::Vibrato`], [`model::Golpe`]).
+pub const VIBRATO_NAMES: [&str; 2] = ["slight", "wide"];
+pub const GOLPE_NAMES: [&str; 2] = ["finger", "thumb"];
+/// The simile signs: over one bar or over two (#179).
+pub const SIMILE_NAMES: [&str; 2] = ["single", "double"];
+/// The fermatas, in the order of [`model::FermataKind`].
+pub const FERMATA_NAMES: [&str; 3] = ["short", "medium", "long"];
 pub const TARGET_NAMES: [&str; 5] = ["coda", "doubleCoda", "segno", "segnoSegno", "fine"];
 
 /// The names of [`model::DirectionJump`] in the inspector's JSON, in the enum's order.
@@ -751,6 +829,7 @@ pub fn duration_json(d: Duration) -> DurationJson {
         value: VALUE_NAMES[d.value as usize].into(),
         dots: d.dots,
         tuplet: d.tuplet.map(|t| [t.actual, t.normal]),
+        outer_tuplet: d.tuplet.and_then(|t| t.outer).map(|t| [t.actual, t.normal]),
     }
 }
 
@@ -764,10 +843,24 @@ pub fn parse_duration(d: &DurationJson) -> Result<Duration, Error> {
     if d.dots > 3 {
         return Err(Error::Request("too many dots".into()));
     }
-    let tuplet = match d.tuplet {
-        Some([actual, normal]) if actual >= 2 && normal >= 1 => Some(Tuplet { actual, normal }),
-        Some(_) => return Err(Error::Request("not a tuplet".into())),
-        None => None,
+    let ratio = |pair: Option<[u8; 2]>| match pair {
+        Some([actual, normal]) if actual >= 2 && normal >= 1 => {
+            Ok(Some(Ratio::new(actual, normal)))
+        }
+        Some(_) => Err(Error::Request("not a tuplet".into())),
+        None => Ok(None),
+    };
+    let tuplet = match (ratio(d.tuplet)?, ratio(d.outer_tuplet)?) {
+        (None, None) => None,
+        (Some(inner), outer) => Some(Tuplet {
+            outer,
+            ..Tuplet::new(inner.actual, inner.normal)
+        }),
+        (None, Some(_)) => {
+            return Err(Error::Request(
+                "an outer tuplet without an inner one".into(),
+            ));
+        }
     };
     Ok(Duration {
         value,

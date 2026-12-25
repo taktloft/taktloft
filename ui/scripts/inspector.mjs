@@ -64,6 +64,7 @@ await key("Control+z");
 
 // Bend presets and the whammy bar through the inspector's selects.
 {
+  await openFold("note.curves");
   const notes = page.locator(".note-tab .edit-details");
   const bendKind = notes.locator('select[data-field="bend"]');
   await bendKind.waitFor({ timeout: 3000 });
@@ -89,14 +90,13 @@ await key("Control+z");
   await key("Control+z");
   check("undo takes the bend steps back", (await inspect()).notes.bendPreset === null);
 
-  await openFold("note.whammy");
-  const whammyKind = page.locator('[data-section="note.whammy"] select[data-field="whammy"]');
+  const whammyKind = page.locator('[data-section="note.curves"] select[data-field="whammy"]');
   await whammyKind.waitFor({ timeout: 3000 });
   await whammyKind.selectOption("dip");
   await settle();
   let whammy = (await inspect()).beats.whammy;
   check("a whammy-bar dip of a whole tone", whammy?.kind === "dip" && whammy.amount === 100, whammy);
-  await page.locator('[data-section="note.whammy"] select[data-field="whammy-amount"]').selectOption("200");
+  await page.locator('[data-section="note.curves"] select[data-field="whammy-amount"]').selectOption("200");
   await settle();
   whammy = (await inspect()).beats.whammy;
   check("its size changed to 2 tones", whammy?.kind === "dip" && whammy.amount === 200, whammy);
@@ -246,7 +246,9 @@ check("with the bar's fields", (await page.locator('[data-section="bar.fields"]'
 // The other sections fill in a moment after the fields.
 const countIs = async (selector, n) => (await poll(async () => (await page.locator(selector).count()) === n, { timeout: 5000 })) !== null;
 check("and the bar actions", await countIs('[data-section="bar.actions"] .palette-button', 3));
-check("the time signature has presets", await countIs('select[data-field="time-presets"]', 1));
+await page.click('.staff-tile[data-field="time"]');
+check("the time signature has presets", (await page.locator('.edit-popover [data-field="time-presets"] button').count()) >= 8);
+await page.keyboard.press("Escape");
 
 // Repeats, endings, navigation marks and jumps through the bar section's controls.
 {
@@ -257,18 +259,18 @@ check("the time signature has presets", await countIs('select[data-field="time-p
   check("the Segno button sets the mark", (await barInfo()).targets.join() === "segno", (await barInfo()).targets);
   // The section follows once the inspector refreshes (after typing pauses).
   const pressed = await bar
-    .locator('button[aria-pressed="true"]', { hasText: /^Segno$/ })
+    .locator('button[aria-pressed="true"][aria-label="Segno"]')
     .waitFor({ timeout: 2000 })
     .then(() => true, () => false);
   check("and shows it pressed", pressed);
   await bar.getByRole("button", { name: "Played on pass 2" }).click();
   await settle();
   check("an ending on pass 2", (await barInfo()).alternateEndings === 2, (await barInfo()).alternateEndings);
-  await bar.getByRole("group", { name: "Jump at the bar's end" }).count();
-  await bar.locator("select").filter({ has: page.locator('option[value="dalSegnoAlCoda"]') }).selectOption("dalSegnoAlCoda");
+  await bar.locator('.palette-group[data-group="signs"] .palette-button[aria-haspopup]').click();
+  await page.locator(".edit-popover").getByRole("button", { name: "D.S. al Coda", exact: true }).click();
   await settle();
-  check("a jump from the list", (await barInfo()).jumps.join() === "dalSegnoAlCoda", (await barInfo()).jumps);
-  await bar.getByLabel("Repeat end").check();
+  check("a jump from the box of all signs", (await barInfo()).jumps.join() === "dalSegnoAlCoda", (await barInfo()).jumps);
+  await bar.getByRole("button", { name: "Repeat end" }).click();
   await settle();
   const times = bar.getByRole("spinbutton", { name: "Played (times)" });
   await times.fill("4");

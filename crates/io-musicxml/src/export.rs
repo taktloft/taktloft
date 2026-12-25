@@ -10,15 +10,19 @@
 use std::collections::{BTreeSet, HashMap};
 
 use model::{
-    Clef, Dynamic, ExportIssue, Hairpin, Id, InstrumentKind, KeySignature, NotePitch, Score, Staff,
-    StrokeKind, Track,
+    BarClef, Clef, Dynamic, ExportIssue, FermataKind, Hairpin, Id, InstrumentKind, KeySignature,
+    MasterBar, Notation, NotePitch, OctaveSign, Score, Simile, Staff, StrokeKind, Track,
+    tuplet_groups,
 };
 use timing::{Rational, TimeSignature};
 
 use crate::directions::{self, Place, Swing};
 use crate::links::Links;
 use crate::measures::{Changed, Measure, Piece, measures};
-use crate::notes::{BeatContext, Bracket, StaffContext, Syllable, drum_id, step_name, write_beat};
+use crate::notes::{
+    BeatContext, Bracket, StaffContext, Syllable, drum_id, step_name, write_beat, write_fermata,
+};
+use crate::octaves;
 use crate::write::Xml;
 
 const HEAD: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?>\n\
@@ -77,17 +81,19 @@ pub fn export(
 
 fn only(mut score: Score, tracks: Option<&[usize]>) -> Score {
     if let Some(wanted) = tracks {
-        let mut index = 0;
-        score.tracks.retain(|_| {
-            index += 1;
-            wanted.contains(&(index - 1))
-        });
+        score.keep_tracks(wanted);
     }
     score
 }
 
+/// The fermata at a place in a bar.
+fn fermata_at(bar: &MasterBar, at: Rational) -> Option<FermataKind> {
+    let found = bar.fermatas.iter().find(|f| f.offset == at);
+    found.map(|f| f.kind)
+}
+
 /// What of the song a MusicXML file can't hold as it is.
-pub fn issues(score: &Score, tracks: Option<&[usize]>) -> BTreeSet<ExportIssue> {
+pub fn issues(score: &Score, tracks: Option<&[usize]>, staves: Staves) -> BTreeSet<ExportIssue> {
     let mut found = BTreeSet::new();
     let mut add = |issue, is: bool| {
         if is {
@@ -112,8 +118,21 @@ pub fn issues(score: &Score, tracks: Option<&[usize]>) -> BTreeSet<ExportIssue> 
         !lane.points.is_empty() && track.is_none_or(|id| chosen.iter().any(|t| t.id == id))
     };
     add(ExportIssue::Automation, score.automation.iter().any(moves));
-    for staff in chosen.iter().flat_map(|t| &t.staves) {
-        let (_, changed) = measures(score, staff);
+    // The places in each bar where the file has a note or a rest that a fermata can be over.
+    let mut starts: Vec<BTreeSet<Rational>> =
+        vec![[Rational::ZERO].into(); score.master_bars.len()];
+    let written = chosen
+        .iter()
+        .flat_map(|t| t.staves.iter().map(move |s| (t, s)));
+    for (track, staff) in written {
+        let shown = shown(track, staff, staves);
+        // A staff of tab alone says the pitches by its frets.
+        let only_tab = !shown.standard && !shown.slash;
+        let (written, changed) = measures(score, staff);
+        for (starts, measure) in starts.iter_mut().zip(&written) {
+            let pieces = measure.voices.iter().flatten();
+            starts.extend(pieces.filter(|p| p.first).map(|p| p.at));
+        }
         add(ExportIssue::MeterRegions, changed.regions);
         add(ExportIssue::OverfullBars, changed.overfull);
         for beat in score
@@ -122,6 +141,10 @@ pub fn issues(score: &Score, tracks: Option<&[usize]>) -> BTreeSet<ExportIssue> 
             .flat_map(|bar| bar.bar.beats())
         {
             add(ExportIssue::RingBreaks, beat.marks.ring_break);
+            add(
+                ExportIssue::OctaveSigns,
+                only_tab && beat.marks.octave.is_some(),
+            );
             let strum = beat.stroke.is_some_and(|s| match s.kind {
                 StrokeKind::Brush { length, early } => !length.is_zero() || early > 0,
                 _ => false,
@@ -145,6 +168,12 @@ pub fn issues(score: &Score, tracks: Option<&[usize]>) -> BTreeSet<ExportIssue> 
                 );
             }
         }
+    }
+    for ((index, bar), starts) in score.master_bars.iter().enumerate().zip(&starts) {
+        let length = score.bar_length(index);
+        let mut fermatas = bar.fermatas.iter().filter(|f| f.offset < length);
+        let lost = fermatas.any(|f| !starts.contains(&f.offset));
+        add(ExportIssue::Fermatas, lost);
     }
     found
 }
@@ -278,7 +307,10 @@ struct Written<'a> {
     /// Which of the track's staves it is.
     source: usize,
     tab: bool,
-    /// The second one with the same notes: marks are only on the first.
+    /// It shows slashes instead of its notes.
+    slash: bool,
+    /// Another one with the same notes: marks are only on the standard notation, or else on the
+    /// tab.
     copy: bool,
 }
 
@@ -287,6 +319,9 @@ struct Written<'a> {
 struct VoiceState {
     dynamic: Option<Dynamic>,
     hairpin: Option<Hairpin>,
+    octave: Option<OctaveSign>,
+    /// A legato slur goes on from the last beat.
+    slur: bool,
     palm_mute: bool,
     /// Per lyric line, whether the last syllable has a hyphen.
     inside_word: HashMap<usize, bool>,
@@ -325,23 +360,39 @@ fn divisions(times: impl Iterator<Item = Rational>) -> i64 {
     found
 }
 
+/// What the file shows of a staff.
+fn shown(track: &Track, staff: &Staff, staves: Staves) -> Notation {
+    let fretted = track.instrument.kind == InstrumentKind::Fretted && !staff.tuning.is_empty();
+    match staves {
+        Staves::Shown => track.notation.shown(fretted),
+        Staves::Tab if fretted => Notation::TAB_ONLY,
+        Staves::Standard | Staves::Tab => Notation::STANDARD_ONLY,
+    }
+}
+
 impl<'a> Part<'a> {
     fn new(score: &'a Score, track: &'a Track, index: usize, staves: Staves) -> Part<'a> {
         let mut written = Vec::new();
         for (source, staff) in track.staves.iter().enumerate() {
-            let fretted =
-                track.instrument.kind == InstrumentKind::Fretted && !staff.tuning.is_empty();
-            let (standard, tab) = match staves {
-                Staves::Shown => track.notation.shown(fretted),
-                Staves::Standard => (true, false),
-                Staves::Tab => (!fretted, fretted),
-            };
+            let shown = shown(track, staff, staves);
+            let (standard, tab) = (shown.standard, shown.tab);
+            // One staff of slashes above a grand staff, as in the layout.
+            if shown.slash && (source == 0 || !standard) {
+                written.push(Written {
+                    staff,
+                    source,
+                    tab: false,
+                    slash: true,
+                    copy: standard || tab,
+                });
+            }
             for (is, tab) in [(standard, false), (tab, true)] {
                 if is {
                     written.push(Written {
                         staff,
                         source,
                         tab,
+                        slash: false,
                         copy: tab && standard,
                     });
                 }
@@ -359,10 +410,7 @@ impl<'a> Part<'a> {
             .flat_map(|m| m.voices.iter().flatten());
         let times = pieces.flat_map(|p| [p.at, p.length]);
         let tempo = score.tempo_changes.iter().map(|c| c.offset);
-        let bars = score
-            .master_bars
-            .iter()
-            .map(|b| b.time_signature.bar_length());
+        let bars = score.bar_lengths().into_iter();
         Part {
             divisions: divisions(bars.chain(tempo).chain(times)),
             links: track.staves.iter().map(|s| Links::of(score, s)).collect(),
@@ -394,13 +442,18 @@ impl<'a> Part<'a> {
             let Some(bar) = self.score.master_bars.get(index) else {
                 break;
             };
-            xml.start("measure", &[("number", &(index + 1).to_string())]);
+            let number = self.score.bar_number(index).to_string();
+            let mut attributes = vec![("number", number.as_str())];
+            if self.score.is_pickup(index) {
+                attributes.push(("implicit", "yes"));
+            }
+            xml.start("measure", &attributes);
             self.write_left(xml, index);
             self.write_attributes(xml, index, &mut last);
             if self.index == 0 {
                 self.write_song(xml, index, &mut last);
             }
-            let end = self.units(bar.time_signature.bar_length());
+            let end = self.units(self.score.bar_length(index));
             let mut cursor = 0;
             for (staff, written) in self.written.iter().enumerate() {
                 let measure = self.measures.get(written.source).and_then(|m| m.get(index));
@@ -417,21 +470,17 @@ impl<'a> Part<'a> {
                     let state = state.entry((staff, slot)).or_default();
                     cursor = 0;
                     if pieces.is_empty() {
-                        self.write_bar_rest(xml, staff, end);
+                        self.write_bar_rest(xml, staff, end, fermata_at(bar, Rational::ZERO));
                         cursor = end;
                         continue;
                     }
-                    self.write_voice(
-                        xml,
-                        (staff, slot),
-                        pieces,
-                        bar.key_signature,
-                        state,
-                        &mut cursor,
-                    );
+                    self.write_voice(xml, (staff, slot), pieces, bar, state, &mut cursor);
                     let next = self.measures.get(written.source);
                     let next = next.and_then(|m| m.get(index + 1)?.voices.get(slot));
                     let ends = next.is_none_or(Vec::is_empty);
+                    if ends && state.octave.take().is_some() {
+                        octaves::write(xml, None, slot + 1, self.place(staff, slot));
+                    }
                     if ends && state.hairpin.take().is_some() && !written.copy {
                         directions::wedge(xml, None, slot + 1, self.place(staff, slot));
                     }
@@ -539,18 +588,24 @@ impl<'a> Part<'a> {
         let drums = self.track.instrument.kind == InstrumentKind::Drums;
         let key = Some(bar.key_signature);
         let time = Some((bar.time_signature, bar.free_time));
-        let clefs: Vec<Clef> = self
+        let clefs: Vec<BarClef> = self
             .written
             .iter()
             .map(|w| {
                 let measure = self.measures.get(w.source).and_then(|m| m.get(index));
-                measure.map_or(Clef::Treble, |m| m.clef)
+                measure.map_or(BarClef::default(), |m| m.clef)
             })
             .collect();
         let new_key = last.key != key;
         let new_time = last.time != time;
         let new_clefs = last.clefs != clefs;
-        if !first && !new_key && !new_time && !new_clefs {
+        // For how many bars the simile sign of each staff is.
+        let sign = |w: &Written| self.measures.get(w.source)?.get(index)?.simile;
+        let similes = self.written.iter().map(|w| sign(w).map(Simile::back));
+        let similes: Vec<Option<usize>> = similes.collect();
+        last.similes.resize(similes.len(), None);
+        let new_similes = last.similes != similes;
+        if !first && !new_key && !new_time && !new_clefs && !new_similes {
             return;
         }
         xml.start("attributes", &[]);
@@ -583,7 +638,7 @@ impl<'a> Part<'a> {
         if first && self.written.len() > 1 {
             xml.text("staves", self.written.len());
         }
-        let octave = self.track.instrument.written_octave_up();
+        let octave_up = self.track.instrument.written_octave_up();
         for (staff, (written, clef)) in self.written.iter().zip(&clefs).enumerate() {
             let same = last.clefs.get(staff) == Some(clef);
             if same || (written.tab && !first) {
@@ -597,7 +652,7 @@ impl<'a> Part<'a> {
                 &[]
             };
             xml.inside("clef", attributes, |xml| {
-                let (sign, line) = match clef {
+                let (sign, line) = match clef.clef {
                     _ if written.tab => ("TAB", 5),
                     _ if drums => ("percussion", 0),
                     Clef::Treble => ("G", 2),
@@ -610,16 +665,32 @@ impl<'a> Part<'a> {
                 if line > 0 {
                     xml.text("line", line);
                 }
-                if octave && !written.tab && sign != "percussion" {
-                    xml.text("clef-octave-change", -1);
+                let octaves = clef.octaves(octave_up);
+                if octaves != 0 && !written.tab && sign != "percussion" {
+                    xml.text("clef-octave-change", octaves);
                 }
             });
         }
         if first {
             self.write_strings(xml);
         }
+        for (staff, written) in self.written.iter().enumerate() {
+            if first && written.slash {
+                let number = (staff + 1).to_string();
+                let several = self.written.len() > 1;
+                let attributes = several.then_some(("number", number.as_str()));
+                let attributes: Vec<_> = attributes.into_iter().collect();
+                xml.inside("measure-style", &attributes, |xml| {
+                    xml.empty("slash", &[("type", "start"), ("use-stems", "yes")]);
+                });
+            }
+        }
+        for (staff, (&before, &now)) in last.similes.iter().zip(&similes).enumerate() {
+            crate::similes::write(xml, self.staff_number(staff).map(|_| staff), before, now);
+        }
         xml.end();
         (last.key, last.time, last.clefs) = (key, time, clefs);
+        last.similes = similes;
     }
 
     /// The tuning and the capo of the staves that have strings.
@@ -715,13 +786,22 @@ impl<'a> Part<'a> {
         });
     }
 
-    fn write_bar_rest(&self, xml: &mut Xml, staff: usize, duration: i64) {
+    fn write_bar_rest(
+        &self,
+        xml: &mut Xml,
+        staff: usize,
+        duration: i64,
+        fermata: Option<FermataKind>,
+    ) {
         xml.inside("note", &[], |xml| {
             xml.empty("rest", &[("measure", "yes")]);
             xml.text("duration", duration);
             xml.text("voice", Self::voice_number(staff, 0));
             if let Some(number) = self.staff_number(staff) {
                 xml.text("staff", number);
+            }
+            if fermata.is_some() {
+                xml.inside("notations", &[], |xml| write_fermata(xml, fermata));
             }
         });
     }
@@ -731,7 +811,7 @@ impl<'a> Part<'a> {
         xml: &mut Xml,
         (staff, slot): (usize, usize),
         pieces: &[Piece],
-        key: KeySignature,
+        bar: &MasterBar,
         state: &mut VoiceState,
         cursor: &mut i64,
     ) {
@@ -750,7 +830,8 @@ impl<'a> Part<'a> {
             drums: &self.track.instrument.drum_pieces,
             links,
             // With the tab below, the numbers would be there twice.
-            strings: written.tab || !self.written.iter().any(|w| w.copy),
+            strings: written.tab
+                || !(written.slash && written.copy || self.written.iter().any(|w| w.tab && w.copy)),
             staff: self.staff_number(staff),
             part: self.index + 1,
             units: &units,
@@ -759,7 +840,7 @@ impl<'a> Part<'a> {
         let brackets = brackets(pieces);
         // A grace note without a note is nothing.
         let real = |piece: &Piece| piece.beat.grace.is_none() || !piece.beat.is_rest();
-        for (piece, bracket) in pieces.iter().zip(brackets).filter(|(p, _)| real(p)) {
+        for (piece, brackets) in pieces.iter().zip(brackets).filter(|(p, _)| real(p)) {
             let at = units(piece.at);
             if at > *cursor {
                 self.write_forward(xml, (staff, slot), at - *cursor);
@@ -773,10 +854,18 @@ impl<'a> Part<'a> {
             } else {
                 Vec::new()
             };
+            let slurred = state.slur;
+            if piece.first && piece.beat.grace.is_none() {
+                state.slur = piece.beat.marks.legato;
+            }
             let beat = BeatContext {
+                slur: (slurred, state.slur, slot),
                 voice: Self::voice_number(staff, slot),
-                key,
-                bracket,
+                key: bar.key_signature,
+                brackets: &brackets,
+                fermata: (piece.first && piece.beat.grace.is_none())
+                    .then(|| fermata_at(bar, piece.at))
+                    .flatten(),
                 syllables: &syllables,
             };
             write_beat(xml, piece, &context, &beat);
@@ -803,6 +892,16 @@ impl<'a> Part<'a> {
         }
         if !beat.text.trim().is_empty() {
             directions::words(xml, beat.text.trim(), place);
+        }
+        // The strings of a tab need no sign.
+        if beat.marks.octave != state.octave && !written.tab {
+            if state.octave.is_some() {
+                octaves::write(xml, None, slot + 1, place);
+            }
+            if beat.marks.octave.is_some() {
+                octaves::write(xml, beat.marks.octave, slot + 1, place);
+            }
+            state.octave = beat.marks.octave;
         }
         if beat.marks.hairpin != state.hairpin && beat.grace.is_none() {
             if state.hairpin.is_some() {
@@ -832,7 +931,8 @@ impl<'a> Part<'a> {
 struct Last {
     key: Option<KeySignature>,
     time: Option<(TimeSignature, bool)>,
-    clefs: Vec<Clef>,
+    clefs: Vec<BarClef>,
+    similes: Vec<Option<usize>>,
     swing: Swing,
 }
 
@@ -864,63 +964,36 @@ fn syllables(piece: &Piece, state: &mut VoiceState) -> Vec<Syllable> {
     found
 }
 
-/// Which beats of a voice a tuplet's bracket is over: those of one tuplet until they fill it.
-fn brackets(pieces: &[Piece]) -> Vec<Bracket> {
-    let mut found = vec![Bracket::default(); pieces.len()];
-    /// The bracket that is open: its tuplet, how much is written in it, its shortest value and
-    /// its last beat.
-    struct Open {
-        tuplet: model::Tuplet,
-        written: Rational,
-        shortest: Rational,
-        last: usize,
-    }
-    let mut open: Option<Open> = None;
-    let mut stop = |open: &mut Option<Open>| {
-        if let Some(bracket) = open.take().and_then(|o| found.get_mut(o.last)) {
-            bracket.stop = true;
-        }
+/// The brackets that begin and end at each piece of a voice.
+fn brackets(pieces: &[Piece]) -> Vec<Vec<Bracket>> {
+    let mut found = vec![Vec::new(); pieces.len()];
+    let real: Vec<usize> = (0..pieces.len())
+        .filter(|&i| pieces.get(i).is_some_and(|p| p.beat.grace.is_none()))
+        .collect();
+    let written = |&index: &usize| {
+        let value = pieces.get(index).and_then(|p| p.value);
+        let plain = value.map(|v| model::Duration { tuplet: None, ..v });
+        let length = plain.map_or(Rational::ZERO, model::Duration::length);
+        (value.and_then(|v| v.tuplet), length)
     };
-    let mut starts = Vec::new();
-    for (index, piece) in pieces.iter().enumerate() {
-        if piece.beat.grace.is_some() {
-            continue;
-        }
-        let value = piece.value.and_then(|v| Some((v, v.tuplet?)));
-        let Some((value, tuplet)) = value else {
-            stop(&mut open);
-            continue;
+    let beats: Vec<_> = real.iter().map(written).collect();
+    // A bracket begins after the one around it, and ends before it.
+    let (inside, outside): (Vec<_>, Vec<_>) =
+        tuplet_groups(&beats).into_iter().partition(|g| g.inside);
+    let all = || outside.iter().chain(&inside);
+    let ends = inside.iter().chain(&outside).map(|g| (g, false));
+    for (group, start) in all().map(|g| (g, true)).chain(ends) {
+        let at = if start {
+            group.beats.start
+        } else {
+            group.beats.end - 1
         };
-        if open.as_ref().is_some_and(|o| o.tuplet != tuplet) {
-            stop(&mut open);
-        }
-        let plain = model::Duration {
-            tuplet: None,
-            ..value
-        }
-        .length();
-        let now = open.get_or_insert_with(|| {
-            starts.push(index);
-            Open {
-                tuplet,
-                written: Rational::ZERO,
-                shortest: value.value.length(),
-                last: index,
-            }
-        });
-        now.written += plain;
-        now.shortest = now.shortest.min(value.value.length());
-        now.last = index;
-        let unit = now.shortest * Rational::integer(tuplet.actual.max(1).into());
-        let filled = now.written * Rational::new(unit.den(), unit.num());
-        if filled.den() == 1 {
-            stop(&mut open);
-        }
-    }
-    stop(&mut open);
-    for index in starts {
-        if let Some(bracket) = found.get_mut(index) {
-            bracket.start = true;
+        if let Some(brackets) = real.get(at).and_then(|&i| found.get_mut(i)) {
+            brackets.push(Bracket {
+                ratio: group.ratio,
+                number: if group.inside { 2 } else { 1 },
+                start,
+            });
         }
     }
     found

@@ -148,25 +148,3 @@ export function SelectField(props: {
     </Row>
   );
 }
-
-/** A row of toggle buttons under one label (a group, not a `<label>`: a click on the label
- *  text must not press the first button). */
-export function Toggles(props: {
-  label: string;
-  items: Array<{ text: string; title: string; pressed: boolean; onToggle: () => void }>;
-}) {
-  return (
-    <div class="edit-row" role="group" aria-label={props.label}>
-      <span>{props.label}</span>
-      <span class="edit-buttons edit-toggles">
-        <For each={props.items}>
-          {(item) => (
-            <button type="button" aria-pressed={item.pressed} title={item.title} aria-label={item.title} onClick={() => item.onToggle()}>
-              {item.text}
-            </button>
-          )}
-        </For>
-      </span>
-    </div>
-  );
-}

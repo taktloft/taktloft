@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-24
+updated: 2026-12-25
 area: notation, legal
 ---
 
@@ -64,6 +64,9 @@ font), `crates/layout/fonts/README.md`, `crates/layout/src/glyph_list.rs`,
 - Chord diagrams (M3, 2026-11-20): fretboardFilledCircle E858 (dots), fretboardX E859 and
   fretboardO E85A (not played / open over a string); grid, nut and barre are drawn from lines.
   **verified**: code points checked against SMuFL's `glyphnames.json`, 2026-11-20
+- Slashes and guitar techniques (#176, #185, 2026-12-25): slash noteheads E101 (quarter and shorter),
+  E103 (half), E102 (whole), E10A (double whole); wide vibrato stroke EAB3; guitarGolpe E842. Whammy bar vibrato
+  and pick scrapes are drawn from lines.
 - Engraving rules applied for the marks (own decisions, from common practice, not
   researched against a style guide; **unverified**): tremolo slashes go on the stem on the
   notes' side of the beams (or flag); stem tips decide where they sit, so a beamed beat's
@@ -127,3 +130,4 @@ font), `crates/layout/fonts/README.md`, `crates/layout/src/glyph_list.rs`,
 - 2026-11-20: fretboard glyphs for chord diagrams (M3); reviewed the note, nothing outdated
 - 2026-12-24: added Noto Serif; dropped the open question about font credits (the app and the
   handbook have them)
+- 2026-12-25: slash noteheads, wide vibrato and golpe (#176, #185)

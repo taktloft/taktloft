@@ -17,7 +17,7 @@ Highest layer first. A crate's normal and build dependencies on our own crates m
 | tool | composition, core, score, sound, infrastructure, foundation | `audiocheck`, `docbench`, `docgen`, `gpstat`, `kitbuild`, `layoutbench`, `lintcheck`, `perfbench`, `sizecheck`, `testplugin`, `tonecheck` |
 | composition | core, infrastructure, foundation | `workspace` |
 | core | score, sound, infrastructure, foundation | `engine`, `player` |
-| sound | infrastructure, foundation | `amp`, `guitar`, `plugins`, `sampler`, `synth` |
+| sound | infrastructure, foundation | `amp`, `guitar`, `plugins`, `sampler`, `synth`, `tuner` |
 | infrastructure | foundation | `audio`, `downloads`, `io-audio` |
 | score | foundation (and itself) | `document`, `fingering`, `io-gp`, `io-midi`, `io-mscz`, `io-musicxml`, `io-native`, `io-tuxguitar`, `layout`, `pdf`, `playback` |
 | foundation | nothing (and itself) | `model`, `technique`, `testgen`, `timing` |
@@ -64,7 +64,7 @@ Every crate with the crates of ours that it uses.
 | Crate | What it is | Uses |
 |---|---|---|
 | [`engine`](../crates/engine) | The engine behind the UI: document, layout and the binary command protocol (spike S2) | `document`, `fingering`, `io-gp`, `io-midi`, `io-mscz`, `io-musicxml`, `io-native`, `io-tuxguitar`, `layout`, `model`, `pdf`, `playback`, `timing` |
-| [`player`](../crates/player) | The transport: plays a score on the audio device and reports the play position | `amp`, `audio`, `guitar`, `io-audio`, `model`, `playback`, `plugins`, `sampler`, `synth`, `timing` |
+| [`player`](../crates/player) | The transport: plays a score on the audio device and reports the play position | `amp`, `audio`, `guitar`, `io-audio`, `model`, `playback`, `plugins`, `sampler`, `synth`, `timing`, `tuner` |
 
 ### sound
 
@@ -75,6 +75,7 @@ Every crate with the crates of ours that it uses.
 | [`plugins`](../crates/plugins) | Hosting of CLAP and VST3 plugins and their editor windows (spike S3) | `audio` |
 | [`sampler`](../crates/sampler) | Built-in sample player for drum kits: an SFZ subset, FLAC and WAV (ADR 0006) | `audio` |
 | [`synth`](../crates/synth) | Built-in sound sources: SoundFont (SF2/SF3) player (spike S3) | `audio` |
+| [`tuner`](../crates/tuner) | Hears how far each string of a known tuning is off, all strings at once | – |
 
 ### infrastructure
 
@@ -116,7 +117,7 @@ The folders of `ui/src` in layers, highest first ([`ui/README.md`](../ui/README.
 | Layer | Folders and files | May use |
 |---|---|---|
 | entry | `main.ts`, `focus.tsx`, `lcd.tsx`, `songtabs.tsx`, `trackheaders.tsx`, `landing.tsx`, `open.tsx`, `main/` | panels, widgets, shell, core, bridge, base |
-| panels | `inspector/`, `mixer/`, `automation/`, `overview/`, `drumgrid/`, `pagestyle/`, `export/`, `search/`, `settings/` | widgets, shell, core, bridge, base |
+| panels | `inspector/`, `mixer/`, `automation/`, `overview/`, `drumgrid/`, `instrument/`, `tuner/`, `pagestyle/`, `export/`, `search/`, `settings/` | widgets, shell, core, bridge, base |
 | widgets | `widgets/` | shell, core, bridge, base |
 | shell | `shell/` | core, bridge, base |
 | core | `app/`, `view/` | bridge, base |

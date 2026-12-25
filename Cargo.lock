@@ -408,6 +408,7 @@ dependencies = [
  "libc",
  "rtrb",
  "thiserror 2.0.21",
+ "wasapi",
 ]
 
 [[package]]
@@ -2871,6 +2872,7 @@ name = "io-midi"
 version = "0.0.0"
 dependencies = [
  "fingering",
+ "io-gp",
  "model",
  "playback",
  "proptest",
@@ -4513,6 +4515,7 @@ dependencies = [
  "model",
  "proptest",
  "technique",
+ "testgen",
  "timing",
 ]
 
@@ -4540,6 +4543,7 @@ dependencies = [
  "thiserror 2.0.21",
  "timing",
  "ts-rs",
+ "tuner",
  "zip",
 ]
 
@@ -6817,6 +6821,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d2df906b07856748fa3f6e0ad0cbaa047052d4a7dd609e231c4f72cee8c36f31"
 
 [[package]]
+name = "tuner"
+version = "0.0.0"
+dependencies = [
+ "audio",
+ "proptest",
+ "realfft",
+]
+
+[[package]]
 name = "twox-hash"
 version = "2.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7045,6 +7058,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ec4cdd0dd910afe868b7ef477227d8d538b46b3075031afee8a9f2acb0a2ed0b"
 dependencies = [
  "try-lock",
+]
+
+[[package]]
+name = "wasapi"
+version = "0.28.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "32e4ed60842571ae526fc0acb9b6fdba517eb22d32611ab1f5b7bec128e12425"
+dependencies = [
+ "log",
+ "num-integer",
+ "thiserror 2.0.21",
+ "windows",
+ "windows-core",
 ]
 
 [[package]]

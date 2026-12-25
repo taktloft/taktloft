@@ -8,7 +8,7 @@ use model::drums::import_piece;
 use model::{
     BeatMarks, Bend, Chord, ChordDiagram, Duration, Dynamic, Fade, Grace, Harmonic, Id,
     ImportIssue, Note, NoteEffects, NotePitch, NoteValue, Slap, Stroke, StrokeDirection,
-    StrokeKind, Tuplet, articulation, slide,
+    StrokeKind, Tuplet, Vibrato, articulation, slide,
 };
 use timing::Rational;
 
@@ -157,12 +157,9 @@ impl<'a> BeatConverter<'a> {
             return position;
         }
         let gap = start - position;
-        let tuplets = TUPLETS.iter().map(|&(actual, normal)| {
-            Some(Tuplet {
-                actual: actual as u8,
-                normal: normal as u8,
-            })
-        });
+        let tuplets = TUPLETS
+            .iter()
+            .map(|&(actual, normal)| Some(Tuplet::new(actual as u8, normal as u8)));
         let rests = std::iter::once(None)
             .chain(tuplets)
             .find_map(|tuplet| Duration::decompose(gap, tuplet));
@@ -179,10 +176,10 @@ impl<'a> BeatConverter<'a> {
 
     fn duration(&mut self, stored: song::Duration) -> Duration {
         let value = note_value(stored.value);
-        let tuplet = TUPLETS.contains(&stored.division).then_some(Tuplet {
-            actual: stored.division.0 as u8,
-            normal: stored.division.1 as u8,
-        });
+        let tuplet = TUPLETS.contains(&stored.division).then_some(Tuplet::new(
+            stored.division.0 as u8,
+            stored.division.1 as u8,
+        ));
         if value.is_none() || (tuplet.is_none() && stored.division != (1, 1)) {
             self.report(ImportIssue::Rhythm);
         }
@@ -399,7 +396,7 @@ fn effects(stored: &song::Effects, fret: i32) -> NoteEffects {
         let_ring: stored.let_ring,
         dead: stored.dead,
         ghost: stored.ghost,
-        vibrato: stored.vibrato,
+        vibrato: stored.vibrato.then_some(Vibrato::Slight),
         accent_flags,
         hammer_pull: stored.hammer,
         tapped: false,

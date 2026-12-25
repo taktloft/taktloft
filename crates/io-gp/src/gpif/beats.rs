@@ -6,12 +6,12 @@
 use super::notes::Gp6Whammy;
 use super::parse::{direction, parse_dynamic, parse_note_value};
 use super::xml::{
-    child_named, elements, format_error, gpif_id, id_list, missing, parse_attr, text,
+    child_named, child_text, elements, format_error, gpif_id, id_list, missing, parse_attr, text,
 };
-use super::{BarTemplate, BeatTemplate, Importer, Result};
+use super::{BarTemplate, BeatTemplate, Importer, Result, SIMILE};
 use model::{
-    BeatMarks, Bend, Clef, Duration, Dynamic, Fade, Grace, Hairpin, Slap, Stroke, StrokeKind,
-    Tuplet,
+    BeatMarks, Bend, Clef, Duration, Dynamic, Fade, Golpe, Grace, Hairpin, OctaveSign, Rasgueado,
+    Ratio, Simile, Slap, Stroke, StrokeKind, Tuplet, Vibrato,
 };
 use roxmltree::Node;
 use std::collections::HashMap;
@@ -21,12 +21,12 @@ impl Importer {
     pub(super) fn read_rhythm(&mut self, node: Node) -> Result<Duration> {
         let mut value = None;
         let mut dots = 0;
-        let mut tuplet = None;
+        let (mut primary, mut secondary) = (None, None);
         for child in elements(node) {
             match child.tag_name().name() {
                 "NoteValue" => value = Some(parse_note_value(text(child))?),
                 "AugmentationDot" => dots = parse_attr(child, "count")?.unwrap_or(0),
-                "PrimaryTuplet" => {
+                name @ ("PrimaryTuplet" | "SecondaryTuplet") => {
                     let actual: u8 = parse_attr(child, "num")?.unwrap_or(1);
                     let normal: u8 = parse_attr(child, "den")?.unwrap_or(1);
                     if actual == 0 || normal == 0 {
@@ -35,8 +35,10 @@ impl Importer {
                             node.attribute("id").unwrap_or("?")
                         )));
                     }
-                    if actual != normal {
-                        tuplet = Some(Tuplet { actual, normal });
+                    let ratio = (actual != normal).then_some(Ratio::new(actual, normal));
+                    match name {
+                        "PrimaryTuplet" => primary = ratio,
+                        _ => secondary = ratio,
                     }
                 }
                 other => self.skip(format!("Rhythm/{other}")),
@@ -46,6 +48,11 @@ impl Importer {
             return Err(format_error(format!("a rhythm has {dots} dots")));
         }
         let value = value.ok_or_else(|| format_error("a rhythm has no <NoteValue>".into()))?;
+        // The second one is inside the first.
+        let tuplet = secondary.or(primary).map(|inner| Tuplet {
+            outer: secondary.and(primary),
+            ..Tuplet::new(inner.actual, inner.normal)
+        });
         Ok(Duration {
             value,
             dots,
@@ -135,6 +142,21 @@ impl Importer {
                             "Brush" => brush = marked(),
                             "Slapped" => marks.slap = Some(Slap::Slap),
                             "Popped" => marks.slap = Some(Slap::Pop),
+                            "Rasgueado" => {
+                                let name = child_text(property, "Rasgueado").unwrap_or_default();
+                                marks.rasgueado = Rasgueado::from_name(name);
+                                if marks.rasgueado.is_none() {
+                                    self.skip(format!("Beat/Property Rasgueado {name}"));
+                                }
+                            }
+                            // Vibrato with the whammy bar.
+                            "VibratoWTremBar" => {
+                                let name = child_text(property, "Strength").unwrap_or_default();
+                                marks.bar_vibrato = Vibrato::from_name(name);
+                                if marks.bar_vibrato.is_none() {
+                                    self.skip(format!("Beat/Property VibratoWTremBar {name}"));
+                                }
+                            }
                             name if name.starts_with("WhammyBar") => {
                                 if !gp6_whammy.read(name, property)? {
                                     self.skip(format!("Beat/Property {name}"));
@@ -158,6 +180,21 @@ impl Importer {
                     "VolumeSwell" => marks.fade = Some(Fade::VolumeSwell),
                     other => self.skip(format!("Beat/Fadding {other}")),
                 },
+                "Ottavia" => {
+                    marks.octave = OctaveSign::from_name(text(child));
+                    if marks.octave.is_none() {
+                        self.skip(format!("Beat/Ottavia {}", text(child)));
+                    }
+                }
+                "Slashed" => marks.slashed = true,
+                "Golpe" => {
+                    marks.golpe = Golpe::from_name(text(child));
+                    if marks.golpe.is_none() {
+                        self.skip(format!("Beat/Golpe {}", text(child)));
+                    }
+                }
+                // The next beat's "destination" says the same.
+                "Legato" => marks.legato = child.attribute("origin") == Some("true"),
                 "Hairpin" => match text(child) {
                     "Crescendo" => marks.hairpin = Some(Hairpin::Crescendo),
                     "Decrescendo" => marks.hairpin = Some(Hairpin::Decrescendo),
@@ -262,6 +299,8 @@ impl Importer {
     pub(super) fn read_bar(&mut self, node: Node) -> Result<BarTemplate> {
         let mut bar = BarTemplate {
             clef: Clef::default(),
+            simile: None,
+            clef_octave: None,
             voices: Vec::new(),
         };
         for child in elements(node) {
@@ -276,6 +315,24 @@ impl Importer {
                         other => {
                             self.skip(format!("Bar/Clef {other}"));
                             Clef::Treble
+                        }
+                    }
+                }
+                "Ottavia" => {
+                    bar.clef_octave = OctaveSign::from_name(text(child));
+                    if bar.clef_octave.is_none() {
+                        self.skip(format!("Bar/Ottavia {}", text(child)));
+                    }
+                }
+                "SimileMark" => {
+                    bar.simile = match text(child) {
+                        "Simple" => Some(Simile::Single),
+                        "FirstOfDouble" => Some(Simile::DoubleFirst),
+                        "SecondOfDouble" => Some(Simile::DoubleSecond),
+                        "None" | "" => None,
+                        _ => {
+                            self.skip(SIMILE.to_string());
+                            None
                         }
                     }
                 }

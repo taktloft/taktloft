@@ -18,7 +18,7 @@ export const LAYERS = [
   },
   {
     name: "panels", // the dockable windows; each in its own folder
-    paths: ["inspector/", "mixer/", "automation/", "overview/", "drumgrid/", "pagestyle/", "export/", "search/", "settings/"],
+    paths: ["inspector/", "mixer/", "automation/", "overview/", "drumgrid/", "instrument/", "tuner/", "pagestyle/", "export/", "search/", "settings/"],
     below: ["widgets", "shell", "core", "bridge", "base"],
     isolated: true,
   },

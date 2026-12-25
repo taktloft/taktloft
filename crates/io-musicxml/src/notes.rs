@@ -4,14 +4,15 @@
 //! The `<note>` elements of a beat, with their marks.
 
 use model::{
-    Bend, Dynamic, Fade, Grace, KeySignature, NoteEffects, NotePitch, NoteValue, Slap, Stroke,
-    StrokeDirection, StrokeKind, articulation, slide,
+    Bend, Dynamic, Fade, FermataKind, Golpe, Grace, KeySignature, NoteEffects, NotePitch,
+    NoteValue, Ratio, Slap, Stroke, StrokeDirection, StrokeKind, Vibrato, articulation, slide,
 };
 use timing::Rational;
 
 use crate::links::{End, Link, Links};
 use crate::measures::Piece;
 use crate::write::Xml;
+use crate::{marks, slurs};
 
 /// Text of `<other-technical>` for marks MusicXML has no element for; the import knows them.
 pub mod other {
@@ -21,6 +22,12 @@ pub mod other {
     pub const FADE_OUT: &str = "fade out";
     pub const VOLUME_SWELL: &str = "volume swell";
     pub const BRUSH: &str = "brush";
+    /// A dead note whose head is a slash.
+    pub const DEAD: &str = "dead note";
+    pub const SCRAPE_DOWN: &str = "pick scrape down";
+    pub const SCRAPE_UP: &str = "pick scrape up";
+    /// Before Guitar Pro's name of the pattern: `rasgueado ami_1`.
+    pub const RASGUEADO: &str = "rasgueado ";
     /// Before the kind of a harmonic and the frets from the fretting finger to where the
     /// string is touched: `harmonic Pinch 7`. Only read, from other importers.
     pub const HARMONIC: &str = "harmonic ";
@@ -57,11 +64,13 @@ pub(crate) fn step_name(diatonic: i32) -> (&'static str, i32) {
     )
 }
 
-/// Where a tuplet begins and ends.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// A bracket that begins or ends at a beat.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Bracket {
+    pub ratio: Ratio,
+    /// 1, or 2 for the bracket of a tuplet inside another one.
+    pub number: u8,
     pub start: bool,
-    pub stop: bool,
 }
 
 /// A syllable as MusicXML has it.
@@ -92,8 +101,12 @@ pub(crate) struct StaffContext<'a> {
 pub(crate) struct BeatContext<'a> {
     pub voice: usize,
     pub key: KeySignature,
-    pub bracket: Bracket,
+    pub brackets: &'a [Bracket],
+    pub fermata: Option<FermataKind>,
     pub syllables: &'a [Syllable],
+    /// Whether a legato slur comes from the beat before and whether one goes on, and the voice
+    /// they are in.
+    pub slur: (bool, bool, usize),
 }
 
 pub(crate) fn drum_id(part: usize, piece: usize) -> String {
@@ -121,9 +134,15 @@ pub(crate) fn write_beat(
         xml.empty("rest", &[]);
         xml.text("duration", (staff.units)(piece.length));
         write_value(xml, piece, staff, context, None);
-        if context.bracket != Bracket::default() {
-            xml.inside("notations", &[], |xml| write_bracket(xml, context.bracket));
+        let mut notations = Xml::new("");
+        let (before, now, slot) = context.slur;
+        slurs::write(&mut notations, slot, before, now);
+        write_brackets(&mut notations, context.brackets);
+        write_fermata(&mut notations, context.fermata);
+        if let Some(golpe) = beat.marks.golpe.filter(|_| piece.first) {
+            notations.inside("technical", &[], |xml| write_golpe(xml, golpe));
         }
+        xml.raw("notations", &notations.finish());
         write_syllables(xml, context.syllables);
         xml.end();
         return;
@@ -131,6 +150,16 @@ pub(crate) fn write_beat(
     for (index, note) in beat.notes.iter().enumerate() {
         write_note(xml, piece, staff, context, (index, note));
     }
+}
+
+pub(crate) fn write_fermata(xml: &mut Xml, kind: Option<FermataKind>) {
+    let shape = match kind {
+        None => return,
+        Some(FermataKind::Short) => "angled",
+        Some(FermataKind::Medium) => "normal",
+        Some(FermataKind::Long) => "square",
+    };
+    xml.text("fermata", shape);
 }
 
 fn write_note(
@@ -191,7 +220,10 @@ fn write_note(
         write_slides(xml, &stops, "stop");
         write_slides(xml, &starts, "start");
         if head.is_some() {
-            write_bracket(xml, context.bracket);
+            let (before, now, slot) = context.slur;
+            slurs::write(xml, slot, before, now);
+            write_brackets(xml, context.brackets);
+            write_fermata(xml, context.fermata);
         }
         write_ornaments(xml, piece, note);
         write_technical(xml, piece, staff, note, head.is_some(), &starts, &stops);
@@ -254,8 +286,11 @@ fn write_value(
         }
         if let Some(tuplet) = value.tuplet {
             xml.inside("time-modification", &[], |xml| {
-                xml.text("actual-notes", tuplet.actual);
-                xml.text("normal-notes", tuplet.normal);
+                // All its ratios together; the brackets say which they are.
+                let outer = tuplet.outer.unwrap_or(Ratio::new(1, 1));
+                let both = |a: u8, b: u8| u32::from(a) * u32::from(b);
+                xml.text("actual-notes", both(tuplet.actual, outer.actual));
+                xml.text("normal-notes", both(tuplet.normal, outer.normal));
             });
         }
     }
@@ -267,14 +302,16 @@ fn write_value(
                 .is_some_and(|p| matches!(p.midi_note, 42 | 44 | 46 | 49 | 51..=53 | 55 | 57 | 59)),
             _ => false,
         };
-        let head = if note.effects.dead || cymbal {
+        let head = if piece.beat.marks.slashed {
+            "slash"
+        } else if note.effects.dead || cymbal {
             "x"
         } else {
             "normal"
         };
         if note.effects.ghost {
             xml.text_with("notehead", &[("parentheses", "yes")], head);
-        } else if head == "x" {
+        } else if head != "normal" {
             xml.text("notehead", head);
         }
     }
@@ -283,12 +320,32 @@ fn write_value(
     }
 }
 
-fn write_bracket(xml: &mut Xml, bracket: Bracket) {
-    if bracket.start {
-        xml.empty("tuplet", &[("type", "start"), ("bracket", "yes")]);
-    }
-    if bracket.stop {
-        xml.empty("tuplet", &[("type", "stop")]);
+fn write_brackets(xml: &mut Xml, brackets: &[Bracket]) {
+    for Bracket {
+        ratio,
+        number,
+        start,
+    } in brackets
+    {
+        let number = number.to_string();
+        if !start {
+            xml.empty("tuplet", &[("type", "stop"), ("number", &number)]);
+            continue;
+        }
+        let mut attributes = vec![("type", "start"), ("number", &number), ("bracket", "yes")];
+        if !ratio.is_usual() {
+            attributes.push(("show-number", "both"));
+        }
+        xml.inside("tuplet", &attributes, |xml| {
+            for (name, notes) in [
+                ("tuplet-actual", ratio.actual),
+                ("tuplet-normal", ratio.normal),
+            ] {
+                xml.inside(name, &[], |xml| {
+                    xml.text("tuplet-number", notes);
+                });
+            }
+        });
     }
 }
 
@@ -324,7 +381,8 @@ fn write_ornaments(xml: &mut Xml, piece: &Piece, note: &model::Note) {
     let effects = &note.effects;
     let tremolo = piece.beat.marks.tremolo_picking;
     let trill = effects.trill.filter(|_| piece.first);
-    if trill.is_none() && !effects.vibrato && tremolo == 0 {
+    let bar = piece.beat.marks.bar_vibrato;
+    if trill.is_none() && effects.vibrato.is_none() && bar.is_none() && tremolo == 0 {
         return;
     }
     xml.inside("ornaments", &[], |xml| {
@@ -341,9 +399,21 @@ fn write_ornaments(xml: &mut Xml, piece: &Piece, note: &model::Note) {
             };
             xml.empty("trill-mark", &[("trill-step", step)]);
         }
-        if effects.vibrato {
-            xml.empty("wavy-line", &[("type", "start"), ("number", "1")]);
-            xml.empty("wavy-line", &[("type", "stop"), ("number", "1")]);
+        let hand = effects.vibrato.map(|v| match v {
+            Vibrato::Slight => None,
+            Vibrato::Wide => Some(marks::WIDE_VIBRATO),
+        });
+        let bar = bar.map(|v| match v {
+            Vibrato::Slight => Some(marks::BAR_VIBRATO),
+            Vibrato::Wide => Some(marks::BAR_VIBRATO_WIDE),
+        });
+        for (glyph, number) in [(hand, "1"), (bar, "2")] {
+            let Some(glyph) = glyph else { continue };
+            for kind in ["start", "stop"] {
+                let mut attributes = vec![("type", kind), ("number", number)];
+                attributes.extend(glyph.map(|glyph| ("smufl", glyph)));
+                xml.empty("wavy-line", &attributes);
+            }
         }
         if tremolo > 0 {
             xml.text_with("tremolo", &[("type", "single")], tremolo.min(8));
@@ -442,9 +512,34 @@ fn write_technical(
             {
                 xml_out.text("other-technical", text);
             }
+            if let Some(pattern) = marks.rasgueado {
+                let text = format!("{}{}", other::RASGUEADO, pattern.name());
+                xml_out.text("other-technical", text);
+            }
+            if let Some(golpe) = marks.golpe {
+                write_golpe(xml_out, golpe);
+            }
+        }
+        let scrapes = [
+            (slide::SCRAPE_DOWN, other::SCRAPE_DOWN),
+            (slide::SCRAPE_UP, other::SCRAPE_UP),
+        ];
+        for (_, text) in scrapes.iter().filter(|s| effects.slide_flags & s.0 != 0) {
+            xml_out.text("other-technical", text);
         }
     }
+    if effects.dead && marks.slashed {
+        xml_out.text("other-technical", other::DEAD);
+    }
     xml.raw("technical", &out.finish());
+}
+
+fn write_golpe(xml: &mut Xml, golpe: Golpe) {
+    let place = match golpe {
+        Golpe::Finger => "above",
+        Golpe::Thumb => "below",
+    };
+    xml.empty("golpe", &[("placement", place)]);
 }
 
 /// A bend as the moves between its points, with the times as percents of the note.

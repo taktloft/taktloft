@@ -63,6 +63,8 @@ fn score(
             triplet_feel,
             double_bar: false,
             free_time: false,
+            fermatas: Vec::new(),
+            pickup: false,
         })
         .collect();
     let staff_bars = (0..bars.len())
@@ -70,6 +72,8 @@ fn score(
             let mut beats: Vec<Beat> = (0..8).map(|k| eighth(&mut ids, k)).collect();
             edit(&mut ids, bar, &mut beats);
             Bar {
+                simile: None,
+                clef_octave: None,
                 clef: Clef::Treble,
                 voices: vec![Voice { slot: 0, beats }],
             }
@@ -272,8 +276,8 @@ fn the_metronome_stays_straight() {
         )],
         |_, _, _| {},
     ));
-    let (a, _) = straight.count_in(0);
-    let (b, _) = grooved.count_in(0);
+    let (a, _) = straight.count_in(0, 1);
+    let (b, _) = grooved.count_in(0, 1);
     assert_eq!(a.len(), b.len());
     for (x, y) in a.iter().zip(&b) {
         assert!(near(x.start, y.start));

@@ -1,207 +1,24 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Audio output through cpal, and the engine that drives a [`Graph`] from the device callback.
+//! The engine that drives a [`Graph`] from the output device's callback (`output.rs`).
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use cpal::{FromSample, SampleFormat, SizedSample, StreamConfig};
+use cpal::{FromSample, SizedSample};
 
 use crate::automation::Automation;
 use crate::graph::{Command, Cue, Discard, Graph, Insert, InsertChange, NewInstrument};
+use crate::output::{Output, Render, Stream};
 use crate::sequence::Sequence;
 use crate::stats::Stats;
 use crate::{Error, MAX_BLOCK, alloc};
 
-/// What the caller wants; everything left `None` uses the system default.
-#[derive(Clone, Debug, Default)]
-pub struct OutputRequest {
-    /// cpal host name, case-insensitive: "ALSA", "JACK", "WASAPI", "ASIO", …
-    pub host: Option<String>,
-    /// Part of the device name, case-insensitive.
-    pub device: Option<String>,
-    pub sample_rate: Option<u32>,
-    /// Requested buffer size in frames. Drivers may ignore it (WASAPI shared mode does).
-    pub buffer_frames: Option<u32>,
-}
-
-/// An opened (not yet running) output device and the format we will use.
-pub struct Output {
-    host_name: String,
-    device_name: String,
-    device: cpal::Device,
-    config: StreamConfig,
-    format: SampleFormat,
-    buffer_range: String,
-}
-
-/// A device as listed by [`list_devices`].
-#[derive(Clone, Debug)]
-pub struct DeviceInfo {
-    pub host: String,
-    pub name: String,
-    pub is_default: bool,
-    /// The default output format, e.g. "2 ch, 48000 Hz, F32, buffer 16–262144".
-    pub default_format: String,
-}
-
-fn find_host(name: Option<&str>) -> Result<cpal::Host, Error> {
-    let Some(name) = name else {
-        return Ok(cpal::default_host());
-    };
-    let available = cpal::available_hosts();
-    let id = available
-        .iter()
-        .find(|id| id.name().eq_ignore_ascii_case(name))
-        .ok_or_else(|| {
-            let names: Vec<&str> = available.iter().map(|id| id.name()).collect();
-            Error::UnknownHost(name.to_string(), names.join(", "))
-        })?;
-    Ok(cpal::host_from_id(*id)?)
-}
-
-fn device_name(device: &cpal::Device) -> String {
-    device
-        .description()
-        .map(|d| d.name().to_string())
-        .unwrap_or_else(|_| "(unnamed)".to_string())
-}
-
-fn describe(config: &cpal::SupportedStreamConfig) -> String {
-    let buffer = match config.buffer_size() {
-        cpal::SupportedBufferSize::Range { min, max } => format!("buffer {min}–{max}"),
-        cpal::SupportedBufferSize::Unknown => "buffer size unknown".to_string(),
-    };
-    format!(
-        "{} ch, {} Hz, {:?}, {buffer}",
-        config.channels(),
-        config.sample_rate(),
-        config.sample_format()
-    )
-}
-
-/// Lists the output devices of every available host.
-pub fn list_devices() -> Vec<DeviceInfo> {
-    let mut list = Vec::new();
-    for id in cpal::available_hosts() {
-        let Ok(host) = cpal::host_from_id(id) else {
-            continue;
-        };
-        let default_name = host.default_output_device().map(|d| device_name(&d));
-        let Ok(devices) = host.output_devices() else {
-            continue;
-        };
-        for device in devices {
-            let name = device_name(&device);
-            let default_format = device
-                .default_output_config()
-                .map(|c| describe(&c))
-                .unwrap_or_else(|e| format!("({e})"));
-            list.push(DeviceInfo {
-                host: id.name().to_string(),
-                is_default: default_name.as_deref() == Some(name.as_str()),
-                name,
-                default_format,
-            });
-        }
-    }
-    list
-}
-
-/// ALSA's buffer when none is requested: PipeWire's default quantum. Behind PipeWire's ALSA
-/// bridge, cpal's default gave a 512-frame stream under a 1024-frame quantum, which xruns
-/// constantly (#321); 1024 frames is 21 ms at 48 kHz.
-const ALSA_DEFAULT_BUFFER: u32 = 1024;
-
-/// The buffer size to ask for when the caller doesn't say: ALSA's default, within what the
-/// device allows; elsewhere the driver's own.
-fn default_buffer(host: &cpal::Host, config: &cpal::SupportedStreamConfig) -> Option<u32> {
-    if !host.id().name().eq_ignore_ascii_case("ALSA") {
-        return None;
-    }
-    Some(match config.buffer_size() {
-        cpal::SupportedBufferSize::Range { min, max } => ALSA_DEFAULT_BUFFER.clamp(*min, *max),
-        cpal::SupportedBufferSize::Unknown => ALSA_DEFAULT_BUFFER,
-    })
-}
-
-impl Output {
-    pub fn open(request: &OutputRequest) -> Result<Output, Error> {
-        let host = find_host(request.host.as_deref())?;
-        let device = match &request.device {
-            None => host
-                .default_output_device()
-                .ok_or_else(|| Error::NoDevice("(default)".to_string()))?,
-            Some(wanted) => {
-                let wanted_lower = wanted.to_lowercase();
-                host.output_devices()?
-                    .find(|d| device_name(d).to_lowercase().contains(&wanted_lower))
-                    .ok_or_else(|| Error::NoDevice(wanted.clone()))?
-            }
-        };
-        let default = device.default_output_config()?;
-        let format = default.sample_format();
-        if !matches!(
-            format,
-            SampleFormat::F32 | SampleFormat::I16 | SampleFormat::I32
-        ) {
-            return Err(Error::NoFormat(format!("{format:?}")));
-        }
-        let buffer_range = match default.buffer_size() {
-            cpal::SupportedBufferSize::Range { min, max } => format!("{min}–{max}"),
-            cpal::SupportedBufferSize::Unknown => "unknown".to_string(),
-        };
-        let mut config = default.config();
-        if let Some(rate) = request.sample_rate {
-            config.sample_rate = rate;
-        }
-        if let Some(frames) = request.buffer_frames {
-            config.buffer_size = cpal::BufferSize::Fixed(frames);
-        } else if let Some(frames) = default_buffer(&host, &default) {
-            config.buffer_size = cpal::BufferSize::Fixed(frames);
-        }
-        Ok(Output {
-            host_name: host.id().name().to_string(),
-            device_name: device_name(&device),
-            device,
-            config,
-            format,
-            buffer_range,
-        })
-    }
-
-    pub fn sample_rate(&self) -> u32 {
-        self.config.sample_rate
-    }
-
-    pub fn channels(&self) -> u16 {
-        self.config.channels
-    }
-
-    /// One line for logs, e.g. "ALSA: default, 2 ch, 48000 Hz, F32, buffer 128 (16–262144)".
-    pub fn description(&self) -> String {
-        let buffer = match self.config.buffer_size {
-            cpal::BufferSize::Fixed(n) => format!("{n} requested"),
-            cpal::BufferSize::Default => "default".to_string(),
-        };
-        format!(
-            "{}: {}, {} ch, {} Hz, {:?}, buffer {buffer} (device allows {})",
-            self.host_name,
-            self.device_name,
-            self.config.channels,
-            self.config.sample_rate,
-            self.format,
-            self.buffer_range
-        )
-    }
-}
-
 /// A running output stream that plays a [`Graph`].
 pub struct Engine {
-    stream: cpal::Stream,
+    stream: Stream,
     commands: rtrb::Producer<Command>,
     returned: rtrb::Consumer<Box<Graph>>,
     /// Cues and insert changes the audio thread is done with, to be freed here.
@@ -284,27 +101,47 @@ fn error_bit(kind: cpal::ErrorKind) -> u32 {
     1 << index
 }
 
+/// The output couldn't be started. The graph is still there, for another try.
+pub struct StartError {
+    pub error: Error,
+    pub graph: Graph,
+}
+
+impl std::fmt::Debug for StartError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.error.fmt(f)
+    }
+}
+
+impl From<Box<StartError>> for Error {
+    fn from(failed: Box<StartError>) -> Error {
+        failed.error
+    }
+}
+
 impl Engine {
     /// Starts the stream. The graph is paused; call [`Engine::play`].
-    pub fn start(output: &Output, mut graph: Graph) -> Result<Engine, Error> {
+    pub fn start(output: &Output, mut graph: Graph) -> Result<Engine, Box<StartError>> {
         graph.promote_workers();
         let realtime_workers = graph.realtime_workers();
-        let (commands, command_rx) = rtrb::RingBuffer::new(64);
+        let (mut commands, command_rx) = rtrb::RingBuffer::new(64);
         let (return_tx, returned) = rtrb::RingBuffer::new(1);
         let (trash_tx, trash) = rtrb::RingBuffer::new(TRASH);
         let transport = Arc::new(Transport::new());
         let stats = Arc::new(Stats::new());
         let error_kinds = Arc::new(std::sync::atomic::AtomicU32::new(0));
         let callback = Callback {
-            graph: Some(Box::new(graph)),
+            // The graph comes as the first command, once the device has taken the stream: a
+            // device that refuses it would drop it with the callback.
+            graph: None,
             commands: command_rx,
             returned: return_tx,
             trash: trash_tx,
             held: None,
             transport: transport.clone(),
             stats: stats.clone(),
-            sample_rate: f64::from(output.config.sample_rate),
-            channels: usize::from(output.config.channels),
+            sample_rate: f64::from(output.sample_rate()),
+            channels: usize::from(output.channels()),
             left: vec![0.0; MAX_BLOCK],
             right: vec![0.0; MAX_BLOCK],
             last_start: None,
@@ -316,29 +153,20 @@ impl Engine {
         promote_callback_thread(&callback.thread_id, &realtime, &error_kinds);
         let error_stats = stats.clone();
         let error_bits = error_kinds.clone();
-        let on_error = move |e: cpal::Error| {
-            error_bits.fetch_or(error_bit(e.kind()), std::sync::atomic::Ordering::Relaxed);
-            if e.kind() == cpal::ErrorKind::Xrun {
+        let on_error = move |kind: cpal::ErrorKind| {
+            error_bits.fetch_or(error_bit(kind), Ordering::Relaxed);
+            if kind == cpal::ErrorKind::Xrun {
                 error_stats.record_xrun();
             } else {
                 error_stats.record_error();
             }
         };
-        let config = output.config;
-        let device = &output.device;
-        let stream = match output.format {
-            SampleFormat::F32 => {
-                device.build_output_stream(config, callback.into_fn::<f32>(), on_error, None)?
-            }
-            SampleFormat::I16 => {
-                device.build_output_stream(config, callback.into_fn::<i16>(), on_error, None)?
-            }
-            SampleFormat::I32 => {
-                device.build_output_stream(config, callback.into_fn::<i32>(), on_error, None)?
-            }
-            other => return Err(Error::NoFormat(format!("{other:?}"))),
+        let stream = match output.start(callback, on_error) {
+            Ok(stream) => stream,
+            Err(error) => return Err(Box::new(StartError { error, graph })),
         };
-        stream.play()?;
+        // The queue is new: there is room.
+        let _ = commands.push(Command::Graph(Box::new(graph)));
         Ok(Engine {
             stream,
             commands,
@@ -348,7 +176,7 @@ impl Engine {
             transport,
             stats,
             error_kinds,
-            sample_rate: f64::from(output.config.sample_rate),
+            sample_rate: f64::from(output.sample_rate()),
             realtime,
             realtime_workers,
         })
@@ -408,6 +236,7 @@ impl Engine {
                 automation,
                 position,
                 at: None,
+                keep_notes: false,
                 instruments: Vec::new(),
             })))
             .is_ok()
@@ -417,6 +246,27 @@ impl Engine {
     /// (see [`Cue::at`]), without gaps in the position. Returns false if the queue is full.
     pub fn cue_at(&mut self, sequences: Vec<Sequence>, automation: Automation, at: u64) -> bool {
         self.cue_with(sequences, automation, at, Vec::new()).is_ok()
+    }
+
+    /// Like [`Engine::cue_at`], for sequences that go on from the end of the loop that plays
+    /// now: what sounds there rings on (see [`Cue::keep_notes`]).
+    pub fn cue_seamless(
+        &mut self,
+        sequences: Vec<Sequence>,
+        automation: Automation,
+        at: u64,
+    ) -> bool {
+        self.empty_trash();
+        self.commands
+            .push(Command::Cue(Box::new(Cue {
+                sequences,
+                automation,
+                position: 0,
+                at: Some(at),
+                keep_notes: true,
+                instruments: Vec::new(),
+            })))
+            .is_ok()
     }
 
     /// Like [`Engine::cue_at`], and the tracks' new `instruments` take over at frame `at` too
@@ -435,6 +285,7 @@ impl Engine {
                 automation,
                 position: 0,
                 at: Some(at),
+                keep_notes: false,
                 instruments,
             })))
             .map_err(|rtrb::PushError::Full(command)| match command {
@@ -527,6 +378,14 @@ impl Engine {
             .collect()
     }
 
+    /// Whether the device is gone (unplugged, switched off) or its stream ended for good: the
+    /// music needs a new engine. A device the system changes by itself isn't lost.
+    pub fn lost(&self) -> bool {
+        let gone = error_bit(cpal::ErrorKind::DeviceNotAvailable)
+            | error_bit(cpal::ErrorKind::StreamInvalidated);
+        self.error_kinds.load(Ordering::Relaxed) & gone != 0
+    }
+
     /// Stops processing and returns the graph, so its processors can be released on this
     /// thread.
     pub fn stop(self) -> Result<Graph, Error> {
@@ -543,7 +402,8 @@ impl Engine {
             if let Ok(graph) = self.returned.pop() {
                 break Some(graph);
             }
-            if Instant::now() > deadline {
+            // A device that is gone asks for nothing any more.
+            if self.lost() || Instant::now() > deadline {
                 break None;
             }
             std::thread::sleep(Duration::from_millis(1));
@@ -551,11 +411,14 @@ impl Engine {
         // The stream is gone, so the audio thread is done: whatever it left is in the trash.
         let Engine {
             stream,
+            mut returned,
             mut trash,
             mut removed,
             ..
         } = self;
+        // A callback that ends with its stream leaves the graph too.
         drop(stream);
+        let graph = graph.or_else(|| returned.pop().ok());
         drain_trash(&mut trash, &mut removed);
         graph
             .map(|g| (*g, removed))
@@ -648,30 +511,37 @@ fn promote_callback_thread(
     let _ = (thread_id, realtime, error_kinds);
 }
 
-impl Callback {
-    fn into_fn<T>(mut self) -> impl FnMut(&mut [T], &cpal::OutputCallbackInfo) + Send + 'static
-    where
-        T: SizedSample + FromSample<f32>,
-    {
+impl Render for Callback {
+    fn render<T: SizedSample + FromSample<f32>>(&mut self, data: &mut [T], latency: Duration) {
         #[cfg(target_os = "linux")]
-        let mut thread_published = false;
-        move |data: &mut [T], info: &cpal::OutputCallbackInfo| {
-            #[cfg(target_os = "linux")]
-            if !thread_published {
-                self.thread_id
-                    .store(crate::realtime::current_thread_id(), Ordering::Release);
-                thread_published = true;
+        if self.thread_id.load(Ordering::Relaxed) == 0 {
+            self.thread_id
+                .store(crate::realtime::current_thread_id(), Ordering::Release);
+        }
+        self.transport
+            .latency_us
+            .store(latency.as_micros() as u64, Ordering::Relaxed);
+        self.run(data);
+    }
+}
+
+impl Drop for Callback {
+    /// The stream ended without a [`Command::Shutdown`] (its device is gone): the graph goes
+    /// back to the main thread all the same, with the plugins in it.
+    fn drop(&mut self) {
+        while let Ok(command) = self.commands.pop() {
+            if let Command::Graph(graph) = command {
+                self.graph = Some(graph);
             }
-            let stamp = info.timestamp();
-            // Zero when the driver gives no playback time.
-            let latency = stamp.playback.duration_since(stamp.callback);
-            self.transport
-                .latency_us
-                .store(latency.as_micros() as u64, Ordering::Relaxed);
-            self.run(data)
+        }
+        if let Some(mut graph) = self.graph.take() {
+            graph.stop();
+            let _ = self.returned.push(graph);
         }
     }
+}
 
+impl Callback {
     fn run<T>(&mut self, data: &mut [T])
     where
         T: SizedSample + FromSample<f32>,
@@ -730,6 +600,12 @@ impl Callback {
                         self.trash.push(Discard::Change(change))
                     {
                         self.held = Some(used);
+                    }
+                }
+                Command::Graph(graph) => {
+                    // Comes once, before anything else: there is none to free here.
+                    if self.graph.is_none() {
+                        self.graph = Some(graph);
                     }
                 }
                 Command::Shutdown => {

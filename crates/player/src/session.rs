@@ -10,6 +10,7 @@ mod inserts;
 mod json;
 mod kit;
 mod mixer;
+mod output;
 mod sounds;
 mod tracks;
 
@@ -29,7 +30,7 @@ use audio::MASTER;
 use crate::ampinsert::AmpSettings;
 use crate::saved::{SavedInsert, SavedSong, SavedSound};
 use crate::{AudioStats, MixState, PlayFrom, PlayTimes, Player, Settings, SoundChoice, Status};
-use crate::{Catalog, Meters};
+use crate::{Catalog, Meters, Practice};
 
 /// The SoundFont the app plays with (plan §12.6).
 pub const FONT_FILE: &str = "MuseScore_General.sf3";
@@ -411,12 +412,12 @@ impl Session {
         }
     }
 
-    /// The loop changed while the music plays: it goes on where it is (see
-    /// [`Player::change_loop`]). Returns whether it did.
-    pub fn change_loop(&mut self, score: &Score, settings: &Settings) -> Result<bool, String> {
+    /// The loop, the speed or the metronome changed while the music plays: it goes on where it
+    /// is (see [`Player::change_play`]). Returns whether it did.
+    pub fn change_play(&mut self, score: &Score, settings: &Settings) -> Result<bool, String> {
         match &mut self.player {
             Some(player) => player
-                .change_loop(score, settings)
+                .change_play(score, settings)
                 .map_err(|e| e.to_string()),
             None => Ok(false),
         }
@@ -424,6 +425,11 @@ impl Session {
 
     pub fn status(&mut self) -> Status {
         self.player.as_mut().map_or(Status::Stopped, Player::status)
+    }
+
+    /// The speed and the beat now; `None` while nothing plays.
+    pub fn practice(&self) -> Option<Practice> {
+        self.player.as_ref()?.practice()
     }
 
     /// The levels since the last call, for the level meters; `None` while nothing plays.
