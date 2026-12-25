@@ -11,7 +11,7 @@
 // layout's More… shows this tab in a popover (focus.tsx).
 
 import { createSignal, type JSX, Show } from "solid-js";
-import { BEND_AMOUNTS, BEND_KINDS, WHAMMY_AMOUNTS, WHAMMY_KINDS, type Inspection, type NotesJson } from "../bridge/api";
+import { BEND_AMOUNTS, BEND_KINDS, RASGUEADO_NAMES, WHAMMY_AMOUNTS, WHAMMY_KINDS, type Inspection, type NotesJson, type RasgueadoName } from "../bridge/api";
 import type { AppStore } from "../app/store";
 import { editorApi } from "../editor-api";
 import { m } from "../i18n";
@@ -153,6 +153,16 @@ function Details(props: { app: AppStore; notes: NotesJson | null; data: Inspecti
             onCommit={(kind) => set({ harmonic: kind })}
           />
         </Show>
+        <Show when={beats()?.rasgueado}>
+          {(pattern) => (
+            <SelectField
+              label={m.editRasgueado()}
+              value={pattern()}
+              options={RASGUEADO_NAMES.map((name) => [name, rasgueadoLabel(name)])}
+              onCommit={(rasgueado) => void change(props.app, { beatEffects: { rasgueado: rasgueado as RasgueadoName } })}
+            />
+          )}
+        </Show>
         <Show when={notes()}>
           {(n) => (
             <>
@@ -203,6 +213,13 @@ function Details(props: { app: AppStore; notes: NotesJson | null; data: Inspecti
       </Fold>
     </section>
   );
+}
+
+/** "ami, triplet": the fingers of a rasgueado, and which rhythm where there are two. */
+function rasgueadoLabel(name: RasgueadoName): string {
+  const [fingers = name, rhythm] = name.split("_");
+  if (!RASGUEADO_NAMES.some((n) => n === `${fingers}_2`)) return fingers;
+  return rhythm === "2" ? m.editRasgueadoShortLong({ fingers }) : m.editRasgueadoTriplet({ fingers });
 }
 
 const FOLDS_KEY = "editFolds";
@@ -312,6 +329,7 @@ export function NoteTab(props: { app: AppStore }): JSX.Element {
           <PaletteButtons items={TILES.durations} />
           <TupletTile />
           <PaletteButtons items={TILES.restAndTie} />
+          <PaletteButtons items={TILES.slash} />
         </TileGroup>
         <div class="palette-pair">
           <TileGroup

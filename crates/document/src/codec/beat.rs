@@ -8,7 +8,7 @@ use super::tables::{DYNAMICS, GRACES, NOTE_VALUES};
 use super::{Reader, Result, Writer};
 use model::{
     Beat, BeatMarks, Bend, Duration, Fade, Hairpin, Harmonic, Id, MAX_STRUM_EARLY, Note,
-    NoteEffects, NotePitch, Ratio, Slap, Stroke, StrokeDirection, StrokeKind, Tuplet,
+    NoteEffects, NotePitch, Ratio, Slap, Stroke, StrokeDirection, StrokeKind, Tuplet, Vibrato,
 };
 
 /// Format version of beats: version 2 added the stroke mark (version 1 beats have none),
@@ -16,7 +16,7 @@ use model::{
 /// 4 the per-note dynamic (`HAS_DYNAMIC`), version 5 the chord reference, version 6 the lyrics,
 /// version 7 the hairpin, version 8 the ring break, version 9 the free text and how early a
 /// strum is, version 10 a tuplet inside another one (#181), version 11 the later marks
-/// (module `later_marks`, #178). Only a beat that has a chord is written as
+/// (module `later_marks`, #178) and a note's wide vibrato. Only a beat that has a chord is written as
 /// version 5 (the reference follows the marks), only one with lyrics as version 6 (a flags
 /// byte, the chord reference if flagged, then the lyric lines), only one with a hairpin as
 /// version 7 (as version 6, with the hairpin's byte after the marks), only one with a ring
@@ -62,13 +62,15 @@ const HAS_TRILL: u16 = 1 << 10;
 const HAS_DYNAMIC: u16 = 1 << 11;
 /// Bits that exist in beat version 3 notes.
 const V3_FLAGS: u16 = (1 << 11) - 1;
+/// Beat version 11, with the later mark for it: the note's vibrato is a wide one.
+const WIDE_VIBRATO: u16 = 1 << 12;
 
 pub fn encode_beat(beat: &Beat) -> Vec<u8> {
     let early_strum = beat
         .stroke
         .is_some_and(|s| matches!(s.kind, StrokeKind::Brush { early, .. } if early != 0));
     let outer = beat.duration.tuplet.and_then(|t| t.outer);
-    let later = later_marks(&beat.marks);
+    let later = later_marks(beat);
     let version = if later != 0 {
         BEAT_VERSION
     } else if outer.is_some() {
@@ -135,7 +137,7 @@ pub fn encode_beat(beat: &Beat) -> Vec<u8> {
         w.text(&beat.text);
     }
     if version >= BEAT_VERSION {
-        encode_later_marks(&mut w, &beat.marks);
+        encode_later_marks(&mut w, beat);
     }
     w.u8(beat.notes.len() as u8);
     for note in &beat.notes {
@@ -224,9 +226,8 @@ fn decode_marks(r: &mut Reader, ring_break_allowed: bool) -> Result<BeatMarks> {
         } else {
             None
         },
-        hairpin: None,
-        octave: None,
         ring_break: code & 0x80 != 0,
+        ..BeatMarks::default()
     })
 }
 
@@ -304,7 +305,8 @@ fn encode_note(w: &mut Writer, note: &Note) {
         (LET_RING, effects.let_ring),
         (DEAD, effects.dead),
         (GHOST, effects.ghost),
-        (VIBRATO, effects.vibrato),
+        (VIBRATO, effects.vibrato.is_some()),
+        (WIDE_VIBRATO, effects.vibrato == Some(Vibrato::Wide)),
         (HAMMER_PULL, effects.hammer_pull),
         (TAPPED, effects.tapped),
         (HAS_HARMONIC, effects.harmonic.is_some()),
@@ -494,7 +496,11 @@ fn decode_note(r: &mut Reader, version: u8) -> Result<Note> {
             let_ring: flags & LET_RING != 0,
             dead: flags & DEAD != 0,
             ghost: flags & GHOST != 0,
-            vibrato: flags & VIBRATO != 0,
+            vibrato: match (flags & VIBRATO != 0, flags & WIDE_VIBRATO != 0) {
+                (false, _) => None,
+                (true, false) => Some(Vibrato::Slight),
+                (true, true) => Some(Vibrato::Wide),
+            },
             accent_flags,
             hammer_pull: flags & HAMMER_PULL != 0,
             tapped: flags & TAPPED != 0,
@@ -541,9 +547,7 @@ mod tests {
                     middle2: (50.0, -100.0),
                     destination: (100.0, 0.0),
                 }),
-                hairpin: None,
-                octave: None,
-                ring_break: false,
+                ..BeatMarks::default()
             },
             chord: Some(id(77)),
             lyrics: vec!["Hel-".to_string(), String::new(), "lö_".to_string()],
@@ -561,7 +565,7 @@ mod tests {
                         let_ring: true,
                         dead: true,
                         ghost: true,
-                        vibrato: true,
+                        vibrato: Some(Vibrato::Slight),
                         accent_flags: 0x0c,
                         hammer_pull: true,
                         tapped: true,

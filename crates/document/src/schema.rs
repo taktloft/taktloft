@@ -127,7 +127,7 @@ fn decode_humanize(
 }
 
 pub(crate) fn encode_notation(notation: model::Notation) -> i64 {
-    i64::from(notation.standard) | (i64::from(notation.tab) << 1)
+    i64::from(notation.standard) + (i64::from(notation.tab) << 1) + (i64::from(notation.slash) << 2)
 }
 
 fn decode_notation(value: &ValueOrContainer) -> Result<model::Notation, Error> {
@@ -135,6 +135,7 @@ fn decode_notation(value: &ValueOrContainer) -> Result<model::Notation, Error> {
         ValueOrContainer::Value(LoroValue::I64(bits)) => Ok(model::Notation {
             standard: bits & 1 != 0,
             tab: bits & 2 != 0,
+            slash: bits & 4 != 0,
         }),
         _ => Err(damaged("track notation")),
     }

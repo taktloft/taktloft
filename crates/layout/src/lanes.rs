@@ -14,6 +14,9 @@ pub(super) const TOP_MARGIN: f32 = 5.0;
 /// notes reach further gets more (`notation::pitch_reach`), the same in every system.
 pub(super) const ABOVE_STANDARD: f32 = 2.5;
 pub(super) const ABOVE_PERCUSSION: f32 = 5.0;
+/// Above and below the lines a staff of slashes would have if it had five.
+pub(super) const ABOVE_SLASH: f32 = 3.0;
+pub(super) const BELOW_SLASH: f32 = 1.0;
 /// Above a tab staff, below its technique lanes.
 pub(super) const ABOVE_TAB: f32 = 0.8;
 /// Below a five-line staff: stems, ledger lines.
@@ -90,8 +93,12 @@ pub struct Lanes {
     pub palm_mute: Option<f32>,
     pub harmonic: Option<f32>,
     pub vibrato: Option<f32>,
+    /// Vibrato with the whammy bar: the middle of its saw-tooth line.
+    pub bar_vibrato: Option<f32>,
+    /// "rasg." and its dashed line (baseline of the text).
+    pub rasgueado: Option<f32>,
     pub bend: Option<f32>,
-    /// Trills, slap, pop, tap, pick strokes and fades (baseline of the text).
+    /// Trills, slap, pop, tap, golpe, pick strokes and fades (baseline of the text).
     pub marks: Option<f32>,
     /// The whammy bar: y of the line the curve starts from.
     pub whammy: Option<f32>,
@@ -127,6 +134,8 @@ impl Lanes {
             &mut self.palm_mute,
             &mut self.harmonic,
             &mut self.vibrato,
+            &mut self.bar_vibrato,
+            &mut self.rasgueado,
             &mut self.bend,
             &mut self.marks,
             &mut self.whammy,
@@ -373,6 +382,8 @@ pub(super) struct Uses {
     pub(super) palm_mute: bool,
     pub(super) harmonic: bool,
     pub(super) vibrato: bool,
+    pub(super) bar_vibrato: bool,
+    pub(super) rasgueado: bool,
     pub(super) bend: bool,
     pub(super) marks: bool,
     pub(super) whammy: bool,
@@ -401,6 +412,7 @@ impl Uses {
         for beat in bars.flat_map(Bar::beats) {
             uses.marks |= beat.marks.fade.is_some()
                 || beat.marks.slap.is_some()
+                || beat.marks.golpe.is_some()
                 || (picks
                     && beat
                         .stroke
@@ -408,6 +420,8 @@ impl Uses {
             uses.octave_above |= beat.marks.octave.is_some_and(OctaveSign::above);
             uses.octave_below |= beat.marks.octave.is_some_and(|sign| !sign.above());
             uses.whammy |= beat.marks.whammy.is_some();
+            uses.bar_vibrato |= beat.marks.bar_vibrato.is_some();
+            uses.rasgueado |= beat.marks.rasgueado.is_some();
             uses.text |= !beat.text.is_empty();
             uses.lyric_lines = uses.lyric_lines.max(beat.lyrics.len() as u8);
             uses.dynamics |= (!beat.notes.is_empty() && beat.dynamic != model::Dynamic::MF)
@@ -430,6 +444,8 @@ impl Uses {
             || (self.palm_mute && lanes.palm_mute.is_none())
             || (self.harmonic && lanes.harmonic.is_none())
             || (self.vibrato && lanes.vibrato.is_none())
+            || (self.bar_vibrato && lanes.bar_vibrato.is_none())
+            || (self.rasgueado && lanes.rasgueado.is_none())
             || (self.bend && lanes.bend.is_none())
             || (self.marks && lanes.marks.is_none())
             || (self.whammy && lanes.whammy.is_none())
@@ -441,12 +457,15 @@ impl Uses {
             || (self.octave_below && lanes.octave_below.is_none())
     }
 
-    /// Whether the lyrics used here need more lines than `lanes` has, or a dynamic or a text
-    /// is drawn and there is no room for it.
+    /// Whether the lyrics used here need more lines than `lanes` has, or a dynamic is drawn and
+    /// there is no room for it.
     pub(super) fn lacks_room_in(&self, lanes: &Lanes) -> bool {
-        self.lyric_lines > lanes.lyric_lines
-            || (self.dynamics && lanes.dynamics.is_none())
-            || (self.text && lanes.text.is_none())
+        self.lyric_lines > lanes.lyric_lines || (self.dynamics && lanes.dynamics.is_none())
+    }
+
+    /// Whether a text is written over a beat and there is no room for it.
+    pub(super) fn lacks_text_in(&self, lanes: &Lanes) -> bool {
+        self.text && lanes.text.is_none()
     }
 
     pub(super) fn note(&mut self, note: &model::Note) {
@@ -455,7 +474,7 @@ impl Uses {
         self.let_ring |= effects.let_ring;
         self.palm_mute |= effects.palm_mute;
         self.harmonic |= effects.harmonic.is_some();
-        self.vibrato |= effects.vibrato;
+        self.vibrato |= effects.vibrato.is_some();
         self.bend |= effects
             .bend
             .is_some_and(|b| notation::bend_shape(&b).is_some());
@@ -476,6 +495,10 @@ impl Uses {
             lanes.vibrato = Some(edge - VIBRATO_LANE / 2.0);
             edge -= VIBRATO_LANE;
         }
+        if self.bar_vibrato {
+            lanes.bar_vibrato = Some(edge - VIBRATO_LANE / 2.0);
+            edge -= VIBRATO_LANE;
+        }
         let mut text = |used: bool| {
             used.then(|| {
                 edge -= TEXT_LANE;
@@ -485,6 +508,7 @@ impl Uses {
         lanes.harmonic = text(self.harmonic);
         lanes.palm_mute = text(self.palm_mute);
         lanes.let_ring = text(self.let_ring);
+        lanes.rasgueado = text(self.rasgueado);
         lanes.marks = text(self.marks);
         (lanes, edge)
     }

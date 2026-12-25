@@ -77,7 +77,6 @@
     "TS2532": 2
   },
   "src/editor.ts": {
-    "TS18048": 2,
     "TS2532": 3
   },
   "src/inspector/inspector.tsx": {
@@ -164,7 +163,7 @@
     "TS2532": 2
   },
   "src/view/cursor.ts": {
-    "TS18048": 31,
+    "TS18048": 12,
     "TS2322": 1,
     "TS2532": 8
   },

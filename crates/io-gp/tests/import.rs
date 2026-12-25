@@ -466,7 +466,7 @@ fn note_pitches_and_effects() {
     let second = &guitar_beats[2].notes[1];
     assert_eq!(second.pitch, NotePitch::Fretted { string: 1, fret: 5 });
     let effects = &second.effects;
-    assert!(effects.ghost && effects.vibrato && effects.hammer_pull);
+    assert!(effects.ghost && effects.vibrato.is_some() && effects.hammer_pull);
     assert_eq!(effects.accent_flags, 4);
     assert_eq!(effects.slide_flags, 2);
     let harmonic = effects.harmonic.as_ref().unwrap();

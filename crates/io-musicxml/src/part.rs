@@ -4,17 +4,18 @@
 //! Reads the measures of a part: the notes with their place in the measure, and the marks
 //! around them. What belongs to the whole song goes into a [`Song`](crate::song::Song).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use model::{
-    ChordDiagram, Clef, Duration, Dynamic, Grace, Hairpin, ImportIssue, ImportReport, KeySignature,
-    NoteValue, OctaveSign, Simile, Tuplet, articulation,
+    ChordDiagram, Clef, Duration, Dynamic, Golpe, Grace, Hairpin, ImportIssue, ImportReport,
+    KeySignature, NoteValue, OctaveSign, Simile, Tuplet, articulation,
 };
 use timing::Rational;
 
 use crate::marks::{self, Lines, Marks};
 use crate::notes::TYPES;
 use crate::similes::Running;
+use crate::slurs::Slurs;
 use crate::song::Song;
 use crate::tuplets::{Brackets, merged};
 use crate::xml::{Node, attribute, child, children, content, elements, number, text};
@@ -63,6 +64,9 @@ pub(crate) struct Event {
     pub notes: Vec<Heard>,
     /// By the name of their line.
     pub lyrics: Vec<(String, String)>,
+    /// A slur goes on from here to the next one.
+    pub legato: bool,
+    pub golpe: Option<Golpe>,
 }
 
 #[derive(Clone, Debug)]
@@ -104,6 +108,8 @@ pub(crate) struct PartMeasure {
     pub key: KeySignature,
     /// The simile signs by staff; staves without any can be missing.
     pub similes: Vec<Option<Simile>>,
+    /// The staves whose notes are slashes in it.
+    pub slashes: BTreeSet<usize>,
 }
 
 /// The strings of a staff, lowest first.
@@ -137,6 +143,9 @@ struct Reader<'s> {
     key: KeySignature,
     lines: Lines,
     similes: Running,
+    /// The staves whose notes are slashes from here on (`<slash>`).
+    slashes: BTreeSet<usize>,
+    slurs: Slurs,
     // In the measure:
     index: usize,
     cursor: Rational,
@@ -171,6 +180,8 @@ pub(crate) fn read(
         key: KeySignature::default(),
         lines: Lines::default(),
         similes: Running::default(),
+        slashes: BTreeSet::new(),
+        slurs: Slurs::default(),
         index: 0,
         cursor: Rational::ZERO,
         end: Rational::ZERO,
@@ -266,6 +277,7 @@ impl Reader<'_> {
         measure.octaves = self.octaves;
         measure.key = self.key;
         measure.similes = self.similes.signs(index, self.report);
+        measure.slashes.clone_from(&self.slashes);
         self.data.measures.push(measure);
         self.song.length(index, self.end, implicit);
         Ok(())
@@ -389,7 +401,19 @@ impl Reader<'_> {
                         self.similes.read(kind, staff, count, self.index);
                     }
                     "beat-repeat" if starts(kind) => self.report.add(ImportIssue::SimileMarks),
-                    "slash" if starts(kind) => self.report.add(ImportIssue::SlashNotation),
+                    "slash" => {
+                        let of = attribute::<usize>(style, "number");
+                        for staff in 0..self.clefs.len() {
+                            if of.is_some_and(|of| of != staff + 1) {
+                                continue;
+                            }
+                            if starts(kind) {
+                                self.slashes.insert(staff);
+                            } else {
+                                self.slashes.remove(&staff);
+                            }
+                        }
+                    }
                     _ => {}
                 }
             }
@@ -463,6 +487,8 @@ impl Reader<'_> {
         }
         let key = (staff, text(node, "voice").to_string());
         let heard = self.heard(node, length.is_zero() && grace.is_none())?;
+        let legato = self.slurs.read(node, &key, grace.is_some(), self.report);
+        let golpe = marks::golpe(node);
         let lyrics = self.lyrics(node);
         // The other notes of a chord have what the first one has.
         let tuplet = if grace.is_some() || chord {
@@ -480,6 +506,8 @@ impl Reader<'_> {
         {
             event.notes.extend(heard);
             event.lyrics.extend(lyrics);
+            event.legato = legato;
+            event.golpe = event.golpe.or(golpe);
             return Ok(());
         }
         events.push(Event {
@@ -491,6 +519,8 @@ impl Reader<'_> {
             grace,
             notes: heard.into_iter().collect(),
             lyrics,
+            legato,
+            golpe,
         });
         Ok(())
     }

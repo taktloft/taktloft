@@ -31,6 +31,7 @@ mod pickup;
 mod placement;
 mod regions;
 mod similes;
+mod slashes;
 mod staves;
 mod strokes;
 mod stylesheet;

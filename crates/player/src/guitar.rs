@@ -301,8 +301,8 @@ pub fn resume(events: &[(u64, u8, Action)], start: u64, sample_rate: u32) -> Str
                 held.end_swell(frame);
                 held.swell = Some((frame, from, to, frames));
             }
-            Action::Release => *slot = None,
-            Action::Pluck { .. } => {}
+            Action::Release | Action::Scrape { .. } => *slot = None,
+            Action::Pluck { .. } | Action::Knock { .. } => {}
         }
     }
     let mut out = Vec::with_capacity(events.len() - split + 3 * strings);

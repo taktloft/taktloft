@@ -308,7 +308,7 @@ impl Layout {
     fn track_staves(&self) -> Vec<(usize, usize, usize)> {
         let mut tracks: Vec<(usize, usize, usize)> = Vec::new();
         for staff in self.model_staves() {
-            for drawn in staff.standard.into_iter().chain(staff.tab) {
+            for drawn in staff.drawn() {
                 match tracks.last_mut().filter(|t| t.0 == staff.track) {
                     Some(track) => track.2 = drawn,
                     None => tracks.push((staff.track, drawn, drawn)),

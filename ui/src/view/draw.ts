@@ -3,7 +3,7 @@
 
 // Drawing a frame: the score, the cursor, the ghost rest and the gestures.
 
-import { type ModelStaff, PAGE, START } from "../bridge/protocol";
+import { drawnLines, type ModelStaff, PAGE, START } from "../bridge/protocol";
 import {
   ROLE_CURSOR,
   ROLE_CURSOR_EDGE,
@@ -47,7 +47,7 @@ export abstract class ViewDraw extends ViewRelayout {
         if (!info) continue;
         const [left, top] = [this.systemLeft(k), this.systemTop(k)];
         for (const staff of this.stavesOf(k)) {
-          for (let line = 0; line < staff.lines; line++) {
+          for (const line of drawnLines(staff)) {
             const y = top + staff.top + line * staff.lineSpacing;
             this.background.push(left + info.indent, y, left + info.width, y, STAFF_LINE, ROLE_STAFF_LINE);
           }
@@ -56,7 +56,7 @@ export abstract class ViewDraw extends ViewRelayout {
       }
     } else {
       for (const staff of system.staves) {
-        for (let line = 0; line < staff.lines; line++) {
+        for (const line of drawnLines(staff)) {
           const y = staff.top + line * staff.lineSpacing;
           this.background.push(Math.max(0, this.x), y, Math.min(end, right), y, STAFF_LINE, ROLE_STAFF_LINE);
         }

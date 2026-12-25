@@ -11,7 +11,7 @@
 // (inspector/note-tab.tsx) and the focus layout's edit bar (focus.tsx) show them.
 
 import { For, type JSX } from "solid-js";
-import type { Changes, DurationJson, FermataName, Inspection, OctaveName, Tri } from "../bridge/api";
+import type { Changes, DurationJson, FermataName, GolpeName, Inspection, OctaveName, Tri, VibratoName } from "../bridge/api";
 import type { EditorHandle } from "../editor";
 import { editorApi } from "../editor-api";
 import type { IconName } from "../icon";
@@ -122,7 +122,7 @@ const value = (label: () => string, glyph: string, c: number): Item => ({
 });
 
 /** A note effect that is on or off. */
-const flag = (key: "palmMute" | "letRing" | "dead" | "ghost" | "vibrato" | "hammerPull" | "tapped" | "tied" | "staccato" | "tenuto" | "bend"): Pick<Item, "state" | "set"> => ({
+const flag = (key: "palmMute" | "letRing" | "dead" | "ghost" | "hammerPull" | "tapped" | "tied" | "staccato" | "tenuto" | "bend"): Pick<Item, "state" | "set"> => ({
   state: (d) => tri(notes(d)?.[key], (v) => v === true),
   set: (on) => ({ noteEffects: { [key]: on } }),
 });
@@ -157,8 +157,20 @@ const durations: Item[] = [
 ];
 
 const restAndTie: Item[] = [
-  { label: () => m.cmdRest(), span: 3, glyph: "", run: "rest", state: (d) => tri(beats(d)?.rest, (v) => v) },
-  { label: () => m.cmdTie(), span: 4, text: () => "⌒", run: "tie", state: (d) => tri(notes(d)?.tied, (v) => v) },
+  { label: () => m.cmdRest(), span: 2, glyph: "", run: "rest", state: (d) => tri(beats(d)?.rest, (v) => v) },
+  { label: () => m.cmdTie(), span: 3, text: () => "⌒", run: "tie", state: (d) => tri(notes(d)?.tied, (v) => v) },
+];
+
+/** Slash noteheads instead of the notes (#176). */
+const slash: Item[] = [
+  {
+    label: () => m.paletteSlash(),
+    span: 2,
+    glyph: "\uE101",
+    run: () => undefined,
+    state: (d) => tri(beats(d)?.slashed, (v) => v),
+    set: (on) => ({ beatEffects: { slashed: on } }),
+  },
 ];
 
 /** Voices 1–4: the cursor's voice (from the editor, not the inspection). */
@@ -280,7 +292,10 @@ const effects: Item[] = [
     set: (on) => ({ noteEffects: { slide: on ? "shift" : "none" } }),
   }),
   fx("bend", () => m.cmdBend(), () => m.paletteShortBend(), flag("bend")),
-  fx("vibrato", () => m.cmdVibrato(), () => m.paletteShortVibrato(), flag("vibrato")),
+  fx("vibrato", () => m.cmdVibrato(), () => m.paletteShortVibrato(), {
+    state: (d) => tri(notes(d)?.vibrato, (v) => v !== null),
+    set: (on) => ({ noteEffects: { vibrato: on ? "slight" : null } }),
+  }),
   fx("accent", () => m.cmdAccent(), () => m.paletteShortAccent(), {
     state: (d) => tri(notes(d)?.accent, (v) => v !== "none"),
     set: (on) => ({ noteEffects: { accent: on ? "accent" : "none" } }),
@@ -294,6 +309,32 @@ const effects: Item[] = [
     set: (on) => ({ beatEffects: { tremoloPicking: on ? 1 : 0 } }),
   }),
 ];
+
+/** A vibrato with the whammy bar (#185). */
+const barVibrato = (name: VibratoName, label: () => string, text: () => string): Item => ({
+  label,
+  text,
+  run: () => undefined,
+  state: (d) => tri(beats(d)?.barVibrato, (v) => v === name),
+  set: (on) => ({ beatEffects: { barVibrato: on ? name : null } }),
+});
+
+/** A knock on the guitar's top. */
+const golpe = (name: GolpeName, label: () => string, text: () => string): Item => ({
+  label,
+  text,
+  run: () => undefined,
+  state: (d) => tri(beats(d)?.golpe, (v) => v === name),
+  set: (on) => ({ beatEffects: { golpe: on ? name : null } }),
+});
+
+const pickScrape = (name: "down" | "up", label: () => string, text: () => string): Item => ({
+  label,
+  text,
+  run: () => undefined,
+  state: (d) => tri(notes(d)?.pickScrape, (v) => v === name),
+  set: (on) => ({ noteEffects: { pickScrape: on ? name : null } }),
+});
 
 /** The techniques behind More (issue #106): the rarer ones, and kinds of the common ones. */
 const moreEffects: Item[] = [
@@ -356,6 +397,41 @@ const moreEffects: Item[] = [
     state: (d) => tri(beats(d)?.whammy, (v) => v !== null && v.kind === "dip"),
     set: (on) => ({ beatEffects: { whammy: on ? { kind: "dip", amount: 100 } : null } }),
   },
+  {
+    label: () => m.paletteQuarterDip(),
+    text: () => m.paletteShortQuarterDip(),
+    run: () => undefined,
+    state: (d) => tri(beats(d)?.whammy, (v) => v !== null && v.kind === "dip" && v.amount === 25),
+    set: (on) => ({ beatEffects: { whammy: on ? { kind: "dip", amount: 25 } : null } }),
+  },
+  {
+    label: () => m.paletteVibratoWide(),
+    text: () => m.paletteShortVibratoWide(),
+    run: () => undefined,
+    state: (d) => tri(notes(d)?.vibrato, (v) => v === "wide"),
+    set: (on) => ({ noteEffects: { vibrato: on ? "wide" : null } }),
+  },
+  barVibrato("slight", () => m.paletteBarVibrato(), () => m.paletteShortBarVibrato()),
+  barVibrato("wide", () => m.paletteBarVibratoWide(), () => m.paletteShortBarVibratoWide()),
+  {
+    label: () => m.paletteLegatoSlur(),
+    text: () => m.paletteShortLegatoSlur(),
+    run: () => undefined,
+    state: (d) => tri(beats(d)?.legato, (v) => v),
+    set: (on) => ({ beatEffects: { legato: on } }),
+  },
+  {
+    label: () => m.paletteRasgueado(),
+    text: () => m.paletteShortRasgueado(),
+    run: () => undefined,
+    state: (d) => tri(beats(d)?.rasgueado, (v) => v !== null),
+    // Which fingers: the details below (inspector/note-tab.tsx).
+    set: (on) => ({ beatEffects: { rasgueado: on ? "ami_1" : null } }),
+  },
+  golpe("finger", () => m.paletteGolpeFinger(), () => m.paletteShortGolpeFinger()),
+  golpe("thumb", () => m.paletteGolpeThumb(), () => m.paletteShortGolpeThumb()),
+  pickScrape("down", () => m.palettePickScrapeDown(), () => m.paletteShortPickScrapeDown()),
+  pickScrape("up", () => m.palettePickScrapeUp(), () => m.paletteShortPickScrapeUp()),
 ];
 
 /** Moving notes between strings and transposing them (#115), in up/down pairs. */
@@ -396,7 +472,7 @@ const barActions: Item[] = [
 ];
 
 /** The tile groups, by name, for the Note and Bar tabs. */
-export const TILES = { durations, restAndTie, voices, strums, dynamics, effects, moreEffects, pitch, noteActions, pasteMore, shorterLonger, barActions };
+export const TILES = { durations, restAndTie, slash, voices, strums, dynamics, effects, moreEffects, pitch, noteActions, pasteMore, shorterLonger, barActions };
 
 /** The few tools the focus layout's edit bar offers (focus.tsx): the common note
  *  values, dot, triplet, rest and tie, and the techniques a guitarist types most. */

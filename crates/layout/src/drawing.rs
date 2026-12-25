@@ -112,7 +112,7 @@ impl Layout {
     ) {
         let mut staff_lines = DisplayList::default();
         for (staff, top) in self.staves().iter().zip(placement.staff_tops()) {
-            for line in 0..staff.lines {
+            for line in staff.drawn_lines() {
                 let y = top + f32::from(line) * staff.line_spacing;
                 staff_lines.line(lines.start, y, lines.end, y, STAFF_LINE, color::STAFF_LINE);
             }

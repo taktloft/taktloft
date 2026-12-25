@@ -42,12 +42,13 @@ export abstract class ViewCursor extends ViewSelectionEdges {
     if (drawn < 0) return null;
     const staff = staves[drawn];
     const column = this.columns.get(columnIndex);
-    if (!column) return null;
+    if (!column || !staff) return null;
     const local = x - this.offsets[columnIndex];
     if (!this.barOf(column, staff.model)) return null;
     const halfSpace = Math.round((y - staff.top) / (staff.lineSpacing / 2));
     const preferred = this.cursor?.voice ?? 0;
     const model = system.modelStaves[staff.model];
+    if (!model) return null;
     // The string an end slot gets: on a tab staff the clicked line (#306); on the standard
     // staff of a fretted instrument the cursor's string, if the staff has it; else none.
     const tabString = (): number => {
@@ -88,6 +89,10 @@ export abstract class ViewCursor extends ViewSelectionEdges {
     if (staff.kind === StaffKind.Tab) {
       string = tabString();
       note = notes.find((n) => n.string === string && Math.abs(n.yTab - y) < 0.9) ?? null;
+    } else if (staff.kind === StaffKind.Slash) {
+      // A slash is all notes of its beat: the cursor stays on its string, and there is no note
+      // to drag to another pitch.
+      string = model.instrument === 1 && notes.length > 0 ? 0 : slotString();
     } else if (model.instrument === 1) {
       // Drums: the note nearest to the pointer, by its height on the staff.
       string = notes.length > 0 ? 0 : 255;

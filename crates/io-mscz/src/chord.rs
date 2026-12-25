@@ -91,6 +91,8 @@ pub(crate) struct Note {
     /// The same where the file has another pitch for it: a harmonic's.
     held: Option<(u8, u8)>,
     pub cross: bool,
+    /// Its head is a slash.
+    pub slash: bool,
     pub dead: bool,
     pub ghost: bool,
     pub tied: bool,
@@ -152,6 +154,16 @@ pub(crate) fn harmonic_kind(text: &str) -> &'static str {
     }
 }
 
+/// The line of a vibrato as MusicXML names it: by hand or, jagged, with the whammy bar.
+pub(crate) fn vibrato(kind: &str) -> Option<&'static str> {
+    match kind {
+        "guitarVibratoWide" => Some("guitarWideVibratoStroke"),
+        "vibratoSawtooth" => Some("wiggleSawtooth"),
+        "vibratoSawtoothWide" => Some("wiggleSawtoothWide"),
+        _ => None,
+    }
+}
+
 /// How a chord is played.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Play {
@@ -167,9 +179,16 @@ pub(crate) struct Play {
     pub whammy: Curve,
     pub palm_mute: bool,
     pub let_ring: bool,
-    pub vibrato: bool,
+    /// The `smufl` name of the wavy line over it; `Some(None)` is a plain one.
+    pub vibrato: Option<Option<&'static str>>,
     /// Under a slur that goes on.
     pub slurred: bool,
+    /// That slur is one for legato playing, not a hammer-on or pull-off: it goes on from here.
+    pub legato: bool,
+    /// Such a slur comes from the beat before.
+    pub slur_stops: bool,
+    /// The pick scrapes along the strings.
+    pub scrape: bool,
     /// The shape of the fermata over it, as MusicXML names it.
     pub fermata: Option<&'static str>,
 }
@@ -363,12 +382,11 @@ fn note(node: Node, pitch: i32, player: &Player, old: bool, report: &mut ImportR
         cross,
         dead: is("dead") || (old && is("ghost")) || (plucked && head == "cross"),
         ghost: !old && is("ghost"),
+        slash: head == "slash",
         ..Note::default()
     };
     if player.drums {
         note.dead = false;
-    } else if head == "slash" {
-        report.add(ImportIssue::SlashNotation);
     } else if plucked && head.starts_with("diamond") {
         note.harmonic = Some(Harmonic::NATURAL);
     }

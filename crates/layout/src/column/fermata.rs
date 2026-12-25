@@ -30,7 +30,7 @@ impl<'a> Builder<'a, '_> {
     pub(super) fn draw_fermatas(&mut self, x: &[f32]) {
         for model in 0..self.cx.layout.model_staves.len() {
             let staff = &self.cx.layout.model_staves[model];
-            let Some(drawn) = staff.standard.or(staff.tab) else {
+            let Some(drawn) = staff.top_staff() else {
                 continue;
             };
             let Some(baseline) = self.cx.layout.lanes[drawn].fermata else {

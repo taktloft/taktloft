@@ -68,7 +68,7 @@ fn crowded() -> Score {
             for note in &mut beat.notes {
                 note.pitch = NotePitch::Fretted { string, fret };
                 note.effects.palm_mute = k % 3 == 0;
-                note.effects.vibrato = k % 4 == 1;
+                note.effects.vibrato = (k % 4 == 1).then_some(model::Vibrato::Slight);
                 note.effects.let_ring = k % 4 == 2;
             }
             beat.dynamic = if b == k % 4 { Dynamic::FF } else { Dynamic::P };

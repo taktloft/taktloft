@@ -4,10 +4,11 @@
 //! The inspector's changes to the effects of beats and notes, and the fretting that follows
 //! them.
 
-use document::{Op, VoiceRef};
+use document::{BeatRef, Op, VoiceRef};
 use model::{
-    BeatProperties, Fade, Grace, Hairpin, Harmonic, Id, MAX_STRUM_EARLY, Note, NotePitch,
-    OctaveSign, Score, Slap, Stroke, StrokeDirection, StrokeKind, articulation, slide,
+    Beat, BeatMarks, BeatProperties, Fade, Golpe, Grace, Hairpin, Harmonic, Id, MAX_STRUM_EARLY,
+    Note, NotePitch, OctaveSign, Rasgueado, Score, Slap, Stroke, StrokeDirection, StrokeKind,
+    Vibrato, articulation, slide,
 };
 use timing::Rational;
 
@@ -157,6 +158,56 @@ pub(super) fn apply_beat_fx(
     Ok(())
 }
 
+/// Whether the slur over these beats ends at the `n`th: it is the last of several in its voice.
+pub(super) fn slur_ends(targets: &[(BeatRef, Beat)], n: usize) -> bool {
+    let voice = |(target, _): &(BeatRef, Beat)| (target.voice.staff, target.voice.voice);
+    let Some(own) = targets.get(n).map(voice) else {
+        return false;
+    };
+    let mut others = targets.iter().enumerate();
+    let mut others = others.by_ref().filter(|&(k, t)| k != n && voice(t) == own);
+    others.next().is_some_and(|(k, _)| k < n) && others.all(|(k, _)| k < n)
+}
+
+/// The marks for slashes and guitar playing (#176, #185). `slur_ends`: see [`slur_ends`].
+pub(super) fn apply_marks(
+    marks: &mut BeatMarks,
+    fx: &PartialBeatFx,
+    slur_ends: bool,
+) -> Result<(), Error> {
+    if let Some(on) = fx.slashed {
+        marks.slashed = on;
+    }
+    if let Some(vibrato) = &fx.bar_vibrato {
+        marks.bar_vibrato = named(vibrato.as_deref(), "vibrato", parse_vibrato)?;
+    }
+    if let Some(rasgueado) = &fx.rasgueado {
+        marks.rasgueado = named(rasgueado.as_deref(), "rasgueado", Rasgueado::from_name)?;
+    }
+    if let Some(golpe) = &fx.golpe {
+        let parse = |name: &str| Golpe::from_name(&upper_first(name));
+        marks.golpe = named(golpe.as_deref(), "golpe", parse)?;
+    }
+    if let Some(on) = fx.legato.filter(|_| !slur_ends) {
+        marks.legato = on;
+    }
+    Ok(())
+}
+
+fn parse_vibrato(name: &str) -> Option<Vibrato> {
+    Vibrato::from_name(&upper_first(name))
+}
+
+/// `None` stays; a name must be one.
+fn named<T>(
+    name: Option<&str>,
+    what: &str,
+    parse: impl Fn(&str) -> Option<T>,
+) -> Result<Option<T>, Error> {
+    let parse = |name| parse(name).ok_or_else(|| Error::Request(format!("not a {what}: {name}")));
+    name.map(parse).transpose()
+}
+
 pub(super) fn apply_note_fx(note: &mut Note, fx: &PartialNoteFx) -> Result<(), Error> {
     let e = &mut note.effects;
     let set = |target: &mut bool, value: Option<bool>| {
@@ -168,7 +219,9 @@ pub(super) fn apply_note_fx(note: &mut Note, fx: &PartialNoteFx) -> Result<(), E
     set(&mut e.let_ring, fx.let_ring);
     set(&mut e.dead, fx.dead);
     set(&mut e.ghost, fx.ghost);
-    set(&mut e.vibrato, fx.vibrato);
+    if let Some(vibrato) = &fx.vibrato {
+        e.vibrato = named(vibrato.as_deref(), "vibrato", parse_vibrato)?;
+    }
     set(&mut e.hammer_pull, fx.hammer_pull);
     set(&mut e.tapped, fx.tapped);
     set(&mut note.tied, fx.tied);
@@ -196,6 +249,15 @@ pub(super) fn apply_note_fx(note: &mut Note, fx: &PartialNoteFx) -> Result<(), E
             "legato" => e.slide_flags |= slide::LEGATO,
             other => return Err(Error::Request(format!("not a slide: {other}"))),
         }
+    }
+    if let Some(scrape) = &fx.pick_scrape {
+        e.slide_flags &= !slide::SCRAPE;
+        e.slide_flags |= match scrape.as_deref() {
+            None => 0,
+            Some("down") => slide::SCRAPE_DOWN,
+            Some("up") => slide::SCRAPE_UP,
+            Some(other) => return Err(Error::Request(format!("not a pick scrape: {other}"))),
+        };
     }
     if let Some(harmonic) = &fx.harmonic {
         let fret = match note.pitch {

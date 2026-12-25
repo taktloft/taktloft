@@ -31,6 +31,8 @@ const MARGIN: f32 = 2.0;
 mod clefs;
 #[path = "fixtures/collisions.rs"]
 mod collisions;
+#[path = "fixtures/guitar_marks.rs"]
+mod guitar_marks;
 #[path = "fixtures/notation.rs"]
 mod notation;
 #[path = "fixtures/tuplets.rs"]
@@ -59,6 +61,8 @@ enum Song {
     Clefs,
     /// `fixtures/collisions.rs`.
     Collisions,
+    /// `fixtures/guitar_marks.rs`.
+    GuitarMarks,
     /// `fixtures/notation.rs`.
     Notation,
     /// `fixtures/tuplets.rs`.
@@ -131,6 +135,12 @@ const CASES: &[Case] = &[
         part: Part::Systems(90.0, 0..2),
     },
     file("grace-notes", "gp/grace.gp"),
+    // Slash staves and beats; vibratos, golpes, rasgueados, pick scrapes and a legato slur.
+    Case {
+        name: "slashes-and-guitar",
+        song: Song::GuitarMarks,
+        part: Part::Systems(110.0, 0..4),
+    },
     file("harmonics", "gp/harmonics.gp"),
     file("key-signatures", "gp/key-signatures.gp"),
     file("lyrics", "gp/beat-lyrics.gp"),
@@ -158,6 +168,7 @@ fn score(case: &Case) -> Score {
         Song::Demo => return engine::demo::score(),
         Song::Clefs => return clefs::score(),
         Song::Collisions => return collisions::score(),
+        Song::GuitarMarks => return guitar_marks::score(),
         Song::Notation => return notation::score(),
         Song::Tuplets => return tuplets::score(),
         Song::Styled => return styled(),
