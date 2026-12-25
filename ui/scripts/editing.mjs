@@ -45,11 +45,16 @@ const at = async (x, y) => {
   return [box.x + x, box.y + y];
 };
 
-/** What the first guitar staff has in a bar: its beats left to right, voice 0 unless given. */
+/**
+ * What the first guitar staff has in a bar: its beats left to right, voice 0 unless given. An
+ * edit that moves the staves drops the bars, and the view loads them again after the edit: a
+ * bar that isn't here yet is loaded first.
+ */
 const beats = (column, voice = 0, staff = 0) =>
   page.evaluate(
-    ([column, voice, staff]) => {
+    async ([column, voice, staff]) => {
       const v = window.taktloft.view;
+      await v.ensureColumn(column);
       const c = v.columns.get(column);
       if (!c) return null;
       return c.beats

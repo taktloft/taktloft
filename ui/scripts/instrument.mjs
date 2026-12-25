@@ -175,6 +175,8 @@ await shows(pads, ["other:kick", "own:hihat"], "three undo steps take it all bac
 await goTo(0, 4);
 await shows(spots, ["own:D", "own:G", "own:G"], "back on the guitar");
 await page.setViewportSize({ width: 320, height: 256 });
+// The window hears of its size a little later, and then puts the open panels away.
+await page.waitForFunction(() => document.body.dataset.compact === "true", null, { timeout: 10000 });
 await page.evaluate(() => window.taktloft.dock.show("instrument", false));
 const options = page.locator("#instrument-options");
 await options.waitFor({ timeout: 10000 });
@@ -186,6 +188,7 @@ check(true, "in a very small window the options are behind one button");
 await options.click();
 await page.locator('#instrument-options-menu [data-item="fretboard"]').click();
 await page.setViewportSize({ width: 1400, height: 900 });
+await page.waitForFunction(() => !document.body.dataset.compact, null, { timeout: 10000 });
 await panel.locator(".instrument-neck").waitFor({ timeout: 10000 });
 
 // ---- Playing ------------------------------------------------------------------------------------
