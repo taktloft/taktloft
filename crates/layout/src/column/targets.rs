@@ -58,6 +58,9 @@ impl<'a> Builder<'a, '_> {
                 let staff = layout.staves[shape.staff];
                 match staff.kind {
                     StaffKind::Tab => tab_staff = Some(staff),
+                    // The slashes count when they stand alone.
+                    StaffKind::Slash
+                        if layout.model_staves[slot.model].on_lines() != Some(shape.staff) => {}
                     _ => {
                         standard_heads = shape.heads.clone();
                         standard_top = staff.top;
@@ -66,9 +69,11 @@ impl<'a> Builder<'a, '_> {
             }
             let first_note = notes.len() as u32;
             for (n, note) in slot.beat.notes.iter().enumerate() {
-                let y_standard = self.heads[standard_heads.clone()]
+                let heads = &self.heads[standard_heads.clone()];
+                let y_standard = heads
                     .iter()
-                    .find(|h| usize::from(h.note) == n)
+                    // A slash is all notes of its beat.
+                    .find(|h| usize::from(h.note) == n || slash::is_slash(h))
                     .map_or(f32::NAN, |h| standard_top + h.position as f32 * 0.5);
                 let (string, fret, y_tab) = match (note.pitch, tab_staff) {
                     (NotePitch::Fretted { string, fret }, Some(staff)) => {

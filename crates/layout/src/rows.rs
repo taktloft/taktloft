@@ -31,10 +31,13 @@ pub(crate) enum Row {
     Notes,
     Whammy,
     Vibrato,
+    /// Vibrato with the whammy bar.
+    BarVibrato,
     Harmonic,
     PalmMute,
     LetRing,
-    /// Trills, slap, pop, tap, pick strokes, fades.
+    Rasgueado,
+    /// Trills, slap, pop, tap, golpe, pick strokes, fades.
     Marks,
     /// 8va and 15ma with their brackets.
     OctaveAbove,
@@ -64,12 +67,14 @@ pub(crate) enum Row {
 }
 
 /// The rows above a staff, from the staff outwards.
-pub(crate) const ABOVE: [Row; 16] = [
+pub(crate) const ABOVE: [Row; 18] = [
     Row::Whammy,
     Row::Vibrato,
+    Row::BarVibrato,
     Row::Harmonic,
     Row::PalmMute,
     Row::LetRing,
+    Row::Rasgueado,
     Row::Marks,
     Row::OctaveAbove,
     Row::Fermata,

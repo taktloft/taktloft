@@ -68,20 +68,20 @@ impl Layout {
         };
         // The techniques have their lanes on the tab when there is one (the standard staff
         // above it has none), else on the staff itself.
-        let Some(lanes) = entry.tab.or(entry.standard).and_then(|i| self.lanes.get(i)) else {
+        let Some(lanes) = entry.technique_staff().and_then(|i| self.lanes.get(i)) else {
             return false;
         };
         let uses = Uses::of_bars(std::iter::once(content), &self.style);
-        // The dynamics and lyrics are below the standard notation when it is shown, else below
-        // the tab, and the texts above it.
-        let lyric_lanes = entry.standard.or(entry.tab).and_then(|i| self.lanes.get(i));
+        let sung_lanes = entry.sung_staff().and_then(|i| self.lanes.get(i));
+        let top_lanes = entry.top_staff().and_then(|i| self.lanes.get(i));
         let notes = entry
             .standard
             .filter(|_| entry.kind != InstrumentKind::Drums);
         let octave_lanes = notes.and_then(|i| self.lanes.get(i));
         octave_lanes.is_some_and(|lanes| uses.lacks_octave_in(lanes))
             || uses.lacks_lane_in(lanes)
-            || lyric_lanes.is_some_and(|lanes| uses.lacks_room_in(lanes))
+            || sung_lanes.is_some_and(|lanes| uses.lacks_room_in(lanes))
+            || top_lanes.is_some_and(|lanes| uses.lacks_text_in(lanes))
     }
 
     pub fn model_staves(&self) -> &[ModelStaff] {

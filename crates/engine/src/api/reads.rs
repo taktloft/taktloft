@@ -251,6 +251,16 @@ pub struct BeatsJson {
     pub whammy: Tri<Option<CurvePreset>>,
     /// The whammy-bar curve's points (see `CurvePoint`), null for none.
     pub whammy_points: Tri<Option<Vec<CurvePoint>>>,
+    /// Slash noteheads (#176).
+    pub slashed: Tri<bool>,
+    #[ts(type = "Tri<VibratoName | null>")]
+    pub bar_vibrato: Tri<Option<String>>,
+    #[ts(type = "Tri<RasgueadoName | null>")]
+    pub rasgueado: Tri<Option<&'static str>>,
+    #[ts(type = "Tri<GolpeName | null>")]
+    pub golpe: Tri<Option<String>>,
+    /// Under a legato slur; that the last of several beats goes on doesn't count (#185).
+    pub legato: Tri<bool>,
     /// The ID of the beat's chord (one of `Inspection.chords`).
     pub chord: Tri<Option<String>>,
     /// The syllable of each of the five lyric lines.
@@ -269,7 +279,8 @@ pub struct NotesJson {
     pub let_ring: Tri<bool>,
     pub dead: Tri<bool>,
     pub ghost: Tri<bool>,
-    pub vibrato: Tri<bool>,
+    #[ts(type = "Tri<VibratoName | null>")]
+    pub vibrato: Tri<Option<String>>,
     pub hammer_pull: Tri<bool>,
     pub tapped: Tri<bool>,
     pub tied: Tri<bool>,
@@ -279,6 +290,8 @@ pub struct NotesJson {
     pub accent: Tri<&'static str>,
     #[ts(type = r#"Tri<"none" | "shift" | "legato">"#)]
     pub slide: Tri<&'static str>,
+    #[ts(type = r#"Tri<"down" | "up" | null>"#)]
+    pub pick_scrape: Tri<Option<&'static str>>,
     pub harmonic: Tri<Option<String>>,
     pub bend: Tri<bool>,
     pub bend_preset: Tri<Option<CurvePreset>>,

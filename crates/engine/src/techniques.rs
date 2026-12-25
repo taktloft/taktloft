@@ -13,8 +13,8 @@ use crate::api::{CurvePoint, CurvePreset};
 
 /// The amounts of a bend, in hundredths of a whole tone: ¼, ½, 1, 1½, 2 and 3 tones.
 pub const BEND_AMOUNTS: [u32; 6] = [25, 50, 100, 150, 200, 300];
-/// The amounts of the whammy bar's presets: ½ to 2½ tones.
-pub const WHAMMY_AMOUNTS: [u32; 5] = [50, 100, 150, 200, 250];
+/// The amounts of the whammy bar's presets: ¼ to 2½ tones.
+pub const WHAMMY_AMOUNTS: [u32; 6] = [25, 50, 100, 150, 200, 250];
 
 /// The bend presets (also the UI's list, through `crate::typescript`).
 pub const BEND_KINDS: [&str; 5] = [
@@ -310,7 +310,7 @@ mod tests {
         assert_eq!(bend_kind(&odd), None);
         assert_eq!(bend_preset("bend", 75), None);
         assert_eq!(bend_preset("wobble", 100), None);
-        assert_eq!(whammy_preset("dive", 25), None);
+        assert_eq!(whammy_preset("dive", 75), None);
     }
 
     #[test]

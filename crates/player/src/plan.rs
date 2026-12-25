@@ -477,13 +477,16 @@ impl Plan {
                             // The SoundFont and instrument plugins get the bends, fades and swells as
                             // pitch-bend and expression events (a plugin applies them if it takes
                             // MIDI, or maps them as VST3 parameters).
-                            let velocity_power = match sound {
-                                Sound::Plugin { .. } => PLUGIN_VELOCITY_POWER,
-                                _ => SOUNDFONT_VELOCITY_POWER,
+                            // A knock on the guitar's top is the SoundFont's drum kit; a plugin
+                            // has no sound for it.
+                            let (velocity_power, knocks): (_, &[_]) = match sound {
+                                Sound::Plugin { .. } => (PLUGIN_VELOCITY_POWER, &[]),
+                                _ => (SOUNDFONT_VELOCITY_POWER, &p.knocks),
                             };
                             let curves = Curves {
                                 curves: &p.curves,
                                 velocity_power,
+                                knocks,
                             };
                             let vary = humanizer.map(|h| h.variations(&p.notes));
                             t.sequence(

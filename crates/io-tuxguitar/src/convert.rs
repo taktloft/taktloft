@@ -241,6 +241,7 @@ impl Converter {
             drum_lanes: None,
             humanize: Default::default(),
             notation: Notation {
+                slash: false,
                 standard: true,
                 tab: !drums,
             },

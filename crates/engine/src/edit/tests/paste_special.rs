@@ -123,7 +123,7 @@ pub(super) fn special_engine() -> Engine {
     let mut eighths: Vec<Beat> = (0..8u8)
         .map(|f| hand(&mut n, NoteValue::Eighth, &[fretted(0, f)]))
         .collect();
-    eighths[0].notes[0].effects.vibrato = true;
+    eighths[0].notes[0].effects.vibrato = Some(model::Vibrato::Wide);
     eighths[0].stroke = Some(model::Stroke {
         direction: model::StrokeDirection::Down,
         kind: model::StrokeKind::Pick,
@@ -208,7 +208,7 @@ fn rhythm_only_puts_the_targets_notes_on_the_clips_durations() {
     assert!(after[1].notes[0].effects.palm_mute && after[5].notes[0].effects.palm_mute);
     assert_eq!(after[2].dynamic, model::Dynamic::F);
     // The clip's own notes, effects and dynamics are not pasted.
-    assert!(!after[0].notes[0].effects.vibrato && after[0].stroke.is_none());
+    assert!(after[0].notes[0].effects.vibrato.is_none() && after[0].stroke.is_none());
     assert_eq!(after[0].dynamic, model::Dynamic::MF);
     // Another bar is untouched, and the whole thing is one undo step.
     assert_eq!(
@@ -282,7 +282,7 @@ fn pitches_only_puts_the_clips_notes_on_the_targets_rhythm() {
     // Durations, effects and dynamics are the target's; the clip's vibrato isn't pasted.
     assert!(after.iter().all(|b| b.duration.value == NoteValue::Quarter));
     assert!(after[1].notes[0].effects.palm_mute);
-    assert!(!after[0].notes[0].effects.vibrato);
+    assert!(after[0].notes[0].effects.vibrato.is_none());
     assert_eq!(after[2].dynamic, model::Dynamic::F);
     run(&mut engine, &EditCommand::new(EditCode::Undo, at));
     assert_eq!(score(&engine), &before);
@@ -304,7 +304,12 @@ fn pitches_only_puts_the_clips_notes_on_the_targets_rhythm() {
         [3u8, 5, 7, 8, 3, 5, 7, 8].map(|f| vec![(2, f)]).to_vec()
     );
     // Vibrato stays on the first target beat; the stroke too.
-    assert!(beats(&engine, 0, 1, 0)[0].notes[0].effects.vibrato);
+    assert!(
+        beats(&engine, 0, 1, 0)[0].notes[0]
+            .effects
+            .vibrato
+            .is_some()
+    );
     assert!(beats(&engine, 0, 1, 0)[0].stroke.is_some());
 }
 
@@ -330,7 +335,7 @@ fn effects_only_and_dynamics_only_land_on_notes_at_the_same_onsets() {
     // The first quarter gets the vibrato and the stroke of the first eighth; the palm mute
     // of the second quarter goes (the clip's eighth there has none). Frets, durations and
     // dynamics stay.
-    assert!(after[0].notes[0].effects.vibrato && after[0].stroke.is_some());
+    assert!(after[0].notes[0].effects.vibrato.is_some() && after[0].stroke.is_some());
     assert!(!after[1].notes[0].effects.palm_mute);
     assert_eq!(
         frets(after),
@@ -359,7 +364,7 @@ fn effects_only_and_dynamics_only_land_on_notes_at_the_same_onsets() {
     assert_eq!(after[0].dynamic, model::Dynamic::P);
     assert_eq!(after[2].dynamic, model::Dynamic::MF);
     // No effects came along.
-    assert!(!after[0].notes[0].effects.vibrato && after[0].stroke.is_none());
+    assert!(after[0].notes[0].effects.vibrato.is_none() && after[0].stroke.is_none());
     assert!(after[1].notes[0].effects.palm_mute);
     run(&mut engine, &EditCommand::new(EditCode::Undo, at));
     assert_eq!(score(&engine), &before);

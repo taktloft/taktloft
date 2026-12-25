@@ -254,7 +254,11 @@ fn staff_text(track: &Track, staff: &Staff, expected: bool) -> Sung {
                 let chord =
                     chord.is_some_and(|c| !plain(&c.name).is_empty() || c.diagram.has_shape());
                 let lyrics = b.lyrics.iter().any(|l| !l.trim().is_empty());
-                !b.is_rest() || chord || !one_line(&b.text).is_empty() || lyrics
+                !b.is_rest()
+                    || b.marks.golpe.is_some()
+                    || chord
+                    || !one_line(&b.text).is_empty()
+                    || lyrics
             };
             if !voice.beats.iter().any(shows) {
                 before[slot].clear();
@@ -294,14 +298,17 @@ fn staff_text(track: &Track, staff: &Staff, expected: bool) -> Sung {
                 write!(out, " {:?}", &lyrics[..count]).unwrap();
                 let hairpin = beat.marks.hairpin.filter(|_| beat.grace.is_none());
                 write!(out, " {hairpin:?}").unwrap();
+                let shown = track
+                    .notation
+                    .shown(track.instrument.kind == InstrumentKind::Fretted);
                 // Drums have no octaves, and a tab alone no notes that a sign could move.
                 let signs = track.instrument.kind != InstrumentKind::Drums
-                    && track
-                        .notation
-                        .shown(track.instrument.kind == InstrumentKind::Fretted)
-                        .0;
+                    && (shown.standard || !shown.tab);
                 let octave = beat.marks.octave.filter(|_| signs);
                 write!(out, " {octave:?}").unwrap();
+                let golpe = beat.marks.golpe;
+                let legato = beat.marks.legato && beat.grace.is_none();
+                write!(out, " {golpe:?} legato {legato}").unwrap();
                 if rest {
                     out.push('\n');
                     before[slot].clear();
@@ -321,6 +328,12 @@ fn staff_text(track: &Track, staff: &Staff, expected: bool) -> Sung {
                     out,
                     " {:?} {stroke:?} {} {:?} {slap:?}",
                     beat.dynamic, marks.tremolo_picking, marks.fade
+                )
+                .unwrap();
+                write!(
+                    out,
+                    " slashed {} {:?} {:?}",
+                    marks.slashed, marks.bar_vibrato, marks.rasgueado
                 )
                 .unwrap();
                 curves.push(marks.whammy);
@@ -374,14 +387,14 @@ fn staff_text(track: &Track, staff: &Staff, expected: bool) -> Sung {
                     }
                     write!(
                         out,
-                        " tied {tied} {} {} {} {} vibrato {} accents {} hammer {} tap {} slides {slides} \
+                        " tied {tied} {} {} {} {} vibrato {:?} accents {} hammer {} tap {} slides {slides} \
                          {harmonic:?} {trill:?} {:?};",
                         e.palm_mute,
                         e.let_ring,
                         e.dead && !drums,
                         e.ghost,
                         // The line after a trill is the trill's.
-                        e.vibrato && !(expected && e.trill.is_some()),
+                        e.vibrato.filter(|_| !(expected && e.trill.is_some())),
                         e.accent_flags & 0x1d,
                         e.hammer_pull && !drums,
                         e.tapped || tap,
@@ -448,14 +461,16 @@ fn compare(score: &Score, back: &Score) {
             b.instrument.midi_program
         );
         assert_eq!(a.staves.len(), b.staves.len());
-        if a.instrument.kind == InstrumentKind::Fretted {
-            assert_eq!(a.notation.shown(true), b.notation.shown(true));
-        }
+        let shown = |track: &Track| {
+            let fretted = track.instrument.kind == InstrumentKind::Fretted;
+            track.notation.shown(fretted)
+        };
+        assert_eq!(shown(a), shown(b));
         for (x, y) in a.staves.iter().zip(&b.staves) {
             if a.instrument.kind == InstrumentKind::Fretted {
                 assert_eq!((&x.tuning, x.capo_fret), (&y.tuning, y.capo_fret));
             }
-            if a.instrument.kind != InstrumentKind::Drums && a.notation.shown(true).0 {
+            if a.instrument.kind != InstrumentKind::Drums && (shown(a).standard || !shown(a).tab) {
                 // As written: an instrument that isn't known as a guitar again has a clef with an
                 // octave sign instead (and none for three octaves).
                 let clefs = |track: &Track, staff: &Staff| -> Vec<_> {

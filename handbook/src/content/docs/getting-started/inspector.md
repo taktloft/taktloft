@@ -35,8 +35,8 @@ Every tile has a key in the score (hover over it to see it). From top to bottom:
 - **Actions:** **+ Beat** and **− Beat**, copy, cut and paste; **▾** has the other paste modes
   ([Copy and paste](/how-to/copy-and-paste/)).
 - **Note values:** whole to 64th, dot, double dot, the tuplets 3, 5, 6 and 7, **n:m** for
-  [any other tuplet](/how-to/enter-tab/#note-values-dots-and-tuplets), rest and tie;
-  **−** and **+** make the note shorter or longer.
+  [any other tuplet](/how-to/enter-tab/#note-values-dots-and-tuplets), rest, tie and
+  [slash](/how-to/slash-notation/); **−** and **+** make the note shorter or longer.
 - **Voice** 1 to 4, and **Strum** ([Strokes](/how-to/enter-tab/#strokes)).
 - **Dynamics:** *ppp* to *fff*, **Crescendo** and **Decrescendo**
   ([Dynamics](/how-to/enter-tab/#dynamics)), the three [fermatas](/how-to/fermatas/) and the
@@ -44,11 +44,13 @@ Every tile has a key in the score (hover over it to see it). From top to bottom:
 - **Technique:** palm mute, let ring, dead note, ghost note, hammer-on or pull-off, slide, bend,
   vibrato, accent, harmonic and tremolo picking. **More…** shows the rest: tapping, staccato,
   tenuto, heavy accent, artificial and pinch harmonic, legato slide, pre-bend, release, whammy
-  bar dive and dip.
+  bar dive and dip, and the [guitar techniques](/how-to/guitar-techniques/) from wide vibrato to
+  pick scrape.
 - **Pitch:** a string up or down, a semitone, an octave
   ([Move and transpose notes](/how-to/enter-tab/#move-and-transpose-notes)).
 - **Details,** shown when they matter: the strum's length and position
-  ([Strokes](/how-to/enter-tab/#strokes)), the kind of slide, accent and harmonic, the **Bend**
+  ([Strokes](/how-to/enter-tab/#strokes)), the kind of slide, accent and harmonic, the fingers
+  of a rasgueado, the **Bend**
   ([Edit bends](/how-to/edit-bends/)), and the folded rows **Whammy bar**, **Text**
   ([Text above a beat](/how-to/text-and-free-time/#text-above-a-beat)), **Chord**
   ([Chord diagrams](/how-to/chord-diagrams/)) and **Lyrics** ([Lyrics](/how-to/lyrics/)).
@@ -83,8 +85,9 @@ its name tape in the mixer; otherwise the cursor's track.
 - **Level and pan:** fader, pan knob, mute and solo, as in the [mixer](/getting-started/mixer/).
 - **Sound:** what the track plays on ([Choose a sound for a track](/how-to/choose-a-sound/)).
 - **Effects (inserts):** the track's plugins ([Add effect plugins](/getting-started/mixer/#add-effect-plugins)).
-- **Notation** (not for drums): **Standard notation**, **Tab** or both; at least one stays on.
-  For instruments other than guitars and basses, **Staves**: **Single staff** or **Grand
+- **Notation:** **Standard notation**, **Tab** (guitars and basses) and
+  **Slashes** ([Slash notation](/how-to/slash-notation/)); at least one stays on.
+  For instruments other than drums, guitars and basses, **Staves**: **Single staff** or **Grand
   staff** (a second staff with a bass clef, joined by a brace;
   [Move notes to the other staff](/how-to/enter-tab/#move-notes-to-the-other-staff)). Back to a
   single staff, the second staff's notes join the first; if a bar has no voice left for them,

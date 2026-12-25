@@ -165,3 +165,27 @@ fn clefs_and_octave_signs_change_nothing_in_the_panel() {
         assert!(shown.iter().any(|n| n["midi"] == midi), "{shown:?}");
     }
 }
+
+/// Slashes (#176) hide which notes a beat has: the panel shows what sounds, as before, and rests
+/// and beats without notes show nothing.
+#[test]
+fn slashes_change_nothing_in_the_panel() {
+    let mut engine = Engine::demo();
+    let tracks = [0, 3];
+    let of = |engine: &Engine| tracks.map(|track| notes(engine, track, 0, 2));
+    let before = of(&engine);
+    let mut target = bars_selection(&engine, 0, 1);
+    let score = engine.document().score().clone();
+    target["selection"]["staves"] = tracks
+        .map(|track| json!(score.tracks[track].staves[0].id.to_string()))
+        .to_vec()
+        .into();
+    let slashed = json!({"beatEffects": {"slashed": true}});
+    set(&mut engine, target.clone(), slashed).unwrap();
+    assert_eq!(of(&engine), before);
+    let only = json!({"standard": false, "tab": false, "slash": true});
+    let changes = json!({"track": {"notation": only}});
+    let one = cursor_on(&engine, 0);
+    set(&mut engine, one, changes).unwrap();
+    assert_eq!(of(&engine), before);
+}

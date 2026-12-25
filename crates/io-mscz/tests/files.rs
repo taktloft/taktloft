@@ -93,7 +93,10 @@ fn check(import: &Import, name: &str) {
 
     let last = bar(3);
     assert_eq!(last[0].grace, Some(Grace::BeforeBeat));
-    assert!(last[1].notes[0].effects.vibrato);
+    assert_eq!(
+        last[1].notes[0].effects.vibrato,
+        Some(model::Vibrato::Slight)
+    );
     assert_eq!(last[2].marks.tremolo_picking, 2);
     let strum = last[3].stroke.unwrap();
     assert_eq!(strum.direction, StrokeDirection::Down);

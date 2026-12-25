@@ -5,7 +5,7 @@
 //! staff trills, slap, pop and tap, pick strokes (down-bow and up-bow signs), fades
 //! (hairpins) and the whammy bar's curve.
 
-use model::{Beat, Fade, Note, Slap, Switch};
+use model::{Beat, Fade, Golpe, Note, Slap, Switch};
 
 use super::strokes::{PICK_SIZE, pick_glyph};
 use super::techniques::Moment;
@@ -17,6 +17,9 @@ use crate::rows::Row;
 
 const LANE_TEXT: f32 = 1.1;
 const LINE: f32 = 0.12;
+/// From a boxed label to the middle of its box's sides.
+const BOX_PAD: f32 = 0.25;
+const GOLPE_SIZE: f32 = MUSIC * 0.8;
 /// Gap kept between two labels of one lane.
 const LABEL_GAP: f32 = 0.35;
 /// Height of a fade's hairpin where it is open.
@@ -54,6 +57,8 @@ enum Label {
     Text(&'static str),
     /// A music glyph, and its size.
     Glyph(Smufl, f32),
+    /// A text in a box.
+    Boxed(&'static str),
 }
 
 impl Label {
@@ -61,6 +66,7 @@ impl Label {
         match self {
             Label::Text(text) => text_width(text) * LANE_TEXT,
             Label::Glyph(glyph, size) => GlyphId::from(*glyph).width() * size,
+            Label::Boxed(text) => text_width(text) * LANE_TEXT + 2.0 * BOX_PAD,
         }
     }
 }
@@ -99,6 +105,14 @@ impl Builder<'_, '_> {
             if let Some(text) = moment.beats.iter().find_map(|b| slap_text(b)) {
                 labels.push((moment.x, Label::Text(text)));
             }
+            // A knock with a finger is an asterisk, one with the thumb (p) a letter in a box.
+            match moment.beats.iter().find_map(|b| b.marks.golpe) {
+                Some(Golpe::Finger) => {
+                    labels.push((moment.x, Label::Glyph(Smufl::GuitarGolpe, GOLPE_SIZE)));
+                }
+                Some(Golpe::Thumb) => labels.push((moment.x, Label::Boxed("p"))),
+                None => {}
+            }
         }
         let centres: Vec<f32> = labels.iter().map(|l| l.0).collect();
         let widths: Vec<f32> = labels.iter().map(|l| l.1.width()).collect();
@@ -107,6 +121,20 @@ impl Builder<'_, '_> {
                 Label::Text(text) => {
                     self.display
                         .text(text, left, baseline, LANE_TEXT, color::INK);
+                }
+                Label::Boxed(text) => {
+                    let at = left + BOX_PAD;
+                    let width = self.display.text(text, at, baseline, LANE_TEXT, color::INK);
+                    let (x1, x2) = (left, at + width + BOX_PAD);
+                    let (y1, y2) = (baseline - 0.8, baseline + 0.35);
+                    for (a, b) in [
+                        ((x1, y1), (x2, y1)),
+                        ((x1, y2), (x2, y2)),
+                        ((x1, y1), (x1, y2)),
+                        ((x2, y1), (x2, y2)),
+                    ] {
+                        self.display.line(a.0, a.1, b.0, b.1, LINE, color::INK);
+                    }
                 }
                 Label::Glyph(glyph, size) => {
                     let glyph = GlyphId::from(*glyph);

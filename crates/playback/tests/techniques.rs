@@ -4,135 +4,16 @@
 //! The guitar techniques as the playback compiler performs them (plan §12.2): trills,
 //! tremolo picking, harmonics, bends, the whammy bar, slides, vibrato, fades and hairpins.
 
-use model::slide::{IN_FROM_BELOW, LEGATO, OUT_DOWN, SHIFT};
+mod common;
+
+use common::{beat, bend, compile, compile_bars, compile_on, full_bend, fx, note};
+use model::slide::{IN_FROM_BELOW, LEGATO, OUT_DOWN, SCRAPE_DOWN, SCRAPE_UP, SHIFT};
 use model::{
-    Bar, Beat, BeatMarks, Bend, Clef, Duration, Dynamic, Fade, Hairpin, Harmonic, IdGen,
-    Instrument, InstrumentKind, KeySignature, MasterBar, Note, NoteEffects, NotePitch, NoteValue,
-    Score, Staff, Stroke, StrokeDirection, StrokeKind, Track, TripletFeel, Voice,
+    Beat, BeatMarks, Dynamic, Fade, Golpe, Hairpin, Harmonic, IdGen, InstrumentKind, Note,
+    NoteEffects, NotePitch, NoteValue, Rasgueado, Stroke, StrokeDirection, StrokeKind, Vibrato,
 };
-use playback::{Part, Performance};
-use timing::{Rational, TimeSignature};
-
-/// A written note: string 0 (low E, key 40), fret, effects.
-fn note(ids: &mut IdGen, string: u8, fret: u8, effects: NoteEffects) -> Note {
-    Note {
-        id: ids.next_id(),
-        pitch: NotePitch::Fretted { string, fret },
-        tied: false,
-        effects,
-    }
-}
-
-fn beat(ids: &mut IdGen, value: NoteValue, marks: BeatMarks, notes: Vec<Note>) -> Beat {
-    Beat {
-        id: ids.next_id(),
-        duration: Duration {
-            value,
-            dots: 0,
-            tuplet: None,
-        },
-        grace: None,
-        dynamic: Dynamic::MF,
-        stroke: None,
-        marks,
-        chord: None,
-        lyrics: Vec::new(),
-        text: String::new(),
-        notes,
-    }
-}
-
-/// One 4/4 bar at 120 quarters per minute (a quarter is half a second) of `beats`, on a
-/// standard-tuned six-string guitar.
-fn compile(beats: Vec<Beat>) -> Part {
-    compile_bars(vec![beats])
-}
-
-/// Like [`compile`], one 4/4 bar per entry of `bars`.
-fn compile_bars(bars: Vec<Vec<Beat>>) -> Part {
-    compile_on(InstrumentKind::Fretted, Vec::new(), bars)
-}
-
-/// Like [`compile_bars`], on an instrument of `kind` with these drum pieces.
-fn compile_on(kind: InstrumentKind, pieces: Vec<model::DrumPiece>, bars: Vec<Vec<Beat>>) -> Part {
-    let mut ids = IdGen::default();
-    let score = Score {
-        master_bars: (0..bars.len())
-            .map(|_| MasterBar {
-                id: ids.next_id(),
-                time_signature: TimeSignature {
-                    numerator: 4,
-                    denominator: 4,
-                },
-                key_signature: KeySignature::default(),
-                repeat_start: false,
-                repeat_end: None,
-                alternate_endings: 0,
-                targets: Vec::new(),
-                jumps: Vec::new(),
-                triplet_feel: TripletFeel::None,
-                double_bar: false,
-                free_time: false,
-                fermatas: Vec::new(),
-                pickup: false,
-            })
-            .collect(),
-        tracks: vec![Track {
-            drum_lanes: None,
-            notation: Default::default(),
-            humanize: Default::default(),
-            id: ids.next_id(),
-            name: String::new(),
-            short_name: String::new(),
-            color: [0; 3],
-            instrument: Instrument {
-                kind,
-                gp_type: String::new(),
-                midi_program: 29,
-                midi_bank: 0,
-                drum_pieces: pieces,
-                pickup: None,
-                gp_sound: model::GpSound::default(),
-            },
-            staves: vec![Staff {
-                id: ids.next_id(),
-                tuning: vec![40, 45, 50, 55, 59, 64],
-                capo_fret: 0,
-                bars: bars
-                    .into_iter()
-                    .map(|beats| Bar {
-                        simile: None,
-                        clef_octave: None,
-                        clef: Clef::Treble,
-                        voices: vec![Voice { slot: 0, beats }],
-                    })
-                    .collect(),
-                regions: Vec::new(),
-                chords: Vec::new(),
-            }],
-        }],
-        ..Score::default()
-    };
-    Performance::compile(&score).parts.remove(0)
-}
-
-fn fx() -> NoteEffects {
-    NoteEffects::default()
-}
-
-fn bend(points: [(f32, f32); 4]) -> Bend {
-    Bend {
-        origin: points[0],
-        middle1: points[1],
-        middle2: points[2],
-        destination: points[3],
-    }
-}
-
-/// A bend as the editor writes a full bend: up a whole tone, reached at 30 % and held.
-fn full_bend() -> Bend {
-    bend([(0.0, 0.0), (30.0, 100.0), (30.0, 100.0), (60.0, 100.0)])
-}
+use playback::Part;
+use timing::Rational;
 
 #[test]
 fn a_trill_alternates_in_sixteenths() {
@@ -411,7 +292,7 @@ fn vibrato_and_fades_have_curves() {
         0,
         5,
         NoteEffects {
-            vibrato: true,
+            vibrato: Some(Vibrato::Slight),
             ..fx()
         },
     );
@@ -894,7 +775,7 @@ mod ties {
 fn the_picks_of_a_tied_note_have_the_vibrato_of_the_note_before() {
     let mut ids = IdGen::default();
     let vibrato = NoteEffects {
-        vibrato: true,
+        vibrato: Some(Vibrato::Slight),
         ..fx()
     };
     let first = whole(&mut ids, 1, false, vibrato);
@@ -960,4 +841,182 @@ fn a_marked_strum_moves_the_starts_and_keeps_the_ends() {
     assert_eq!(part.notes.len(), 3);
     assert!(near(part.notes[2].start, 0.25));
     assert!(near(part.notes[2].length, 0.02));
+}
+
+/// The curve of the note `n` of `part`.
+fn curve(part: &Part, n: usize) -> &playback::NoteCurve {
+    &part.curves[part.notes[n].curve.unwrap() as usize]
+}
+
+/// The furthest a curve goes from the note in its second quarter of a second.
+fn swing(part: &Part, n: usize) -> f64 {
+    let at = |i| curve(part, n).pitch_at(0.4 + f64::from(i) * 0.002).abs();
+    (0..100).map(at).fold(0.0, f64::max)
+}
+
+#[test]
+fn a_wide_vibrato_swings_twice_as_far_by_hand_or_with_the_bar() {
+    let mut ids = IdGen::default();
+    let mut play = |hand: Option<Vibrato>, bar: Option<Vibrato>| {
+        let marks = BeatMarks {
+            bar_vibrato: bar,
+            ..BeatMarks::default()
+        };
+        let by_hand = NoteEffects {
+            vibrato: hand,
+            ..fx()
+        };
+        let notes = vec![note(&mut ids, 0, 5, by_hand), note(&mut ids, 1, 7, fx())];
+        compile(vec![beat(&mut ids, NoteValue::Whole, marks, notes)])
+    };
+    let slight = play(None, Some(Vibrato::Slight));
+    let wide = play(None, Some(Vibrato::Wide));
+    for n in 0..2 {
+        assert!((swing(&slight, n) - 0.25).abs() < 0.01);
+        assert!((swing(&wide, n) - 0.5).abs() < 0.02);
+    }
+    // By hand only its own note, and the wider of the two is heard.
+    let hand = play(Some(Vibrato::Wide), None);
+    assert!((swing(&hand, 0) - 0.5).abs() < 0.02);
+    assert_eq!(hand.notes[1].curve, None);
+    let both = play(Some(Vibrato::Wide), Some(Vibrato::Slight));
+    assert!((swing(&both, 0) - 0.5).abs() < 0.02);
+    assert!((swing(&both, 1) - 0.25).abs() < 0.01);
+}
+
+#[test]
+fn a_rasgueado_strikes_the_chord_once_for_each_finger() {
+    let mut ids = IdGen::default();
+    let marks = BeatMarks {
+        rasgueado: Some(Rasgueado::MiiAnapaest),
+        ..BeatMarks::default()
+    };
+    let dead = NoteEffects { dead: true, ..fx() };
+    let notes = vec![
+        note(&mut ids, 0, 5, fx()),
+        note(&mut ids, 1, 7, fx()),
+        note(&mut ids, 5, 0, dead),
+    ];
+    let part = compile(vec![beat(&mut ids, NoteValue::Quarter, marks, notes)]);
+    let strokes: Vec<_> = Rasgueado::MiiAnapaest.strokes().collect();
+    let struck = |key: u8| {
+        let notes = part.notes.iter().filter(move |n| n.key == key);
+        notes.map(|n| (n.start, n.length)).collect::<Vec<_>>()
+    };
+    let (low, high, dead) = (struck(45), struck(52), struck(64));
+    assert_eq!((low.len(), high.len(), dead.len()), (3, 3, 3));
+    for (k, (direction, from, to)) in strokes.into_iter().enumerate() {
+        // The quarter lasts half a second.
+        let (from, to) = (from.to_f64() * 0.5, to.to_f64() * 0.5);
+        let first = low[k].0.min(dead[k].0);
+        assert!((first - from).abs() < 1e-6, "stroke {k} at {first}");
+        assert_eq!(low[k].0 < dead[k].0, direction == StrokeDirection::Down);
+        assert!((low[k].0 + low[k].1 - to).abs() < 1e-6);
+        assert!((low[k].0 - dead[k].0).abs() <= 0.5 * (to - from) + 1e-9);
+        // A dead note is short in every stroke.
+        assert!(dead[k].1 < 0.07);
+    }
+    // Palm-muted strokes later in the bar are short too.
+    let rest = beat(&mut ids, NoteValue::Quarter, BeatMarks::default(), vec![]);
+    let muted = NoteEffects {
+        palm_mute: true,
+        ..fx()
+    };
+    let muted = vec![note(&mut ids, 0, 5, muted)];
+    let marks = BeatMarks {
+        rasgueado: Some(Rasgueado::Ii),
+        ..BeatMarks::default()
+    };
+    let part = compile(vec![rest, beat(&mut ids, NoteValue::Half, marks, muted)]);
+    assert_eq!(part.notes.len(), 2);
+    for (k, n) in part.notes.iter().enumerate() {
+        assert!((n.start - 0.5 - 0.5 * k as f64).abs() < 1e-6);
+        assert!((n.length - 0.125).abs() < 1e-6, "{}", n.length);
+    }
+    // Without the mark the chord is struck once.
+    let plain = vec![note(&mut ids, 0, 5, fx())];
+    let part = compile(vec![beat(
+        &mut ids,
+        NoteValue::Quarter,
+        BeatMarks::default(),
+        plain,
+    )]);
+    assert_eq!(part.notes.len(), 1);
+}
+
+#[test]
+fn a_golpe_is_a_knock_beside_the_notes_also_on_a_rest() {
+    let mut ids = IdGen::default();
+    let golpe = |golpe| BeatMarks {
+        golpe: Some(golpe),
+        ..BeatMarks::default()
+    };
+    let notes = vec![note(&mut ids, 0, 5, fx())];
+    let part = compile(vec![
+        beat(&mut ids, NoteValue::Half, golpe(Golpe::Finger), notes),
+        beat(&mut ids, NoteValue::Half, golpe(Golpe::Thumb), Vec::new()),
+    ]);
+    assert_eq!(part.notes.len(), 1);
+    let knocks: Vec<_> = part.knocks.iter().map(|k| (k.start, k.key)).collect();
+    assert_eq!(
+        knocks,
+        [(0.0, playback::GOLPE_FINGER), (1.0, playback::GOLPE_THUMB)]
+    );
+}
+
+#[test]
+fn a_pick_scrape_slides_the_note_away() {
+    let mut ids = IdGen::default();
+    for (flag, end) in [(SCRAPE_UP, 12.0), (SCRAPE_DOWN, -12.0)] {
+        let scraped = NoteEffects {
+            slide_flags: flag,
+            ..fx()
+        };
+        let notes = vec![note(&mut ids, 0, 5, scraped)];
+        let part = compile(vec![beat(
+            &mut ids,
+            NoteValue::Half,
+            BeatMarks::default(),
+            notes,
+        )]);
+        let curve = curve(&part, 0);
+        assert!((curve.pitch_at(0.5) - end / 2.0).abs() < 1e-6);
+        assert!((curve.pitch_at(1.0) - end).abs() < 1e-6);
+        assert!((curve.volume_at(1.0) - 0.25).abs() < 1e-6);
+    }
+}
+
+#[test]
+fn notes_under_a_legato_slur_are_quieter_than_the_one_it_starts_at() {
+    let mut ids = IdGen::default();
+    let legato = BeatMarks {
+        legato: true,
+        ..BeatMarks::default()
+    };
+    let mut quarter = |marks: &BeatMarks, own: Option<Dynamic>| {
+        let effects = NoteEffects {
+            dynamic: own,
+            ..fx()
+        };
+        let notes = vec![note(&mut ids, 0, 5, effects)];
+        beat(&mut ids, NoteValue::Quarter, marks.clone(), notes)
+    };
+    let plain = BeatMarks::default();
+    // The slur goes over the bar line and ends on the second note after it.
+    let first = vec![
+        quarter(&plain, None),
+        quarter(&plain, None),
+        quarter(&legato, None),
+        quarter(&legato, None),
+    ];
+    let second = vec![
+        quarter(&legato, None),
+        quarter(&legato, Some(Dynamic::FF)),
+        quarter(&plain, None),
+        quarter(&plain, None),
+    ];
+    let part = compile_bars(vec![first, second]);
+    let quiet: Vec<bool> = part.notes.iter().map(|n| n.velocity < 0.6).collect();
+    // A hit with a dynamic of its own keeps it.
+    assert_eq!(quiet, [false, false, false, true, true, false, true, false]);
 }

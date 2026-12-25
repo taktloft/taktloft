@@ -829,7 +829,7 @@ fn a_new_tied_note_takes_the_effects_of_the_note_before() {
     let list = beats(&engine, 0, new_bar, 0);
     assert_eq!(list.len(), 2);
     let (before, tied) = (&list[0].notes[0], &list[1].notes[0]);
-    assert!(before.effects.palm_mute && before.effects.vibrato);
+    assert!(before.effects.palm_mute && before.effects.vibrato.is_some());
     assert!(tied.tied);
     assert_eq!(tied.effects, before.effects);
 }

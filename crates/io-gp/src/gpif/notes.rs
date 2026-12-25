@@ -6,7 +6,7 @@
 use super::parse::pitch_to_midi;
 use super::xml::{child_named, child_text, elements, parse, text};
 use super::{Importer, NoteTemplate, Result};
-use model::{Bend, Harmonic};
+use model::{Bend, Harmonic, Vibrato};
 use roxmltree::Node;
 
 fn harmonic(note: &mut NoteTemplate) -> &mut Harmonic {
@@ -94,7 +94,12 @@ impl Importer {
                 // one. The origin flag on the previous note says the same thing.
                 "Tie" => note.tied = child.attribute("destination") == Some("true"),
                 "LetRing" => note.effects.let_ring = true,
-                "Vibrato" => note.effects.vibrato = true,
+                "Vibrato" => {
+                    note.effects.vibrato = Vibrato::from_name(text(child));
+                    if note.effects.vibrato.is_none() {
+                        self.skip(format!("Note/Vibrato {}", text(child)));
+                    }
+                }
                 "Trill" => note.effects.trill = parse(text(child)).ok(),
                 "Accent" => note.effects.accent_flags = parse(text(child))?,
                 "AntiAccent" => note.effects.ghost = true,

@@ -18,6 +18,7 @@
 //! - [`Guitar`]: the strings of one instrument, the pickup's tone or the body, and event
 //!   dispatch;
 //! - [`body`]: an acoustic guitar's body (steel-string or classical);
+//! - [`noises`]: knocks on the top and pick scrapes;
 //! - [`score`]: a score track turned into [`Event`]s, on a timeline the player hands over
 //!   ([`score::compile_slots`]; the engine doesn't depend on the playback compiler, #465).
 
@@ -26,12 +27,15 @@ pub mod dispersion;
 pub mod dsp;
 pub mod etude;
 pub mod hand;
+pub mod noises;
 pub mod score;
 pub mod string;
+mod track;
 
 pub use body::Body;
 use body::BodyFilter;
 use dsp::{Biquad, DcBlocker};
+use noises::{Knock, Scrape};
 use string::{StringSpec, StringVoice};
 
 /// What kind of instrument the strings belong to.
@@ -379,7 +383,17 @@ pub enum Action {
     /// A hairpin over a held note: over `frames`, the string gets as loud as if it had been
     /// struck at velocity `to` rather than `from`, relative to how loud it is.
     Swell { from: f32, to: f32, frames: u32 },
-    /// The note ends; the string is damped.
+    /// A golpe (#185): the hand knocks on the guitar's top, with the thumb or a finger. The
+    /// strings go on; it doesn't matter which one the action names.
+    Knock { velocity: f32, thumb: bool },
+    /// The pick's edge scrapes along the string for `frames`, up or down in pitch. The string's
+    /// note ends.
+    Scrape {
+        velocity: f32,
+        frames: u32,
+        up: bool,
+    },
+    /// The note ends; the string is damped, and a scrape on it stops.
     Release,
 }
 
@@ -408,6 +422,10 @@ pub struct Guitar {
     /// What the strings' sum goes through: the pickup's tone or the acoustic body.
     output: Output,
     dc: DcBlocker,
+    /// The strings' open pitches.
+    open: Vec<u8>,
+    knock: Knock,
+    scrape: Scrape,
 }
 
 impl Guitar {
@@ -446,6 +464,9 @@ impl Guitar {
             detune,
             output,
             dc: DcBlocker::new(fs, 10.0),
+            open: setup.tuning.clone(),
+            knock: Knock::new(fs, setup.seed ^ 0x601_9E0),
+            scrape: Scrape::new(fs, setup.seed ^ 0x5C4A_9E00),
         }
     }
 
@@ -492,6 +513,8 @@ impl Guitar {
         for string in &mut self.strings {
             string.render(out);
         }
+        self.knock.render(out);
+        self.scrape.render(out);
     }
 
     pub fn apply(&mut self, event: &Event) {
@@ -529,7 +552,20 @@ impl Guitar {
             } => string.glide(f64::from(to + detune), frames, stepped),
             Action::Vibrato { depth, rate } => string.vibrato(f64::from(depth), f64::from(rate)),
             Action::Swell { from, to, frames } => string.swell(from, to, frames),
-            Action::Release => string.release(),
+            Action::Knock { velocity, thumb } => self.knock.strike(velocity, thumb),
+            Action::Scrape {
+                velocity,
+                frames,
+                up,
+            } => {
+                string.release();
+                let open = f64::from(self.open[usize::from(event.string)]);
+                self.scrape.start(event.string, open, velocity, frames, up);
+            }
+            Action::Release => {
+                string.release();
+                self.scrape.stop(event.string);
+            }
         }
     }
 }
@@ -538,6 +574,8 @@ impl Guitar {
 mod acoustic_tests;
 #[cfg(test)]
 mod doubling;
+#[cfg(test)]
+mod playing_tests;
 #[cfg(test)]
 mod swell_tests;
 #[cfg(test)]

@@ -69,7 +69,7 @@ fn a_mark_is_close_to_its_staff_whatever_other_bars_have() {
     let mut score = guitar_score(12);
     let bars = &mut score.tracks[0].staves[0].bars;
     for note in &mut bars[1].voices[0].beats[0].notes {
-        note.effects.vibrato = true;
+        note.effects.vibrato = Some(model::Vibrato::Slight);
         note.effects.palm_mute = true;
         note.effects.let_ring = true;
     }
@@ -96,7 +96,7 @@ fn a_dashed_line_keeps_one_height_over_its_bars() {
     // In the way in the middle of it.
     for note in &mut bars[4].voices[0].beats[1].notes {
         note.effects.palm_mute = true;
-        note.effects.vibrato = true;
+        note.effects.vibrato = Some(model::Vibrato::Slight);
     }
     let layout = line(&score);
     let tab = layout.model_staves()[0].tab.unwrap();
@@ -150,7 +150,7 @@ proptest! {
             for note in &mut beat.notes {
                 note.effects.let_ring = true;
                 note.effects.palm_mute = true;
-                note.effects.vibrato = true;
+                note.effects.vibrato = Some(model::Vibrato::Slight);
             }
         }
         let mut layout = line(&score);
@@ -167,7 +167,7 @@ proptest! {
             for note in &mut beat.notes {
                 note.effects.let_ring = ring;
                 note.effects.palm_mute = mute;
-                note.effects.vibrato = vibrato;
+                note.effects.vibrato = vibrato.then_some(model::Vibrato::Slight);
                 if high {
                     note.pitch = fretted(5, 22);
                 }

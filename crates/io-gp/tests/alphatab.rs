@@ -643,25 +643,13 @@ fn the_notation_of_each_track_is_imported() {
             .score;
         assert_eq!(notations(&score), [notation], "flags {flags}");
     }
-    // Slash notation is not drawn yet (N9): it is reported, and the others stay.
+    // With a slash staff (#176).
+    let with_slashes = Notation {
+        slash: true,
+        ..Notation::default()
+    };
     for file in ["gp/slash.gp", "gpx/slash.gpx"] {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/alphatab")
-            .join(file);
-        let import = io_gp::import(&std::fs::read(path).unwrap()).unwrap();
-        assert_eq!(
-            import
-                .info
-                .not_imported
-                .get("PartConfiguration/slash notation"),
-            Some(&1),
-            "{file}"
-        );
-        assert_eq!(
-            import.score.tracks[0].notation,
-            Notation::default(),
-            "{file}"
-        );
+        assert_eq!(notations(&import(file))[0], with_slashes, "{file}");
     }
 }
 
