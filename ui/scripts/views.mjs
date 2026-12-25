@@ -341,6 +341,8 @@ const closeAndOpen = async (restart) => {
   }
   await page.locator(".recent-open", { hasText: "long" }).first().click();
   await poll(async () => (await tab("long").count()) === 1, { timeout: 8000 });
+  // Its tab is there before its place: the status line says when it is all there.
+  await poll(async () => (await page.locator("#status").textContent()).startsWith("Opened"), { timeout: 8000 });
   await settle();
   return place();
 };

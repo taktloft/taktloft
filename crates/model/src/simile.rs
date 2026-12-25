@@ -164,6 +164,13 @@ mod tests {
     }
 
     #[test]
+    fn a_bar_of_the_staff_the_song_does_not_have_has_no_sign() {
+        let mut score = signs([None, None, Some(Single), Some(Single)]);
+        score.master_bars.pop();
+        assert_eq!(shown(&score), [None, None, Some(Single), None]);
+    }
+
+    #[test]
     fn a_double_sign_repeats_the_two_bars_before() {
         let both = [Some(DoubleFirst), Some(DoubleSecond)];
         let score = signs([None, None, both[0], both[1]]);

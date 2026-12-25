@@ -175,6 +175,17 @@ check((await page.getAttribute("#speed", "aria-label")).includes("step 3 of 3"),
 await shot("trainer-playing");
 await page.keyboard.press("-");
 await until("− goes one step back", (s) => s.trainer?.step === 2 && near(s.speed, 2.5));
+await stop();
+// From here on each step lasts long, so a busy machine doesn't miss the one it began with.
+await page.click("#speed");
+await type("#trainer-repeats", 20);
+await page.keyboard.press("Escape");
+await score();
+await page.keyboard.press("Space");
+await until("it plays each speed as often as asked", (s) => s.trainer?.step === 1 && s.trainer.passes === 20);
+await page.waitForFunction(() => /1.*3/.test(document.querySelector("#speed small")?.textContent ?? ""), null, { timeout: 5000 });
+await page.keyboard.press("+");
+await until("+ goes one step on", (s) => s.trainer?.step === 2 && near(s.speed, 2.5));
 await page.keyboard.press("Space");
 await until("Space pauses", (s) => s.state === "stopped");
 await page.keyboard.press("Space");
