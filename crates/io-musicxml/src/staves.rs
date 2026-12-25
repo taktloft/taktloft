@@ -851,7 +851,7 @@ const TUPLETS: [(u8, u8); 6] = [(3, 2), (5, 4), (6, 4), (7, 4), (9, 8), (7, 8)];
 fn rests(length: Rational, likely: [Option<Tuplet>; 3]) -> Option<Vec<Duration>> {
     let usual = TUPLETS
         .iter()
-        .map(|&(actual, normal)| Some(Tuplet { actual, normal }));
+        .map(|&(actual, normal)| Some(Tuplet::new(actual, normal)));
     let mut all = likely.into_iter().chain(usual);
     all.find_map(|tuplet| Duration::decompose(length, tuplet))
 }
@@ -873,7 +873,9 @@ fn values(event: &Event) -> (Vec<Duration>, bool) {
     match event.written {
         Some(written) => (vec![written], false),
         None => {
-            let sixtyfourths = (event.length.to_f64() * 64.0).round().max(1.0) as i64;
+            // Not longer than it is, or the voice wouldn't fit its bar (#770); a length that is
+            // short of one by rounding counts as whole.
+            let sixtyfourths = (event.length.to_f64() * 64.0 + 0.05).floor().max(1.0) as i64;
             let near = Duration::decompose(Rational::new(sixtyfourths, 64), None);
             (near.unwrap_or(vec![plain(NoteValue::Quarter)]), false)
         }

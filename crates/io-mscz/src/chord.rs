@@ -180,7 +180,7 @@ pub(crate) struct Event {
     pub at: Rational,
     pub length: Rational,
     pub value: Option<Value>,
-    pub tuplet: Option<Tuplet>,
+    pub tuplet: Option<model::Tuplet>,
     pub grace: Option<Grace>,
     pub notes: Vec<Note>,
     /// Line, `syllabic` and text.

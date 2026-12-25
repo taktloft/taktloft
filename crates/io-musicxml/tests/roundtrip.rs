@@ -23,10 +23,7 @@ fn read(xml: &str) -> Score {
 
 /// Values that make up a length, with triplets if they are needed.
 fn fill(length: Rational) -> Option<Vec<Duration>> {
-    let triplet = Tuplet {
-        actual: 3,
-        normal: 2,
-    };
+    let triplet = Tuplet::new(3, 2);
     let of = |tuplet| Duration::decompose(length, tuplet);
     of(None).or_else(|| of(Some(triplet)))
 }
@@ -63,6 +60,11 @@ fn tidy(score: &mut Score) {
                         voice.beats.retain_mut(|beat| {
                             let tuplet = beat.duration.tuplet.filter(|_| tuplets);
                             beat.duration.tuplet = tuplet.filter(|t| t.actual != t.normal);
+                            if let Some(tuplet) = &mut beat.duration.tuplet {
+                                // Grace notes have no brackets that say which two it is in.
+                                let outer = tuplet.outer.filter(|_| beat.grace.is_none());
+                                tuplet.outer = outer.filter(|t| t.actual != t.normal);
+                            }
                             if !tuplets {
                                 beat.duration.dots = 0;
                             }
@@ -486,11 +488,16 @@ proptest! {
     /// stays as it is.
     #[test]
     fn any_song_settles(mut score in testgen::score()) {
-        // A pickup bar has a length notes can have, or nothing says where the song goes on. What
-        // was read can be shorter than what was written: a voice of rests is left out, and no
-        // rests fill the others up to its end if they stop off that grid.
+        // In a pickup bar every beat, and so what is left after it, has a length notes can have,
+        // or nothing says where the song goes on. What was read can be shorter than what was
+        // written: a voice of rests is left out, and no rests fill the others up to its end if
+        // they stop off that grid.
         let sayable = |score: &mut Score| {
-            if (score.bar_length(0) * Rational::integer(32)).den() != 1 {
+            let on_grid = |length: Rational| (length * Rational::integer(32)).den() == 1;
+            let staves = score.tracks.iter().flat_map(|t| &t.staves);
+            let voices = staves.flat_map(|s| &s.bars[0].voices);
+            let mut lengths = voices.flat_map(|v| &v.beats).map(Beat::bar_fill);
+            if !on_grid(score.bar_length(0)) || !lengths.all(on_grid) {
                 score.master_bars[0].pickup = false;
             }
         };

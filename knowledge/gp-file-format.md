@@ -109,7 +109,7 @@ and its neighbours (`Gp7To8Importer.ts`, `PartConfiguration.ts`, `../model/Autom
 - `<NoteValue>`: Long, DoubleWhole, Whole, Half, Quarter, Eighth, 16th, 32nd, 64th, 128th,
   256th; `<AugmentationDot count="n"/>`; `<PrimaryTuplet num="3" den="2"/>` = 3 in the time of
   2. **verified**: own analysis (all 1,553 voices fill their bars exactly) and alphaTab (value
-  names). alphaTab doesn't read a `SecondaryTuplet`. Grace beats (`<GraceNotes>` BeforeBeat or
+  names). Nested ones: [gpif-time-marks](gpif-time-marks.md). Grace beats (`<GraceNotes>` BeforeBeat or
   OnBeat) don't count toward the bar length (the bar sums only match without them).
 - Beat elements seen: Dynamic (PPP…FFF), Rhythm, Notes (missing = rest), GraceNotes, Fadding
   (sic), Hairpin, Whammy (attributes), Tremolo, Wah, stem orientations, Properties

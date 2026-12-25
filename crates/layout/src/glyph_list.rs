@@ -126,6 +126,7 @@ pub enum Smufl {
     FermataLongAbove,
     Repeat1Bar,
     Repeat2Bars,
+    TupletColon,
 }
 
 /// Every [`Smufl`] glyph with its SMuFL name and code point, in the order of the enum.
@@ -244,6 +245,7 @@ pub const SMUFL_GLYPHS: &[(Smufl, &str, u32)] = &[
     (Smufl::FermataLongAbove, "fermataLongAbove", 0xE4C6),
     (Smufl::Repeat1Bar, "repeat1Bar", 0xE500),
     (Smufl::Repeat2Bars, "repeat2Bars", 0xE501),
+    (Smufl::TupletColon, "tupletColon", 0xE88A),
 ];
 
 /// Characters drawn from a text font. Their glyph numbers follow the SMuFL glyphs, in the

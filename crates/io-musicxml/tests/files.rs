@@ -307,3 +307,33 @@ fn tracks_and_staves_can_be_chosen() {
     let names: Vec<_> = one.tracks.iter().map(|t| t.name.as_str()).collect();
     assert_eq!(names, ["Part 2"]);
 }
+
+/// A note that lasts to the end of the bar, for a time that no note values make: what stands for
+/// it isn't longer, so that nothing changes when the song is written and read again (#770).
+#[test]
+fn a_length_without_note_values_stays_in_its_bar() {
+    let tuplet = "<type>256th</type><dot/><time-modification><actual-notes>7</actual-notes>\
+                  <normal-notes>4</normal-notes></time-modification>";
+    // A quarter is 10752 long, the bar 26880.
+    let measure = format!(
+        "<measure number=\"1\"><attributes><divisions>10752</divisions><time><beats>5</beats>\
+         <beat-type>8</beat-type></time></attributes>{}{}{}</measure>",
+        note("C4", 144, tuplet),
+        note("D4", 672, "<type>64th</type>"),
+        note("E4", 26064, ""),
+    );
+    let once = import_text(&song(&[part("P1", &measure)])).unwrap().score;
+    let durations = |score: &Score| -> Vec<_> {
+        let voice = &score.tracks[0].staves[0].bars[0].voices[0];
+        voice.beats.iter().map(|b| b.duration).collect()
+    };
+    let lengths = durations(&once).into_iter().map(|d| d.length());
+    let total = lengths.fold(Rational::ZERO, |a, b| a + b);
+    let bar = Rational::new(5, 8);
+    assert!(
+        total <= bar && bar - total < Rational::new(1, 64),
+        "{total}"
+    );
+    let twice = import_text(&export(&once)).unwrap().score;
+    assert_eq!(durations(&twice), durations(&once));
+}

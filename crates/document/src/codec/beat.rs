@@ -7,22 +7,25 @@ use super::tables::{DYNAMICS, GRACES, NOTE_VALUES};
 use super::{Reader, Result, Writer};
 use model::{
     Beat, BeatMarks, Bend, Duration, Fade, Hairpin, Harmonic, Id, MAX_STRUM_EARLY, Note,
-    NoteEffects, NotePitch, Slap, Stroke, StrokeDirection, StrokeKind, Tuplet,
+    NoteEffects, NotePitch, Ratio, Slap, Stroke, StrokeDirection, StrokeKind, Tuplet,
 };
 
 /// Format version of beats: version 2 added the stroke mark (version 1 beats have none),
 /// version 3 the beat marks (tremolo picking, fade, slap, whammy bar) and the trill, version
 /// 4 the per-note dynamic (`HAS_DYNAMIC`), version 5 the chord reference, version 6 the lyrics,
 /// version 7 the hairpin, version 8 the ring break, version 9 the free text and how early a
-/// strum is. Only a beat that has a chord is written as
+/// strum is, version 10 a tuplet inside another one (#181). Only a beat that has a chord is written as
 /// version 5 (the reference follows the marks), only one with lyrics as version 6 (a flags
 /// byte, the chord reference if flagged, then the lyric lines), only one with a hairpin as
 /// version 7 (as version 6, with the hairpin's byte after the marks), only one with a ring
 /// break as version 8 (as version 7, and bit 7 of the marks byte), only one with a text or an early strum
 /// as version 9 (as version 8, with two bytes after a brush's length and the text after the
-/// lyric lines); the others stay version 4.
+/// lyric lines), only one in a nested tuplet as version 10 (as version 9, with the outer ratio
+/// after the inner one); the others stay version 4.
 /// Builds of version 7 read bit 7 as damage, so a break needs a version of its own.
-const BEAT_VERSION: u8 = 9;
+const BEAT_VERSION: u8 = 10;
+/// The version of a beat with a text or an early strum, and no tuplet in a tuplet.
+const BEAT_VERSION_TEXT: u8 = 9;
 /// The version of a beat with a ring break, no text and no early strum.
 const BEAT_VERSION_RING_BREAK: u8 = 8;
 /// The version of a beat with a hairpin and no ring break.
@@ -57,8 +60,11 @@ pub fn encode_beat(beat: &Beat) -> Vec<u8> {
     let early_strum = beat
         .stroke
         .is_some_and(|s| matches!(s.kind, StrokeKind::Brush { early, .. } if early != 0));
-    let version = if early_strum || !beat.text.is_empty() {
+    let outer = beat.duration.tuplet.and_then(|t| t.outer);
+    let version = if outer.is_some() {
         BEAT_VERSION
+    } else if early_strum || !beat.text.is_empty() {
+        BEAT_VERSION_TEXT
     } else if beat.marks.ring_break {
         BEAT_VERSION_RING_BREAK
     } else if beat.marks.hairpin.is_some() {
@@ -81,6 +87,10 @@ pub fn encode_beat(beat: &Beat) -> Vec<u8> {
     };
     w.u8(actual);
     w.u8(normal);
+    if let Some(outer) = outer {
+        w.u8(outer.actual);
+        w.u8(outer.normal);
+    }
     w.u8(match beat.grace {
         None => 0,
         Some(grace) => grace as u8 + 1,
@@ -111,7 +121,7 @@ pub fn encode_beat(beat: &Beat) -> Vec<u8> {
             w.text(syllable);
         }
     }
-    if version >= BEAT_VERSION {
+    if version >= BEAT_VERSION_TEXT {
         w.text(&beat.text);
     }
     w.u8(beat.notes.len() as u8);
@@ -141,7 +151,7 @@ fn encode_stroke(w: &mut Writer, stroke: Option<Stroke>, version: u8) {
     w.u8(1 + 2 * kind + direction);
     if let StrokeKind::Brush { length, early } = stroke.kind {
         w.rational(length);
-        if version >= BEAT_VERSION {
+        if version >= BEAT_VERSION_TEXT {
             w.u16(early.min(MAX_STRUM_EARLY));
         }
     }
@@ -240,7 +250,7 @@ fn decode_stroke(r: &mut Reader, version: u8) -> Result<Option<Stroke>> {
         0 => StrokeKind::Pick,
         1 => StrokeKind::Brush {
             length: r.rational()?,
-            early: if version >= BEAT_VERSION {
+            early: if version >= BEAT_VERSION_TEXT {
                 Some(r.u16()?)
                     .filter(|&early| early <= MAX_STRUM_EARLY)
                     .ok_or_else(|| r.damaged())?
@@ -329,7 +339,16 @@ pub fn decode_beat(bytes: &[u8]) -> Result<Beat> {
     let tuplet = match (actual, normal) {
         (0, 0) => None,
         (0, _) | (_, 0) => return Err(r.damaged()),
-        _ => Some(Tuplet { actual, normal }),
+        _ => Some(Tuplet::new(actual, normal)),
+    };
+    let tuplet = if version >= BEAT_VERSION {
+        let outer = Ratio::new(r.u8()?, r.u8()?);
+        match tuplet {
+            Some(inner) if outer.actual > 0 && outer.normal > 0 => Some(inner.inside(outer)),
+            _ => return Err(r.damaged()),
+        }
+    } else {
+        tuplet
     };
     let grace = match r.u8()? {
         0 => None,
@@ -374,7 +393,7 @@ pub fn decode_beat(bytes: &[u8]) -> Result<Beat> {
             lyrics.push(r.text()?);
         }
     }
-    let text = if version >= BEAT_VERSION {
+    let text = if version >= BEAT_VERSION_TEXT {
         r.text()?
     } else {
         String::new()
@@ -483,10 +502,7 @@ mod tests {
             duration: Duration {
                 value: NoteValue::Sixteenth,
                 dots: 1,
-                tuplet: Some(Tuplet {
-                    actual: 5,
-                    normal: 4,
-                }),
+                tuplet: Some(Tuplet::new(5, 4)),
             },
             grace: Some(Grace::OnBeat),
             dynamic: Dynamic::FFF,
@@ -831,6 +847,39 @@ mod tests {
             decode_beat(&damaged),
             Err(DecodeError::Damaged { what: "beat" })
         );
+    }
+
+    /// Only a tuplet inside another one makes the beat version 10 (#181).
+    #[test]
+    fn nested_tuplets_need_version_10() {
+        let mut beat = full_beat();
+        let own = Tuplet::new(3, 2);
+        beat.duration.tuplet = Some(own);
+        assert!(encode_beat(&beat)[0] < 10);
+        beat.text = "text".to_string();
+        let with_text = encode_beat(&beat);
+        assert_eq!(with_text[0], 9);
+        beat.duration.tuplet = Some(own.inside(Ratio::new(5, 4)));
+        let bytes = encode_beat(&beat);
+        assert_eq!(bytes[0], 10);
+        assert_eq!(decode_beat(&bytes), Ok(beat));
+        // Version 9 with the outer ratio after the inner one.
+        let at = with_text.windows(2).position(|w| w == [3, 2]).unwrap() + 2;
+        let [before, after] = [&with_text[1..at], &with_text[at..]];
+        assert_eq!(bytes[1..], [before, &[5, 4], after].concat());
+        // Neither number can be 0, nor can the inner tuplet be missing.
+        let damage = Err(DecodeError::Damaged { what: "beat" });
+        for zero in [
+            &[at][..],
+            &[at + 1],
+            &[at - 2],
+            &[at - 1],
+            &[at - 2, at - 1],
+        ] {
+            let mut damaged = bytes.clone();
+            zero.iter().for_each(|&k| damaged[k] = 0);
+            assert_eq!(decode_beat(&damaged), damage, "{zero:?}");
+        }
     }
 
     #[test]

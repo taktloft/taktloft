@@ -8,14 +8,14 @@
 //! the rest of it by the next column from its left edge (`curves::tie_to_edge`): each
 //! column stays independent of the others' layout.
 
-use model::{Beat, Duration, Note, NotePitch};
+use model::{Beat, Duration, Note, NotePitch, Ratio, tuplet_groups};
 
 use crate::StaffKind;
 use crate::column::{Builder, Head, Shape};
 use crate::curves::{self, tie_height};
 use crate::display::color;
-use crate::glyphs::{GlyphId, text_width, tuplet_digit};
-use crate::notation::{SLIDE_LEGATO, SLIDE_SHIFT, tuplet_groups};
+use crate::glyphs::{GlyphId, Smufl, text_width, tuplet_digit};
+use crate::notation::{SLIDE_LEGATO, SLIDE_SHIFT};
 use crate::rows::Row;
 
 const TUPLET_SIZE: f32 = 3.0;
@@ -384,7 +384,8 @@ impl Builder<'_, '_> {
     }
 
     /// Tuplet numbers: on the beam when a tuplet is exactly one beam group, otherwise with a
-    /// bracket over (or under) its beats.
+    /// bracket over (or under) its beats. The bracket of a tuplet with others inside is outside
+    /// of theirs.
     pub(super) fn draw_tuplets(&mut self, x: &[f32], runs: &[Vec<usize>]) {
         for run in runs {
             let first = &self.shapes[run[0]];
@@ -408,27 +409,40 @@ impl Builder<'_, '_> {
                 })
                 .collect();
             self.row(first.staff, Row::Notes);
-            for range in tuplet_groups(&beats) {
-                let members: Vec<usize> = run[range].to_vec();
-                let Some(tuplet) = beats
-                    .get(run.iter().position(|&s| s == members[0]).unwrap_or(0))
-                    .and_then(|b| b.0)
-                else {
-                    continue;
-                };
-                self.draw_tuplet(x, &members, tuplet.actual, tab);
+            let groups = tuplet_groups(&beats);
+            // How far up and down the inner ones of each beat reach.
+            let mut inner = vec![(f32::MAX, f32::MIN); run.len()];
+            let (inside, outside): (Vec<_>, Vec<_>) = groups.into_iter().partition(|g| g.inside);
+            for group in inside.into_iter().chain(outside) {
+                let inner = &mut inner[group.beats.clone()];
+                let taken = inner
+                    .iter()
+                    .fold((f32::MAX, f32::MIN), |a, b| (a.0.min(b.0), a.1.max(b.1)));
+                let drawn = self.draw_tuplet(x, &run[group.beats], group.ratio, tab, taken);
+                inner.fill(drawn);
             }
         }
     }
 
-    fn draw_tuplet(&mut self, x: &[f32], members: &[usize], actual: u8, tab: bool) {
+    /// Draws a tuplet's number and bracket clear of what the tuplets inside it take (top and
+    /// bottom), and answers what it takes itself.
+    fn draw_tuplet(
+        &mut self,
+        x: &[f32],
+        members: &[usize],
+        ratio: Ratio,
+        tab: bool,
+        inner: (f32, f32),
+    ) -> (f32, f32) {
         let role = if tab { color::TAB_RHYTHM } else { color::INK };
         let shape_x = |s: usize| x[self.slots[self.shapes[s].slot].event];
         let group = self.shapes[members[0]].group;
-        let beamed = group.is_some_and(|g| {
-            members.iter().all(|&s| self.shapes[s].group == Some(g))
-                && self.groups[g].shapes.len() == members.len()
-        });
+        let nesting = inner.0 <= inner.1;
+        let beamed = !nesting
+            && group.is_some_and(|g| {
+                members.iter().all(|&s| self.shapes[s].group == Some(g))
+                    && self.groups[g].shapes.len() == members.len()
+            });
         let stems: Vec<bool> = members
             .iter()
             .filter_map(|&s| self.shapes[s].stem.map(|stem| stem.up))
@@ -443,16 +457,11 @@ impl Builder<'_, '_> {
             .map(|(_, shape)| shape);
         let covered = members.iter().map(|&s| &self.shapes[s]).chain(within);
         let reach = if above {
-            covered.map(|s| s.top).fold(f32::MAX, f32::min)
+            covered.map(|s| s.top).fold(inner.0, f32::min)
         } else {
-            covered.map(|s| s.bottom).fold(f32::MIN, f32::max)
+            covered.map(|s| s.bottom).fold(inner.1, f32::max)
         };
-        let digits: Vec<GlyphId> = actual
-            .to_string()
-            .chars()
-            .filter_map(|c| c.to_digit(10))
-            .map(tuplet_digit)
-            .collect();
+        let digits = tuplet_number(ratio);
         let total: f32 = digits.iter().map(|d| d.width() * TUPLET_SIZE + 0.05).sum();
         let height = digits
             .first()
@@ -480,8 +489,9 @@ impl Builder<'_, '_> {
                 .glyph(digit, pen, centre_y + height / 2.0, TUPLET_SIZE, role);
             pen += digit.width() * TUPLET_SIZE + 0.05;
         }
+        let taken = (centre_y - height / 2.0, centre_y + height / 2.0);
         if beamed {
-            return;
+            return taken;
         }
         let hook = if above { TUPLET_HOOK } else { -TUPLET_HOOK };
         let gap = total / 2.0 + 0.3;
@@ -495,7 +505,24 @@ impl Builder<'_, '_> {
             self.display
                 .line(edge, centre_y, edge, centre_y + hook, TUPLET_LINE, role);
         }
+        taken
     }
+}
+
+/// What stands at a tuplet: how many notes, and in the time of how many if that isn't the usual
+/// one ("3", "7", but "7:5").
+fn tuplet_number(ratio: Ratio) -> Vec<GlyphId> {
+    let digits = |n: u8| -> Vec<GlyphId> {
+        let digits = n.to_string();
+        let digits = digits.chars().filter_map(|c| c.to_digit(10));
+        digits.map(tuplet_digit).collect()
+    };
+    let mut number = digits(ratio.actual);
+    if !ratio.is_usual() {
+        number.push(GlyphId(Smufl::TupletColon as u16));
+        number.extend(digits(ratio.normal));
+    }
+    number
 }
 
 impl End {

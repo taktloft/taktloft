@@ -40,7 +40,11 @@ function valueText(duration: DurationJson, rest: boolean): string {
   let text = VALUE_NAMES[duration.value]();
   if (duration.dots === 1) text = m.statusDotted({ value: text });
   else if (duration.dots > 1) text = m.statusDoubleDotted({ value: text });
-  if (duration.tuplet) text = m.statusTuplet({ value: text, actual: duration.tuplet[0], normal: duration.tuplet[1] });
+  if (duration.tuplet && duration.outerTuplet) {
+    const [actual, normal] = duration.tuplet;
+    const [outerActual, outerNormal] = duration.outerTuplet;
+    text = m.tupletStatusInside({ value: text, actual, normal, outerActual, outerNormal });
+  } else if (duration.tuplet) text = m.statusTuplet({ value: text, actual: duration.tuplet[0], normal: duration.tuplet[1] });
   return rest ? m.statusRest({ value: text }) : text;
 }
 
