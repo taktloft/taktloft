@@ -79,6 +79,7 @@ pub const COMMANDS: &[Command] = &[
     quick("drum_grid", drum_grid),
     quick("drum_grid_set", drum_grid_set),
     quick("drum_grid_write", drum_grid_write),
+    quick("instrument_notes", instrument_notes),
     quick("automation", automation),
     quick("automation_set", automation_set),
     quick("overview", overview),
@@ -311,6 +312,11 @@ fn drum_grid_set(app: &Arc<App>, request: &Request) -> Answer {
 /// Sets or clears several hits of the drum grid as one undo step.
 fn drum_grid_write(app: &Arc<App>, request: &Request) -> Answer {
     api_write(app, request, |e, json| e.drum_grid_write(json))
+}
+
+/// The instrument of a staff and the notes of some of its bars.
+fn instrument_notes(app: &Arc<App>, request: &Request) -> Answer {
+    api_read(app, request, |e, json| e.instrument_notes(json))
 }
 
 /// The volume and pan lanes (`Engine::automation`).

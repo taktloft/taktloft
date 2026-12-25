@@ -25,6 +25,9 @@ use crate::automation::{
     AutomationData, AutomationLaneJson, LanePointJson, TARGET_NAMES as AUTOMATION_TARGETS,
     TempoPointJson,
 };
+use crate::instrument::{
+    InstrumentBar, InstrumentBeat, InstrumentNote, InstrumentNotes, InstrumentRequest,
+};
 use crate::overview::{Overview, OverviewSection, OverviewTrack};
 use crate::status::{StatusCursor, StatusInfo, StatusNote, StatusSelection, StatusTrack};
 use crate::{edit, protocol, techniques};
@@ -433,6 +436,13 @@ fn api() -> String {
     decl::<Overview>(&mut out, &cfg);
     decl::<OverviewSection>(&mut out, &cfg);
     decl::<OverviewTrack>(&mut out, &cfg);
+
+    out.push_str("\n// ---- The instrument panel (crates/engine/src/instrument.rs) ----\n");
+    decl::<InstrumentRequest>(&mut out, &cfg);
+    decl::<InstrumentNotes>(&mut out, &cfg);
+    decl::<InstrumentBar>(&mut out, &cfg);
+    decl::<InstrumentBeat>(&mut out, &cfg);
+    decl::<InstrumentNote>(&mut out, &cfg);
     out
 }
 

@@ -214,6 +214,26 @@ pub(super) fn add_sound(
     Ok(())
 }
 
+/// Adds the General MIDI sound `midi` to the kit of the drum track of `staff`, unless the kit
+/// has it.
+pub(crate) fn add_to_kit(
+    doc: &mut document::Document,
+    staff: Id,
+    midi: u8,
+) -> Result<(), document::Error> {
+    let Some((track, _)) = crate::edit::staff_of(doc.score(), staff) else {
+        return Ok(());
+    };
+    let kit = &track.instrument.drum_pieces;
+    if track.instrument.kind != model::InstrumentKind::Drums
+        || kit.iter().any(|p| p.midi_note == midi)
+    {
+        return Ok(());
+    }
+    let (track, index) = (track.id, kit.len() as u16);
+    add_sound(doc, track, midi, index)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn write_hit(
     doc: &mut document::Document,

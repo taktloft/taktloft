@@ -29,7 +29,8 @@ The **Drum grid** panel (**View** menu, or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd
 a drum track as a timeline of the whole song: one lane per drum sound, one tile per step, and a
 ruler on top with the bar numbers and the beats of each bar. Scroll sideways to move through the
 song. It is tabbed with the mixer along the bottom and comes up by itself the first time the
-cursor goes onto a drum staff.
+cursor goes onto a drum staff, unless the [drum kit](/how-to/instrument-view/#the-drum-kit) is
+open.
 
 **The grid and the score share the cursor.** A blue line in the grid shows where the score's
 cursor is, and the grid scrolls to it when it leaves the view: click somewhere in the score, or

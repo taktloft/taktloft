@@ -1,0 +1,314 @@
+/*
+SPDX-FileCopyrightText: 2026 Taktloft contributors
+SPDX-License-Identifier: GPL-3.0-or-later
+*/
+
+/* The instrument panel (#192): one row of options, and the drawing in the room below. */
+
+.instrument {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+
+.instrument-empty {
+  margin: 0;
+  padding: 10px 12px;
+  color: var(--muted);
+}
+
+.instrument-bar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  max-height: 60%;
+  padding: 6px 12px;
+  overflow: auto;
+}
+
+.instrument-track {
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.instrument-spacer {
+  flex: 1;
+}
+
+.instrument-hint {
+  color: var(--muted);
+}
+
+.instrument-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.instrument .segmented button {
+  height: 22px;
+  padding: 0 10px;
+  border-radius: 6px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.instrument .segmented button[aria-checked="true"] {
+  background: var(--bg3);
+  color: var(--text);
+}
+
+.instrument-chips,
+.instrument-chip-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.instrument-chips {
+  gap: 5px 14px;
+}
+
+.instrument-chip-label {
+  color: var(--muted);
+}
+
+.instrument-chips button {
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg2);
+  color: var(--text);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.instrument-chips button:is([aria-checked="true"], [aria-pressed="true"]) {
+  border-color: var(--primary-line);
+  background: var(--primary-soft);
+  color: var(--primary-text);
+}
+
+.instrument-options {
+  width: 28px;
+  height: 26px;
+  padding: 0;
+}
+
+.instrument-main {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  margin: 0 12px 8px;
+  overflow: auto;
+  scrollbar-width: thin;
+  /* Its drawing changes while the music plays: nothing around it is laid out again. */
+  contain: strict;
+}
+
+.instrument[data-low="true"] {
+  flex-direction: row-reverse;
+}
+
+.instrument[data-low="true"] .instrument-bar {
+  align-self: center;
+  max-height: none;
+  padding: 0 6px 0 0;
+}
+
+.instrument[data-low="true"] .instrument-main {
+  min-width: 0;
+  margin: 4px 6px 2px 8px;
+}
+
+.instrument-main svg {
+  display: block;
+  flex: none;
+  margin: 0 auto;
+  user-select: none;
+}
+
+.instrument-main svg[data-enter="true"] {
+  cursor: pointer;
+}
+
+.instrument-main text {
+  font-family: Inter, system-ui, sans-serif;
+  text-anchor: middle;
+  pointer-events: none;
+}
+
+/* ---- Notes ---- */
+
+.spot {
+  pointer-events: none;
+}
+
+.spot text {
+  font-weight: 700;
+}
+
+.spot[data-kind="own"] circle {
+  fill: var(--primary);
+}
+
+.spot[data-kind="own"] text {
+  fill: var(--on-primary);
+}
+
+.spot[data-kind="other"] circle {
+  fill: var(--primary-soft);
+  stroke: var(--primary-line);
+  stroke-width: 1.4;
+}
+
+.spot[data-kind="hover"] circle {
+  fill: var(--bg1);
+  stroke: var(--primary);
+  stroke-width: 1.6;
+  stroke-dasharray: 3 2.5;
+}
+
+.spot:is([data-kind="other"], [data-kind="hover"]) text {
+  fill: var(--primary-text);
+}
+
+/* ---- The fretboard ---- */
+
+.instrument-neck .wood {
+  fill: var(--bg3);
+}
+
+.instrument-neck .dot {
+  fill: var(--bg1);
+}
+
+.instrument-neck .wire {
+  stroke: var(--border-strong);
+  stroke-width: 1.2;
+}
+
+.instrument-neck .nut {
+  stroke: var(--text);
+  stroke-width: 4;
+}
+
+.instrument-neck .string {
+  stroke: var(--muted);
+}
+
+.instrument-neck .open {
+  fill: var(--muted);
+}
+
+.instrument-neck .number {
+  fill: var(--faint);
+  font-size: 10.5px;
+}
+
+.instrument-neck .behind {
+  fill: var(--panel);
+  opacity: 0.6;
+}
+
+.instrument-neck .capo {
+  fill: var(--text);
+}
+
+/* ---- The keyboard: black and white in every theme ---- */
+
+.instrument-keys .white {
+  fill: #fff;
+  stroke: #8d8785;
+  stroke-width: 0.8;
+}
+
+.instrument-keys .black {
+  fill: #2a2524;
+}
+
+.instrument-keys :is(.white, .black)[data-kind="own"] {
+  fill: var(--primary);
+}
+
+.instrument-keys :is(.white, .black)[data-kind="other"] {
+  fill: color-mix(in srgb, var(--primary) 45%, #fff);
+}
+
+.instrument-keys .key-name {
+  fill: #7d7573;
+  font-weight: 600;
+}
+
+.instrument-keys .key-name[data-kind="own"] {
+  fill: var(--on-primary);
+}
+
+.instrument-keys .key-name[data-kind="other"] {
+  fill: #2a2524;
+}
+
+/* ---- The drum kit ---- */
+
+.pad .skin {
+  fill: var(--bg2);
+  stroke: var(--border-strong);
+  stroke-width: 3;
+}
+
+.pad[data-cymbal="true"] .skin {
+  fill: var(--bg3);
+  stroke-width: 1;
+}
+
+.pad .ring {
+  fill: none;
+  stroke: var(--border);
+  pointer-events: none;
+}
+
+.pad text {
+  fill: var(--text);
+  font-weight: 600;
+}
+
+.pad[data-kind="other"] .skin {
+  fill: var(--primary-soft);
+  stroke: var(--primary-line);
+}
+
+.pad[data-kind="other"] text {
+  fill: var(--primary-text);
+}
+
+.pad[data-kind="own"] .skin {
+  fill: var(--primary);
+}
+
+.pad[data-kind="own"] .ring {
+  display: none;
+}
+
+.pad[data-kind="own"] text {
+  fill: var(--on-primary);
+}
+
+@media (hover: hover) {
+  .instrument-kit[data-enter="true"] .pad:not([data-kind]):hover .skin {
+    stroke: var(--primary);
+    stroke-width: 2.4;
+    stroke-dasharray: 4 3;
+  }
+
+  .instrument-kit[data-enter="true"] .pad:not([data-kind]):hover text {
+    fill: var(--primary-text);
+  }
+}

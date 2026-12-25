@@ -139,6 +139,7 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
       visible: () => dock.isVisible(id),
       focus: () => dock.show(id, true),
       close: () => dock.hide(id),
+      setTitle: (title) => api.getPanel(id)?.setTitle(title),
     };
   }
 

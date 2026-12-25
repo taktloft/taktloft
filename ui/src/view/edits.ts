@@ -11,9 +11,11 @@ import {
   encodeEdit,
   type Id,
   idText,
+  parseIdText,
   type PasteOptions,
   sameId,
 } from "../bridge/protocol";
+import type { NotePlace } from "./types";
 import { ViewDraw } from "./draw";
 
 /** Two digits typed within this time make one fret number (Guitar Pro does the same). */
@@ -146,6 +148,38 @@ export abstract class ViewEdits extends ViewDraw {
         if (this.lastDigit && this.cursor) this.lastDigit.beat = this.cursor.beat;
       },
     );
+  }
+
+  /** Enters a note at the cursor from the instrument panel (#192): a fret on `string`, a MIDI
+   * note, or a drum sound, which is added to a kit that lacks it. */
+  enterNote(value: number, string?: number): Promise<void> {
+    this.clearSelection();
+    return this.enqueue(
+      () => {
+        const cursor = this.cursorRef();
+        const model = this.cursor && this.system?.modelStaves[this.cursor.staff];
+        if (!cursor || !model) return null;
+        if (model.instrument === 0) this.lastFret = value;
+        return { code: EditCode.SetFret, cursor: { ...cursor, string: string ?? cursor.string }, a: value, b: model.instrument === 1 ? 1 : 0 };
+      },
+      performance.now(),
+      // The next typed digit starts a new number.
+      () => (this.lastDigit = null),
+    );
+  }
+
+  /** Removes one note or (`SetFret`) gives it another fret, pitch or drum sound, wherever it is:
+   * a selection of that note alone, so the cursor stays. */
+  editNote(code: EditCode.RemoveNote | EditCode.SetFret, place: NotePlace, value = 0): Promise<void> {
+    this.clearSelection();
+    return this.enqueue(() => {
+      const cursor = this.cursorRef();
+      const [staff, bar, beat, note] = [place.staff, place.bar, place.beat, place.note].map(parseIdText);
+      if (!cursor || !staff || !bar || !beat || !note) return null;
+      const drums = this.system?.modelStaves.some((s) => s.instrument === 1 && sameId(s.id, staff));
+      const selection = { startBar: bar, startBeat: beat, endBar: bar, endBeat: beat, staves: [staff], voices: 1 << place.voice, pieces: null, notes: [note], wholeBars: false };
+      return { code, cursor, a: value, b: code === EditCode.SetFret && drums ? 1 : 0, selection };
+    }, performance.now());
   }
 
   /** Undo or redo (the toolbar buttons and keys). The cursor stays where it is. */

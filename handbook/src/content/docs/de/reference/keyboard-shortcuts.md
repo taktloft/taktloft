@@ -158,6 +158,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>F8</kbd> | Das Mischpult zeigen und fokussieren, oder ausblenden, wenn es den Fokus hat ([Mehr](/de/getting-started/panels/)) |
 | <kbd>F9</kbd> | Die Spurübersicht zeigen und fokussieren, oder ausblenden, wenn sie den Fokus hat ([Mehr](/de/getting-started/panels/)) |
 | <kbd>Strg</kbd>+<kbd>,</kbd> | Die Einstellungen zeigen und fokussieren, oder ausblenden, wenn sie den Fokus haben ([Mehr](/de/getting-started/settings/)) |
+| <kbd>F3</kbd> | Das Instrument (Griffbrett, Klaviatur oder Schlagzeug) zeigen und fokussieren, oder ausblenden, wenn es den Fokus hat ([Mehr](/how-to/instrument-view/)) |
 | <kbd>F4</kbd> | Die Automationsspuren zeigen und fokussieren, oder ausblenden, wenn sie den Fokus haben ([Mehr](/de/how-to/automation/)) |
 | – | Seite und Stil zeigen und den Fokus dorthin setzen, oder ausblenden, wenn der Fokus dort ist ([Mehr](/de/how-to/stylesheet/)) |
 | <kbd>Umschalt</kbd>+<kbd>F1</kbd> | Den Reiter Note des Bereichs Bearbeiten zeigen ([Mehr](/de/getting-started/inspector/)) |

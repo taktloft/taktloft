@@ -117,6 +117,13 @@ Every setting, by its topic in the [settings](/getting-started/settings/)
 
 ## Instruments
 
+**[Fretboard](/how-to/instrument-view/#the-fretboard)**
+
+| Setting | Default | What it does |
+|---|---|---|
+| Left-handed | Off | The instrument panel shows the neck with the nut on the right |
+| Fret numbers | Off | The notes on the neck show their fret instead of their name |
+
 **[Free instruments](/how-to/install-free-instruments/)**
 
 ## Shortcuts

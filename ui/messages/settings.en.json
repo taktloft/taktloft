@@ -34,5 +34,10 @@
   "audioTest": "Play a test sound",
   "audioProblemDevice": "{wanted} isn’t available. Taktloft plays on {device} until it is back.",
   "audioProblemExclusive": "{device} can’t be used exclusively now. Taktloft shares it with other programs.",
-  "audioProblemBuffer": "{device} doesn’t take this buffer size. Taktloft uses the device’s own."
+  "audioProblemBuffer": "{device} doesn’t take this buffer size. Taktloft uses the device’s own.",
+  "settingsGroupFretboard": "Fretboard",
+  "settingsLeftHanded": "Left-handed",
+  "settingsLeftHandedHint": "The instrument panel shows the neck with the nut on the right",
+  "settingsFretNumbers": "Fret numbers",
+  "settingsFretNumbersHint": "The notes on the neck show their fret instead of their name"
 }

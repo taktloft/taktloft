@@ -11,6 +11,7 @@ mod drum_grid;
 mod effects;
 mod fermatas;
 mod inspect;
+mod instrument_panel;
 mod instruments;
 mod lyrics;
 mod pickup;

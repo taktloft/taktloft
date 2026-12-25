@@ -4,7 +4,7 @@
 // The `Transport` interface, which tauri.ts and http.ts implement, and what it carries about
 // the engine itself and editing.
 
-import type { BeatText, DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, Inspection, InspectorSet, LyricText, Overview, SectionList, StatusInfo, Target } from "./api";
+import type { BeatText, DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, Inspection, InspectorSet, InstrumentNotes, InstrumentRequest, LyricText, Overview, SectionList, StatusInfo, Target } from "./api";
 import type { AutomationData, LaneTarget, Rat, Shape } from "./automation";
 import type { Id } from "./protocol";
 import type { UpdateState } from "./updates";
@@ -250,6 +250,8 @@ export interface Transport {
   drumGridSet(request: DrumGridSet): Promise<ArrayBuffer>;
   /** Several hits set or cleared as one undo step; the answer is the update. */
   drumGridWrite(request: DrumGridWrite): Promise<ArrayBuffer>;
+  /** The instrument of a staff and the notes of some of its bars (the instrument panel, #192). */
+  instrumentNotes(request: InstrumentRequest): Promise<InstrumentNotes>;
   sections(): Promise<SectionList>;
   /** Which bars each track plays in, for the track overview. */
   overview(): Promise<Overview>;

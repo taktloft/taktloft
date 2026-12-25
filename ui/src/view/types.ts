@@ -108,6 +108,15 @@ export interface BandArea {
   staves: [number, number] | null;
 }
 
+/** Where a note is: the IDs of its staff, bar (a local one too), beat and itself, as text. */
+export interface NotePlace {
+  staff: string;
+  bar: string;
+  voice: number;
+  beat: string;
+  note: string;
+}
+
 /** What is under a point of the score. */
 export interface Hit {
   cursor: Cursor;

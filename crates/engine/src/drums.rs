@@ -10,6 +10,8 @@ pub(crate) mod fill;
 mod grid;
 mod triplets;
 
+pub(crate) use cells::add_to_kit;
+
 use model::{
     Beat, BeatProperties, DrumGroup, DrumLane, Duration, Dynamic, Id, Note, NoteEffects, NotePitch,
     Score, Tuplet, articulation,

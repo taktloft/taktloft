@@ -10,6 +10,9 @@ import type { EditorHandle } from "./editor";
 import { EditCode, idText, parseIdText } from "./bridge/protocol";
 import type { AutomationSet, Transport } from "./bridge/transport";
 import type { ScoreView } from "./view";
+import type { NotePlace } from "./view/types";
+
+export type { NotePlace };
 
 export interface EditorApi {
   /** The current cursor or selection, or null before there is a cursor. */
@@ -53,6 +56,14 @@ export interface EditorApi {
   onChange(listener: () => void): () => void;
   /** When the cursor or the selection moved. */
   onTargetChange(listener: () => void): () => void;
+  /** Enters a note at the cursor as typing it does (#192): a fret on string `string` (0 is the
+   * lowest), a MIDI note, or a drum's General MIDI sound, which the kit gets if it lacks it. At
+   * the end slot that makes a beat. A selection goes, as with a click in the score. */
+  enterNote(value: number, string?: number): Promise<void>;
+  /** Removes one note, wherever it is; the cursor stays. */
+  removeNote(place: NotePlace): Promise<void>;
+  /** Gives one note another fret, pitch or drum sound; the cursor stays. */
+  changeNote(place: NotePlace, value: number): Promise<void>;
   drumGrid(request: DrumGridRequest): Promise<DrumGrid>;
   setDrumHit(change: DrumGridSet): Promise<void>;
   /** Several hits as one undo step. */
@@ -216,6 +227,9 @@ export function createEditorApi(view: ScoreView, transport: Transport, editor: E
     setLyric: (line, text, move) => view.edit(EditCode.SetLyric, performance.now(), { a: line, b: move, text }),
     pasteLyrics: (line, text) => view.edit(EditCode.PasteLyrics, performance.now(), { a: line, text }),
     setText: (text, move) => view.edit(EditCode.SetText, performance.now(), { b: move, text }),
+    enterNote: (value, string) => view.enterNote(value, string),
+    removeNote: (place) => view.editNote(EditCode.RemoveNote, place),
+    changeNote: (place, value) => view.editNote(EditCode.SetFret, place, value),
     drumGrid: (request) => transport.drumGrid(request),
     async setDrumHit(change) {
       await view.queued(async () => view.applyExternal(await transport.drumGridSet(change)));
@@ -277,6 +291,15 @@ export function editorApi(): EditorApi {
     onTargetChange(listener) {
       targetListeners.add(listener);
       return () => targetListeners.delete(listener);
+    },
+    enterNote: async (value, string) => {
+      await current?.enterNote(value, string);
+    },
+    removeNote: async (place) => {
+      await current?.removeNote(place);
+    },
+    changeNote: async (place, value) => {
+      await current?.changeNote(place, value);
     },
     drumGrid: (request) => {
       if (!current) return Promise.reject(new Error("the editor is not installed yet"));

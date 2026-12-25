@@ -174,6 +174,85 @@ fn a_fret_out_of_range_changes_nothing() {
 }
 
 #[test]
+fn the_kit_view_adds_a_sound_the_kit_lacks() {
+    let mut engine = engine();
+    let before = score(&engine).clone();
+    let kit = |engine: &Engine| score(engine).tracks[3].instrument.drum_pieces.clone();
+    let at = cursor(&engine, 3, 0, 0, Some(1), 0);
+    let hit = |midi| EditCommand {
+        b: 1,
+        ..fret_command(at, midi)
+    };
+    // Typed, the ride is refused; the view adds it, with its hit in one step.
+    assert_eq!(run(&mut engine, &fret_command(at, 51)).problems.len(), 1);
+    let had = beats(&engine, 3, 0, 0)[1].notes.len();
+    assert!(run(&mut engine, &hit(51)).problems.is_empty());
+    let added = kit(&engine);
+    assert_eq!(added.len(), 5);
+    assert_eq!(
+        (added[4].midi_note, added[4].name.as_str()),
+        (51, "Ride (middle)")
+    );
+    let notes = &beats(&engine, 3, 0, 0)[1].notes;
+    assert_eq!(notes.len(), had + 1);
+    assert!(
+        notes
+            .iter()
+            .any(|n| n.pitch == NotePitch::Drum { piece: 4 })
+    );
+    // Again: the hit goes, the kit stays as it is.
+    run(&mut engine, &hit(51));
+    assert_eq!(beats(&engine, 3, 0, 0)[1].notes.len(), had);
+    assert_eq!(kit(&engine), added);
+    // A sound the kit has is not added again, one that isn't General MIDI not at all.
+    run(&mut engine, &hit(49));
+    let outcome = run(&mut engine, &hit(99));
+    assert_eq!(outcome.problems[0].0, Problem::NotInKit);
+    assert_eq!(kit(&engine), added);
+    for _ in 0..3 {
+        run(&mut engine, &EditCommand::new(EditCode::Undo, at));
+    }
+    assert_eq!(score(&engine), &before);
+    // On a guitar it is a fret like any other.
+    let string = cursor(&engine, 0, 0, 0, Some(0), 5);
+    let fret = EditCommand {
+        b: 1,
+        ..fret_command(string, 7)
+    };
+    assert!(run(&mut engine, &fret).problems.is_empty());
+    assert!(score(&engine).tracks[0].instrument.drum_pieces.is_empty());
+}
+
+#[test]
+fn a_selected_hit_changes_to_a_sound_the_kit_lacks() {
+    let mut engine = engine();
+    let at = cursor(&engine, 3, 0, 0, Some(0), 0);
+    let note = beats(&engine, 3, 0, 0)[0].notes[0].id;
+    let command = EditCommand {
+        b: 1,
+        selection: Some(Selection {
+            start_bar: at.bar,
+            start_beat: at.beat,
+            end_bar: at.bar,
+            end_beat: at.beat,
+            staves: vec![at.staff],
+            voices: 1,
+            pieces: None,
+            notes: Some(vec![note]),
+            whole_bars: false,
+            whole_tracks: false,
+        }),
+        ..fret_command(at, 46)
+    };
+    assert!(run(&mut engine, &command).problems.is_empty());
+    let changed = &beats(&engine, 3, 0, 0)[0].notes;
+    let changed = changed.iter().find(|n| n.id == note).unwrap();
+    assert_eq!(changed.pitch, NotePitch::Drum { piece: 4 });
+    let kit = &score(&engine).tracks[3].instrument.drum_pieces;
+    assert_eq!(kit[4].midi_note, 46);
+}
+
+#[test]
 fn drums_are_typed_by_midi_number_and_toggle() {
     let mut engine = engine();
     let on = cursor(&engine, 3, 0, 0, Some(1), 0);
