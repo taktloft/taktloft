@@ -18,6 +18,7 @@ import { m } from "../i18n";
 import { lyricLine } from "../lyrics";
 import { PaletteButtons, TILES } from "../widgets/edit-tiles";
 import { PaletteButton, Toolbar } from "../widgets/palette";
+import { TupletTile } from "../widgets/edit/tuplet";
 import { registerSection } from "../shell/registry";
 import { shortcutLabel } from "../shortcuts";
 import {
@@ -309,6 +310,8 @@ export function NoteTab(props: { app: AppStore }): JSX.Element {
           }
         >
           <PaletteButtons items={TILES.durations} />
+          <TupletTile />
+          <PaletteButtons items={TILES.restAndTie} />
         </TileGroup>
         <div class="palette-pair">
           <TileGroup

@@ -132,7 +132,7 @@ read 2026-11-25 through a summarizing fetcher (pages named below).
 `crates/layout` (glyph list and drawing code), `crates/io-gp` (what `skip` counts),
 `crates/player` (sound choices), `ui/messages/en.json`.
 
-- Has: tab, standard and drum notation; 4 voices; durations from the longa to the 256th, tuplets (one level), ties, grace notes, rests; palm mute, let ring, dead, ghost,
+- Has: tab, standard and drum notation; 4 voices; durations from the longa to the 256th, tuplets of any ratio (two levels), ties, grace notes, rests; palm mute, let ring, dead, ghost,
   vibrato, hammer/pull, tapping, slides, harmonics, bends (presets), whammy, trills, tremolo
   picking, slap/pop/tap, fades, strokes, accents/staccato/tenuto; chord diagrams; lyrics;
   sections; repeats, endings, jumps; time/key signatures; triplet feel; polymeter; swing and
@@ -144,7 +144,7 @@ read 2026-11-25 through a summarizing fetcher (pages named below).
 - No model or UI for: octave signs, ornaments (mordent,
   turn), wah, golpe, rasgueado, pick scrape, fingering marks, wide vibrato, quarter-tone bar,
   slash/numbered notation (N9 #176, N10 #288), clef or transposition setting,
-  nested tuplets, beaming and stem control, courtesy accidentals, piano pedal.
+  beaming and stem control, courtesy accidentals, piano pedal.
 - No: print, PDF/PNG/SVG, MIDI/MusicXML/ASCII export, MusicXML or ASCII
   import, design mode, scale/transposition/tuner/capture/line-in tools,
   speed trainer, file protection, audio track, MIDI input, instrument views
@@ -217,5 +217,5 @@ read 2026-11-25 through a summarizing fetcher (pages named below).
 - 2026-12-23: held notes swell under a hairpin (#390). Rest unchecked since 2026-12-13.
 - 2026-12-24: pages, view modes and Page and style; free text, feel and free-time marks; summary
   and lists corrected. GP8's manual unchecked since 2026-12-03.
-- 2026-12-24: pickup bars, fermatas and simile signs exist (#399, #175, #179); the storage of the time marks is in
+- 2026-12-24: pickup bars, fermatas, simile signs and nested tuplets exist (#399, #175, #179, #181); the storage of the time marks is in
   [gpif-time-marks](gpif-time-marks.md). Rest unchecked.

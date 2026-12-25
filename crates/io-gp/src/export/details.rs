@@ -189,10 +189,7 @@ fn guitar(song: &mut Song) -> Track {
     for fret in [5, 8, 12] {
         let notes = song.fretted(5, fret, |e| e.tapped = fret == 12);
         add(song.beat(Eighth, notes), &|b| {
-            b.duration.tuplet = Some(Tuplet {
-                actual: 3,
-                normal: 2,
-            });
+            b.duration.tuplet = Some(Tuplet::new(3, 2));
         });
     }
     let notes = song.fretted(3, 2, |e| e.ghost = true);

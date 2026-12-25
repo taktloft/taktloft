@@ -31,6 +31,8 @@ const MARGIN: f32 = 2.0;
 mod collisions;
 #[path = "fixtures/notation.rs"]
 mod notation;
+#[path = "fixtures/tuplets.rs"]
+mod tuplets;
 
 /// One drawing: a few systems of a song, or a page on paper.
 struct Case {
@@ -55,6 +57,8 @@ enum Song {
     Collisions,
     /// `fixtures/notation.rs`.
     Notation,
+    /// `fixtures/tuplets.rs`.
+    Tuplets,
     /// The demo song with another stylesheet.
     Styled,
     /// [`divided`].
@@ -137,6 +141,12 @@ const CASES: &[Case] = &[
     file("tremolo", "gp/tremolo.gp"),
     file("trills", "gp/trills.gp"),
     file("tuplets", "gp/tuplets.gp"),
+    // Ratios that name both numbers, and tuplets inside others.
+    Case {
+        name: "tuplets-nested",
+        song: Song::Tuplets,
+        part: Part::Systems(110.0, 0..3),
+    },
     file("whammy", "gp/whammy-advanced.gp"),
 ];
 
@@ -146,6 +156,7 @@ fn score(case: &Case) -> Score {
         Song::Demo => return engine::demo::score(),
         Song::Collisions => return collisions::score(),
         Song::Notation => return notation::score(),
+        Song::Tuplets => return tuplets::score(),
         Song::Styled => return styled(),
         Song::Divided => return divided(),
     };

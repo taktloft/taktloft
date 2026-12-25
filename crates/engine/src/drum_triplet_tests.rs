@@ -49,7 +49,7 @@ fn undo(engine: &mut Engine) {
 /// A beat for a voice: a hit of `piece` (or a rest) of `length`, as a triplet (3:2, or 6:4
 /// as Guitar Pro writes 16th triplets) or straight.
 fn beat(length: Rational, tuplet: Option<(u8, u8)>, piece: Option<u16>) -> model::Beat {
-    let tuplet = tuplet.map(|(actual, normal)| model::Tuplet { actual, normal });
+    let tuplet = tuplet.map(|(actual, normal)| model::Tuplet::new(actual, normal));
     let factor = tuplet.map_or(Rational::ONE, |t| {
         Rational::new(i64::from(t.actual), i64::from(t.normal))
     });

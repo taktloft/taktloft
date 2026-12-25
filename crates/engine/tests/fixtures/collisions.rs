@@ -99,10 +99,7 @@ impl Notes {
             .map(|&note| self.beat(NoteValue::Half, &[note]))
             .collect();
         for beat in &mut first {
-            beat.duration.tuplet = Some(Tuplet {
-                actual: 3,
-                normal: 2,
-            });
+            beat.duration.tuplet = Some(Tuplet::new(3, 2));
         }
         first[0].notes[0].effects.hammer_pull = true;
         first[1].notes[0].effects.hammer_pull = true;

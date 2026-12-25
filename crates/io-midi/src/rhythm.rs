@@ -58,18 +58,9 @@ impl Window {
     /// The grid's tuplet; `None` for a straight one.
     fn tuplet(&self) -> Option<Tuplet> {
         match self.steps {
-            3 | 6 | 12 | 24 => Some(Tuplet {
-                actual: 3,
-                normal: 2,
-            }),
-            5 | 10 => Some(Tuplet {
-                actual: 5,
-                normal: 4,
-            }),
-            7 => Some(Tuplet {
-                actual: 7,
-                normal: 4,
-            }),
+            3 | 6 | 12 | 24 => Some(Tuplet::new(3, 2)),
+            5 | 10 => Some(Tuplet::new(5, 4)),
+            7 => Some(Tuplet::new(7, 4)),
             _ => None,
         }
     }

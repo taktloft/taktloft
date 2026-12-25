@@ -210,6 +210,34 @@ fn gp_file(entries: &[(&str, &str)]) -> Vec<u8> {
     zip.finish().unwrap().into_inner()
 }
 
+/// A second ratio is that of a tuplet inside the first one (#181).
+#[test]
+fn a_secondary_tuplet_is_inside_the_primary_one() {
+    use model::{Ratio, Tuplet};
+    let primary = r#"<PrimaryTuplet num="3" den="2" />"#;
+    let read = |tuplets: &str| {
+        let score = import_gpif(&FIXTURE.replace(primary, tuplets))
+            .unwrap()
+            .score;
+        let staves = score.tracks.iter().flat_map(|t| &t.staves);
+        let voices = staves.flat_map(|s| &s.bars).flat_map(|b| &b.voices);
+        let mut beats = voices.flat_map(|v| &v.beats);
+        beats.find_map(|b| b.duration.tuplet)
+    };
+    let second = r#"<SecondaryTuplet num="5" den="4" />"#;
+    let (three, five) = (Tuplet::new(3, 2), Tuplet::new(5, 4));
+    assert_eq!(read(primary), Some(three));
+    let both = format!("{primary}{second}");
+    assert_eq!(read(&both), Some(five.inside(Ratio::new(3, 2))));
+    let both = format!("{second}{primary}");
+    assert_eq!(read(&both), Some(five.inside(Ratio::new(3, 2))));
+    // One alone is the tuplet, and 1:1 is none.
+    assert_eq!(read(second), Some(five));
+    let none = primary.replace('3', "2");
+    assert_eq!(read(&format!("{none}{second}")), Some(five));
+    assert_eq!(read(&none), None);
+}
+
 #[test]
 fn reads_a_gp_archive() {
     let file = gp_file(&[("VERSION", "7.0"), ("Content/score.gpif", FIXTURE)]);

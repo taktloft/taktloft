@@ -7,8 +7,8 @@ area: formats
 
 **Summary:** GP7 and GP8 store fermatas on the **master bar** (a type, a place in quarter notes and
 a length between 0 and 1), simile signs on the **bar of a staff**, and tuplets on the rhythm. What
-the fermata's length means isn't documented, and no public parser plays it. No public parser reads
-a nested tuplet, which GP8 has.
+the fermata's length means isn't documented, and no public parser plays it. A tuplet inside
+another one is a `<SecondaryTuplet>` beside the `<PrimaryTuplet>`.
 
 **Used by:** #175 (fermatas), #179 (simile bars), #181 (tuplets); `crates/io-gp/src/gpif/`,
 `crates/io-gp/src/export/`
@@ -52,9 +52,18 @@ alphaTab's `fermata.gp`, `simile-mark.gp` and `tuplets.gp`, unpacked 2026-12-24.
 
 - `<Rhythm>` holds `<PrimaryTuplet num="3" den="2"/>`. alphaTab reads and writes nothing for a
   second level. **verified**: alphaTab (source), test files
-- GP8 has nested n-tuplets and custom ones. **verified**: Manual. **unverified**: the element's
-  name for the second level (`SecondaryTuplet` is a guess from the first one's name); needs a file
-  from GP8 with a nested tuplet
+- GP8 has nested n-tuplets and custom ones, given as n:m (5:3). **verified**: Manual and
+  [its tuplet page](https://www.guitar-pro.com/docs/gp8/score/note/tuplet), 2026-12-24
+- The second level is `<SecondaryTuplet num="5" den="4"/>` in the same `<Rhythm>`. **reported**:
+  [gp-2-midi](https://github.com/gwaggott/gp-2-midi/blob/main/docs/formats.md) found it in two
+  rhythms of real files; with both ratios multiplied, all 18,031 voices fill their bars
+- The secondary one lies **inside** the primary one; one alone is a plain tuplet, and 1:1 means
+  none. **reported**: [gp-editor](https://github.com/drakejin/gp-editor) (`gpif-duration.ts` and its
+  test, whose document is written by hand), 2026-12-24.
+  [oxiguitar](https://github.com/mateusrdp/oxiguitar) and
+  [opentab](https://github.com/rmarsigli/opentab) name the element too. The length is the same
+  either way round, only the brackets differ
+- Taktloft reads and writes it so (#181).
 
 ## Dead ends
 
@@ -66,8 +75,10 @@ alphaTab's `fermata.gp`, `simile-mark.gp` and `tuplets.gp`, unpacked 2026-12-24.
 
 - What does `Length` do in GP8, and which value does a new fermata get? (Write one of each type,
   save, and compare the file and the time the bar takes.)
-- What does GP8 write for a triplet inside a quintuplet?
+- Which of the two is the outer one in a file saved by GP8? (Open `docs/testing/m06/files/tuplets.gp`
+  in GP8 and compare the brackets.)
 
 ## Changelog
 
 - 2026-12-24: created for #175, #179 and #181.
+- 2026-12-24: nested tuplets: the element and its order, from other projects (#181).

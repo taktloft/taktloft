@@ -294,10 +294,7 @@ fn a_merge_that_cannot_be_written_as_durations_goes_into_another_voice() {
     let quintuplet = Duration {
         value: NoteValue::Quarter,
         dots: 0,
-        tuplet: Some(model::Tuplet {
-            actual: 5,
-            normal: 4,
-        }),
+        tuplet: Some(model::Tuplet::new(5, 4)),
     };
     let mut score = score(&engine).clone();
     let template = score.tracks[3].staves[0].bars[1].voices[0].beats[0].clone();
