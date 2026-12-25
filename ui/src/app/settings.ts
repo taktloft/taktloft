@@ -13,6 +13,7 @@
 
 import type { OutputChoice } from "../bridge/transport";
 import { audioOutput, BUFFER_SIZES, bufferLabel, canBeExclusive, DEFAULT_DEVICE, deviceOptions, parseDevice } from "./audiooutput";
+import { audioInputs, inputOptions, NO_INPUT, parseInput } from "./audioinput";
 import { createSignal } from "solid-js";
 import { languageSetting, m, systemLanguage } from "../i18n";
 import { shortcutLabel } from "../shortcuts";
@@ -115,6 +116,8 @@ export type SettingGroup =
   | "interface"
   | "score"
   | "output"
+  | "input"
+  | "tuner"
   | "metronome"
   | "countIn"
   | "speed"
@@ -267,6 +270,24 @@ const BEHAVIOUR: Record<string, Behaviour> = {
     options: () => BUFFER_SIZES.map((n) => ({ value: n, label: () => bufferLabel(n, audioOutput()?.sampleRate) })),
     load: () => storedNumber("outputBuffer", (n) => BUFFER_SIZES.includes(n), 0),
     save: (value) => store("outputBuffer", value === 0 ? null : String(value)),
+  },
+  inputDevice: {
+    type: "choice",
+    options: () => inputOptions(audioInputs(), settingValue("inputDevice")),
+    load: () => {
+      const value = stored("inputDevice");
+      return value !== null && (value === NO_INPUT || parseInput(value)) ? value : DEFAULT_DEVICE;
+    },
+    save: (value) => store("inputDevice", value === DEFAULT_DEVICE ? null : value),
+  },
+  tunerReference: {
+    type: "range",
+    min: 415,
+    max: 466,
+    step: 1,
+    text: (hz) => `${hz} Hz`,
+    load: () => storedNumber("tunerReference", (n) => n >= 415 && n <= 466, 440),
+    save: (value) => store("tunerReference", value === 440 ? null : String(value)),
   },
   metronomeVolume: {
     type: "range",

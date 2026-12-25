@@ -254,10 +254,7 @@ fn record(
         f32: FromSample<T>,
     {
         move |data, _| {
-            // Counted in tests (alloc.rs).
-            crate::set_audio_thread(true);
             recorder.take(data);
-            crate::set_audio_thread(false);
         }
     }
     let on_error = move |e: cpal::Error| on_error(e.kind());
@@ -292,6 +289,8 @@ impl Recorder {
     where
         f32: FromSample<T>,
     {
+        // Counted in tests (alloc.rs).
+        crate::set_audio_thread(true);
         let frames = data.len() / self.channels;
         let room = self.queue.slots() / self.channels;
         let taken = frames.min(room);
@@ -303,6 +302,7 @@ impl Recorder {
             let lost = (frames - taken) as u64;
             self.shared.lost.fetch_add(lost, Ordering::Relaxed);
         }
+        crate::set_audio_thread(false);
     }
 }
 

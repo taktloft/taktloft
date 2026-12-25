@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::request::number;
 use super::{App, Failure, Reply, Request, lock};
@@ -449,6 +449,47 @@ pub fn test_sound(app: &Arc<App>, _: &Request) -> Answer {
     }
     session.test_sound().map_err(Failure::Internal)?;
     Ok(Reply::JsonText(session.audio_output_json()))
+}
+
+/// The input devices there are (`player::api::AudioInputs`).
+pub fn audio_inputs(app: &Arc<App>, _: &Request) -> Answer {
+    let inputs = lock(&app.tuner).inputs();
+    Ok(Reply::Value(json!(inputs)))
+}
+
+/// What the tuner hears (`player::api::TunerStatus`) of the `strings` (MIDI notes) on the
+/// input `id` (named `name`; the system's default without), `channel` (from 0; all of them
+/// together without), with A4 at `a4` Hz. The first call opens the input; the panel asks again
+/// and again, and the input is closed by `tuner_stop` or when nobody asks any more.
+pub fn tuner(app: &Arc<App>, request: &Request) -> Answer {
+    let text = |name| request.text(name).filter(|t| !t.is_empty());
+    let id = text("id");
+    let wanted = player::TunerRequest {
+        input: player::InputChoice {
+            name: id.is_some().then(|| text("name")).flatten(),
+            channel: request.number("channel").map(|n| n as u16),
+            id,
+        },
+        strings: request
+            .numbers("strings")
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|&n| n < 128)
+            .take(16)
+            .map(|n| n as u8)
+            .collect(),
+        a4: request
+            .number("a4")
+            .filter(|hz| (400.0..=480.0).contains(hz))
+            .unwrap_or(440.0),
+    };
+    Ok(Reply::Value(json!(lock(&app.tuner).listen(&wanted))))
+}
+
+/// Closes the tuner's input.
+pub fn tuner_stop(app: &Arc<App>, _: &Request) -> Answer {
+    lock(&app.tuner).stop();
+    Ok(Reply::Empty)
 }
 
 /// The beat of voice `voice` of staff `staff` (text ID) that plays `offset` whole notes into

@@ -1,0 +1,240 @@
+/*
+SPDX-FileCopyrightText: 2026 Taktloft contributors
+SPDX-License-Identifier: GPL-3.0-or-later
+*/
+
+/* The tuner's panel (#202): the input above, a row per string, and what to do below. Low and
+   wide (under the score) the strings stand in columns; in the smallest sheet there is nothing
+   else but them. */
+
+.tuner {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  padding: 10px 12px;
+  overflow: auto;
+}
+
+.tuner p {
+  margin: 0;
+}
+
+.tuner-head {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tuner-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  min-width: 0;
+  color: var(--muted);
+}
+
+.tuner-title > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tuner-title b {
+  color: var(--text);
+}
+
+.tuner-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tuner-input select {
+  flex: 1;
+  min-width: 0;
+}
+
+.tuner-input .icon {
+  flex: none;
+}
+
+/* The input's level: 60 dB. */
+.tuner-level {
+  flex: none;
+  width: 56px;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--bg3);
+}
+
+.tuner-level span {
+  display: block;
+  height: 100%;
+  background: var(--success);
+  transition: width 80ms linear;
+}
+
+.tuner-main {
+  flex: none;
+  display: flex;
+  gap: 8px;
+}
+
+.tuner-strings {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 20px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tuner-string {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 38px;
+  border-bottom: 1px solid var(--line);
+}
+
+.tuner-name {
+  flex: none;
+  width: 32px;
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tuner-name small {
+  margin-left: 1px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+/* 50 cents to either side; in the middle what counts as in tune. */
+.tuner-bar {
+  position: relative;
+  flex: 1;
+  min-width: 40px;
+  height: 16px;
+  border-radius: 8px;
+  background: linear-gradient(var(--text), var(--text)) 50% / 1px 100% no-repeat,
+    linear-gradient(color-mix(in srgb, var(--success) 35%, transparent), color-mix(in srgb, var(--success) 35%, transparent)) 50% / 10% 100%
+      no-repeat,
+    var(--bg3);
+}
+
+.tuner-mark {
+  position: absolute;
+  top: -2px;
+  width: 6px;
+  height: 20px;
+  margin-left: -3px;
+  border-radius: 3px;
+  background: var(--warning);
+  transition: left 80ms linear;
+}
+
+.tuner-value {
+  flex: none;
+  width: 84px;
+  text-align: right;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+[data-turn="ok"] .tuner-mark {
+  background: var(--success);
+}
+
+[data-turn="ok"] .tuner-value {
+  color: var(--success);
+}
+
+/* What was last heard of a string that has faded away. */
+[data-sounding="false"] :is(.tuner-mark, .tuner-value) {
+  opacity: 0.65;
+}
+
+[data-turn="none"] :is(.tuner-name, .tuner-bar) {
+  opacity: 0.55;
+}
+
+.tuner-problem:empty {
+  display: none;
+}
+
+.tuner-foot {
+  color: var(--muted);
+}
+
+.tuner-foot button {
+  height: 24px;
+  padding: 0 10px;
+}
+
+/* Under the score: the strings side by side. */
+.tuner[data-narrow="false"] .tuner-strings {
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+}
+
+.tuner[data-narrow="false"] .tuner-head {
+  flex-direction: row;
+  align-items: center;
+  gap: 16px;
+}
+
+.tuner[data-narrow="false"] .tuner-input {
+  flex: 0 1 380px;
+}
+
+/* A small screen's sheet: only the strings, in two columns. */
+.tuner[data-low="true"][data-narrow="true"] {
+  padding: 4px 10px;
+}
+
+.tuner[data-low="true"][data-narrow="true"] .tuner-strings {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 12px;
+}
+
+.tuner[data-low="true"][data-narrow="true"] .tuner-string {
+  gap: 5px;
+  height: 28px;
+}
+
+.tuner[data-low="true"][data-narrow="true"] .tuner-name {
+  width: 20px;
+  font-size: 14px;
+}
+
+.tuner[data-low="true"][data-narrow="true"] .tuner-name small {
+  display: none;
+}
+
+.tuner[data-low="true"][data-narrow="true"] .tuner-value {
+  width: 46px;
+}
+
+.tuner-corner {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 32px;
+  padding-top: 10px;
+}
+
+.tuner-corner .tuner-level {
+  width: 32px;
+}

@@ -51,6 +51,18 @@ Every setting, by its topic in the [settings](/getting-started/settings/)
 | Driver (on Windows) | WASAPI, shared | Exclusive reacts faster, but no other program can play on the device while Taktloft uses it. |
 | Buffer size | Automatic | Smaller reacts faster, larger avoids crackling. |
 
+**[Input](/how-to/tune/#choose-the-input)**
+
+| Setting | Default | What it does |
+|---|---|---|
+| Device | System default | The tuner listens on it, and only while its panel is open. |
+
+**[Tuner](/how-to/tune/)**
+
+| Setting | Default | What it does |
+|---|---|---|
+| Concert pitch | 440 Hz | The A above middle C (A4) that the tuner tunes to |
+
 ## Playback
 
 **[Metronome](/how-to/practise/#metronome)**

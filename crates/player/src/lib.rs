@@ -60,6 +60,7 @@ mod session;
 mod sounds;
 mod timeline;
 mod trainer;
+mod tuner_input;
 pub mod typescript;
 
 pub use ampinsert::{AMP_FORMAT, AMP_KEY, AMP_NAME, AmpSettings};
@@ -72,7 +73,10 @@ pub use offline::{Rendered, Sounds, render};
 /// The window plugin editors belong to (the app's main window; issue #322).
 pub use plugins::{WindowId as NativeWindowId, set_editor_owner as set_plugin_window_owner};
 
-pub use audio::{DeviceInfo, FakeDevice, FakeOutputs, OutputRequest, device_choices};
+pub use audio::{
+    DeviceInfo, FakeDevice, FakeInput, FakeInputs, FakeOutputs, FakeString, OutputRequest,
+    device_choices, strum,
+};
 pub use output::{Fallback, OutputChoice, OutputState};
 pub use player::Player;
 pub use saved::{SavedInsert, SavedSong, SavedSound, SongKey, hash_bytes, migrate_old_settings};
@@ -82,6 +86,8 @@ pub use session::{
 };
 pub use sounds::{KIT_COVERAGE, SoundChoice};
 pub use trainer::{Practice, SPEEDS, Trainer, TrainerPlace};
+pub use tuner::pitch;
+pub use tuner_input::{InputChoice, Tuner, TunerRequest};
 
 use std::ops::Range;
 

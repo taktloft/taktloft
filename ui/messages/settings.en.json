@@ -39,5 +39,12 @@
   "settingsLeftHanded": "Left-handed",
   "settingsLeftHandedHint": "The instrument panel shows the neck with the nut on the right",
   "settingsFretNumbers": "Fret numbers",
-  "settingsFretNumbersHint": "The notes on the neck show their fret instead of their name"
+  "settingsFretNumbersHint": "The notes on the neck show their fret instead of their name",
+  "settingsGroupInput": "Input",
+  "settingsInputDevice": "Device",
+  "settingsInputDeviceHint": "The tuner listens on it, and only while its panel is open.",
+  "settingsTunerReference": "Concert pitch",
+  "settingsTunerReferenceHint": "The A above middle C (A4) that the tuner tunes to",
+  "audioNoInput": "No input",
+  "audioInputChannel": "{device}, input {channel}"
 }
