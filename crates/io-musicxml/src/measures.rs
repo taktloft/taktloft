@@ -88,10 +88,10 @@ pub(crate) fn measures<'a>(score: &Score, staff: &'a Staff) -> (Vec<Measure<'a>>
         for measure in found.iter_mut().take(after).skip(first) {
             measure.clef = placed.bar.bar_clef();
         }
-        if let Some(measure) = found.get_mut(first) {
-            if placed.region.is_none() {
-                measure.simile = score.simile(staff, first);
-            }
+        if let Some(measure) = found.get_mut(first)
+            && placed.region.is_none()
+        {
+            measure.simile = score.simile(staff, first);
         }
         let bar_end = placed.start + placed.length;
         for voice in &placed.bar.voices {
