@@ -81,6 +81,8 @@ for (const name of ["8va", "8vb", "15ma", "15mb"]) {
 }
 check("the note is the same", (await pitches()) === before);
 await tile("8va").click();
+// The second click goes by what the tile shows.
+await pressed("8va");
 await shot("octave");
 await tile("8va").click();
 check("a second click takes it away", (await octave()) === null, await octave());
