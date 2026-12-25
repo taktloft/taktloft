@@ -16,6 +16,8 @@ const OWN = {
   "view-spread": `<rect width="8" height="11" x="2" y="6.5" rx="1" /> <rect width="8" height="11" x="14" y="6.5" rx="1" />`,
   // The instrument panel (#192): a piece of a neck, with a note on it.
   instrument: `<path d="M3 6h18" /> <path d="M3 12h7" /> <path d="M18 12h3" /> <path d="M3 18h18" /> <path d="M7 3v18" /> <circle cx="14" cy="12" r="4" fill="currentColor" stroke="none" /> <path d="M21 3v18" />`,
+  // The tuner (#202).
+  "tuning-fork": `<path d="M7 2v8a5 5 0 0 0 10 0V2" /> <path d="M12 15v7" />`,
 } as const;
 
 const ICONS: Record<string, string> = { ...LUCIDE, ...OWN };

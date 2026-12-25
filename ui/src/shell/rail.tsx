@@ -19,11 +19,12 @@ const ICONS: Record<string, IconName> = {
   drumgrid: "drum",
   instrument: "instrument",
   inspector: "pen-line",
+  tuner: "tuning-fork",
 };
 
 /** The rail's order, as in the Studio mockup: edit, tracks, mixer, then the rest. Panels
  *  without a place here follow in the registry's order. */
-const ORDER = ["inspector", "overview", "mixer", "instrument", "drumgrid"];
+const ORDER = ["inspector", "overview", "mixer", "instrument", "drumgrid", "tuner"];
 const rank = (id: string) => {
   const at = ORDER.indexOf(id);
   return at < 0 ? ORDER.length : at;

@@ -17,6 +17,9 @@
 //! - The mixer (`mixer.rs`): volume, pan, mute and solo per track and a master volume, shared
 //!   with the main thread as atomics and smoothed on the audio thread.
 //!
+//! - Sound input (`input.rs`): what a device records, handed to another thread through a
+//!   wait-free queue; the tuner listens to it (#202).
+//!
 //! - Automation (`automation.rs`): volume and pan curves per track and for the master, evaluated
 //!   once per block and fed into the same smoothing (ADR 0008).
 //!
@@ -29,7 +32,9 @@ mod device;
 #[cfg(windows)]
 mod exclusive;
 mod fake;
+mod fake_input;
 mod graph;
+mod input;
 mod mixer;
 mod output;
 #[cfg(any(windows, test))]
@@ -44,9 +49,11 @@ pub use alloc::{CountingAllocator, audio_thread_allocations, is_audio_thread, se
 pub use automation::{Automation, Knot, Lane, Levels, Param};
 pub use device::{Engine, StartError};
 pub use fake::{FakeDevice, FakeOutputs};
+pub use fake_input::{FakeInput, FakeInputs, FakeString, strum};
 pub use graph::{
     Command, Cue, Discard, Graph, Insert, InsertChange, MAX_INSERTS, NewInstrument, Silence, Track,
 };
+pub use input::{Input, InputInfo, InputProblem, InputRequest, InputStream, input_choices};
 pub use mixer::{MASTER, MIN_DB, Mixer, db_to_gain, gain_to_db, pan_gains};
 pub use output::{DeviceInfo, Fallback, Output, OutputRequest, device_choices, list_devices};
 pub use processor::{Actions, BEND_RANGE, Event, EventKind, Processor};
@@ -67,11 +74,11 @@ pub enum Error {
     Exclusive(#[from] wasapi::WasapiError),
     #[error("no audio host named {0:?} (available: {1})")]
     UnknownHost(String, String),
-    #[error("no output device matching {0:?}")]
+    #[error("no audio device matching {0:?}")]
     NoDevice(String),
     #[error("the music is playing")]
     Busy,
-    #[error("the device offers no output format we can use ({0})")]
+    #[error("the device offers no format we can use ({0})")]
     NoFormat(String),
     #[error("the audio thread did not hand back the graph within {0} ms")]
     ShutdownTimeout(u64),

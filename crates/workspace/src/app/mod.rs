@@ -80,6 +80,8 @@ pub struct Options {
     pub measure: bool,
     /// Output devices without a sound card, for tests.
     pub fake_outputs: Option<player::FakeOutputs>,
+    /// Input devices without a sound card, for tests.
+    pub fake_inputs: Option<player::FakeInputs>,
     /// Plugins to put on every track of the song opened at start (load tests).
     pub test_inserts: Vec<String>,
 }
@@ -116,6 +118,8 @@ pub struct App {
     /// plugin host thread, which waits for the main thread while it opens or closes a plugin
     /// window. The hosts run commands that take it on worker threads.
     player: Mutex<player::Session>,
+    /// The tuner (#202); its own lock, so it works while the player is busy.
+    tuner: Mutex<player::Tuner>,
     start: Mutex<StartInfo>,
     recent: OnceLock<RecentFiles>,
     song_data: OnceLock<SongData>,
@@ -186,6 +190,7 @@ impl App {
         );
         // Loads next to the font; drum tracks play it once it is ready (ADR 0006).
         session.load_kit(kit.clone());
+        let fake_inputs = options.fake_inputs.clone();
         App {
             started: Instant::now(),
             host,
@@ -196,6 +201,7 @@ impl App {
             loaded: Condvar::new(),
             tabs: Mutex::new(None),
             player: Mutex::new(session),
+            tuner: Mutex::new(player::Tuner::new(fake_inputs)),
             start: Mutex::new(StartInfo::default()),
             recent: OnceLock::new(),
             song_data: OnceLock::new(),

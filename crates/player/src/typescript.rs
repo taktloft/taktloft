@@ -68,6 +68,10 @@ pub fn parts() -> Vec<Part> {
     decl::<PlaybackStatus>(p, &cfg);
     decl::<OutputDevice>(p, &cfg);
     decl::<AudioOutput>(p, &cfg);
+    decl::<AudioInput>(p, &cfg);
+    decl::<AudioInputs>(p, &cfg);
+    decl::<TunerString>(p, &cfg);
+    decl::<TunerStatus>(p, &cfg);
     decl::<AudioExportStatus>(p, &cfg);
     decl::<TrackMix>(p, &cfg);
     decl::<MixState>(p, &cfg);

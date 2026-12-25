@@ -41,7 +41,10 @@ import {
   type InsertState,
   type InstrumentEntry,
   type MixChange,
+  type AudioInputs,
   type AudioOutput,
+  type TunerRequest,
+  type TunerStatus,
   type MixState,
   type OutputChoice,
   type PlaybackStatus,
@@ -242,6 +245,15 @@ export class TauriTransport implements Transport {
   }
   async testSound(): Promise<AudioOutput> {
     return JSON.parse((await this.tauri.core.invoke("test_sound")) as string) as AudioOutput;
+  }
+  async audioInputs(): Promise<AudioInputs> {
+    return (await this.tauri.core.invoke("audio_inputs")) as AudioInputs;
+  }
+  async tuner({ input, strings, a4 }: TunerRequest): Promise<TunerStatus> {
+    return (await this.tauri.core.invoke("tuner", { ...input, strings, a4 })) as TunerStatus;
+  }
+  async tunerStop(): Promise<void> {
+    await this.tauri.core.invoke("tuner_stop");
   }
   async mixer(): Promise<MixState> {
     return JSON.parse((await this.tauri.core.invoke("mixer")) as string) as MixState;

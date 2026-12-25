@@ -160,6 +160,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Strg</kbd>+<kbd>,</kbd> | Die Einstellungen zeigen und fokussieren, oder ausblenden, wenn sie den Fokus haben ([Mehr](/de/getting-started/settings/)) |
 | <kbd>F3</kbd> | Das Instrument (Griffbrett, Klaviatur oder Schlagzeug) zeigen und fokussieren, oder ausblenden, wenn es den Fokus hat ([Mehr](/how-to/instrument-view/)) |
 | <kbd>F4</kbd> | Die Automationsspuren zeigen und fokussieren, oder ausblenden, wenn sie den Fokus haben ([Mehr](/de/how-to/automation/)) |
+| <kbd>F10</kbd> | Das Stimmgerät zeigen und fokussieren, oder ausblenden, wenn es den Fokus hat ([Mehr](/how-to/tune/)) |
 | – | Seite und Stil zeigen und den Fokus dorthin setzen, oder ausblenden, wenn der Fokus dort ist ([Mehr](/de/how-to/stylesheet/)) |
 | <kbd>Umschalt</kbd>+<kbd>F1</kbd> | Den Reiter Note des Bereichs Bearbeiten zeigen ([Mehr](/de/getting-started/inspector/)) |
 | <kbd>Umschalt</kbd>+<kbd>F2</kbd> | Den Reiter Takt des Bereichs Bearbeiten zeigen ([Mehr](/de/getting-started/inspector/)) |

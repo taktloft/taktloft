@@ -3,10 +3,12 @@
 
 //! The settings' commands (#203): the output device and what the score marks.
 
-use player::{FakeDevice, FakeOutputs};
+use player::{FakeDevice, FakeInput, FakeInputs, FakeOutputs};
 use serde_json::{Value, json};
 
 use super::tests::{json as value, run};
+use std::time::Duration;
+
 use super::*;
 
 struct Quiet;
@@ -30,6 +32,7 @@ fn app(demo: bool) -> Arc<App> {
             FakeDevice::new("a", "Speakers", 48_000),
             FakeDevice::new("b", "Headphones", 44_100),
         ])),
+        fake_inputs: Some(FakeInputs::new(vec![FakeInput::new("m", "Mic", 48_000, 2)])),
         ..Options::default()
     };
     let app = Arc::new(App::new(options, Box::new(Quiet)));
@@ -89,4 +92,38 @@ fn the_marks_can_be_switched_off_for_every_view() {
     assert_eq!(checks(), bars_off);
     run(&app, "tracks", json!({"width": 200.0, "tracks": [0]})).unwrap();
     assert_eq!(checks(), bars_off);
+}
+
+#[test]
+fn the_tuner_listens_while_it_is_asked_also_on_the_start_page() {
+    let app = app(false);
+    let mic = app
+        .options
+        .fake_inputs
+        .as_ref()
+        .unwrap()
+        .device("m")
+        .unwrap();
+    let inputs = value(run(&app, "audio_inputs", json!({})).unwrap());
+    assert_eq!(
+        inputs,
+        json!({"devices": [{"id": "m", "name": "Mic", "channels": 2}], "default": "Mic"})
+    );
+    assert!(!mic.is_open());
+    let ask = json!({"id": "m", "name": "Mic", "channel": 1, "strings": [40, 300, 45], "a4": 442});
+    let mut state = Value::Null;
+    for _ in 0..200 {
+        state = value(run(&app, "tuner", ask.clone()).unwrap());
+        if state["device"] == "Mic" {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(
+        state,
+        json!({"device": "Mic", "problem": null, "level": 0.0, "strings": [null, null]})
+    );
+    assert!(mic.is_open());
+    run(&app, "tuner_stop", json!({})).unwrap();
+    assert!(!mic.is_open());
 }

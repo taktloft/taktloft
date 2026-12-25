@@ -14,6 +14,7 @@ export type {
   AmpPreset,
   AmpSettings,
   AudioExportStatus,
+  AudioInputs,
   AudioOutput,
   InsertInfo,
   InsertState,
@@ -32,6 +33,8 @@ export type {
   TrackMix,
   TrackPlugin,
   TrackSound,
+  TunerStatus,
+  TunerString,
 } from "./sound.gen";
 import type { AmpKnobs, AmpPreset } from "./sound.gen";
 
@@ -65,6 +68,23 @@ export interface OutputChoice {
   device: { id: string; name: string } | null;
   exclusive: boolean;
   buffer: number;
+}
+
+/** A chosen input (#202): the device, and which of its channels (from 0; null: all together). */
+export interface InputChoice {
+  id: string;
+  name: string;
+  channel: number | null;
+}
+
+/** What the tuner is to listen to. */
+export interface TunerRequest {
+  /** Null is the system's default. */
+  input: InputChoice | null;
+  /** The strings' pitches as MIDI notes. */
+  strings: number[];
+  /** The concert pitch (A4) in Hz. */
+  a4: number;
 }
 
 /**
