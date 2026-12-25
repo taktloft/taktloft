@@ -131,16 +131,12 @@ fn clefs_and_octave_signs_change_nothing_in_the_panel() {
     assert_eq!(notes(&engine, 0, 0, 2), before);
 
     // A key of the keyboard and a place on the fretboard, on a beat under the sign.
-    let added = json!({"addTrack": {"instrument": "cello", "name": "Cello", "shortName": "Vc."}});
+    let added = json!({"addTrack": {"instrument": "flute", "name": "Flute", "shortName": "Fl."}});
     let target = cursor_on(&engine, 0);
     set(&mut engine, target, added).unwrap();
     let score = engine.document().score();
-    let cello = score
-        .tracks
-        .iter()
-        .position(|t| t.name == "Cello")
-        .unwrap();
-    for (track, string, typed) in [(cello, 255, 60), (0, 5, 7)] {
+    let flute = score.tracks.iter().position(|t| t.name == "Flute").unwrap();
+    for (track, string, typed) in [(flute, 255, 60), (0, 5, 7)] {
         let enter = |engine: &mut Engine, a: u8| {
             let score = engine.document().score();
             let staff = &score.tracks[track].staves[0];
@@ -172,7 +168,7 @@ fn clefs_and_octave_signs_change_nothing_in_the_panel() {
         enter(&mut engine, typed + 2);
         let shown = notes(&engine, track, 0, 1);
         let shown = shown["beats"][0]["notes"].as_array().unwrap();
-        let midi = if track == cello { 62 } else { 64 + 9 };
+        let midi = if track == flute { 62 } else { 64 + 9 };
         assert!(shown.iter().any(|n| n["midi"] == midi), "{shown:?}");
     }
 }
