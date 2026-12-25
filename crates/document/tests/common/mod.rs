@@ -166,6 +166,7 @@ pub fn fixture() -> Score {
         }
         guitar_bars.push(Bar {
             simile: None,
+            clef_octave: None,
             clef: Clef::Bass,
             voices,
         });
@@ -211,6 +212,7 @@ pub fn fixture() -> Score {
         }
         drum_bars.push(Bar {
             simile: None,
+            clef_octave: None,
             clef: Clef::Neutral,
             voices,
         });

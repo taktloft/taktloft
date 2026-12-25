@@ -350,7 +350,8 @@ impl<'a> Builder<'a, '_> {
                 .notes
                 .iter()
                 .filter_map(|n| {
-                    let (position, spelled) = self.written(model, bar, n.pitch)?;
+                    let (position, spelled) =
+                        self.written(model, bar, n.pitch, beat.marks.octave)?;
                     Some((
                         position,
                         spelled,

@@ -73,6 +73,7 @@ fn score(
             edit(&mut ids, bar, &mut beats);
             Bar {
                 simile: None,
+                clef_octave: None,
                 clef: Clef::Treble,
                 voices: vec![Voice { slot: 0, beats }],
             }

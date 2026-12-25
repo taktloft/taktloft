@@ -4,16 +4,16 @@
 //! What the inspector reads: tracks, bars, beats and notes (the types of [`crate::api`]).
 
 use model::{
-    Beat, Fade, Grace, Hairpin, Id, InstrumentKind, Note, Score, Slap, Stroke, StrokeDirection,
-    StrokeKind, Track, articulation, slide,
+    Beat, Fade, Grace, Hairpin, Id, InstrumentKind, Note, OctaveSign, Score, Slap, Stroke,
+    StrokeDirection, StrokeKind, Track, articulation, slide,
 };
 use timing::Rational;
 
 use crate::api::{
-    BarJson, BeatsJson, DurationJson, FEEL_NAMES, GRID_NAMES, GrooveJson, GrooveSectionJson,
-    InstrumentJson, JUMP_NAMES, KeyJson, NotationJson, NotesJson, PieceJson, SIMILE_NAMES,
-    SectionJson, StaffJson, StrumJson, TARGET_NAMES, TempoJson, TrackJson, duration_json,
-    dynamic_name, tri,
+    BarJson, BeatsJson, CLEF_NAMES, ClefJson, DurationJson, FEEL_NAMES, GRID_NAMES, GrooveJson,
+    GrooveSectionJson, InstrumentJson, JUMP_NAMES, KeyJson, NotationJson, NotesJson, PieceJson,
+    SIMILE_NAMES, SectionJson, StaffJson, StrumJson, TARGET_NAMES, TempoJson, TrackJson,
+    duration_json, dynamic_name, tri,
 };
 use crate::edit::{self, CursorRef};
 use crate::{Error, techniques};
@@ -134,6 +134,10 @@ pub(super) fn bar_json(score: &Score, index: usize, cursor: &CursorRef) -> BarJs
             accidentals: bar.key_signature.accidentals,
             minor: bar.key_signature.minor,
         },
+        clef: edit::clef::at(score, cursor).map(|(clef, octaves)| ClefJson {
+            name: CLEF_NAMES[clef as usize].into(),
+            octaves,
+        }),
         tempo: in_effect.map(|c| TempoJson {
             beats_per_minute: c.beats_per_minute,
             beat_unit: [c.beat_unit.num(), c.beat_unit.den()],
@@ -242,6 +246,7 @@ pub(super) fn beats_json(beats: &[Beat]) -> BeatsJson {
                 Hairpin::Decrescendo => "decrescendo",
             })
         })),
+        octave: tri(beats.iter().map(|b| b.marks.octave.map(OctaveSign::name))),
         slap: tri(beats.iter().map(|b| {
             b.marks.slap.map(|s| match s {
                 Slap::Tap => "tap",

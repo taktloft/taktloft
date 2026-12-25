@@ -35,6 +35,7 @@ fn bar(song: &mut Song, clef: Clef, voices: &[(u8, &[(NoteValue, u8)])]) -> Bar 
     let voices = voices.collect();
     Bar {
         simile: None,
+        clef_octave: None,
         clef,
         voices,
     }
@@ -300,6 +301,7 @@ fn too_many_notes_for_the_strings() {
         }];
         staff.bars = vec![Bar {
             simile: None,
+            clef_octave: None,
             clef: Clef::Bass,
             voices,
         }];

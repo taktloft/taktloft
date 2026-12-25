@@ -195,6 +195,16 @@ pub enum MeterChange {
     Fix,
 }
 
+/// A clef as it is written.
+#[derive(Clone, Debug, Deserialize, Serialize, TS)]
+pub struct ClefJson {
+    #[ts(type = "ClefName")]
+    pub name: String,
+    /// How many octaves the notes sound above what is written: -1 with a small 8 under the
+    /// clef, 2 with a 15 over it.
+    pub octaves: i32,
+}
+
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, TS)]
 pub struct KeyJson {
     pub accidentals: i8,
@@ -311,6 +321,11 @@ pub struct PartialBeatFx {
     /// "crescendo" or "decrescendo", `null` for none.
     #[serde(default, deserialize_with = "double_option")]
     pub hairpin: Option<Option<String>>,
+    /// The octave sign (#178), `null` for none. The notes sound as before: they are written an
+    /// octave or two away.
+    #[serde(default, deserialize_with = "double_option")]
+    #[ts(optional, type = "OctaveName | null")]
+    pub octave: Option<Option<String>>,
     #[serde(default, deserialize_with = "double_option")]
     pub slap: Option<Option<String>>,
     #[serde(default, deserialize_with = "double_option")]
@@ -552,6 +567,9 @@ pub struct Changes {
     pub beat_effects: Option<PartialBeatFx>,
     pub time_signature: Option<SignatureChange<[u8; 2]>>,
     pub key_signature: Option<SignatureChange<KeyJson>>,
+    /// The clef (#177) of the target's bar in its staff; with several bars selected, of those
+    /// in the selection's staves, whatever `scope` is.
+    pub clef: Option<SignatureChange<ClefJson>>,
     /// Polymeter: the meter of the target's staff.
     pub meter: Option<MeterChange>,
     /// `null` removes the tempo change at the target's bar.
@@ -725,6 +743,10 @@ pub const VALUE_NAMES: [&str; 11] = [
 pub const DYNAMIC_NAMES: [&str; 8] = ["ppp", "pp", "p", "mp", "mf", "f", "ff", "fff"];
 
 /// The names of [`model::DirectionTarget`] in the inspector's JSON, in the enum's order.
+/// The clefs, in the order of [`model::Clef`].
+pub const CLEF_NAMES: [&str; 5] = ["treble", "bass", "alto", "tenor", "neutral"];
+/// The octave signs, in the order of [`model::OctaveSign`].
+pub const OCTAVE_NAMES: [&str; 4] = ["8va", "8vb", "15ma", "15mb"];
 /// The simile signs: over one bar or over two (#179).
 pub const SIMILE_NAMES: [&str; 2] = ["single", "double"];
 /// The fermatas, in the order of [`model::FermataKind`].

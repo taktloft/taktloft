@@ -5,7 +5,7 @@
 
 import { createSignal, For, Show } from "solid-js";
 import type { AppStore } from "../../app/store";
-import { type BarJson, JUMP_NAMES, type JumpName, MAX_REPEAT, type SimileName, TARGET_NAMES, type TargetName, type TripletFeel } from "../../bridge/api";
+import { type BarJson, type ClefJson, type ClefName, JUMP_NAMES, type JumpName, MAX_REPEAT, type SimileName, TARGET_NAMES, type TargetName, type TripletFeel } from "../../bridge/api";
 import { m } from "../../i18n";
 import { FeelMark } from "./feelmark";
 import { Check, keepTyped, Row, SelectField, TextField, Toggles } from "./fields";
@@ -104,6 +104,19 @@ export function BarFields(props: { app: AppStore }) {
               void change(props.app, { keySignature: { value: { accidentals: b().keySignature.accidentals, minor }, scope: scope() } })
             }
           />
+          <Show when={b().clef}>
+            {(clef) => (
+              <SelectField
+                label={m.barClef()}
+                value={clefKey(clef())}
+                options={clefOptions(clef()).map((c): [string, string] => [clefKey(c), clefLabel(c)])}
+                onCommit={(key) => {
+                  const value = clefOptions(clef()).find((c) => clefKey(c) === key);
+                  if (value) void change(props.app, { clef: { value, scope: scope() } });
+                }}
+              />
+            )}
+          </Show>
           <SelectField
             label={m.inspectorScope()}
             value={scope()}
@@ -261,6 +274,34 @@ export function BarFields(props: { app: AppStore }) {
     </Show>
   );
 }
+
+/** The clefs offered (#177); a bar with another one (say, an alto clef with an 8 below) shows that
+ *  one too. */
+const CLEFS: ClefJson[] = [
+  ...[0, -1, 1, -2, 2].map((octaves): ClefJson => ({ name: "treble", octaves })),
+  ...[0, -1, 1, -2, 2].map((octaves): ClefJson => ({ name: "bass", octaves })),
+  { name: "alto", octaves: 0 },
+  { name: "tenor", octaves: 0 },
+];
+
+const clefKey = (clef: ClefJson): string => `${clef.name} ${clef.octaves}`;
+
+const clefOptions = (now: ClefJson): ClefJson[] => (CLEFS.some((c) => clefKey(c) === clefKey(now)) ? CLEFS : [now, ...CLEFS]);
+
+const clefLabel = ({ name, octaves }: ClefJson): string => {
+  const names: Record<ClefName, () => string> = {
+    treble: m.clefTreble,
+    bass: m.clefBass,
+    alto: m.clefAlto,
+    tenor: m.clefTenor,
+    neutral: m.clefNeutral,
+  };
+  const clef = names[name]();
+  // Beyond two octaves the 15 is still what is drawn.
+  const sign = Math.abs(octaves) === 1 ? 8 : 15;
+  if (octaves === 0) return clef;
+  return octaves < 0 ? m.clefSignBelow({ clef, sign }) : m.clefSignAbove({ clef, sign });
+};
 
 /** The feel whose mark is shown: none for an even one. */
 const feelOf = (bar: BarJson) => (bar.tripletFeel === "none" ? null : bar.tripletFeel);

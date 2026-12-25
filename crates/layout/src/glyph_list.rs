@@ -127,6 +127,18 @@ pub enum Smufl {
     Repeat1Bar,
     Repeat2Bars,
     TupletColon,
+    GClef15mb,
+    GClef8va,
+    GClef15ma,
+    FClef15mb,
+    FClef8va,
+    FClef15ma,
+    Clef8,
+    Clef15,
+    OttavaAlta,
+    OttavaBassaVb,
+    QuindicesimaAlta,
+    QuindicesimaBassaMb,
 }
 
 /// Every [`Smufl`] glyph with its SMuFL name and code point, in the order of the enum.
@@ -246,6 +258,18 @@ pub const SMUFL_GLYPHS: &[(Smufl, &str, u32)] = &[
     (Smufl::Repeat1Bar, "repeat1Bar", 0xE500),
     (Smufl::Repeat2Bars, "repeat2Bars", 0xE501),
     (Smufl::TupletColon, "tupletColon", 0xE88A),
+    (Smufl::GClef15mb, "gClef15mb", 0xE051),
+    (Smufl::GClef8va, "gClef8va", 0xE053),
+    (Smufl::GClef15ma, "gClef15ma", 0xE054),
+    (Smufl::FClef15mb, "fClef15mb", 0xE063),
+    (Smufl::FClef8va, "fClef8va", 0xE065),
+    (Smufl::FClef15ma, "fClef15ma", 0xE066),
+    (Smufl::Clef8, "clef8", 0xE07D),
+    (Smufl::Clef15, "clef15", 0xE07E),
+    (Smufl::OttavaAlta, "ottavaAlta", 0xE511),
+    (Smufl::OttavaBassaVb, "ottavaBassaVb", 0xE51C),
+    (Smufl::QuindicesimaAlta, "quindicesimaAlta", 0xE515),
+    (Smufl::QuindicesimaBassaMb, "quindicesimaBassaMb", 0xE51D),
 ];
 
 /// Characters drawn from a text font. Their glyph numbers follow the SMuFL glyphs, in the

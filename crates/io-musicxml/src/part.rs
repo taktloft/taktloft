@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 
 use model::{
     ChordDiagram, Clef, Duration, Dynamic, Grace, Hairpin, ImportIssue, ImportReport, KeySignature,
-    NoteValue, Simile, Tuplet, articulation,
+    NoteValue, OctaveSign, Simile, Tuplet, articulation,
 };
 use timing::Rational;
 
@@ -18,7 +18,7 @@ use crate::similes::Running;
 use crate::song::Song;
 use crate::tuplets::{Brackets, merged};
 use crate::xml::{Node, attribute, child, children, content, elements, number, text};
-use crate::{Result, damaged, directions, harmony};
+use crate::{Result, damaged, directions, harmony, octaves};
 
 /// A measure longer than this many whole notes is a damaged file.
 const MAX_MEASURE: i64 = 64;
@@ -72,6 +72,8 @@ pub(crate) enum MarkKind {
     Accent,
     /// The start of a hairpin or its end, with its number.
     Wedge(Option<Hairpin>, String),
+    /// The start of an octave sign or its end, with its number.
+    Octave(Option<OctaveSign>, String),
     Chord {
         name: String,
         diagram: ChordDiagram,
@@ -95,7 +97,10 @@ pub(crate) struct PartMeasure {
     /// By staff (0-based) and the name of the voice.
     pub voices: BTreeMap<(usize, String), Vec<Event>>,
     pub marks: Vec<Mark>,
-    pub clefs: Vec<Clef>,
+    /// With the octaves that the notes sound above the written ones, by the clef alone.
+    pub clefs: Vec<(Clef, i32)>,
+    /// The octaves of the part's transposition.
+    pub octaves: i32,
     pub key: KeySignature,
     /// The simile signs by staff; staves without any can be missing.
     pub similes: Vec<Option<Simile>>,
@@ -124,9 +129,11 @@ struct Reader<'s> {
     divisions: i64,
     /// Semitones from the written to the sounding pitch.
     transpose: i32,
-    clefs: Vec<Clef>,
+    /// The whole octaves of it that are given as such.
+    octaves: i32,
+    clefs: Vec<(Clef, i32)>,
     /// Clefs in the middle of a measure count from the next one on.
-    next_clefs: Vec<Option<Clef>>,
+    next_clefs: Vec<Option<(Clef, i32)>>,
     key: KeySignature,
     lines: Lines,
     similes: Running,
@@ -158,7 +165,8 @@ pub(crate) fn read(
         },
         divisions: 1,
         transpose: 0,
-        clefs: vec![Clef::Treble],
+        octaves: 0,
+        clefs: vec![(Clef::Treble, 0)],
         next_clefs: Vec::new(),
         key: KeySignature::default(),
         lines: Lines::default(),
@@ -185,16 +193,18 @@ fn sounding_key(fifths: i32, transpose: i32) -> i32 {
     if shifted > 6 { shifted - 12 } else { shifted }
 }
 
-fn clef_of(clef: Node) -> Option<Clef> {
+fn clef_of(clef: Node) -> Option<(Clef, i32)> {
     let line = number(clef, "line").unwrap_or(0);
-    match text(clef, "sign") {
+    let octaves: i32 = number(clef, "clef-octave-change").unwrap_or(0);
+    let clef = match text(clef, "sign") {
         "G" => Some(Clef::Treble),
         "F" => Some(Clef::Bass),
         "C" if line == 4 => Some(Clef::Tenor),
         "C" => Some(Clef::Alto),
         "percussion" => Some(Clef::Neutral),
         _ => None,
-    }
+    };
+    Some((clef?, octaves.clamp(-3, 3)))
 }
 
 fn semitones(step: &str) -> Option<i32> {
@@ -253,6 +263,7 @@ impl Reader<'_> {
         }
         let mut measure = std::mem::take(&mut self.measure);
         measure.clefs.clone_from(&self.clefs);
+        measure.octaves = self.octaves;
         measure.key = self.key;
         measure.similes = self.similes.signs(index, self.report);
         self.data.measures.push(measure);
@@ -297,7 +308,7 @@ impl Reader<'_> {
             self.data.strings.resize(count, Strings::default());
         }
         if self.clefs.len() < count {
-            self.clefs.resize(count, Clef::Treble);
+            self.clefs.resize(count, (Clef::Treble, 0));
         }
     }
 
@@ -326,7 +337,8 @@ impl Reader<'_> {
         }
         if let Some(transpose) = child(node, "transpose") {
             let of = |name| number::<i32>(transpose, name).unwrap_or(0).clamp(-60, 60);
-            self.transpose = of("chromatic") + 12 * of("octave-change").clamp(-5, 5);
+            self.octaves = of("octave-change").clamp(-5, 5);
+            self.transpose = of("chromatic") + 12 * self.octaves;
             if self.transpose % 12 != 0 {
                 self.report.add(ImportIssue::Transposition);
             }
@@ -597,9 +609,14 @@ impl Reader<'_> {
                     let number = element.attribute("number").unwrap_or("1").to_string();
                     self.mark(node, at, MarkKind::Wedge(kind, number));
                 }
-                "octave-shift" if element.attribute("type") != Some("stop") => {
-                    self.report.add(ImportIssue::OctaveMarks);
-                }
+                "octave-shift" => match octaves::read(element) {
+                    Some(sign) => {
+                        let number = element.attribute("number").unwrap_or("1").to_string();
+                        self.mark(node, at, MarkKind::Octave(sign, number));
+                    }
+                    None if element.attribute("type") == Some("continue") => {}
+                    None => self.report.add(ImportIssue::OctaveMarks),
+                },
                 "pedal" if element.attribute("type") != Some("stop") => {
                     self.report.add(ImportIssue::Pedal);
                 }

@@ -18,9 +18,9 @@ use model::{
     DrumLanes, DrumPiece, Duration, Dynamic, Fade, Fermata, FermataKind, Finger, GpSound, Grace,
     Groove, GrooveTemplate, Hairpin, Harmonic, Humanize, Id, IdGen, Instrument, InstrumentKind,
     KeySignature, MAX_MARGIN_MM, MAX_STRUM_EARLY, MasterBar, MasterBarProperties, Meta, Notation,
-    Note, NoteEffects, NotePitch, NoteValue, Paper, Pickup, Ratio, STAFF_SIZE_MM, Score, Section,
-    Simile, Slap, Staff, Stroke, StrokeDirection, StrokeKind, StyleField, StyleValue, Stylesheet,
-    SwingGrid, TempoChange, Track, TripletFeel, Tuplet, Voice, set_fermata,
+    Note, NoteEffects, NotePitch, NoteValue, OctaveSign, Paper, Pickup, Ratio, STAFF_SIZE_MM,
+    Score, Section, Simile, Slap, Staff, Stroke, StrokeDirection, StrokeKind, StyleField,
+    StyleValue, Stylesheet, SwingGrid, TempoChange, Track, TripletFeel, Tuplet, Voice, set_fermata,
 };
 use proptest::collection::vec;
 use proptest::option;
@@ -315,6 +315,10 @@ fn note() -> impl Strategy<Value = Note> {
     })
 }
 
+fn octave_sign() -> impl Strategy<Value = OctaveSign> {
+    select(OctaveSign::ALL.to_vec())
+}
+
 fn beat_marks() -> impl Strategy<Value = BeatMarks> {
     (
         0u8..=3,
@@ -323,14 +327,16 @@ fn beat_marks() -> impl Strategy<Value = BeatMarks> {
         option::weighted(0.2, bend()),
         option::of(select(vec![Hairpin::Crescendo, Hairpin::Decrescendo])),
         any::<bool>(),
+        option::weighted(0.3, octave_sign()),
     )
         .prop_map(
-            |(tremolo_picking, fade, slap, whammy, hairpin, ring_break)| BeatMarks {
+            |(tremolo_picking, fade, slap, whammy, hairpin, ring_break, octave)| BeatMarks {
                 tremolo_picking,
                 fade,
                 slap,
                 whammy,
                 hairpin,
+                octave,
                 ring_break,
             },
         )
@@ -403,8 +409,10 @@ fn bar() -> impl Strategy<Value = Bar> {
     });
     // A sign counts only in a bar without beats, but any bar can store one.
     let simile = option::weighted(0.3, select(SIMILES.to_vec()));
-    (clef, simile, voices).prop_map(|(clef, simile, voices)| Bar {
+    let octave = option::weighted(0.3, octave_sign());
+    (clef, octave, simile, voices).prop_map(|(clef, clef_octave, simile, voices)| Bar {
         simile,
+        clef_octave,
         clef,
         voices,
     })

@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-24
+updated: 2026-12-25
 area: formats
 ---
 
@@ -50,6 +50,12 @@ MuseScore 4 ran here: what it saves is known from those files only.
   reference files
 - `<Drum pitch>` has a `line` in half spaces below the top line, as Guitar Pro has. **verified**: 4.4
 
+### Octave signs
+
+- Under an `Ottava` line (`8va`, `8vb`, `15ma`, `15mb`; the same in the notation and the linked tab staff)
+  `pitch` is what is **written**: the sound is `pitch` + 12 per octave, and string and fret match the
+  sound. **verified**: MuseScore 4.5.2's `note.cpp` and `stringdata.cpp`, 2026-12-25
+
 ### Techniques
 
 - A dead note is `<ghost>` in 3.x and `<dead>` in 4.x, where a ghost note is one in brackets. **verified**:
@@ -95,4 +101,5 @@ MuseScore 4 ran here: what it saves is known from those files only.
 
 ## Changelog
 
+- 2026-12-25: octave signs (#178). Rest unchecked since 2026-12-24.
 - 2026-12-24: created for the import (#160), with what #155 found about MusicXML.

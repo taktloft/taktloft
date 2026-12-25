@@ -314,6 +314,7 @@ pub(crate) mod tests {
     fn empty_bar() -> Bar {
         Bar {
             simile: None,
+            clef_octave: None,
             clef: Clef::Treble,
             voices: Vec::new(),
         }

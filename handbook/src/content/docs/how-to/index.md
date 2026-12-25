@@ -22,6 +22,7 @@ Each guide here explains one task from start to finish.
 - [Different meters per track (polymeter)](/how-to/polymeter/)
 - [Pickup bars](/how-to/pickup-bars/)
 - [Fermatas](/how-to/fermatas/)
+- [Clefs and octave signs](/how-to/clefs-and-octave-signs/)
 - [Repeats, endings and jumps](/how-to/repeats-and-jumps/)
 - [Add a track](/how-to/add-a-track/)
 - [Change the strings and the tuning](/how-to/change-the-tuning/)

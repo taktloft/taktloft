@@ -42,9 +42,9 @@ mod tracks;
 use model::{AmpSpec, ChannelMix, InsertSpec, SoundSpec, StyleField, StyleValue};
 use model::{AutomationTarget, CurveShape};
 use model::{
-    Beat, BeatProperties, Chord, Clef, DrumLanes, Duration, Groove, Humanize, Id, Instrument,
-    MasterBarProperties, MetaField, MeterRegion, Notation, Note, NoteEffects, NotePitch, Simile,
-    Tempo,
+    BarClef, Beat, BeatProperties, Chord, Clef, DrumLanes, Duration, Groove, Humanize, Id,
+    Instrument, MasterBarProperties, MetaField, MeterRegion, Notation, Note, NoteEffects,
+    NotePitch, Simile, Tempo,
 };
 use timing::TimeSignature;
 
@@ -349,6 +349,12 @@ pub enum Op {
         staff: Id,
         clef: Clef,
     },
+    /// Gives one bar of a staff, a master bar or one of a meter region, the clef `clef` (#177).
+    SetBarClef {
+        staff: Id,
+        bar: Id,
+        clef: BarClef,
+    },
     /// Gives a bar of a staff a simile sign, or takes it away (#179). It counts only while the
     /// bar has no beats, see [`model::Score::simile`].
     SetSimile {
@@ -506,8 +512,8 @@ pub(crate) enum Action {
     /// inverse is the same action with what it replaced (#523).
     PutClefs {
         staff: Id,
-        default: Clef,
-        bars: Vec<(Id, Clef)>,
+        default: BarClef,
+        bars: Vec<(Id, BarClef)>,
     },
     /// Several actions in one: each is performed, those whose target no longer exists are
     /// skipped, and the inverse is the several inverses in the opposite order.
@@ -823,6 +829,7 @@ impl Document {
             | Op::SetTuning { .. }
             | Op::SetCapo { .. }
             | Op::SetClef { .. }
+            | Op::SetBarClef { .. }
             | Op::SetSimile { .. }
             | Op::AddChord { .. }
             | Op::SetChord { .. }

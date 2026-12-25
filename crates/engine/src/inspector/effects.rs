@@ -6,8 +6,8 @@
 
 use document::{Op, VoiceRef};
 use model::{
-    BeatProperties, Fade, Grace, Hairpin, Harmonic, Id, MAX_STRUM_EARLY, Note, NotePitch, Score,
-    Slap, Stroke, StrokeDirection, StrokeKind, articulation, slide,
+    BeatProperties, Fade, Grace, Hairpin, Harmonic, Id, MAX_STRUM_EARLY, Note, NotePitch,
+    OctaveSign, Score, Slap, Stroke, StrokeDirection, StrokeKind, articulation, slide,
 };
 use timing::Rational;
 
@@ -106,6 +106,13 @@ pub(super) fn apply_beat_fx(
             Some("decrescendo") => Some(Hairpin::Decrescendo),
             Some(other) => return Err(Error::Request(format!("not a hairpin: {other}"))),
         };
+    }
+    if let Some(octave) = &fx.octave {
+        let parse = |name: &str| {
+            OctaveSign::from_name(name)
+                .ok_or_else(|| Error::Request(format!("not an octave sign: {name}")))
+        };
+        p.marks.octave = octave.as_deref().map(parse).transpose()?;
     }
     if let Some(slap) = &fx.slap {
         p.marks.slap = match slap.as_deref() {

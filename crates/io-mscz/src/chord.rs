@@ -328,16 +328,19 @@ fn articulation(subtype: &str, play: &mut Play, report: &mut ImportReport) {
     }
 }
 
-/// Reads the `<Note>`s of a chord. `old`: MuseScore 3, which calls dead notes ghost notes.
+/// Reads the `<Note>`s of a chord. `old`: MuseScore 3, which calls dead notes ghost notes;
+/// `raised`: semitones that an octave sign makes them higher.
 pub(crate) fn notes(
     chord: Node,
     player: &Player,
-    old: bool,
+    (old, raised): (bool, i32),
     report: &mut ImportReport,
 ) -> Vec<Note> {
     let mut notes = Vec::new();
     for node in children(chord, "Note").take(MAX_NOTES) {
-        let Some(pitch) = number::<i32>(node, "pitch").filter(|p| (0..=127).contains(p)) else {
+        let pitch = number::<i32>(node, "pitch").filter(|p| (0..=127).contains(p));
+        let pitch = pitch.map(|p| p + raised).filter(|p| (0..=127).contains(p));
+        let Some(pitch) = pitch else {
             report.add(ImportIssue::Notes);
             continue;
         };

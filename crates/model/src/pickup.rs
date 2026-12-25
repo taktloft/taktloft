@@ -123,6 +123,7 @@ mod tests {
             .map(|beats| {
                 let first = Bar {
                     simile: None,
+                    clef_octave: None,
                     clef: Clef::Treble,
                     voices: vec![Voice {
                         slot: 0,
@@ -131,6 +132,7 @@ mod tests {
                 };
                 let second = Bar {
                     simile: None,
+                    clef_octave: None,
                     clef: Clef::Treble,
                     voices: Vec::new(),
                 };

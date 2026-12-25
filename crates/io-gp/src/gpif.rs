@@ -30,7 +30,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use model::{
     Bar, BeatMarks, ChannelMix, Chord, Clef, Duration, Dynamic, Grace, Id, IdGen, InstrumentKind,
-    Meta, NoteEffects, Score, Section, Simile, Stroke, Track,
+    Meta, NoteEffects, OctaveSign, Score, Section, Simile, Stroke, Track,
 };
 use roxmltree::{Document, Node, ParsingOptions};
 
@@ -203,6 +203,7 @@ pub fn import_gpif(xml: &str) -> Result<Import> {
                     }
                     _ => Bar {
                         simile: None,
+                        clef_octave: None,
                         clef: Clef::default(),
                         voices: Vec::new(),
                     },
@@ -264,6 +265,7 @@ const SIMILE: &str = "Bar/SimileMark";
 
 struct BarTemplate {
     clef: Clef,
+    clef_octave: Option<OctaveSign>,
     simile: Option<Simile>,
     /// Voice IDs by slot; negative means "no voice in this slot".
     voices: Vec<i64>,

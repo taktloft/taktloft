@@ -90,7 +90,7 @@ pub(crate) struct Place {
     pub staff: Option<usize>,
 }
 
-fn direction(
+pub(crate) fn direction(
     xml: &mut Xml,
     placement: &str,
     place: Place,
