@@ -13,8 +13,9 @@
 //! `i`. Costs are integers, so that adding systems in front of the same tail changes every sum
 //! behind it by exactly the same amount. That makes it incremental ([`Breaker::update`]): after
 //! an edit it goes on from the edited column only until all boundaries that a later system can
-//! start at have moved by one and the same amount; from there on nothing else can change. The
-//! result is always the one a fresh start gives (`tests/breaking.rs`).
+//! start at have moved by one and the same amount and lie behind the edited columns; from there
+//! on nothing else can change. The result is always the one a fresh start gives
+//! (`tests/breaking.rs`).
 //!
 //! **Fixed points** ([`BreakRule`], for #147): a boundary can be a forced break or none at all.
 //! "N bars per system" is a forced break at every Nth boundary and none in between.
@@ -181,10 +182,19 @@ impl Breaker {
     /// Returns the boundary up to which it had to go.
     pub(crate) fn update(&mut self, changed: Range<usize>, part: impl Fn(usize) -> Part) -> usize {
         let count = self.parts.len();
-        let end = (changed.end + 1).min(count);
+        let asked = (changed.end + 1).min(count);
+        // Behind the last column that isn't as it was.
+        let mut end = changed.start;
         let parts = self.parts.iter_mut().enumerate();
-        for (index, slot) in parts.take(end).skip(changed.start) {
-            *slot = part(index);
+        for (index, slot) in parts.take(asked).skip(changed.start) {
+            let new = part(index);
+            if *slot != new {
+                *slot = new;
+                end = index + 1;
+            }
+        }
+        if end == changed.start {
+            return end;
         }
         // Since boundary `same`, every total differs from the old one by `delta`.
         let (mut same, mut delta) = (0, 0);
@@ -196,12 +206,14 @@ impl Breaker {
             if moved != delta || new.from != old.from {
                 (same, delta) = (j, moved);
             }
-            if j < end || j == count || (self.nodes[j + 1].low as usize) < same {
+            // A system with a changed column in it can differ though no total before it did.
+            let free = same.max(end);
+            if j < end || j == count || (self.nodes[j + 1].low as usize) < free {
                 continue;
             }
-            // The systems after `j` start no earlier than `same` (the lower ends hardly ever
+            // The systems after `j` start no earlier than `free` (the lower ends hardly ever
             // go back, but the starts differ in width), so they stay as they are.
-            if self.nodes[j + 1..].iter().all(|n| n.low as usize >= same) {
+            if self.nodes[j + 1..].iter().all(|n| n.low as usize >= free) {
                 for node in &mut self.nodes[j + 1..] {
                     node.cost += delta;
                 }
