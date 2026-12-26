@@ -11,7 +11,7 @@ use crate::Column;
 use crate::rows::{self, ROWS, Row};
 
 /// The boxes of a column's items: its row, and left, top, right, bottom.
-fn boxes(column: &Column, left: f32) -> Vec<(usize, [f32; 4])> {
+pub(super) fn boxes(column: &Column, left: f32) -> Vec<(usize, [f32; 4])> {
     let list = &column.display;
     let mut out = Vec::new();
     for (k, run) in column.runs.iter().enumerate() {
@@ -39,7 +39,7 @@ fn boxes(column: &Column, left: f32) -> Vec<(usize, [f32; 4])> {
 }
 
 /// Items of different rows that overlap, except bar lines and braces, which join staves.
-fn overlaps(boxes: &[(usize, [f32; 4])]) -> Vec<String> {
+pub(super) fn overlaps(boxes: &[(usize, [f32; 4])]) -> Vec<String> {
     let joins = |row: usize| row % ROWS >= Row::JoinedBarLine as usize;
     let mut sorted: Vec<_> = boxes.iter().filter(|b| !joins(b.0)).collect();
     sorted.sort_by(|a, b| a.1[0].total_cmp(&b.1[0]));
@@ -55,7 +55,7 @@ fn overlaps(boxes: &[(usize, [f32; 4])]) -> Vec<String> {
 }
 
 /// A guitar song with something in every row that is in the way of the next.
-fn crowded() -> Score {
+pub(super) fn crowded() -> Score {
     let mut score = guitar_score(14);
     let staff = &mut score.tracks[0].staves[0];
     for (k, bar) in staff.bars.iter_mut().enumerate() {
@@ -168,39 +168,4 @@ fn a_track_gets_the_room_its_header_needs_in_every_system() {
     for k in 0..layout.systems().len() {
         assert!(layout.placement(k).unwrap().height() >= 40.0);
     }
-}
-
-#[test]
-fn the_line_makes_room_once_and_then_stays() {
-    let score = crowded();
-    let mut layout = all_columns(&score);
-    let before = layout.placement(0).unwrap().clone();
-    let count = layout.column_count();
-    assert!(
-        layout.fit_line(0..count),
-        "high and low notes need more than the lanes"
-    );
-    let after = layout.placement(0).unwrap().clone();
-    // By whole staff spaces, so that it doesn't happen for every note.
-    for (a, b) in before.staff_tops().iter().zip(after.staff_tops()) {
-        assert!(a <= b && (b - a).fract().abs() < 1e-3, "{a} {b}");
-    }
-    assert!(!layout.fit_line(0..count));
-    for index in 0..count {
-        let items = boxes(&layout.placed_column(index).unwrap(), 0.0);
-        assert_eq!(overlaps(&items), Vec::<String>::new(), "column {index}");
-    }
-
-    // Laid out from scratch (a bar was added), the staves stay where they are.
-    let mut again = all_columns(&score);
-    again.keep_line(&layout);
-    assert_eq!(again.placement(0), layout.placement(0));
-    // With other staves there is nothing to keep.
-    let mut two = guitar_score(3);
-    two.tracks.push(two.tracks[0].clone());
-    two.tracks[1].staves[0].id = model::IdGen::default().next_id();
-    let mut other = all_columns(&two);
-    let own = other.placement(0).cloned();
-    other.keep_line(&layout);
-    assert_eq!(other.placement(0).cloned(), own);
 }

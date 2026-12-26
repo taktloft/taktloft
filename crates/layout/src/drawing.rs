@@ -91,13 +91,15 @@ impl Layout {
     ) -> f32 {
         let bars = bars.start..bars.end.min(self.column_count());
         self.lay_out(score, bars.clone());
+        self.fit_line(bars.clone(), true);
         let mut width = 0.0;
         let mut columns = Vec::with_capacity(bars.len());
-        for column in bars.filter_map(|i| self.column(i)) {
-            columns.push((self.place(column, &self.line), width));
+        for column in bars.filter_map(|i| self.placed_column(i)) {
+            let left = width;
             width += column.width;
+            columns.push((column, left));
         }
-        self.draw_row(&columns, &self.line, 0.0..width, at, canvas);
+        self.draw_row(&columns, &self.line.placement, 0.0..width, at, canvas);
         width
     }
 

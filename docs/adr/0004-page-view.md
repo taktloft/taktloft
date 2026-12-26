@@ -39,11 +39,13 @@ How the page view breaks a song into systems and stacks them; part of
   staff tops; the UI only stacks the systems (`ui/src/view/systems.ts`).
   - *A row is one straight line per system:* "P.M.", chord names and words stay aligned, as in
     printed music, also where one bar alone would allow less.
-  - *The horizontal view* is one endless system: were it stacked by its skylines, the staves
-    would move with every high note typed. It keeps the song-wide places, and only where marks
-    really collide the rows and staves beyond move outwards, by whole staff spaces, and never
-    back until the song is opened again (`fit_line`). A song is checked once its last bar is
-    loaded, not bar by bar.
+  - *The horizontal view* is one endless system (`line.rs`, #791): each row is stacked bar by
+    bar, as close to its staff as the notes there allow, by whole staff spaces. Bars whose
+    items join over the bar line (a dashed line, lyrics) keep one height. The distances of the
+    staves are the same in the whole song, as its fullest bar needs; an edit only moves staves
+    apart, and never back until the song is opened again, so they don't move with every high
+    note typed (`fit_line`). They are set once the last bar is loaded, not bar by bar. An edit
+    stacks only the bars it changes again, and those its marks reach into.
   - *An edit can change much of a long song* (breaks ripple; the line's staves move). One
     answer holds the nearest columns (`RESEND_STAVES`) and names the others the UI holds as
     dropped; it asks for them when they come into view.

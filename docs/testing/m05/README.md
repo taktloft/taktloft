@@ -83,6 +83,9 @@ music from the next.
       where it is on the screen. <kbd>Ctrl</kbd>+<kbd>Z</kbd>.
 - [ ] Press <kbd>V</kbd> for the horizontal line and type frets from 0 to 12 in a few bars: the staves
       don't move up or down. Undo it.
+- [ ] Still in the horizontal line, look at bars 1–8: texts, chord names and "let ring" stand close to
+      their staves, bar by bar, and the dashed line after "let ring" keeps one height (#791). Scroll
+      to the end: the staves keep their distances.
 
 ### Even lines (#168)
 
@@ -109,12 +112,13 @@ music from the next.
 
 ### Feel and free time (#139)
 
-- [ ] Bar 6 has "Free time" above it and no time signature; bar 7 shows 4/4 again.
+- [ ] Bar 6 has **FREE** from top to bottom on notation and tab, where the time signature would be, and
+      nothing about it above the staff; bar 7 shows 4/4 again (#795).
 - [ ] Bar 17 has the mark "♫ = …" with a triplet, bar 21 "Swing 62 %, Laid back 80 %", bar 25 "♫ = ♫"
       (straight again).
 - [ ] Play bars 17–28: the eighths shuffle, then swing less and a little late, then are straight.
-- [ ] Click bar 1, tab **Bar**, tick **Free time (no meter)**: "Free time" stands after the tempo mark,
-      the 4/4 goes, and bar 2 has it. Undo it.
+- [ ] Click bar 1, tab **Bar**, tick **Free time (no meter)**: FREE stands in the place of
+      the 4/4, and bar 2 has the 4/4. Undo it.
 - [ ] Click bar 2, tab **Bar**, **Triplet feel** → *Triplet eighths (swing)*: the mark is under the list
       and above bar 2, and bar 3 says that it is straight again. Undo it.
 

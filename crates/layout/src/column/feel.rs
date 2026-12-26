@@ -3,15 +3,17 @@
 
 //! The marks for how a passage is played (#139), beside the tempo above the system: the
 //! triplet feel or the swing of a section's groove as an equation of notes, a groove's name,
-//! and "Free time". Each is written where it begins; back to even eighths is written as such,
-//! and where free time ends the time signature is drawn again (`header.rs`). Not translated,
-//! like the other terms in the score.
+//! each where it begins; back to even eighths is written as such. Free time stands on the
+//! staves instead (#795): "FREE" from top to bottom where the time signature would be, which is
+//! drawn again where free time ends (`header.rs`). Not translated, like the other terms in the
+//! score.
 
 use model::{Groove, GrooveTemplate, Score, SwingGrid, TripletFeel};
 
 use super::{Builder, STEM};
+use crate::StaffLayout;
 use crate::display::color;
-use crate::glyphs::{GlyphId, Smufl, text_width};
+use crate::glyphs::{GlyphId, Smufl, in_text, text_width};
 
 /// Size of the notes and the text (as in a tempo mark).
 const NOTE: f32 = 2.2;
@@ -27,7 +29,18 @@ const BRACKET: f32 = 0.35;
 const BRACKET_GAP: f32 = 0.45;
 const BRACKET_NUMBER: f32 = 0.8;
 
-pub(super) const FREE_TIME: &str = "Free time";
+/// What stands on a staff where free time begins, one letter under the other: its size at
+/// most and at least, and the share of its room a letter fills.
+const FREE: &str = "FREE";
+const FREE_MOST: f32 = 1.6;
+const FREE_LEAST: f32 = 1.45;
+const FREE_FILL: f32 = 0.84;
+
+/// The room "FREE" takes, on the highest staff.
+pub(super) fn free_width() -> f32 {
+    let widths = FREE.chars().map(|c| in_text(c).advance);
+    widths.fold(0.0, f32::max) * FREE_MOST
+}
 
 /// How the off-beats of a bar are played.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -77,7 +90,7 @@ pub(crate) fn has_marks(score: &Score) -> bool {
     score
         .master_bars
         .iter()
-        .any(|b| b.free_time || b.triplet_feel != TripletFeel::None)
+        .any(|b| b.triplet_feel != TripletFeel::None)
         || score.sections.iter().any(|s| s.groove.is_some())
 }
 
@@ -194,6 +207,31 @@ pub(super) fn width(parts: &[Part]) -> f32 {
 }
 
 impl Builder<'_, '_> {
+    /// "FREE" on a staff from its top line to its bottom line, from `left` on; the lines leave
+    /// room for it, as for a fret number.
+    pub(super) fn draw_free(&mut self, staff: &StaffLayout, left: f32) {
+        let [_, _, _, capital] = in_text('F').glyph.metrics().bbox;
+        let height = staff.bottom() - staff.top;
+        let count = FREE.len() as f32;
+        let size = (height / count * FREE_FILL / capital).clamp(FREE_LEAST, FREE_MOST);
+        let step = (height / count).max(size * capital / FREE_FILL);
+        let first = staff.middle() - step * (count - 1.0) / 2.0 + size * capital / 2.0;
+        let half = step * count / 2.0;
+        self.display.rect(
+            left - 0.1,
+            staff.middle() - half,
+            left + free_width() + 0.1,
+            staff.middle() + half,
+            color::BACKGROUND,
+        );
+        for (k, letter) in FREE.chars().enumerate() {
+            let x = left + (free_width() - in_text(letter).advance * size) / 2.0;
+            let y = first + k as f32 * step;
+            let text = letter.to_string();
+            self.display.text(&text, x, y, size, color::INK);
+        }
+    }
+
     /// Draws `parts` from `left` on; the result is where they end.
     pub(super) fn draw_parts(&mut self, parts: &[Part], mut left: f32, baseline: f32) -> f32 {
         for (k, part) in parts.iter().enumerate() {

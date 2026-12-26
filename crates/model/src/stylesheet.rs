@@ -114,7 +114,7 @@ pub enum Switch {
     TabClef,
     /// Beams are level instead of following the notes.
     FlatBeams,
-    /// The marks for a triplet feel and for free time.
+    /// The marks for a triplet feel or a groove.
     FeelMarks,
     /// Crescendo and decrescendo hairpins.
     Hairpins,

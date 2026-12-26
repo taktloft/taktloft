@@ -21,6 +21,7 @@ mod corpus;
 mod dynamics;
 mod hairpins;
 mod lanes;
+mod line;
 mod lyrics;
 mod notation;
 mod page;

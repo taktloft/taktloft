@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Taktloft contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Free text above a staff (#138), and the marks for feel and free time (#139).
+//! Free text above a staff (#138), the marks for the feel (#139), and free time (#795).
 
 use super::*;
 use crate::rows::{self, Row};
@@ -142,27 +142,68 @@ fn a_feel_is_written_where_it_changes_and_so_is_the_way_back() {
     assert_eq!(small_notes(&score), [0, 4, 4, 0, 0]);
 }
 
+/// The heights of the letters F, R and E in ink in a bar, from the top.
+fn free(layout: &Layout, bar: usize) -> Vec<f32> {
+    let letters: Vec<_> = "FRE".chars().map(text_glyph).collect();
+    let glyphs = &layout.column(bar).unwrap().display.glyphs;
+    let mut heights: Vec<f32> = glyphs
+        .iter()
+        .filter(|g| letters.contains(&g.glyph) && g.color == color::INK)
+        .map(|g| g.y)
+        .collect();
+    heights.sort_by(f32::total_cmp);
+    heights
+}
+
 #[test]
 fn free_time_is_written_once_and_the_meter_again_after_it() {
     let mut score = guitar_score(5);
-    let plain = all_columns(&score);
-    assert!(plain.system_lanes().tempo.is_none());
     for bar in &mut score.master_bars[1..3] {
         bar.free_time = true;
     }
-    assert!(plain.system_lanes_outdated(&score));
+    // Another length within free time isn't a meter either.
+    score.master_bars[2].time_signature.numerator = 3;
     let layout = all_columns(&score);
-    let baseline = layout.system_lanes().tempo.expect("a row for the mark");
-    let letters = |bar: usize| {
-        let glyphs = &layout.column(bar).unwrap().display.glyphs;
-        glyphs.iter().filter(|g| g.y == baseline).count()
-    };
-    assert_eq!([0, 1, 2, 3, 4].map(letters), [0, 9, 0, 0, 0]);
-    let four = Smufl::TimeSig4;
-    let meters = [0, 1, 2, 3, 4].map(|bar| glyph_count(layout.column(bar).unwrap(), four));
-    assert_eq!(meters[0], meters[3]);
-    assert!(meters[0] > 0);
-    assert_eq!([meters[1], meters[2], meters[4]], [0; 3]);
+    // Nothing above the staves.
+    assert!(layout.system_lanes().tempo.is_none());
+    // On notation and tab four letters each, from the top line to the bottom line.
+    assert_eq!([0, 2, 3, 4].map(|bar| free(&layout, bar).len()), [0; 4]);
+    let heights = free(&layout, 1);
+    assert_eq!(heights.len(), 8);
+    for (staff, letters) in layout.staves().iter().zip(heights.chunks(4)) {
+        assert!(letters[0] > staff.top + 0.5 && letters[0] < staff.middle());
+        assert!(letters[3] > staff.middle() && letters[3] <= staff.bottom() + 0.5);
+        assert!(letters.windows(2).all(|w| w[1] - w[0] >= 1.0));
+        let above = letters[0] - staff.top;
+        assert!(staff.bottom() - letters[3] < above);
+    }
+    let meters = [0, 1, 2, 3, 4].map(|bar| {
+        let four = glyph_count(layout.column(bar).unwrap(), Smufl::TimeSig4);
+        four + glyph_count(layout.column(bar).unwrap(), Smufl::TimeSig3)
+    });
+    assert_eq!(meters, [4, 0, 0, 4, 0]);
+    // The first note stands behind the letters.
+    let plain = all_columns(&guitar_score(5));
+    let first = |layout: &Layout, bar: usize| layout.column(bar).unwrap().beats[0].x;
+    assert!(first(&layout, 1) > first(&plain, 1) + 1.0);
+    assert_eq!(first(&layout, 2), first(&plain, 2));
+}
+
+/// A bass and a guitar with seven strings: as high as their tab, one letter after the other.
+#[test]
+fn free_time_fits_every_staff() {
+    for strings in [4, 6, 7] {
+        let mut score = guitar_score(2);
+        score.tracks[0].staves[0].tuning = (0..strings).map(|s| 40 + 5 * s).collect();
+        score.master_bars[1].free_time = true;
+        let layout = all_columns(&score);
+        let tab = layout.staves()[1];
+        let height = tab.bottom() - tab.top;
+        let letters = free(&layout, 1).split_off(4);
+        let step = letters[1] - letters[0];
+        assert!((step - height / 4.0).abs() < 0.2, "{strings}: {letters:?}");
+        assert!(letters[0] > tab.top && letters[3] <= tab.bottom() + 0.5);
+    }
 }
 
 #[test]
@@ -174,9 +215,10 @@ fn free_time_in_the_first_bar_hides_its_meter() {
     let meters = [0, 1, 2].map(|bar| glyph_count(layout.column(bar).unwrap(), four));
     // Notation and tab, two digits each.
     assert_eq!(meters, [0, 4, 0]);
+    assert_eq!([0, 1, 2].map(|bar| free(&layout, bar).len()), [8, 0, 0]);
 }
 
-/// Hiding the tempo marks leaves the marks for feel and free time.
+/// Hiding the tempo marks leaves the marks for the feel.
 #[test]
 fn the_feel_stays_when_the_tempo_is_hidden() {
     let mut score = guitar_score(2);
