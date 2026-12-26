@@ -169,6 +169,22 @@ fn the_last_system_is_neither_stretched_nor_cramped() {
     assert!((width - 100.0).abs() < 0.01);
 }
 
+/// Bars so narrow that every system in between costs the same, however wide its start is: only
+/// the last one, from the edited column on, shows the edit.
+#[test]
+fn an_edit_counts_for_every_system_it_is_in() {
+    let narrow = Part {
+        fixed: 0.5,
+        ..Part::default()
+    };
+    let mut parts = vec![narrow; 4];
+    let mut breaker = Breaker::new(parts.clone(), 60.0, false);
+    parts[0].start = 2.0;
+    breaker.update(0..1, |index| parts[index]);
+    let costs = |b: &Breaker| -> Vec<i64> { b.nodes.iter().map(|n| n.cost).collect() };
+    assert_eq!(costs(&breaker), costs(&Breaker::new(parts, 60.0, false)));
+}
+
 fn part() -> impl Strategy<Value = Part> {
     let rule = prop_oneof![
         12 => Just(BreakRule::Free),
