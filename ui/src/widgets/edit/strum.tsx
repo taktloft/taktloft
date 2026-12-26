@@ -4,15 +4,19 @@
 // How long the strums at the cursor or in the selection take, and where they lie to the beat
 // (#367): two sliders in the Note tab's details.
 
-import { createEffect, createSignal, on, Show } from "solid-js";
+import { createEffect, createSignal, on, onCleanup, Show } from "solid-js";
 import type { AppStore } from "../../app/store";
 import type { BarJson, StrumJson } from "../../bridge/api";
 import { m } from "../../i18n";
 import { change, useInspection } from "./inspection";
 import { milliseconds, noteValueOf, PLACES, placeOf, ticksAt } from "./strumlength";
 
+/** How long a click on a slider waits for a second one before it sets the value. */
+const DOUBLE_CLICK_MS = 400;
+
 /** A slider over the whole width, with its value above it and what its ends mean below. The
- * value follows a drag; the change is made when it is let go (one undo step). */
+ * value follows a drag; the change is made when it is let go (one undo step). A double-click
+ * goes back to the default, also as one undo step: that is why a click waits a moment. */
 function EndsSlider(props: {
   field: string;
   label: string;
@@ -22,11 +26,39 @@ function EndsSlider(props: {
   text: (place: number | null) => string;
   ends: [string, string];
   onCommit: (place: number) => void;
+  /** Back to the default. */
+  onReset: () => void;
 }) {
   const data = useInspection();
   const [dragged, setDragged] = createSignal<number | null>(null);
   // The place let go stays until the panel's data has caught up.
   createEffect(on(data, () => setDragged(null), { defer: true }));
+
+  let input!: HTMLInputElement;
+  // Where the button went down, while a click may still become a drag or a double-click.
+  let pressed: number | null = null;
+  let waiting: { place: number; timer: ReturnType<typeof setTimeout> } | null = null;
+  const forget = () => {
+    if (waiting) clearTimeout(waiting.timer);
+    waiting = null;
+    removeEventListener("pointerdown", elsewhere, true);
+    removeEventListener("keydown", flush, true);
+  };
+  const flush = () => {
+    const place = waiting?.place;
+    forget();
+    if (place !== undefined) props.onCommit(place);
+  };
+  // Whatever is done next, the value belongs to the strums that were selected.
+  const elsewhere = (event: Event) => event.target !== input && flush();
+  onCleanup(forget);
+  const commit = (place: number) => {
+    forget();
+    if (pressed === null) return props.onCommit(place);
+    waiting = { place, timer: setTimeout(flush, DOUBLE_CLICK_MS) };
+    addEventListener("pointerdown", elsewhere, true);
+    addEventListener("keydown", flush, true);
+  };
   return (
     <label class="edit-ends">
       <span class="edit-ends-title">
@@ -34,6 +66,7 @@ function EndsSlider(props: {
         <output data-field={`${props.field}-value`}>{props.text(dragged())}</output>
       </span>
       <input
+        ref={input}
         type="range"
         data-field={props.field}
         aria-label={props.label}
@@ -43,7 +76,17 @@ function EndsSlider(props: {
         step={props.step}
         value={dragged() ?? props.value}
         onInput={(event) => setDragged(Number(event.currentTarget.value))}
-        onChange={(event) => props.onCommit(Number(event.currentTarget.value))}
+        onPointerDown={(event) => (pressed = event.clientX)}
+        onPointerMove={(event) => {
+          if (pressed !== null && Math.abs(event.clientX - pressed) > 3) pressed = null;
+        }}
+        onKeyDown={() => (pressed = null)}
+        onChange={(event) => commit(Number(event.currentTarget.value))}
+        onDblClick={() => {
+          forget();
+          setDragged(null);
+          props.onReset();
+        }}
       />
       <span class="edit-ends-names">
         <span>{props.ends[0]}</span>
@@ -52,6 +95,9 @@ function EndsSlider(props: {
     </label>
   );
 }
+
+/** The most a strum begins before the beat, in thousandths of its length. */
+const EARLIEST = 1000;
 
 const quartersPerMinute = (bar: BarJson | null | undefined): number => {
   const tempo = bar?.tempo;
@@ -68,9 +114,11 @@ export function StrumFields(props: { app: AppStore; strum: StrumJson }) {
     if (ticks === null) return m.strumNatural();
     return `${noteValueOf(ticks)} · ${milliseconds(ticks, quartersPerMinute(data()?.bar))} ms`;
   };
+  // Time runs to the right: the strum that begins earliest is at the left (#796).
+  const earlyAt = (place: number) => EARLIEST - place;
   const earlyText = (place: number | null): string => {
     if (place === null && props.strum.early === "mixed") return m.inspectorMixed();
-    const percent = Math.round((place ?? early()) / 10);
+    const percent = Math.round((place === null ? early() : earlyAt(place)) / 10);
     return percent === 0 ? m.strumOnBeat() : m.strumBefore({ percent });
   };
   return (
@@ -84,6 +132,7 @@ export function StrumFields(props: { app: AppStore; strum: StrumJson }) {
         text={lengthText}
         ends={[m.strumShort(), m.strumQuarter()]}
         onCommit={(place) => void change(props.app, { beatEffects: { strumLength: ticksAt(place) } })}
+        onReset={() => props.strum.length !== null && void change(props.app, { beatEffects: { strumLength: null } })}
       />
       <Show when={props.strum.length !== null}>
         <button type="button" data-field="strum-natural" onClick={() => void change(props.app, { beatEffects: { strumLength: null } })}>
@@ -93,12 +142,13 @@ export function StrumFields(props: { app: AppStore; strum: StrumJson }) {
       <EndsSlider
         field="strum-early"
         label={m.strumPosition()}
-        max={1000}
+        max={EARLIEST}
         step={10}
-        value={early()}
+        value={earlyAt(early())}
         text={earlyText}
-        ends={[m.strumStarts(), m.strumEnds()]}
-        onCommit={(strumEarly) => void change(props.app, { beatEffects: { strumEarly } })}
+        ends={[m.strumEnds(), m.strumStarts()]}
+        onCommit={(place) => void change(props.app, { beatEffects: { strumEarly: earlyAt(place) } })}
+        onReset={() => props.strum.early !== 0 && void change(props.app, { beatEffects: { strumEarly: 0 } })}
       />
     </div>
   );

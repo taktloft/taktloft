@@ -60,7 +60,8 @@ click the bar in the track overview.
 
 ## The score
 
-Choose **Continuous scroll** in the dropdown right of **View**.
+Choose **Continuous scroll** in the dropdown right of **View**. A grey band separates each line of
+music from the next.
 
 ### Nothing overlaps (#167)
 
@@ -99,8 +100,8 @@ Choose **Continuous scroll** in the dropdown right of **View**.
       1×" is offered. <kbd>↓</kbd>, <kbd>Enter</kbd>: the text is on the score.
 - [ ] <kbd>Shift</kbd>+<kbd>X</kbd> again, change the text, <kbd>Tab</kbd>: it is kept and the field is
       above the next note. Type something, <kbd>Esc</kbd>: that note has no text.
-- [ ] Click the text "rubato" in bar 6: the field opens with it. Empty it, <kbd>Enter</kbd>: it is gone.
-      <kbd>Ctrl</kbd>+<kbd>Z</kbd> brings it back.
+- [ ] Click the text "rubato" in bar 6: nothing happens. Double-click it: the field opens with it. Empty
+      it, <kbd>Enter</kbd>: it is gone. <kbd>Ctrl</kbd>+<kbd>Z</kbd> brings it back.
 - [ ] Double-click bar 5, <kbd>Ctrl</kbd>+<kbd>C</kbd>, click bar 26, <kbd>Ctrl</kbd>+<kbd>V</kbd>: the
       four texts come along. Undo it.
 - [ ] Click the first note of bar 5. In the Edit panel, tab **Note**, the row **Text** shows "clean"; in
@@ -126,6 +127,8 @@ Choose **Continuous scroll** in the dropdown right of **View**.
       A note of bar 5 has no such sliders.
 - [ ] Drag **Strum length** to the left and play: the strum is faster. **Natural length** makes it a
       normal strum. Undo both.
+- [ ] Drag **Strum position** to the left: the strum begins earlier. Double-click the slider: "on the
+      beat". Double-click **Strum length**: natural. Undo all.
 - [ ] Select bars 7 and 8, tab **Note**, drag **Strum position** to the middle: all four strums have it.
       One <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes the whole drag back.
 

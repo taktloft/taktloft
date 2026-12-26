@@ -6,7 +6,7 @@ description: Write words such as "with distortion" above a beat, and mark bars w
 ---
 
 Put the cursor on a beat, press <kbd>Shift</kbd>+<kbd>X</kbd>, type the text and press
-<kbd>Enter</kbd>. To change a text, click it. For bars without a meter, tick
+<kbd>Enter</kbd>. To change a text, double-click it. For bars without a meter, tick
 [**Free time**](#free-time) in the Edit panel's **Bar** tab.
 
 ## Text above a beat
