@@ -169,6 +169,7 @@ impl Builder<'_, '_> {
     pub(super) fn draw_links(&mut self, x: &[f32], width: f32, runs: &[Vec<usize>]) {
         for run in runs {
             self.row(self.shapes[run[0]].staff, Row::Notes);
+            self.voice_of(run[0]);
             for (i, &s) in run.iter().enumerate() {
                 let slot = &self.slots[self.shapes[s].slot];
                 let (beat, at, previous, next) =
@@ -229,6 +230,7 @@ impl Builder<'_, '_> {
                 }
             }
         }
+        self.display.voice = 0;
     }
 
     fn is_tab(&self, shape: usize) -> bool {
@@ -408,6 +410,7 @@ impl Builder<'_, '_> {
                 })
                 .collect();
             self.row(first.staff, Row::Notes);
+            self.voice_of(run[0]);
             for range in tuplet_groups(&beats) {
                 let members: Vec<usize> = run[range].to_vec();
                 let Some(tuplet) = beats
@@ -419,6 +422,7 @@ impl Builder<'_, '_> {
                 self.draw_tuplet(x, &members, tuplet.actual, tab);
             }
         }
+        self.display.voice = 0;
     }
 
     fn draw_tuplet(&mut self, x: &[f32], members: &[usize], actual: u8, tab: bool) {

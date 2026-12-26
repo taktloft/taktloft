@@ -74,6 +74,8 @@ value applies to the next beat; with a selection, to every selected beat.
 
 A bar has up to four voices. <kbd>Ctrl</kbd>+<kbd>1</kbd> to <kbd>Ctrl</kbd>+<kbd>4</kbd> move
 the cursor to that voice, to its nearest beat or its end slot; typing there starts the voice.
+On the track you write on, the notes, stems and rests of the other voices are grey, in tab and
+notation; not while the song plays, in print or in a PDF file.
 
 ## Effects
 

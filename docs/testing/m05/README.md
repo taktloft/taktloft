@@ -70,6 +70,9 @@ music from the next.
       touches another.
 - [ ] Bar 10: under the low notes come *p*, the hairpin and *ff*, then two straight lines of words.
 - [ ] Bar 11: a tie of the upper voice, over a higher note of the lower voice.
+- [ ] Click the first note of bar 11, then press <kbd>Ctrl</kbd>+<kbd>2</kbd> and <kbd>Ctrl</kbd>+<kbd>1</kbd>:
+      the notes of the voice you don't write in are grey on the Guitar's tab and notation (#792). Press
+      <kbd>Space</kbd>: nothing is grey while it plays. The print preview shows all notes black.
 - [ ] Bar 12: the ending "1." is above the chord; the bracket of the triplet is above the high note.
 - [ ] Bars 43–50: bend, vibrato, slide (43); P.M. and dead notes (44); H, P and let ring (45); trill
       and tremolo picking (46); harmonics, a grace note, a dip with the whammy bar (47); staccato,

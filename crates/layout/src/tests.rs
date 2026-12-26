@@ -34,6 +34,7 @@ mod targets;
 mod techniques;
 mod tempo;
 mod texts;
+mod voices;
 
 fn ts(numerator: u8, denominator: u8) -> TimeSignature {
     TimeSignature {
