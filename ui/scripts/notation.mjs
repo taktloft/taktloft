@@ -233,6 +233,8 @@ await settled();
 check("a drag is one step to undo", JSON.stringify(await strum()) === '{"length":960,"early":0}', await strum());
 await page.locator('[data-field="strum-natural"]').click();
 check("the length can be natural again", await poll(async () => (await strum()).length === null), await strum());
+// The panel shows an undo a moment later.
+await poll(async () => (await words("strum-early")) === "on the beat");
 await early.focus();
 await page.keyboard.press("ArrowLeft");
 check("the left arrow key makes it earlier", await poll(async () => (await strum()).early === 10), await strum());
