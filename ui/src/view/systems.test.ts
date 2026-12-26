@@ -3,8 +3,8 @@
 
 import { describe, expect, it } from "vitest";
 import type { Staff, System, SystemInfo } from "../bridge/protocol";
-import { PAGE_MARGIN } from "./constants";
-import { staffAt, stackSystems, stavesIn, systemAt } from "./systems";
+import { PAGE_MARGIN, SYSTEM_BAND } from "./constants";
+import { bandAbove, staffAt, stackSystems, stavesIn, systemAt } from "./systems";
 
 const info = (height: number, staffTops: number[] = []): SystemInfo => ({
   first: 0, end: 1, startWidth: 0, indent: 0, width: 100, height, staffTops, top: 0, left: 0, topOnPage: 0,
@@ -18,8 +18,15 @@ describe("systems of the page view", () => {
   stackSystems(systems, GAP);
 
   it("are below each other, each as high as it is", () => {
-    const second = PAGE_MARGIN + 20 + GAP;
-    expect(systems.map((s) => s.top)).toEqual([PAGE_MARGIN, second, second + 35 + GAP]);
+    const second = PAGE_MARGIN + 20 + GAP + SYSTEM_BAND;
+    expect(systems.map((s) => s.top)).toEqual([PAGE_MARGIN, second, second + 35 + GAP + SYSTEM_BAND]);
+  });
+
+  it("have a band in the middle between them, not around them", () => {
+    const top = PAGE_MARGIN + 20 + GAP / 2;
+    expect(bandAbove(systems, 1)).toEqual([top, top + SYSTEM_BAND]);
+    expect(bandAbove(systems, 0)).toBeNull();
+    expect(bandAbove(systems, 3)).toBeNull();
   });
 
   it("are found by y, with the gap below them", () => {

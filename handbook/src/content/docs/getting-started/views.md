@@ -13,7 +13,7 @@ Choose how the score is shown in the dropdown at the right end of the transport,
 | View | |
 |---|---|
 | **Horizontal line** | The whole song is one long line. Every bar has the width its notes need, and nothing moves when you change a bar except the bars after it: the view for editing and playing along. |
-| **Continuous scroll** | Lines (systems) that fill the width of the window, one below the other, without pages. |
+| **Continuous scroll** | Lines (systems) that fill the width of the window, one below the other with a grey band between them, without pages. |
 | **Pages, one below the other** | The pages as they are printed, with title, header and footer. |
 | **Pages, side by side** | The pages in one row that goes sideways. |
 | **Pages, grid** | As many pages beside each other as fit, the next ones below. |

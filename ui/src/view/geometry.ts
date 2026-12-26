@@ -6,7 +6,7 @@
 import type { Staff } from "../bridge/protocol";
 import { layoutKind, type LayoutKind } from "../bridge/viewmodes";
 import type { Camera } from "../renderer";
-import { BASE_SCALE, PAGE_MARGIN, USUAL_SPACE_MM } from "./constants";
+import { BASE_SCALE, PAGE_MARGIN, SYSTEM_BAND, USUAL_SPACE_MM } from "./constants";
 import { ViewCore } from "./core";
 import { arrangePages, pageNear, pagesIn, systemsOf } from "./pages";
 import { stackSystems, stavesIn, systemAt } from "./systems";
@@ -96,7 +96,7 @@ export abstract class ViewGeometry extends ViewCore {
 
   /** The space below system `k` that still counts as its own. */
   protected spaceBelow(k: number): number {
-    if (!this.paper) return this.systemGap;
+    if (!this.paper) return this.systemGap + SYSTEM_BAND;
     const next = this.systems[k + 1];
     const here = this.systems[k];
     return next && here && next.topOnPage > here.topOnPage ? next.topOnPage - here.topOnPage - here.height : 4;
