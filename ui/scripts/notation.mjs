@@ -165,6 +165,27 @@ await fold.locator("summary").click();
 await fold.locator(".beat-text").fill("swell");
 await fold.locator(".beat-text").press("Enter");
 check("the row writes the text", await poll(async () => (await inspected()).beats.text === "swell"));
+await settled();
+await poll(async () => (await fold.locator(".beat-text").inputValue()) === "swell");
+// The page is never idle, as with a large song: the row must not wait for that.
+const lag = await page.evaluate(async () => {
+  let busy = true;
+  const hog = () => {
+    for (const end = performance.now() + 25; performance.now() < end; );
+    if (busy) requestAnimationFrame(hog);
+  };
+  requestAnimationFrame(hog);
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  const input = document.querySelector('[data-section="note.text"] .beat-text');
+  const start = performance.now();
+  window.taktloft.editorApi.goTo(0, 2);
+  while (input.value === "swell" && performance.now() - start < 3000) await new Promise((resolve) => setTimeout(resolve, 5));
+  busy = false;
+  return performance.now() - start;
+});
+check("the row follows the cursor at once, also while the page is busy", lag < 400, lag);
+await page.evaluate(() => window.taktloft.editorApi.goTo(0, 1));
+await settled();
 
 const length = page.locator('[data-field="strum-length"]');
 check("no strum, no sliders", (await length.count()) === 0);

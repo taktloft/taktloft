@@ -19,6 +19,20 @@ import { asError, asWarning } from "../../messagestack";
  */
 export const INSPECT_DELAY_MS = 120;
 
+/** How long it then waits for the browser to be idle: in a view that is busy (playing, a large
+ * song) that can be never, and the panel must not lag behind the cursor (#789). */
+const IDLE_LIMIT_MS = 100;
+
+/** Tells a single step (a click, one arrow key) from a series of them (typing, a held key). */
+export function singleSteps(pause = INSPECT_DELAY_MS): (now: number) => boolean {
+  let last = Number.NEGATIVE_INFINITY;
+  return (now) => {
+    const single = now - last >= pause;
+    last = now;
+    return single;
+  };
+}
+
 /**
  * Runs `work` once the edits have paused for INSPECT_DELAY_MS and the browser is idle, so a
  * keystroke never waits behind it. Returns the function that cancels it.
@@ -26,7 +40,7 @@ export const INSPECT_DELAY_MS = 120;
 export function whenIdle(work: () => void): () => void {
   let idle: number | undefined;
   const timer = setTimeout(() => {
-    idle = typeof requestIdleCallback === "function" ? requestIdleCallback(work, { timeout: 500 }) : undefined;
+    idle = typeof requestIdleCallback === "function" ? requestIdleCallback(work, { timeout: IDLE_LIMIT_MS }) : undefined;
     if (idle === undefined) work();
   }, INSPECT_DELAY_MS);
   return () => {
@@ -56,15 +70,16 @@ export function useInspection(cursorOnly = false): () => Inspection | null {
         const mine = ++generation;
         try {
           const found = await editorApi().inspect(cursorOnly);
-          // Re-rendering the sections is work on the UI thread: also only when idle, unless the
-          // cursor went to another track (see below).
+          // Re-rendering the sections is work on the UI thread: also only when idle, unless it
+          // was a single step (see below).
           const apply = () => mine === generation && setData(found);
-          if (!now && typeof requestIdleCallback === "function") requestIdleCallback(apply, { timeout: 500 });
+          if (!now && typeof requestIdleCallback === "function") requestIdleCallback(apply, { timeout: IDLE_LIMIT_MS });
           else apply();
         } catch {
           if (mine === generation) setData(null);
         }
       };
+      const single = singleSteps();
       const later = () => {
         cancel?.();
         cancel = whenIdle(() => void reload());
@@ -72,17 +87,22 @@ export function useInspection(cursorOnly = false): () => Inspection | null {
       const api = editorApi();
       // A cursor that goes to another track (a click on a track) is no typing: the sections show
       // that track at once. Waiting for the pause left the Track tab half switched, its title
-      // and sound on the new track and its name and colour on the old one (#526).
+      // and sound on the new track and its name and colour on the old one (#526). Nor is a
+      // single step on the same track (#789).
       let track = api.cursorAt()?.track ?? null;
       const onTarget = () => {
         const now = api.cursorAt()?.track ?? null;
-        if (now === null || now === track) return later();
+        const alone = single(performance.now());
+        if (now === null || (now === track && !alone)) return later();
         track = now;
         cancel?.();
         void reload(true);
       };
       const offTarget = api.onTargetChange(onTarget);
-      const offChange = api.onChange(later);
+      const offChange = api.onChange(() => {
+        single(performance.now());
+        later();
+      });
       void reload();
       return {
         data,
