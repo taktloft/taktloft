@@ -6,13 +6,13 @@
 use super::*;
 
 #[test]
-fn notes_stems_beams_ties_and_rests_know_their_voice() {
+fn notes_stems_beams_ties_slurs_and_rests_know_their_voice() {
     let mut score = guitar_score(2);
     let mut ids = IdGen::default();
     for _ in 0..10_000 {
         ids.next_id();
     }
-    // Voice 3 in the first bar: eighths, a tie, a rest and a triplet.
+    // Voice 3 in the first bar: eighths, a tie, a rest and a legato slur.
     let staff = &mut score.tracks[0].staves[0];
     let first = staff.bars[0].voices[0].beats.clone();
     let mut second: Vec<Beat> = first.iter().cycle().take(6).cloned().collect();
@@ -27,6 +27,7 @@ fn notes_stems_beams_ties_and_rests_know_their_voice() {
     second[1].notes[0].id = ids.next_id();
     second[1].notes[0].tied = true;
     second[2].notes.clear();
+    second[3].marks.legato = true;
     let voices = &mut staff.bars[0].voices;
     voices.push(Voice {
         slot: 2,
