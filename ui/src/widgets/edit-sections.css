@@ -184,6 +184,10 @@
   width: 100%;
 }
 
+.edit-ends-off {
+  opacity: 0.5;
+}
+
 .edit-ends-title,
 .edit-ends-names {
   display: flex;

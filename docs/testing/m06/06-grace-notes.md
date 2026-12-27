@@ -38,7 +38,7 @@ The drums have grace notes in bar 1.
 
 ## When it plays
 
-- [ ] With the cursor on a grace note, choose **Grace note plays: On the beat** under **Details**: the
+- [ ] With the cursor on a grace note, open **Grace note** under **Details** and choose **On the beat**: the
       slash is gone, and the grace note is heard on the beat, the note right after it.
 - [ ] **Before the beat** again: the beat is on time, the note before it ends a little earlier.
 

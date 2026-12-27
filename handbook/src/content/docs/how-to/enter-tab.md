@@ -129,8 +129,8 @@ click on the pressed tile removes the stroke.
   towards the higher notes.
 - **Arpeggio** down or up: a wavy arrow, the chord rolled slowly.
 
-A strum has two sliders below the tiles. With several beats selected they set all strums among
-them; each drag is one undo step.
+**Strum** in the Note tab's **Details** has the kind, and two sliders for a strum. With several
+beats selected they set all strums among them; each drag is one undo step.
 
 - **Strum length:** the time from the first to the last string, from very short to a quarter
   note, shown as a note value and in milliseconds. **Natural length** goes back to the speed of a
