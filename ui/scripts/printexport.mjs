@@ -119,6 +119,14 @@ await waitFor(async () => (await allPages()) === partPages);
 await dialog.locator("#export-pages-range").fill("99");
 check("a page that isn't there", (await action.isDisabled()) && (await dialog.locator("#export-pages-range").getAttribute("aria-invalid")) === "true");
 await dialog.locator("#export-pages-range").fill("2");
+check("the preview shows only that page, with its own number", await waitFor(async () => (await pageName()).startsWith("Bass, page 2 of")), await pageName());
+check("and has no other", (await dialog.locator("#export-next").isDisabled()) && (await dialog.locator("#export-previous").isDisabled()));
+await dialog.locator("#export-pages-range").fill("2-");
+await dialog.locator("#export-pages-range").fill("1, 2-x");
+check("a range that can't be read keeps them", (await pageName()).startsWith("Bass, page 2 of"), await pageName());
+await dialog.locator('input[name="export-pages"][value="all"]').check();
+check("all pages again", await waitFor(async () => (await dialog.locator("#export-previous").isEnabled()) || (await dialog.locator("#export-next").isEnabled())));
+await dialog.locator("#export-pages-range").fill("2");
 const one = await printed();
 check("prints only the pages asked for", one?.pages === 1, one);
 await waitFor(async () => !(await dialog.isVisible()));
@@ -231,6 +239,34 @@ await page.reload();
 await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
 const kept = await page.evaluate(async () => (await (await fetch("api/song-data")).json()).print);
 check("the choices are the song's data", kept?.format === "pdf" && kept.files === "both" && kept.without.length === 2, kept);
+
+// ---- Opening what was written (#812): a page can't, the desktop app can ----------------------
+
+for (const [many, buttons] of [[false, ["Open file", "Open folder"]], [true, ["Open folder"]]]) {
+  await page.evaluate(() => {
+    const { transport } = window.taktloft.app;
+    window.openedExports = [];
+    Object.defineProperty(transport, "opensExports", { value: true, configurable: true });
+    transport.openExport = async (what) => void window.openedExports.push(what);
+  });
+  await open("Control+p");
+  await dialog.locator("#export-format-midi").click();
+  await files(many ? "both" : "one").check();
+  await action.click();
+  // Files of an earlier run may be there.
+  await waitFor(async () => (await done()) || (await action.isVisible()));
+  if (!(await done())) await action.click();
+  check(`${many ? "several files" : "one file"} written`, await waitFor(done), await state.innerText().catch(() => ""));
+  const shown = await dialog.locator("#export-open-file, #export-open-folder").allInnerTexts();
+  check(`the buttons: ${buttons.join(", ")}`, shown.join() === buttons.join(), shown);
+  for (const button of await dialog.locator("#export-open-file, #export-open-folder").all()) await button.click();
+  const asked = await page.evaluate(() => window.openedExports);
+  check("they open it, and the window stays", asked.join() === (many ? "folder" : "file,folder") && (await dialog.isVisible()), asked);
+  await close();
+}
+await page.evaluate(() => {
+  window.taktloft.app.transport.openExport = () => Promise.reject(new Error("no such file"));
+});
 
 // ---- Characters that can't be drawn (#756) --------------------------------------------------
 

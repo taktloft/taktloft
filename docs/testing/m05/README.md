@@ -38,7 +38,7 @@ click the bar in the track overview.
 ## Most important first
 
 - [ ] **1. Pages:** in the transport, click the dropdown right of **View** (it says "Line") and
-      choose **Pages, one below the other**. Ten pages, the title on page 1; nothing in the score
+      choose **Pages, one below the other**. Eleven pages, the title on page 1; nothing in the score
       overlaps.
 - [ ] **2. Play** the whole song (<kbd>Space</kbd>). Bars 9–12, then 9–11 and 13; nothing hangs,
       crackles or jumps.
@@ -160,9 +160,9 @@ music from the next.
 - [ ] On pages, click the percentage beside the dropdown: **Page width** and **Whole page** do what they
       say.
 - [ ] **Pages, one below the other:** page 1 has the title, the subtitle, "The Loft Mice" and who wrote
-      words and music above the notes. Every page has the copyright at the bottom left and "1/10", "2/10"
+      words and music above the notes. Every page has the copyright at the bottom left and "1/11", "2/11"
       … in the centre.
-- [ ] Page 7 (bars 23–34): click a note in bar 25, type a fret, undo it. Drag from bar 25 into bar 28, one
+- [ ] Page 8 (bars 25–35): click a note in bar 27, type a fret, undo it. Drag from bar 27 into bar 31, one
       line further down: the selection spans both lines. Play from bar 33: the pages follow the playback.
 - [ ] **Remembered:** leave this song in the grid. Open `import-midi.mid`: it starts as the horizontal
       line. Quit Taktloft, start it and open the test song: it is in the grid.
@@ -178,9 +178,11 @@ Show **Pages, one below the other** and choose **Page and style…** in the same
       top margin of 40. A dot stands beside each of the three. Click the margins' dot: the margin is 15 again. Undo everything: A4, portrait, no dots.
 - [ ] **Header, footer:** click into the header's **Centre**, then on **Title**: the title stands at the
       top of page 2, not of page 1. *Header on page 1 too* adds it there.
-- [ ] **Spacing:** drag *Between systems* all the way to the right: the second line of page 6 no longer
-      fits and moves to the next page. *Track names* → *Every system*: short names stand before every
-      line, not only the first. Undo both.
+- [ ] **Spacing:** drag *Between systems* all the way to the right: the second line of page 7 no longer
+      fits and moves to the next page. Short names stand before every line (#809);
+      *Track names* → *First system*: only before the first. Undo both.
+- [ ] **Spacing:** *Strokes between systems*: two slanted strokes stand between the two lines of page 7,
+      none below the last line. Also in the preview of <kbd>Ctrl</kbd>+<kbd>P</kbd>. Undo (#810).
 - [ ] **Text, fonts:** *Noto Serif* changes all texts; *Section names* to 150 % only those.
 - [ ] **Notation:** *C for 4/4, cut C for 2/2* changes bar 1 and bar 39. Switch *Dynamics*, *Lyrics* and
       *Free text* off and on.
@@ -198,19 +200,27 @@ Subject **Chords**, page 1 in sight:
 - [ ] *Repeated chord* → *Name only*: the second Em (bar 2) has no diagram.
 - [ ] S, M and L change the size; *Finger numbers* and *Frets shown* change the diagrams. **Reset all**.
 
+- [ ] **Edit → Song → Information:** change **Words by** and **Music by**: the names on page 1
+      follow. The same name in both: "Words and music by". Undo (#807).
+- [ ] In a view with pages, <kbd>Ctrl</kbd>+<kbd>K</kbd>, `page 3`, <kbd>Enter</kbd>: page 3 is at the
+      top, the cursor in its first bar (#808).
+
 ## Print and export (#149, #151, #152)
 
 - [ ] <kbd>Ctrl</kbd>+<kbd>P</kbd>: **Print and export** opens at **Print**, all five tracks ticked, the
-      first page on the right. The arrows below it go through ten pages, black on white also in the dark
+      first page on the right. The arrows below it go through eleven pages, black on white also in the dark
       theme.
 - [ ] **Page and style…** in the window: it closes, the panel opens. Choose *Landscape*,
       <kbd>Ctrl</kbd>+<kbd>P</kbd>: the preview says "A4, landscape". Undo it.
-- [ ] **Pages** `99`: a hint, and **Print…** is off.
+- [ ] **Pages** `99`: a hint, and **Print…** is off. `2-3, 5`: the preview has only these three pages,
+      with their own numbers (#811).
 - [ ] **PDF** → **Save PDF…**: the file looks like the preview and stays sharp at 800 %. Your PDF reader
       finds the word `Rain`.
 - [ ] **PDF**, **Both: the full score and every part**: the button says "Save 6 PDF files…". Choose an
       empty folder: six files, named after the song and its tracks. The bass part has only the bass, its
       name at the top left, and lines and pages of its own.
+- [ ] After one PDF: **Open file** opens it, **Open folder** shows it in its folder (on Windows it is
+      selected there). After the six: only **Open folder** (#812).
 - [ ] The same again into the same folder: Taktloft lists the files and asks. <kbd>Esc</kbd>: nothing is
       changed.
 - [ ] **Letters (#756):** open `letters.tlft`. You can read German, Greek, Vietnamese and Russian words,

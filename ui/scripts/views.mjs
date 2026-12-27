@@ -102,7 +102,7 @@ const inPages = await page.evaluate(() => {
   const v = window.taktloft.view;
   return v.systems.every((s, k) => {
     const page = v.paper.pages.find((p) => k < p.end);
-    const [top, left] = [v.systemTop(k), v.columnX(s.first)];
+    const [top, left] = [v.systemTop(k), v.systemLeft(k)];
     return top >= page.y && top + v.systemHeight(k) <= page.y + v.paper.height && left >= page.x && left + s.width <= page.x + v.paper.width + 0.01;
   });
 });

@@ -21,6 +21,10 @@ impl Host for Quiet {
     fn export_folder(&self, _: Option<&Path>) -> Result<Option<PathBuf>, Failure> {
         Ok(None)
     }
+
+    fn open_export(&self, _: &Path, _: OpenExport) -> Result<(), Failure> {
+        Ok(())
+    }
 }
 
 fn app(demo: bool) -> Arc<App> {

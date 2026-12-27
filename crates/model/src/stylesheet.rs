@@ -102,6 +102,8 @@ pub enum Switch {
     StretchLast,
     /// The systems of a page are spread down to its bottom margin.
     SpreadSystems,
+    /// Two slanted strokes between the systems of a page.
+    DivideSystems,
     /// 4/4 and 2/2 as C and ¢.
     CommonTime,
     /// Section names in a frame.
@@ -138,7 +140,7 @@ pub enum Switch {
 
 impl Switch {
     /// Every switch, in the order the stylesheet lists them.
-    pub const ALL: [Switch; 28] = [
+    pub const ALL: [Switch; 29] = [
         Switch::HideTabRhythm,
         Switch::HideChordDiagrams,
         Switch::HideDynamics,
@@ -151,6 +153,7 @@ impl Switch {
         Switch::HeaderFirstPage,
         Switch::StretchLast,
         Switch::SpreadSystems,
+        Switch::DivideSystems,
         Switch::CommonTime,
         Switch::SectionFrame,
         Switch::TabRests,
@@ -184,6 +187,7 @@ impl Switch {
             Switch::HeaderFirstPage => "headerFirstPage",
             Switch::StretchLast => "stretchLastSystem",
             Switch::SpreadSystems => "spreadSystems",
+            Switch::DivideSystems => "divideSystems",
             Switch::CommonTime => "commonTime",
             Switch::SectionFrame => "sectionFrame",
             Switch::TabRests => "tabRests",
@@ -213,6 +217,7 @@ impl Switch {
             | Switch::HeaderFirstPage
             | Switch::StretchLast
             | Switch::SpreadSystems
+            | Switch::DivideSystems
             | Switch::CommonTime
             | Switch::SectionFrame
             | Switch::FlatBeams => false,

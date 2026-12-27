@@ -19,7 +19,7 @@ use std::ops::Range;
 use model::{Amount, Score, Stylesheet, Switch};
 
 use crate::Layout;
-use crate::display::DisplayList;
+use crate::display::{DisplayList, color};
 use crate::drawing::Canvas;
 use crate::page_text::{self, Line};
 
@@ -107,10 +107,24 @@ pub(crate) struct Sheets {
     pub(crate) opening: (DisplayList, f32),
 }
 
+/// The strokes between two systems (#810): how far they go to the left of the staves, how wide
+/// and high both are together, how thick each is (measured upright) and how far the second one
+/// is below the first.
+const DIVIDER_LEFT: f32 = 1.2;
+const DIVIDER_WIDTH: f32 = 5.0;
+const DIVIDER_HEIGHT: f32 = 4.0;
+const DIVIDER_THICKNESS: f32 = 0.8;
+const DIVIDER_APART: f32 = 1.2;
+
 /// Puts systems of these heights on pages: as many on each as fit between its margins, with
 /// `gap` between them. `opening` is what the first page has above its first system.
 fn paginate(style: &Stylesheet, frame: &Frame, opening: f32, heights: &[f32]) -> Vec<Sheet> {
     let gap = style.amount(Amount::SystemGap);
+    let gap = if style.switch(Switch::DivideSystems) {
+        gap.max(DIVIDER_HEIGHT)
+    } else {
+        gap
+    };
     let mut sheets = Vec::new();
     let mut sheet = Sheet {
         systems: 0..0,
@@ -275,8 +289,8 @@ impl Layout {
     }
 
     /// Everything on page `page` that isn't music, from the page's top left corner: header
-    /// and footer, the names of the tracks, and on the first page the title block and the
-    /// list of chords.
+    /// and footer, the names of the tracks, the strokes between the systems, and on the first
+    /// page the title block and the list of chords.
     pub fn page_text(&self, score: &Score, page: usize) -> DisplayList {
         let mut list = DisplayList::default();
         let Some(paper) = self.paper() else {
@@ -306,7 +320,30 @@ impl Layout {
         for (index, top) in sheet.systems.clone().zip(&sheet.tops) {
             self.draw_names(score, index, [frame.left, *top], &mut list);
         }
+        if style.switch(Switch::DivideSystems) {
+            self.draw_dividers(sheet, frame.left, &mut list);
+        }
         list
+    }
+
+    /// Draws two slanted strokes at the start of the staves, in the middle between every two
+    /// systems of a sheet.
+    fn draw_dividers(&self, sheet: &Sheet, left: f32, list: &mut DisplayList) {
+        for (k, tops) in sheet.tops.windows(2).enumerate() {
+            let above = sheet.systems.start + k;
+            let (Some(placement), Some(below), &[top, next]) =
+                (self.placement(above), self.systems().get(above + 1), tops)
+            else {
+                continue;
+            };
+            let middle = (top + placement.height() + next) / 2.0;
+            let x = left + below.indent - DIVIDER_LEFT;
+            let rise = (DIVIDER_HEIGHT - DIVIDER_APART - DIVIDER_THICKNESS) / 2.0;
+            for y in [middle - DIVIDER_APART / 2.0, middle + DIVIDER_APART / 2.0] {
+                let end = x + DIVIDER_WIDTH;
+                list.beam(x, y + rise, end, y - rise, DIVIDER_THICKNESS, color::INK);
+            }
+        }
     }
 
     /// The characters in the texts of the pages that are drawn as `?`, because no font has

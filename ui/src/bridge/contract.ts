@@ -229,6 +229,10 @@ export interface Transport {
   /** Hands over the files of a finished export: the desktop app has written them where the
    * user said; a browser downloads them. */
   deliverExport(files: string[]): Promise<void>;
+  /** Whether `openExport` works: the desktop app can, a page in a browser can't. */
+  readonly opensExports: boolean;
+  /** Opens the file the finished export wrote, or its folder. */
+  openExport(what: "file" | "folder"): Promise<void>;
   /** Measurements for whoever started the app (printed by the desktop app). */
   report(kind: string, data: unknown): Promise<void>;
   // Editing (M2)

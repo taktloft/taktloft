@@ -40,6 +40,16 @@ pub trait Host: Send + Sync {
     /// The folder for an export of several files, starting in `start`: `Ok(None)` if the user
     /// cancelled.
     fn export_folder(&self, start: Option<&Path>) -> Result<Option<PathBuf>, Failure>;
+    /// Opens a file an export has written with the program the system has for it, or shows it
+    /// in its folder (#812).
+    fn open_export(&self, file: &Path, how: OpenExport) -> Result<(), Failure>;
+}
+
+/// What [`Host::open_export`] opens.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OpenExport {
+    File,
+    Folder,
 }
 
 /// What is saved.

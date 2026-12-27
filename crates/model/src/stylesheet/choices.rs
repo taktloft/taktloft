@@ -76,7 +76,7 @@ impl Choice {
     /// The value it has in a song that doesn't set it.
     pub fn default_option(self) -> &'static str {
         match self {
-            Choice::TrackNames => "first",
+            Choice::TrackNames => "every",
             Choice::BarNumbering => "every",
             Choice::ChordPlace => "above",
             Choice::ChordSize | Choice::ChordListSize => "medium",

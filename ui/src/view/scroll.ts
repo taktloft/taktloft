@@ -4,6 +4,7 @@
 // Scrolling: the camera's position and its limits.
 
 import { ViewLookup } from "./lookup";
+import { systemsOf } from "./pages";
 
 export abstract class ViewScroll extends ViewLookup {
   /**
@@ -54,6 +55,18 @@ export abstract class ViewScroll extends ViewLookup {
   /** Scrolls to world position (x, y), within the same limits as `scrollBy`. */
   scrollTo(x: number, y: number): void {
     this.scrollBy(x - this.x, y - this.y);
+  }
+
+  /** The first bar on page `page` (0-based); null without such a page. */
+  firstBarOf(page: number): number | null {
+    if (!this.paper?.pages[page]) return null;
+    return this.systems[systemsOf(this.paper, page)[0]]?.first ?? null;
+  }
+
+  /** Scrolls to the top of page `page` (0-based), as far as the pages go. */
+  scrollToPage(page: number): void {
+    const place = this.paper?.pages[page];
+    if (place) this.scrollTo(place.x - 1, place.y - 1);
   }
 
   /**
