@@ -35,6 +35,7 @@ impl Builder<'_, '_> {
                 continue;
             }
             self.row(self.shapes[run[0]].staff, Row::Notes);
+            self.voice_of(run[0]);
             let beat = |s: usize| self.slots[self.shapes[s].slot].beat;
             let mut slurs = Vec::new();
             let mut k = 0;
@@ -61,6 +62,7 @@ impl Builder<'_, '_> {
                 }
             }
         }
+        self.display.voice = 0;
     }
 
     fn other_staves_show_notes(&self, staff: StaffLayout) -> bool {
