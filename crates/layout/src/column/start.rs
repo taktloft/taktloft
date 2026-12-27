@@ -44,6 +44,7 @@ fn start_of_system(cx: &Context, index: usize) -> Column {
         show_clef: true,
         key,
         time: None,
+        free: false,
     };
     let layout = cx.layout;
     for (k, staff) in layout.staves.iter().copied().enumerate() {

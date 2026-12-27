@@ -174,6 +174,7 @@ impl Builder<'_, '_> {
     pub(super) fn draw_links(&mut self, x: &[f32], width: f32, runs: &[Vec<usize>]) {
         for run in runs {
             self.row(self.shapes[run[0]].staff, Row::Notes);
+            self.voice_of(run[0]);
             for (i, &s) in run.iter().enumerate() {
                 let slot = &self.slots[self.shapes[s].slot];
                 let (beat, at, previous, next) =
@@ -226,6 +227,7 @@ impl Builder<'_, '_> {
                 }
             }
         }
+        self.display.voice = 0;
     }
 
     /// How the notes of `beat` connect to those of `next`: (the note, its partner, the link).
@@ -434,6 +436,7 @@ impl Builder<'_, '_> {
                 })
                 .collect();
             self.row(first.staff, Row::Notes);
+            self.voice_of(run[0]);
             let groups = tuplet_groups(&beats);
             // How far up and down the inner ones of each beat reach.
             let mut inner = vec![(f32::MAX, f32::MIN); run.len()];
@@ -447,6 +450,7 @@ impl Builder<'_, '_> {
                 inner.fill(drawn);
             }
         }
+        self.display.voice = 0;
     }
 
     /// Draws a tuplet's number and bracket clear of what the tuplets inside it take (top and

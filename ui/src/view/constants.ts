@@ -16,3 +16,6 @@ export const ZOOM_MAX = 6.25;
 export const USUAL_SPACE_MM = 1.75;
 /** The continuous page view: space around the systems, in staff spaces. */
 export const PAGE_MARGIN = 2;
+/** The band between two systems of the continuous page view (#793), in the middle of the space
+ * between them, which it is added to. */
+export const SYSTEM_BAND = 1.5;

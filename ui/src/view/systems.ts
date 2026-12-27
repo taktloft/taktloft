@@ -5,16 +5,24 @@
 // engine sends it with where the system's staves are inside it; the view only stacks them.
 
 import type { Staff, System, SystemInfo } from "../bridge/protocol";
-import { PAGE_MARGIN } from "./constants";
+import { PAGE_MARGIN, SYSTEM_BAND } from "./constants";
 
-/** Gives each system its place below the one before, with `gap` between them. */
+/** Gives each system its place below the one before, with `gap` and the band between them. */
 export function stackSystems(systems: SystemInfo[], gap: number): void {
   let top = PAGE_MARGIN;
   for (const system of systems) {
     system.top = top;
     system.left = PAGE_MARGIN;
-    top += system.height + gap;
+    top += system.height + gap + SYSTEM_BAND;
   }
+}
+
+/** Top and bottom of the band above system `k`, in the middle between it and the one before. */
+export function bandAbove(systems: SystemInfo[], k: number): [number, number] | null {
+  const [above, below] = [systems[k - 1], systems[k]];
+  if (!above || !below) return null;
+  const middle = (above.top + above.height + below.top) / 2;
+  return [middle - SYSTEM_BAND / 2, middle + SYSTEM_BAND / 2];
 }
 
 /** The system at world y, the gap below it included: the last one below the end, -1 above the

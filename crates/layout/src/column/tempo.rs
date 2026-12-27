@@ -116,8 +116,8 @@ impl Mark {
 }
 
 impl Builder<'_, '_> {
-    /// The marks of this column in time order, those of feel and free time after a tempo at
-    /// the same place.
+    /// The marks of this column in time order, those of the feel after a tempo at the same
+    /// place.
     fn tempo_row(&self) -> Vec<(Rational, Entry)> {
         let mut entries: Vec<(Rational, Entry)> = self
             .tempo_marks()
@@ -129,9 +129,6 @@ impl Builder<'_, '_> {
         }
         let score = self.cx.score;
         let mut marks = Vec::new();
-        if feel::free_time_begins(score, self.index) {
-            marks.push(vec![Part::Text(feel::FREE_TIME.to_string())]);
-        }
         marks.extend(feel::new_feel(score, self.index).map(|feel| feel.parts()));
         let at = entries.partition_point(|&(time, _)| time <= self.t0);
         let marks = marks.into_iter().map(|m| (self.t0, Entry::Parts(m)));

@@ -13,9 +13,11 @@ import {
   ROLE_PAPER_EDGE,
   ROLE_SELECTION,
   ROLE_STAFF_LINE,
+  type Writing,
 } from "../renderer";
 import type { GhostDuration } from "./types";
 import { ViewRelayout } from "./relayout";
+import { bandAbove } from "./systems";
 
 const STAFF_LINE = 0.13;
 
@@ -42,6 +44,7 @@ export abstract class ViewDraw extends ViewRelayout {
     if (this.isPage) {
       this.drawPaper(columns);
       const [firstSystem, lastSystem] = this.visibleSystems();
+      if (!this.paper) this.drawBands(firstSystem, lastSystem + 1);
       for (let k = firstSystem; k <= lastSystem; k++) {
         const info = this.systems[k];
         if (!info) continue;
@@ -73,9 +76,31 @@ export abstract class ViewDraw extends ViewRelayout {
     this.drawGestures();
     this.drawCursor();
     this.drawPlayhead();
-    this.renderer.draw(this.camera(), this.background, columns, this.visibleStaves(), this.overlay, this.overlayGlyphs);
+    this.renderer.draw(this.camera(), this.background, columns, this.visibleStaves(), this.overlay, this.overlayGlyphs, this.writing());
     for (const listener of this.cameraListeners) listener();
     if (missing) this.fetchMissing();
+  }
+
+  /** The voice at the cursor and the staves it is on: the notes of the other voices there are
+   * grey (#792), but not while the song plays. */
+  writing(): Writing | null {
+    const model = this.cursor && this.system?.modelStaves[this.cursor.staff];
+    if (!this.cursor || !model || this.playhead !== null) return null;
+    const staves = [model.standard, model.tab].filter((k) => k >= 0);
+    if (staves.length === 0) return null;
+    return { voice: this.cursor.voice + 1, staves: [Math.min(...staves), Math.max(...staves)] };
+  }
+
+  /** In the continuous page view: a band as the desk around pages between two systems (#793). */
+  private drawBands(first: number, last: number): void {
+    const right = this.x + this.widthInStaffSpaces;
+    const edge = 1 / this.scale;
+    for (let k = first; k <= last; k++) {
+      const band = bandAbove(this.systems, k);
+      if (!band) continue;
+      this.background.push(this.x, band[0] - edge, right, band[1] + edge, 0, ROLE_PAPER_EDGE, 2);
+      this.background.push(this.x, band[0], right, band[1], 0, ROLE_DESK, 2);
+    }
   }
 
   /** On paper: the desk, the sheets in view and their texts. */

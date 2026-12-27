@@ -22,7 +22,9 @@ export const ROLE_GHOST = 16;
 export const ROLE_PAPER = 7;
 export const ROLE_DESK = 17;
 export const ROLE_PAPER_EDGE = 18;
-const ROLE_COUNT = 19;
+/** Notes, stems and rests of the voices that aren't being written (#792). */
+export const ROLE_OTHER_VOICE = 19;
+const ROLE_COUNT = 20;
 
 type Rgba = [number, number, number, number];
 
@@ -66,6 +68,7 @@ export const LIGHT = theme(
     16: hex("#1b1b1f", 0.3), // ghost rest
     17: hex("#d9d9df"), // around the pages
     18: hex("#b9b9c2"), // edge of a page
+    19: hex("#8d8d8f"), // other voices
   },
   hex("#ffffff"),
 );
@@ -92,9 +95,21 @@ export const DARK = theme(
     16: hex("#e4e4e8", 0.32),
     17: hex("#0f1013"),
     18: hex("#3a3b43"),
+    19: hex("#808185"),
   },
   hex("#1c1d21"),
 );
+
+/** Whether an item (of voice `a_voice`, 0: none) belongs to a voice that isn't being written,
+ * on the staves being written on: the instances from `u_written.x` up to `u_written.y`. */
+const OTHER_VOICE = `
+layout(location = 4) in uint a_voice;
+uniform uint u_voice;                    // the voice being written, 0: all look the same
+uniform highp ivec2 u_written;
+bool otherVoice() {
+  return u_voice != 0u && a_voice != 0u && a_voice != u_voice &&
+    gl_InstanceID >= u_written.x && gl_InstanceID < u_written.y;
+}`;
 
 const GLYPH_VS = `#version 300 es
 layout(location = 0) in vec2 a_corner;
@@ -111,7 +126,14 @@ uniform vec4 u_palette[${ROLE_COUNT}];
 out vec2 v_uv;
 out vec4 v_color;
 out float v_pxRange;
+uniform bool u_others;                   // draw only the other voices, or only the rest
+${OTHER_VOICE}
 void main() {
+  bool other = otherVoice();
+  if (other != u_others) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    return;
+  }
   vec4 cell = texelFetch(u_table, ivec2(int(a_glyph) * 2, 0), 0);
   vec4 plane = texelFetch(u_table, ivec2(int(a_glyph) * 2 + 1, 0), 0);
   float size = a_item.z;
@@ -123,7 +145,7 @@ void main() {
   v_uv = (cell.xy + a_corner * cell.zw) / u_atlasSize;
   float quadPx = (plane.z - plane.x) * size * u_scale;
   v_pxRange = max(u_range * quadPx / max(cell.z, 1.0), 1.0);
-  v_color = u_palette[a_color];
+  v_color = u_palette[other ? ${ROLE_OTHER_VOICE}u : a_color];
 }`;
 
 const GLYPH_FS = `#version 300 es
@@ -154,11 +176,14 @@ uniform vec4 u_palette[${ROLE_COUNT}];
 out float v_distance;
 out float v_half;
 out vec4 v_color;
+${OTHER_VOICE}
 void main() {
   vec2 p1 = u_origin + a_points.xy * u_scale;
   vec2 p2 = u_origin + a_points.zw * u_scale;
   float thickness = a_thickness * u_scale;
-  vec4 color = u_palette[a_style.x];
+  // The page colour behind a fret number stays.
+  bool grey = a_style.x != ${ROLE_PAPER}u && otherVoice();
+  vec4 color = u_palette[grey ? ${ROLE_OTHER_VOICE}u : a_style.x];
   vec2 px;
   if (a_style.y == 2u) {
     // Rectangle: no smoothing, it is drawn in the page colour or as a highlight.
@@ -211,9 +236,17 @@ interface ColumnBuffers {
   quadBands: Uint32Array;
 }
 
-interface Program {
+interface Program<U extends string> {
   program: WebGLProgram;
-  uniforms: Record<string, WebGLUniformLocation | null>;
+  uniforms: Record<U, WebGLUniformLocation | null>;
+}
+type QuadUniform = "u_origin" | "u_scale" | "u_viewport" | "u_palette" | "u_voice" | "u_written";
+type GlyphUniform = QuadUniform | "u_atlasSize" | "u_range" | "u_table" | "u_atlas" | "u_others";
+
+/** The voice being written (from 1 on) and the drawn staves (first, last) it is written on. */
+export interface Writing {
+  voice: number;
+  staves: [number, number];
 }
 
 export interface Camera {
@@ -345,8 +378,8 @@ export class NoRenderer implements Renderer {
 /** Draws the score with WebGL2; the constructor throws without it. */
 export class GlRenderer {
   private readonly gl: WebGL2RenderingContext;
-  private readonly glyphProgram: Program;
-  private readonly quadProgram: Program;
+  private readonly glyphProgram: Program<GlyphUniform>;
+  private readonly quadProgram: Program<QuadUniform>;
   private readonly corners: WebGLBuffer;
   private atlasTexture: WebGLTexture | null = null;
   private tableTexture: WebGLTexture | null = null;
@@ -373,8 +406,11 @@ export class GlRenderer {
     this.info = String(debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
     this.glyphProgram = this.program(GLYPH_VS, GLYPH_FS, [
       "u_origin", "u_scale", "u_viewport", "u_atlasSize", "u_range", "u_table", "u_atlas", "u_palette",
+      "u_voice", "u_written", "u_others",
     ]);
-    this.quadProgram = this.program(QUAD_VS, QUAD_FS, ["u_origin", "u_scale", "u_viewport", "u_palette"]);
+    this.quadProgram = this.program(QUAD_VS, QUAD_FS, [
+      "u_origin", "u_scale", "u_viewport", "u_palette", "u_voice", "u_written",
+    ]);
     this.corners = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.corners);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
@@ -383,7 +419,7 @@ export class GlRenderer {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
 
-  private program(vs: string, fs: string, uniforms: string[]): Program {
+  private program<U extends string>(vs: string, fs: string, uniforms: U[]): Program<U> {
     const gl = this.gl;
     const compile = (type: number, source: string) => {
       const shader = gl.createShader(type)!;
@@ -401,7 +437,7 @@ export class GlRenderer {
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
       throw new Error(`program: ${gl.getProgramInfoLog(program)}`);
     }
-    const locations: Record<string, WebGLUniformLocation | null> = {};
+    const locations = {} as Program<U>["uniforms"];
     for (const name of uniforms) locations[name] = gl.getUniformLocation(program, name);
     return { program, uniforms: locations };
   }
@@ -430,7 +466,7 @@ export class GlRenderer {
     const glyphVao = gl.createVertexArray()!;
     gl.bindVertexArray(glyphVao);
     this.bindCorners();
-    for (let a = 1; a <= 3; a++) {
+    for (let a = 1; a <= 4; a++) {
       gl.enableVertexAttribArray(a);
       gl.vertexAttribDivisor(a, 1);
     }
@@ -440,7 +476,7 @@ export class GlRenderer {
     const quadVao = gl.createVertexArray()!;
     gl.bindVertexArray(quadVao);
     this.bindCorners();
-    for (let a = 1; a <= 3; a++) {
+    for (let a = 1; a <= 4; a++) {
       gl.enableVertexAttribArray(a);
       gl.vertexAttribDivisor(a, 1);
     }
@@ -461,6 +497,7 @@ export class GlRenderer {
     gl.vertexAttribPointer(1, 3, gl.FLOAT, false, GLYPH_BYTES, base);
     gl.vertexAttribIPointer(2, 1, gl.UNSIGNED_SHORT, GLYPH_BYTES, base + 12);
     gl.vertexAttribIPointer(3, 1, gl.UNSIGNED_BYTE, GLYPH_BYTES, base + 14);
+    gl.vertexAttribIPointer(4, 1, gl.UNSIGNED_BYTE, GLYPH_BYTES, base + 15);
   }
 
   private pointQuads(buffer: WebGLBuffer, first: number): void {
@@ -470,6 +507,7 @@ export class GlRenderer {
     gl.vertexAttribPointer(1, 4, gl.FLOAT, false, QUAD_BYTES, base);
     gl.vertexAttribPointer(2, 1, gl.FLOAT, false, QUAD_BYTES, base + 16);
     gl.vertexAttribIPointer(3, 2, gl.UNSIGNED_BYTE, QUAD_BYTES, base + 20);
+    gl.vertexAttribIPointer(4, 1, gl.UNSIGNED_BYTE, QUAD_BYTES, base + 22);
   }
 
   private bindCorners(): void {
@@ -550,7 +588,8 @@ export class GlRenderer {
   /**
    * Draws a frame: the background quads (staff lines), then for every visible column the
    * quads and glyphs of the staves `bands` (first, last), then the overlay (cursor).
-   * `columns` are (index, world x of its left edge, world y of its top).
+   * `columns` are (index, world x of its left edge, world y of its top). `writing`: the
+   * other voices on its staves are grey.
    */
   draw(
     camera: Camera,
@@ -559,6 +598,7 @@ export class GlRenderer {
     bands: [number, number],
     overlay: QuadBatch,
     overlayGlyphs?: GlyphBatch,
+    writing: Writing | null = null,
   ): void {
     const range = (starts: Uint32Array, count: number): [number, number] => {
       if (starts.length === 0) return [0, count];
@@ -567,6 +607,12 @@ export class GlRenderer {
       return [starts[first], starts[last]];
     };
     const gl = this.gl;
+    /** The items of the staves being written on, counted from the first one drawn. */
+    const written = (starts: Uint32Array, first: number, end: number): [number, number] => {
+      if (!writing || starts.length === 0) return [0, 0];
+      const at = (k: number) => Math.min(Math.max(starts[Math.min(k, starts.length - 1)] ?? first, first), end) - first;
+      return [at(writing.staves[0]), at(writing.staves[1] + 1)];
+    };
     const palette = new Float32Array(this.theme.roles.flat());
     gl.viewport(0, 0, camera.width, camera.height);
     const [r, g, b] = this.theme.background;
@@ -584,13 +630,16 @@ export class GlRenderer {
     gl.uniform1f(q.uniforms.u_scale, camera.scale);
     gl.uniform2f(q.uniforms.u_viewport, camera.width, camera.height);
     gl.uniform4fv(q.uniforms.u_palette, palette);
+    gl.uniform1ui(q.uniforms.u_voice, 0);
     this.drawBatch(background, origin(0), q);
+    gl.uniform1ui(q.uniforms.u_voice, writing?.voice ?? 0);
     for (const [index, x, y] of columns) {
       const buffers = this.columns.get(index);
       if (!buffers) continue;
       const [first, end] = range(buffers.quadBands, buffers.quadCount);
       if (end <= first) continue;
       gl.uniform2f(q.uniforms.u_origin, ...origin(x, y));
+      gl.uniform2i(q.uniforms.u_written, ...written(buffers.quadBands, first, end));
       gl.bindVertexArray(buffers.quadVao);
       this.pointQuads(buffers.quadBuffer, first);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, end - first);
@@ -611,6 +660,8 @@ export class GlRenderer {
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, this.tableTexture);
       gl.uniform1i(p.uniforms.u_table, 1);
+      gl.uniform1ui(p.uniforms.u_voice, writing?.voice ?? 0);
+      gl.uniform1i(p.uniforms.u_others, 0);
       for (const [index, x, y] of columns) {
         const buffers = this.columns.get(index);
         if (!buffers) continue;
@@ -619,17 +670,27 @@ export class GlRenderer {
         gl.uniform2f(p.uniforms.u_origin, ...origin(x, y));
         gl.bindVertexArray(buffers.glyphVao);
         this.pointGlyphs(buffers.glyphBuffer, first);
+        const [from, to] = written(buffers.glyphBands, first, end);
+        gl.uniform2i(p.uniforms.u_written, from, to);
+        if (to > from) {
+          // The other voices first: where two notes share a place, the one being written shows.
+          gl.uniform1i(p.uniforms.u_others, 1);
+          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, to);
+          gl.uniform1i(p.uniforms.u_others, 0);
+        }
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, end - first);
       }
     }
 
     // The overlay on top.
     gl.useProgram(q.program);
+    gl.uniform1ui(q.uniforms.u_voice, 0);
     this.drawBatch(overlay, origin(0), q);
     if (this.atlas && overlayGlyphs && overlayGlyphs.count > 0) {
       // The glyph program's uniforms and textures are still set from the columns.
       const p = this.glyphProgram;
       gl.useProgram(p.program);
+      gl.uniform1ui(p.uniforms.u_voice, 0);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.overlay.glyphBuffer);
       gl.bufferData(gl.ARRAY_BUFFER, overlayGlyphs.bytes(), gl.DYNAMIC_DRAW);
       gl.uniform2f(p.uniforms.u_origin, ...origin(0));
@@ -639,7 +700,7 @@ export class GlRenderer {
     gl.bindVertexArray(null);
   }
 
-  private drawBatch(batch: QuadBatch, origin: [number, number], q: Program): void {
+  private drawBatch(batch: QuadBatch, origin: [number, number], q: Program<QuadUniform>): void {
     if (batch.count === 0) return;
     const gl = this.gl;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.overlay.quadBuffer);

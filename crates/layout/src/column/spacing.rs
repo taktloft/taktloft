@@ -19,16 +19,12 @@ impl<'a> Builder<'a, '_> {
         };
         let time = match previous {
             // Free time has no meter.
-            None if master.free_time => None,
+            _ if master.free_time => None,
             // Where free time ends, the meter is written again.
-            Some(p)
-                if p.time_signature == master.time_signature
-                    && (!p.free_time || master.free_time) =>
-            {
-                None
-            }
+            Some(p) if p.time_signature == master.time_signature && !p.free_time => None,
             _ => Some(master.time_signature),
         };
+        let free = feel::free_time_begins(score, self.index);
         let clef_width = if show_clef { CLEF_WIDTH } else { 0.0 };
         let key_width = key.map_or(0.0, key_signature_width);
         // Room for the master time signature, and for the time signature of a meter region's
@@ -41,7 +37,8 @@ impl<'a> Builder<'a, '_> {
             .fold(0.0, f32::max);
         let time_width = time
             .map_or(0.0, |t| time_signature_width(self.style(), t, MUSIC) + 1.0)
-            .max(local_width);
+            .max(local_width)
+            .max(if free { feel::free_width() + 1.0 } else { 0.0 });
         // A start repeat sign comes after clef, key and time signature at the start of the
         // song, and right at the bar line elsewhere.
         let repeat_width = self.repeat_start_width();
@@ -68,6 +65,7 @@ impl<'a> Builder<'a, '_> {
             show_clef,
             key,
             time,
+            free,
         }
     }
 

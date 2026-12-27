@@ -99,9 +99,18 @@ const point = (n) =>
   }, n);
 await page.mouse.move(...(await point(1)));
 check("the pointer shows that a text can be edited", (await page.evaluate(() => window.taktloft.view.canvas.style.cursor)) === "text");
+// One click does nothing: the field stays closed, the cursor and the selection stay (#794).
+await page.evaluate(() => window.taktloft.editorApi.selectBars(2, 2));
+await settled();
+const where = () => page.evaluate(() => [window.taktloft.view.cursor.column, window.taktloft.view.cursor.beat?.join(), window.taktloft.view.selection !== null]);
+const stood = await where();
 await page.mouse.click(...(await point(1)));
+await page.waitForTimeout(500);
+check("a click on a text doesn't open it", !(await isOpen()));
+check("and moves nothing", JSON.stringify(await where()) === JSON.stringify(stood) && stood[2], [stood, await where()]);
+await page.mouse.dblclick(...(await point(1)));
 await page.waitForFunction((f) => document.querySelector(f)?.value === "clean", FIELD);
-check("a click on a text opens it", await isOpen());
+check("a double-click opens it", await isOpen());
 const near = await page.evaluate((f) => {
   const { view } = window.taktloft;
   const text = view.columns.get(1).texts[1];
@@ -165,6 +174,27 @@ await fold.locator("summary").click();
 await fold.locator(".beat-text").fill("swell");
 await fold.locator(".beat-text").press("Enter");
 check("the row writes the text", await poll(async () => (await inspected()).beats.text === "swell"));
+await settled();
+await poll(async () => (await fold.locator(".beat-text").inputValue()) === "swell");
+// The page is never idle, as with a large song: the row must not wait for that.
+const lag = await page.evaluate(async () => {
+  let busy = true;
+  const hog = () => {
+    for (const end = performance.now() + 25; performance.now() < end; );
+    if (busy) requestAnimationFrame(hog);
+  };
+  requestAnimationFrame(hog);
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  const input = document.querySelector('[data-section="note.text"] .beat-text');
+  const start = performance.now();
+  window.taktloft.editorApi.goTo(0, 2);
+  while (input.value === "swell" && performance.now() - start < 3000) await new Promise((resolve) => setTimeout(resolve, 5));
+  busy = false;
+  return performance.now() - start;
+});
+check("the row follows the cursor at once, also while the page is busy", lag < 400, lag);
+await page.evaluate(() => window.taktloft.editorApi.goTo(0, 1));
+await settled();
 
 const length = page.locator('[data-field="strum-length"]');
 check("no strum, no sliders", (await length.count()) === 0);
@@ -193,9 +223,9 @@ check("which changes nothing yet", (await strum()).length === null, await strum(
 await page.mouse.up();
 check("letting go sets the length of all selected strums", await poll(async () => (await strum()).length === 960), await strum());
 const early = page.locator('[data-field="strum-early"]');
-await drag(early, 1.1);
+await drag(early, -0.1);
 await page.mouse.up();
-check("the position goes until the last string sounds on the beat", await poll(async () => (await strum()).early === 1000), await strum());
+check("to the left the strum is earlier, until the last string sounds on the beat", await poll(async () => (await strum()).early === 1000), await strum());
 await shot("strum");
 await page.locator("#score").focus();
 await page.keyboard.press("Control+z");
@@ -203,6 +233,45 @@ await settled();
 check("a drag is one step to undo", JSON.stringify(await strum()) === '{"length":960,"early":0}', await strum());
 await page.locator('[data-field="strum-natural"]').click();
 check("the length can be natural again", await poll(async () => (await strum()).length === null), await strum());
+// The panel shows an undo a moment later.
+await poll(async () => (await words("strum-early")) === "on the beat");
+await early.focus();
+await page.keyboard.press("ArrowLeft");
+check("the left arrow key makes it earlier", await poll(async () => (await strum()).early === 10), await strum());
+
+// A double-click resets its own slider, as one step (#796).
+await page.evaluate(() => window.taktloft.editorApi.set({ beatEffects: { strumLength: 480, strumEarly: 500 } }));
+await poll(async () => (await strum()).early === 500 && (await words("strum-early")).startsWith("50"));
+/** The middle of a slider's thumb, or a place beside it. */
+const thumb = async (slider, beside = 0) => {
+  await slider.scrollIntoViewIfNeeded();
+  const box = await slider.boundingBox();
+  const now = await slider.evaluate((e) => (e.value - e.min) / (e.max - e.min));
+  return [box.x + 8 + (now + beside) * (box.width - 16), box.y + box.height / 2];
+};
+await page.mouse.dblclick(...(await thumb(early, -0.2)));
+check("a double-click puts the strum on the beat", await poll(async () => JSON.stringify(await strum()) === '{"length":480,"early":0}'), await strum());
+await page.waitForTimeout(500);
+check("and it stays there", (await strum()).early === 0 && (await words("strum-early")) === "on the beat", await strum());
+await page.locator("#score").focus();
+await page.keyboard.press("Control+z");
+await settled();
+check("one undo takes it back", JSON.stringify(await strum()) === '{"length":480,"early":500}', await strum());
+await page.mouse.dblclick(...(await thumb(length)));
+check("a double-click makes the length natural", await poll(async () => JSON.stringify(await strum()) === '{"length":null,"early":500}'), await strum());
+// The button under it goes, which moves the other slider up.
+await page.locator('[data-field="strum-natural"]').waitFor({ state: "detached" });
+// One click still sets a value, also when the cursor goes on at once.
+await page.mouse.click(...(await thumb(early, 0.3)));
+const [x, y] = await page.evaluate(() => {
+  const box = window.taktloft.view.canvas.getBoundingClientRect();
+  return [box.left + box.width - 30, box.top + box.height - 30];
+});
+await page.mouse.click(x, y);
+await settled();
+await page.evaluate(() => window.taktloft.editorApi.selectBars(2, 2));
+const once = (await strum()).early;
+check("a click sets the value of the strums that were selected", once > 100 && once < 300, once);
 
 // ---- The Bar tab ---------------------------------------------------------------------------------------
 // The Note tab comes by itself when the cursor leaves the selected bars.

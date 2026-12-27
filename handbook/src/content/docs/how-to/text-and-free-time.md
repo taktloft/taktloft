@@ -6,7 +6,7 @@ description: Write words such as "with distortion" above a beat, and mark bars w
 ---
 
 Put the cursor on a beat, press <kbd>Shift</kbd>+<kbd>X</kbd>, type the text and press
-<kbd>Enter</kbd>. To change a text, click it. For bars without a meter, tick
+<kbd>Enter</kbd>. To change a text, double-click it. For bars without a meter, tick
 [**Free time**](#free-time) in the Edit panel's **Bar** tab.
 
 ## Text above a beat
@@ -48,8 +48,9 @@ The song keeps what you typed, and the window
 ## Free time
 
 Tick **Free time (no meter)** in the Edit panel's **Bar** tab for a bar that is played freely,
-such as a rubato intro. "Free time" is written above the first of several such bars. They have no
-time signature; the first bar with a meter after them shows its own again.
+such as a rubato intro. **FREE** stands on every staff of the first of several such bars, from top
+to bottom, where the time signature would be; the first bar with a meter after them shows its
+time signature again.
 
 The bar keeps its length: it still holds as many beats as its time signature says, and playback
 goes on at the tempo of the song.

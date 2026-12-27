@@ -204,6 +204,88 @@ fn a_chord_swells_on_one_channel() {
     assert_ne!(notes[0].1, notes[1].1);
 }
 
+/// A player's notes of a chord don't start on one frame. The later ones start as quietly as the
+/// first, and bent like it: they don't put the channel they share back to rest.
+#[test]
+fn a_chord_played_by_hand_starts_its_swell_quietly() {
+    let chord = |hairpin| {
+        song(&[
+            &[(WHOLE, Dynamic::P, hairpin, &[1, 2, 3], false)],
+            &[(WHOLE, Dynamic::FF, None, &[1], false)],
+        ])
+    };
+    let sequence = |score: &Score| {
+        let plan = Plan::new(score, 0, &soundfont()).unwrap();
+        // At a real rate, where the scatter is more than one frame.
+        let mut sequence = plan.sequences(score, 44_100.0, &[])[0].clone();
+        let mut out = Vec::with_capacity(1 << 16);
+        sequence.seek(0);
+        sequence.collect(0, 1_000_000, &mut out);
+        out
+    };
+    let mut score = chord(CRESCENDO);
+    score.tracks[0].humanize = model::Humanize::default();
+    let events = sequence(&score);
+    let mut level = [1.0f32; 16];
+    let mut starts = Vec::new();
+    for e in &events {
+        match e.kind {
+            EventKind::Expression { channel, value } => level[usize::from(channel)] = value,
+            EventKind::NoteOn {
+                channel, velocity, ..
+            } => starts.push((
+                e.frame,
+                channel,
+                gain(velocity) * level[usize::from(channel)],
+            )),
+            _ => {}
+        }
+    }
+    let chord = &starts[..3];
+    assert!(chord.iter().any(|n| n.0 != chord[0].0), "{chord:?}");
+    assert!(chord.iter().all(|n| n.1 == chord[0].1), "{chord:?}");
+    // p, give or take how evenly a player strikes.
+    for note in chord {
+        assert!((note.2 / gain(0.45) - 1.0).abs() < 0.15, "{chord:?}");
+    }
+    // Nor does the channel jump up afterwards: it only gets louder in small steps.
+    let levels: Vec<f32> = events
+        .iter()
+        .filter_map(|e| match e.kind {
+            EventKind::Expression { value, .. } => Some(value),
+            _ => None,
+        })
+        .collect();
+    let steps = levels.windows(2).map(|w| w[1] - w[0]);
+    assert!(
+        steps.into_iter().all(|s| (0.0..0.05).contains(&s)),
+        "{levels:?}"
+    );
+
+    // Bent up before the pick strikes: no note starts unbent.
+    let mut score = self::song(&[&[(WHOLE, Dynamic::P, None, &[1, 2, 3], false)]]);
+    score.tracks[0].humanize = model::Humanize::default();
+    let up = 2.0 * model::Bend::VALUE_PER_SEMITONE;
+    for note in &mut score.tracks[0].staves[0].bars[0].voices[0].beats[0].notes {
+        note.effects.bend = Some(model::Bend {
+            origin: (0.0, up),
+            middle1: (0.0, up),
+            middle2: (0.0, up),
+            destination: (100.0, up),
+        });
+    }
+    let mut bend = [0.0f32; 16];
+    let mut bends = Vec::new();
+    for e in &sequence(&score) {
+        match e.kind {
+            EventKind::PitchBend { channel, semitones } => bend[usize::from(channel)] = semitones,
+            EventKind::NoteOn { channel, .. } => bends.push(bend[usize::from(channel)]),
+            _ => {}
+        }
+    }
+    assert_eq!(bends, [2.0; 3]);
+}
+
 /// A SoundFont of one sustained sine, with the bundled font's velocity curve.
 pub(super) fn sine_font() -> Arc<synth::SoundFont> {
     fn chunk(id: &[u8; 4], body: &[u8]) -> Vec<u8> {

@@ -602,14 +602,15 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
       return;
     }
     const add = free && event.shiftKey;
-    // A click on a text above a staff opens it (when the button comes up: a drag selects).
-    const text = free || moveHeld(event) || event.detail > 1 ? null : view.textAt(x, y);
-    if (text) view.setCursor(text);
-    else if (hit) view.setCursor(hit.cursor);
-    if (!add) view.clearSelection();
+    // A click on a text above a staff does nothing (a double-click opens it), a drag selects.
+    const text = !free && !moveHeld(event) && view.textAt(x, y) !== null;
+    if (!text) {
+      if (hit) view.setCursor(hit.cursor);
+      if (!add) view.clearSelection();
+    }
     view.requestDraw();
     // A drag selects, wherever it starts (also on a note); Ctrl+drag on a note moves it.
-    gesture = hit?.note && moveHeld(event) ? { ...start, kind: "note", hit } : { ...start, kind: "band", free, add, hit, text: text !== null };
+    gesture = hit?.note && moveHeld(event) ? { ...start, kind: "note", hit } : { ...start, kind: "band", free, add, hit, text };
   });
 
   /** Where the drag started, in CSS pixels of the canvas as the view is scrolled now. */
@@ -699,7 +700,6 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
     if (!current?.dragging) {
       if (current?.kind === "band" && current.text) {
         view.requestDraw();
-        hooks.enterText();
         return;
       }
       // Alt+click on a note selects it; Shift+Alt+click adds it or takes it out.
@@ -767,6 +767,14 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
 
   canvas.addEventListener("dblclick", (event) => {
     const [x, y] = point(event);
+    const text = event.altKey || moveHeld(event) ? null : view.textAt(x, y);
+    if (text) {
+      view.setCursor(text);
+      view.clearSelection();
+      view.requestDraw();
+      hooks.enterText();
+      return;
+    }
     const hit = view.hit(x, y);
     const system = view.system;
     if (!hit || !system) return;

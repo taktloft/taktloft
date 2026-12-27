@@ -111,8 +111,7 @@
   },
   "src/renderer.ts": {
     "TS2322": 2,
-    "TS2345": 13,
-    "TS2769": 2
+    "TS2345": 1
   },
   "src/scrollbars.ts": {
     "TS2532": 1

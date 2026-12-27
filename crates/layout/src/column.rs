@@ -377,6 +377,8 @@ struct Header {
     show_clef: bool,
     key: Option<KeySignature>,
     time: Option<TimeSignature>,
+    /// Free time begins here: "FREE" where the time signature would be.
+    free: bool,
 }
 
 /// A note's slide into it and out of it, each as "rising" (from below, upwards) or not.

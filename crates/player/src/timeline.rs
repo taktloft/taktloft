@@ -420,6 +420,18 @@ impl Timeline {
             let ends = note.start + note.length + EFFECT_RELEASE;
             let peak = curve.swell_peak(from, to).max(f64::MIN_POSITIVE);
             let struck = (f64::from(note.velocity) * peak).min(1.0) as f32;
+            // In the steps of CC 11, whose square is the gain.
+            let steps = |t: f64, alone: bool| {
+                let swell = if alone {
+                    (curve.swell_at(t) / peak).powf(with.velocity_power)
+                } else {
+                    1.0
+                };
+                ((curve.volume_at(t) * swell).sqrt() * 127.0).round() as i32
+            };
+            let cents = |t: f64| (curve.pitch_at(t) * 100.0).round() as i32;
+            let bend_to = |cents: i32| ControlKind::PitchBend(cents as f32 / 100.0);
+            let level_to = |steps: i32| ControlKind::Expression((steps as f32 / 127.0).powi(2));
             chords.retain(|c| note.start - c.start < CHORD_SCATTER);
             let key = 1u128 << (note.key & 127);
             if let Some(chord) = chords.iter_mut().find(|c| {
@@ -432,6 +444,16 @@ impl Timeline {
                 *free = free.max(ends);
                 note.channel = chord.channel;
                 note.velocity = struck;
+                // A note without controls of its own puts its channel back to rest, and a
+                // player's chord doesn't start on one frame: it would start with a burst.
+                let t = (from + (note.start - chord.start) * self.speed).min(to);
+                for kind in [bend_to(cents(t)), level_to(steps(t, true))] {
+                    controls.push(Control {
+                        time: note.start,
+                        channel: note.channel,
+                        kind,
+                    });
+                }
                 continue;
             }
             let channel = EFFECT_CHANNELS
@@ -452,36 +474,27 @@ impl Timeline {
             } else if !curve.bends() && !curve.fades() {
                 continue;
             }
-            let loudness = |t: f64| {
-                let swell = if channel.is_some() {
-                    (curve.swell_at(t) / peak).powf(with.velocity_power)
-                } else {
-                    1.0
-                };
-                curve.volume_at(t) * swell
-            };
             let step = CONTROL_STEP * self.speed;
             let at = |t: f64| note.start + (t - from) / self.speed;
             let (mut bend, mut level) = (None, None);
             let mut t = from;
             loop {
-                let cents = (curve.pitch_at(t) * 100.0).round() as i32;
+                let cents = cents(t);
                 if bend != Some(cents) {
                     bend = Some(cents);
                     controls.push(Control {
                         time: at(t),
                         channel: note.channel,
-                        kind: ControlKind::PitchBend(cents as f32 / 100.0),
+                        kind: bend_to(cents),
                     });
                 }
-                // In the steps of CC 11, whose square is the gain.
-                let steps = (loudness(t).sqrt() * 127.0).round() as i32;
+                let steps = steps(t, channel.is_some());
                 if level != Some(steps) {
                     level = Some(steps);
                     controls.push(Control {
                         time: at(t),
                         channel: note.channel,
-                        kind: ControlKind::Expression((steps as f32 / 127.0).powi(2)),
+                        kind: level_to(steps),
                     });
                 }
                 if t >= to {

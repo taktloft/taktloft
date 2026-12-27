@@ -85,6 +85,8 @@ quintuplet that become the triplet, click **▾** at the end of the note values 
 
 A bar has up to four voices. <kbd>Ctrl</kbd>+<kbd>1</kbd> to <kbd>Ctrl</kbd>+<kbd>4</kbd> move
 the cursor to that voice, to its nearest beat or its end slot; typing there starts the voice.
+On the track you write on, the notes, stems and rests of the other voices are grey, in tab and
+notation; not while the song plays, in print or in a PDF file.
 
 ## Effects
 
@@ -133,8 +135,10 @@ them; each drag is one undo step.
 - **Strum length:** the time from the first to the last string, from very short to a quarter
   note, shown as a note value and in milliseconds. **Natural length** goes back to the speed of a
   hand, which is what a new strum has.
-- **Strum position:** at the left the first string sounds on the beat, at the right the last one
-  does, so the strum begins before the beat.
+- **Strum position:** at the right the first string sounds on the beat, which is what a new strum
+  has. Further left the strum begins earlier, until at the left the last string sounds on the beat.
+
+Double-click a slider to reset it.
 
 ## Dynamics
 

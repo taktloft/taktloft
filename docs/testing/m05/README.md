@@ -60,7 +60,8 @@ click the bar in the track overview.
 
 ## The score
 
-Choose **Continuous scroll** in the dropdown right of **View**.
+Choose **Continuous scroll** in the dropdown right of **View**. A grey band separates each line of
+music from the next.
 
 ### Nothing overlaps (#167)
 
@@ -69,6 +70,9 @@ Choose **Continuous scroll** in the dropdown right of **View**.
       touches another.
 - [ ] Bar 10: under the low notes come *p*, the hairpin and *ff*, then two straight lines of words.
 - [ ] Bar 11: a tie of the upper voice, over a higher note of the lower voice.
+- [ ] Click the first note of bar 11, then press <kbd>Ctrl</kbd>+<kbd>2</kbd> and <kbd>Ctrl</kbd>+<kbd>1</kbd>:
+      the notes of the voice you don't write in are grey on the Guitar's tab and notation (#792). Press
+      <kbd>Space</kbd>: nothing is grey while it plays. The print preview shows all notes black.
 - [ ] Bar 12: the ending "1." is above the chord; the bracket of the triplet is above the high note.
 - [ ] Bars 43–50: bend, vibrato, slide (43); P.M. and dead notes (44); H, P and let ring (45); trill
       and tremolo picking (46); harmonics, a grace note, a dip with the whammy bar (47); staccato,
@@ -82,6 +86,9 @@ Choose **Continuous scroll** in the dropdown right of **View**.
       where it is on the screen. <kbd>Ctrl</kbd>+<kbd>Z</kbd>.
 - [ ] Press <kbd>V</kbd> for the horizontal line and type frets from 0 to 12 in a few bars: the staves
       don't move up or down. Undo it.
+- [ ] Still in the horizontal line, look at bars 1–8: texts, chord names and "let ring" stand close to
+      their staves, bar by bar, and the dashed line after "let ring" keeps one height (#791). Scroll
+      to the end: the staves keep their distances.
 
 ### Even lines (#168)
 
@@ -99,8 +106,8 @@ Choose **Continuous scroll** in the dropdown right of **View**.
       1×" is offered. <kbd>↓</kbd>, <kbd>Enter</kbd>: the text is on the score.
 - [ ] <kbd>Shift</kbd>+<kbd>X</kbd> again, change the text, <kbd>Tab</kbd>: it is kept and the field is
       above the next note. Type something, <kbd>Esc</kbd>: that note has no text.
-- [ ] Click the text "rubato" in bar 6: the field opens with it. Empty it, <kbd>Enter</kbd>: it is gone.
-      <kbd>Ctrl</kbd>+<kbd>Z</kbd> brings it back.
+- [ ] Click the text "rubato" in bar 6: nothing happens. Double-click it: the field opens with it. Empty
+      it, <kbd>Enter</kbd>: it is gone. <kbd>Ctrl</kbd>+<kbd>Z</kbd> brings it back.
 - [ ] Double-click bar 5, <kbd>Ctrl</kbd>+<kbd>C</kbd>, click bar 26, <kbd>Ctrl</kbd>+<kbd>V</kbd>: the
       four texts come along. Undo it.
 - [ ] Click the first note of bar 5. In the Edit panel, tab **Note**, the row **Text** shows "clean"; in
@@ -108,12 +115,13 @@ Choose **Continuous scroll** in the dropdown right of **View**.
 
 ### Feel and free time (#139)
 
-- [ ] Bar 6 has "Free time" above it and no time signature; bar 7 shows 4/4 again.
+- [ ] Bar 6 has **FREE** from top to bottom on notation and tab, where the time signature would be, and
+      nothing about it above the staff; bar 7 shows 4/4 again (#795).
 - [ ] Bar 17 has the mark "♫ = …" with a triplet, bar 21 "Swing 62 %, Laid back 80 %", bar 25 "♫ = ♫"
       (straight again).
 - [ ] Play bars 17–28: the eighths shuffle, then swing less and a little late, then are straight.
-- [ ] Click bar 1, tab **Bar**, tick **Free time (no meter)**: "Free time" stands after the tempo mark,
-      the 4/4 goes, and bar 2 has it. Undo it.
+- [ ] Click bar 1, tab **Bar**, tick **Free time (no meter)**: FREE stands in the place of
+      the 4/4, and bar 2 has the 4/4. Undo it.
 - [ ] Click bar 2, tab **Bar**, **Triplet feel** → *Triplet eighths (swing)*: the mark is under the list
       and above bar 2, and bar 3 says that it is straight again. Undo it.
 
@@ -126,6 +134,8 @@ Choose **Continuous scroll** in the dropdown right of **View**.
       A note of bar 5 has no such sliders.
 - [ ] Drag **Strum length** to the left and play: the strum is faster. **Natural length** makes it a
       normal strum. Undo both.
+- [ ] Drag **Strum position** to the left: the strum begins earlier. Double-click the slider: "on the
+      beat". Double-click **Strum length**: natural. Undo all.
 - [ ] Select bars 7 and 8, tab **Note**, drag **Strum position** to the middle: all four strums have it.
       One <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes the whole drag back.
 

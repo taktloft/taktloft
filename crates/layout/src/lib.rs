@@ -52,6 +52,7 @@ pub mod display;
 pub mod drawing;
 pub mod glyphs;
 mod lanes;
+mod line;
 mod new;
 pub mod notation;
 mod page;
@@ -63,6 +64,7 @@ pub mod svg;
 
 pub use breaking::BreakRule;
 pub use lanes::{Lanes, SystemLanes};
+pub use line::Fitted;
 pub use pages::Sheet;
 pub use placement::Placement;
 
@@ -290,7 +292,7 @@ pub struct Layout {
     break_rules: Vec<BreakRule>,
     /// The horizontal view: where the staves and rows of its one long system are
     /// ([`Layout::fit_line`]).
-    line: Placement,
+    line: line::Line,
     /// How far the names of the tracks move in the first system and the others (on paper).
     indents: [f32; 2],
     /// The page view: where the systems break. `None` in the horizontal view.

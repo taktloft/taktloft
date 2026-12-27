@@ -3,6 +3,8 @@
 
 //! The page view: cutting the columns into systems and stretching them to fill the width.
 
+use std::borrow::Cow;
+
 use super::*;
 use crate::breaking::Part;
 use crate::columns::in_parallel;
@@ -332,22 +334,22 @@ impl Layout {
     pub fn placement(&self, index: usize) -> Option<&Placement> {
         match &self.page {
             Some(page) => page.placements.get(index),
-            None => (index == 0).then_some(&self.line),
+            None => (index == 0).then_some(&self.line.placement),
         }
     }
 
-    /// Where the staves and rows of the system that holds column `index` are.
-    fn placement_of(&self, index: usize) -> Option<&Placement> {
+    /// Where the staves of the system that holds column `index` are, and its rows there.
+    fn placement_of(&self, index: usize) -> Option<Cow<'_, Placement>> {
         match self.system_of(index) {
-            Some((k, _)) => self.placement(k),
-            None => self.placement(0),
+            Some((k, _)) => self.placement(k).map(Cow::Borrowed),
+            None => Some(Cow::Owned(self.line_placement(index))),
         }
     }
 
     /// The column as the view draws it: [`Layout::shown_column`] with its rows where its
     /// system has them.
     pub fn placed_column(&self, index: usize) -> Option<Column> {
-        let mut placed = self.place(self.shown_column(index)?, self.placement_of(index)?);
+        let mut placed = self.place(self.shown_column(index)?, &*self.placement_of(index)?);
         let inside = self.system_of(index).is_some_and(|(_, s)| s.first < index);
         if inside && self.numbers_systems() {
             placed.remove_row(NUMBERS);

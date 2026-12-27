@@ -13,7 +13,7 @@ Choose how the score is shown in the dropdown at the right end of the transport,
 | View | |
 |---|---|
 | **Horizontal line** | The whole song is one long line. Every bar has the width its notes need, and nothing moves when you change a bar except the bars after it: the view for editing and playing along. |
-| **Continuous scroll** | Lines (systems) that fill the width of the window, one below the other, without pages. |
+| **Continuous scroll** | Lines (systems) that fill the width of the window, one below the other with a grey band between them, without pages. |
 | **Pages, one below the other** | The pages as they are printed, with title, header and footer. |
 | **Pages, side by side** | The pages in one row that goes sideways. |
 | **Pages, grid** | As many pages beside each other as fit, the next ones below. |
@@ -118,7 +118,8 @@ Every track shows tab, standard notation, [slashes](/how-to/slash-notation/) or 
 [Page and style](/how-to/stylesheet/#notation). Besides the notes the score draws:
 
 - **Form:** repeat signs with "×3", endings ("1.", "2."), simile signs, Segno, Coda, D.C., D.S. and Fine,
-  section names, tempo marks, triplet feels and grooves, free time, fermatas, octave signs.
+  section names, tempo marks, triplet feels and grooves,
+  [free time](/how-to/text-and-free-time/#free-time), fermatas, octave signs.
 - **Techniques:** tuplet brackets (also one inside another), grace notes, ties and slurs, hammer-ons and pull-offs ("H", "P"), slides, bends ("full",
   "½") and whammy bar dips, vibrato, palm mute (P.M.), let ring, harmonics, dead notes (x), ghost
   notes in brackets, accents, tremolo picking, trills ("tr"), slap, pop and tap ("S", "P", "T"),
@@ -129,6 +130,6 @@ Every track shows tab, standard notation, [slashes](/how-to/slash-notation/) or 
 
 Marks keep clear of the notes and of each other: labels in one row move apart, very high and low
 notes push what is above and below them away, and a section name is shortened when the next
-section starts soon. In the horizontal line the staves move apart only where something would
-collide, and then stay there while you edit. The Guitar Pro marks still to come (fingering,
-wah and others) are on the roadmap: [Guitar Pro parity](/coming-from-guitar-pro/parity/).
+section starts soon. In the horizontal line each mark stands as close to its staff as the notes
+of its bar allow, while the staves keep one distance through the whole song, as its fullest bar
+needs; they move apart when you write something that needs more room. The Guitar Pro marks still to come (fingering, wah and others) are on the roadmap: [Guitar Pro parity](/coming-from-guitar-pro/parity/).

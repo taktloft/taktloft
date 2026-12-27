@@ -55,6 +55,7 @@ impl Engine {
         match mode {
             ViewMode::Horizontal => {
                 self.layout.clear_page();
+                self.layout.reset_line();
                 let mut x = 0.0;
                 let mut next = 0;
                 // A few columns at a time until the screen is full.
@@ -73,7 +74,7 @@ impl Engine {
                 } else {
                     next
                 };
-                self.layout.fit_line(0..known);
+                self.layout.fit_line(0..known, true);
             }
             ViewMode::Page | ViewMode::Paper => {
                 if mode == ViewMode::Paper {
@@ -143,13 +144,16 @@ impl Engine {
         self.layout.lay_out(self.document.score(), range.clone());
         let mut columns: Vec<usize> = range.collect();
         self.dropped.clear();
-        // Once the whole song is here, the line makes room for all of it at once: while it
-        // loads, the staves would move with every batch.
-        if self.mode == ViewMode::Horizontal && !self.line_fits && self.layout.is_complete() {
-            self.line_fits = true;
-            if self.layout.fit_line(0..self.layout.column_count()) {
-                columns = self.resend(&columns, 0);
+        if self.mode == ViewMode::Horizontal && !self.line_fits {
+            let near = columns.first().copied().unwrap_or(0);
+            let mut moved = self.layout.fit_line(columns.iter().copied(), false).columns;
+            // Once the whole song is here, the line makes room for all of it at once: while
+            // it loads, the staves would move with every batch.
+            self.line_fits = self.layout.is_complete();
+            if self.line_fits && self.layout.spread_line() {
+                moved = (0..self.sent.len()).collect();
             }
+            columns = self.resend(&columns, moved, near);
         }
         self.prepare(&columns);
         for &index in &columns {
@@ -280,10 +284,15 @@ impl Engine {
         }
         if self.mode != ViewMode::Horizontal && !changed_natural.is_empty() {
             columns = self.rebreak(&changed_natural);
-        } else if self.mode == ViewMode::Horizontal && self.layout.fit_line(columns.iter().copied())
-        {
+        } else if self.mode == ViewMode::Horizontal && !columns.is_empty() {
             let near = columns.first().copied().unwrap_or(0);
-            columns = self.resend(&columns, near);
+            let fitted = self.layout.fit_line(columns.iter().copied(), true);
+            let moved = if fitted.staves {
+                (0..self.sent.len()).collect()
+            } else {
+                fitted.columns
+            };
+            columns = self.resend(&columns, moved, near);
         }
         columns.sort_unstable();
         columns.dedup();
@@ -324,12 +333,10 @@ impl Engine {
         moved
     }
 
-    /// The horizontal view after its staves moved: every column the UI holds looks different.
-    /// Returns `columns` and as many of the others as go into one answer.
-    fn resend(&mut self, columns: &[usize], near: usize) -> Vec<usize> {
-        let mut moved: Vec<usize> = (0..self.sent.len())
-            .filter(|&i| self.sent[i] && !columns.contains(&i))
-            .collect();
+    /// The horizontal view after the columns `moved` got other heights. Returns `columns` and
+    /// as many of the moved ones the UI holds as go into one answer.
+    fn resend(&mut self, columns: &[usize], mut moved: Vec<usize>, near: usize) -> Vec<usize> {
+        moved.retain(|&i| self.sent[i] && !columns.contains(&i));
         self.nearest(&mut moved, near);
         moved.extend_from_slice(columns);
         moved
