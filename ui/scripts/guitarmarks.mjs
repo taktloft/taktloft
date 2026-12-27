@@ -84,9 +84,10 @@ check("a dip of a quarter tone", whammy?.kind === "dip" && whammy.amount === 25,
 await openAll("strum");
 await named("Rasgueado").click();
 const fingers = page.getByLabel(/^Rasgueado fingers/);
+await page.locator('[data-section="note.strum"] > summary').click();
 await fingers.waitFor();
 await fingers.selectOption({ label: "mii, short short long" });
-check("the fingers are chosen below the tiles", (await inspect()).beats.rasgueado === "mii_2", (await inspect()).beats.rasgueado);
+check("the fingers are chosen in the Strum group", (await inspect()).beats.rasgueado === "mii_2", (await inspect()).beats.rasgueado);
 await shot("tiles");
 await undo(3);
 

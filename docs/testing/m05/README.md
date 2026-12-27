@@ -129,7 +129,7 @@ music from the next.
 
 - [ ] Play bars 7 and 8 with the metronome on. Bar 7: a short strum, then a slower one upwards. Bar 8:
       two very slow strums; the first starts on the beat, the second ends on it.
-- [ ] Click the first chord of bar 8, tab **Note**, under **Details**: **Strum length** says "1/4 ·
+- [ ] Click the first chord of bar 8, tab **Note**, **Details → Strum**: **Strum length** says "1/4 ·
       625 ms", **Strum position** "on the beat". For the second chord it says "100 % before the beat".
       A note of bar 5 has no such sliders.
 - [ ] Drag **Strum length** to the left and play: the strum is faster. **Natural length** makes it a

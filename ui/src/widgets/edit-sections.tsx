@@ -26,7 +26,7 @@ export { bendKindLabel, CurveFields, EditCurveButton, whammyKindLabel } from "./
 export { Check, Row, SelectField, TextField } from "./edit/fields";
 export { change, INSPECT_DELAY_MS, useInspection, whenIdle } from "./edit/inspection";
 export { ChordFields, LyricsFields, shownText, TextFields } from "./edit/lyrics-chord";
-export { StrumFields } from "./edit/strum";
+export { StrumFields, strumSummary } from "./edit/strum";
 export { MeterFields } from "./edit/meter";
 
 let registered = false;

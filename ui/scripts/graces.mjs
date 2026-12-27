@@ -89,7 +89,9 @@ await press("g");
 await page.click('.edit-tabs [data-tab="note"]');
 const tile = page.getByRole("button", { name: "Grace note", exact: true });
 check("its tile is pressed", await poll(async () => (await tile.getAttribute("aria-pressed")) === "true"));
-const plays = page.getByLabel("Grace note plays");
+const plays = page.locator('[data-section="note.grace"] select');
+const plain = async () => (await plays.inputValue()) === "none";
+await page.locator('[data-section="note.grace"] > summary').click();
 await plays.waitFor();
 await shot("grace-note");
 await plays.selectOption({ label: "On the beat" });
@@ -97,16 +99,16 @@ check("it can play on the beat", await poll(async () => (await inspect()).beats.
 check("the status bar says that too", await poll(async () => (await status()).includes("grace note on 1 of")), await status());
 await tile.click();
 check("the tile makes it a normal note", await poll(async () => (await inspect()).beats.grace === null));
-check("which has nothing to say about when it plays", await poll(async () => (await plays.count()) === 0));
-await tile.click();
-check("and a grace note again", await poll(async () => (await inspect()).beats.grace === "before"));
+check("and its group says None", await poll(plain));
+await plays.selectOption({ label: "Before the beat" });
+check("the group makes it a grace note again", await poll(async () => (await inspect()).beats.grace === "before"));
 
 // ---- The cursor and a click ------------------------------------------------------------------
 await page.locator("#score").focus();
 await press("ArrowRight");
 now = await beats(BAR);
 check("→ goes on to its beat", now[1].here, now);
-check("where the choice is gone", await poll(async () => (await plays.count()) === 0));
+check("which is no grace note", await poll(plain));
 const place = await page.evaluate((bar) => {
   const { view } = window.taktloft;
   const column = view.columns.get(bar);

@@ -29,7 +29,7 @@ next one. Only the first note is struck; the others are played softer, as a hamm
 
 ## Rasgueado
 
-**Rasgueado fingers**, below the tiles, says which fingers strike, in the order they do: *p* thumb,
+**Rasgueado fingers**, in the Note tab's **Details** under **Strum**, says which fingers strike, in the order they do: *p* thumb,
 *i* index, *m* middle, *a* ring, *e* little finger. The strokes fill the beat. Some patterns come
 twice: *even*, and *short short long*.
 
