@@ -368,6 +368,7 @@ check((await tile("Ghost note").innerText()) === "(g)" || (await tile("Ghost not
 const strumLength = page.locator('.edit-details [data-field="strum-length"]');
 const foldNames = () => page.locator(".edit-details > details > summary > span:first-child").allInnerTexts();
 const foldValue = (id) => page.locator(`[data-section="note.${id}"] .edit-fold-value`).innerText();
+await poll(async () => (await foldNames()).length > 2);
 const folds = (await foldNames()).join();
 check(folds.startsWith("Strum,Grace note,Bend and whammy,"), "Strum and Grace note are groups of their own", folds);
 check((await foldValue("strum")) === "None" && (await foldValue("grace")) === "None", "which say None without them");
