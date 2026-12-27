@@ -148,6 +148,7 @@ export const STYLE_GROUPS: readonly StyleGroup[] = [
     settings: [
       shown("stretchLastSystem", () => m.styleStretchLast()),
       shown("spreadSystems", () => m.styleSpreadSystems(), { pages: true }),
+      shown("divideSystems", () => m.styleDivideSystems(), { pages: true }),
       {
         key: "trackNames",
         label: () => m.styleTrackNames(),

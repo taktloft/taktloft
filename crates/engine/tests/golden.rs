@@ -57,6 +57,8 @@ enum Song {
     Notation,
     /// The demo song with another stylesheet.
     Styled,
+    /// [`divided`].
+    Divided,
 }
 
 /// The first system of a test file, 90 staff spaces wide: two to eight bars.
@@ -102,6 +104,12 @@ const CASES: &[Case] = &[
         song: Song::Styled,
         part: Part::Page(0),
     },
+    // The strokes between the systems of a page, moved in by the names of two tracks.
+    Case {
+        name: "page-divided",
+        song: Song::Divided,
+        part: Part::Page(1),
+    },
     file("accents", "gp/accentuations.gp"),
     file("beams", "gp/beaming-mode.gp"),
     file("bends", "gp/bends.gp"),
@@ -132,6 +140,7 @@ fn score(case: &Case) -> Score {
         Song::Collisions => return collisions::score(),
         Song::Notation => return notation::score(),
         Song::Styled => return styled(),
+        Song::Divided => return divided(),
     };
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../io-gp/tests/alphatab")
@@ -170,6 +179,16 @@ fn styled() -> Score {
     }
     style.set_amount(Amount::TextSize(TextStyle::Sections), 150.0);
     style.set_amount(Amount::TextSize(TextStyle::Tempo), 80.0);
+    score
+}
+
+/// Two tracks of the demo song on small pages, with strokes between the systems.
+fn divided() -> Score {
+    let mut score = engine::demo::score();
+    score.tracks.truncate(2);
+    score.stylesheet.paper = Paper::A5;
+    score.stylesheet.staff_size = 4.0;
+    score.stylesheet.set_switch(Switch::DivideSystems, true);
     score
 }
 

@@ -181,6 +181,8 @@ Show **Pages, one below the other** and choose **Page and style…** in the same
 - [ ] **Spacing:** drag *Between systems* all the way to the right: the second line of page 7 no longer
       fits and moves to the next page. Short names stand before every line (#809);
       *Track names* → *First system*: only before the first. Undo both.
+- [ ] **Spacing:** *Strokes between systems*: two slanted strokes stand between the two lines of page 7,
+      none below the last line. Also in the preview of <kbd>Ctrl</kbd>+<kbd>P</kbd>. Undo (#810).
 - [ ] **Text, fonts:** *Noto Serif* changes all texts; *Section names* to 150 % only those.
 - [ ] **Notation:** *C for 4/4, cut C for 2/2* changes bar 1 and bar 39. Switch *Dynamics*, *Lyrics* and
       *Free text* off and on.
