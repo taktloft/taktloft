@@ -180,3 +180,42 @@ fn a_note_held_over_a_grace_note_does_not_end() {
     (next.pitch, next.tied) = (held, true);
     assert_eq!(song.played(), [(0.0, 2.0), (0.75, 1.0)]);
 }
+
+/// A grace note as long as a half note takes half of what is before it, and no more.
+#[test]
+fn half_of_the_note_before_is_the_most_wherever_that_note_is() {
+    let song = Song::new().notes(2, Quarter).grace(Half, BEFORE);
+    let played = song.note(Quarter).played();
+    assert_eq!(played[1..], [(1.0, 1.5), (1.5, 2.0), (2.0, 3.0)]);
+    // Over the bar line: of the last note, or of the silence after it.
+    let song = Song::new().notes(4, Quarter).bar().grace(Half, BEFORE);
+    let played = song.note(Quarter).played();
+    assert_eq!(played[3..], [(3.0, 3.5), (3.5, 4.0), (4.0, 5.0)]);
+    let song = Song::new().notes(3, Quarter).bar().grace(Half, BEFORE);
+    let played = song.note(Quarter).played();
+    assert_eq!(played[2..], [(2.0, 3.0), (3.5, 4.0), (4.0, 5.0)]);
+}
+
+#[test]
+fn an_imported_grace_note_lets_the_note_before_the_bar_line_ring_on() {
+    let song = Song::new().notes(4, Quarter).bar().imported(Eighth, BEFORE);
+    let played = song.note(Quarter).played();
+    assert_eq!(played[3..], [(3.0, 4.0), (3.875, 4.0), (4.0, 5.0)]);
+}
+
+/// A note between two grace notes keeps some of its time.
+#[test]
+fn a_note_between_grace_notes_is_still_heard() {
+    let song = Song::new().notes(3, Quarter).grace(Quarter, ON);
+    let song = song.note(Quarter).bar().grace(Half, BEFORE);
+    let played = song.note(Quarter).played();
+    let expected = [(3.0, 3.5), (3.5, 3.75), (3.5, 4.0), (4.0, 5.0)];
+    assert_eq!(played[3..], expected);
+}
+
+/// With nothing before or after it, there is no time for it.
+#[test]
+fn a_grace_note_alone_is_silent() {
+    let part = compile_bars(Song::new().grace(Sixteenth, BEFORE).bars);
+    assert!(part.notes.is_empty(), "{:?}", part.notes);
+}

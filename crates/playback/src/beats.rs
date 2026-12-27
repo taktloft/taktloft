@@ -194,11 +194,11 @@ pub fn beat_times(
     // The last beat that isn't a grace beat: its place in `out`.
     let mut last: Option<usize> = None;
     let mut k = 0;
-    while k < voice.beats.len() {
+    loop {
         let rest = &voice.beats[k..];
         let graces = &rest[..rest.iter().take_while(|b| b.grace.is_some()).count()];
         // Guitar Pro lets a voice hold more than its bar; what starts after the bar line isn't
-        // played.
+        // played. At the voice's end there is neither.
         let main = rest
             .get(graces.len())
             .filter(|_| offset < occurrence.length);
