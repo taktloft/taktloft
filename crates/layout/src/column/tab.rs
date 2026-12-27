@@ -77,23 +77,7 @@ impl<'a> Builder<'a, '_> {
                     });
                     continue;
                 }
-                let natural = note
-                    .effects
-                    .harmonic
-                    .as_ref()
-                    .is_some_and(|h| h.kind == "Natural");
-                let number = if note.effects.dead {
-                    "x".to_string()
-                } else if natural {
-                    format!("<{fret}>")
-                } else {
-                    fret.to_string()
-                };
-                let (label, role) = if note.effects.ghost || note.tied {
-                    (format!("({number})"), color::SECONDARY)
-                } else {
-                    (number, color::TAB_NUMBER)
-                };
+                let (label, role) = graces::tab_label(note, fret);
                 let role = self.note_role(usize::from(staff.model), note.pitch, role);
                 let width = text_width(&label) * TAB_TEXT;
                 self.display.rect(
@@ -202,57 +186,6 @@ impl<'a> Builder<'a, '_> {
         if let Some((from, to)) = strings {
             left = self.stroke_arrow(beat, left, from - 0.6, to + 0.6, color::TAB_NUMBER);
         }
-        let slot = &self.slots[slot_index];
-
-        // Grace notes: small fret numbers before the beat.
-        let mut x = left - 0.3;
-        for grace in slot.graces.iter().rev() {
-            let mut width_max = 0.0f32;
-            let labels: Vec<(f32, String, u8)> = grace
-                .notes
-                .iter()
-                .filter_map(|note| match note.pitch {
-                    NotePitch::Fretted { string, fret } => {
-                        let y = staff.top + line_of(string) as f32 * staff.line_spacing;
-                        let label = if note.effects.dead {
-                            "x".to_string()
-                        } else {
-                            fret.to_string()
-                        };
-                        width_max = width_max.max(text_width(&label) * TAB_GRACE);
-                        let role =
-                            self.note_role(usize::from(staff.model), note.pitch, color::TAB_NUMBER);
-                        Some((y, label, role))
-                    }
-                    _ => None,
-                })
-                .collect();
-            if labels.is_empty() {
-                continue;
-            }
-            let centre = x - width_max / 2.0 - 0.1;
-            let digit = text_glyph('0').metrics().bbox[3] * TAB_GRACE;
-            for (y, label, role) in labels {
-                let width = text_width(&label) * TAB_GRACE;
-                self.display.rect(
-                    centre - width / 2.0 - 0.08,
-                    y - 0.45,
-                    centre + width / 2.0 + 0.08,
-                    y + 0.45,
-                    color::BACKGROUND,
-                );
-                self.display.text(
-                    &label,
-                    centre - width / 2.0,
-                    y + digit / 2.0,
-                    TAB_GRACE,
-                    role,
-                );
-            }
-            x = centre - width_max / 2.0 - 0.35;
-        }
-        left = left.min(x + 0.3);
-
         Shape {
             staff: staff_index,
             slot: slot_index,

@@ -8,7 +8,7 @@
 use std::collections::BTreeSet;
 
 use layout::notation::spell;
-use model::{Beat, InstrumentKind, KeySignature, Note, NotePitch, Score, Staff, Track};
+use model::{Beat, Grace, InstrumentKind, KeySignature, Note, NotePitch, Score, Staff, Track};
 use serde::Serialize;
 use timing::Rational;
 use ts_rs::TS;
@@ -47,10 +47,14 @@ pub struct StatusTrack {
 pub struct StatusCursor {
     /// 0 to 3.
     pub voice: u8,
-    /// The beat in its voice and bar, counted from 1; null at the end slot.
+    /// The beat in its voice and bar, counted from 1; null at the end slot. Grace beats don't
+    /// count: the beat one belongs to, which is `beats + 1` before the bar line.
     pub beat: Option<usize>,
     /// How many beats the voice has in this bar.
     pub beats: usize,
+    /// When a grace beat plays; null for others.
+    #[ts(type = "\"before\" | \"on\" | null")]
+    pub grace: Option<&'static str>,
     /// The beat's note value; at the end slot, the one the next typed beat gets.
     pub duration: DurationJson,
     pub rest: bool,
@@ -149,8 +153,12 @@ impl Engine {
         let note = beat.and_then(|b| edit::note_at(track, b, cursor.string));
         Some(StatusCursor {
             voice: cursor.voice,
-            beat: at.map(|k| k + 1),
-            beats: beats.len(),
+            beat: at.map(|k| counted(&mut beats.iter().take(k)) + 1),
+            beats: counted(&mut beats.iter()),
+            grace: beat.and_then(|b| b.grace).map(|g| match g {
+                Grace::BeforeBeat => "before",
+                Grace::OnBeat => "on",
+            }),
             duration: duration_json(beat.map_or_else(
                 || edit::entry_duration_at(score, &self.entry, cursor),
                 |b| b.duration,
@@ -171,6 +179,11 @@ impl Engine {
             ],
         })
     }
+}
+
+/// How many of the beats count: all but grace beats.
+fn counted(beats: &mut dyn Iterator<Item = &Beat>) -> usize {
+    beats.filter(|b| b.grace.is_none()).count()
 }
 
 fn track_of<'a>(score: &'a Score, cursor: &CursorRef) -> Option<(usize, &'a Track, &'a Staff)> {

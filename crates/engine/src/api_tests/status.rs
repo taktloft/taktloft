@@ -135,3 +135,37 @@ fn a_selection_over_two_tracks_counts_both() {
     ]);
     assert_eq!(status(&engine, target)["selection"]["tracks"], 2);
 }
+
+/// Grace beats don't count: one is named by the beat it belongs to (#797).
+#[test]
+fn a_grace_beat_belongs_to_the_next_beat() {
+    let mut engine = Engine::demo();
+    let target = cursor_on(&engine, 0);
+    let beats = |engine: &Engine| -> Vec<Value> {
+        let bar = &score(engine).tracks[0].staves[0].bars[0];
+        let beats = bar.voices[0].beats.iter();
+        beats.map(|b| json!(b.id.to_string())).collect()
+    };
+    let at = |engine: &Engine, k: usize| {
+        let mut target = target.clone();
+        target["cursor"]["beat"] = beats(engine)[k].clone();
+        target
+    };
+    let place = |engine: &Engine, k: usize| {
+        let cursor = status(engine, at(engine, k))["cursor"].clone();
+        json!([cursor["beat"], cursor["beats"], cursor["grace"]])
+    };
+    let third = at(&engine, 2);
+    set(
+        &mut engine,
+        third,
+        json!({"beatEffects": {"grace": "before"}}),
+    )
+    .unwrap();
+    assert_eq!(place(&engine, 1), json!([2, 7, null]));
+    assert_eq!(place(&engine, 2), json!([3, 7, "before"]));
+    assert_eq!(place(&engine, 3), json!([3, 7, null]));
+    let last = at(&engine, 7);
+    set(&mut engine, last, json!({"beatEffects": {"grace": "on"}})).unwrap();
+    assert_eq!(place(&engine, 7), json!([7, 6, "on"]));
+}

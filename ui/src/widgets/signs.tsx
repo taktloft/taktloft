@@ -144,6 +144,7 @@ const SIGNS = {
   letRing: word("let ring", 10),
   dead: glyph("\uE0A9", 34),
   ghost: word("(g)", 13, ""),
+  grace: glyph("\uE560", 26),
   harmonic: glyph("\uE0DB", 32),
   pinchHarmonic: word("P.H."),
   tap: word("T"),

@@ -23,24 +23,24 @@ const TUPLET_SIZE: f32 = 3.0;
 const TUPLET_LINE: f32 = 0.12;
 const TUPLET_HOOK: f32 = 0.6;
 const HOPO_TEXT: f32 = 1.0;
-const SLIDE_LINE: f32 = 0.13;
+pub(super) const SLIDE_LINE: f32 = 0.13;
 
 /// How a note connects to a note of the next beat.
 #[derive(Clone, Copy, Default)]
-struct Link {
+pub(super) struct Link {
     tie: bool,
     /// A slur: hammer-on, pull-off or legato slide.
-    slur: bool,
+    pub(super) slur: bool,
     /// A slide line.
-    slide: bool,
+    pub(super) slide: bool,
     /// "H" or "P" over the tab: the second note is higher (hammer-on) or lower (pull-off).
-    hopo: Option<bool>,
+    pub(super) hopo: Option<bool>,
     /// The second note is higher.
-    rising: bool,
+    pub(super) rising: bool,
 }
 
 /// The note of `beat` that a note connects to: on the same string, or of the same pitch.
-fn partner(note: &Note, beat: &Beat) -> Option<usize> {
+pub(super) fn partner(note: &Note, beat: &Beat) -> Option<usize> {
     beat.notes
         .iter()
         .position(|other| match (note.pitch, other.pitch) {
@@ -50,7 +50,7 @@ fn partner(note: &Note, beat: &Beat) -> Option<usize> {
         })
 }
 
-fn link(from: &Note, to: &Note) -> Link {
+pub(super) fn link(from: &Note, to: &Note) -> Link {
     let effects = &from.effects;
     let height = |note: &Note| match note.pitch {
         NotePitch::Fretted { fret, .. } => i32::from(fret),
@@ -189,7 +189,7 @@ impl Builder<'_, '_> {
                 // Leaving this beat.
                 if let Some(next) = next {
                     let mut links = Vec::new();
-                    for (n, m, link) in self.links_between(s, beat, next) {
+                    for (n, m, link) in self.links_between(s, beat, &slot.later_graces, next) {
                         let Some(from) = self.end(s, n, at, true) else {
                             continue;
                         };
@@ -213,8 +213,10 @@ impl Builder<'_, '_> {
                 if let Some(previous) = previous
                     && !previous_here
                 {
+                    let slot = &self.slots[self.shapes[s].slot];
+                    let between = [&slot.earlier_graces[..], &slot.graces].concat();
                     let mut links = Vec::new();
-                    for (_, m, link) in self.links_between(s, previous, beat) {
+                    for (_, m, link) in self.links_between(s, previous, &between, beat) {
                         let Some(to) = self.end(s, m, at, false) else {
                             continue;
                         };
@@ -232,8 +234,15 @@ impl Builder<'_, '_> {
 
     /// How the notes of `beat` connect to those of `next`: (the note, its partner, the link).
     /// `shape` is one of the two beats'. A slash connects as a whole: with one tie if all of the
-    /// next notes are tied.
-    fn links_between(&self, shape: usize, beat: &Beat, next: &Beat) -> Vec<(usize, usize, Link)> {
+    /// next notes are tied. A note that one of the grace beats `between` them has a note for is
+    /// played to that one ([`Builder::draw_grace_links`]); only a tie goes on over it.
+    fn links_between(
+        &self,
+        shape: usize,
+        beat: &Beat,
+        between: &[&Beat],
+        next: &Beat,
+    ) -> Vec<(usize, usize, Link)> {
         let kind = self.cx.layout.staves[self.shapes[shape].staff].kind;
         if [beat, next].into_iter().any(|b| slashed(b, kind)) {
             let tie = Link {
@@ -247,7 +256,9 @@ impl Builder<'_, '_> {
         notes
             .filter_map(|(n, note)| {
                 let m = partner(note, next)?;
-                Some((n, m, link(note, &next.notes[m])))
+                let link = link(note, &next.notes[m]);
+                let to_grace = between.iter().any(|grace| partner(note, grace).is_some());
+                (link.tie || !to_grace).then_some((n, m, link))
             })
             .collect()
     }
@@ -395,7 +406,7 @@ impl Builder<'_, '_> {
         }
     }
 
-    fn hopo_letter(&mut self, rising: bool, middle: f32, top: f32) {
+    pub(super) fn hopo_letter(&mut self, rising: bool, middle: f32, top: f32) {
         if !self.style().switch(model::Switch::LegatoLetters) {
             return;
         }

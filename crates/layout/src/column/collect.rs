@@ -122,13 +122,17 @@ impl<'a> Builder<'a, '_> {
                 if voice.beats.is_empty() {
                     continue;
                 }
-                let in_voice = |other: Option<&'a Bar>| {
+                let in_voice = |other: Option<&'a Bar>| -> &'a [Beat] {
                     other
                         .and_then(|b| b.voices.iter().find(|v| v.slot == voice.slot))
-                        .map(|v| v.beats.iter().filter(|b| b.grace.is_none()))
+                        .map_or(&[], |v| &v.beats)
                 };
-                let before = in_voice(other_bar(-1)).and_then(|mut beats| beats.next_back());
-                let after = in_voice(other_bar(1)).and_then(|mut beats| beats.next());
+                let is_main = |b: &&Beat| b.grace.is_none();
+                let is_grace = |b: &&'a Beat| b.grace.is_some();
+                let bar_before = in_voice(other_bar(-1));
+                let bar_after = in_voice(other_bar(1));
+                let before = bar_before.iter().rfind(is_main);
+                let after = bar_after.iter().find(is_main);
                 let main: Vec<usize> = (0..voice.beats.len())
                     .filter(|&k| voice.beats[k].grace.is_none())
                     .collect();
@@ -155,6 +159,16 @@ impl<'a> Builder<'a, '_> {
                     };
                     let fill = beat.bar_fill();
                     if inside {
+                        let mut earlier_graces: Vec<&'a Beat> = Vec::new();
+                        if position == 0 {
+                            earlier_graces.extend(bar_before.iter().rev().take_while(is_grace));
+                            earlier_graces.reverse();
+                        }
+                        let mut later_graces: Vec<&'a Beat> = Vec::new();
+                        later_graces.extend(voice.beats[k + 1..].iter().take_while(is_grace));
+                        if position + 1 == main.len() {
+                            later_graces.extend(bar_after.iter().take_while(is_grace));
+                        }
                         self.slots.push(Slot {
                             model: bar.model,
                             bar: bar_index,
@@ -165,6 +179,8 @@ impl<'a> Builder<'a, '_> {
                             event: 0,
                             window: floor_div(t - bar.start + bar.gap, window),
                             graces: std::mem::take(&mut graces),
+                            earlier_graces,
+                            later_graces,
                             previous,
                             next,
                             first_in_bar: t == bar.start,
@@ -176,6 +192,30 @@ impl<'a> Builder<'a, '_> {
                     graces.clear();
                     t += fill;
                 }
+                if !graces.is_empty() {
+                    let at = if t < bar.end {
+                        (t, EVENT_BEATS)
+                    } else if bar.end == self.t1 {
+                        (self.t1, EVENT_END)
+                    } else {
+                        (bar.end, EVENT_BAR_LINE)
+                    };
+                    let inside = match at {
+                        (time, EVENT_BEATS) => time >= self.t0 && time < self.t1,
+                        (time, _) => time > self.t0 && time <= self.t1,
+                    };
+                    if inside {
+                        self.tails.push(graces::Tail {
+                            model: bar.model,
+                            bar: bar_index,
+                            voice: voice.slot,
+                            graces,
+                            at,
+                            event: 0,
+                            left: 0.0,
+                        });
+                    }
+                }
                 voice_index += 1;
             }
         }
@@ -186,6 +226,8 @@ impl<'a> Builder<'a, '_> {
         for slot in &self.slots {
             self.events.push((slot.onset, EVENT_BEATS));
         }
+        let tails = self.tails.iter().map(|tail| tail.at);
+        self.events.extend(tails.filter(|at| at.1 != EVENT_END));
         for fermata in self.fermatas() {
             self.events.push((self.t0 + fermata.offset, EVENT_BEATS));
         }
@@ -202,6 +244,15 @@ impl<'a> Builder<'a, '_> {
                 .events
                 .binary_search(&(slot.onset, EVENT_BEATS))
                 .expect("every onset is an event");
+        }
+        for tail in &mut self.tails {
+            tail.event = match tail.at.1 {
+                EVENT_END => self.events.len() - 1,
+                _ => self
+                    .events
+                    .binary_search(&tail.at)
+                    .unwrap_or_else(|next| next),
+            };
         }
     }
 }

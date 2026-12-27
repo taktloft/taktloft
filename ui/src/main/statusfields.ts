@@ -71,6 +71,15 @@ export function barFill([count, unit]: [number, number], [beats, beatUnit]: [num
   return m.statusOfN({ n: filled, total: `${beats}/${beatUnit}` });
 }
 
+/** Which beat the cursor is on; a grace note is none of them, but belongs to one. */
+function beatText({ beat, beats, grace }: StatusCursor): string {
+  if (beat === null) return m.statusBeatEnd();
+  const place = { n: String(beat), total: String(beats) };
+  if (grace === null) return m.statusOfN(place);
+  if (beat > beats) return m.statusGraceEnd();
+  return grace === "on" ? m.statusGraceOn(place) : m.statusGraceBefore(place);
+}
+
 function cursorField(id: CursorFieldId, info: StatusInfo, cursor: StatusCursor): StatusField | null {
   switch (id) {
     case "track":
@@ -79,7 +88,7 @@ function cursorField(id: CursorFieldId, info: StatusInfo, cursor: StatusCursor):
     case "bar":
       return { id, caption: m.statusFieldBar(), value: m.statusOfN({ n: String(barNumber(info.bar)), total: String(barNumber(info.bars - 1)) }) };
     case "beat": {
-      const value = cursor.beat === null ? m.statusBeatEnd() : m.statusOfN({ n: String(cursor.beat), total: String(cursor.beats) });
+      const value = beatText(cursor);
       return { id, caption: m.statusFieldBeat(), value };
     }
     case "note":

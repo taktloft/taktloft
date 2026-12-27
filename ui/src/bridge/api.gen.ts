@@ -586,10 +586,15 @@ export type StatusTrack = {
 export type StatusCursor = {
   /** 0 to 3. */
   voice: number;
-  /** The beat in its voice and bar, counted from 1; null at the end slot. */
+  /**
+   * The beat in its voice and bar, counted from 1; null at the end slot. Grace beats don't
+   * count: the beat one belongs to, which is `beats + 1` before the bar line.
+   */
   beat: number | null;
   /** How many beats the voice has in this bar. */
   beats: number;
+  /** When a grace beat plays; null for others. */
+  grace: "before" | "on" | null;
   /** The beat's note value; at the end slot, the one the next typed beat gets. */
   duration: DurationJson;
   rest: boolean;

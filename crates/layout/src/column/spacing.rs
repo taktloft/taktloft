@@ -81,6 +81,12 @@ impl<'a> Builder<'a, '_> {
             lefts[cell] = max_or(lefts[cell], -shape.left);
             rights[cell] = max_or(rights[cell], shape.right);
         }
+        for tail in &self.tails {
+            for staff in self.drawn_staves(tail.model) {
+                let cell = staff * events + tail.event;
+                lefts[cell] = max_or(lefts[cell], -tail.left);
+            }
+        }
         // A chord written above a beat keeps its neighbours at a distance.
         for (drawn, event, half) in self.chord_reaches() {
             let cell = drawn * events + event;

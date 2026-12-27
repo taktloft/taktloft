@@ -168,3 +168,73 @@ fn grace_notes_are_selected_apart_from_the_note_they_are_at() {
     let both = [&here[trailing..], &next[..1]].concat();
     assert_eq!(taken((0, 1), Some(trailing), Some(0)), both);
 }
+
+/// A grace note alone is copied like a note: pasted, it is in front of the beat it is pasted on,
+/// which stays as it is, and it keeps how it is heard.
+#[test]
+fn a_grace_note_is_copied_on_its_own() {
+    let mut engine = engine();
+    with_grace(&mut engine);
+    let grace = beats(&engine, 0, 0, 0)[0].clone();
+    let mut wanted = selection(&engine, &[0], 0, 0, 1);
+    wanted.whole_bars = false;
+    wanted.start_beat = Some(grace.id);
+    wanted.end_beat = Some(grace.id);
+    super::copy_paste::copy(&mut engine, &wanted);
+    let before = beats(&engine, 0, 1, 0).to_vec();
+    let on = cursor(&engine, 0, 1, 0, Some(1), 1);
+    let outcome = run(&mut engine, &EditCommand::new(EditCode::Paste, on));
+    assert!(outcome.problems.is_empty(), "{:?}", outcome.problems);
+    let now = beats(&engine, 0, 1, 0).to_vec();
+    assert_eq!(now.len(), before.len() + 1);
+    // Written anew, so with new ids.
+    assert_eq!(strip(&now[..1]), strip(&before[..1]));
+    assert_eq!(now[1].grace, Some(Grace::BeforeBeat));
+    assert_eq!(now[1].duration, grace.duration);
+    assert!(now[1].marks.grace_by_value);
+    assert_eq!(now[1].notes[0].pitch, grace.notes[0].pitch);
+    assert_eq!(strip(&now[2..]), strip(&before[1..]));
+}
+
+/// Copied bars keep the grace note before their last bar line, repeated and merged too.
+#[test]
+fn copied_bars_keep_the_grace_note_before_the_bar_line() {
+    let mut engine = engine();
+    let last = beats(&engine, 0, 0, 0).len() - 1;
+    let after = EditCommand {
+        flags: crate::edit::FLAG_AFTER,
+        ..EditCommand::new(
+            EditCode::InsertBeat,
+            cursor(&engine, 0, 0, 0, Some(last), 1),
+        )
+    };
+    let end = run(&mut engine, &after).cursor.unwrap();
+    run(&mut engine, &toggle(end));
+    run(&mut engine, &fret_command(end, 3));
+    let copied = strip(beats(&engine, 0, 0, 0));
+    let wanted = selection(&engine, &[0], 0, 0, 1);
+    super::copy_paste::copy(&mut engine, &wanted);
+    for mode in 0..2 {
+        let on = cursor(&engine, 0, 2, 0, None, 1);
+        let paste = EditCommand {
+            a: mode,
+            ..EditCommand::new(EditCode::Paste, on)
+        };
+        run(&mut engine, &paste);
+        assert_eq!(strip(beats(&engine, 0, 2, 0)), copied, "mode {mode}");
+    }
+    // Merged into a bar that has none there, and into the bar itself.
+    for bar in [4, 0] {
+        let count = beats(&engine, 0, bar, 0).len();
+        let on = cursor(&engine, 0, bar, 0, Some(0), 1);
+        let merge = EditCommand {
+            a: 2,
+            ..EditCommand::new(EditCode::Paste, on)
+        };
+        run(&mut engine, &merge);
+        let now = beats(&engine, 0, bar, 0);
+        let graces = now.iter().filter(|b| b.grace.is_some()).count();
+        assert_eq!(graces, 1, "bar {bar} of {count} beats");
+        assert!(now.last().unwrap().grace.is_some());
+    }
+}
