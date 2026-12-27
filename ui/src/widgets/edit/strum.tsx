@@ -4,7 +4,7 @@
 // How long the strums at the cursor or in the selection take, and where they lie to the beat
 // (#367): two sliders in the Note tab's details.
 
-import { createEffect, createSignal, on, onCleanup, Show } from "solid-js";
+import { createEffect, createSignal, on, onCleanup } from "solid-js";
 import type { AppStore } from "../../app/store";
 import type { BarJson, StrumJson } from "../../bridge/api";
 import { m } from "../../i18n";
@@ -31,8 +31,10 @@ function EndsSlider(props: {
 }) {
   const data = useInspection();
   const [dragged, setDragged] = createSignal<number | null>(null);
-  // The place let go stays until the panel's data has caught up.
-  createEffect(on(data, () => setDragged(null), { defer: true }));
+  // The place let go stays until the panel's data has caught up. While the slider is held, data
+  // that arrives belongs to an earlier change and must not take it out of the hand.
+  let held = false;
+  createEffect(on(data, () => held || setDragged(null), { defer: true }));
 
   let input!: HTMLInputElement;
   // Where the button went down, while a click may still become a drag or a double-click.
@@ -76,7 +78,15 @@ function EndsSlider(props: {
         step={props.step}
         value={dragged() ?? props.value}
         onInput={(event) => setDragged(Number(event.currentTarget.value))}
-        onPointerDown={(event) => (pressed = event.clientX)}
+        onPointerDown={(event) => {
+          pressed = event.clientX;
+          held = true;
+        }}
+        onPointerUp={() => (held = false)}
+        onPointerCancel={() => {
+          held = false;
+          setDragged(null);
+        }}
         onPointerMove={(event) => {
           if (pressed !== null && Math.abs(event.clientX - pressed) > 3) pressed = null;
         }}
@@ -134,11 +144,15 @@ export function StrumFields(props: { app: AppStore; strum: StrumJson }) {
         onCommit={(place) => void change(props.app, { beatEffects: { strumLength: ticksAt(place) } })}
         onReset={() => props.strum.length !== null && void change(props.app, { beatEffects: { strumLength: null } })}
       />
-      <Show when={props.strum.length !== null}>
-        <button type="button" data-field="strum-natural" onClick={() => void change(props.app, { beatEffects: { strumLength: null } })}>
-          {m.strumReset()}
-        </button>
-      </Show>
+      {/* Always there, so that the slider below doesn't move away from the pointer. */}
+      <button
+        type="button"
+        data-field="strum-natural"
+        disabled={props.strum.length === null}
+        onClick={() => void change(props.app, { beatEffects: { strumLength: null } })}
+      >
+        {m.strumReset()}
+      </button>
       <EndsSlider
         field="strum-early"
         label={m.strumPosition()}
