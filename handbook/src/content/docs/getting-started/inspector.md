@@ -108,7 +108,8 @@ its name tape in the mixer; otherwise the cursor's track.
 
 ## The Song tab
 
-- **Information:** title, subtitle, artist, album, copyright and who tabbed it.
+- **Information:** title, subtitle, artist, album, who wrote the words and the music, copyright and who tabbed
+  it.
 - **Page and style…** opens the panel for paper, header and footer, spacing, fonts and what the
   notation shows ([Page and style](/how-to/stylesheet/)).
 - **Tracks:** the list of tracks to show

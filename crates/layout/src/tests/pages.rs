@@ -178,11 +178,60 @@ fn track_names_move_the_staves_in() {
         check(&layout, score);
         [0, 1].map(|system| layout.systems()[system].indent)
     };
-    let first = indents(&score);
-    assert!(first[0] > 5.0 && first[1] == 0.0, "{first:?}");
-    score.stylesheet.set_choice(Choice::TrackNames, "every");
+    // A song that doesn't say otherwise has them before every system (#809).
     let every = indents(&score);
-    assert!(every[0] == first[0] && every[1] > 1.0 && every[1] < every[0]);
+    assert!(
+        every[0] > 5.0 && every[1] > 1.0 && every[1] < every[0],
+        "{every:?}"
+    );
+    score.stylesheet.set_choice(Choice::TrackNames, "first");
+    assert_eq!(indents(&score), [every[0], 0.0]);
     score.stylesheet.set_choice(Choice::TrackNames, "never");
     assert_eq!(indents(&score), [0.0; 2]);
+}
+
+#[test]
+fn strokes_stand_between_the_systems_of_a_page() {
+    let mut score = guitar_score(200);
+    let copy = score.tracks[0].clone();
+    score.tracks.push(copy);
+    score.stylesheet.set_amount(Amount::SystemGap, 1.0);
+    let layout = on_paper(&score);
+    let none = (0..layout.pages().len()).all(|k| layout.page_text(&score, k).quads.is_empty());
+    assert!(none, "off by default");
+    for spread in [false, true] {
+        score.stylesheet.set_switch(Switch::DivideSystems, true);
+        score.stylesheet.set_switch(Switch::SpreadSystems, spread);
+        let layout = on_paper(&score);
+        check(&layout, &score);
+        assert!(layout.pages().len() > 1 && layout.pages()[0].tops.len() > 1);
+        for (k, sheet) in layout.pages().iter().enumerate() {
+            let list = layout.page_text(&score, k);
+            // Two for each gap, none after the last system.
+            let strokes = &list.quads;
+            assert_eq!(strokes.len(), 2 * (sheet.tops.len() - 1));
+            for (gap, pair) in strokes.chunks(2).enumerate() {
+                let above = sheet.systems.start + gap;
+                let room = [
+                    sheet.tops[gap] + layout.placement(above).unwrap().height(),
+                    sheet.tops[gap + 1],
+                ];
+                let staves =
+                    layout.paper().unwrap().frame.left + layout.systems()[above + 1].indent;
+                let half = pair[0].thickness / 2.0;
+                let (highest, lowest) = (pair[0].y2 - half, pair[1].y1 + half);
+                assert!(highest >= room[0] - 1e-3 && lowest <= room[1] + 1e-3);
+                assert!(
+                    (highest + lowest - room[0] - room[1]).abs() < 1e-3,
+                    "in the middle"
+                );
+                assert!(
+                    pair[0].y1 + half < pair[1].y1 - half,
+                    "two strokes, not one"
+                );
+                assert!(pair[0].x1 < staves && staves < pair[0].x2);
+                assert!((pair[0].x1 - staves + 1.2).abs() < 1e-3);
+            }
+        }
+    }
 }

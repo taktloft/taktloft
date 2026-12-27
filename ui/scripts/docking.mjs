@@ -453,6 +453,39 @@ if (popup) {
   );
 }
 
+// ---- Closing a panel with its X: only the score's size changes (#784) ----------------------
+
+for (const [closed, stays] of [["left", "right"], ["right", "left"], ["top", "bottom"], ["bottom", "top"]]) {
+  await page.evaluate(() => window.taktloft.dock.reset());
+  await settle();
+  await page.evaluate(
+    ([a, b]) => {
+      const { dock } = window.taktloft;
+      for (const id of ["inspector", "mixer", "overview", "drumgrid"]) dock.hide(id);
+      dock.show("mixer");
+      dock.moveTo("mixer", a);
+      dock.show("inspector");
+      dock.moveTo("inspector", b);
+    },
+    [closed, stays],
+  );
+  await settle();
+  const size = () =>
+    page.evaluate(() => {
+      const { width, height } = window.taktloft.dock.api.getPanel("inspector").group.element.getBoundingClientRect();
+      return { width, height };
+    });
+  const was = await size();
+  const tab = page.locator(".dv-tab", { hasText: TITLES.mixer });
+  await tab.hover();
+  await tab.locator(".dv-default-tab-action").click();
+  await settle();
+  const now = await size();
+  const across = closed === "left" || closed === "right" ? "width" : "height";
+  check((await page.locator(".dv-tab", { hasText: TITLES.mixer }).count()) === 0, `the X closes the panel at the ${closed}`);
+  check(Math.abs(was[across] - now[across]) <= 1, `and the one at the ${stays} keeps its ${across} (${was[across]} → ${now[across]})`);
+}
+
 await page.evaluate(() => window.taktloft.dock.reset());
 check(errors.length === 0, `no page errors${errors.length ? `: ${errors[0]}` : ""}`);
 await browser.close();

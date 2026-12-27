@@ -26,6 +26,13 @@ impl Host for TestHost {
     fn export_folder(&self, _: Option<&Path>) -> Result<Option<PathBuf>, Failure> {
         Ok(Some(self.dir.clone()))
     }
+
+    /// Notes in `opened.txt` what it was asked to open.
+    fn open_export(&self, file: &Path, how: OpenExport) -> Result<(), Failure> {
+        let line = format!("{how:?} {}", file_name(file));
+        std::fs::write(self.dir.join("opened.txt"), line)
+            .map_err(|e| Failure::Internal(e.to_string()))
+    }
 }
 
 pub(super) fn app(name: &str, demo: bool) -> Arc<App> {

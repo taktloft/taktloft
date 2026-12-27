@@ -24,7 +24,7 @@ use model::{ExportIssue, Score};
 use player::export::{Job, Progress, file_safe};
 use serde_json::Value;
 
-use super::{App, Failure, Reply, Request, SaveAsk, SaveKind, lock};
+use super::{App, Failure, OpenExport, Reply, Request, SaveAsk, SaveKind, lock};
 use crate::answers::{ExportReport, ExportStart, PrintLayout};
 
 type Answer = Result<Reply, Failure>;
@@ -466,6 +466,22 @@ pub fn export_cancel(app: &Arc<App>, _: &Request) -> Answer {
     if let Some(job) = lock(&app.export).as_ref() {
         job.cancel();
     }
+    Ok(Reply::Empty)
+}
+
+/// Opens what the finished export has written (#812): its file (`what` = `file`), or its folder
+/// (`folder`). The request names no path: only files the app has just written can be opened.
+pub fn export_open(app: &Arc<App>, request: &Request) -> Answer {
+    let how = match request.text("what").as_deref() {
+        Some("file") => OpenExport::File,
+        Some("folder") => OpenExport::Folder,
+        _ => return Err(Failure::Invalid("what: file or folder".into())),
+    };
+    let files = app.export_files();
+    let Some(file) = files.first() else {
+        return Err(Failure::Invalid("no export has finished".into()));
+    };
+    app.host.open_export(file, how)?;
     Ok(Reply::Empty)
 }
 

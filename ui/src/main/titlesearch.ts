@@ -60,6 +60,13 @@ export function installTitleSearch(
     changeInstrument: () => void openChangeInstrument(app),
     panelElement: (id) => dock.elementOf(id),
     focusPreference: (id) => focusSetting(id),
+    goToPage: (track, page) => {
+      const bar = view.firstBarOf(page);
+      if (bar === null) return;
+      if (!editorApi().goTo(track, bar)) editorApi().goTo(view.system?.modelStaves[0]?.track ?? 0, bar);
+      view.scrollToPage(page);
+      canvas.focus();
+    },
     goTo: (track, bar) => {
       if (!editorApi().goTo(track, bar)) {
         void app.actions.showTracks(null).then(() => editorApi().goTo(track, bar));
@@ -72,6 +79,7 @@ export function installTitleSearch(
     },
     cursorAt: () => editorApi().cursorAt(),
     barCount: () => view.system?.masterBars.length ?? 0,
+    pageCount: () => view.paper?.pages.length ?? 0,
     sections: () => view.system?.sections ?? [],
     lyrics: () => transport.lyrics(),
   });

@@ -73,6 +73,39 @@ check((await page.locator(".search-dialog").count()) === 0, "Enter closes the se
 check((await cursor())?.bar === 3, "and puts the cursor in bar 4", await cursor());
 check(await page.evaluate(() => document.activeElement?.id === "score"), "the score has the focus");
 
+// Go to a page: only where there are pages (#808).
+await open("page 2");
+check(!(await results()).some((k) => k.startsWith("page:")), "no pages in a view without them", await results());
+await page.keyboard.press("Escape");
+const showAs = async (mode) => {
+  await page.evaluate((m) => window.taktloft.app.actions.setViewMode(m), mode);
+  await page.evaluate(() => window.taktloft.view.settled());
+};
+const modeBefore = await page.evaluate(() => window.taktloft.view.mode);
+await showAs("pages");
+const pageCount = await page.evaluate(() => window.taktloft.view.paper.pages.length);
+await open("2");
+check((await results()).slice(0, 2).join() === "bar:2,page:2", "a number finds the bar, then the page", await results());
+await page.keyboard.press("Escape");
+await open(`page ${pageCount + 1}`);
+check(!(await results()).some((k) => k.startsWith("page:")), "a page that isn't there isn't offered", await results());
+await page.keyboard.press("Escape");
+for (const n of [pageCount, 1, 2]) {
+  await open(`page ${n}`);
+  check((await results())[0] === `page:${n}`, `page ${n} is found`, await results());
+  await page.keyboard.press("Enter");
+  await page.evaluate(() => window.taktloft.view.settled());
+  await page.waitForTimeout(300);
+  const at = await page.evaluate((k) => {
+    const { view } = window.taktloft;
+    const top = view.paper.pages[k].y - view.y;
+    return { top, atEnd: view.y + view.canvas.clientHeight / view.scale >= view.contentHeight() - 0.1, first: view.systems[view.paper.pages[k - 1]?.end ?? 0].first };
+  }, n - 1);
+  check((at.top >= 0 && at.top < 5) || at.atEnd, `page ${n} is at the top of the view`, at);
+  check((await cursor())?.bar === at.first, `the cursor is in the first bar of page ${n}`, { cursor: await cursor(), at });
+}
+await showAs(modeBefore);
+
 // Lyrics.
 await open("stairs");
 const lyrics = (await results()).find((k) => k.startsWith("lyrics:"));

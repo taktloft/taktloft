@@ -106,6 +106,30 @@ fn a_pdf_of_the_score_and_of_every_track() {
     assert_eq!(wait(&app)["files"].as_array().unwrap().len(), 1);
 }
 
+#[test]
+fn only_what_the_export_wrote_opens() {
+    let app = app("export-open", true);
+    let dir = std::env::temp_dir().join(format!("taktloft-app-export-open-{}", std::process::id()));
+    let open = |what: &str| {
+        run(
+            &app,
+            "export_open",
+            json!({ "what": what, "path": "/etc/passwd" }),
+        )
+    };
+    let opened = || std::fs::read_to_string(dir.join("opened.txt")).ok();
+    assert!(matches!(open("file"), Err(Failure::Invalid(_))));
+    let args = json!({ "format": "pdf", "files": "one", "name": "Demo" });
+    run(&app, "export_score", args).unwrap();
+    assert_eq!(wait(&app)["state"], "done");
+    assert!(matches!(open("program"), Err(Failure::Invalid(_))));
+    assert_eq!(opened(), None);
+    open("file").unwrap();
+    assert_eq!(opened().as_deref(), Some("File Demo.pdf"));
+    open("folder").unwrap();
+    assert_eq!(opened().as_deref(), Some("Folder Demo.pdf"));
+}
+
 fn exist_all() -> Value {
     json!({ "state": "exist", "files": ["Demo.pdf", "Demo - Guitar 1.pdf", "Demo - Bass.pdf"] })
 }
