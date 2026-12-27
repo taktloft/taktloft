@@ -342,6 +342,10 @@ export class TauriTransport implements Transport {
     await this.tauri.core.invoke("export_cancel");
   }
   async deliverExport(): Promise<void> {}
+  readonly opensExports = true;
+  async openExport(what: "file" | "folder"): Promise<void> {
+    await this.tauri.core.invoke("export_open", { what });
+  }
   async report(kind: string, data: unknown) {
     await this.tauri.core.invoke("report", { kind, data: JSON.stringify(data) });
   }

@@ -179,7 +179,7 @@ use anyhow::Result;
 mod updates;
 use clap::Parser;
 use serde_json::{Map, Value};
-use workspace::app::{App, Failure, Host, Options, Reply, Request, SaveAsk, SaveKind};
+use workspace::app::{App, Failure, Host, OpenExport, Options, Reply, Request, SaveAsk, SaveKind};
 use workspace::{RecentFiles, SessionDir, SongData};
 
 #[derive(Parser)]
@@ -292,6 +292,11 @@ impl Host for DevHost {
         let dir = self.save_dir.join("export");
         std::fs::create_dir_all(&dir).map_err(|e| Failure::Internal(e.to_string()))?;
         Ok(Some(dir))
+    }
+
+    /// The browser downloads the files instead; no request leads here.
+    fn open_export(&self, _: &Path, _: OpenExport) -> Result<(), Failure> {
+        Ok(())
     }
 }
 

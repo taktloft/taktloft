@@ -56,7 +56,7 @@ use tauri::{
     WindowEvent, Wry,
 };
 use tauri_plugin_dialog::DialogExt as _;
-use workspace::app::{App, Failure, Host, NATIVE_EXTENSION, Reply, Request, SaveAsk};
+use workspace::app::{App, Failure, Host, NATIVE_EXTENSION, OpenExport, Reply, Request, SaveAsk};
 use workspace::{IMPORT_EXTENSIONS, RecentFiles, SessionDir, SongData};
 
 mod browser;
@@ -167,6 +167,10 @@ impl Host for DesktopHost {
         }
         let folder = dialog.blocking_pick_folder();
         Ok(folder.and_then(|p| p.into_path().ok()))
+    }
+
+    fn open_export(&self, file: &Path, how: OpenExport) -> Result<(), Failure> {
+        browser::open_written(file, how).map_err(|e| Failure::Internal(e.to_string()))
     }
 }
 

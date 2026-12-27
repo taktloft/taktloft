@@ -4,7 +4,7 @@
 // The pages of the choice in the window "Print and export": the engine's own drawing of each
 // page (the same the printer and the PDF get), with buttons through all of them.
 
-import { createEffect, createSignal, type JSX, on, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, type JSX, on, onCleanup, Show } from "solid-js";
 import type { Transport } from "../bridge/transport";
 import { m } from "../i18n";
 import { Icon } from "../icon";
@@ -23,7 +23,8 @@ export function Preview(props: { transport: Transport; pages: SheetPage[]; sever
   const [at, setAt] = createSignal(0);
   const [image, setImage] = createSignal<string | null>(null);
   const [error, setError] = createSignal<string | null>(null);
-  const shown = () => props.pages[Math.min(at(), props.pages.length - 1)];
+  // A memo: a longer or shorter list with the same page at hand doesn't draw it again.
+  const shown = createMemo(() => props.pages[Math.min(at(), props.pages.length - 1)]);
   const name = (page: SheetPage) => {
     const place = { page: page.page + 1, count: page.count };
     if (!props.several && page.sheet.part === null) return m.exportPageOf(place);

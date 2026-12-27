@@ -457,6 +457,8 @@ export class HttpTransport implements Transport {
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
     }
   }
+  readonly opensExports = false;
+  async openExport(): Promise<void> {}
   async report(kind: string, data: unknown) {
     await fetch(`api/report?kind=${encodeURIComponent(kind)}`, { method: "POST", body: JSON.stringify(data) });
   }

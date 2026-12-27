@@ -52,7 +52,8 @@ page 1 too**.
   staves move further apart where notes or marks need the room.
 - **Stretch the last system** lets the last line end at the right edge like the others.
 - **Spread systems over the page** moves the lines apart until they fill the page.
-- **Track names** stand before the first line, before every line, or not at all.
+- **Track names** stand before every line, before the first line only, or not at all. The first line
+  has the full names, the others the short ones.
 
 ## Text, fonts
 

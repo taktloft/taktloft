@@ -175,6 +175,17 @@ function Window(props: { deps: ExportDeps; start: Choices; closed(focus: boolean
     return pagesFrom(range(), pages().length)?.flatMap((n) => pages()[n - 1] ?? []) ?? null;
   });
 
+  /** The pages the preview goes through: those to print, and while the range names none those
+   *  it named before (#811). */
+  const previewed = createMemo<{ of: SheetPage[]; shown: SheetPage[] }>(
+    (before) => {
+      const all = pages();
+      const list = format().kind === "print" ? printed() : all;
+      return { of: all, shown: list ?? (before.of === all ? before.shown : all) };
+    },
+    { of: [], shown: [] },
+  );
+
   /** What of the chosen tracks the format can't hold as it is. */
   const [issues, setIssues] = createSignal("");
   let issuesAsked = 0;
@@ -275,6 +286,18 @@ function Window(props: { deps: ExportDeps; start: Choices; closed(focus: boolean
     }
   }
 
+  /** How many files the finished export wrote; 0 before. */
+  const writtenFiles = () => {
+    const now = work();
+    return now.kind === "done" ? now.files.length : 0;
+  };
+  /** What kept a written file or its folder from opening; the window stays as it is. */
+  const [notOpened, setNotOpened] = createSignal("");
+  function openWritten(what: "file" | "folder"): void {
+    setNotOpened("");
+    transport.openExport(what).catch((error: unknown) => setNotOpened(m.exportOpenFailed({ message: String(error) })));
+  }
+
   /** From the press until it is over, also before the first progress shows. */
   let busy = false;
   function start(replace = false): void {
@@ -323,7 +346,7 @@ function Window(props: { deps: ExportDeps; start: Choices; closed(focus: boolean
   const setWithout = (without: string[]) => setChoices("without", reconcile(without));
   const toggle = (id: string, on: boolean) => setWithout(on ? choices.without.filter((other) => other !== id) : [...choices.without, id]);
   const note = () => {
-    if (!choosing()) return "";
+    if (!choosing()) return notOpened();
     if (format().kind === "audio") return "";
     if (chosen().length === 0) return m.exportNoTracks();
     if (format().kind === "print") return m.exportNotePrint();
@@ -507,13 +530,19 @@ function Window(props: { deps: ExportDeps; start: Choices; closed(focus: boolean
             </Show>
           </div>
           <Show when={format().pages}>
-            <Preview transport={transport} pages={pages()} several={out().length > 1} error={problem()} />
+            <Preview transport={transport} pages={previewed().shown} several={out().length > 1} error={problem()} />
           </Show>
         </div>
         <footer>
           <p class="export-note" id="export-note">{note()}</p>
           <Show when={work().kind === "failed"}>
             <button type="button" id="export-back" onClick={() => setWork({ kind: "choose" })}>{m.exportBack()}</button>
+          </Show>
+          <Show when={transport.opensExports && writtenFiles() > 0}>
+            <Show when={writtenFiles() === 1}>
+              <button type="button" id="export-open-file" onClick={() => openWritten("file")}>{m.exportOpenFile()}</button>
+            </Show>
+            <button type="button" id="export-open-folder" onClick={() => openWritten("folder")}>{m.exportOpenFolder()}</button>
           </Show>
           <button type="button" id="export-cancel" onClick={cancel}>
             {work().kind === "done" || work().kind === "failed" ? m.exportClose() : m.exportCancel()}

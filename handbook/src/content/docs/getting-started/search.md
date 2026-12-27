@@ -12,6 +12,8 @@ and press <kbd>Enter</kbd>. The search finds:
 
 - **Bars and sections:** `17` or `bar 17`, a section's letter or name (`B`, `chorus`); the
   cursor goes there.
+- **Pages,** in a [view with pages](/getting-started/views/): `page 3` scrolls to the top of that
+  page, with the cursor in its first bar. A number alone finds the bar and the page.
 - **Lyrics:** the bars whose words match (`stairs`).
 - **Commands,** with their keys: `loop` finds **Loop** and shows <kbd>L</kbd>; <kbd>Enter</kbd>
   runs it. Commands without a key are here too, such as **Add track below** or **Remove the track

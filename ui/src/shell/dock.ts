@@ -614,7 +614,7 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
       const panel = api.getPanel(id);
       if (!panel || id === SCORE_ID) return;
       rememberPlaces();
-      keepingSizes(() => panel.api.close());
+      keepingSizes(() => api.removePanel(panel));
     },
     moveTo(id, place) {
       endFocusLayout();
@@ -795,7 +795,12 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     fitMinimums();
     notify();
   });
-  api.onDidAddPanel(notify);
+  api.onDidAddPanel((panel) => {
+    // The X of a tab is dockview's own and closes through this: it keeps the sizes of the other
+    // areas as every other way to hide a panel does (#784).
+    if (panel.id !== SCORE_ID) panel.api.close = () => dock.hide(panel.id);
+    notify();
+  });
   api.onDidRemovePanel(notify);
   api.onDidActivePanelChange((event) => {
     const id = event?.panel?.id;
