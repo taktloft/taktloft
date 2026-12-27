@@ -13,6 +13,9 @@ export type TipContext =
   | "fretted"
   | "drums"
   | "pitched"
+  | "grace"
+  | "graceDrums"
+  | "gracePitched"
   | "endSlot"
   | "endSlotDrums"
   | "endSlotPitched"
@@ -86,6 +89,7 @@ export function scoreContext(info: StatusInfo | null): TipContext {
   if (info?.selection) return "selection";
   const kind = info?.track?.kind ?? "fretted";
   if (info?.cursor && info.cursor.beat === null) return kind === "drums" ? "endSlotDrums" : kind === "pitched" ? "endSlotPitched" : "endSlot";
+  if (info?.cursor?.grace) return kind === "drums" ? "graceDrums" : kind === "pitched" ? "gracePitched" : "grace";
   return kind;
 }
 
@@ -108,6 +112,10 @@ export function tipText(context: TipContext, key: (id: string) => string): strin
     return labels.every((l) => l !== "") ? text(labels.map(mark).join(" ")) : null;
   };
   const shift = mark("Shift");
+  const grace = () => [
+    keyed(["durationShorter", "durationLonger"], (keys) => m.tipNoteValue({ keys })),
+    keyed(["graceNote"], (keys) => m.tipNormalNote({ keys })),
+  ];
   const back = () => keyed(["paletteLeave"], (keys) => m.tipBackToScore({ keys }));
   const clauses: Array<string | null> = (() => {
     switch (context) {
@@ -130,6 +138,12 @@ export function tipText(context: TipContext, key: (id: string) => string): strin
           keyed(["rest"], (keys) => m.tipRest({ keys })),
           keyed(["extendRight"], (keys) => m.tipSelect({ keys })),
         ];
+      case "grace":
+        return [keyed(["digits"], (keys) => m.tipFret({ keys })), ...grace()];
+      case "graceDrums":
+        return [keyed(["digits"], (keys) => m.tipDrumNumber({ keys })), ...grace()];
+      case "gracePitched":
+        return grace();
       case "endSlot":
         return [keyed(["digits"], (keys) => m.tipAddBeat({ keys })), keyed(["confirmRest"], (keys) => m.tipAddRest({ keys }))];
       case "endSlotDrums":

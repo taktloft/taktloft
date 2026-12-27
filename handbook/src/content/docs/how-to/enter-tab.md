@@ -102,7 +102,7 @@ it removes it from all):
 | <kbd>W</kbd> | Vibrato | <kbd>O</kbd> | Harmonic |
 
 For the whole beat: <kbd>K</kbd> tremolo picking, <kbd>D</kbd> down-stroke, <kbd>U</kbd>
-up-stroke. The rarer techniques are behind **▾** in the Note tab's **Technique** group
+up-stroke, <kbd>Shift</kbd>+<kbd>G</kbd> [grace note](/how-to/grace-notes/). The rarer techniques are behind **▾** in the Note tab's **Technique** group
 ([Guitar techniques](/how-to/guitar-techniques/)).
 
 ### Stop a let ring: ring break

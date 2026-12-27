@@ -321,12 +321,8 @@ impl<'a> Builder<'a, '_> {
                 reach_bottom = reach_bottom.max(centre + height / 2.0);
             }
         }
-        let graces = !slot.graces.is_empty();
         if let Some((from, to)) = arrow_span {
             left = self.stroke_arrow(beat, left, from, to, color::INK);
-        }
-        if graces && staff.kind == StaffKind::Standard {
-            left = self.standard_graces(slot_index, staff, left);
         }
         Shape {
             staff: staff_index,
@@ -345,107 +341,5 @@ impl<'a> Builder<'a, '_> {
             top: reach_top,
             bottom: reach_bottom,
         }
-    }
-
-    /// Grace notes before a beat on a five-line staff: small notes with a slashed flag,
-    /// stems up, right to left from `left`. Returns the new left edge.
-    pub(super) fn standard_graces(
-        &mut self,
-        slot_index: usize,
-        staff: &StaffLayout,
-        left: f32,
-    ) -> f32 {
-        let slot = &self.slots[slot_index];
-        let (model, bar) = (slot.model, slot.bar);
-        let graces = slot.graces.clone();
-        let key = self.cx.score.master_bars[self.index].key_signature;
-        let y_of = |position: i32| staff.top + position as f32 * 0.5;
-        let head = GlyphId::from(Smufl::NoteheadBlack);
-        let head_width = head.width() * GRACE;
-        let flag = GlyphId::from(Smufl::Flag8thUp);
-        let mut x = left - 0.4;
-        for beat in graces.iter().rev() {
-            let mut written: Vec<(i32, Spelled, u8)> = beat
-                .notes
-                .iter()
-                .filter_map(|n| {
-                    let (position, spelled) =
-                        self.written(model, bar, n.pitch, beat.marks.octave)?;
-                    Some((
-                        position,
-                        spelled,
-                        self.note_role(model, n.pitch, color::INK),
-                    ))
-                })
-                .collect();
-            if written.is_empty() {
-                continue;
-            }
-            written.sort_by_key(|w| w.0);
-            let head_x = x - flag.width() * GRACE - head_width + STEM;
-            let highest = written[0].0;
-            let lowest = written[written.len() - 1].0;
-            for &(position, spelled, role) in &written {
-                self.display
-                    .glyph(head, head_x, y_of(position), GRACE, role);
-                if spelled.alter != key_alter(key, spelled.diatonic.rem_euclid(7)) {
-                    let glyph = match spelled.alter {
-                        2 => Smufl::AccidentalDoubleSharp,
-                        1 => Smufl::AccidentalSharp,
-                        -1 => Smufl::AccidentalFlat,
-                        -2 => Smufl::AccidentalDoubleFlat,
-                        _ => Smufl::AccidentalNatural,
-                    };
-                    let width = GlyphId::from(glyph).width() * GRACE;
-                    self.display.glyph(
-                        glyph,
-                        head_x - 0.15 - width,
-                        y_of(position),
-                        GRACE,
-                        color::INK,
-                    );
-                    x = x.min(head_x - 0.15 - width + flag.width() * GRACE + head_width);
-                }
-            }
-            let mut ledger = |position: i32| {
-                let y = y_of(position);
-                self.display.line(
-                    head_x - 0.25,
-                    y,
-                    head_x + head_width + 0.25,
-                    y,
-                    LEDGER * 0.8,
-                    color::INK,
-                );
-            };
-            let mut position = -2;
-            while position >= highest {
-                ledger(position);
-                position -= 2;
-            }
-            let mut position = 10;
-            while position <= lowest {
-                ledger(position);
-                position += 2;
-            }
-            let stem_x = head_x + head_width - STEM * 0.4;
-            let start = y_of(lowest) - STEM_ANCHOR * GRACE / MUSIC;
-            let tip = y_of(highest) - 2.5;
-            self.display
-                .line(stem_x, start, stem_x, tip, STEM * 0.8, color::INK);
-            self.display
-                .glyph(flag, stem_x - STEM * 0.4, tip, GRACE, color::INK);
-            // The slash through stem and flag.
-            self.display.line(
-                stem_x - 0.45,
-                tip + 1.45,
-                stem_x + 0.75,
-                tip + 0.55,
-                0.1,
-                color::INK,
-            );
-            x = head_x - 0.45 - 0.3;
-        }
-        x.min(left)
     }
 }

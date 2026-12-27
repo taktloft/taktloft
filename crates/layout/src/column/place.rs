@@ -28,6 +28,7 @@ impl<'a> Builder<'a, '_> {
             self.display
                 .shift(shape.glyphs.clone(), shape.quads.clone(), dx);
         }
+        self.place_graces(x);
         for g in 0..self.groups.len() {
             self.row(self.shapes[self.groups[g].shapes[0]].staff, Row::Notes);
             self.draw_group(g, x);
@@ -35,6 +36,7 @@ impl<'a> Builder<'a, '_> {
         self.draw_tremolo_picking(x);
         let runs = self.voice_runs();
         self.draw_links(x, width, &runs);
+        self.draw_grace_links(x, width, &runs);
         self.draw_tuplets(x, &runs);
         self.draw_legato_slurs(x, width, &runs);
         self.draw_techniques(x, width);

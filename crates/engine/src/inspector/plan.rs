@@ -139,7 +139,7 @@ pub(super) fn plan(
         for (n, (target, beat)) in beats.iter().enumerate() {
             let mut p = beat.properties();
             if let Some(d) = duration {
-                p.duration = d;
+                edit::grace::set_duration(&mut p, d);
             }
             if let Some(d) = dynamic {
                 p.dynamic = d;

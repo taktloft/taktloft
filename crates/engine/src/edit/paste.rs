@@ -430,7 +430,8 @@ fn expand(mut clip: Clip, options: &PasteOptions, window: Option<Rational>) -> C
                 for (onset, beat) in &first {
                     let at = *onset + shift;
                     let end = at + beat.bar_fill();
-                    let fits = if clip.whole_bars {
+                    let last = *onset == one && at == length && beat.grace.is_some();
+                    let fits = if clip.whole_bars && !last {
                         at < length
                     } else {
                         end <= length

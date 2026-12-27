@@ -13,14 +13,15 @@ use playback::staff::StaffBars;
 use playback::{BarFeel, Occurrence, bars_once, beat_times};
 use timing::Rational;
 
-/// The beats of `score.tracks[track]` (first staff) in the bars `occurrences`, as they
-/// sound: triplet feel, grace notes, the section's groove and hairpins applied, and inside a meter
+/// The beats of `score.tracks[track]` (first staff) in the bars `range` of `bars` (all bars in
+/// the order they are played), as they sound: triplet feel, grace notes, the section's groove and hairpins applied, and inside a meter
 /// region the region's local bars that start in each master bar. Empty if the track has no
 /// staff.
 pub fn bar_slots<'a>(
     score: &'a Score,
     track: usize,
-    occurrences: &[Occurrence],
+    bars: &[Occurrence],
+    range: Range<usize>,
 ) -> Vec<BarSlots<'a>> {
     let Some(staff) = score.tracks.get(track).and_then(|t| t.staves.first()) else {
         return Vec::new();
@@ -28,19 +29,22 @@ pub fn bar_slots<'a>(
     let staff_bars = StaffBars::new(score, staff);
     let hairpins = playback::hairpin::ramps(score, staff);
     let mut times = Vec::new();
-    occurrences
-        .iter()
-        .map(|occurrence| {
+    range
+        .map(|index| {
+            let occurrence = &bars[index];
             let feel = BarFeel::of(score, occurrence.bar, occurrence.length);
             let placed_bars = staff_bars.in_master(occurrence.bar);
             let mut slots = Vec::new();
-            for (placed, voice) in placed_bars
-                .iter()
-                .flat_map(|p| p.bar.voices.iter().map(move |v| (p, v)))
-            {
+            for (placed, voice, around) in staff_bars.voices(score, bars, index) {
                 let beat_unit =
                     Rational::new(1, i64::from(placed.time_signature.denominator.max(1)));
-                beat_times(&feel, &placed.within(occurrence), voice, &mut times);
+                beat_times(
+                    &feel,
+                    &placed.within(occurrence),
+                    voice,
+                    &around,
+                    &mut times,
+                );
                 slots.extend(times.iter().map(|time| {
                     Slot {
                         voice,
@@ -79,7 +83,7 @@ pub fn compile_once(
     options: &Options,
 ) -> Result<Performance, Error> {
     let once = bars_once(score, bars);
-    let slots = bar_slots(score, track, &once.bars);
+    let slots = bar_slots(score, track, &once.bars, 0..once.bars.len());
     compile_slots(
         score,
         track,

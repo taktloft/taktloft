@@ -246,6 +246,12 @@ const effects: Item[] = [
   sign("letRing", () => m.cmdLetRing(), flag("letRing"), { run: "letRing" }),
   sign("dead", () => m.cmdDeadNote(), flag("dead"), { run: "deadNote", name: () => m.signDead() }),
   sign("ghost", () => m.cmdGhostNote(), flag("ghost"), { run: "ghostNote" }),
+  sign(
+    "grace",
+    () => m.cmdGraceNote(),
+    { state: (d) => tri(beats(d)?.grace, (v) => v !== null), set: (on) => ({ beatEffects: { grace: on ? "before" : null } }) },
+    { run: "graceNote" },
+  ),
   sign("harmonic", () => m.cmdHarmonic(), kind("harmonic", "natural", null), { run: "harmonic", name: () => m.signHarmonic() }),
   sign("pinchHarmonic", () => m.signPinchHarmonic(), kind("harmonic", "pinch", null)),
   sign("tap", () => m.signTapping(), flag("tapped")),
@@ -255,7 +261,6 @@ const effects: Item[] = [
     { state: (d) => tri(beats(d)?.tremoloPicking, (v) => v > 0), set: (on) => ({ beatEffects: { tremoloPicking: on ? 1 : 0 } }) },
     { run: "tremoloPicking", name: () => m.signTremolo() },
   ),
-  sign("whammy", () => m.signWhammy(), whammy("dive", 100, (v) => !isDip(v)), { name: () => m.inspectorWhammy() }),
 ];
 
 const moreEffects: Item[] = [
@@ -272,6 +277,7 @@ const moreEffects: Item[] = [
   ),
   // A ring break (#697) stops everything still ringing where the beat starts.
   sign("ringBreak", () => m.cmdRingBreak(), { state: (d) => tri(beats(d)?.ringBreak, (v) => v), set: (on) => ({ beatEffects: { ringBreak: on } }) }, { run: "ringBreak" }),
+  sign("whammy", () => m.signWhammy(), whammy("dive", 100, (v) => !isDip(v)), { name: () => m.inspectorWhammy() }),
   sign("whammyDip", () => m.signWhammyDip(), whammy("dip", 100, (v) => isDip(v) && !isQuarterDip(v))),
   sign("whammyQuarter", () => m.paletteQuarterDip(), whammy("dip", 25, isQuarterDip), { name: () => m.signWhammyQuarter() }),
   sign("barVibrato", () => m.paletteBarVibrato(), beatKind("barVibrato", "slight"), { name: () => m.signBarVibrato() }),

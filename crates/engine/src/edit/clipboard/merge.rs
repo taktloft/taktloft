@@ -33,7 +33,7 @@ impl Clear<'_> {
 /// each segment gets the notes of both. `None` if a segment can't be written as durations.
 fn merge_voice(
     target: Vec<Placed>,
-    target_graces: Vec<(Rational, Beat)>,
+    graces: Vec<(Rational, Beat)>,
     clip: Vec<Placed>,
     ties: bool,
     clear: Option<Clear>,
@@ -115,7 +115,7 @@ fn merge_voice(
         }
         let parts = Duration::decompose(e - s, properties.duration.tuplet)?;
         // Graces of the target stay in front of their beat.
-        for (on, grace) in &target_graces {
+        for (on, grace) in &graces {
             if *on == s && (t.is_some() || c.is_some() || out.is_empty()) {
                 out.push(grace.clone());
             }
@@ -147,6 +147,10 @@ fn merge_voice(
             });
         }
     }
+    // Those behind the last beat are before the bar line.
+    let end = cuts.last().copied().unwrap_or(Rational::ZERO);
+    let behind = graces.iter().filter(|(on, _)| *on >= end);
+    out.extend(behind.map(|(_, grace)| grace.clone()));
     Some(out)
 }
 
@@ -173,7 +177,7 @@ pub(super) fn merge(
         for bar in score.staff_timeline(staff) {
             let length = bar.length;
             let bar_end = bar.start + length;
-            if bar.start >= we || bar_end <= ws {
+            if !source.reaches(t0, bar.start, bar_end) {
                 continue;
             }
             let mut used: Vec<u8> = bar.bar.voices.iter().map(|v| v.slot).collect();
@@ -183,7 +187,11 @@ pub(super) fn merge(
                 }
                 let in_bar: Vec<(Rational, Beat)> = list
                     .iter()
-                    .filter(|(on, _)| t0 + *on >= bar.start.max(ws) && t0 + *on < bar_end.min(we))
+                    .filter(|(on, beat)| {
+                        let at = t0 + *on;
+                        let last = at == we && at <= bar_end && source.ends_with_grace(*on, beat);
+                        at >= bar.start.max(ws) && (at < bar_end.min(we) || last)
+                    })
                     .map(|(on, beat)| (t0 + *on - bar.start, beat.clone()))
                     .collect();
                 // Clearing pieces works where the clip has no hit as well.
@@ -210,8 +218,11 @@ pub(super) fn merge(
                 if in_bar.is_empty() && current.is_empty() {
                     continue;
                 }
-                let (target, graces) = place(current.iter().cloned());
-                let (clipped, _) = place(in_bar.iter().cloned());
+                let (target, mut graces) = place(current.iter().cloned());
+                let (clipped, more) = place(in_bar.iter().cloned());
+                // The clip's grace beats go where the target has none.
+                let own: Vec<Rational> = graces.iter().map(|&(on, _)| on).collect();
+                graces.extend(more.into_iter().filter(|(on, _)| !own.contains(on)));
                 // Clip beats before the first one start after a gap: the target's rests or
                 // nothing; the union of onsets handles both.
                 let clearing = clearing.map(|pieces| Clear {

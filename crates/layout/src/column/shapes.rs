@@ -158,11 +158,7 @@ impl<'a> Builder<'a, '_> {
         }
         for (n, note) in slot.beat.notes.iter().enumerate() {
             if let NotePitch::Drum { piece } = note.pitch {
-                let (position, midi) = track
-                    .instrument
-                    .drum_pieces
-                    .get(usize::from(piece))
-                    .map_or((4, 38), |p| (i32::from(p.staff_line), p.midi_note));
+                let (position, midi) = graces::drum_place(track, piece);
                 self.heads.push(Head {
                     position,
                     glyph: drum_notehead(midi, value),
@@ -192,13 +188,7 @@ impl<'a> Builder<'a, '_> {
             let accidental = (spelled.alter != in_force).then(|| {
                 accidentals.retain(|(d, _)| *d != spelled.diatonic);
                 accidentals.push((spelled.diatonic, spelled.alter));
-                match spelled.alter {
-                    2 => Smufl::AccidentalDoubleSharp,
-                    1 => Smufl::AccidentalSharp,
-                    -1 => Smufl::AccidentalFlat,
-                    -2 => Smufl::AccidentalDoubleFlat,
-                    _ => Smufl::AccidentalNatural,
-                }
+                graces::accidental_glyph(spelled.alter)
             });
             let natural_harmonic = note
                 .effects

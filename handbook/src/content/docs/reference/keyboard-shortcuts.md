@@ -101,6 +101,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Shift</kbd>+<kbd>H</kbd> | Fermata: all tracks hold here ([More](/how-to/fermatas/)) |
 | <kbd>X</kbd> | Dead (muted) note ([More](/how-to/enter-tab/#effects)) |
 | <kbd>G</kbd> | Ghost note ([More](/how-to/enter-tab/#effects)) |
+| <kbd>Shift</kbd>+<kbd>G</kbd> | Grace note ([More](/how-to/grace-notes/)) |
 | <kbd>W</kbd> | Vibrato ([More](/how-to/enter-tab/#effects)) |
 | <kbd>H</kbd> | Hammer-on or pull-off to the next note ([More](/how-to/enter-tab/#effects)) |
 | <kbd>S</kbd> | Slide: shift slide, then legato slide, then none ([More](/how-to/enter-tab/#effects)) |

@@ -352,7 +352,7 @@ fn beat_marks() -> impl Strategy<Value = BeatMarks> {
 /// The techniques of a beat that came with #176 and #185.
 fn technique_marks() -> impl Strategy<Value = BeatMarks> {
     (
-        any::<[bool; 2]>(),
+        any::<[bool; 3]>(),
         option::weighted(0.2, select(vec![Vibrato::Slight, Vibrato::Wide])),
         option::weighted(0.2, select(Rasgueado::ALL.to_vec())),
         option::weighted(0.2, select(vec![Golpe::Finger, Golpe::Thumb])),
@@ -360,6 +360,7 @@ fn technique_marks() -> impl Strategy<Value = BeatMarks> {
         .prop_map(|(flags, bar_vibrato, rasgueado, golpe)| BeatMarks {
             slashed: flags[0],
             legato: flags[1],
+            grace_by_value: flags[2],
             bar_vibrato,
             rasgueado,
             golpe,
