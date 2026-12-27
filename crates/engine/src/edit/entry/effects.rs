@@ -10,9 +10,9 @@ use model::{
 };
 
 use crate::edit::cursor::{beat_ref, locate};
-use crate::edit::fermata;
 use crate::edit::selection::{self};
 use crate::edit::{EditCommand, Outcome};
+use crate::edit::{fermata, grace};
 
 use super::{find_beat, missing, note_at, nothing_selected, targets};
 
@@ -230,7 +230,8 @@ mod beat_fx {
     pub const TAP: u8 = 9;
     pub const SLAP: u8 = 10;
     pub const POP: u8 = 11;
-    pub const GRACE_BEFORE: u8 = 12;
+    /// A grace beat, before the beat; taken off whenever it plays (#797).
+    pub const GRACE: u8 = 12;
     pub const GRACE_ON: u8 = 13;
     /// A ring break (#697): stops everything still ringing where the beat starts.
     pub const RING_BREAK: u8 = 14;
@@ -269,7 +270,7 @@ fn has_beat_fx(beat: &Beat, fx: u8) -> bool {
         beat_fx::TAP => beat.marks.slap == Some(Slap::Tap),
         beat_fx::SLAP => beat.marks.slap == Some(Slap::Slap),
         beat_fx::POP => beat.marks.slap == Some(Slap::Pop),
-        beat_fx::GRACE_BEFORE => beat.grace == Some(Grace::BeforeBeat),
+        beat_fx::GRACE => beat.grace.is_some(),
         beat_fx::GRACE_ON => beat.grace == Some(Grace::OnBeat),
         beat_fx::RING_BREAK => beat.marks.ring_break,
         _ => beat_fx_stroke(fx).is_some_and(|s| {
@@ -338,8 +339,8 @@ pub(super) fn toggle_beat_effect(
                 });
             }
             beat_fx::RING_BREAK => p.marks.ring_break = on,
-            beat_fx::GRACE_BEFORE => p.grace = on.then_some(Grace::BeforeBeat),
-            beat_fx::GRACE_ON => p.grace = on.then_some(Grace::OnBeat),
+            beat_fx::GRACE => grace::set(&mut p, on.then_some(Grace::BeforeBeat)),
+            beat_fx::GRACE_ON => grace::set(&mut p, on.then_some(Grace::OnBeat)),
             _ => p.stroke = if on { beat_fx_stroke(fx) } else { None },
         }
         if p != beat.properties() {

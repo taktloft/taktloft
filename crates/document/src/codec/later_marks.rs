@@ -19,7 +19,8 @@ const GOLPE: u16 = 1 << 4;
 const LEGATO: u16 = 1 << 5;
 /// A note of the beat has the flag for a wide vibrato, which is new with these marks.
 const WIDE_NOTES: u16 = 1 << 6;
-const ALL: u16 = (1 << 7) - 1;
+const GRACE_BY_VALUE: u16 = 1 << 7;
+const ALL: u16 = (1 << 8) - 1;
 
 /// Which marks a beat has that came after version 10.
 pub(super) fn later_marks(beat: &Beat) -> u16 {
@@ -32,6 +33,7 @@ pub(super) fn later_marks(beat: &Beat) -> u16 {
         (RASGUEADO, marks.rasgueado.is_some()),
         (GOLPE, marks.golpe.is_some()),
         (LEGATO, marks.legato),
+        (GRACE_BY_VALUE, marks.grace_by_value),
         (WIDE_NOTES, beat.notes.iter().any(wide)),
     ]
     .into_iter()
@@ -76,6 +78,7 @@ pub(super) fn decode_later_marks(r: &mut Reader, marks: &mut BeatMarks) -> Resul
         marks.golpe = Some(r.lookup(&GOLPES)?);
     }
     marks.legato = later & LEGATO != 0;
+    marks.grace_by_value = later & GRACE_BY_VALUE != 0;
     Ok(())
 }
 
@@ -139,6 +142,10 @@ mod tests {
                 legato: true,
                 ..BeatMarks::default()
             },
+            BeatMarks {
+                grace_by_value: true,
+                ..BeatMarks::default()
+            },
         ];
         cases.extend(VIBRATOS.map(|vibrato| BeatMarks {
             bar_vibrato: Some(vibrato),
@@ -198,7 +205,7 @@ mod tests {
         // The marks are the last thing before the number of notes: u16, then the sign.
         let at = bytes.len() - 4;
         assert_eq!(bytes[at..], [1, 0, 0, 0]);
-        for bit in 7..16 {
+        for bit in 8..16 {
             let mark = 1u16 << bit;
             bytes[at..at + 2].copy_from_slice(&(mark | OCTAVE).to_le_bytes());
             let error = decode_beat(&bytes).unwrap_err();
