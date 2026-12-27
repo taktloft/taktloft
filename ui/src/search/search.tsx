@@ -66,6 +66,8 @@ export interface SearchHooks {
   focusPreference(id: string): void;
   /** Puts the cursor on a track's first beat in a bar (0-based) and scrolls there. */
   goTo(track: number, bar: number): void;
+  /** Scrolls to the top of a page (0-based) and puts the cursor into its first bar. */
+  goToPage(track: number, page: number): void;
   /** Puts the cursor on a track (a hidden one is shown): in the bar it is in, while playing
    * where the music is, without interrupting it (#716). */
   goToTrack(track: number): void;
@@ -73,6 +75,8 @@ export interface SearchHooks {
   cursorAt(): { track: number; bar: number } | null;
   /** The song's bars and sections. */
   barCount(): number;
+  /** How many pages the view shows; 0 in a view without pages. */
+  pageCount(): number;
   sections(): SectionInfo[];
   lyrics(): Promise<LyricText[]>;
 }
@@ -297,22 +301,24 @@ function sectionResults(hooks: SearchHooks): SearchResult[] {
   });
 }
 
-/** "17", "bar 17", "takt 17": the bar, if there is one. */
-function barResult(hooks: SearchHooks, query: string): SearchResult | null {
-  const match = /(\d+)\s*$/.exec(query.trim());
-  if (!match) return null;
-  const words = query.trim().slice(0, match.index).trim();
-  const barWord = lower(m.editTabBar());
-  if (words !== "" && !barWord.startsWith(lower(words)) && !"bar".startsWith(lower(words))) return null;
-  const n = Number(match[1]);
-  if (n < 1 || n > hooks.barCount()) return null;
-  return {
-    key: `bar:${n}`,
-    group: "goto",
-    label: m.searchGoToBar({ n }),
-    terms: "",
-    run: () => hooks.goTo(hooks.cursorAt()?.track ?? 0, n - 1),
-  };
+/** "17", "bar 17", "takt 17": the bar, if there is one; "3", "page 3", "seite 3": the page, in
+ * a view that has pages (#808). */
+function placeResults(hooks: SearchHooks, query: string): SearchResult[] {
+  const match = /^(.*?)\s*(\d+)$/.exec(query.trim());
+  if (!match) return [];
+  const typed = lower(match[1]!);
+  const n = Number(match[2]);
+  const names = (...words: string[]) => words.some((word) => lower(word).startsWith(typed));
+  const track = () => hooks.cursorAt()?.track ?? 0;
+  const place = (key: string, label: string, run: () => void): SearchResult => ({ key, group: "goto", label, terms: "", run });
+  const out: SearchResult[] = [];
+  if (n >= 1 && n <= hooks.barCount() && names("bar", m.editTabBar())) {
+    out.push(place(`bar:${n}`, m.searchGoToBar({ n }), () => hooks.goTo(track(), n - 1)));
+  }
+  if (n >= 1 && n <= hooks.pageCount() && names("page", m.searchGoToPage({ n }))) {
+    out.push(place(`page:${n}`, m.searchGoToPage({ n }), () => hooks.goToPage(track(), n - 1)));
+  }
+  return out;
 }
 
 function lyricResults(hooks: SearchHooks, lyrics: LyricText[], words: string[]): SearchResult[] {
@@ -399,8 +405,7 @@ export function searchResults(
     return [...recent, ...panelResults(hooks)];
   }
   const found: SearchResult[] = [];
-  const bar = barResult(hooks, rest);
-  if (bar) found.push(bar);
+  found.push(...placeResults(hooks, rest));
   const scored = all
     .map((r) => ({ r, s: score(r, words) }))
     .filter((x) => x.s >= 0)

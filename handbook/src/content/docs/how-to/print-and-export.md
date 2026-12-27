@@ -20,7 +20,8 @@ left:
 | **MIDI** | The notes for a DAW |
 | **Audio** | WAV, FLAC, MP3 or Ogg Vorbis: [Export audio](/how-to/export-audio/) |
 
-For print and PDF, the pages are on the right as they will come out; the arrows below go through them. A small
+For print and PDF, the pages are on the right as they will come out; the arrows below go through them. When
+you print only some pages, only those are there. A small
 window has no room for the pages, and a very small one shows the formats as a list at the top.
 
 If a text has characters that Taktloft's fonts don't have, the pages show `?` for them and the
@@ -125,6 +126,12 @@ A MIDI file holds what is played, not what is written:
 - Every staff is a track with its instrument, volume and pan. Drums are on channel 10.
 - Tempo, time and key signatures, section names and lyrics are in it. Strings and frets, chord
   names, dynamics as marks, effects and plugins are not. Muted tracks are.
+
+## Open what was written
+
+When the files are written, the window says so and offers **Open file**, with the program your
+computer uses for such files, and **Open folder**. For several files there is only **Open folder**.
+In a browser the files are among your downloads instead.
 
 ## Paper, margins and what is on the page
 

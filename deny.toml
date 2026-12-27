@@ -123,4 +123,8 @@ ignore = [
     { id = "RUSTSEC-2026-0370", reason = "zvariant: merged into zbus 6, used by zbus 5 (tauri-plugin-single-instance on Linux)" },
     { id = "RUSTSEC-2026-0371", reason = "zbus_names: merged into zbus 6, used by zbus 5 (tauri-plugin-single-instance on Linux)" },
     { id = "RUSTSEC-2026-0372", reason = "zvariant_derive: merged into zbus 6, used by zbus 5 (tauri-plugin-single-instance on Linux)" },
+    # A vulnerability, accepted by the owner (2026-12-27): fixed only in zbus 6.9, which the plugin
+    # can't use yet. Another program of the same user can cut Taktloft off from D-Bus: a second
+    # start then no longer opens its song in the open window. Remove it with the three above (#316).
+    { id = "RUSTSEC-2026-0724", reason = "zbus 5: denial of service from the user's own session bus, no fix for 5.x (tauri-plugin-single-instance on Linux)" },
 ]

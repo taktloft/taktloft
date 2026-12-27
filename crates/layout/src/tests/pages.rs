@@ -178,11 +178,14 @@ fn track_names_move_the_staves_in() {
         check(&layout, score);
         [0, 1].map(|system| layout.systems()[system].indent)
     };
-    let first = indents(&score);
-    assert!(first[0] > 5.0 && first[1] == 0.0, "{first:?}");
-    score.stylesheet.set_choice(Choice::TrackNames, "every");
+    // A song that doesn't say otherwise has them before every system (#809).
     let every = indents(&score);
-    assert!(every[0] == first[0] && every[1] > 1.0 && every[1] < every[0]);
+    assert!(
+        every[0] > 5.0 && every[1] > 1.0 && every[1] < every[0],
+        "{every:?}"
+    );
+    score.stylesheet.set_choice(Choice::TrackNames, "first");
+    assert_eq!(indents(&score), [every[0], 0.0]);
     score.stylesheet.set_choice(Choice::TrackNames, "never");
     assert_eq!(indents(&score), [0.0; 2]);
 }

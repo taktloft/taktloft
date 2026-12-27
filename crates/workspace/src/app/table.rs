@@ -115,6 +115,7 @@ pub const COMMANDS: &[Command] = &[
     worker("export_audio", export::export_audio),
     quick("export_status", export::export_status),
     quick("export_cancel", export::export_cancel),
+    worker("export_open", export::export_open),
 ];
 
 /// The command named `name`.
