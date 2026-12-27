@@ -30,7 +30,8 @@ For several grace notes in a row, insert more beats: they are played one after a
 
 ## Before the beat or on it
 
-With the cursor on a grace note, **Grace note plays** in the Note tab's **Details** says when:
+**Grace note** in the Note tab's **Details** says when it plays, and makes a normal note a grace note
+too:
 
 - **Before the beat:** right after the note before it, which ends earlier. Its stem has a slash.
 - **On the beat:** with the beat, and the next note comes right after it.

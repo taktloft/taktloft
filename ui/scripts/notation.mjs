@@ -197,13 +197,14 @@ await page.evaluate(() => window.taktloft.editorApi.goTo(0, 1));
 await settled();
 
 const length = page.locator('[data-field="strum-length"]');
-check("no strum, no sliders", (await length.count()) === 0);
+await page.locator('[data-section="note.strum"] > summary').click();
+check("no strum, nothing to drag", await length.isDisabled());
 await page.evaluate(() => window.taktloft.editorApi.selectBars(2, 2));
 // A selection of whole bars brings the Bar tab.
 await page.waitForSelector('.edit-tabs [data-tab="bar"][aria-selected="true"]');
 await page.click('.edit-tabs [data-tab="note"]');
 await page.evaluate(() => window.taktloft.editorApi.set({ beatEffects: { stroke: "brushDown" } }));
-await length.waitFor();
+await poll(() => length.isEnabled());
 const words = (field) => page.locator(`[data-field="${field}-value"]`).innerText();
 check("a new strum starts on the beat", (await words("strum-early")) === "on the beat", await words("strum-early"));
 check("a new strum is natural", (await words("strum-length")) === "natural", await words("strum-length"));
