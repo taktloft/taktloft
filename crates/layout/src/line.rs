@@ -264,25 +264,22 @@ impl Line {
         if self.widths[index - 1].is_nan() || self.widths[index].is_nan() {
             return true;
         }
+        let near = index.saturating_sub(FAR)..index;
+        let before = extents[near.clone()].iter().zip(&self.widths[near]);
         let mut x = 0.0;
-        for i in (index.saturating_sub(FAR)..index).rev() {
-            if self.widths[i].is_nan() {
-                break;
-            }
-            x -= self.widths[i];
-            if x + extents[i].to > OVER {
+        for (extent, width) in before.rev().take_while(|(_, width)| !width.is_nan()) {
+            x -= width;
+            if x + extent.to > OVER {
                 return false;
             }
         }
+        let after = extents[index..].iter().zip(&self.widths[index..]);
         let mut x = 0.0;
-        for i in index..(index + FAR).min(self.bars.len()) {
-            if self.widths[i].is_nan() {
-                break;
-            }
-            if x + extents[i].from < -OVER {
+        for (extent, width) in after.take(FAR).take_while(|(_, width)| !width.is_nan()) {
+            if x + extent.from < -OVER {
                 return false;
             }
-            x += self.widths[i];
+            x += width;
         }
         true
     }
