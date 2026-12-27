@@ -363,13 +363,35 @@ check((await tile("Ghost note").innerText()) === "(g)" || (await tile("Ghost not
   await page.keyboard.press("Shift+F1");
 }
 
-// ---- Details: only what matters --------------------------------------------------------------
+// ---- Details: always the same groups (#806) --------------------------------------------------------------
 
 const strumLength = page.locator('.edit-details [data-field="strum-length"]');
-check((await strumLength.count()) === 0, "no strum length without a strum");
+const foldNames = () => page.locator(".edit-details > details > summary > span:first-child").allInnerTexts();
+const foldValue = (id) => page.locator(`[data-section="note.${id}"] .edit-fold-value`).innerText();
+const folds = (await foldNames()).join();
+check(folds.startsWith("Strum,Grace note,Bend and whammy,"), "Strum and Grace note are groups of their own", folds);
+check((await foldValue("strum")) === "None" && (await foldValue("grace")) === "None", "which say None without them");
+await page.locator('[data-section="note.strum"] > summary').click();
+check((await strumLength.count()) === 1 && (await strumLength.isDisabled()), "the length is there, but not for a chord without a strum");
 await tile("Strum (brush) up").click();
 await settle();
-check(await poll(async () => (await strumLength.count()) === 1), "a strum shows its length");
+check(await poll(() => strumLength.isEnabled()), "a strum has one");
+check((await foldValue("strum")) === "Strum (brush) up", "and its kind in the group's line", await foldValue("strum"));
+const strumKind = page.locator('[data-section="note.strum"]').getByLabel("Kind");
+await strumKind.selectOption({ label: "Arpeggio down" });
+check(await poll(async () => (await foldValue("strum")) === "Arpeggio down"), "the group changes the kind");
+check(await poll(() => strumLength.isDisabled()), "an arpeggio has no length to set");
+await strumKind.selectOption({ label: "None" });
+check(await poll(async () => (await foldValue("strum")) === "None"), "and takes it away");
+await strumKind.selectOption({ label: "Strum (brush) down" });
+check(await poll(async () => (await page.evaluate(() => window.taktloft.editorApi.inspect())).beats.stroke === "brushDown"), "or sets it");
+check((await foldNames()).join() === folds, "the groups stay the same", await foldNames());
+for (let n = 0; n < 3; n++) {
+  await page.evaluate(() => document.getElementById("score").focus());
+  await page.keyboard.press("Control+z");
+  await settle();
+}
+await page.locator('[data-section="note.strum"] > summary').click();
 await page.evaluate(() => document.getElementById("score").focus());
 await page.keyboard.press("Control+z");
 await settle();

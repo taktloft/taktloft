@@ -55,8 +55,9 @@ From top to bottom:
 - **Dynamics:** *ppp* to *fff*. **Voice:** 1 to 4.
 - **Pitch:** a string up or down, a semitone, an octave
   ([Move and transpose notes](/how-to/enter-tab/#move-and-transpose-notes)).
-- When the beat has a strum, its length and position, or the fingers of a rasgueado.
-- Folded: **Bend and whammy** ([Edit bends](/how-to/edit-bends/)), **Text**
+- Folded: **Strum**, with its length and position and the fingers of a rasgueado
+  ([Strokes](/how-to/enter-tab/#strokes)), **Grace note** and when it plays
+  ([Grace notes](/how-to/grace-notes/)), **Bend and whammy** ([Edit bends](/how-to/edit-bends/)), **Text**
   ([Text above a beat](/how-to/text-and-free-time/#text-above-a-beat)), **Chord**
   ([Chord diagrams](/how-to/chord-diagrams/)) and **Lyrics** ([Lyrics](/how-to/lyrics/)).
 

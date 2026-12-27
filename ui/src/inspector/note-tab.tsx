@@ -5,13 +5,13 @@
 // inspector's selection group, in one place. Top to bottom: where the cursor is, the actions
 // (beats, clipboard), then the signs by topic (#205): note values, techniques, strums, marks,
 // dynamics; the most used have a tile, and each group's ▾ has all of them with their names. Then
-// the voice, pitch, and the details: how a strum is played, and folded rows for the bend and
-// whammy bar, the text, the chord and the lyrics.
+// the voice, pitch, and the details: folded rows for the strum, the grace note, the bend and whammy
+// bar, the text, the chord and the lyrics, always the same ones (#806).
 // Every tile shows what the selected notes have (widgets/edit-tiles.tsx). The focus
 // layout's More… shows this tab in a popover (focus.tsx).
 
 import { type JSX, Show } from "solid-js";
-import { BEND_AMOUNTS, BEND_KINDS, RASGUEADO_NAMES, WHAMMY_AMOUNTS, WHAMMY_KINDS, type Inspection, type NotesJson, type RasgueadoName } from "../bridge/api";
+import { BEND_AMOUNTS, BEND_KINDS, WHAMMY_AMOUNTS, WHAMMY_KINDS, type Inspection, type NotesJson } from "../bridge/api";
 import type { AppStore } from "../app/store";
 import { editorApi } from "../editor-api";
 import { m } from "../i18n";
@@ -29,6 +29,7 @@ import {
   EditCurveButton,
   LyricsFields,
   StrumFields,
+  strumSummary,
   TextFields,
   SelectField,
   shownText,
@@ -79,32 +80,27 @@ function Details(props: { app: AppStore; notes: NotesJson | null; data: Inspecti
   const beats = () => props.data?.beats ?? null;
   return (
     <section class="palette-group edit-details" data-group="details">
-      <div class="edit-fields">
-        <Show when={beats()?.strum}>{(strum) => <StrumFields app={props.app} strum={strum()} />}</Show>
-        <Show when={gracePlays(props.data)}>
-          {(grace) => (
-            <SelectField
-              label={m.editGracePlays()}
-              value={grace()}
-              options={[
-                ["before", m.editGraceBefore()],
-                ["on", m.editGraceOn()],
-              ]}
-              onCommit={(grace) => void change(props.app, { beatEffects: { grace: grace as "before" | "on" } })}
-            />
-          )}
-        </Show>
-        <Show when={beats()?.rasgueado}>
-          {(pattern) => (
-            <SelectField
-              label={m.editRasgueado()}
-              value={pattern()}
-              options={RASGUEADO_NAMES.map((name) => [name, rasgueadoLabel(name)])}
-              onCommit={(rasgueado) => void change(props.app, { beatEffects: { rasgueado: rasgueado as RasgueadoName } })}
-            />
-          )}
-        </Show>
-      </div>
+      <Fold id="note.strum" title={m.paletteStrum()} summary={() => strumSummary(props.data)}>
+        <Show when={beats()}>{(b) => <StrumFields app={props.app} beats={b()} />}</Show>
+      </Fold>
+      <Fold id="note.grace" title={m.cmdGraceNote()} summary={() => graceSummary(props.data)}>
+        <div class="edit-fields">
+          <Show when={beats()}>
+            {(b) => (
+              <SelectField
+                label={m.cmdGraceNote()}
+                value={b().grace ?? "none"}
+                options={[
+                  ["none", m.inspectorNone()],
+                  ["before", m.editGraceBefore()],
+                  ["on", m.editGraceOn()],
+                ]}
+                onCommit={(grace) => void change(props.app, { beatEffects: { grace: grace === "none" ? null : grace } })}
+              />
+            )}
+          </Show>
+        </div>
+      </Fold>
       <Fold id="note.curves" title={m.editBendWhammy()} summary={() => curvesSummary(props.data)}>
         <div class="edit-fields">
           <Show when={notes()}>
@@ -158,17 +154,12 @@ function Details(props: { app: AppStore; notes: NotesJson | null; data: Inspecti
   );
 }
 
-/** When the selected grace notes play; null if other notes are selected as well. */
-function gracePlays(data: Inspection | null): "before" | "on" | null {
-  const grace = data?.beats?.grace;
-  return grace === "before" || grace === "on" ? grace : null;
-}
-
-/** "ami, triplet": the fingers of a rasgueado, and which rhythm where there are two. */
-function rasgueadoLabel(name: RasgueadoName): string {
-  const [fingers = name, rhythm] = name.split("_");
-  if (!RASGUEADO_NAMES.some((n) => n === `${fingers}_2`)) return fingers;
-  return rhythm === "2" ? m.editRasgueadoShortLong({ fingers }) : m.editRasgueadoTriplet({ fingers });
+/** "None", or when the selected grace notes play. */
+function graceSummary(d: Inspection | null): string {
+  const grace = d?.beats?.grace;
+  if (grace === undefined) return "";
+  if (grace === "mixed") return m.inspectorMixed();
+  return grace === "before" ? m.editGraceBefore() : grace === "on" ? m.editGraceOn() : m.inspectorNone();
 }
 
 const FOLDS_KEY = "editFolds";
