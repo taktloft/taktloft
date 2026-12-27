@@ -34,6 +34,7 @@
 //! for third-party instruments.
 
 pub mod automation;
+mod beats;
 mod compile;
 pub mod drums;
 pub mod groove;
@@ -47,9 +48,9 @@ pub mod swing;
 pub mod tempo;
 pub mod unroll;
 
+pub use beats::{Around, BeatTime, beat_times};
 pub use compile::{
-    BarTimes, BeatTime, Click, Cursor, GOLPE_FINGER, GOLPE_THUMB, Part, Performance, PlayedNote,
-    beat_times, velocity,
+    BarTimes, Click, Cursor, GOLPE_FINGER, GOLPE_THUMB, Part, Performance, PlayedNote, velocity,
 };
 pub use curve::NoteCurve;
 pub use groove::BarFeel;

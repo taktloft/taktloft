@@ -101,6 +101,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Umschalt</kbd>+<kbd>H</kbd> | Fermate: alle Spuren halten hier ([Mehr](/how-to/fermatas/)) |
 | <kbd>X</kbd> | Dead Note (gedämpfte Note) ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>G</kbd> | Ghost Note ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>Umschalt</kbd>+<kbd>G</kbd> | Vorschlagsnote ([Mehr](/how-to/grace-notes/)) |
 | <kbd>W</kbd> | Vibrato ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>H</kbd> | Hammer-on oder Pull-off zur nächsten Note ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>S</kbd> | Slide: Shift-Slide, dann Legato-Slide, dann keiner ([Mehr](/de/how-to/enter-tab/)) |

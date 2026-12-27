@@ -30,17 +30,20 @@ pub fn compile(
         let staff_bars = StaffBars::new(score, staff);
         let hairpins = playback::hairpin::ramps(score, staff);
         let mut times = Vec::new();
-        for occurrence in &once.bars {
+        for (index, occurrence) in once.bars.iter().enumerate() {
             let feel = BarFeel::of(score, occurrence.bar, occurrence.length);
             let placed_bars = staff_bars.in_master(occurrence.bar);
             let mut bar_slots = Vec::new();
-            for (placed, voice) in placed_bars
-                .iter()
-                .flat_map(|p| p.bar.voices.iter().map(move |v| (p, v)))
-            {
+            for (placed, voice, around) in staff_bars.voices(score, &once.bars, index) {
                 let beat_unit =
                     Rational::new(1, i64::from(placed.time_signature.denominator.max(1)));
-                beat_times(&feel, &placed.within(occurrence), voice, &mut times);
+                beat_times(
+                    &feel,
+                    &placed.within(occurrence),
+                    voice,
+                    &around,
+                    &mut times,
+                );
                 bar_slots.extend(times.iter().map(|time| {
                     Slot {
                         voice,

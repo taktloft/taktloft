@@ -575,7 +575,9 @@ impl Timeline {
             seed: ::guitar::score::seed(this),
             tail: 0.0,
         };
-        let slots = guitar_score::bar_slots(score, track, p.bars.get(back..occurrences.end)?);
+        let range = back..occurrences.end;
+        p.bars.get(range.clone())?;
+        let slots = guitar_score::bar_slots(score, track, &p.bars, range);
         let compiled = ::guitar::score::compile_slots(
             score,
             track,

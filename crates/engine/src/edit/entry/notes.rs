@@ -8,6 +8,7 @@ use document::{BeatRef, Document, Error, NoteRef, Op, VoiceRef};
 use model::{Duration, Id, InstrumentKind, NotePitch, NoteValue, Ratio, Score, Tuplet};
 
 use crate::edit::cursor::{beat_ref, entry_duration, locate, previous_note_on_string, voice_ref};
+use crate::edit::grace;
 use crate::edit::selection::{self};
 use crate::edit::{
     CursorRef, EditCode, EditCommand, EntryState, FLAG_AFTER, MAX_FRET, Outcome, Problem,
@@ -377,7 +378,7 @@ pub(super) fn set_duration(
         if duration == properties.duration {
             continue;
         }
-        properties.duration = duration;
+        grace::set_duration(&mut properties, duration);
         doc.apply(Op::SetBeatProperties {
             beat: target,
             properties,

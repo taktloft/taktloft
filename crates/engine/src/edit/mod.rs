@@ -57,6 +57,7 @@ mod clipboard;
 mod cursor;
 mod entry;
 pub(crate) mod fermata;
+pub(crate) mod grace;
 mod lyrics;
 mod paste;
 mod selection;

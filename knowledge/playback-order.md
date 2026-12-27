@@ -54,9 +54,10 @@ showed no commit SHA.
   sixteenths inside the pair and lone off-beat eighths (our choice).
 - **Grace notes:** alphaTab gives a grace beat a playback length by group size: 1 grace note
   plays as a 32nd, 2 as 64ths, 3 or more as 128ths. **verified** (Beat.ts). Whether the time
-  comes from the previous beat or the main beat was not found in the files read. We play
-  "before beat" grace notes before the beat and let "on beat" grace notes delay it, each a
-  32nd at most. **unverified** against Guitar Pro.
+  comes from the previous beat or the main beat was not found in the files read. We play "before
+  beat" ones before the beat, "on beat" ones delay it, several in a row one after another, for
+  their note value up to half of the note they take from (#797); imported ones last a 32nd at
+  most. **unverified** against Guitar Pro.
 - **Tempo ramps in Guitar Pro:** GPIF marks a tempo automation as `Linear`
   ([gp-file-format](gp-file-format.md)). Whether Guitar Pro ramps linearly in time or in beats
   is **unverified**. We ramp linearly in beats, which keeps both directions closed-form

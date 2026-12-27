@@ -125,6 +125,9 @@ pub struct BeatMarks {
     /// A legato slur to the next beat of the voice (#185): only the first beat of the slur is
     /// picked.
     pub legato: bool,
+    /// The grace beat is heard for its note value (#797), as grace notes made or changed in
+    /// Taktloft are. Without it, as in every imported song, it sounds as a 32nd at most.
+    pub grace_by_value: bool,
 }
 
 impl BeatMarks {

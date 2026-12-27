@@ -5,12 +5,11 @@
 
 use std::collections::{HashMap, HashSet};
 
-use model::{
-    Dynamic, Golpe, Grace, Id, InstrumentKind, NoteEffects, NotePitch, Score, Track, Voice,
-};
+use model::{Dynamic, Golpe, Id, InstrumentKind, NoteEffects, NotePitch, Score, Track};
 use timing::Rational;
 
 use crate::automation::{self, AutomationCurve};
+use crate::beats::{BeatTime, beat_times};
 use crate::curve::NoteCurve;
 use crate::drums::drum_key;
 use crate::groove::BarFeel;
@@ -107,75 +106,6 @@ pub struct Cursor {
     pub offset: f64,
     /// Seconds from the start of the performance (the song's own time, whatever the speed).
     pub seconds: f64,
-}
-
-/// How long a grace note lasts: a 32nd, or less if it is written shorter.
-fn grace_length(written: Rational) -> Rational {
-    written.min(Rational::new(1, 32))
-}
-
-/// When one beat of a voice sounds in one occurrence of its bar.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct BeatTime {
-    /// Index into the voice's beats.
-    pub beat: usize,
-    /// Where the beat is written, from the bar start, in whole notes.
-    pub offset: Rational,
-    /// When it sounds, on the performance timeline (whole notes, as [`Occurrence::start`]):
-    /// triplet feel applied, grace notes placed before or on the beat.
-    pub start: Rational,
-    pub end: Rational,
-    /// The groove's velocity factor for this beat, in percent (100 when there is none).
-    pub gain: u16,
-}
-
-/// When the beats of `voice` sound in `occurrence`: the timing every instrument shares (the
-/// SoundFont's notes, the guitar engine's strokes). Beats that start after the bar line and
-/// grace notes without room are left out. `out` is cleared first.
-pub fn beat_times(feel: &BarFeel, occurrence: &Occurrence, voice: &Voice, out: &mut Vec<BeatTime>) {
-    out.clear();
-    let place = |offset: Rational| occurrence.start + feel.place(offset);
-    let mut offset = Rational::ZERO;
-    // On-beat grace notes delay the next beat by this much.
-    let mut delay = Rational::ZERO;
-    for (index, beat) in voice.beats.iter().enumerate() {
-        // Guitar Pro lets a voice hold more than its bar; what starts after the bar line
-        // isn't played.
-        if offset >= occurrence.length {
-            break;
-        }
-        let written = beat.duration.length();
-        let (start, end) = match beat.grace {
-            Some(Grace::BeforeBeat) => {
-                let g = grace_length(written);
-                (place(offset) - g, place(offset))
-            }
-            Some(Grace::OnBeat) => {
-                let g = grace_length(written);
-                let start = place(offset) + delay;
-                delay += g;
-                (start, start + g)
-            }
-            None => {
-                let start = place(offset) + delay;
-                delay = Rational::ZERO;
-                (start, place(offset + written))
-            }
-        };
-        let at = offset;
-        if beat.grace.is_none() {
-            offset += written;
-        }
-        if end > start {
-            out.push(BeatTime {
-                beat: index,
-                offset: at,
-                start,
-                end,
-                gain: feel.gain(at),
-            });
-        }
-    }
 }
 
 pub fn velocity(dynamic: Dynamic) -> f32 {
@@ -468,15 +398,17 @@ fn compile_track(
         .iter()
         .map(|staff| hairpin::ramps(score, staff))
         .collect();
-    for occurrence in bars {
+    for (index, occurrence) in bars.iter().enumerate() {
         let feel = BarFeel::of(score, occurrence.bar, occurrence.length);
         for (s, (staff, placed)) in track.staves.iter().zip(&staves).enumerate() {
-            for (placed, voice) in placed
-                .in_master(occurrence.bar)
-                .iter()
-                .flat_map(|p| p.bar.voices.iter().map(move |v| (p, v)))
-            {
-                beat_times(&feel, &placed.within(occurrence), voice, &mut times);
+            for (placed, voice, around) in placed.voices(score, bars, index) {
+                beat_times(
+                    &feel,
+                    &placed.within(occurrence),
+                    voice,
+                    &around,
+                    &mut times,
+                );
                 for &BeatTime {
                     beat,
                     start,

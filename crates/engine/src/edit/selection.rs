@@ -16,6 +16,10 @@ pub(crate) struct Resolved {
     pub start: Rational,
     /// Exclusive: a beat is in if its onset is before this.
     pub end: Rational,
+    /// The beats the selection starts and ends with, if it doesn't start or end with a bar. A grace beat has the
+    /// onset of the beat after it, so the window alone can't say which of them is in.
+    pub first: Option<Id>,
+    pub last: Option<Id>,
     pub staves: Vec<Id>,
     pub voices: u8,
     pub pieces: Option<Vec<u16>>,
@@ -120,11 +124,50 @@ pub(crate) fn resolve(score: &Score, selection: &Selection) -> Option<Resolved> 
     Some(Resolved {
         start,
         end,
+        first: selection.start_beat,
+        last: selection.end_beat,
         staves: selection.staves.clone(),
         voices: selection.voices,
         pieces: selection.pieces.clone(),
         notes: selection.notes.clone(),
     })
+}
+
+/// Which beats of a voice are in a selection, grace beats told apart from the beats they are at.
+struct GraceRange<'s> {
+    selection: &'s Resolved,
+    /// The first and last selected beat, as indices, if they are in this voice.
+    first: Option<usize>,
+    last: Option<usize>,
+    bar_end: Rational,
+}
+
+impl<'s> GraceRange<'s> {
+    fn of(selection: &'s Resolved, beats: &[Beat], bar_end: Rational) -> Self {
+        let place = |id: Option<Id>| beats.iter().position(|b| Some(b.id) == id);
+        GraceRange {
+            selection,
+            first: place(selection.first),
+            last: place(selection.last),
+            bar_end,
+        }
+    }
+
+    /// Whether beat `k`, which starts at `at`, is selected.
+    fn takes(&self, k: usize, beat: &Beat, at: Rational) -> bool {
+        let Resolved { start, end, .. } = *self.selection;
+        let after_first = self.first.is_none_or(|first| k >= first);
+        let before_last = self.last.is_some_and(|last| k <= last);
+        let in_time = if beat.grace.is_some() && at >= self.bar_end {
+            // The grace beats before the bar line belong to their bar, not to the next one.
+            (start < at || self.first.is_some())
+                && at <= end
+                && (self.last.is_none() || before_last)
+        } else {
+            at >= start && (at < end || (at == end && before_last))
+        };
+        after_first && (in_time || (self.first.is_some() && before_last))
+    }
 }
 
 /// The beats whose onset is in the window, on the selected staves and voices, in the order
@@ -151,7 +194,7 @@ fn beats_of<'a>(
         };
         for entry in score.staff_timeline(staff) {
             let length = entry.length;
-            if entry.start >= selection.end || entry.start + length <= selection.start {
+            if entry.start > selection.end || entry.start + length < selection.start {
                 continue;
             }
             for voice in &bar(&entry).voices {
@@ -159,12 +202,13 @@ fn beats_of<'a>(
                     continue;
                 }
                 let mut at = entry.start;
-                for beat in &voice.beats {
+                let range = GraceRange::of(selection, &voice.beats, entry.start + length);
+                for (k, beat) in voice.beats.iter().enumerate() {
                     let held = selection
                         .notes
                         .as_ref()
                         .is_none_or(|notes| beat.notes.iter().any(|n| notes.contains(&n.id)));
-                    if at >= selection.start && at < selection.end && held {
+                    if held && range.takes(k, beat, at) {
                         hits.push(Hit {
                             staff: staff_id,
                             bar: entry.id,

@@ -34,12 +34,16 @@ describe("the tips", () => {
     const atEnd = { beat: null } as StatusInfo["cursor"];
     expect(scoreContext(info({ cursor: atEnd }))).toBe("endSlotDrums");
     expect(scoreContext(info({ cursor: atEnd, track: { index: 0, name: "", kind: "fretted" } }))).toBe("endSlot");
+    const onGrace = { beat: 1, grace: "before" } as StatusInfo["cursor"];
+    expect(scoreContext(info({ cursor: onGrace }))).toBe("graceDrums");
+    expect(scoreContext(info({ cursor: onGrace, track: { index: 0, name: "", kind: "fretted" } }))).toBe("grace");
+    expect(scoreContext(info({ cursor: onGrace, track: { index: 0, name: "", kind: "pitched" } }))).toBe("gracePitched");
     expect(scoreContext(info({ selection: {} as StatusInfo["selection"] }))).toBe("selection");
   });
 
   it("name only commands that exist, four at most, and say something everywhere", () => {
     const commands = new Set(keymap.commands.map((c) => c.id));
-    const score: TipContext[] = ["fretted", "drums", "pitched", "endSlot", "endSlotDrums", "endSlotPitched", "selection"];
+    const score: TipContext[] = ["fretted", "drums", "pitched", "grace", "graceDrums", "gracePitched", "endSlot", "endSlotDrums", "endSlotPitched", "selection"];
     for (const context of [...score, ...HOVER.map((h) => h[1]), ...FOCUS.map((f) => f[1])]) {
       const asked: string[] = [];
       const text = tipText(context, (id) => {
