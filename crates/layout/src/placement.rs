@@ -16,6 +16,7 @@
 //! that takes an item for a little wider than it is, never for narrower.
 
 use std::borrow::Cow;
+use std::ops::Range;
 
 use model::Amount;
 
@@ -78,10 +79,15 @@ pub(crate) struct Piece {
 /// The skylines of a column's rows, in the order of its runs. A system reads these instead of
 /// the items: they are a fraction of them, and stay the same as long as the column does.
 pub(crate) fn outline(column: &Column) -> Vec<Piece> {
+    outline_of(column, 0..column.runs.len())
+}
+
+/// The part of the [`outline`] that the runs `runs` draw.
+pub(crate) fn outline_of(column: &Column, runs: Range<usize>) -> Vec<Piece> {
     let list = &column.display;
     let mut out: Vec<Piece> = Vec::new();
     let mut bins: Vec<Option<Piece>> = Vec::new();
-    for (k, run) in column.runs.iter().enumerate() {
+    for (k, run) in runs.clone().zip(&column.runs[runs]) {
         let mut add = |x: (f32, f32), up: f32, down: f32| {
             // Left of the column (a brace, a wide glyph on its first beat) is the first bin.
             let bin = x.0.max(0.0) as usize;
