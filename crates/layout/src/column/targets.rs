@@ -3,6 +3,7 @@
 
 //! Hit-testing and cursor data of a column.
 
+use super::graces::GraceShape;
 use super::*;
 
 impl<'a> Builder<'a, '_> {
@@ -105,6 +106,51 @@ impl<'a> Builder<'a, '_> {
                 note_count: slot.beat.notes.len() as u16,
             });
         }
+        self.grace_targets(x, &mut beats, &mut notes);
         (bars, beats, notes)
+    }
+
+    /// The grace beats, which are clicked and edited as any beat (#797).
+    fn grace_targets(&self, x: &[f32], beats: &mut Vec<BeatTarget>, notes: &mut Vec<NoteTarget>) {
+        let staves = &self.cx.layout.staves;
+        // The shapes of one beat, on one or two drawn staves, are next to each other.
+        let same = |a: &GraceShape, b: &GraceShape| std::ptr::eq(a.beat, b.beat);
+        for shapes in self.grace_shapes.chunk_by(same) {
+            let shape = &shapes[0];
+            let center = x[shape.event] + shape.x;
+            let reach = |of: fn(&GraceShape) -> f32| shapes.iter().map(of).fold(0.0, f32::max);
+            let first_note = notes.len() as u32;
+            for (n, note) in shape.beat.notes.iter().enumerate() {
+                let y = |tab: bool| {
+                    let on = |s: &&GraceShape| (staves[s.staff].kind == StaffKind::Tab) == tab;
+                    let drawn = shapes.iter().find(on)?;
+                    let note = drawn.notes.iter().find(|g| usize::from(g.note) == n)?;
+                    Some(note.y)
+                };
+                let (string, fret) = match note.pitch {
+                    NotePitch::Fretted { string, fret } => (string, fret),
+                    _ => (255, 255),
+                };
+                notes.push(NoteTarget {
+                    note: note.id,
+                    string,
+                    fret,
+                    y_standard: y(false).unwrap_or(f32::NAN),
+                    y_tab: y(true).unwrap_or(f32::NAN),
+                });
+            }
+            beats.push(BeatTarget {
+                beat: shape.beat.id,
+                staff: shape.model as u16,
+                voice: shape.voice,
+                rest: shape.beat.is_rest(),
+                bar: shape.bar as u16,
+                x: center,
+                x0: center - reach(|s| s.left),
+                x1: center + reach(|s| s.right),
+                first_note,
+                note_count: shape.beat.notes.len() as u16,
+            });
+        }
     }
 }

@@ -65,6 +65,20 @@ fn a_count_in_before_a_ramp_has_the_first_tempo() {
     assert!((map.position(-2.0) + 0.5).abs() < 1e-12);
 }
 
+/// The tempo under a fermata holds from its very first moment, and not before it; the property
+/// below meets that position only now and then.
+#[test]
+fn a_fermata_slows_the_music_from_its_start() {
+    let hold = Held {
+        start: Rational::ZERO,
+        end: Rational::ONE,
+        stretch: 2.0,
+    };
+    let map = TempoMap::new(&[]).held(&[hold]);
+    let qpm = [-1, 0, 1].map(|at| map.qpm(Rational::integer(at)));
+    assert_eq!(qpm, [120.0, 60.0, 120.0]);
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(2048))]
 

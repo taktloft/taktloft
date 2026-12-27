@@ -22,6 +22,7 @@ mod columns;
 mod corpus;
 mod dynamics;
 mod fermatas;
+mod graces;
 mod hairpins;
 mod lanes;
 mod line;

@@ -81,6 +81,19 @@ function Details(props: { app: AppStore; notes: NotesJson | null; data: Inspecti
     <section class="palette-group edit-details" data-group="details">
       <div class="edit-fields">
         <Show when={beats()?.strum}>{(strum) => <StrumFields app={props.app} strum={strum()} />}</Show>
+        <Show when={gracePlays(props.data)}>
+          {(grace) => (
+            <SelectField
+              label={m.editGracePlays()}
+              value={grace()}
+              options={[
+                ["before", m.editGraceBefore()],
+                ["on", m.editGraceOn()],
+              ]}
+              onCommit={(grace) => void change(props.app, { beatEffects: { grace: grace as "before" | "on" } })}
+            />
+          )}
+        </Show>
         <Show when={beats()?.rasgueado}>
           {(pattern) => (
             <SelectField
@@ -143,6 +156,12 @@ function Details(props: { app: AppStore; notes: NotesJson | null; data: Inspecti
       </Fold>
     </section>
   );
+}
+
+/** When the selected grace notes play; null if other notes are selected as well. */
+function gracePlays(data: Inspection | null): "before" | "on" | null {
+  const grace = data?.beats?.grace;
+  return grace === "before" || grace === "on" ? grace : null;
 }
 
 /** "ami, triplet": the fingers of a rasgueado, and which rhythm where there are two. */

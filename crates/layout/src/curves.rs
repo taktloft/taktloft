@@ -35,7 +35,7 @@ pub(crate) fn arc(
         )
     };
     let length = ((x2 - x1).abs() + (y2 - y1).abs()) * (t1 - t0);
-    let segments = ((length * 2.5).ceil() as usize).clamp(4, 32);
+    let segments = ((length * 2.5).ceil() as usize).clamp(8, 32);
     let mut previous = point(t0);
     for k in 1..=segments {
         let t = t0 + (t1 - t0) * k as f32 / segments as f32;

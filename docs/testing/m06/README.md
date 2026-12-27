@@ -65,7 +65,10 @@ The rhythm guitar has a line of slashes only; the drums have slashes in bars 14 
       again: the same view and place.
 - [ ] **10. Guitar Pro 8:** <kbd>Ctrl</kbd>+<kbd>P</kbd> → **Guitar Pro** → **Save Guitar Pro…**. The file
       opens there without an error and has the same signs.
-- [ ] **11. MuseScore 4 or Dorico:** the same with **MusicXML**.
+- [ ] **11. Grace note:** click a note, press <kbd>Insert</kbd>, <kbd>Shift</kbd>+<kbd>G</kbd> and a fret:
+      a small note stands in front and is heard just before. <kbd>+</kbd>, <kbd>-</kbd>, <kbd>H</kbd>
+      and <kbd>G</kbd> work on it like on any note.
+- [ ] **12. MuseScore 4 or Dorico:** the same with **MusicXML**.
 
 ## By topic
 
@@ -81,6 +84,7 @@ Each page has its own example files and goes through one topic step by step.
 | [Practising](04-practice.md) | speed trainer (#198), speed (#199), count-in and metronome (#201) |
 | [Instrument views](05-instruments.md) | #192 |
 | [Tuner](05b-tuner.md) | #202 |
+| [Grace notes](06-grace-notes.md) | #797 |
 
 ## Only you can check
 
@@ -91,7 +95,7 @@ pages above.
       **WASAPI, exclusive**. Nobody has run that yet. ([Settings](01-settings.md#audio-output-203))
 - [ ] **A real guitar and a real bass** in the tuner, through an interface and a microphone.
       ([Tuner](05b-tuner.md))
-- [ ] **How it sounds:** golpe, pick scrape and rasgueado were set by calculation; other speeds with
+- [ ] **How it sounds:** grace notes before the beat and on it, golpe, pick scrape and rasgueado were set by calculation; other speeds with
       **Taktloft Guitar** and with instrument plugins; how long the fermatas hold.
 - [ ] **Guitar Pro 8:** the test song and the `.gp` files of the topics. A few things are guesses there:
       which of two nested tuplets is the outer one, the guitar's clef in bar 6 of `clefs.gp`, the golpe

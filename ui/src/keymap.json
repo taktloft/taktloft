@@ -88,6 +88,7 @@
   {"id": "fermata", "context": "score", "keys": ["Shift+H"], "action": {"kind": "edit", "code": "ToggleBeatEffect", "a": 15}, "docs": "/how-to/fermatas/"},
   {"id": "deadNote", "context": "score", "keys": ["X"], "action": {"kind": "edit", "code": "ToggleNoteEffect", "a": 3}, "docs": "/how-to/enter-tab/#effects"},
   {"id": "ghostNote", "context": "score", "keys": ["G"], "action": {"kind": "edit", "code": "ToggleNoteEffect", "a": 4}, "docs": "/how-to/enter-tab/#effects"},
+  {"id": "graceNote", "context": "score", "keys": ["Shift+G"], "action": {"kind": "edit", "code": "ToggleBeatEffect", "a": 12}, "docs": "/how-to/grace-notes/"},
   {"id": "vibrato", "context": "score", "keys": ["W"], "action": {"kind": "edit", "code": "ToggleNoteEffect", "a": 5}, "docs": "/how-to/enter-tab/#effects"},
   {"id": "hammerPull", "context": "score", "keys": ["H"], "action": {"kind": "edit", "code": "ToggleNoteEffect", "a": 6}, "docs": "/how-to/enter-tab/#effects"},
   {"id": "slide", "context": "score", "keys": ["S"], "action": {"kind": "edit", "code": "ToggleNoteEffect", "a": 11}, "docs": "/how-to/enter-tab/#effects"},

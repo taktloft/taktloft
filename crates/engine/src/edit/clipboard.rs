@@ -58,6 +58,18 @@ pub struct Clip {
 }
 
 impl Clip {
+    /// Whether the beat is a grace beat at the clip's end: it follows the last beat.
+    fn ends_with_grace(&self, onset: Rational, beat: &Beat) -> bool {
+        beat.grace.is_some() && onset == self.length
+    }
+
+    /// Whether the clip, from `t0` on, writes into the bar. One of grace beats alone has no
+    /// length, but a place.
+    fn reaches(&self, t0: Rational, start: Rational, end: Rational) -> bool {
+        let to = t0 + self.length;
+        start < to && end > t0 || t0 == to && start <= t0 && t0 < end
+    }
+
     /// Where each bar of a clip of whole bars starts and how long it is. A copied pickup bar is
     /// shorter than its time signature; the bar lines say where it ends.
     pub(crate) fn bar_spans(&self) -> Vec<(Rational, Rational)> {

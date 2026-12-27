@@ -74,6 +74,23 @@ pub(super) struct Moment<'a> {
     previous: Vec<&'a Beat>,
     next: Vec<&'a Beat>,
     shapes: Vec<usize>,
+    /// A grace beat with a technique ([`Builder::grace_shapes`]).
+    grace: Option<usize>,
+}
+
+/// Whether anything of a grace beat is shown above the staff. Others don't interrupt the lines
+/// of the beats around them.
+fn has_technique(beat: &Beat) -> bool {
+    let marks = &beat.marks;
+    let marked = marks.fade.is_some() || marks.slap.is_some() || marks.bar_vibrato.is_some();
+    marked
+        || marks.whammy.is_some()
+        || beat.notes.iter().any(|note| {
+            let e = &note.effects;
+            let held = e.palm_mute || e.let_ring || e.tapped;
+            let shaped = e.vibrato.is_some() || e.bend.is_some() || e.harmonic.is_some();
+            held || shaped || e.trill.is_some()
+        })
 }
 
 fn harmonic_text(kind: &str) -> &'static str {
@@ -192,6 +209,9 @@ impl<'a> Builder<'a, '_> {
                         self.voice_of(s);
                         self.bends(s, moment.x, top);
                     }
+                    if let Some(g) = moment.grace {
+                        self.grace_bends(g, moment.x, top);
+                    }
                 }
                 self.display.voice = 0;
             }
@@ -220,6 +240,7 @@ impl<'a> Builder<'a, '_> {
                     previous: Vec::new(),
                     next: Vec::new(),
                     shapes: Vec::new(),
+                    grace: None,
                 });
             }
             let moment = moments.last_mut().expect("just pushed");
@@ -229,6 +250,27 @@ impl<'a> Builder<'a, '_> {
             moment.previous.extend(slot.previous);
             moment.next.extend(slot.next);
             moment.shapes.push(s);
+        }
+        let graces = self.grace_shapes.iter().enumerate();
+        let mut graces = graces
+            .filter(|(_, g)| g.staff == drawn && has_technique(g.beat))
+            .map(|(k, g)| {
+                let at = x[g.event] + g.x;
+                Moment {
+                    x: at,
+                    left: at - g.left,
+                    right: at + g.right,
+                    beats: vec![g.beat],
+                    previous: Vec::new(),
+                    next: Vec::new(),
+                    shapes: Vec::new(),
+                    grace: Some(k),
+                }
+            })
+            .peekable();
+        if graces.peek().is_some() {
+            moments.extend(graces);
+            moments.sort_by(|a, b| a.x.total_cmp(&b.x));
         }
         moments
     }
@@ -247,6 +289,11 @@ impl<'a> Builder<'a, '_> {
         width: f32,
     ) {
         let any = |beats: &[&Beat]| beats.iter().find_map(|b| has(b));
+        // A grace beat without the technique doesn't end the line.
+        let moments: Vec<&Moment> = moments
+            .iter()
+            .filter(|m| m.grace.is_none() || any(&m.beats).is_some())
+            .collect();
         let kinds: Vec<_> = moments.iter().map(|m| any(&m.beats)).collect();
         let broken =
             |beats: &[&Beat]| split_at_ring_breaks && beats.iter().any(|b| b.marks.ring_break);
@@ -354,51 +401,67 @@ impl<'a> Builder<'a, '_> {
         let frets: Vec<_> = self.frets[s.frets.clone()].to_vec();
         let staff_top = self.cx.layout.staves[s.staff].top;
         for fret in frets {
-            let Some(note) = beat.notes.get(usize::from(fret.note)) else {
-                continue;
-            };
-            let Some(shape) = note.effects.bend.as_ref().and_then(bend_shape) else {
-                continue;
-            };
-            // Where a released bend comes back down to: just above the staff.
-            let rest = staff_top - 0.4;
-            let mut point = (at + fret.half + 0.1, fret.y - 0.3);
-            let mut level = 0;
-            if shape.start > 0 && note.tied {
-                // A bend that goes on over a tie: it continues from the top.
-                point = (at, top);
-                level = shape.start;
-            } else if shape.start > 0 {
-                // A pre-bend: straight up from the number.
-                let x = at;
-                self.display
-                    .line(x, fret.y - 0.7, x, top + 0.5, BEND_LINE, color::INK);
-                self.arrowhead(x, top, true, ARROWHEAD, color::INK);
-                self.bend_label(shape.start, x, top);
-                point = (x, top);
-                level = shape.start;
+            if let Some(note) = beat.notes.get(usize::from(fret.note)) {
+                self.bend(note, at, (fret.half, fret.y), (staff_top, top));
             }
-            for &value in &shape.steps {
-                let up = value > level;
-                let end = (
-                    point.0 + BEND_STEP,
-                    if value == 0 {
-                        rest
-                    } else if up {
-                        top
-                    } else {
-                        top + 0.9
-                    },
-                );
-                let tip = if up { end.1 + 0.5 } else { end.1 - 0.5 };
-                self.bend_curve(point, (end.0, tip));
-                self.arrowhead(end.0, end.1, up, ARROWHEAD, color::INK);
-                if value > 0 {
-                    self.bend_label(value, end.0, if up { end.1 } else { top });
-                }
-                point = (end.0, end.1);
-                level = value;
+        }
+    }
+
+    fn grace_bends(&mut self, grace: usize, at: f32, top: f32) {
+        let shape = &self.grace_shapes[grace];
+        let beat = shape.beat;
+        let staff_top = self.cx.layout.staves[shape.staff].top;
+        self.display.voice = shape.voice + 1;
+        for drawn in shape.notes.clone() {
+            let note = &beat.notes[usize::from(drawn.note)];
+            self.bend(note, at, (drawn.half, drawn.y), (staff_top, top));
+        }
+    }
+
+    /// The bend of a note whose number at `at` is twice `half` wide, on a staff that starts at
+    /// `staff_top`.
+    fn bend(&mut self, note: &Note, at: f32, (half, y): (f32, f32), (staff_top, top): (f32, f32)) {
+        let Some(shape) = note.effects.bend.as_ref().and_then(bend_shape) else {
+            return;
+        };
+        // Where a released bend comes back down to: just above the staff.
+        let rest = staff_top - 0.4;
+        let mut point = (at + half + 0.1, y - 0.3);
+        let mut level = 0;
+        if shape.start > 0 && note.tied {
+            // A bend that goes on over a tie: it continues from the top.
+            point = (at, top);
+            level = shape.start;
+        } else if shape.start > 0 {
+            // A pre-bend: straight up from the number.
+            let x = at;
+            self.display
+                .line(x, y - 0.7, x, top + 0.5, BEND_LINE, color::INK);
+            self.arrowhead(x, top, true, ARROWHEAD, color::INK);
+            self.bend_label(shape.start, x, top);
+            point = (x, top);
+            level = shape.start;
+        }
+        for &value in &shape.steps {
+            let up = value > level;
+            let end = (
+                point.0 + BEND_STEP,
+                if value == 0 {
+                    rest
+                } else if up {
+                    top
+                } else {
+                    top + 0.9
+                },
+            );
+            let tip = if up { end.1 + 0.5 } else { end.1 - 0.5 };
+            self.bend_curve(point, (end.0, tip));
+            self.arrowhead(end.0, end.1, up, ARROWHEAD, color::INK);
+            if value > 0 {
+                self.bend_label(value, end.0, if up { end.1 } else { top });
             }
+            point = (end.0, end.1);
+            level = value;
         }
     }
 

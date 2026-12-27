@@ -42,6 +42,8 @@ pub(crate) mod dynamics;
 pub(crate) mod feel;
 mod fermata;
 mod form;
+mod grace_links;
+mod graces;
 mod hairpins;
 mod header;
 mod lyrics;
@@ -200,6 +202,10 @@ struct Slot<'a> {
     window: i64,
     /// Grace beats played before it, in order.
     graces: Vec<&'a Beat>,
+    /// The grace beats at the end of the bar before, if it is the first beat of its voice, and
+    /// those between it and `next`, in this bar and the next one.
+    earlier_graces: Vec<&'a Beat>,
+    later_graces: Vec<&'a Beat>,
     /// The beats before and after it in its voice, also across a master bar line (not
     /// across the bars of a meter region): ties, slurs and technique lines connect to them.
     previous: Option<&'a Beat>,
@@ -316,6 +322,8 @@ fn lay_out_column(cx: &Context, index: usize, stretch: f32) -> Column {
         heads: Vec::new(),
         frets: Vec::new(),
         shapes: Vec::new(),
+        tails: Vec::new(),
+        grace_shapes: Vec::new(),
         groups: Vec::new(),
         display: DisplayList::default(),
         runs: Vec::new(),
@@ -326,6 +334,7 @@ fn lay_out_column(cx: &Context, index: usize, stretch: f32) -> Column {
     for staff in 0..cx.layout.staves.len() {
         builder.shapes_for_staff(staff);
     }
+    builder.draw_graces();
     let header = builder.header();
     let mut x = builder.space(&header);
     let fixed = x[0];
@@ -360,6 +369,9 @@ pub(super) struct Builder<'a, 'c> {
     heads: Vec<Head>,
     frets: Vec<Fret>,
     shapes: Vec<Shape>,
+    /// Grace beats after the last beat of a voice, and all grace beats as drawn.
+    tails: Vec<graces::Tail<'a>>,
+    grace_shapes: Vec<graces::GraceShape<'a>>,
     groups: Vec<Group>,
     display: DisplayList,
     /// Which row of which staff the items belong to, in drawing order ([`Builder::row`]).

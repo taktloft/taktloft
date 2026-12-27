@@ -28,6 +28,8 @@ fn start_of_system(cx: &Context, index: usize) -> Column {
         heads: Vec::new(),
         frets: Vec::new(),
         shapes: Vec::new(),
+        tails: Vec::new(),
+        grace_shapes: Vec::new(),
         groups: Vec::new(),
         display: DisplayList::default(),
         runs: Vec::new(),

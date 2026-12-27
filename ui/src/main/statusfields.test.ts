@@ -9,6 +9,7 @@ const cursor: StatusCursor = {
   voice: 0,
   beat: 3,
   beats: 8,
+  grace: null,
   duration: { value: "eighth", dots: 0, tuplet: null, outerTuplet: null },
   rest: false,
   string: 2,
@@ -50,6 +51,14 @@ describe("the overview's fields", () => {
       "Eighth note",
       "Voice 1",
     ]);
+  });
+
+  it("says which beat a grace note belongs to", () => {
+    const beat = (over: Partial<StatusCursor>) => texts(info({ cursor: { ...cursor, ...over } }))[2];
+    expect(beat({ grace: "before" })).toBe("Beat grace note before 3 of 8");
+    expect(beat({ grace: "on" })).toBe("Beat grace note on 3 of 8");
+    expect(beat({ grace: "before", beat: 9 })).toBe("Beat grace note before the bar line");
+    expect(beat({ beat: null })).toBe("Beat end of bar");
   });
 
   it("counts a selection", () => {

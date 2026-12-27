@@ -13,7 +13,7 @@ use model::{
 use timing::Rational;
 
 use crate::api::{PartialBeatFx, PartialNoteFx, parse_dynamic};
-use crate::edit::Problem;
+use crate::edit::{Problem, grace};
 use crate::{Error, MAX_FRET, techniques};
 
 use super::read::track_of;
@@ -147,13 +147,14 @@ pub(super) fn apply_beat_fx(
             })
             .transpose()?;
     }
-    if let Some(grace) = &fx.grace {
-        p.grace = match grace.as_deref() {
+    if let Some(kind) = &fx.grace {
+        let kind = match kind.as_deref() {
             None => None,
             Some("before") => Some(Grace::BeforeBeat),
             Some("on") => Some(Grace::OnBeat),
             Some(other) => return Err(Error::Request(format!("not a grace: {other}"))),
         };
+        grace::set(p, kind);
     }
     Ok(())
 }

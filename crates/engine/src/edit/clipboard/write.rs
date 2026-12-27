@@ -396,10 +396,18 @@ pub(super) fn plain() -> Beat {
 }
 
 /// The clip's beats of one clip bar (whole bars): those with onsets in
-/// `[from, from + length)`.
-fn bar_beats(list: &[(Rational, Beat)], from: Rational, length: Rational) -> Vec<Beat> {
+/// `[from, from + length)`. The last bar has the grace beats before the clip's last bar line too.
+fn bar_beats(
+    source: &Clip,
+    list: &[(Rational, Beat)],
+    from: Rational,
+    length: Rational,
+) -> Vec<Beat> {
+    let to = from + length;
     list.iter()
-        .filter(|(onset, _)| *onset >= from && *onset < from + length)
+        .filter(|(on, beat)| {
+            *on >= from && (*on < to || source.ends_with_grace(*on, beat) && *on == to)
+        })
         .map(|(_, beat)| beat.clone())
         .collect()
 }
@@ -429,7 +437,7 @@ fn overwrite(
                 };
                 for v in 0..4u8 {
                     let list = &clip_staff.voices[usize::from(v)];
-                    let beats = bar_beats(list, from, length);
+                    let beats = bar_beats(source, list, from, length);
                     let has_target = bar.bar.voices.iter().any(|x| x.slot == v);
                     if !beats.is_empty() || has_target {
                         writes.push((
@@ -448,7 +456,7 @@ fn overwrite(
         for bar in &timeline {
             let length = bar.length;
             let bar_end = bar.start + length;
-            if bar.start >= we || bar_end <= ws {
+            if !source.reaches(t0, bar.start, bar_end) {
                 continue;
             }
             let ws_rel = ws.max(bar.start) - bar.start;
@@ -481,7 +489,8 @@ fn overwrite(
                 }
                 for (onset, beat) in list {
                     let abs = t0 + *onset;
-                    if abs >= bar.start + ws_rel && abs < bar.start + we_rel {
+                    let last = abs == bar.start + we_rel && source.ends_with_grace(*onset, beat);
+                    if abs >= bar.start + ws_rel && (abs < bar.start + we_rel || last) {
                         out.push(beat.clone());
                     }
                 }
@@ -611,7 +620,7 @@ fn insert(
     for &(k, staff) in pairs {
         for (v, list) in source.staves[k].voices.iter().enumerate() {
             for (i, &(from, length)) in spans.iter().enumerate() {
-                let beats = bar_beats(list, from, length);
+                let beats = bar_beats(source, list, from, length);
                 if !beats.is_empty() {
                     doc.apply(Op::SetVoice {
                         voice: VoiceRef {
