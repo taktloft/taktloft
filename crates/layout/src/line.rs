@@ -26,10 +26,10 @@ use crate::lanes::{
 };
 use crate::new::tab_rhythm;
 use crate::placement::{
-    EDGE, EDGE_STAFF, Piece, Placement, STAFF_GAP, Skyline, TRACK_GAP, outline, track_of,
+    EDGE, EDGE_STAFF, Piece, Placement, STAFF_GAP, Skyline, TRACK_GAP, outline_of, track_of,
 };
 use crate::rows::{self, ABOVE, BELOW, ROWS, Row};
-use crate::{Layout, StaffKind, StaffLayout};
+use crate::{Column, Layout, StaffKind, StaffLayout};
 
 /// Stretches are this many staff spaces, or a multiple, further out than the song-wide layout
 /// has them: neighbours that need almost the same height get the same.
@@ -48,38 +48,149 @@ pub(crate) struct Line {
     /// and from the last one's top to the bottom.
     gaps: Vec<f32>,
     bars: Vec<Option<LineBar>>,
+    /// How wide each bar is; NaN before it is stacked.
+    widths: Vec<f32>,
+    /// Staff by staff each bar's [`Extent`]: side by side in memory, because an edit looks at
+    /// many neighbours.
+    extents: Vec<Extent>,
+}
+
+/// How far the items of a staff in a bar go, and which rows they are in (as bits).
+#[derive(Clone, Copy, Debug, Default)]
+struct Extent {
+    /// From where to where.
+    from: f32,
+    to: f32,
+    /// How far up and down with all its rows, the staff where the song-wide layout has it.
+    up: f32,
+    down: f32,
+    filled: u32,
+    /// The stacked rows that go on over the bar line if the bar before, or after, does too.
+    starts: u32,
+    ends: u32,
+}
+
+impl Extent {
+    fn new(pieces: &[Piece], width: f32) -> Extent {
+        let mut out = Extent {
+            to: width,
+            ..Extent::default()
+        };
+        for p in pieces {
+            let row = 1 << (p.row as usize % ROWS);
+            out.from = out.from.min(p.x.0);
+            out.to = out.to.max(p.x.1);
+            out.filled |= row;
+            // The lines of a verse are read on over the bar lines.
+            if row == bit(Row::Lyrics) || p.x.0 < JOIN {
+                out.starts |= row;
+            }
+            if row == bit(Row::Lyrics) || p.x.1 > width - JOIN {
+                out.ends |= row;
+            }
+        }
+        out
+    }
 }
 
 /// A bar of the line that has been stacked.
 #[derive(Clone, Debug, Default)]
 struct LineBar {
-    width: f32,
+    /// The outlines of the staves' rows, one after the other, and where each staff's ends: in
+    /// one piece, because a new width replaces all of them.
     outline: Vec<Piece>,
-    /// Per staff: from where to where its items reach.
-    spans: Vec<(f32, f32)>,
+    ends: Vec<u32>,
+    /// Per staff the [`fingerprint`] of what draws its rows.
+    prints: Vec<u64>,
     /// Per row of each staff ([`rows::index`]): how far down it is from where the song-wide
     /// layout has it, its staff's own move not counted.
     shifts: Vec<f32>,
     /// The shift each row needs for the items of this bar alone; NaN without items.
     needs: Vec<f32>,
-    /// Per staff the rows, as bits, whose items go on into the next bar.
-    joins: Vec<u32>,
 }
 
 impl LineBar {
-    /// The pieces of the rows `rows`.
-    fn pieces(&self, rows: Range<usize>) -> &[Piece] {
-        let at = |row: usize| self.outline.partition_point(|p| (p.row as usize) < row);
-        &self.outline[at(rows.start)..at(rows.end)]
+    fn new(staves: usize) -> LineBar {
+        LineBar {
+            outline: Vec::new(),
+            ends: vec![0; staves],
+            prints: vec![0; staves],
+            shifts: vec![0.0; staves * ROWS],
+            needs: vec![f32::NAN; staves * ROWS],
+        }
     }
 
-    fn row(&self, row: usize) -> &[Piece] {
-        self.pieces(row..row + 1)
-    }
-
+    /// The outline of staff `staff`.
     fn staff(&self, staff: usize) -> &[Piece] {
-        self.pieces(staff * ROWS..rows::index(staff, Row::JoinedBarLine))
+        let start = staff.checked_sub(1).map_or(0, |before| self.ends[before]);
+        &self.outline[start as usize..self.ends[staff] as usize]
     }
+
+    /// Takes over new outlines and fingerprints of some staves, in their order.
+    fn replace(&mut self, fresh: Vec<Fresh>) {
+        if fresh.iter().any(|(_, _, pieces)| pieces.is_some()) {
+            let mut outline = Vec::with_capacity(self.outline.len() + 16);
+            let mut ends = Vec::with_capacity(self.ends.len());
+            let mut fresh = fresh.iter().peekable();
+            for k in 0..self.ends.len() {
+                match fresh.next_if(|(staff, ..)| *staff == k) {
+                    Some((_, _, Some(pieces))) => outline.extend_from_slice(pieces),
+                    _ => outline.extend_from_slice(self.staff(k)),
+                }
+                ends.push(outline.len() as u32);
+            }
+            (self.outline, self.ends) = (outline, ends);
+        }
+        for (k, print, _) in fresh {
+            self.prints[k] = print;
+        }
+    }
+
+    /// The pieces of row `row` ([`rows::index`]).
+    fn row(&self, row: usize) -> &[Piece] {
+        let pieces = self.staff(row / ROWS);
+        let start = pieces.partition_point(|p| (p.row as usize) < row);
+        let end = pieces.partition_point(|p| p.row as usize <= row);
+        &pieces[start..end]
+    }
+}
+
+/// A staff that is drawn in another way: its fingerprint, and its outline if that is new too.
+type Fresh = (usize, u64, Option<Vec<Piece>>);
+
+/// A number that is another one, for all practical purposes, when any item of the runs `runs`
+/// is. Much quicker than an outline: an edit changes one staff, and the others are only read.
+fn fingerprint(column: &Column, runs: Range<usize>) -> u64 {
+    let mut state = 0x9e37_79b9_7f4a_7c15_u64;
+    let mut add = |a: u32, b: u32| {
+        let word = (u64::from(a) << 32) | u64::from(b);
+        let wide = u128::from(state ^ word) * 0xa076_1d64_78bd_642f;
+        state = (wide as u64) ^ ((wide >> 64) as u64);
+    };
+    for k in runs {
+        let (glyphs, quads) = rows::items(&column.runs, k, &column.display);
+        add(column.runs[k].row, glyphs.len() as u32);
+        for item in &column.display.glyphs[glyphs] {
+            add(item.x.to_bits(), item.y.to_bits());
+            add(item.size.to_bits(), u32::from(item.glyph.0));
+        }
+        for item in &column.display.quads[quads] {
+            add(item.x1.to_bits(), item.y1.to_bits());
+            add(item.x2.to_bits(), item.y2.to_bits());
+            let look = u32::from(item.color) << 8 | u32::from(item.kind);
+            add(item.thickness.to_bits(), look);
+        }
+    }
+    state
+}
+
+fn bit(row: Row) -> u32 {
+    1 << row as u32
+}
+
+/// Whether the bit of `row` is set in `rows`.
+fn has(rows: u32, row: Row) -> bool {
+    rows & bit(row) != 0
 }
 
 /// What [`Layout::fit_line`] moved.
@@ -96,11 +207,17 @@ struct Cell {
     bars: Range<usize>,
     lefts: Vec<f32>,
     near: Skyline,
+    /// The rows, as bits, that have items in any of the bars.
+    filled: u32,
 }
 
 impl Cell {
-    /// Takes in the row `row` ([`rows::index`]) where it is now.
-    fn merge(&mut self, line: &Line, row: usize) {
+    /// Takes in the row `row` of staff `staff` where it is now.
+    fn merge(&mut self, line: &Line, staff: usize, row: Row) {
+        if !has(self.filled, row) {
+            return;
+        }
+        let row = rows::index(staff, row);
         for (bar, left) in line.bars[self.bars.clone()].iter().zip(&self.lefts) {
             let Some(bar) = bar else { continue };
             let dy = bar.shifts[row];
@@ -118,23 +235,24 @@ impl Line {
             placement: Placement::song_wide(staves, height),
             gaps: Vec::new(),
             bars: vec![None; bars],
+            widths: vec![f32::NAN; bars],
+            extents: vec![Extent::default(); staves.len() * bars],
         }
     }
 
-    /// Whether the items of `row` before the bar line at the start of bar `index` go on after
-    /// it.
-    fn joined(&self, row: usize, index: usize) -> bool {
-        let (Some(before), Some(Some(bar))) = (&self.bars[index - 1], self.bars.get(index)) else {
-            return false;
-        };
-        let (left, right) = (before.row(row), bar.row(row));
-        if left.is_empty() || right.is_empty() {
-            return false;
+    /// Staff `staff` in all bars.
+    fn extents(&self, staff: usize) -> &[Extent] {
+        let bars = self.bars.len();
+        &self.extents[staff * bars..][..bars]
+    }
+
+    /// The rows of staff `staff`, as bits, whose items go on from bar `index` into the next.
+    /// Of the rows that are stacked: the others don't move.
+    fn joins(&self, staff: usize, index: usize) -> u32 {
+        match self.extents(staff).get(index..index + 2) {
+            Some([bar, next]) => bar.ends & next.starts,
+            _ => 0,
         }
-        // The lines of a verse are read on over the bar lines.
-        row % ROWS == Row::Lyrics as usize
-            || (left.iter().any(|p| p.x.1 > before.width - JOIN)
-                && right.iter().any(|p| p.x.0 < JOIN))
     }
 
     /// Whether nothing of staff `staff` crosses the bar line at the start of bar `index`.
@@ -142,24 +260,29 @@ impl Line {
         if index == 0 || index >= self.bars.len() {
             return true;
         }
-        if self.bars[index - 1].is_none() || self.bars[index].is_none() {
+        let extents = self.extents(staff);
+        if self.widths[index - 1].is_nan() || self.widths[index].is_nan() {
             return true;
         }
         let mut x = 0.0;
-        for bar in self.bars[index.saturating_sub(FAR)..index].iter().rev() {
-            let Some(bar) = bar else { break };
-            x -= bar.width;
-            if x + bar.spans[staff].1 > OVER {
+        for i in (index.saturating_sub(FAR)..index).rev() {
+            if self.widths[i].is_nan() {
+                break;
+            }
+            x -= self.widths[i];
+            if x + extents[i].to > OVER {
                 return false;
             }
         }
         let mut x = 0.0;
-        for bar in self.bars[index..].iter().take(FAR) {
-            let Some(bar) = bar else { break };
-            if x + bar.spans[staff].0 < -OVER {
+        for i in index..(index + FAR).min(self.bars.len()) {
+            if self.widths[i].is_nan() {
+                break;
+            }
+            if x + extents[i].from < -OVER {
                 return false;
             }
-            x += bar.width;
+            x += self.widths[i];
         }
         true
     }
@@ -179,10 +302,7 @@ impl Line {
 
     /// The stretch of row `row` of staff `staff` that bar `index` is in.
     fn stretch(&self, staff: usize, row: Row, index: usize) -> Range<usize> {
-        let goes_on = |index: usize| {
-            let bar = self.bars.get(index).and_then(Option::as_ref);
-            bar.is_some_and(|b| b.joins[staff] & (1 << row as u32) != 0)
-        };
+        let goes_on = |index: usize| has(self.joins(staff, index), row);
         let (mut start, mut end) = (index, index + 1);
         while start > 0 && goes_on(start - 1) {
             start -= 1;
@@ -193,73 +313,83 @@ impl Line {
         start..end
     }
 
-    /// Finds again which rows of staff `staff` go on from bar `index` into the next.
-    fn join(&mut self, staff: usize, index: usize) {
-        let joins = ABOVE
-            .into_iter()
-            .chain(BELOW)
-            .filter(|&row| self.joined(rows::index(staff, row), index + 1))
-            .fold(0, |bits, row| bits | (1 << row as u32));
-        if let Some(Some(bar)) = self.bars.get_mut(index) {
-            bar.joins[staff] = joins;
-        }
-    }
-
     /// The left edges of the bars `window`, and the right one of the last.
     fn lefts(&self, window: Range<usize>) -> Vec<f32> {
         let mut x = 0.0;
         let mut lefts = vec![x];
-        for bar in &self.bars[window] {
-            x += bar.as_ref().map_or(0.0, |b| b.width);
+        for width in &self.widths[window] {
+            x += if width.is_nan() { 0.0 } else { *width };
             lefts.push(x);
         }
         lefts
     }
 
-    /// The skyline of the rows `done` of staff `k` in the bars around `index`.
-    fn start_cell(&self, k: usize, staff: &StaffLayout, index: usize, done: &[Row]) -> Cell {
-        let bars = self.cell(k, index);
+    /// The skyline of the rows `done` of staff `k` in the bars `bars`.
+    fn start_cell(&self, k: usize, staff: &StaffLayout, bars: Range<usize>, done: &[Row]) -> Cell {
         let lefts = self.lefts(bars.clone());
         let mut near = Skyline::default();
         near.clear(lefts[bars.len()] as usize + 2);
         near.up.fill(staff.top);
         near.down.fill(staff.bottom());
-        let mut cell = Cell { bars, lefts, near };
-        cell.merge(self, rows::index(k, Row::Notes));
+        let filled = self.extents(k)[bars.clone()].iter();
+        let mut cell = Cell {
+            filled: filled.fold(0, |rows, bar| rows | bar.filled),
+            bars,
+            lefts,
+            near,
+        };
+        cell.merge(self, k, Row::Notes);
         for &row in done {
-            cell.merge(self, rows::index(k, row));
+            cell.merge(self, k, row);
         }
         cell
     }
 
     /// Stacks the rows of staff `k` in the bars `stale` and wherever that moves something.
-    /// Adds the bars where a row moved to `moved`; returns the bars stacked.
+    /// Adds the bars where a row moved to `moved`; returns the bars stacked. `in_cell` is
+    /// `false` for every bar, before and after.
     fn stack(
         &mut self,
         k: usize,
         staff: &StaffLayout,
         stale: &[usize],
         moved: &mut Vec<usize>,
+        in_cell: &mut [bool],
     ) -> Vec<Range<usize>> {
+        let order = ABOVE.into_iter().chain(BELOW);
+        let stackable = order.clone().fold(0, |rows, row| rows | bit(row));
+        let order: Vec<Row> = order.collect();
         let mut cells: Vec<Cell> = Vec::new();
-        let mut in_cell = vec![false; self.bars.len()];
+        // Bars with notes alone: nothing to stack.
+        let mut plain: Vec<Range<usize>> = Vec::new();
         let mut start = |line: &Line, cells: &mut Vec<Cell>, index: usize, done: &[Row]| {
             if in_cell[index] || line.bars[index].is_none() {
                 return;
             }
-            let cell = line.start_cell(k, staff, index, done);
-            in_cell[cell.bars.clone()].fill(true);
-            cells.push(cell);
+            let bars = line.cell(k, index);
+            in_cell[bars.clone()].fill(true);
+            let extents = line.extents(k)[bars.clone()].iter();
+            if extents.fold(0, |rows, bar| rows | bar.filled) & stackable == 0 {
+                plain.push(bars);
+            } else {
+                cells.push(line.start_cell(k, staff, bars, done));
+            }
         };
         for &index in stale {
             start(self, &mut cells, index, &[]);
         }
-        let order: Vec<Row> = ABOVE.into_iter().chain(BELOW).collect();
         for (n, &row) in order.iter().enumerate() {
             let above = n < ABOVE.len();
             let index = rows::index(k, row);
             let outer = |a: f32, b: f32| if above { a.min(b) } else { a.max(b) };
             for cell in &cells {
+                if !has(cell.filled, row) {
+                    // Items that were there are gone.
+                    for bar in self.bars[cell.bars.clone()].iter_mut().flatten() {
+                        bar.needs[index] = f32::NAN;
+                    }
+                    continue;
+                }
                 for (i, left) in cell.bars.clone().zip(&cell.lefts) {
                     if let Some(bar) = &mut self.bars[i] {
                         // The first item's need, or the furthest out: NaN gives way to both.
@@ -281,7 +411,7 @@ impl Line {
             }
             // The stretches they are in, each at one height.
             let mut others = Vec::new();
-            for cell in &cells {
+            for cell in cells.iter().filter(|cell| has(cell.filled, row)) {
                 let mut next = cell.bars.start;
                 while next < cell.bars.end {
                     let stretch = self.stretch(k, row, next);
@@ -305,13 +435,41 @@ impl Line {
                 }
             }
             for cell in &mut cells {
-                cell.merge(self, index);
+                cell.merge(self, k, row);
             }
             for i in others {
                 start(self, &mut cells, i, &order[..=n]);
             }
         }
-        cells.into_iter().map(|cell| cell.bars).collect()
+        let stacked: Vec<Range<usize>> = cells
+            .into_iter()
+            .map(|cell| cell.bars)
+            .chain(plain)
+            .collect();
+        for i in stacked.iter().cloned().flatten() {
+            in_cell[i] = false;
+            let Some(bar) = &self.bars[i] else { continue };
+            let start = (staff.top, staff.bottom());
+            let (up, down) = bar.staff(k).iter().fold(start, |(up, down), p| {
+                let dy = bar.shifts[p.row as usize];
+                (up.min(p.up + dy), down.max(p.down + dy))
+            });
+            let extent = &mut self.extents[k * self.bars.len() + i];
+            (extent.up, extent.down) = (up, down);
+        }
+        stacked
+    }
+
+    /// How far up and down staff `k` reaches in the bars `window`, like
+    /// [`Line::silhouette`].
+    fn reach(&self, k: usize, staff: &StaffLayout, window: Range<usize>) -> (f32, f32) {
+        let start = (staff.top, staff.bottom());
+        let widths = &self.widths[window.clone()];
+        let bars = self.extents(k)[window].iter().zip(widths);
+        bars.filter(|(_, width)| !width.is_nan())
+            .fold(start, |(up, down), (bar, _)| {
+                (up.min(bar.up), down.max(bar.down))
+            })
     }
 
     /// The skyline of staff `k` and all its rows in the bars `window`, the staff where the
@@ -345,54 +503,84 @@ impl Layout {
         let mut asked: Vec<usize> = indices.into_iter().collect();
         asked.sort_unstable();
         asked.dedup();
-        // Per staff the bars to stack: where it looks different, and what they shared
-        // something with before.
+        // Per staff the bars where it looks different, with what went on over their bar lines
+        // before, and those to stack: them, and what they shared something with before.
+        let mut changed: Vec<Vec<(usize, u32, u32)>> = vec![Vec::new(); self.staves.len()];
         let mut stale: Vec<Vec<usize>> = vec![Vec::new(); self.staves.len()];
-        let mut bars: Vec<(usize, LineBar)> = Vec::with_capacity(asked.len());
+        let mut all_fresh: Vec<(usize, Vec<Fresh>)> = Vec::with_capacity(asked.len());
         for &index in &asked {
             let Some(column) = self.column(index) else {
                 continue;
             };
+            // With another width everything after it moves.
             let old = line.bars[index].as_ref();
-            let mut bar = LineBar {
-                width: column.width,
-                outline: outline(column),
-                spans: Vec::with_capacity(self.staves.len()),
-                shifts: old
-                    .map_or_else(|| vec![0.0; self.staves.len() * ROWS], |b| b.shifts.clone()),
-                needs: old.map_or_else(
-                    || vec![f32::NAN; self.staves.len() * ROWS],
-                    |b| b.needs.clone(),
-                ),
-                joins: old.map_or_else(|| vec![0; self.staves.len()], |b| b.joins.clone()),
-            };
-            for (k, stale) in stale.iter_mut().enumerate() {
-                let pieces = bar.staff(k);
-                let span = pieces.iter().fold((0.0f32, bar.width), |(a, b), p| {
-                    (a.min(p.x.0), b.max(p.x.1))
-                });
-                let same = |o: &LineBar| o.width == bar.width && o.staff(k) == pieces;
-                if !old.is_some_and(same) {
-                    let before = old.map_or(index..index + 1, |_| line.cell(k, index));
-                    stale.extend(before.start.saturating_sub(1)..before.end + 1);
+            let old = old.filter(|_| line.widths[index] == column.width);
+            let mut fresh: Vec<Fresh> = Vec::new();
+            let mut start = 0;
+            for (k, (changed, stale)) in changed.iter_mut().zip(&mut stale).enumerate() {
+                // The rows from `JoinedBarLine` on belong to no staff.
+                let end = rows::index(k, Row::JoinedBarLine);
+                let until = |row: usize| column.runs.partition_point(|r| (r.row as usize) < row);
+                let runs = start..until(end);
+                start = until((k + 1) * ROWS);
+                let print = fingerprint(column, runs.clone());
+                if old.is_some_and(|o| o.prints[k] == print) {
+                    continue;
                 }
-                bar.spans.push(span);
+                let pieces = outline_of(column, runs);
+                if old.is_some_and(|o| o.staff(k) == pieces) {
+                    fresh.push((k, print, None));
+                    continue;
+                }
+                let before = index.checked_sub(1).map_or(0, |i| line.joins(k, i));
+                changed.push((index, before, line.joins(k, index)));
+                let stacked = line.bars[index].is_some();
+                stale.extend(if stacked {
+                    line.cell(k, index)
+                } else {
+                    index..index + 1
+                });
+                fresh.push((k, print, Some(pieces)));
             }
-            bars.push((index, bar));
+            all_fresh.push((index, fresh));
         }
-        for (index, bar) in bars {
-            line.bars[index] = Some(bar);
+        for (index, fresh) in all_fresh {
+            let Some(column) = self.column(index) else {
+                continue;
+            };
+            line.widths[index] = column.width;
+            for (k, _, pieces) in &fresh {
+                if let Some(pieces) = pieces {
+                    let extent = &mut line.extents[k * line.widths.len() + index];
+                    *extent = Extent {
+                        up: extent.up,
+                        down: extent.down,
+                        ..Extent::new(pieces, column.width)
+                    };
+                }
+            }
+            let bar = line.bars[index].get_or_insert_with(|| LineBar::new(self.staves.len()));
+            bar.replace(fresh);
         }
         let mut fitted = Fitted::default();
         let mut stacked: Vec<(usize, Range<usize>)> = Vec::new();
-        for (k, mut bars) in stale.into_iter().enumerate() {
-            bars.retain(|&i| i < line.bars.len());
+        let mut in_cell = vec![false; line.bars.len()];
+        for (k, (changed, mut bars)) in changed.into_iter().zip(stale).enumerate() {
+            if changed.is_empty() {
+                continue;
+            }
+            // A neighbour looks the same, but a stretch may begin or end at the bar line now.
+            for (index, before, after) in changed {
+                if index > 0 && line.joins(k, index - 1) != before {
+                    bars.push(index - 1);
+                }
+                if line.joins(k, index) != after && index + 1 < line.bars.len() {
+                    bars.push(index + 1);
+                }
+            }
             bars.sort_unstable();
             bars.dedup();
-            for &index in &bars {
-                line.join(k, index);
-            }
-            let cells = line.stack(k, &self.staves[k], &bars, &mut fitted.columns);
+            let cells = line.stack(k, &self.staves[k], &bars, &mut fitted.columns, &mut in_cell);
             stacked.extend(cells.into_iter().map(|bars| (k, bars)));
         }
         fitted.columns.sort_unstable();
@@ -519,23 +707,32 @@ impl Layout {
                 moved = true;
             }
         };
-        let mut above: Option<Skyline> = None;
+        let mut above: Option<(f32, f32)> = None;
         for k in staves {
             let staff = &self.staves[k];
-            let here = line.silhouette(k, staff, window.clone());
+            let here = line.reach(k, staff, window.clone());
             if k == 0 {
-                widen(&mut line.gaps[0], staff.top - here.top() + EDGE);
-            } else if let Some(touching) = above.as_ref().and_then(|a| a.below(&here)) {
+                widen(&mut line.gaps[0], staff.top - here.0 + EDGE);
+            } else if let Some(over) = above {
                 let before = &self.staves[k - 1];
                 let gap = if track_of(self, before) == track_of(self, staff) {
                     STAFF_GAP
                 } else {
                     TRACK_GAP
                 };
-                widen(&mut line.gaps[k], staff.top - before.top + touching + gap);
+                let least = staff.top - before.top + gap;
+                // Most bars are far from needing more room: only where the lowest thing above
+                // and the highest one here would touch are the outlines compared.
+                if least + over.1 - here.0 > line.gaps[k] {
+                    let upper = line.silhouette(k - 1, before, window.clone());
+                    let lower = line.silhouette(k, staff, window.clone());
+                    if let Some(touching) = upper.below(&lower) {
+                        widen(&mut line.gaps[k], least + touching);
+                    }
+                }
             }
             if k + 1 == self.staves.len() {
-                widen(&mut line.gaps[k + 1], here.bottom() - staff.top + EDGE);
+                widen(&mut line.gaps[k + 1], here.1 - staff.top + EDGE);
             }
             above = Some(here);
         }
