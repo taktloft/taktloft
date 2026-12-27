@@ -211,6 +211,7 @@ impl Builder<'_, '_> {
                 continue;
             }
             self.row(shape.staff, Row::Notes);
+            self.voice_of(s);
             let shape = &self.shapes[s];
             let slot = &self.slots[shape.slot];
             let Some(stem) = shape.stem else {
@@ -258,6 +259,7 @@ impl Builder<'_, '_> {
             };
             self.display.glyph(glyph, left, baseline, size, role);
         }
+        self.display.voice = 0;
     }
 }
 

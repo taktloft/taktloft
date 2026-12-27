@@ -6,6 +6,7 @@
 use super::*;
 use crate::column::chords::ChordLook;
 use crate::lanes::*;
+use crate::line::Line;
 
 /// The grand staves among the drawn staves: a track with several staves, all of them
 /// five-line staves of standard notation (a piano). Their bar lines are joined
@@ -296,7 +297,7 @@ impl Layout {
                 }
             }
         }
-        let line = Placement::song_wide(&staves, y + shift);
+        let line = Line::new(&staves, y + shift, score.master_bars.len());
         Layout {
             options,
             style: score.stylesheet.clone(),

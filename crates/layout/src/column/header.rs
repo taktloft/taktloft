@@ -91,7 +91,9 @@ impl<'a> Builder<'a, '_> {
                 Some(_) => {}
                 None => {
                     let in_region = self.bars.iter().any(|b| b.model == model && b.local);
-                    if let Some(ts) = header.time
+                    if header.free && !in_region {
+                        self.draw_free(&staff, header.time_x);
+                    } else if let Some(ts) = header.time
                         && !in_region
                     {
                         let center =

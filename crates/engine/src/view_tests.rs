@@ -238,6 +238,9 @@ fn what_an_edit_moves_far_away_is_dropped_not_sent() {
         }
         score.tracks.push(track);
     }
+    // The bar to edit starts on the highest string.
+    score.tracks[0].staves[0].bars[20].voices[0].beats[0].notes[0].pitch =
+        NotePitch::Fretted { string: 5, fret: 0 };
     let mut engine = Engine::from_document(document::Document::from_score(score).unwrap());
     engine.view(90.0, ViewMode::Horizontal);
     let mut held = Held::default();
@@ -246,7 +249,7 @@ fn what_an_edit_moves_far_away_is_dropped_not_sent() {
     held.take(&engine, &message);
     // A note far above the staff: every staff moves, so every column looks different.
     let mut dropped = Vec::new();
-    for fret in [24, 30] {
+    for fret in [24, 60] {
         let message = set_fret(&mut engine, 20, fret);
         let answer = held.take(&engine, &message);
         held.check(&engine);

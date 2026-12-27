@@ -90,6 +90,16 @@ impl<'a> Builder<'a, '_> {
         }
     }
 
+    /// What is drawn next belongs to the voice of a beat, until `display.voice` is 0 again.
+    pub(super) fn voice_of_slot(&mut self, slot: usize) {
+        self.display.voice = self.slots[slot].voice + 1;
+    }
+
+    /// What is drawn next belongs to the voice of a shape's beat.
+    pub(super) fn voice_of(&mut self, shape: usize) {
+        self.voice_of_slot(self.shapes[shape].slot);
+    }
+
     /// Stems, beams and the tuplet number of a beam group.
     pub(super) fn draw_group(&mut self, g: usize, x: &[f32]) {
         let members: Vec<(f32, Stem, &Beat)> = self.groups[g]
@@ -138,6 +148,7 @@ impl<'a> Builder<'a, '_> {
             (y0, slope)
         };
         let beam_y = |stem_x: f32| y0 + slope * (stem_x - first.0);
+        self.voice_of(self.groups[g].shapes[0]);
 
         for (stem_x, stem, _) in &members {
             self.display
@@ -190,6 +201,8 @@ impl<'a> Builder<'a, '_> {
                 );
             }
         }
+
+        self.display.voice = 0;
 
         // The beams are part of what the beats reach up or down to.
         let reach = thickness / 2.0 + f32::from(max_beams.saturating_sub(1)) * step + 0.1;

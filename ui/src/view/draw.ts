@@ -13,6 +13,7 @@ import {
   ROLE_PAPER_EDGE,
   ROLE_SELECTION,
   ROLE_STAFF_LINE,
+  type Writing,
 } from "../renderer";
 import type { GhostDuration } from "./types";
 import { ViewRelayout } from "./relayout";
@@ -75,9 +76,19 @@ export abstract class ViewDraw extends ViewRelayout {
     this.drawGestures();
     this.drawCursor();
     this.drawPlayhead();
-    this.renderer.draw(this.camera(), this.background, columns, this.visibleStaves(), this.overlay, this.overlayGlyphs);
+    this.renderer.draw(this.camera(), this.background, columns, this.visibleStaves(), this.overlay, this.overlayGlyphs, this.writing());
     for (const listener of this.cameraListeners) listener();
     if (missing) this.fetchMissing();
+  }
+
+  /** The voice at the cursor and the staves it is on: the notes of the other voices there are
+   * grey (#792), but not while the song plays. */
+  writing(): Writing | null {
+    const model = this.cursor && this.system?.modelStaves[this.cursor.staff];
+    if (!this.cursor || !model || this.playhead !== null) return null;
+    const staves = [model.standard, model.tab].filter((k) => k >= 0);
+    if (staves.length === 0) return null;
+    return { voice: this.cursor.voice + 1, staves: [Math.min(...staves), Math.max(...staves)] };
   }
 
   /** In the continuous page view: a band as the desk around pages between two systems (#793). */

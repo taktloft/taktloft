@@ -21,6 +21,7 @@ mod corpus;
 mod dynamics;
 mod hairpins;
 mod lanes;
+mod line;
 mod lyrics;
 mod notation;
 mod page;
@@ -33,6 +34,7 @@ mod targets;
 mod techniques;
 mod tempo;
 mod texts;
+mod voices;
 
 fn ts(numerator: u8, denominator: u8) -> TimeSignature {
     TimeSignature {

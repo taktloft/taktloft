@@ -142,9 +142,11 @@ impl<'a> Builder<'a, '_> {
                 self.row(drawn, Row::Notes);
                 for moment in &moments {
                     for &s in &moment.shapes {
+                        self.voice_of(s);
                         self.bends(s, moment.x, top);
                     }
                 }
+                self.display.voice = 0;
             }
         }
     }

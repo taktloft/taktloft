@@ -217,20 +217,27 @@ async function drag(slider, to) {
   await page.mouse.down();
   for (const k of [0.3, 0.6, 1]) await page.mouse.move(box.x + 8 + (now + (to - now) * k) * (box.width - 16), box.y + box.height / 2);
 }
+const early = page.locator('[data-field="strum-early"]');
+const apart = async () => (await early.boundingBox()).y - (await length.boundingBox()).y;
+const apartNatural = await apart();
 await drag(length, 1.1);
 check("the value follows the drag", (await words("strum-length")).startsWith("1/4 ·"), await words("strum-length"));
 check("which changes nothing yet", (await strum()).length === null, await strum());
 await page.mouse.up();
 check("letting go sets the length of all selected strums", await poll(async () => (await strum()).length === 960), await strum());
-const early = page.locator('[data-field="strum-early"]');
 await drag(early, -0.1);
+// The panel hears of the first slider's change while the second one is held.
+await page.evaluate(() => window.taktloft.editorApi.set({ beatEffects: { strumLength: 480 } }));
+await poll(async () => (await words("strum-length")).startsWith("1/8 ·"));
+check("a slider stays in the hand while the panel is refreshed", (await words("strum-early")).startsWith("100"), await words("strum-early"));
+check("and the button for a natural length doesn't push it away", Math.abs((await apart()) - apartNatural) < 1, [apartNatural, await apart()]);
 await page.mouse.up();
 check("to the left the strum is earlier, until the last string sounds on the beat", await poll(async () => (await strum()).early === 1000), await strum());
 await shot("strum");
 await page.locator("#score").focus();
 await page.keyboard.press("Control+z");
 await settled();
-check("a drag is one step to undo", JSON.stringify(await strum()) === '{"length":960,"early":0}', await strum());
+check("a drag is one step to undo", JSON.stringify(await strum()) === '{"length":480,"early":0}', await strum());
 await page.locator('[data-field="strum-natural"]').click();
 check("the length can be natural again", await poll(async () => (await strum()).length === null), await strum());
 // The panel shows an undo a moment later.
@@ -259,8 +266,7 @@ await settled();
 check("one undo takes it back", JSON.stringify(await strum()) === '{"length":480,"early":500}', await strum());
 await page.mouse.dblclick(...(await thumb(length)));
 check("a double-click makes the length natural", await poll(async () => JSON.stringify(await strum()) === '{"length":null,"early":500}'), await strum());
-// The button under it goes, which moves the other slider up.
-await page.locator('[data-field="strum-natural"]').waitFor({ state: "detached" });
+await page.waitForSelector('[data-field="strum-natural"]:disabled');
 // One click still sets a value, also when the cursor goes on at once.
 await page.mouse.click(...(await thumb(early, 0.3)));
 const [x, y] = await page.evaluate(() => {

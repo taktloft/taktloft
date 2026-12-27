@@ -61,6 +61,9 @@ pub struct GlyphItem {
     pub size: f32,
     pub glyph: GlyphId,
     pub color: u8,
+    /// The voice it belongs to, from 1 on (0: to none). The UI greys the voices that aren't
+    /// being written (#792); print and PDF ignore it.
+    pub voice: u8,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -72,6 +75,8 @@ pub struct QuadItem {
     pub thickness: f32,
     pub color: u8,
     pub kind: u8,
+    /// As for [`GlyphItem::voice`].
+    pub voice: u8,
 }
 
 /// Bytes per encoded item.
@@ -85,6 +90,8 @@ pub struct DisplayList {
     pub quads: Vec<QuadItem>,
     /// The characters of its texts that no font has: `?` is drawn for them.
     pub missing: BTreeSet<char>,
+    /// The voice of what is added next ([`GlyphItem::voice`]).
+    pub voice: u8,
 }
 
 impl DisplayList {
@@ -95,6 +102,7 @@ impl DisplayList {
             size,
             glyph: glyph.into(),
             color,
+            voice: self.voice,
         });
     }
 
@@ -108,6 +116,7 @@ impl DisplayList {
             thickness,
             color,
             kind,
+            voice: self.voice,
         });
     }
 
@@ -183,7 +192,7 @@ impl DisplayList {
         }
     }
 
-    /// `f32 x, y, size; u16 glyph; u8 color; u8 0` per glyph.
+    /// `f32 x, y, size; u16 glyph; u8 color; u8 voice` per glyph.
     pub fn encode_glyphs(&self, out: &mut Vec<u8>) {
         out.reserve(self.glyphs.len() * GLYPH_ITEM_BYTES);
         for item in &self.glyphs {
@@ -192,11 +201,11 @@ impl DisplayList {
             out.extend_from_slice(&item.size.to_le_bytes());
             out.extend_from_slice(&item.glyph.0.to_le_bytes());
             out.push(item.color);
-            out.push(0);
+            out.push(item.voice);
         }
     }
 
-    /// `f32 x1, y1, x2, y2, thickness; u8 color; u8 kind; u16 0` per quad.
+    /// `f32 x1, y1, x2, y2, thickness; u8 color; u8 kind; u8 voice; u8 0` per quad.
     pub fn encode_quads(&self, out: &mut Vec<u8>) {
         out.reserve(self.quads.len() * QUAD_ITEM_BYTES);
         for item in &self.quads {
@@ -205,7 +214,7 @@ impl DisplayList {
             }
             out.push(item.color);
             out.push(item.kind);
-            out.extend_from_slice(&[0, 0]);
+            out.extend_from_slice(&[item.voice, 0]);
         }
     }
 }
