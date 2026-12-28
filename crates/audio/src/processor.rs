@@ -21,7 +21,7 @@ pub struct Event {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum EventKind {
-    /// `velocity` is 0.0â€“1.0.
+    /// `velocity` is 0.0–1.0.
     NoteOn {
         channel: u8,
         key: u8,

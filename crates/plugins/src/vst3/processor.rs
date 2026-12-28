@@ -37,10 +37,10 @@ pub(super) struct Vst3Processor {
     pub(super) pairs: crate::OutputPairs,
     name: String,
     pub(super) processor: ComPtr<IAudioProcessor>,
-    /// Bus â†’ channel â†’ samples, each `max_frames` long.
+    /// Bus → channel → samples, each `max_frames` long.
     in_buffers: Vec<Vec<Vec<f32>>>,
     out_buffers: Vec<Vec<Vec<f32>>>,
-    /// Bus â†’ channel pointers into the buffers above (what AudioBusBuffers points to).
+    /// Bus → channel pointers into the buffers above (what AudioBusBuffers points to).
     _in_pointers: Vec<Vec<*mut f32>>,
     _out_pointers: Vec<Vec<*mut f32>>,
     in_buses: Vec<AudioBusBuffers>,
@@ -407,7 +407,7 @@ impl Processor for Vst3Processor {
             processContext: &mut self.context,
         };
         // SAFETY: every pointer in `data` points into buffers and objects this struct owns,
-        // sized for `max_frames` â‰¥ n.
+        // sized for `max_frames` ≥ n.
         let result = unsafe { self.processor.process(&mut data) };
         self.context.projectTimeSamples += n as i64;
         self.context.continousTimeSamples += n as i64;
