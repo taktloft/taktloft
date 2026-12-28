@@ -36,6 +36,7 @@ impl Session {
             waited += 1;
         }
         for item in inserts {
+            let at = ids.len();
             ids.push((item.track, None));
             if item.key == AMP_KEY {
                 let settings = item.amp.unwrap_or(AmpSettings::preset(amp::Preset::Clean));
@@ -47,7 +48,7 @@ impl Session {
                     p.set_insert_bypass(id, item.bypass);
                     Ok(id)
                 });
-                ids.last_mut().unwrap().1 = added.as_ref().ok().copied();
+                ids[at].1 = added.as_ref().ok().copied();
                 if added.is_err() {
                     self.kept.push(item);
                 }
@@ -62,7 +63,7 @@ impl Session {
             let added = self.add_insert_info(score, track, None, &info);
             match added {
                 Ok(id) => {
-                    ids.last_mut().unwrap().1 = Some(id);
+                    ids[at].1 = Some(id);
                     if let Some(player) = &mut self.player {
                         player.set_insert_bypass(id, item.bypass);
                         if let Some(state) = &item.state {

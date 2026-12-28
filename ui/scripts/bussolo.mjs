@@ -21,7 +21,9 @@ try {
     timeout: 25000,
   });
   await pg.evaluate(() => window.taktloft.dock.show("mixer"));
-  await wait(600);
+  await wait(300);
+  await pg.evaluate(() => window.taktloft.dock.api.getPanel("mixer").group.api.setSize({ height: 1000 }));
+  await wait(300);
 
   const strip = (i) => loc(".track-strip").nth(i);
   // Full strips show every part of a channel; compact ones only the fader's (#695).

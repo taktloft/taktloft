@@ -14,6 +14,10 @@ try{
  await page.goto(process.argv[2]??"http://127.0.0.1:8317/");
  await page.waitForFunction(()=>window.taktloft?.ready && window.taktloft.view.allColumnsAt>0);
  await page.evaluate(()=>window.taktloft.dock.show("mixer"));
+ // Tall enough for full strips.
+ await page.waitForTimeout(300);
+ await page.evaluate(()=>window.taktloft.dock.api.getPanel("mixer").group.api.setSize({height:640}));
+ await page.locator('.mixer[data-view="full"]').waitFor();
  const drums=page.locator(".drum-bus");
  await drums.locator(".strip-fold").click();
  const children=page.locator(".drum-lane");

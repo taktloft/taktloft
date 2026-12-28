@@ -481,7 +481,8 @@ impl RoutePlan {
             } else {
                 let slot = &mut g.slots[i];
                 let (a, b) = (&mut slot.left[..n], &mut slot.right[..n]);
-                if self.nodes[i].delay.is_some() {
+                // Out of the node while `sum` reads the others.
+                if let Some(mut delay) = self.nodes[i].delay.take() {
                     // A parent opened solely for a soloed child must not pass
                     // unassigned kit pieces on its own instrument pair.
                     if self.nodes[i].pass_only {
@@ -489,11 +490,8 @@ impl RoutePlan {
                         b.fill(0.);
                     }
                     let latency = self.sum(i, None, n, slot.latency);
-                    self.nodes[i]
-                        .delay
-                        .as_mut()
-                        .unwrap()
-                        .align(a, b, latency - slot.latency);
+                    delay.align(a, b, latency - slot.latency);
+                    self.nodes[i].delay = Some(delay);
                     for j in 0..n {
                         a[j] += self.key.l[j];
                         b[j] += self.key.r[j];
@@ -537,10 +535,9 @@ impl RoutePlan {
         let max = self.nodes.iter().map(|x| x.latency).max().unwrap_or(0);
         for node in &mut self.nodes {
             // Never write the summed drums back into their own input delay.
-            let d = if is_bus(node.id) {
-                node.delay.as_mut().expect("bus output delay")
-            } else {
-                &mut g.slots[node.id].delay
+            let d = match &mut node.delay {
+                Some(delay) if is_bus(node.id) => delay,
+                _ => &mut g.slots[node.id].delay,
             };
             d.align(
                 &mut node.out.l[..n],
