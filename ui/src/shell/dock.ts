@@ -75,6 +75,8 @@ const DIRECTION = { left: "left", right: "right", top: "above", bottom: "below" 
 
 /** In the default layout the score keeps at least this share of the dock's width and height. */
 const SCORE_SHARE = 0.4;
+/** The bottom area's height for the mixer (CSS pixels): compact strips with long faders. */
+const MIXER_HEIGHT = 420;
 
 /** Panels the app has, the score included; a saved layout may hold others (older, newer). */
 const knownPanel = (id: string) => panelDefinition(id) !== undefined || id === SCORE_ID;
@@ -832,8 +834,8 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     notify();
   });
   api.onDidRemovePanel(notify);
-  // The mixer normally shares the overview's short tab group. Give the faders
-  // room on first display only. Subsequent manual resizes belong to the user.
+  // The mixer shares the overview's short tab group. The first time it is in front there, in the
+  // default layout, the group grows so that the faders have room; a size the user chose stays.
   function fitMixer() {
     const mixer = api.getPanel("mixer");
     const score = scoreGroup();
@@ -841,7 +843,7 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     const edge = edgeOf(mixer.group);
     if (edge !== "bottom" && edge !== "top") return;
     mixerSized = true;
-    const target = panelDefinition("mixer")!.defaultSize * uiZoom();
+    const target = MIXER_HEIGHT * uiZoom();
     const available = mixer.group.height + score.height - Math.max(175, host.clientHeight * 0.26);
     const height = Math.min(target, available);
     if (height > mixer.group.height) mixer.group.api.setSize({ height });
@@ -859,6 +861,7 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
   const restored = restoreLayout(api, knownPanel, unavailable, panelTitle);
   if (restored) {
     order = normalizeOrder(restored.areas);
+    mixerSized = true;
   } else {
     defaultLayout(options.initiallyHidden);
     // Said once the app is up (the message pop-ups are placed at the score).

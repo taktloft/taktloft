@@ -4,7 +4,7 @@
 // The canvas: the ruler's beats and menu, the wheel, and measuring the scroll area.
 
 import { createEffect, createSignal, on, onCleanup, onMount } from "solid-js";
-import { wheelDeltaY, wheelScroll } from "../wheel";
+import { wheelDeltaY, wheelScrollPanel } from "../wheel";
 import { HEAD, BAR_GAP, QUARTER, TICKS, cellAt } from "./model";
 import type { TilesPart } from "./tiles";
 import type { StatePart } from "./state";
@@ -118,10 +118,8 @@ export function createCanvas(
       if (cell && lane) louderBy(lane, Number(cell.dataset.bar), Number(cell.dataset.step), delta < 0 ? 1 : -1);
       return;
     }
-    // On the grid and on the names, the wheel moves through lanes. Touchpads keep both axes.
-    const delta = wheelScroll(event, true, el.clientWidth);
-    el.scrollLeft += delta.dx;
-    el.scrollTop += delta.dy;
+    // Over the lane names up and down, over the bars sideways; Shift inverts it (#695).
+    wheelScrollPanel(event, el, ".drumgrid-heads");
   }
 
   onMount(() => {

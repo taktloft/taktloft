@@ -9,18 +9,19 @@ import { startDrumGrid } from "./drumgrid-common.mjs";
 
 const { page, check, drum, scroller, kitSize, box, finish } = await startDrumGrid();
 
-// The wheel scrolls vertically over both the lanes and the grid. Shift scrolls in time.
+// The wheel goes along the song over the bars and through the lanes over their names; Shift
+// inverts it (#695).
 const verticalRoom = await scroller.evaluate((e) => e.scrollHeight - e.clientHeight);
 const wheelGrid = async (selector, shiftKey, init = { deltaY: 60 }) => {
   await scroller.evaluate((e) => { e.scrollLeft = 0; e.scrollTop = 0; });
   return wheelMoves(page, selector, ".drumgrid-scroll", { ...init, shiftKey });
 };
 let moved = await wheelGrid(".drumgrid-cell", false);
-check("the wheel over the bars scrolls vertically", moved[0] === 0 && (moved[1] > 0 || verticalRoom <= 0), moved);
+check("the wheel over the bars scrolls sideways", moved[0] > 0 && moved[1] === 0, moved);
 moved = await wheelGrid(".drumgrid-lane-name", false);
 check("the wheel over the lane names scrolls up and down (when there is room)", moved[0] === 0 && (moved[1] > 0 || verticalRoom <= 0), moved);
 moved = await wheelGrid(".drumgrid-cell", true);
-check("Shift+wheel over the bars scrolls sideways", moved[0] > 0 && moved[1] === 0, moved);
+check("Shift+wheel over the bars scrolls up and down", moved[0] === 0 && (moved[1] > 0 || verticalRoom <= 0), moved);
 moved = await wheelGrid(".drumgrid-lane-name", true);
 check("Shift+wheel over the lane names scrolls sideways", moved[0] > 0 && moved[1] === 0, moved);
 // A touchpad follows the fingers (#623): sideways is sideways, up and down is up and down.
@@ -31,6 +32,34 @@ for (const selector of [".drumgrid-cell", ".drumgrid-lane-name"]) {
   check(`touchpad: fingers down over ${selector} scroll down (when there is room)`, moved[0] === 0 && (moved[1] > 0 || verticalRoom <= 0), moved);
 }
 await page.waitForTimeout(300); // the touchpad gesture is over
+
+// The grid's colours are the theme's (#695): light in the light theme, dark in the dark one and
+// beside a light score; its text and hits stand out from it in each.
+const colours = (theme) =>
+  page.evaluate(async (theme) => {
+    document.querySelector(".drumgrid").getAnimations({ subtree: true }).forEach((a) => a.finish());
+    window.taktloft.settings.setSetting("theme", theme);
+    await new Promise((r) => setTimeout(r, 200));
+    const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    const light = (css) => {
+      canvas.fillStyle = css;
+      canvas.fillRect(0, 0, 1, 1);
+      const [r, g, b] = [...canvas.getImageData(0, 0, 1, 1).data].map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrast = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    const style = (sel, pseudo) => getComputedStyle(document.querySelector(sel), pseudo);
+    const ground = light(style(".drumgrid-lane-name").getPropertyValue("--bg1"));
+    return {
+      ground,
+      name: contrast(light(style(".drumgrid-lane-name").color), ground),
+      hit: contrast(light(style(".drum-diamond").backgroundColor), light(style('.drumgrid-cell[aria-pressed="true"]', "::before").backgroundColor)),
+    };
+  }, theme);
+for (const [theme, dark] of [["light", false], ["dark", true], ["paper", true]]) {
+  const c = await colours(theme);
+  check(`${theme}: the grid follows the theme, names and hits can be read`, c.ground < 0.2 === dark && c.name >= 4.5 && c.hit >= 3, c);
+}
 // The zoom, grid and timing controls should work together on the same drum track.
 const zoom = page.locator(".drumgrid-toolbar .grid-zoom");
 const beforeZoom = await zoom.textContent();
@@ -46,6 +75,8 @@ await stepMenu.selectOption(originalStep);
 check("the grid has no playback timing of its own (#695)",
   await page.locator(".drumgrid-toolbar .grid-control", { hasText: /Timing|Humanize|Swing/ }).count() === 0);
 // ---- Selection, copy and paste ----
+// Tall enough for the lanes from the hi-hat to the snare.
+await page.evaluate(() => window.taktloft.dock.api.getPanel("drumgrid").group.api.setSize({ height: 460 }));
 const hitsOf = () => page.evaluate(async (t) => {
   const api = window.taktloft.editorApi;
   const track = (await api.inspectTrackBar(t, 0)).track;

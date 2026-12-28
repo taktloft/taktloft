@@ -8,11 +8,18 @@
    overview's (.track-mix, widgets/trackmix.css). */
 
 .console {
+  --line-from: 0.66;
+  --line-to: 0.92;
   min-width: 0;
   min-height: 0;
   background: var(--bg1);
   color: var(--text);
   font-size: 12px;
+}
+
+:root[data-theme="light"] .console {
+  --line-from: 0.2;
+  --line-to: 0.55;
 }
 
 /* The column (beside), the strips, the master. */
@@ -426,11 +433,11 @@
 
 /* ---- A strip ------------------------------------------------------------------------------ */
 
-/* The channel's colour, moved towards the text's: a very dark one shows on the dark ground too,
-   a very light one on the light ground. */
+/* The channel's colour for lines and icons, in a lightness that shows on the theme's ground: a
+   nearly black one shows in the dark theme too, a nearly white one in the light theme. */
 .channel-strip,
 .channel-column {
-  --track-line: color-mix(in oklab, var(--track-color) 65%, var(--text));
+  --track-line: oklch(from var(--track-color) clamp(var(--line-from), l, var(--line-to)) c h);
 }
 
 .channel-strip {

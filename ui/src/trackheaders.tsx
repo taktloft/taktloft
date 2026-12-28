@@ -172,15 +172,17 @@ function TrackHeaders(props: {
     last = key;
     setState("cells", reconcile(next, { key: "key" }));
   };
-  function pickRow(e: PointerEvent) {
-    if (e.button !== 0) return;
+  /** A click beside the music (no cursor or selection came of it) picks that row's track. */
+  function pickRow(e: MouseEvent) {
+    if (e.button !== 0 || e.detail !== 1 || view.selection) return;
     const rect = view.canvas.getBoundingClientRect();
     const y = ((e.clientY - rect.top) * view.canvas.clientHeight) / rect.height;
     const cell = state.cells.find((c) => y >= c.top && y < c.top + c.height);
-    if (cell) app.actions.selectTrack(cell.track);
+    const cursor = view.cursor && view.system?.modelStaves[view.cursor.staff]?.track;
+    if (cell && cursor !== cell.track) app.actions.selectTrack(cell.track);
   }
-  view.canvas.addEventListener("pointerdown", pickRow, true);
-  onCleanup(() => view.canvas.removeEventListener("pointerdown", pickRow, true));
+  view.canvas.addEventListener("click", pickRow);
+  onCleanup(() => view.canvas.removeEventListener("click", pickRow));
   const stop = view.onCamera(update);
   onCleanup(stop);
   update();

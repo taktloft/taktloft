@@ -36,7 +36,7 @@ export function DrumInstrument(props: { ctx: Ctx }) {
         <For each={track()?.options.filter((v) => v === "kit" || v === "soundfont")}>
           {(v) => (
             <option value={v} selected={track()?.plays === v}>
-              {v === "kit" ? "Taktloft Kit" : "SoundFont"}
+              {v === "kit" ? m.soundOptKit() : m.soundOptSoundFont()}
             </option>
           )}
         </For>
@@ -61,7 +61,7 @@ export function DrumInstrument(props: { ctx: Ctx }) {
             title={p().name}
             onClick={() => void ctl.editor(index(), !p().editorOpen)}
           >
-            Edit
+            {m.insertEditorShort()}
           </button>
         )}
       </Show>

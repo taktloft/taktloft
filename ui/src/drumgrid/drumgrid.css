@@ -11,19 +11,6 @@
 .drumgrid {
   /* Hits in the track's colour, kept in a middle lightness and with some colour, so a dark
      track colour still shows on the dark theme and a pale one on the light theme. */
-  --bg1: #272525;
-  --bg2: #1d1b1b;
-  --bg3: #393536;
-  --line: #393738;
-  --border: #514f50;
-  --text: #e9e7e5;
-  --muted: #c0bab8;
-  --faint: #aaa7a5;
-  --primary: #eaa858;
-  --primary-text: #ffce96;
-  --on-primary: #1a1613;
-  color: var(--text);
-  color-scheme: dark;
   --hit-color: var(--lane-color);
   display: flex;
   flex-direction: column;
@@ -212,9 +199,6 @@
   color: var(--muted);
 }
 
-.drumgrid .drumgrid-g {
-  --gt: color-mix(in srgb, var(--gc), #fff 62%);
-}
 .drumgrid-hint {
   flex: 0 0 auto;
   margin-left: auto;
@@ -1084,7 +1068,7 @@
   background: color-mix(in srgb, var(--bg3) 34%, var(--bg2));
 }
 .drumgrid .drumgrid-cell[data-offbeat][aria-pressed="true"]::before {
-  background: color-mix(in srgb,var(--hit-color) 12%,var(--bg2));
+  background: color-mix(in srgb, var(--hit-color) 14%, var(--bg2));
 }
 .drumgrid .drumgrid-cell[data-beat="true"][data-offbeat]::before {
   border-left: 1px solid var(--border);
@@ -1103,10 +1087,11 @@
   height: 11px;
   z-index: 1;
   transform: translate(-50%, -50%) rotate(45deg);
-  border: 1px solid #13171d;
+  /* In the text's colour, so it stands out from the tile in every theme; the velocity is its
+     strength, never fainter than a control's border has to be. */
+  border: 1px solid var(--bg2);
   border-radius: 1px;
-  background: color-mix(in srgb, #fafbff calc(35% + var(--velocity) * 0.5%), #69727f);
-  box-shadow: 1px 1px 2px #0005;
+  background: color-mix(in srgb, var(--text) calc(55% + var(--velocity, 70) * 0.45%), var(--bg2));
 }
 .drumgrid-cell[data-accent="true"] .drum-diamond {
   outline: 1px solid var(--text);
@@ -1118,6 +1103,6 @@
   background: linear-gradient(var(--bg3), var(--bg2));
 }
 .drumgrid-selection {
-  background: color-mix(in srgb, #4ccbc6 16%, transparent);
+  background: color-mix(in srgb, var(--primary) 18%, transparent);
   pointer-events: none;
 }

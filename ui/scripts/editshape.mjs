@@ -249,7 +249,7 @@ await sheet.waitForFunction(() => window.taktloft?.ready && window.taktloft.view
 await sheet.click('#rail button[data-panel="inspector"]');
 check(await shapeIs("strip", sheet), "the compact layout's sheet shows the strip");
 await sheet.click('.edit-tabs [data-tab="track"]');
-await sheet.click('.edit-line[data-section="track.info"] > button');
+await sheet.click('.edit-line[data-section="track.mix"] > button');
 check(await poll(() => onTop(sheet), 3000), "a line's box lies over the sheet");
 
 check(errors.length === 0, "no errors on the page", errors);

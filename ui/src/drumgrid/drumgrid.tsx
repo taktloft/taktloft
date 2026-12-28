@@ -16,7 +16,8 @@
 // step where one of its sounds has a hit. Groups stand in the order of their first saved lane,
 // else in the order of a drum set; they move by dragging the header (or Alt+Up/Down on it),
 // lanes only within their group. Which groups are collapsed is saved with the lanes.
-// Wheel: lanes. Shift: timeline. Ctrl: zoom. Alt: velocity.
+// Wheel: over the bars along the song, over the names through the lanes; Shift inverts it
+// (#695). Ctrl: zoom. Alt: velocity.
 //
 // Triplet beats (issue #338, point 8; the mock-ups' "triplet" pages): a beat (a quarter note)
 // is divided in 3 or 6 cells instead of the straight ones, keeping its width, so beats stay
@@ -128,7 +129,7 @@ export const drumGridPanel: PanelDefinition = {
   // menu, or Ctrl+Shift+D, asks for it).
   defaultEdge: "bottom",
   order: 20,
-  defaultSize: 460,
+  defaultSize: 300,
   minimumSize: 160,
   defaultVisible: false,
   component: DrumGridPanel,

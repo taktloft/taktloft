@@ -12,6 +12,7 @@ import { For } from "solid-js";
 import type { AppStore } from "../app/store";
 import { m } from "../i18n";
 import { registerSection } from "../shell/registry";
+import { dbText } from "../tracks";
 import { createFollowed } from "../widgets/automated";
 import { ChannelColumn } from "./column";
 import { createRouting, RoutingContext } from "./routing";
@@ -51,6 +52,8 @@ export function registerStripSection(): void {
     group: "track",
     order: 20,
     title: () => m.inspectorTrackMix(),
+    // Shown while the section is one line (in a strip too short for the column).
+    value: (props) => <>{dbText(props.app.state.mixer.tracks[current(props.app)]?.volume ?? 0)}</>,
     when: (app) => app.state.song.tracks[current(app)] !== undefined,
     component: InspectorStrip,
   });

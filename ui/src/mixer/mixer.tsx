@@ -224,7 +224,7 @@ export const mixerPanel: PanelDefinition = {
   defaultEdge: "bottom",
   // The second tab after the track overview (#350).
   order: 15,
-  defaultSize: 420,
+  defaultSize: 300,
   minimumSize: 180,
   defaultVisible: true,
   shortcut: "panelMixer",
