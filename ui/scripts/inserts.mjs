@@ -27,7 +27,7 @@ function check(ok, what) {
   if (!ok) failures++;
 }
 
-const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, colorScheme: "light" });
+const page = await browser.newPage({ viewport: { width: 1280, height: 1000 }, colorScheme: "light" });
 await page.goto(demoUrl(url));
 await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
 

@@ -376,13 +376,8 @@ const cell = page.locator('.drumgrid-cell[aria-pressed="false"][data-bar="0"][da
 const lane = await cell.getAttribute("data-lane");
 const countBeats = () => page.evaluate((staff) => window.taktloft.view.columns.get(0).beats.filter((b) => b.staff === staff).reduce((n, b) => n + b.noteCount, 0), staff);
 const beatsBefore = await countBeats();
-// The first click on a tile focuses it, the next one sets the hit (#338).
-const clickTile = async (tile) => {
-  await tile.click();
-  await tile.evaluate((e) => new Promise((done) => (function wait() { e === document.activeElement ? done() : requestAnimationFrame(wait); })()));
-  await tile.click();
-};
-await clickTile(cell);
+// One click sets the hit (#675).
+await cell.click();
 await settle();
 await page.waitForFunction((p) => document.querySelector(`.drumgrid-cell[data-lane="${p}"][data-step="5"]`)?.getAttribute("aria-pressed") === "true", lane, { timeout: 5000 });
 check("clicking a cell sets a hit: the staff has one more note", (await countBeats()) === beatsBefore + 1, [beatsBefore, await countBeats()]);
@@ -403,7 +398,7 @@ await page.keyboard.press("ArrowRight");
 check("arrow keys move between cells", (await page.evaluate(() => document.activeElement?.getAttribute("data-step"))) === "6");
 await page.keyboard.press("Escape");
 check("Escape goes back to the score", await page.evaluate(() => document.activeElement?.id === "score"));
-await clickTile(page.locator(`.drumgrid-cell[data-lane="${lane}"][data-bar="0"][data-step="5"]`));
+await page.locator(`.drumgrid-cell[data-lane="${lane}"][data-bar="0"][data-step="5"]`).click();
 await page.waitForFunction((p) => document.querySelector(`.drumgrid-cell[data-lane="${p}"][data-step="5"]`)?.getAttribute("aria-pressed") === "false", lane, { timeout: 5000 });
 check("clicking a set cell clears it", true);
 

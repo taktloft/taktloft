@@ -11,18 +11,22 @@ use std::path::PathBuf;
 use audio::{Event, Graph, Insert, Processor, Sequence, Track};
 use plugins::{AudioSetup, HostInfo, MainLoop, Plugin};
 
-/// The example's library, next to this test's folder (`target/<profile>/deps`), copied to a
-/// name the scan takes for a CLAP plugin.
+/// The example's library from `target/<profile>/examples`, copied to a name the scan takes for
+/// a CLAP plugin. How deep below the profile's folder a test runs depends on Cargo's version.
 fn delay_plugin(dir: &std::path::Path) -> PathBuf {
     let test = std::env::current_exe().unwrap();
-    let built = test.parent().unwrap().parent().unwrap().join("examples");
     let name = format!(
         "{}testdelay{}",
         std::env::consts::DLL_PREFIX,
         std::env::consts::DLL_SUFFIX
     );
     let to = dir.join("Taktloft Test Delay.clap");
-    std::fs::copy(built.join(name), &to).unwrap();
+    let built = test
+        .ancestors()
+        .map(|dir| dir.join("examples").join(&name))
+        .find(|file| file.is_file())
+        .expect("cargo built the example testdelay");
+    std::fs::copy(built, &to).unwrap();
     to
 }
 
