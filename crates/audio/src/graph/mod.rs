@@ -31,6 +31,8 @@ const EVENT_CAPACITY: usize = 512;
 struct Slot {
     drum_mask: u128,
     drum_gains: Option<[f32; 128]>,
+    /// How loud each split drum's strip was in the last block ([`Processor::drum_room`]).
+    drum_room: [f32; 128],
     defer: bool,
     input_gain: f32,
     input_ramp: Ramp,
@@ -178,6 +180,7 @@ impl Graph {
                 Slot {
                     drum_mask: 0,
                     drum_gains: None,
+                    drum_room: [1.; 128],
                     defer: false,
                     input_gain: 1.,
                     input_ramp: Ramp::at(1.),
@@ -513,6 +516,7 @@ impl Graph {
         for (i, s) in self.slots.iter_mut().enumerate() {
             if s.track.instrument.drum_levels().is_some() {
                 s.track.instrument.drum_image(&self.mixer.drum_image(i));
+                s.track.instrument.drum_room(&s.drum_room);
             }
             s.drum_gains = self.mixer.drum_gains(i, self.levels.drums[i].as_ref());
             // Split strips apply their automation after inserts, at the strip fader.

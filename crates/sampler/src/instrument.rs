@@ -6,7 +6,7 @@
 use std::any::Any;
 use std::sync::Arc;
 
-use audio::{Event, EventKind, Processor};
+use audio::{DrumLanes, Event, EventKind, Processor};
 
 use crate::voice::{Release, Voice};
 use crate::{Kit, MAX_VOICES};
@@ -19,14 +19,7 @@ const SEED: u64 = 0x9E37_79B9_7F4A_7C15;
 pub struct KitInstrument {
     kit: Arc<Kit>,
     voices: Box<[Voice]>,
-    channels: Vec<[Vec<f32>; 2]>,
-    keys: [u8; 128],
-    split: u128,
-    offset: usize,
-    image: [Option<bool>; 128],
-    gains: [f32; 128],
-    targets: [f32; 128],
-    levels: Box<[[[f32; 2]; 2]; 128]>,
+    lanes: DrumLanes,
     /// Round-robin counter per slot (see [`Kit`]).
     seq: Box<[u32]>,
     rng: u64,
@@ -38,16 +31,7 @@ impl KitInstrument {
     pub fn new(kit: &Arc<Kit>, sample_rate: u32) -> KitInstrument {
         KitInstrument {
             kit: Arc::clone(kit),
-            channels: (0..128)
-                .map(|_| [vec![0.; audio::MAX_BLOCK], vec![0.; audio::MAX_BLOCK]])
-                .collect(),
-            keys: std::array::from_fn(|i| i as u8),
-            split: 0,
-            offset: 0,
-            image: [None; 128],
-            gains: [1.; 128],
-            targets: [1.; 128],
-            levels: Box::new([[[0.; 2]; 2]; 128]),
+            lanes: DrumLanes::new(),
             voices: vec![Voice::IDLE; MAX_VOICES].into_boxed_slice(),
             seq: vec![0; kit.slots].into_boxed_slice(),
             rng: SEED,
@@ -102,7 +86,7 @@ impl KitInstrument {
     }
 
     fn note_on(&mut self, lane: u8, velocity: u8) {
-        let key = self.keys[usize::from(lane)];
+        let key = self.lanes.key(lane);
         let kit = Arc::clone(&self.kit);
         let range = kit.by_key[usize::from(key)].clone();
         if range.is_empty() {
@@ -130,7 +114,7 @@ impl KitInstrument {
     }
 
     fn start_region(&mut self, kit: &Kit, index: u32, lane: u8, velocity: u8) {
-        let key = self.keys[usize::from(lane)];
+        let key = self.lanes.key(lane);
         let region = &kit.regions[index as usize];
         let rate = self.rate;
 
@@ -224,90 +208,45 @@ impl KitInstrument {
         let n = left.len();
         let mut active = 0u128;
         for v in self.voices.iter_mut().filter(|v| v.active) {
-            let k = usize::from(v.key);
-            let [left_buf, right_buf] = &mut self.channels[k];
-            let (l, r) = (&mut left_buf[self.offset..], &mut right_buf[self.offset..]);
-            if active & (1 << k) == 0 {
-                l[..n].fill(0.);
-                r[..n].fill(0.);
-                active |= 1 << k;
-            }
+            let (l, r) = self.lanes.buffers(usize::from(v.key), n, &mut active);
             v.render(
                 &kit.regions[v.region as usize],
                 &kit.samples[v.sample as usize],
                 self.rate,
-                &mut l[..n],
-                &mut r[..n],
+                l,
+                r,
             );
         }
-        // Only touch channels that have voices. A newly struck, idle drum starts
-        // at its target, while a ringing voice follows live moves without a click.
-        while active != 0 {
-            let k = active.trailing_zeros() as usize;
-            active &= active - 1;
-            let [l, r] = &mut self.channels[k];
-            let (l, r) = (&mut l[self.offset..], &mut r[self.offset..]);
-            let [peak, power] = &mut self.levels[k];
-            let gain = &mut self.gains[k];
-            let target = self.targets[k];
-            // GM bass drums default to a mono centre. Leave other kit ambience intact.
-            let width = self.image[k];
-            let mono = width.unwrap_or(matches!(self.keys[k], 35 | 36));
-            for i in 0..n {
-                *gain += (target - *gain).clamp(-1. / 512., 1. / 512.);
-                let (a, b) = if mono {
-                    let mid = (l[i] + r[i]) * 0.5;
-                    (mid, mid)
-                } else {
-                    (l[i], r[i])
-                };
-                let x = a * *gain;
-                let y = b * *gain;
-                if self.split & (1u128 << k) != 0 {
-                    l[i] = x;
-                    r[i] = y;
-                } else {
-                    left[i] += x;
-                    right[i] += y;
-                }
-                peak[0] = peak[0].max(x.abs());
-                peak[1] = peak[1].max(y.abs());
-                power[0] += x * x;
-                power[1] += y * y;
-            }
-        }
+        // Only the lanes with voices. A newly struck, idle drum starts at its gain, while a
+        // ringing voice follows live moves without a click.
+        self.lanes.mix(active, left, right);
     }
 }
 
 impl Processor for KitInstrument {
     fn split_drums(&mut self, mask: u128) {
-        self.split = mask;
+        self.lanes.set_split(mask);
     }
     fn output(&self, pair: usize) -> Option<(&[f32], &[f32])> {
-        let k = pair.checked_sub(128)?;
-        let [l, r] = self.channels.get(k)?;
-        (self.split & (1u128 << k) != 0).then_some((l, r))
+        self.lanes.output(pair)
     }
     fn drum_image(&mut self, image: &[Option<bool>; 128]) {
-        self.image = *image;
+        self.lanes.set_image(image);
     }
     fn drum_keys(&mut self, keys: Option<&[u8; 128]>) {
-        self.keys = keys
-            .copied()
-            .unwrap_or_else(|| std::array::from_fn(|i| i as u8))
+        self.lanes.set_keys(keys);
     }
     fn drum_gains(&mut self, gains: Option<&[f32; 128]>) -> bool {
-        self.targets = gains.copied().unwrap_or([1.; 128]);
-        let mut start = self.targets;
-        for v in self.voices.iter().filter(|v| v.active) {
-            let k = usize::from(v.key);
-            start[k] = self.gains[k];
-        }
-        self.gains = start;
+        let ringing = self
+            .voices
+            .iter()
+            .filter(|v| v.active)
+            .fold(0u128, |mask, v| mask | 1 << v.key);
+        self.lanes.set_gains(gains, ringing);
         true
     }
-    fn drum_levels(&self) -> Option<&[[[f32; 2]; 2]; 128]> {
-        Some(&self.levels)
+    fn drum_levels(&self) -> Option<&audio::DrumLevels> {
+        Some(self.lanes.levels())
     }
     fn name(&self) -> &str {
         "kit"
@@ -315,38 +254,22 @@ impl Processor for KitInstrument {
 
     /// Renders between events, so each event takes effect at its frame.
     fn process(&mut self, events: &[Event], left: &mut [f32], right: &mut [f32]) {
-        self.offset = 0;
-        let mut mask = self.split;
-        while mask != 0 {
-            let k = mask.trailing_zeros() as usize;
-            mask &= mask - 1;
-            for c in &mut self.channels[k] {
-                c[..left.len().min(audio::MAX_BLOCK)].fill(0.);
-            }
-        }
-        self.levels.fill([[0.; 2]; 2]);
+        let frames = left.len();
+        self.lanes.begin(frames);
         left.fill(0.0);
         right.fill(0.0);
         let mut pos = 0;
         for event in events {
-            let frame = (event.frame as usize).min(left.len());
+            let frame = (event.frame as usize).min(frames);
             if frame > pos {
-                self.offset = if left.len() <= audio::MAX_BLOCK {
-                    pos
-                } else {
-                    0
-                };
+                self.lanes.seek(pos, frames);
                 self.render(&mut left[pos..frame], &mut right[pos..frame]);
                 pos = frame;
             }
             self.apply(event.kind);
         }
-        if pos < left.len() {
-            self.offset = if left.len() <= audio::MAX_BLOCK {
-                pos
-            } else {
-                0
-            };
+        if pos < frames {
+            self.lanes.seek(pos, frames);
             self.render(&mut left[pos..], &mut right[pos..]);
         }
     }

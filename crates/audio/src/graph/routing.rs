@@ -242,13 +242,14 @@ impl Routing {
             if send.insert.is_none() && nodes.get(dst).is_some_and(|x| x.port.is_some()) {
                 return Err("Cannot sum into instrument output");
             }
-            let drum_parent = nodes[src]
+            // A drum of a kit, or a separate output of an instrument, back into its track.
+            let into_parent = nodes[src]
                 .port
-                .is_some_and(|(t, p, _)| p >= 128 && t == send.to && send.group);
-            if drum_parent && nodes[dst].delay.is_none() {
+                .is_some_and(|(t, _, _)| t == send.to && send.group);
+            if into_parent && nodes[dst].delay.is_none() {
                 nodes[dst].delay = Some(Delay::new());
             }
-            if !send.gain.is_finite() || (send.insert.is_none() && !is_bus(send.to) && !drum_parent)
+            if !send.gain.is_finite() || (send.insert.is_none() && !is_bus(send.to) && !into_parent)
             {
                 return Err("Invalid send");
             }
@@ -463,6 +464,8 @@ impl RoutePlan {
                         target[0] *= gains[pair - 128];
                         target[1] *= gains[pair - 128];
                     }
+                    let level = ((target[0] * target[0] + target[1] * target[1]) * 0.5).sqrt();
+                    g.slots[track].drum_room[pair - 128] = if audible { level } else { 0. };
                 }
                 let x = bus.trim[0].add_peak(
                     &mut bus.out.l[..n],
@@ -617,6 +620,11 @@ impl Graph {
                 }
             }
             s.drum_mask = mask;
+            for (k, room) in s.drum_room.iter_mut().enumerate() {
+                if mask & (1u128 << k) == 0 {
+                    *room = 1.;
+                }
+            }
             s.track.instrument.split_drums(mask);
             s.defer = new
                 .as_ref()

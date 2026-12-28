@@ -52,6 +52,8 @@ pub(crate) struct Voice {
     exclusive_class: i32,
     channel: i32,
     key: i32,
+    // Taktloft patch: the drum it plays, see `Synthesizer::split_lanes`.
+    pub(crate) lane: usize,
     velocity: i32,
 
     note_gain: f32,
@@ -105,6 +107,7 @@ impl Voice {
             exclusive_class: 0,
             channel: 0,
             key: 0,
+            lane: 0,
             velocity: 0,
             note_gain: 0_f32,
             cutoff: 0_f32,

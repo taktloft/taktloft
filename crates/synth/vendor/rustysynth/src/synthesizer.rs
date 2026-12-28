@@ -41,6 +41,18 @@ pub struct Synthesizer {
     master_volume: f32,
 
     effects: Option<Effects>,
+
+    // Taktloft patch: the drums rendered apart, see `split_lanes`.
+    lanes: Option<Box<Lanes>>,
+}
+
+/// Taktloft patch: a buffer and the effect send of each lane, and the lanes in the block.
+#[derive(Debug)]
+struct Lanes {
+    left: Vec<Vec<f32>>,
+    right: Vec<Vec<f32>>,
+    send: [f32; 128],
+    active: u128,
 }
 
 impl Synthesizer {
@@ -120,6 +132,7 @@ impl Synthesizer {
             block_read,
             master_volume,
             effects,
+            lanes: None,
         })
     }
 
@@ -198,6 +211,45 @@ impl Synthesizer {
     /// * `key` - The key of the note.
     /// * `velocity` - The velocity of the note.
     pub fn note_on(&mut self, channel: i32, key: i32, velocity: i32) {
+        self.note_on_lane(channel, key, velocity, key as usize);
+    }
+
+    /// Taktloft patch: from now on [`Synthesizer::render_lanes`] gives the notes of each lane
+    /// (0 to 127, by default the note's key) apart. Allocates.
+    pub fn split_lanes(&mut self) {
+        let buffers = || vec![vec![0_f32; self.block_size]; 128];
+        self.lanes = Some(Box::new(Lanes {
+            left: buffers(),
+            right: buffers(),
+            send: [1_f32; 128],
+            active: 0,
+        }));
+    }
+
+    /// Taktloft patch: how much of a lane goes into the reverb and the chorus.
+    pub fn set_lane_send(&mut self, lane: usize, gain: f32) {
+        if let Some(lanes) = &mut self.lanes {
+            lanes.send[lane & 127] = gain;
+        }
+    }
+
+    /// Taktloft patch: the lanes that sound, one bit each.
+    pub fn sounding_lanes(&mut self) -> u128 {
+        let voices = self.voices.get_active_voices();
+        voices.iter().fold(0, |mask, v| mask | (1 << v.lane))
+    }
+
+    /// Taktloft patch: stops the notes of a lane.
+    pub fn note_off_lane(&mut self, channel: i32, lane: usize) {
+        for voice in self.voices.get_active_voices().iter_mut() {
+            if voice.channel() == channel && voice.lane == lane {
+                voice.end();
+            }
+        }
+    }
+
+    /// Taktloft patch: [`Synthesizer::note_on`] for a lane.
+    pub fn note_on_lane(&mut self, channel: i32, key: i32, velocity: i32, lane: usize) {
         if velocity == 0 {
             self.note_off(channel, key);
             return;
@@ -241,7 +293,8 @@ impl Synthesizer {
                             RegionPair::new(preset_region, instrument_region, key, velocity);
 
                         if let Some(value) = self.voices.request_new(instrument_region, channel) {
-                            value.start(&region_pair, channel, key, velocity)
+                            value.start(&region_pair, channel, key, velocity);
+                            value.lane = lane & 127;
                         }
                     }
                 }
@@ -333,6 +386,18 @@ impl Synthesizer {
     ///
     /// The output buffers for the left and right must be the same length.
     pub fn render(&mut self, left: &mut [f32], right: &mut [f32]) {
+        self.render_lanes(left, right, |_, _, _, _| {});
+    }
+
+    /// Taktloft patch: [`Synthesizer::render`], but after [`Synthesizer::split_lanes`] the
+    /// buffers get only the effects, and `each` gets the sound of every lane that sounds, in
+    /// pieces: the lane, the frame its piece starts at, and the piece's left and right.
+    pub fn render_lanes(
+        &mut self,
+        left: &mut [f32],
+        right: &mut [f32],
+        mut each: impl FnMut(usize, usize, &[f32], &[f32]),
+    ) {
         if left.len() != right.len() {
             panic!("The output buffers for the left and right must be the same length.");
         }
@@ -355,6 +420,21 @@ impl Synthesizer {
                 right[wrote + t] = self.block_right[self.block_read + t];
             }
 
+            if let Some(lanes) = &self.lanes {
+                let mut mask = lanes.active;
+                while mask != 0 {
+                    let lane = mask.trailing_zeros() as usize;
+                    mask &= mask - 1;
+                    let from = self.block_read..self.block_read + rem;
+                    each(
+                        lane,
+                        wrote,
+                        &lanes.left[lane][from.clone()],
+                        &lanes.right[lane][from],
+                    );
+                }
+            }
+
             self.block_read += rem;
             wrote += rem;
         }
@@ -366,14 +446,31 @@ impl Synthesizer {
 
         self.block_left.fill(0_f32);
         self.block_right.fill(0_f32);
+        let mut lanes = self.lanes.as_deref_mut();
+        if let Some(lanes) = &mut lanes {
+            lanes.active = 0;
+        }
         for voice in self.voices.get_active_voices().iter_mut() {
+            // Taktloft patch: a lane's voices go into its own block.
+            let (block_left, block_right) = match &mut lanes {
+                Some(lanes) => {
+                    let (l, r) = (&mut lanes.left[voice.lane], &mut lanes.right[voice.lane]);
+                    if lanes.active & (1 << voice.lane) == 0 {
+                        lanes.active |= 1 << voice.lane;
+                        l.fill(0_f32);
+                        r.fill(0_f32);
+                    }
+                    (l, r)
+                }
+                None => (&mut self.block_left, &mut self.block_right),
+            };
             let previous_gain_left = self.master_volume * voice.previous_mix_gain_left;
             let current_gain_left = self.master_volume * voice.current_mix_gain_left;
             Synthesizer::write_block(
                 previous_gain_left,
                 current_gain_left,
                 voice.block(),
-                &mut self.block_left[..],
+                &mut block_left[..],
                 self.inverse_block_size,
             );
             let previous_gain_right = self.master_volume * voice.previous_mix_gain_right;
@@ -382,11 +479,13 @@ impl Synthesizer {
                 previous_gain_right,
                 current_gain_right,
                 voice.block(),
-                &mut self.block_right[..],
+                &mut block_right[..],
                 self.inverse_block_size,
             );
         }
 
+        // Taktloft patch: a lane turned down is turned down in the effects too.
+        let send = |lane: usize| self.lanes.as_ref().map_or(1_f32, |l| l.send[lane]);
         if let Some(effects) = self.effects.as_mut() {
             let chorus = &mut effects.chorus;
             let chorus_input_left = &mut effects.chorus_input_left[..];
@@ -396,8 +495,12 @@ impl Synthesizer {
             chorus_input_left.fill(0_f32);
             chorus_input_right.fill(0_f32);
             for voice in self.voices.get_active_voices().iter_mut() {
-                let previous_gain_left = voice.previous_chorus_send * voice.previous_mix_gain_left;
-                let current_gain_left = voice.current_chorus_send * voice.current_mix_gain_left;
+                let previous_gain_left = send(voice.lane)
+                    * voice.previous_chorus_send
+                    * voice.previous_mix_gain_left;
+                let current_gain_left = send(voice.lane)
+                    * voice.current_chorus_send
+                    * voice.current_mix_gain_left;
                 Synthesizer::write_block(
                     previous_gain_left,
                     current_gain_left,
@@ -405,9 +508,12 @@ impl Synthesizer {
                     chorus_input_left,
                     self.inverse_block_size,
                 );
-                let previous_gain_right =
-                    voice.previous_chorus_send * voice.previous_mix_gain_right;
-                let current_gain_right = voice.current_chorus_send * voice.current_mix_gain_right;
+                let previous_gain_right = send(voice.lane)
+                    * voice.previous_chorus_send
+                    * voice.previous_mix_gain_right;
+                let current_gain_right = send(voice.lane)
+                    * voice.current_chorus_send
+                    * voice.current_mix_gain_right;
                 Synthesizer::write_block(
                     previous_gain_right,
                     current_gain_right,
@@ -439,10 +545,12 @@ impl Synthesizer {
             let reverb_output_right = &mut effects.reverb_output_right[..];
             reverb_input.fill(0_f32);
             for voice in self.voices.get_active_voices().iter_mut() {
-                let previous_gain = reverb.get_input_gain()
+                let previous_gain = send(voice.lane)
+                    * reverb.get_input_gain()
                     * voice.previous_reverb_send
                     * (voice.previous_mix_gain_left + voice.previous_mix_gain_right);
-                let current_gain = reverb.get_input_gain()
+                let current_gain = send(voice.lane)
+                    * reverb.get_input_gain()
                     * voice.current_reverb_send
                     * (voice.current_mix_gain_left + voice.current_mix_gain_right);
                 Synthesizer::write_block(

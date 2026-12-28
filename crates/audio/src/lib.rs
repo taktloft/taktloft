@@ -29,6 +29,7 @@
 mod alloc;
 mod automation;
 mod device;
+mod drumlanes;
 #[cfg(windows)]
 mod exclusive;
 mod fake;
@@ -48,6 +49,7 @@ mod stats;
 pub use alloc::{CountingAllocator, audio_thread_allocations, is_audio_thread, set_audio_thread};
 pub use automation::{Automation, Knot, Lane, Levels, Param};
 pub use device::{Engine, StartError};
+pub use drumlanes::{DRUM_PAIR, DrumLanes, DrumLevels};
 pub use fake::{FakeDevice, FakeOutputs};
 pub use fake_input::{FakeInput, FakeInputs, FakeString, strum};
 pub use graph::{

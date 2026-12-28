@@ -77,8 +77,11 @@ pub trait Processor: Send + 'static {
     fn drum_gains(&mut self, _gains: Option<&[f32; 128]>) -> bool {
         false
     }
+    /// How loud the strip of each split drum is (1.0: unity, 0.0: muted), for what the drums
+    /// share inside the instrument, such as the room: a muted drum must not be heard there.
+    fn drum_room(&mut self, _gains: &[f32; 128]) {}
     /// Per key: stereo peak and sum of squares in the just-rendered block.
-    fn drum_levels(&self) -> Option<&[[[f32; 2]; 2]; 128]> {
+    fn drum_levels(&self) -> Option<&crate::DrumLevels> {
         None
     }
     /// One bit per mono output: main at bit zero, then up to 63 extra pairs.

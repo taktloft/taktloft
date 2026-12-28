@@ -265,6 +265,119 @@ fn instrument_pairs_branch_before_inserts_and_recombine_on_a_bus() {
     g.stop();
 }
 
+/// A synth that plays on a separate output as well (Surge XT's scenes, #695): with that output
+/// going into its track, the track's volume, mute and solo cover all of it.
+#[test]
+fn a_tracks_volume_mute_and_solo_cover_its_separate_outputs() {
+    struct Synth([f32; MAX_BLOCK]);
+    impl Processor for Synth {
+        fn name(&self) -> &str {
+            "Scenes"
+        }
+        fn process(&mut self, _: &[Event], l: &mut [f32], r: &mut [f32]) {
+            l.fill(0.25);
+            r.fill(0.25);
+        }
+        fn output(&self, pair: usize) -> Option<(&[f32], &[f32])> {
+            (pair == 0).then_some((&self.0, &self.0))
+        }
+        fn into_any(self: Box<Self>) -> Box<dyn Any + Send> {
+            self
+        }
+    }
+    let id = crate::BUS_BASE + 16;
+    let routes = crate::Routing {
+        buses: vec![(id, 1., 1.)],
+        returns: vec![(id, 0, 0, false)],
+        sends: vec![crate::AudioSend {
+            from: id,
+            to: 0,
+            insert: None,
+            gain: 1.,
+            group: true,
+            pre: false,
+        }],
+        ..Default::default()
+    };
+    let mut synth = signal(0., vec![]);
+    synth.instrument = Box::new(Synth([0.5; MAX_BLOCK]));
+    let other = signal(1., vec![]);
+    let mut g = Graph::with_workers(vec![synth, other], vec![], 0);
+    g.set_routes(routes.compile(2).unwrap());
+    g.start();
+    g.set_playing(true);
+    let mixer = Arc::clone(g.mixer());
+    let mut heard = |change: &dyn Fn(&Mixer)| {
+        change(&mixer);
+        last(&mut g, 1024);
+        last(&mut g, 1024).0
+    };
+    mixer.set_volume(1, 0.);
+    assert_eq!(heard(&|_| ()), 0.75);
+    assert_eq!(heard(&|m| m.set_volume(0, 0.5)), 0.375);
+    assert_eq!(heard(&|m| m.set_mute(0, true)), 0.);
+    assert_eq!(
+        heard(&|m| {
+            m.set_mute(0, false);
+            m.set_volume(0, 1.);
+            m.set_volume(1, 1.);
+            m.set_solo(0, true);
+        }),
+        0.75
+    );
+    // The other track (a rising signal, far above 1) is what a solo of its own leaves.
+    let other = heard(&|m| {
+        m.set_solo(0, false);
+        m.set_solo(1, true);
+    });
+    assert!(other >= 1. && other.fract() == 0., "{other}");
+    g.stop();
+}
+
+/// The room the drums share follows each drum's own strip: a muted drum isn't in it (#695).
+#[test]
+fn a_split_drums_strip_sets_its_share_of_the_room() {
+    struct Kit(Arc<std::sync::Mutex<[f32; 128]>>);
+    impl Processor for Kit {
+        fn name(&self) -> &str {
+            "Kit"
+        }
+        fn process(&mut self, _: &[Event], _: &mut [f32], _: &mut [f32]) {}
+        fn drum_levels(&self) -> Option<&crate::DrumLevels> {
+            Some(&[[[0.; 2]; 2]; 128])
+        }
+        fn drum_room(&mut self, gains: &[f32; 128]) {
+            *self.0.lock().unwrap() = *gains;
+        }
+        fn into_any(self: Box<Self>) -> Box<dyn Any + Send> {
+            self
+        }
+    }
+    let id = crate::BUS_BASE + 16;
+    let room = Arc::new(std::sync::Mutex::new([9.; 128]));
+    let mut track = signal(0., vec![]);
+    track.instrument = Box::new(Kit(Arc::clone(&room)));
+    let mut g = Graph::with_workers(vec![track], vec![], 0);
+    let strip = |gain: f32| crate::Routing {
+        buses: vec![(id, gain, gain)],
+        returns: vec![(id, 0, 128 + 38, false)],
+        ..Default::default()
+    };
+    g.start();
+    g.set_playing(true);
+    let mut share = |routes: crate::Routing| {
+        g.set_routes(routes.compile(1).unwrap());
+        last(&mut g, 64);
+        last(&mut g, 64);
+        let room = room.lock().unwrap();
+        (room[38], room[36])
+    };
+    assert_eq!(share(strip(0.5)), (0.5, 1.));
+    assert_eq!(share(strip(0.)), (0., 1.));
+    // Without its own strip it is back at full.
+    assert_eq!(share(crate::Routing::default()), (1., 1.));
+}
+
 #[test]
 fn pre_sends_ignore_faders_but_follow_mute_and_keep_insert_latency() {
     let b = crate::BUS_BASE;
