@@ -3,6 +3,7 @@
 
 //! The clef, key signature and time signature after a column's left bar line.
 
+use super::clefs::CHANGE;
 use super::*;
 
 /// The frame around a section's name.
@@ -66,6 +67,13 @@ impl<'a> Builder<'a, '_> {
             self.row(k, Row::Notes);
             let model = usize::from(staff.model);
             self.draw_clef_and_key(staff, header);
+            if staff.kind == StaffKind::Standard
+                && let Some(clef) = self.starting_clef(model)
+            {
+                self.row(k, Row::ClefChange);
+                self.draw_clef(staff, clef, header.clef_x, CHANGE);
+                self.row(k, Row::Notes);
+            }
             // A staff in a meter region shows its own time signatures.
             let local_here = self
                 .bars

@@ -72,7 +72,7 @@ impl Layout {
             let context = column::Context::new(score, self);
             in_parallel(indices, self.parallel_min(), |some| {
                 some.iter()
-                    .map(|&i| column::lay_out(&context, i, 1.0))
+                    .map(|&i| column::lay_out(&context, i, 1.0, false))
                     .collect()
             })
         };

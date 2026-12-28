@@ -7,7 +7,7 @@ import { createMemo, createSignal, For, Show } from "solid-js";
 import { m } from "../i18n";
 import { MenuButton, type MenuItem } from "../widgets/popupmenu";
 import { KIT_HEIGHT, KIT_WIDTH, otherSounds, type Pad, PADS, usualSound } from "./kit";
-import type { Shown } from "./model";
+import { roomFor, type Shown } from "./model";
 import type { Size } from "./parts";
 import type { InstrumentState } from "./state";
 
@@ -96,7 +96,10 @@ export function KitChips(props: { state: InstrumentState; kit: Kit }) {
 
 export function KitView(props: { state: InstrumentState; kit: Kit; size: Size }) {
   const { state, kit } = props;
-  const scale = () => Math.max(SMALLEST, Math.min(props.size.width / KIT_WIDTH, props.size.height / KIT_HEIGHT));
+  const scale = createMemo(() => {
+    const room = roomFor(props.size, { width: KIT_WIDTH * SMALLEST, height: KIT_HEIGHT * SMALLEST });
+    return Math.max(SMALLEST, Math.min(room.width / KIT_WIDTH, room.height / KIT_HEIGHT));
+  });
   return (
     <svg class="instrument-kit" role="img" aria-label={props.size.label} width={KIT_WIDTH * scale()} height={KIT_HEIGHT * scale()} viewBox={`0 0 ${KIT_WIDTH} ${KIT_HEIGHT}`} data-enter={state.canEnter()}>
       <For each={PADS}>

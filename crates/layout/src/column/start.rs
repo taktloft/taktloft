@@ -33,6 +33,7 @@ fn start_of_system(cx: &Context, index: usize) -> Column {
         groups: Vec::new(),
         display: DisplayList::default(),
         runs: Vec::new(),
+        begins_system: false,
     };
     builder.collect_bars();
     builder.collect_slots();

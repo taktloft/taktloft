@@ -23,6 +23,17 @@ fn clef(name: &str, octaves: i32, scope: &str) -> Value {
     json!({"clef": {"value": {"name": name, "octaves": octaves}, "scope": scope}})
 }
 
+/// Guitars and basses show the 8 below their clef, so that a clef says how its notes sound.
+fn eight(engine: &mut Engine) {
+    let target = on(engine, 0, 0);
+    set(
+        engine,
+        target,
+        json!({"stylesheet": {"guitarClefEight": true}}),
+    )
+    .unwrap();
+}
+
 /// The cursor on a bar of a track.
 fn on(engine: &Engine, track: usize, bar: usize) -> Value {
     let score = engine.document().score();
@@ -39,7 +50,13 @@ fn a_clef_goes_up_to_the_next_change_or_on_one_bar() {
     let mut engine = Engine::blank("Guitar");
     let plain = with(Clef::Treble, None);
     let shown = |engine: &Engine, bar| inspect(engine, on(engine, 0, bar))["bar"]["clef"].clone();
-    // A guitar's clef has an 8 below it.
+    // A guitar's clef has an 8 below it only if the page says so (#823).
+    assert_eq!(shown(&engine, 0), json!({"name": "treble", "octaves": 0}));
+    let target = on(&engine, 0, 2);
+    set(&mut engine, target, clef("bass", 0, "bar")).unwrap();
+    assert_eq!(clefs(&engine, 0, 3)[2], with(Clef::Bass, None));
+    undo(&mut engine);
+    eight(&mut engine);
     assert_eq!(shown(&engine, 0), json!({"name": "treble", "octaves": -1}));
 
     let target = on(&engine, 0, 2);
@@ -72,7 +89,7 @@ fn a_clef_goes_on_the_selected_bars_of_the_selected_staves() {
         .position(|t| t.instrument.kind == model::InstrumentKind::Drums)
         .unwrap();
     let before = clefs(&engine, 0, 4);
-    set(&mut engine, target, clef("tenor", -1, "untilNextChange")).unwrap();
+    set(&mut engine, target, clef("tenor", 0, "untilNextChange")).unwrap();
     let tenor = with(Clef::Tenor, None);
     assert_eq!(clefs(&engine, 0, 4), [before[0], tenor, tenor, before[3]]);
     assert_eq!(clefs(&engine, drums, 4), [with(Clef::Neutral, None); 4]);
@@ -122,6 +139,7 @@ fn an_octave_sign_moves_no_note() {
 fn a_note_typed_on_the_staff_is_the_one_that_is_written_there() {
     let line = |octave: Option<OctaveSign>, clef: Option<(&str, i32)>| {
         let mut engine = Engine::blank("Guitar");
+        eight(&mut engine);
         let target = on(&engine, 0, 0);
         if let Some((name, octaves)) = clef {
             set(&mut engine, target, self::clef(name, octaves, "bar")).unwrap();

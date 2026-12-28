@@ -16,7 +16,7 @@ impl Engine {
         let length = score.bar_length(bar).to_f64();
         // In the page view: x within the bar's system, with the column stretched.
         let (left, scale): (f32, f32) = match self.layout.system_of(bar) {
-            Some((_, system)) => (self.layout.column_offset(bar), system.scale),
+            Some((_, system)) => (self.layout.natural_offset(bar), system.scale),
             None => (
                 (0..bar).map(|i| self.layout.width_or_estimate(i)).sum(),
                 1.0,

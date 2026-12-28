@@ -114,6 +114,17 @@ SPDX-License-Identifier: GPL-3.0-or-later
   contain: strict;
 }
 
+/* Always has a scrollbar like the one above, to tell how thick that is. */
+.instrument-ruler {
+  position: absolute;
+  width: 60px;
+  height: 60px;
+  overflow: scroll;
+  scrollbar-width: thin;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .instrument[data-low="true"] {
   flex-direction: row-reverse;
 }
