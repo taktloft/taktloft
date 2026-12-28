@@ -128,8 +128,6 @@ choose *Drums* ([Add a track](/how-to/add-a-track/)).
 - Choose a VST3 or CLAP drum instrument in the toolbar. Taktloft sends General MIDI drum
   notes. The first pair plays on the instrument track. Additional outputs appear as blue
   strips in the mixer. Assign kit pieces to their outputs inside the instrument.
-  **Timing** and **Humanize** affect playback and
-  mix export for the whole drum track, leaving the written notes in place.
 - <kbd>Alt</kbd>+**wheel** over a set tile, or <kbd>Page up</kbd> and <kbd>Page down</kbd> on a
   focused one, change its velocity from ppp to fff; the strength of the colour shows it.
 - The arrow keys move between the tiles, also across bar lines, <kbd>Enter</kbd> presses one,

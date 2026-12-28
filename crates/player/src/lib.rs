@@ -44,7 +44,6 @@ mod ampinsert;
 pub mod api;
 mod catalog;
 pub mod export;
-mod groove;
 pub mod guitar;
 pub mod guitar_score;
 mod inserts;

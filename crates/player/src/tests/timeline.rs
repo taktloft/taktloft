@@ -194,7 +194,7 @@ fn the_end_stops() {
     assert!(Plan::new(&score, 99, &Settings::default()).is_err());
 }
 
-/// The demo's Guitar 2 plays bars 17Ã¢â‚¬â€œ23 in 7/8 (a meter region): eight local bars of seven
+/// The demo's Guitar 2 plays bars 17–23 in 7/8 (a meter region): eight local bars of seven
 /// eighths. Both the SoundFont compiler and the guitar engine play them, in time.
 #[test]
 fn a_meter_region_plays_its_local_bars() {
@@ -211,7 +211,7 @@ fn a_meter_region_plays_its_local_bars() {
         .iter()
         .filter(|n| n.start >= from - 1e-9 && n.start < to - 1e-9)
         .collect();
-    // 8 bars Ãƒâ€” 7 eighths, one note each.
+    // 8 bars × 7 eighths, one note each.
     assert_eq!(notes.len(), 56);
     // Evenly spaced eighths across the bar lines of the master bars.
     let eighth = (to - from) / 56.0;
@@ -500,34 +500,4 @@ fn plugin_clock_tracks_speed_ramps_count_in_pause_and_partial_loops() {
     assert_eq!(wrap.seconds, 0.5);
     assert_eq!(wrap, next);
     assert_eq!(wrap.loop_beats[0], wrap.beats);
-}
-
-#[test]
-fn nudge_moves_only_the_selected_drum_performance() {
-    let score = engine::demo::score();
-    let mut plan = Plan::new(&score, 0, &soundfont()).unwrap();
-    let parts = &plan.timeline.performance.parts;
-    let i = parts
-        .iter()
-        .position(|p| p.drums && !p.notes.is_empty())
-        .unwrap();
-    let first = parts[i].notes[0].start;
-    let other = parts
-        .iter()
-        .position(|p| !p.drums && !p.notes.is_empty())
-        .unwrap();
-    let same = parts[other].notes[0].start;
-    plan.groove(&[crate::groove::Groove {
-        track: parts[i].track,
-        grid: 16,
-        quantize: 0.,
-        swing: 0.,
-        unit: 8,
-        random: 0.,
-        nudge: 12.,
-        human: 0.,
-    }]);
-    let parts = &plan.timeline.performance.parts;
-    assert!((parts[i].notes[0].start - first - 0.012).abs() < 1e-8);
-    assert_eq!(parts[other].notes[0].start, same);
 }

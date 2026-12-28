@@ -432,10 +432,14 @@ fn bus_chains_and_routing_survive_native_song_roundtrip() {
         "buses":[{"id":1000000,"name":"Kit","pan":0.0,"db":-3.0,"mute":false},
         {"id":1000001,"name":"FX","fx":true,"pan":0.0,"db":0.0,"mute":false}],
         "sends":[{"from":0,"to":1000000,"key":null,"db":0.0,"group":true},
-        {"from":1000000,"to":1000001,"key":null,"db":-4.0,"group":false,"pre":true}],
-        "grooves":[{"track":0,"grid":16,"quantize":15.0,"swing":0.0,"unit":8,"random":0.0,"nudge":3.0,"human":0.0}]
+        {"from":1000000,"to":1000001,"key":null,"db":-4.0,"group":false,"pre":true}]
     });
-    s.set_routing(&score, &links.to_string()).unwrap();
+    // A song saved with the drum timing that a version had: it opens, plays without it, and
+    // the next save leaves it out (#695).
+    let mut old = links.clone();
+    old["grooves"] = serde_json::json!([{"track":0,"grid":16,"quantize":15.0,"swing":0.0,
+        "unit":8,"random":0.0,"nudge":3.0,"human":0.0}]);
+    s.set_routing(&score, &old.to_string()).unwrap();
     s.add_insert(&score, Some(1000000), None, crate::AMP_KEY, Some("clean"))
         .unwrap();
     let (mixer, blobs) = crate::saved::to_mixer(&score, &s.full_state());

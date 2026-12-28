@@ -43,22 +43,8 @@ const originalStep = await stepMenu.inputValue();
 await stepMenu.selectOption("auto");
 check("automatic resolution offers straight and triplet subdivisions", await stepMenu.locator("optgroup").count() === 2);
 await stepMenu.selectOption(originalStep);
-const timing = page.locator(".drumgrid-toolbar .grid-control", { hasText: "Timing" });
-await timing.click();
-const swing = page.locator('.grid-timing input[aria-label="Swing"]');
-const initialSwing = await swing.inputValue();
-const waitForSwing = (expected) => page.waitForFunction(async (value) => {
-  const { routing } = await window.taktloft.app.transport.inserts();
-  return (JSON.parse(routing).grooves?.[0]?.swing ?? 0) === value;
-}, expected, { timeout: 5000 });
-await swing.focus();
-await swing.press("ArrowRight");
-await waitForSwing(1);
-check("a timing edit is stored on the drum track", await swing.inputValue() === "1");
-await swing.press("ArrowLeft");
-await waitForSwing(0);
-check("the original swing value can be restored", await swing.inputValue() === initialSwing);
-await timing.click();
+check("the grid has no playback timing of its own (#695)",
+  await page.locator(".drumgrid-toolbar .grid-control", { hasText: /Timing|Humanize|Swing/ }).count() === 0);
 // ---- Selection, copy and paste ----
 const hitsOf = () => page.evaluate(async (t) => {
   const api = window.taktloft.editorApi;

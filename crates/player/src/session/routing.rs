@@ -14,8 +14,6 @@ const MAIN: usize = BUS_BASE - 1;
 pub(super) struct Console {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     parameters: Vec<ParameterLane>,
-    #[serde(default)]
-    grooves: Vec<crate::groove::Groove>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     inputs: Vec<Input>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -299,14 +297,6 @@ impl Console {
                 p.track = went.get(p.track).copied().flatten().unwrap_or(usize::MAX);
             }
         }
-        self.grooves.retain_mut(|g| {
-            if let Some(Some(i)) = went.get(g.track) {
-                g.track = *i;
-                true
-            } else {
-                false
-            }
-        });
         let map = |i: usize| {
             if i >= MAIN {
                 Some(i)
@@ -419,15 +409,11 @@ impl Session {
                 }
             }
         }
-        let timing_changed = new.grooves != self.console.grooves;
         let routing_changed = new.parameters != self.console.parameters
             || new.inputs != self.console.inputs
             || new.buses != self.console.buses
             || new.sends != self.console.sends;
         self.update_console(new, routing_changed)?;
-        if timing_changed {
-            let _ = self.recue(score);
-        }
         self.write_settings();
         Ok(())
     }
@@ -447,13 +433,6 @@ impl Session {
                         && s[1..].bytes().all(|b| b.is_ascii_hexdigit())
                 })
         });
-        if new
-            .grooves
-            .iter()
-            .any(|g| g.track >= self.tracks || !g.valid())
-        {
-            return Err("Invalid drum timing".into());
-        }
         let mut keys = std::collections::HashSet::new();
         if new.drums.iter().any(|d| {
             d.track >= self.tracks
@@ -491,7 +470,6 @@ impl Session {
                 return Err("Mixer busy".into());
             }
         }
-        self.player()?.grooves = new.grooves.clone();
         self.player()?.set_drums(&new.drums);
         self.console = new;
         Ok(())
@@ -624,7 +602,6 @@ impl Session {
             || !stored.drums.is_empty()
             || !stored.styles.is_empty()
             || !stored.inputs.is_empty()
-            || !stored.grooves.is_empty()
             || !stored.buses.is_empty()
             || !stored.sends.is_empty()
         {
@@ -665,7 +642,6 @@ impl Session {
             && c.inputs.is_empty()
             && c.drums.is_empty()
             && c.styles.is_empty()
-            && c.grooves.is_empty()
             && c.buses.is_empty()
             && c.sends.is_empty()
         {

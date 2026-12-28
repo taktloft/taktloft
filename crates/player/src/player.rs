@@ -32,7 +32,6 @@ pub struct Player {
     pub(crate) engine: Option<Engine>,
     pub(crate) routes: audio::Routing,
     pub(crate) drums: Vec<crate::mix::DrumFader>,
-    pub(crate) grooves: Vec<crate::groove::Groove>,
     /// The test sound's engine, until the song's opens again.
     pub(crate) test: Option<Engine>,
     pub(crate) sample_rate: f64,
@@ -72,7 +71,6 @@ impl Player {
             test: None,
             routes: Default::default(),
             drums: vec![],
-            grooves: vec![],
             sample_rate: 48_000.0,
             instruments: Vec::new(),
             latencies: Vec::new(),
@@ -371,7 +369,6 @@ impl Player {
     /// Another song has been opened: its inserts start empty. Stops the engine (the next
     /// play opens it again).
     pub fn reset_inserts(&mut self) {
-        self.grooves.clear();
         self.drums.clear();
         self.routes = Default::default();
         self.release_engine();
@@ -516,8 +513,7 @@ impl Player {
     ) -> Result<(), Error> {
         self.times = PlayTimes::default();
         let started = Instant::now();
-        let mut plan = Plan::build(score, Origin::Start(from), settings, &self.available())?;
-        plan.groove(&self.grooves);
+        let plan = Plan::build(score, Origin::Start(from), settings, &self.available())?;
         self.times.compile = started.elapsed();
         if let Some(mix) = &settings.mix {
             self.mix = mix.clone();
@@ -701,7 +697,6 @@ impl Player {
             if let Some(training) = &mut plan.timeline.training {
                 training.passes = passes;
             }
-            plan.groove(&self.grooves);
             // Tracks that only switch to another SoundFont preset keep their instrument.
             let switches = preset_switches(&self.instruments, &plan.instruments);
             if plan.instruments != self.instruments && swapped.is_none() && switches.is_none() {

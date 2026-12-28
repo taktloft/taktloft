@@ -1049,8 +1049,6 @@
   max-width: 180px;
 }
 .drumgrid-toolbar .grid-control,
-.grid-nudge button,
-.grid-timing select,
 .drumgrid-toolbar .drum-instrument {
   border: 1px solid var(--border);
   border-radius: 4px;
@@ -1064,44 +1062,11 @@
   border-color: var(--primary);
   background: color-mix(in srgb, var(--primary) 16%, var(--bg2));
 }
-.grid-control:hover,
-.grid-nudge button:hover {
+.grid-control:hover {
   background: var(--bg3);
 }
-.grid-timing {
-  order: 10;
-  flex: 1 0 100%;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 18px;
-  font-size: 11px;
-  padding: 6px 2px;
-  border-top: 1px solid var(--line);
-}
-.grid-timing label {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 3px;
-}
-.grid-timing input {
-  grid-column: span 2;
-  width: 112px;
-  accent-color: var(--primary);
-  height: 14px;
-}
-.grid-timing output,
-.grid-zoom,
-.grid-nudge {
+.grid-zoom {
   font-variant-numeric: tabular-nums;
-}
-.grid-timing select {
-  grid-column: span 2;
-}
-.grid-nudge {
-  display: flex;
-  gap: 6px;
-  align-items: center;
 }
 .drumgrid-bar::before {
   left: -1px;

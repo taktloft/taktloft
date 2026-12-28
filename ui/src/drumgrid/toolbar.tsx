@@ -8,7 +8,7 @@ import { For, Show } from "solid-js";
 import { m } from "../i18n";
 import { Icon } from "../icon";
 import type { Ctx } from "./context";
-import { DrumInstrument, Timing } from "./timing";
+import { DrumInstrument } from "./instrument";
 import { LanePicker } from "./lanepicker";
 import { STEPS, straightOf } from "./model";
 import { TripletMenu } from "./tripletmenu";
@@ -80,7 +80,6 @@ export function Toolbar(args: { ctx: Ctx }) {
           </optgroup>
         </select>
       </label>
-      <Timing ctx={args.ctx} />
       <button type="button" class="grid-control grid-zoom" title={m.gridZoomHint()} onClick={() => args.ctx.setZoom(1)}>
         {Math.round(args.ctx.zoom() * 100)}%
       </button>

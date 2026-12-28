@@ -125,14 +125,13 @@ impl Player {
             looping: None,
             ..settings.clone()
         };
-        let mut plan = Plan::build_until(
+        let plan = Plan::build_until(
             score,
             Origin::Start(PlayFrom::bar(request.from)),
             &settings,
             &self.available(),
             request.until,
         )?;
-        plan.groove(&self.grooves);
         if let Some(mix) = &settings.mix {
             self.mix = mix.clone();
         } else if self.mix.tracks.len() != plan.instruments.len() {
