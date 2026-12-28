@@ -3,11 +3,19 @@
 
 //! Main-thread plugin lifecycle and editor pump in the child process.
 use super::*;
+use crate::exchange::Parts;
 use crate::{MainLoop, WindowId};
 use std::path::PathBuf;
 
 fn reply(page: &Mapping, result: Result<Vec<u8>, Error>) {
-    let result = result.and_then(|data| page.put(&data).map_err(error));
+    respond(page, result.map(|data| (data, false)));
+}
+/// Puts one part of an answer into the page, with whether there is more of it.
+fn respond(page: &Mapping, result: Result<(Vec<u8>, bool), Error>) {
+    let result = result.and_then(|(data, more)| {
+        page.more.store(u32::from(more), Relaxed);
+        page.put(&data).map_err(error)
+    });
     let state = if let Err(err) = result {
         let text = err.to_string();
         let _ = page.put(&text.as_bytes()[..text.len().min(4096)]);
@@ -76,6 +84,7 @@ pub fn run(id: &str) -> Result<(), Error> {
     };
     page.latency.store(plugin.latency(), Relaxed);
     reply(&page, serde_json::to_vec(&details).map_err(error));
+    let mut parts = Parts::default();
     loop {
         pump.run_once(std::slice::from_mut(&mut plugin), Duration::from_millis(5));
         if dsp.is_finished() {
@@ -100,8 +109,16 @@ pub fn run(id: &str) -> Result<(), Error> {
             }
             PARAMETERS => serde_json::to_vec(&plugin.parameters()).map_err(error),
             SAVE => Ok(plugin.save_state().unwrap_or_default()),
+            PART => {
+                parts.add(&page.get());
+                Ok(vec![])
+            }
+            MORE => {
+                respond(&page, Ok(parts.more(mapping::PART)));
+                continue;
+            }
             RESTORE => {
-                if plugin.load_state(&page.get()) {
+                if plugin.load_state(&parts.request(page.get())) {
                     Ok(vec![])
                 } else {
                     Err(error("Plugin rejected state"))
@@ -111,7 +128,7 @@ pub fn run(id: &str) -> Result<(), Error> {
             _ => continue,
         };
         page.editor.store(plugin.editor_is_open() as u32, Release);
-        reply(&page, result);
+        respond(&page, result.map(|data| parts.answer(data, mapping::PART)));
     }
     quit.store(true, Release);
     page.wake();

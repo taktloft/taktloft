@@ -133,14 +133,18 @@ Instruments (synthesizers, samplers, drum plugins) are a track's sound, not an i
 - On Windows, the desktop scans each plugin file and runs each external plugin instance
   in a separate process. Failed files are skipped. A failed effect passes audio through,
   a failed instrument falls silent. Remove and add it again after fixing the cause.
-  A scan can time out after 5 seconds and loading after 12 seconds. Large instruments
-  or license prompts may need more time. Other platforms still load plugins in the app.
+  A scan can time out after 5 seconds, loading after 12 seconds, and opening a plugin's window
+  or saving and restoring its settings after 30 seconds. Large instruments or license prompts
+  may need more time. Other platforms load plugins in the app.
 - Each isolated plugin adds 1,024 samples of live delay (about 21 ms at 48 kHz).
-  The extra buffer is omitted during offline export. A late worker can briefly drop out.
+  The extra buffer is omitted during offline export. When a plugin
+  is late with a block, an effect passes that moment through unprocessed and an instrument
+  drops out briefly.
 - Taktloft delays the faster tracks and the click to match the slowest active plugin chain
   before mixing. It can compensate up to 65,536 samples of difference per track. Plugins must
   report their processing latency correctly. A change to lookahead or bypass can briefly
   interrupt the sound as the tracks realign. Master effects delay the whole mix together.
+  The playhead follows what you hear, and an exported file starts without the delay.
 :::
 
 ## The amp

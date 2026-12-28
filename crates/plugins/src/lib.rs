@@ -19,6 +19,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+#[cfg(any(windows, test, kani))]
+mod exchange;
 #[cfg(windows)]
 mod isolated;
 #[cfg(windows)]

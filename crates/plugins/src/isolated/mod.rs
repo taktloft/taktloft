@@ -7,6 +7,7 @@ mod child;
 mod mapping;
 mod wire;
 
+use crate::exchange::{self, Step};
 use crate::{AudioSetup, Error, Format, HostInfo, Inner, Plugin, PluginInfo};
 use mapping::Mapping;
 use serde::{Deserialize, Serialize};
@@ -40,6 +41,8 @@ const PARAMETERS: u32 = 8;
 const SAVE: u32 = 5;
 const RESTORE: u32 = 6;
 const STOP: u32 = 7;
+const PART: u32 = 9;
+const MORE: u32 = 10;
 const OK: u32 = 100;
 const FAILED: u32 = 101;
 
@@ -124,7 +127,19 @@ impl Process {
         }
         false
     }
+    /// Has the worker do `cmd` with `bytes`, in as many parts as they and the answer take.
     fn call(&mut self, cmd: u32, bytes: &[u8]) -> Result<Vec<u8>, Error> {
+        exchange::call(bytes, mapping::PART, |step, part| {
+            let cmd = match step {
+                Step::Part => PART,
+                Step::Request => cmd,
+                Step::More => MORE,
+            };
+            let data = self.exchange(cmd, part)?;
+            Ok((data, self.page.more.load(Relaxed) != 0))
+        })
+    }
+    fn exchange(&mut self, cmd: u32, bytes: &[u8]) -> Result<Vec<u8>, Error> {
         if self.failed() {
             return Err(error("Plugin crashed"));
         }
@@ -135,6 +150,9 @@ impl Process {
             SCAN => 5000,
             LOAD => 12000,
             STOP => 500,
+            // A sampler reads its samples again, an editor may first build its window: only
+            // one that hangs is given up.
+            SAVE | RESTORE | OPEN => 30000,
             _ => 3000,
         });
         loop {

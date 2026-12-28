@@ -5,6 +5,8 @@
 //! words cross the process boundary, never addresses, handles or Rust enums.
 #![allow(unsafe_code)]
 use super::wire::Packet;
+pub use crate::exchange::COUNT;
+use crate::exchange::{MAX_PAIRS, first_block};
 use std::{
     io,
     mem::size_of,
@@ -18,8 +20,9 @@ use windows_sys::Win32::{
         Threading::{CreateEventW, EVENT_ALL_ACCESS, OpenEventW, SetEvent, WaitForSingleObject},
     },
 };
-pub const COUNT: usize = 128;
 const WORDS: usize = 2 * 1024 * 1024;
+/// Bytes that fit into the page at once; more goes in parts ([`crate::exchange`]).
+pub const PART: usize = WORDS * 4;
 #[repr(C)]
 pub struct Page {
     pub control: AtomicU32,
@@ -29,13 +32,15 @@ pub struct Page {
     pub switch_key: AtomicU32,
     pub submitted: AtomicU32,
     pub completed: AtomicU32,
+    /// Whether the answer in the page has more parts to come.
+    pub more: AtomicU32,
     pub packets: [Packet; COUNT],
     payload: [AtomicU32; WORDS],
 }
 impl Page {
     pub fn put(&self, data: &[u8]) -> Result<(), String> {
-        if data.len() > WORDS * 4 {
-            return Err("Plugin response exceeds 8 MiB".into());
+        if data.len() > PART {
+            return Err("More than fits into the shared page".into());
         }
         for (dst, part) in self.payload.iter().zip(data.chunks(4)) {
             let mut word = [0; 4];
@@ -46,7 +51,7 @@ impl Page {
         Ok(())
     }
     pub fn get(&self) -> Vec<u8> {
-        let n = (self.length.load(Relaxed) as usize).min(WORDS * 4);
+        let n = (self.length.load(Relaxed) as usize).min(PART);
         self.payload
             .iter()
             .flat_map(|x| x.load(Relaxed).to_ne_bytes())
@@ -188,7 +193,7 @@ impl Returns {
         if pairs == 0 {
             return Ok(None);
         }
-        if pairs > 63 {
+        if pairs > MAX_PAIRS {
             return Err(io::ErrorKind::InvalidData.into());
         }
         let size = (pairs * COUNT * size_of::<PairBlock>()).max(size_of::<Page>());
@@ -196,7 +201,7 @@ impl Returns {
         Ok(Some(Self { mapping, pairs }))
     }
     pub fn block(&self, seq: u32) -> &[PairBlock] {
-        let start = seq as usize % COUNT * self.pairs;
+        let start = first_block(seq, self.pairs);
         // SAFETY: the aligned mapping has COUNT * pairs whole blocks, remains
         // live for the borrow and the two processes access only atomic samples.
         unsafe {
@@ -204,6 +209,41 @@ impl Returns {
                 self.mapping.view.Value.cast::<PairBlock>().add(start),
                 self.pairs,
             )
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_page_carries_a_whole_part_to_the_other_process() {
+        let id = format!("Taktloft-{}-page-test", std::process::id());
+        let host = Mapping::open(&id, true).unwrap();
+        let worker = Mapping::open(&id, false).unwrap();
+        assert!(Mapping::open(&id, true).is_err(), "taken");
+        for len in [PART, PART - 1, 5, 4, 1, 0] {
+            let data: Vec<u8> = (0..len).map(|i| (i % 251) as u8).collect();
+            host.put(&data).unwrap();
+            assert!(worker.get() == data, "{len}");
+        }
+        assert!(host.put(&vec![0; PART + 1]).is_err());
+    }
+
+    #[test]
+    fn the_last_packet_of_every_output_lies_in_the_mapping() {
+        let id = format!("Taktloft-{}-last-test", std::process::id());
+        let page = Mapping::open(&id, true).unwrap();
+        assert!(Returns::open(&page, 0, true).unwrap().is_none());
+        assert!(Returns::open(&page, MAX_PAIRS + 1, true).is_err());
+        let returns = Returns::open(&page, MAX_PAIRS, true).unwrap().unwrap();
+        for seq in [0, COUNT as u32 - 1, u32::MAX] {
+            let block = returns.block(seq);
+            assert_eq!(block.len(), MAX_PAIRS);
+            let sample = &block[MAX_PAIRS - 1][audio::MAX_BLOCK - 1][1];
+            sample.store(seq, Relaxed);
+            assert_eq!(sample.load(Relaxed), seq);
         }
     }
 }
