@@ -334,7 +334,7 @@
 
 .mF {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
 }
 .mF-row {
   display: flex;
@@ -408,31 +408,19 @@
   background: var(--bg3);
   color: var(--muted);
 }
-.ghost-strip {
-  flex: none;
-  align-self: stretch;
-  width: 56px;
-  flex-direction: column;
-  background: transparent;
-  border: 1px dashed var(--border);
-  color: var(--faint);
-  font-size: 11px;
-}
 
 /* ---- Compact strips (B) ---------------------------------------------------------------- */
 
 .mB {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
 }
 .mB-body {
   display: grid;
   grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
   min-height: 0;
 }
-.mB-open {
-  display: none !important;
-}
+
 .mB-row {
   display: flex;
   min-height: 0;
@@ -659,9 +647,7 @@
   .dB {
     display: none;
   }
-  .mB-open {
-    display: inline-flex !important;
-  }
+
 }
 
 /* Mute, solo and phase on a block: one step lighter than the block, as everywhere else. */
@@ -723,4 +709,51 @@
 }
 .d-vol .mix-toggle:not([aria-pressed="true"]) {
   background: var(--bg3);
+}
+
+/* The mixer's buttons in the panel header, right of the tabs: as quiet as the tabs, the size
+   of a tab's text, so the header keeps its height. */
+.mx-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 100%;
+  padding: 0 6px;
+  font-size: 12px;
+}
+.mx-head button {
+  height: 24px;
+  min-width: 0;
+  padding: 0 8px;
+  gap: 5px;
+  background: transparent;
+  color: var(--muted);
+}
+.mx-head button:hover {
+  background: var(--bg3);
+  color: var(--text);
+}
+.mx-head button[aria-pressed="true"] {
+  background: var(--primary-soft);
+  border-color: transparent;
+  color: var(--primary-text);
+}
+.mx-head .icon {
+  width: 14px;
+  height: 14px;
+}
+.mx-head .mB-open {
+  display: none;
+}
+/* A narrow panel: the buttons keep their icons and lose their words (the tooltip names them);
+   the compact view's channel button appears, since its detail column folds away. */
+.mx-head.narrow span {
+  display: none;
+}
+.mx-head.narrow button {
+  width: 28px;
+  padding: 0;
+}
+.mx-head.narrow .mB-open {
+  display: inline-flex;
 }

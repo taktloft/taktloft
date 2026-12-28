@@ -8,7 +8,8 @@
 
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
-import { variants, drawFlow } from "./variants.mjs";
+import { variants, drawFlow, headerActions } from "./variants.mjs";
+import { channels } from "./data.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const out = process.argv[2];
@@ -63,6 +64,18 @@ for (const v of only.length ? only : ["full", "compact"]) {
           console.replaceWith(box.firstElementChild);
         },
         [variants[v](), css],
+      );
+      // The buttons go into the mixer's panel header, right of the tabs; below 520 px of panel
+      // width they show their icons only (in the app: a ResizeObserver on the panel).
+      await page.evaluate(
+        (actions) => {
+          const group = window.taktloft.dock.api.getPanel("mixer").group.element;
+          const slot = group.querySelector(".dv-right-actions-container");
+          slot.innerHTML = actions;
+          const narrow = group.querySelector(".mx").getBoundingClientRect().width / (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--ui-zoom")) || 1) < 520;
+          slot.firstElementChild.classList.toggle("narrow", narrow);
+        },
+        headerActions(v === "full", channels.find((c) => c.selected)?.name),
       );
     }
     await page.waitForTimeout(300);

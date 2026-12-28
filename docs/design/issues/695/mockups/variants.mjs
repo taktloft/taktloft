@@ -13,12 +13,14 @@ const all = [...channels, master];
 const name = (c) =>
   `<div class="ch-name" style="--track-color:${c.color}" title="${c.name}">${icon(c.icon, "ch-icon")}<span>${c.name}</span></div>`;
 
-/** The toolbar: one toggle between the two views replaces #680's section buttons. */
-const toolbar = (full, extra = "") => `<div class="mx-bar" role="toolbar" aria-label="Mixer">
+/** The mixer's buttons, in the panel header to the right of the tabs (dockview's right header
+ * actions), shown while the Mixer tab is active: no toolbar row of their own. One toggle
+ * between the two views (it replaces #680's section buttons), and the one "+ Bus". In a narrow
+ * compact view, the selected channel's button opens its detail column. */
+export const headerActions = (full, sel = "") => `<div class="mx-head track-mix" role="toolbar" aria-label="Mixer">
+  ${full ? "" : `<button type="button" class="mB-open" title="Show ${sel}'s inserts, sends and output">${icon("panel")}<span>${sel}</span></button>`}
   <button type="button" class="view-toggle" aria-pressed="${full}" title="Full strips: inserts, sends and output on every strip (Ctrl+Shift+M)">${icon(full ? "rows" : "columns")}<span>Full strips</span></button>
-  ${extra}
-  <span class="mx-grow"></span>
-  <button type="button">${icon("plus")}<span>Bus</span></button>
+  <button type="button" class="add-bus" title="Add a bus">${icon("plus")}<span>Bus</span></button>
 </div>`;
 
 // ---- Full strips (A): every section in its own block, the blocks lined up across strips ----
@@ -59,10 +61,9 @@ export function full() {
     inserts: Math.max(...all.map((c) => c.inserts.length)) + 1,
     sends: Math.max(...channels.map((c) => c.sends.length)) + 1,
   };
-  return `<div class="mx mF track-mix">${toolbar(true)}
+  return `<div class="mx mF track-mix">
   <div class="mF-row">
     <div class="mF-strips">${channels.map((c) => fullStrip(c, rows)).join("")}
-      <button type="button" class="ghost-strip" title="Add a bus">${icon("plus")}<span>Bus</span></button>
     </div>
     ${fullStrip(master, rows, true)}
   </div>
@@ -121,7 +122,7 @@ function detail(c) {
 
 export function compact() {
   const sel = channels.find((c) => c.selected);
-  return `<div class="mx mB track-mix">${toolbar(false, `<button type="button" class="mB-open" title="Show ${sel.name}'s inserts, sends and output">${icon("panel")}<span>${sel.name}</span></button>`)}
+  return `<div class="mx mB track-mix">
   <div class="mB-body">
     ${detail(sel)}
     <div class="mB-row"><div class="mB-strips">${channels.map((c) => slim(c)).join("")}</div>${slim(master, true)}</div>
