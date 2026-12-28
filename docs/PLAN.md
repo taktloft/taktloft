@@ -196,8 +196,7 @@ tracks (M11) and comments (M10). The tree: [`plan/architecture.md`](plan/archite
 8. **One CRDT value per beat** (ADR 0003): changes to different beats merge; two people
    changing the *same* beat at once don't, the later wins everywhere, and the merge **reports
    every discarded change** on both replicas (decision 14); the app shows it (#266).
-9. The native format carries a **format level** per document (ADR 0003 decision 15; level 3
-   after M03).
+9. The native format carries a **format level** per document (ADR 0003 decision 15).
 
 **Polymeter: meter regions.** Master bars stay the shared grid (sections, repeats, tempo,
 arranger), so every GP file imports unchanged. A track can have a region (whole master bars,

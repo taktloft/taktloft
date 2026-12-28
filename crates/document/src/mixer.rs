@@ -4,7 +4,7 @@
 //! The mixer, plugin inserts and sound choices in the store (plan §9, ADR 0007).
 //!
 //! ```text
-//! "mixer"    map   "master" | "t:<track id>"  →  binary {u8 v=1, f32 volume_db, f32 pan, u8 flags}
+//! "mixer"    map   "master" | "t:<track id>"  →  binary {u8 v=2, f32 volume_db, f32 pan, u8 flags}
 //!                                                flags: 1 mute, 2 solo
 //! "chains"   map   "master" | "t:<track id>"  →  binary {u8 v=2, u16 n, n × insert}
 //!                                                insert: text plugin key, text name, u8 bypass,
@@ -24,6 +24,10 @@
 //!
 //! The state hashes name blobs of the native file (`io-native`); the document does not hold
 //! them.
+//!
+//! **Channels, version 2** (issue #695): volumes go down to -100 dB, which is silence. In
+//! version 1 the bottom of the fader and silence was -60 dB, so a version 1 channel at the
+//! bottom reads as silent.
 //!
 //! **Chains, version 2** (issue #382): the built-in amp is an insert (plugin key
 //! `builtin:amp`), with its settings as named values, so a later version can add a knob and
@@ -46,6 +50,8 @@ pub(crate) const CHAINS: &str = "chains";
 pub(crate) const SOUNDS: &str = "sounds";
 
 const VERSION: u8 = 1;
+/// The version channels are written in (see the module documentation).
+const CHANNEL_VERSION: u8 = 2;
 /// The version chains are written in (see the module documentation).
 const CHAIN_VERSION: u8 = 2;
 
@@ -112,7 +118,7 @@ fn put_hash(out: &mut Vec<u8>, hash: &Option<BlobHash>) {
 }
 
 pub(crate) fn encode_channel(mix: &ChannelMix) -> Vec<u8> {
-    let mut out = vec![VERSION];
+    let mut out = vec![CHANNEL_VERSION];
     out.extend_from_slice(&mix.volume_db.to_le_bytes());
     out.extend_from_slice(&mix.pan.to_le_bytes());
     out.push(u8::from(mix.mute) | (u8::from(mix.solo) << 1));
@@ -121,8 +127,12 @@ pub(crate) fn encode_channel(mix: &ChannelMix) -> Vec<u8> {
 
 fn decode_channel(bytes: &[u8]) -> Option<ChannelMix> {
     let mut r = Reader(bytes);
-    (r.u8()? == VERSION).then_some(())?;
-    let (volume_db, pan) = (r.f32()?, r.f32()?);
+    let version = r.u8()?;
+    (1..=CHANNEL_VERSION).contains(&version).then_some(())?;
+    let (mut volume_db, pan) = (r.f32()?, r.f32()?);
+    if version == 1 && volume_db <= crate::codec::OLD_SILENCE_DB {
+        volume_db = model::VOLUME_MIN_DB;
+    }
     let flags = r.u8()?;
     Some(ChannelMix {
         volume_db,
@@ -448,8 +458,18 @@ mod tests {
         assert_eq!(decode_sound(&encode_sound(&sound)), Some(sound));
         // A later version, or a cut-off value, is skipped.
         let mut later = encode_channel(&mix);
-        later[0] = 2;
+        later[0] = CHANNEL_VERSION + 1;
         assert_eq!(decode_channel(&later), None);
+        // Version 1: the bottom of the fader was -60 dB, everything above means the same.
+        for (old, now) in [(-60.0, model::VOLUME_MIN_DB), (-59.5, -59.5), (0.0, 0.0)] {
+            let mut before = encode_channel(&ChannelMix {
+                volume_db: old,
+                ..mix
+            });
+            assert_eq!(decode_channel(&before).unwrap().volume_db, old);
+            before[0] = 1;
+            assert_eq!(decode_channel(&before).unwrap().volume_db, now);
+        }
         assert_eq!(decode_channel(&encode_channel(&mix)[..5]), None);
         assert_eq!(
             parse_key("t:1f.2"),

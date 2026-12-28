@@ -98,6 +98,9 @@ needed no bump for that reason), which would silently play without lanes and sav
 that looks unchanged; the level is still unreleased, so it was bumped rather than adding a
 lazily written level. A level-2 build refuses level-3 documents cleanly (`NewerFormat`).
 `io-native` needed no change (the snapshot holds everything; round trip tested).
+**Format level 5** (#695): version 2 of a lane can target a drum's volume, and volumes go down
+to -100 dB, which is silence. In version 1, -60 dB was: a version 1 lane is silent where it
+holds -60 dB, and a fade that ends or starts there keeps its shape and ends at -60 dB.
 
 **6. Import** (`io-gp`, `automation.rs`). A lane holds the change **relative to the start**:
 its first point is the start value at bar 0, offset 0, and one point follows per later
