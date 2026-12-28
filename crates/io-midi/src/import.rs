@@ -747,8 +747,10 @@ mod tests {
         of.iter().map(chord).collect()
     }
 
-    /// The voices as (start, end, keys, rings) in eighths.
-    fn voices(of: &[(i64, i64, &[u8])]) -> [Vec<(f64, f64, Vec<u8>, bool)>; 2] {
+    /// A chord as (start, end, keys, rings) in eighths.
+    type Eighths = (f64, f64, Vec<u8>, bool);
+
+    fn voices(of: &[(i64, i64, &[u8])]) -> [Vec<Eighths>; 2] {
         let eighths = |r: Rational| r.to_f64() * 8.0;
         let voices = ring_or_hold(chords(of)).into_iter().map(|voice| {
             let chord = |c: Chord| {
