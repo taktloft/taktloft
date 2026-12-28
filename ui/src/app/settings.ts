@@ -19,6 +19,7 @@ import { languageSetting, m, systemLanguage } from "../i18n";
 import { shortcutLabel } from "../shortcuts";
 import { FASTEST, SLOWEST } from "./practice";
 import { type Accent, loadAccent, saveAccent } from "../theme";
+import { VOLUME_MAX, VOLUME_MIN } from "../levels";
 import metadata from "./settings.json";
 
 // ---- Storage --------------------------------------------------------------------------------
@@ -300,11 +301,15 @@ const BEHAVIOUR: Record<string, Behaviour> = {
   },
   metronomeVolume: {
     type: "range",
-    min: -100,
-    max: 10,
+    min: VOLUME_MIN,
+    max: VOLUME_MAX,
     step: 1,
-    text: (db) => `${db > 0 ? "+" : ""}${db} dB`,
-    load: () => storedNumber("metronomeVolume", (n) => n >= -100 && n <= 10, 0),
+    text: (db) => (db <= VOLUME_MIN ? "−∞ dB" : `${db > 0 ? "+" : ""}${db} dB`),
+    load: () => {
+      const db = storedNumber("metronomeVolume", (n) => n >= VOLUME_MIN && n <= VOLUME_MAX, 0);
+      // The bottom of the slider was -60 dB before, and silent.
+      return db === -60 ? VOLUME_MIN : db;
+    },
     save: (value) => store("metronomeVolume", String(value)),
   },
   countIn: {

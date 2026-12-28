@@ -49,7 +49,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use audio::{Insert, MASTER, MAX_BLOCK, MAX_INSERTS, Processor};
+use audio::{Insert, MASTER, MAX_BLOCK, MAX_INSERTS, Processor, is_bus};
 use plugins::{AudioSetup, Format, HostInfo, MainLoop, Plugin, PluginInfo};
 
 use crate::SoundChoice;
@@ -767,7 +767,7 @@ impl Inserts {
             return Err(format!("at most {MAX_INSERTS} inserts per track"));
         }
         self.rate = Some(rate);
-        let (handle, processor) = AmpHandle::new(settings, rate, audio::is_bus(track))?;
+        let (handle, processor) = AmpHandle::new(settings, rate, is_bus(track) || track == MASTER)?;
         let id = keep.unwrap_or_else(|| {
             self.next_amp += 1;
             self.next_amp - 1

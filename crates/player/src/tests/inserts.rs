@@ -151,10 +151,10 @@ fn the_inserts_go_with_their_tracks_when_tracks_change_places() {
     assert_eq!(inserts.export().len(), 3);
 }
 
-/// The amp delays its sound: on a track the sequence starts early for it, on a bus nothing
-/// can, so there the graph has to know.
+/// The amp delays its sound: on a track the sequence starts early for it, on a bus or
+/// the master nothing can, so there the graph has to know.
 #[test]
-fn an_amp_on_a_bus_tells_the_graph_its_delay() {
+fn an_amp_on_a_bus_or_the_master_tells_the_graph_its_delay() {
     use crate::AmpSettings;
     use crate::inserts::Inserts;
 
@@ -165,9 +165,11 @@ fn an_amp_on_a_bus_tells_the_graph_its_delay() {
         let frames = insert.processor.latency_frames();
         (frames, insert.latency, inserts.latency(channel))
     };
-    let (frames, latency, _) = reported(audio::BUS_BASE);
+    let (_, latency, _) = reported(audio::BUS_BASE);
     assert!(latency > 0);
-    assert_eq!(frames, Some(latency));
+    for channel in [audio::BUS_BASE + 1, audio::MASTER] {
+        assert_eq!(reported(channel).0, Some(latency));
+    }
     let (frames, _, lead) = reported(0);
     assert_eq!((frames, lead), (Some(0), latency as usize));
 }

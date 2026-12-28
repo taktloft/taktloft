@@ -15,6 +15,7 @@ import type { Transport } from "../bridge/transport";
 import { editorApi } from "../editor-api";
 import { m } from "../i18n";
 import { Icon } from "../icon";
+import { VOLUME_MAX, VOLUME_MIN } from "../levels";
 import { placeMenu } from "../menuposition";
 import { useInspection } from "../widgets/edit-sections";
 import type { ScoreView } from "../view";
@@ -482,8 +483,8 @@ function MetronomePart() {
           <input
             type="range"
             id="metronome-volume"
-            min="-60"
-            max="6"
+            min={VOLUME_MIN}
+            max={VOLUME_MAX}
             step="1"
             value={volume()}
             aria-valuetext={text()}

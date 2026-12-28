@@ -222,7 +222,7 @@ impl AmpHandle {
     /// A new amp insert at `rate`: the handle, and the processor for the graph.
     ///
     /// `reports`: whether the graph is told the amp's latency, to line the other channels up
-    /// with it. Not on a track or the master: there the sequence starts early instead
+    /// with it. Not on a track: there the sequence starts early instead
     /// ([`crate::inserts::Inserts::latency`]).
     pub(crate) fn new(
         settings: AmpSettings,
@@ -313,7 +313,7 @@ pub(crate) struct AmpProcessor {
 }
 
 impl Processor for AmpProcessor {
-    // Guitar sequences already start early by the cabinet delay.
+    // On a track the guitar sequence already starts early by the cabinet delay.
     fn latency_frames(&self) -> Option<u32> {
         Some(if self.reports {
             self.unit.amp.latency() as u32
