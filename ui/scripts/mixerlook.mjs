@@ -29,7 +29,19 @@ const until = async (condition) => (await poll(async () => ((await condition().c
 const mixer = page.locator(".console.mixer");
 const column = mixer.locator(".channel-column");
 const viewIs = (view) => until(async () => (await mixer.getAttribute("data-view")) === view);
-const height = (h) => page.evaluate((h) => window.taktloft.dock.api.getPanel("mixer").group.api.setSize({ height: h }), h);
+/** Sets the panel's height and waits until it holds: a resized window lays the dock out again a moment later. */
+async function height(h) {
+  let held = 0;
+  await poll(async () => {
+    held = (await page.evaluate((h) => {
+      const { group } = window.taktloft.dock.api.getPanel("mixer");
+      if (Math.abs(group.height - h) <= 1) return true;
+      group.api.setSize({ height: h });
+      return false;
+    }, h)) ? held + 1 : 0;
+    return held >= 3 ? true : null;
+  }, { timeout: 3000 });
+}
 const editRouting = (source) => page.evaluate((source) => window.taktloft.app.inserts.editRouting(new Function("r", source)), source);
 
 // ---- Full and compact strips --------------------------------------------------------------------
@@ -54,13 +66,13 @@ const smallest = async () => {
   await viewIs("compact");
   for (let h = 420; h < 760; h += 10) {
     await height(h);
-    await page.waitForTimeout(60);
     if ((await mixer.getAttribute("data-view")) === "full") return h;
   }
   return null;
 };
 await page.evaluate(() => window.taktloft.dock.api.exitMaximizedGroup());
 await page.setViewportSize({ width: 1280, height: 1100 });
+await page.waitForTimeout(500);
 const least = await smallest();
 check(least !== null && (await cut()).length === 0, "at the smallest height for full strips nothing is cut off either", { least, cut: await cut() });
 await height(least - 20);
@@ -118,6 +130,30 @@ await page.locator(".mixer-head .add-bus").click();
 await page.locator("dialog.route-menu").waitFor();
 check(true, "+ Bus opens the menu for a new bus");
 await page.keyboard.press("Escape");
+
+// ---- A narrow window: the column lies over the strips --------------------------------------------
+
+const wide = page.viewportSize();
+await page.setViewportSize({ width: 390, height: 700 });
+await page.waitForTimeout(500);
+// The phone layout shows one panel at a time.
+await page.evaluate(() => window.taktloft.dock.show("mixer", true));
+await page.waitForTimeout(500);
+if ((await column.count()) === 0) await page.locator(".mixer-head .channel-toggle").click();
+await page.locator('.console[data-column="sheet"] .channel-column').waitFor();
+await column.locator(".column-close").focus();
+let left = false;
+for (let i = 0; i < 60 && !left; i++) {
+  await page.keyboard.press("Tab");
+  left = await page.evaluate(() => !document.activeElement?.closest(".channel-column"));
+}
+check(
+  await page.evaluate(() => !!document.activeElement?.closest(".channel-strip") && !document.querySelector(".console.mixer .channel-column")),
+  "Tab goes on from the column to the strips, and the column closes",
+);
+await page.setViewportSize(wide);
+await page.waitForTimeout(500);
+await page.evaluate(() => window.taktloft.dock.show("mixer", true));
 
 // ---- Text can be read whatever colour a channel has ----------------------------------------------
 

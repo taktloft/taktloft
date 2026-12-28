@@ -145,6 +145,10 @@ function inspect(rootSelector) {
     .map((g) => g.element.closest(".dv-resize-container") ?? g.element.parentElement ?? g.element);
   const sheet = document.getElementById("panel-sheet");
   if (sheet && !sheet.hidden) floating.push(sheet);
+  // So does the mixer's channel column in a narrow panel (#695): Esc, its button or going on to a
+  // strip closes it.
+  const column = document.querySelector('.console[data-column="sheet"] .channel-column');
+  if (column) floating.push(column);
   const SCROLLS_WITH_SCORE = ".track-headers, .drumgrid";
   const problems = [];
   let controls = 0;

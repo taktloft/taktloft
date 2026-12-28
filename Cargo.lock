@@ -6401,8 +6401,10 @@ dependencies = [
 name = "testplugin"
 version = "0.0.0"
 dependencies = [
+ "audio",
  "clack-extensions",
  "clack-plugin",
+ "plugins",
 ]
 
 [[package]]

@@ -71,7 +71,8 @@ deny = [
     { crate = "cpal", wrappers = ["audio"] },
     # Plugin hosting (CLAP, VST3) in one crate, which holds its `unsafe` (plan §8).
     { crate = "clack-host", wrappers = ["plugins", "clack-extensions"] },
-    { crate = "clack-extensions", wrappers = ["plugins"] },
+    # The test plugin is a plugin, not a host; it needs the extensions to declare its ports.
+    { crate = "clack-extensions", wrappers = ["plugins", "testplugin"] },
     { crate = "vst3", wrappers = ["plugins"] },
     # The SoundFont player behind our synth crate.
     { crate = "rustysynth", wrappers = ["synth"] },

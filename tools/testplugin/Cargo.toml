@@ -18,6 +18,8 @@ clack-plugin = "0.2"
 clack-extensions = { version = "0.2", features = ["clack-plugin", "audio-ports", "note-ports"] }
 
 [dev-dependencies]
+audio.workspace = true
+plugins.workspace = true
 clack-extensions = { version = "0.2", features = ["clack-plugin", "latency"] }
 
 [[example]]

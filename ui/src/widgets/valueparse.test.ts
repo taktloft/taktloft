@@ -23,8 +23,8 @@ describe("volume", () => {
   });
 
   it("writes what it reads", () => {
-    for (const db of [-60, -12.5, 0, 3]) expect(parseVolume(volumeText(db))).toBe(db);
-    expect(volumeText(-80)).toBe(String(VOLUME_MIN));
+    for (const db of [VOLUME_MIN, -80, -60, -12.5, 0, 3]) expect(parseVolume(volumeText(db))).toBe(db);
+    expect(volumeText(VOLUME_MIN)).toBe("−∞");
   });
 });
 

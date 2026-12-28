@@ -26,8 +26,6 @@ pub use isolated::desktop_host;
 #[cfg(not(windows))]
 pub fn desktop_host() {}
 mod clap;
-#[cfg(test)]
-mod delay_test;
 mod midi;
 mod scan;
 mod vst3;

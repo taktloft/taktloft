@@ -1,10 +1,30 @@
 // SPDX-FileCopyrightText: 2026 Taktloft contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Build the fixture with cargo build -p testplugin --release --example testdelay
-//! and set TAKTLOFT_TEST_DELAY to its absolute library path.
-use super::*;
+//! Delay compensation with a real plugin that reports its latency (#236): a track through it
+//! and the same signal inverted cancel out. Cargo builds the plugin (`examples/testdelay.rs`)
+//! before it runs this test.
+
+use std::any::Any;
+use std::path::PathBuf;
+
 use audio::{Event, Graph, Insert, Processor, Sequence, Track};
+use plugins::{AudioSetup, HostInfo, MainLoop, Plugin};
+
+/// The example's library, next to this test's folder (`target/<profile>/deps`), copied to a
+/// name the scan takes for a CLAP plugin.
+fn delay_plugin(dir: &std::path::Path) -> PathBuf {
+    let test = std::env::current_exe().unwrap();
+    let built = test.parent().unwrap().parent().unwrap().join("examples");
+    let name = format!(
+        "{}testdelay{}",
+        std::env::consts::DLL_PREFIX,
+        std::env::consts::DLL_SUFFIX
+    );
+    let to = dir.join("Taktloft Test Delay.clap");
+    std::fs::copy(built.join(name), &to).unwrap();
+    to
+}
 
 struct Source(f32, usize);
 impl Processor for Source {
@@ -24,10 +44,12 @@ impl Processor for Source {
 }
 
 #[test]
-#[ignore = "requires the testdelay CLAP library"]
-fn clap_delay_null() {
-    let path = PathBuf::from(std::env::var_os("TAKTLOFT_TEST_DELAY").expect("fixture path"));
-    let info = clap::scan(&path).unwrap().remove(0);
+fn a_plugins_reported_delay_is_compensated() {
+    let dir = std::env::temp_dir().join(format!("taktloft-delay-null-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (mut found, failures) = plugins::scan(&[delay_plugin(&dir)]);
+    assert!(failures.is_empty(), "{failures:?}");
+    let info = found.remove(0);
     let host = HostInfo {
         name: "Taktloft".into(),
         vendor: "Taktloft".into(),
@@ -76,4 +98,6 @@ fn clap_delay_null() {
     g.stop();
     let processor = g.take_inserts().into_iter().next().unwrap().1.processor;
     plugin.shutdown(&mut MainLoop::new(), Some(processor.into_any()));
+    // Windows keeps a loaded library's file: leave it to the temp folder then.
+    let _ = std::fs::remove_dir_all(&dir);
 }

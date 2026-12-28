@@ -121,6 +121,13 @@ function MixerPanel(props: PanelProps) {
       if (c.menu()) c.open(undefined);
       else view.setColumn(false);
     };
+    // The focus never goes on behind the column: it closes when the keyboard moves to a strip.
+    function uncover(e: FocusEvent) {
+      const el = e.target as Element;
+      if (view.covers() && view.column() && el.closest(".channel-strip") && el.matches(":focus-visible")) {
+        view.setColumn(false);
+      }
+    }
     function scrollStrips(e: Event) {
       const strip = e.target as HTMLElement;
       if (!strip.classList.contains("strip-body")) return;
@@ -129,6 +136,7 @@ function MixerPanel(props: PanelProps) {
       }
     }
     panel.addEventListener("scroll", scrollStrips, true);
+    panel.addEventListener("focusin", uncover);
     panel.ownerDocument.addEventListener("keydown", escape, true);
     const events = ["pointerdown", "mousedown", "click", "dblclick"] as const;
     for (const type of events) panel.addEventListener(type, select, true);
@@ -137,6 +145,7 @@ function MixerPanel(props: PanelProps) {
       for (const type of events) panel.removeEventListener(type, select, true);
       panel.removeEventListener("contextmenu", context, true);
       panel.removeEventListener("scroll", scrollStrips, true);
+      panel.removeEventListener("focusin", uncover);
       panel.ownerDocument.removeEventListener("keydown", escape, true);
     });
   });

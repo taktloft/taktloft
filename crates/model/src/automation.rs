@@ -217,7 +217,7 @@ mod tests {
         assert_eq!(gp_fader_from_db(-10.0), 0.449_873);
         assert_eq!(gp_fader_from_db(6.0), 1.0);
         assert_eq!(gp_fader_from_db(-59.9), 0.025_444);
-        for silent in [VOLUME_MIN_DB, -90.0, f32::NAN] {
+        for silent in [VOLUME_MIN_DB, VOLUME_MIN_DB - 1.0, f32::NAN] {
             assert_eq!(gp_fader_from_db(silent), 0.0);
         }
         for hundredth in 10u8..=100 {
