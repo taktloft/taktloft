@@ -27,6 +27,8 @@ type PluginLane = {
 };
 type Plugin = { track: number; id: number | null; key: string; label: string };
 type Cell = { key: string; track: number; top: number; height: number };
+/** The system a cell belongs to: its key is "system:track". */
+const systemOf = (cell: Cell) => Number(cell.key.split(":")[0]);
 type Params = [number, string, number, boolean][];
 const switchLabel = (v: number) => (v >= 0.5 ? "1 · " + m.auOn() : "0 · " + m.auOff());
 const key = (p: PluginLane) => "v:" + p.insert + ":" + p.param;
@@ -75,7 +77,7 @@ export function createScoreAutomation(app: AppStore, view: ScoreView) {
   const isPan = (i: number) => selected[i]?.startsWith("dp:");
   const plugin = (i: number): PluginLane | undefined => {
     if (!isPan(i)) return available(i).find((p) => key(p) === selected[i]);
-    const track = Number(selected[i].slice(3));
+    const track = Number(selected[i]?.slice(3));
     return (
       assignments().find((p) => p.track === track && p.plugin === "builtin:pan") ?? {
         track,
@@ -185,7 +187,8 @@ export function createScoreAutomation(app: AppStore, view: ScoreView) {
     const sizes: number[] = [];
     for (let i = a; i <= b; i++) {
       const w = view.columns.get(i)?.width;
-      if (w && tl.lengths[i]) sizes.push((w * view.scale) / tl.lengths[i]);
+      const length = tl.lengths[i];
+      if (w && length) sizes.push((w * view.scale) / length);
     }
     const w = sizes.sort((a, b) => a - b)[Math.floor(sizes.length / 2)] ?? 220;
     return [...divisions].reverse().find((d) => w / d >= 14) ?? 1;
@@ -213,11 +216,11 @@ export function createScoreAutomation(app: AppStore, view: ScoreView) {
       const p = tl.place(t),
         b = Math.max(start, Math.min(end - 1, p.bar));
       const pts = known.get(b),
-        u = t - tl.starts[b];
-      if (!pts?.length) return col(b) + (col(b + 1) - col(b)) * clamp(u / tl.lengths[b]);
+        u = t - (tl.starts[b] ?? 0);
+      if (!pts?.length) return col(b) + (col(b + 1) - col(b)) * clamp(u / (tl.lengths[b] ?? 1));
       const j = pts.findIndex(([at]) => at >= u);
-      const [t1, x1] = pts[j < 0 ? pts.length - 1 : j],
-        [t0, x0] = pts[Math.max(0, j - 1)];
+      const [t1, x1] = pts[j < 0 ? pts.length - 1 : j] ?? [0, 0],
+        [t0, x0] = pts[Math.max(0, j - 1)] ?? [0, 0];
       return col(b) + scale * (j <= 0 ? x1 : x0 + (x1 - x0) * line(u, t0, t1));
     };
     const time = (px: number) => {
@@ -232,22 +235,23 @@ export function createScoreAutomation(app: AppStore, view: ScoreView) {
         u = (px - col(a)) / scale;
       if (!pts?.length) return tl.timeAt(a + line(px, col(a), col(a + 1)));
       const j = pts.findIndex(([, at]) => at >= u);
-      const [t1, x1] = pts[j < 0 ? pts.length - 1 : j],
-        [t0, x0] = pts[Math.max(0, j - 1)];
-      return tl.starts[a] + (j <= 0 ? t1 : t0 + (t1 - t0) * line(u, x0, x1));
+      const [t1, x1] = pts[j < 0 ? pts.length - 1 : j] ?? [0, 0],
+        [t0, x0] = pts[Math.max(0, j - 1)] ?? [0, 0];
+      return (tl.starts[a] ?? 0) + (j <= 0 ? t1 : t0 + (t1 - t0) * line(u, x0, x1));
     };
     const [first, last] = view.visibleColumns();
     const ticks: { px: number; kind: string; label: string; bar: number }[] = [];
     let lastText = -100;
     for (let b = Math.max(first, start); b <= Math.min(last, end - 1); b++) {
-      const length = tl.lengths[b],
-        beat = tl.beats[b],
+      const length = tl.lengths[b] ?? 0,
+        beat = tl.beats[b] ?? 1,
+        from = tl.starts[b] ?? 0,
         d = div();
       const parts = new Set<number>([0]);
       for (let j = 1; j / d < length - 1e-8; j++) parts.add(j / d);
       for (let j = 1; j * beat < length - 1e-8; j++) parts.add(j * beat);
       for (const dt of [...parts].sort((a, b) => a - b)) {
-        const px = x(tl.starts[b] + dt),
+        const px = x(from + dt),
           beatNo = dt / beat,
           major = Math.abs(beatNo - Math.round(beatNo)) < 1e-6;
         const kind = !dt ? "bar" : major ? "beat" : "step";
@@ -332,7 +336,7 @@ export function createScoreAutomation(app: AppStore, view: ScoreView) {
       },
     ),
   );
-  const tools = () => [
+  const tools = (): Array<[id: string, name: string]> => [
     ["pen", m.auPen()],
     ["linear", m.auLine()],
     ["step", m.auStep()],
@@ -551,28 +555,28 @@ export function createScoreAutomation(app: AppStore, view: ScoreView) {
           <aside>
             <button
               disabled={!right()}
-              onClick={async () => {
+              onClick={() => {
                 const p = right()!;
                 pick(undefined);
-                await modify((l) => {
+                void modify((l) => {
                   if (!l.some((v) => v.track === p.track && key(v) === key(p))) l.push(p);
-                });
-                choose(i, key(p));
+                }).then(() => choose(i, key(p)));
               }}
             >
               {m.auAdd()}
             </button>
             <button
               disabled={!left()}
-              onClick={async () => {
+              onClick={() => {
                 const p = left()!;
                 if (p.points.length && !confirm(m.auConfirm())) return;
                 select(undefined);
-                await modify((l) => {
+                void modify((l) => {
                   const j = l.findIndex((v) => v.track === p.track && key(v) === key(p));
                   if (j >= 0) l.splice(j, 1);
+                }).then(() => {
+                  if (selected[i] === key(p)) choose(i, "trackVolume");
                 });
-                if (selected[i] === key(p)) choose(i, "trackVolume");
               }}
             >
               {m.auRemove()}
@@ -632,7 +636,8 @@ export function createScoreAutomation(app: AppStore, view: ScoreView) {
       if (!el) return;
       app.actions.selectTrack(i());
       const idx = Number(el.getAttribute("data-idx"));
-      openPoint({ el, idx, value: points()[idx].value });
+      const point = points()[idx];
+      if (point) openPoint({ el, idx, value: point.value });
     }
     const visibleTop = () => Math.max(0, cell.top);
     const visibleHeight = () => {
@@ -649,15 +654,16 @@ export function createScoreAutomation(app: AppStore, view: ScoreView) {
       binary() ? Math.round(v) : plugin(i()) ? v : target(i()) === "trackPan" ? 2 * v - 1 : posToDb(v);
     const y = (v: number) => inset() + (1 - pos(v)) * h();
     let svg!: SVGSVGElement;
-    const geometry = createMemo(() => mapping(+cell.key.split(":")[0]));
+    const geometry = createMemo(() => mapping(systemOf(cell)));
     const trace = createMemo(() => {
       const geo = geometry(),
-        list = points();
-      if (!geo || !list.length) return "";
+        list = points(),
+        first = list[0];
+      if (!geo || !first) return "";
       if (binary()) {
         // Draw vertical edges at the actual point, even when two transitions
         // are closer than the normal two-pixel sampling interval.
-        let level = list[0].value;
+        let level = first.value;
         const path: string[] = [];
         for (const pt of list) {
           if (pt.time < geo.min || geo.x(pt.time) <= geo.left) {
@@ -675,8 +681,8 @@ export function createScoreAutomation(app: AppStore, view: ScoreView) {
       let k = 0;
       for (let pixel = geo.left; pixel <= geo.right; pixel += 2) {
         const t = geo.time(pixel);
-        while (k + 1 < list.length && list[k + 1].time <= t) k++;
-        const v = valueAt([list[k], ...(k + 1 < list.length ? [list[k + 1]] : [])], t)!;
+        while ((list[k + 1]?.time ?? Infinity) <= t) k++;
+        const v = valueAt(list.slice(k, k + 2), t)!;
         path.push((path.length ? "L" : "M") + pixel + "," + y(v).toFixed(2));
       }
       return path.join("");
@@ -726,7 +732,8 @@ export function createScoreAutomation(app: AppStore, view: ScoreView) {
       const place = g.tl.place(raw);
       const snapped =
         snapping() && !e.altKey
-          ? g.tl.starts[place.bar] + Math.min(g.tl.lengths[place.bar], Math.round(place.offset * div()) / div())
+          ? (g.tl.starts[place.bar] ?? 0) +
+            Math.min(g.tl.lengths[place.bar] ?? 0, Math.round(place.offset * div()) / div())
           : raw;
       const time = Math.max(g.min, Math.min(g.max, snapped));
       const p = g.tl.place(time);
@@ -735,7 +742,7 @@ export function createScoreAutomation(app: AppStore, view: ScoreView) {
           " " +
           (p.bar + 1) +
           "." +
-          (1 + Math.floor(p.offset / g.tl.beats[p.bar])) +
+          (1 + Math.floor(p.offset / (g.tl.beats[p.bar] ?? 1))) +
           " · " +
           (binary()
             ? switchLabel(v)
@@ -851,7 +858,7 @@ export function createScoreAutomation(app: AppStore, view: ScoreView) {
           <For each={geometry()?.ticks}>
             {(t) => <line class={"au-grid " + t.kind} x1={t.px} x2={t.px} y1={0} y2="100%" />}
           </For>
-          <Show when={play() && (!view.isPage || view.systemOf(play()!.bar) === +cell.key.split(":")[0])}>
+          <Show when={play() && (!view.isPage || view.systemOf(play()!.bar) === systemOf(cell))}>
             <line class="au-now" x1={play()!.x} x2={play()!.x} y1="0" y2="100%" />
           </Show>
           <Show
@@ -893,7 +900,7 @@ export function createScoreAutomation(app: AppStore, view: ScoreView) {
               anchor={point.el}
               binary={binary() ? { value: point.value, off: switchLabel(0), on: switchLabel(1) } : undefined}
               title={
-                (pan() ? m.mixPan() : (plugin(i())?.name ?? m.mixFader())) + " · " + app.state.song.tracks[i()].name
+                (pan() ? m.mixPan() : (plugin(i())?.name ?? m.mixFader())) + " · " + (app.state.song.tracks[i()]?.name ?? "")
               }
               text={format(point.value)}
               hint={pan() ? m.overviewEditPanHint() : percent() ? m.auPercent() : m.overviewEditVolumeHint()}
@@ -914,15 +921,16 @@ export function createScoreAutomation(app: AppStore, view: ScoreView) {
       <Show when={active()}>
         <Toolbar />
         <div class="au-ruler-host">
-          <Ruler system={+(props.cells[0]?.key.split(":")[0] ?? 0)} top={0} />
+          <Ruler system={props.cells[0] ? systemOf(props.cells[0]) : 0} top={0} />
         </div>
         <div class="track-lines score-lanes">
           <For
-            each={props.cells.filter(
-              (cell, j) => j > 0 && cell.key.split(":")[0] !== props.cells[j - 1].key.split(":")[0],
-            )}
+            each={props.cells.filter((cell, j) => {
+              const above = props.cells[j - 1];
+              return !!above && systemOf(cell) !== systemOf(above);
+            })}
           >
-            {(cell) => <Ruler system={+cell.key.split(":")[0]} top={cell.top - 23} />}
+            {(cell) => <Ruler system={systemOf(cell)} top={cell.top - 23} />}
           </For>
           <For each={props.cells}>{(cell) => <Lane cell={cell} />}</For>
         </div>

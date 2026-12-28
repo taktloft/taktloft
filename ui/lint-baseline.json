@@ -24,7 +24,7 @@
     "TS2532": 1
   },
   "src/drumgrid/bars.tsx": {
-    "TS2532": 8
+    "TS2532": 5
   },
   "src/drumgrid/canvas.ts": {
     "TS18048": 4,
@@ -44,9 +44,6 @@
     "TS2532": 2
   },
   "src/drumgrid/lanepicker.tsx": {
-    "TS2532": 1
-  },
-  "src/drumgrid/lanes.ts": {
     "TS2532": 1
   },
   "src/drumgrid/model.ts": {
@@ -91,14 +88,6 @@
   },
   "src/main/theme.ts": {
     "TS2322": 1
-  },
-  "src/mixer/automated.ts": {
-    "TS2345": 1,
-    "TS2532": 1
-  },
-  "src/mixer/meter.tsx": {
-    "TS2345": 2,
-    "TS2532": 10
   },
   "src/open.tsx": {
     "TS2345": 1

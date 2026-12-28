@@ -495,12 +495,10 @@ impl Synthesizer {
             chorus_input_left.fill(0_f32);
             chorus_input_right.fill(0_f32);
             for voice in self.voices.get_active_voices().iter_mut() {
-                let previous_gain_left = send(voice.lane)
-                    * voice.previous_chorus_send
-                    * voice.previous_mix_gain_left;
-                let current_gain_left = send(voice.lane)
-                    * voice.current_chorus_send
-                    * voice.current_mix_gain_left;
+                let previous_gain_left =
+                    send(voice.lane) * voice.previous_chorus_send * voice.previous_mix_gain_left;
+                let current_gain_left =
+                    send(voice.lane) * voice.current_chorus_send * voice.current_mix_gain_left;
                 Synthesizer::write_block(
                     previous_gain_left,
                     current_gain_left,
@@ -508,12 +506,10 @@ impl Synthesizer {
                     chorus_input_left,
                     self.inverse_block_size,
                 );
-                let previous_gain_right = send(voice.lane)
-                    * voice.previous_chorus_send
-                    * voice.previous_mix_gain_right;
-                let current_gain_right = send(voice.lane)
-                    * voice.current_chorus_send
-                    * voice.current_mix_gain_right;
+                let previous_gain_right =
+                    send(voice.lane) * voice.previous_chorus_send * voice.previous_mix_gain_right;
+                let current_gain_right =
+                    send(voice.lane) * voice.current_chorus_send * voice.current_mix_gain_right;
                 Synthesizer::write_block(
                     previous_gain_right,
                     current_gain_right,

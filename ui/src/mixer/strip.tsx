@@ -47,11 +47,11 @@ function InputStage(props: { track: number | null }) {
     if (preview() === gain) {
       timer = undefined;
       setPreview(undefined);
-    } else timer = setTimeout(commit, 35);
+    } else timer = setTimeout(() => void commit(), 35);
   }
   function adjust(value: number) {
     setPreview(Math.round(value * 180) / 10);
-    timer ??= setTimeout(commit, 25);
+    timer ??= setTimeout(() => void commit(), 25);
   }
   return (
     <div class="input-stage">
@@ -69,7 +69,7 @@ function InputStage(props: { track: number | null }) {
         aria-pressed={current().invert}
         title={m.mixPhase()}
         aria-label={m.mixPhase()}
-        onClick={() => c.setInput(props.track, { toggle: true })}
+        onClick={() => void c.setInput(props.track, { toggle: true })}
       >
         Ø
       </button>
@@ -214,7 +214,7 @@ function InsertRack(props: { app: AppStore; track: number | null; label: string 
                   onClick={() =>
                     void c.sounds.set(
                       props.track!,
-                      c.sounds.state().tracks[props.track!].options.find((o) => o !== "plugin") ?? "soundfont",
+                      c.sounds.state().tracks[props.track!]?.options.find((o) => o !== "plugin") ?? "soundfont",
                     )
                   }
                 >
@@ -275,15 +275,16 @@ function InsertRack(props: { app: AppStore; track: number | null; label: string 
                   aria-pressed={insert.amp ? ampOpen()?.id === insert.id : insert.editorOpen}
                   aria-label={m.mixInsertSlot({ number: index() + 1, name: insert.name })}
                   aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-                  onKeyDown={async (e) => {
+                  onKeyDown={(e) => {
                     if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
                     e.stopPropagation();
                     e.preventDefault();
                     const to = index() + (e.key === "ArrowUp" ? -1 : 1);
                     if (to < 0 || to >= list().length) return;
-                    await ctl.change(insert.id, { action: "move", to });
-                    const at = list().findIndex((v) => v.id === insert.id);
-                    rack.querySelectorAll<HTMLElement>(".rack-effect .rack-name")[at]?.focus();
+                    void ctl.change(insert.id, { action: "move", to }).then(() => {
+                      const at = list().findIndex((v) => v.id === insert.id);
+                      rack.querySelectorAll<HTMLElement>(".rack-effect .rack-name")[at]?.focus();
+                    });
                   }}
                   title={
                     insert.crashed
@@ -467,7 +468,7 @@ function Strip(props: { class: string; children: JSX.Element; label: string; tra
         onDragStart={(e) => startMove(e, id())}
         onDragEnd={endMove}
         onClick={() => {
-          if (c.foldable(id())) void c.fold(id());
+          if (c.foldable(id())) c.fold(id());
         }}
       >
         {c.foldable(id())
@@ -490,7 +491,7 @@ function Strip(props: { class: string; children: JSX.Element; label: string; tra
         title={m.mixChannelColor()}
         aria-label={m.mixChannelColor()}
         value={stripStyle(c.app, id())?.color ?? channelColor(c.app, c.parent(id()) ?? id())}
-        onChange={(e) => c.style([id()], { color: e.currentTarget.value })}
+        onChange={(e) => void c.style([id()], { color: e.currentTarget.value })}
       />
     </section>
   );

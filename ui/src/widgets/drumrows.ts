@@ -19,6 +19,18 @@ export const STANDARD: Array<{ id: string; midi: number[]; label: () => string }
   { id: "snare", midi: [38, 40], label: () => m.drumGridLaneSnare() },
   { id: "kick", midi: [36, 35], label: () => m.drumGridLaneKick() },
 ];
+/** The groups in the order of a drum set, top to bottom (#311): the default order. */
+export const GROUP_ORDER: readonly DrumGroupId[] = [
+  "crash",
+  "china",
+  "splash",
+  "ride",
+  "hiHat",
+  "toms",
+  "snare",
+  "kick",
+  "percussion",
+];
 /** A lane: a piece of the track's kit, or a sound of the General MIDI kit it lacks (`add`). */
 export interface Lane {
   key: string;
@@ -160,12 +172,25 @@ export function drumRows(grid: () => DrumGrid | null, hitCount: () => Map<number
     const shown = new Set<string>();
     return list.map((lane) => {
       let label = lane.label;
-      if (shown.has(`${label}|${lane.midi}`) && lane.piece !== null) label = grid()!.pieces[lane.piece].name;
+      if (shown.has(`${label}|${lane.midi}`) && lane.piece !== null) label = grid()?.pieces[lane.piece]?.name ?? label;
       for (let n = 2; shown.has(`${label}|${lane.midi}`); n++) label = `${lane.label} (${n})`;
       shown.add(`${label}|${lane.midi}`);
       return label === lane.label ? lane : { ...lane, label };
     });
   });
 
-  return { standard, laneList, groupOf, midiOf };
+  /** The lanes by group, in the order shown: the groups by their first saved lane, else as in a
+   * drum set. The drum grid and the mixer's drum bus both show these. */
+  const laneGroups = createMemo((): Array<[DrumGroupId, Lane[]]> => {
+    const byGroup = new Map<DrumGroupId, Lane[]>();
+    for (const lane of laneList()) {
+      const list = byGroup.get(lane.group);
+      if (list) list.push(lane);
+      else byGroup.set(lane.group, [lane]);
+    }
+    const order = grid()?.lanes ? [...byGroup.keys()] : GROUP_ORDER.filter((id) => byGroup.has(id));
+    return order.map((id) => [id, byGroup.get(id) ?? []]);
+  });
+
+  return { standard, laneGroups, groupOf, midiOf };
 }

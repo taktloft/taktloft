@@ -144,7 +144,7 @@ function MixerPanel(props: PanelProps) {
               id < MAIN ? (
                 <>
                   <ChannelStrip track={id} app={app} followed={followed} />
-                  <Show when={c.drums(id) && !c.folded(id)}>
+                  <Show when={c.drums(id) && (!c.folded(id) || c.hasDrums(id))}>
                     <DrumStrips track={id} />
                   </Show>
                 </>

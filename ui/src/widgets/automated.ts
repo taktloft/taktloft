@@ -96,9 +96,9 @@ export function createFollowed(app: AppStore): Followed {
     const tl = timeline();
     if (!tl) return null;
     const status = app.state.playback.status;
-    if (status.state === "playing" && status.bar < tl.bars) return tl.starts[status.bar] + status.offset;
+    if (status.state === "playing" && status.bar < tl.bars) return (tl.starts[status.bar] ?? 0) + status.offset;
     const bar = cursor();
-    return bar !== null && bar < tl.bars ? tl.starts[bar] : (tl.starts[0] ?? 0);
+    return bar !== null && bar < tl.bars ? (tl.starts[bar] ?? 0) : (tl.starts[0] ?? 0);
   });
 
   function at(target: LaneTarget, track: number | null): number | null {

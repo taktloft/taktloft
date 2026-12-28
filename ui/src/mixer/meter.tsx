@@ -42,15 +42,15 @@ function PeakReadout(props: { level: () => number; side: string }) {
   function refreshPeak() {
     expiry = undefined;
     const now = performance.now();
-    while (recent.length && recent[0].until <= now) recent.shift();
-    const first = recent[0];
+    let first = recent[0];
+    for (; first && first.until <= now; first = recent[0]) recent.shift();
     setPeakDb(first ? 20 * Math.log10(first.value) : -Infinity);
     if (first) expiry = setTimeout(refreshPeak, Math.ceil(first.until - now));
   }
   function recordPeak(value: number, now: number) {
     if (!(value > 0) || !Number.isFinite(value)) return;
     if (value >= 1) setClipped(true);
-    while (recent.length && recent[recent.length - 1].value <= value) recent.pop();
+    while ((recent.at(-1)?.value ?? Infinity) <= value) recent.pop();
     recent.push({ value, until: now + HOLD_MS });
     if (recent.length === 1) {
       setPeakDb(20 * Math.log10(value));
@@ -97,10 +97,8 @@ export function Meter(props: MeterProps) {
   let canvas!: HTMLCanvasElement;
   const channels = () => (Array.isArray(props.level()) ? 2 : 1);
   const cssWidth = () => channels() * COLUMN_WIDTH;
-  const rms = [FLOOR, FLOOR];
-  const shown = [FLOOR, FLOOR];
-  const held = [FLOOR, FLOOR];
-  const heldAt = [0, 0];
+  /** Left and right, in dBFS: the energy, the falling peak and the held one (and since when). */
+  const bars = [0, 1].map(() => ({ rms: FLOOR, shown: FLOOR, held: FLOOR, heldAt: 0 }));
   let previousCount = 0;
   let frame = 0;
   let last = 0;
@@ -121,23 +119,23 @@ export function Meter(props: MeterProps) {
     context.setTransform(dpr, 0, 0, dpr, 0, 0);
     context.clearRect(0, 0, width, height);
     const segments = Math.max(1, Math.floor(height / SEGMENT));
-    for (let c = 0; c < count; c++) {
+    for (const [c, { rms, shown, held }] of bars.slice(0, count).entries()) {
       const x = c * COLUMN_WIDTH + (COLUMN_WIDTH - BAR_WIDTH) / 2;
       context.fillStyle = color("--meter-well");
       context.fillRect(x - 2, 0, BAR_WIDTH + 4, height);
-      const lit = dbToPos(rms[c]);
-      const peak = dbToPos(shown[c]);
-      const hold = dbToPos(held[c]);
+      const lit = dbToPos(rms);
+      const peak = dbToPos(shown);
+      const hold = dbToPos(held);
       for (let k = 0; k < segments; k++) {
         const pos = (k + 0.5) / segments;
         const db = posToDb(pos);
         const y = height - (k + 1) * SEGMENT;
         const marker = (value: number) => k === Math.min(segments - 1, Math.floor(value * segments));
         const on = pos <= lit;
-        if (shown[c] > FLOOR && marker(peak)) {
-          context.fillStyle = color(shown[c] >= 0 ? "--meter-red" : "--meter-marker");
-        } else if (held[c] > FLOOR && marker(hold)) {
-          context.fillStyle = color(held[c] >= 0 ? "--meter-red" : "--unity");
+        if (shown > FLOOR && marker(peak)) {
+          context.fillStyle = color(shown >= 0 ? "--meter-red" : "--meter-marker");
+        } else if (held > FLOOR && marker(hold)) {
+          context.fillStyle = color(held >= 0 ? "--meter-red" : "--unity");
         } else if (!on) {
           context.fillStyle = color("--meter-off");
         } else {
@@ -158,11 +156,12 @@ export function Meter(props: MeterProps) {
     const seconds = Math.min(0.1, Math.max(0, (now - last) / 1000));
     last = now;
     let active = false;
-    for (let c = 0; c < channels(); c++) {
-      rms[c] = Math.max(FLOOR, rms[c] - FALL_DB_PER_SECOND * seconds);
-      shown[c] = Math.max(FLOOR, shown[c] - FALL_DB_PER_SECOND * seconds);
-      if (now - heldAt[c] > HOLD_MS) held[c] = Math.max(FLOOR, held[c] - FALL_DB_PER_SECOND * seconds);
-      if (shown[c] > FLOOR || held[c] > FLOOR) active = true;
+    const fallen = (db: number) => Math.max(FLOOR, db - FALL_DB_PER_SECOND * seconds);
+    for (const bar of bars.slice(0, channels())) {
+      bar.rms = fallen(bar.rms);
+      bar.shown = fallen(bar.shown);
+      if (now - bar.heldAt > HOLD_MS) bar.held = fallen(bar.held);
+      if (bar.shown > FLOOR || bar.held > FLOOR) active = true;
     }
     draw();
     if (active) frame = canvas.ownerDocument.defaultView?.requestAnimationFrame(tick) ?? 0;
@@ -175,21 +174,16 @@ export function Meter(props: MeterProps) {
     const peaks = Array.isArray(level) ? level : [level];
     const now = performance.now();
     if (peaks.length !== previousCount) {
-      shown.fill(FLOOR);
-      rms.fill(FLOOR);
-      held.fill(FLOOR);
+      for (const bar of bars) Object.assign(bar, { rms: FLOOR, shown: FLOOR, held: FLOOR });
       previousCount = peaks.length;
     }
-    peaks.forEach((peak, c) => {
-      const db = toDb(peak);
-      rms[c] = Math.max(rms[c], toDb(values[c] ?? 0));
-      if (db > shown[c]) shown[c] = db;
-      if (db >= held[c]) {
-        held[c] = db;
-        heldAt[c] = now;
-      }
-    });
-    if (!frame && (shown[0] > FLOOR || shown[1] > FLOOR)) {
+    for (const [c, bar] of bars.slice(0, peaks.length).entries()) {
+      const db = toDb(peaks[c] ?? 0);
+      bar.rms = Math.max(bar.rms, toDb(values[c] ?? 0));
+      bar.shown = Math.max(bar.shown, db);
+      if (db >= bar.held) Object.assign(bar, { held: db, heldAt: now });
+    }
+    if (!frame && bars.some((bar) => bar.shown > FLOOR)) {
       last = now;
       frame = canvas.ownerDocument.defaultView?.requestAnimationFrame(tick) ?? 0;
     }

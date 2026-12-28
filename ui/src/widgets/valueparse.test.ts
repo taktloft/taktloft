@@ -3,7 +3,8 @@
 
 import { describe, expect, it } from "vitest";
 
-import { panValueText, parsePan, parseVolume, VOLUME_MAX, VOLUME_MIN, volumeText } from "./valueparse";
+import { VOLUME_MAX, VOLUME_MIN } from "../levels";
+import { panValueText, parsePan, parseVolume, volumeText } from "./valueparse";
 
 describe("volume", () => {
   it("reads what people type", () => {

@@ -7,32 +7,24 @@
 
 import { createMemo, createSignal } from "solid-js";
 import type { DrumGroupId } from "../bridge/api";
-import {drumRows} from "../widgets/drumrows";
-import { GROUPS, GROUP_ROW, type Group, type Lane, ROW, STRENGTH, cellAt, isPlain, tickOf } from "./model";
+import { drumRows } from "../widgets/drumrows";
+import { GROUP_ROW, type Group, type Lane, ROW, STRENGTH, cellAt, isPlain, tickOf } from "./model";
 import type { StatePart } from "./state";
 import type { TilesPart } from "./tiles";
 
 export function createLanes(ctx: StatePart & TilesPart) {
   const { grid, scrollY, layouts, hitCount } = ctx;
 
-  const {standard,groupOf,midiOf,laneList}=drumRows(grid,hitCount);
+  const { standard, groupOf, midiOf, laneGroups } = drumRows(grid, hitCount);
   /** The groups shown collapsed: the saved ones, and the change being saved until the grid
    * answers (so a click folds at once). */
   const [pendingCollapsed, setPendingCollapsed] = createSignal<DrumGroupId[] | null>(null);
   const collapsedIds = () => new Set(pendingCollapsed() ?? grid()?.collapsed ?? []);
-  /** The groups with their lanes: in the order of their first saved lane, else of a drum set. */
+  /** The groups with their lanes, and where each is drawn. */
   const groups = createMemo((): Group[] => {
-    const byGroup = new Map<DrumGroupId, Lane[]>();
-    for (const lane of laneList()) {
-      const list = byGroup.get(lane.group);
-      if (list) list.push(lane);
-      else byGroup.set(lane.group, [lane]);
-    }
-    const order = grid()?.lanes ? [...byGroup.keys()] : GROUPS.map((g) => g.id).filter((id) => byGroup.has(id));
     const collapsed = collapsedIds();
     let top = 0;
-    return order.map((id) => {
-      const list = byGroup.get(id)!;
+    return laneGroups().map(([id, list]) => {
       const isCollapsed = collapsed.has(id);
       const height = GROUP_ROW + (isCollapsed ? 0 : list.length * ROW);
       const group = { id, lanes: list, collapsed: isCollapsed, top, height };

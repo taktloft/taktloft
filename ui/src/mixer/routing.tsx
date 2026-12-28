@@ -9,61 +9,29 @@ import { editorApi } from "../editor-api";
 import { dbText } from "../tracks";
 import { VOLUME_MIN } from "../levels";
 import { m } from "../i18n";
+import { BUS, type Bus, DRUM_PAIR, type DrumFader, type Link, MAIN, type Routes } from "./routes";
 
-export const BUS = 1_000_000;
-export const MAIN = BUS - 1;
-export interface Bus {
-  port?: { track: number; pair: number; label: string };
-  solo?: boolean;
-  fx?: boolean;
-  id: number;
-  name: string;
-  db: number;
-  pan: number;
-  mute: boolean;
-}
-interface Link {
-  from: number;
-  to: number;
-  key: number | null;
-  db: number;
-  group: boolean;
-  pre?: boolean;
-}
-export interface DrumFader {
-  mono?: boolean;
-  color?: string;
-  track: number;
-  key: number;
-  db: number;
-  mute: boolean;
-  solo: boolean;
-}
-interface Routes {
-  drums?: DrumFader[];
-  styles?: StripStyle[];
-  inputs?: { id: number; db: number; invert: boolean }[];
-  buses: Bus[];
-  sends: Link[];
-}
+export { BUS, DRUM_PAIR, MAIN };
+export type { Bus };
 
 export function createRouting(app: AppStore) {
   const data = createMemo<Routes>(() => JSON.parse(app.inserts.state().routing || '{"buses":[],"sends":[]}'));
   const [picked, select] = createSignal<number[]>();
   const [menu, open] = createSignal<{ source: number; group: boolean; empty?: boolean; x: number; y: number }>();
   let anchor: number | undefined;
-  const edit = (update: (r: Routes) => void) => app.inserts.editRouting(update);
+  /** Queues a change; what fails shows in the panel's problem bar. */
+  const edit = (update: (r: Routes) => void): void => void app.inserts.editRouting(update);
   function drum(track: number, key: number) {
     return (
       data().drums?.find((d) => d.track === track && d.key === key) ?? { track, key, db: 0, mute: false, solo: false }
     );
   }
   function changeDrum(track: number, key: number, patch: Partial<DrumFader>) {
-    return edit((r) => {
+    edit((r) => {
       const drums = (r.drums ??= []);
       const at = drums.findIndex((d) => d.track === track && d.key === key);
-      const d = { ...(at < 0 ? { track, key, db: 0, mute: false, solo: false } : drums[at]), ...patch };
-      if (at >= 0) drums.splice(at, 1);
+      const old = at < 0 ? undefined : drums.splice(at, 1)[0];
+      const d = { ...(old ?? { track, key, db: 0, mute: false, solo: false }), ...patch };
       if (d.db || d.mute || d.solo || d.color || d.mono != null) drums.push(d);
     });
   }
@@ -77,7 +45,7 @@ export function createRouting(app: AppStore) {
     data().inputs?.find((v) => v.id === (id ?? MAIN)) ?? { id: id ?? MAIN, db: 0, invert: false };
   function setInput(channel: number | null, change: { db?: number; toggle?: boolean }) {
     const id = channel ?? MAIN;
-    return edit((r) => {
+    return app.inserts.editRouting<Routes>((r) => {
       const current = r.inputs?.find((v) => v.id === id);
       const db = change.db ?? current?.db ?? 0;
       const invert = change.toggle ? !current?.invert : (current?.invert ?? false);
@@ -102,7 +70,8 @@ export function createRouting(app: AppStore) {
     ),
   );
   const drums = (id: number) => app.state.song.tracks[id]?.instrument === 1 && !sounds.state().tracks[id]?.plugin;
-  const foldable = (id: number) => drums(id) || data().buses.some((b) => b.id === id && !b.port && !b.fx);
+  const separate = (id: number) => !!instrument(id) && !!stripStyle(app, id)?.allOutputs;
+  const foldable = (id: number) => drums(id) || separate(id) || data().buses.some((b) => b.id === id && !b.port && !b.fx);
   const folded = (id: number) => stripStyle(app, id)?.collapsed ?? drums(id);
   function hidden(id: number) {
     const seen = new Set<number>();
@@ -131,7 +100,7 @@ export function createRouting(app: AppStore) {
       ids = ids.filter((id) => id >= MAIN);
       if (!ids.length) return;
     }
-    return edit((r) => {
+    edit((r) => {
       const styles = (r.styles ??= []);
       for (const id of ids) {
         const s = styles.find((v) => v.id === id);
@@ -140,7 +109,7 @@ export function createRouting(app: AppStore) {
       }
     });
   }
-  const fold = (id: number) => style([id], { collapsed: !folded(id) });
+  const fold = (id: number) => void style([id], { collapsed: !folded(id) });
   const [drag, setDrag] = createSignal<{
     id: number;
     index: number;
@@ -151,47 +120,24 @@ export function createRouting(app: AppStore) {
   const [target, setTarget] = createSignal<{ track: number | null; slot: number }>();
   const parent = (id: number) => links(id).find((s) => s.group)?.to;
   const port = (id: number) => data().buses.find((b) => b.id === id)?.port;
+  /** The kit on `track` has strips for its drums already. */
+  const hasDrums = (track: number) =>
+    data().buses.some((b) => b.port?.track === track && b.port.pair >= DRUM_PAIR);
   const drumPort = (id: number) => {
     const p = port(id);
-    return p && p.pair >= 128 ? p : undefined;
+    return p && p.pair >= DRUM_PAIR ? p : undefined;
   };
-  const [active, setActive] = createSignal<number[]>([]);
-  createEffect(
-    on(
-      () =>
-        [
-          app.state.song.fileName,
-          app.state.song.title,
-          sounds
-            .state()
-            .tracks.map((t) => t.plugin?.key)
-            .join(),
-        ].join("|"),
-      () => setActive([]),
-    ),
-  );
-  createEffect(() => {
-    const meters = app.state.meters?.buses;
-    const ids = data()
-      .buses.filter((b) => b.port && b.port.pair < 128 && Math.max(...(meters?.[b.id - BUS] ?? [0])) > 1e-6)
-      .map((b) => b.id);
-    if (ids.length) setActive((prev) => (ids.every((i) => prev.includes(i)) ? prev : [...new Set([...prev, ...ids])]));
-  });
   const instrument = (id: number) => sounds.state().tracks[id]?.plugin;
+  /** The drums of each kit, in the drum grid's order: `drums.tsx` reads them from the same rows
+   * (`drumRows`), so the drum bus always shows the grid's lanes (#695). */
+  const [drumLanes, setDrumLanes] = createSignal<Record<number, number[]>>({});
+  const laneRank = (b: Bus) => (b.port ? (drumLanes()[b.port.track]?.indexOf(b.port.pair) ?? 0) : -1);
   const visible = (b: Bus) => {
     const p = b.port;
     if (!p) return true;
-    if (p.pair >= 128) return !instrument(p.track) && !folded(p.track);
-    return !!(
-      stripStyle(app, p.track)?.allOutputs ||
-      active().includes(b.id) ||
-      b.db ||
-      b.pan ||
-      b.mute ||
-      b.solo ||
-      list(b.id).length ||
-      data().sends.some((s) => s.from === b.id || s.to === b.id)
-    );
+    if (p.pair >= DRUM_PAIR) return !instrument(p.track) && !folded(p.track) && laneRank(b) >= 0;
+    // Only separate outputs that are switched on sound (`Console::unused_output` in the player).
+    return !!instrument(p.track) && !!stripStyle(app, p.track)?.allOutputs;
   };
   const sources = createMemo(
     () => {
@@ -203,7 +149,8 @@ export function createRouting(app: AppStore) {
           .buses.filter(visible)
           .map((b) => b.id),
       ];
-      const order = (id: number) => stripStyle(app, id)?.rank ?? all.indexOf(id);
+      const lanes = new Map(data().buses.flatMap((b) => ((b.port?.pair ?? 0) >= DRUM_PAIR ? [[b.id, laneRank(b)]] : [])));
+      const order = (id: number) => lanes.get(id) ?? stripStyle(app, id)?.rank ?? all.indexOf(id);
       const visit = (id: number) => {
         if (seen.has(id) || hidden(id)) return;
         seen.add(id);
@@ -226,7 +173,7 @@ export function createRouting(app: AppStore) {
   function reorder(id: number, to: number, after: boolean) {
     const a = sources().filter((v) => v !== id);
     a.splice(a.indexOf(to) + Number(after), 0, id);
-    void edit((r) => {
+    edit((r) => {
       const styles = (r.styles ??= []);
       a.forEach((v, rank) => {
         if (v < MAIN) return;
@@ -368,6 +315,8 @@ export function createRouting(app: AppStore) {
     instrument,
     port,
     drumPort,
+    setDrumLanes,
+    hasDrums,
     parent,
     reorder,
     drag,
@@ -464,7 +413,7 @@ export function OutputMenu(props: { id?: number }) {
           title={m.mixBusOutput()}
           onChange={(e) => c.output(id(), +e.currentTarget.value)}
         >
-          <Show when={c.drumPort(id())}>
+          <Show when={c.port(id())}>
             {(p) => (
               <option value={p().track} selected={dest() === p().track}>
                 {c.name(p().track)}
@@ -578,7 +527,7 @@ export function RoutingMenu() {
               </Show>
               <Show when={!info.empty}>
                 <Show
-                  when={single() && c.instrument(info.source) && c.outputs(info.source).some((b) => b.port!.pair < 128)}
+                  when={single() && c.instrument(info.source) && c.outputs(info.source).some((b) => b.port!.pair < DRUM_PAIR)}
                 >
                   <button
                     onClick={() => {
@@ -586,7 +535,7 @@ export function RoutingMenu() {
                       c.open(undefined);
                     }}
                   >
-                    {stripStyle(c.app, info.source)?.allOutputs ? m.mixActiveOutputs() : m.mixAllOutputs()}
+                    {stripStyle(c.app, info.source)?.allOutputs ? m.mixOutputsOff() : m.mixOutputsOn()}
                   </button>
                 </Show>
                 <Show when={single() && c.drumPort(info.source)}>
@@ -596,7 +545,7 @@ export function RoutingMenu() {
                         onClick={() => {
                           c.app.set("requestedDrum", {
                             track: p().track,
-                            key: p().pair - 128,
+                            key: p().pair - DRUM_PAIR,
                             label: c.name(info.source),
                           });
                           c.open(undefined);
@@ -608,9 +557,9 @@ export function RoutingMenu() {
                       <label>
                         <input
                           type="checkbox"
-                          checked={c.drum(p().track, p().pair - 128).mono ?? [163, 164].includes(p().pair)}
+                          checked={c.drum(p().track, p().pair - DRUM_PAIR).mono ?? [163, 164].includes(p().pair)}
                           onChange={(e) =>
-                            void c.changeDrum(p().track, p().pair - 128, { mono: e.currentTarget.checked })
+                            c.changeDrum(p().track, p().pair - DRUM_PAIR, { mono: e.currentTarget.checked })
                           }
                         />
                         Mono
@@ -635,10 +584,10 @@ export function RoutingMenu() {
                     <input
                       type="color"
                       value={channelColor(c.app, info.source)}
-                      onChange={(e) => c.style(ids(), { color: e.currentTarget.value })}
+                      onChange={(e) => void c.style(ids(), { color: e.currentTarget.value })}
                     />
                   </label>
-                  <button class="route-default" onClick={() => c.style(ids(), { color: undefined })}>
+                  <button class="route-default" onClick={() => void c.style(ids(), { color: undefined })}>
                     {m.mixClearColor()}
                   </button>
                 </div>
@@ -646,7 +595,7 @@ export function RoutingMenu() {
                   <button
                     aria-pressed={!!stripStyle(c.app, info.source)?.notes}
                     onClick={() =>
-                      c.style(
+                      void c.style(
                         ids().filter((id) => id < MAIN),
                         { notes: !stripStyle(c.app, info.source)?.notes },
                       )
@@ -667,7 +616,7 @@ export function RoutingMenu() {
                         value={c.input(info.source).db}
                         onChange={(e) => {
                           const db = e.currentTarget.valueAsNumber;
-                          if (Number.isFinite(db)) c.setInput(info.source, { db: Math.min(18, Math.max(-18, db)) });
+                          if (Number.isFinite(db)) void c.setInput(info.source, { db: Math.min(18, Math.max(-18, db)) });
                         }}
                       />
                     </label>
@@ -705,7 +654,7 @@ export function RoutingMenu() {
                               const value = !active();
                               for (const id of valid()) {
                                 if (field === "invert") {
-                                  if (c.input(id).invert !== value) c.setInput(id, { toggle: true });
+                                  if (c.input(id).invert !== value) void c.setInput(id, { toggle: true });
                                 } else if (id < MAIN) c.app.actions.setMix(id, { [field]: value });
                                 else c.changeBus(id, { [field]: value });
                               }

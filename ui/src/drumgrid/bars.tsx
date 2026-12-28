@@ -34,7 +34,7 @@ export function Bars(args: { ctx: Ctx }) {
         return (
           <div
             class="drumgrid-bar"
-            style={{ left: `${HEAD + geometry().left[k]}px`, width: `${layout()?.width ?? 0}px` }}
+            style={{ left: `${HEAD + (geometry().left[k] ?? 0)}px`, width: `${layout()?.width ?? 0}px` }}
           >
             <div
               class="drumgrid-ruler"
@@ -91,7 +91,7 @@ export function Bars(args: { ctx: Ctx }) {
                   ) : (
                     <For each={Array.from({ length: cellCount() }, (_, s) => s)}>
                       {(stepIndex) => {
-                        const cell = () => layout()!.cells[stepIndex];
+                        const cell = () => layout()!.cells[stepIndex]!;
                         // The hit on the tile's start, else the first note under it.
                         const hit = () => hitAt(lane, k, stepIndex) ?? tileAt(lane, k, stepIndex)?.[0];
                         const count = () => countAt(lane, k, stepIndex);
