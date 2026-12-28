@@ -188,7 +188,12 @@ Show **Pages, one below the other** and choose **Page and style…** in the same
       *Free text* off and on.
 - [ ] Search for `clef` in the panel: only **TAB clef** is left. <kbd>Esc</kbd> shows all again.
 - [ ] **Reset all**: all dots are gone.
-- [ ] **My default** → *Save as my default* after a change, then <kbd>Ctrl</kbd>+<kbd>N</kbd>: the new
+- [ ] **Presets:** the button at the bottom left says *Taktloft's defaults* (or *Own style*). Choose *A5*
+      as the paper, then in that menu *Save preset…* and call it `Handout`: the button says *Handout*.
+      Change a margin: *Handout (changed)*. Choose *Taktloft's defaults*, then *Handout*: A5 is back.
+      Undo takes it back in one step. Restart Taktloft: the preset is still in the menu; **✕**
+      deletes it (#787).
+- [ ] The same menu → *Save as my default* after a change, then <kbd>Ctrl</kbd>+<kbd>N</kbd>: the new
       song has the same page and style. Afterwards: *Taktloft's defaults*, *Save as my default*.
 
 ### Chord diagrams (#150)

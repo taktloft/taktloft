@@ -28,6 +28,8 @@ export interface TopicPanelProps<T extends string> {
   /** Right of the search in a low panel, and below everything in a higher one. */
   more?: () => JSX.Element;
   end?: () => JSX.Element;
+  /** Above `end`, or at the bottom of a low panel. */
+  above?: () => JSX.Element;
   children: JSX.Element;
 }
 
@@ -115,6 +117,7 @@ export function TopicPanel<T extends string>(props: TopicPanelProps<T>): JSX.Ele
           {props.children}
         </div>
       </div>
+      {props.above?.()}
       <Show when={!room().low}>{props.end?.()}</Show>
     </div>
   );

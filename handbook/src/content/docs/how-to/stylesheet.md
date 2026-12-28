@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: Page and style
-description: Paper, margins, title, header and footer, spacing, fonts, chord diagrams and which notation the score shows; saved with the song, with your own default.
+description: Paper, margins, title, header and footer, spacing, fonts, chord diagrams and which notation the score shows; saved with the song, with your own presets and default.
 ---
 
 **Page and style** is a panel with everything about how a song looks. Open it from the view
@@ -94,9 +94,27 @@ a **list on page 1** under the title, or **both**.
 | **Lines after P.M. and let ring** | shown | The dashed line to the last note |
 | **TAB clef** | shown | |
 
+## Presets
+
+Keep a whole page and style under a name, for example *Large print* and *Handout A5*, and use it in
+any song. The button at the bottom left of the panel (**⋯** at the top in a low panel) has them:
+
+- **Save preset…** asks for a name and keeps the song's page and style. If the name exists, it asks
+  before it replaces that preset: this is also how you change one.
+- **A preset's name** sets the song in front to it, in one undo step.
+- **✕** beside it deletes the preset (<kbd>Delete</kbd> does the same on the keyboard). Songs keep
+  how they look, and **Undo** in the message brings the preset back.
+
+The button says which one the song has: a preset, **My default** or **Taktloft's defaults**, with
+*(changed)* after you changed a setting, or **Own style** if it is none of them. A song doesn't
+follow a preset: if you change a preset, choose it again in the songs that shall have it.
+
+To print a song in two styles, choose the first preset, [print or export](/how-to/print-and-export/), then
+choose the second. Presets are kept on this computer, with your other settings.
+
 ## Your default
 
-**My default** at the bottom of the panel (behind **⋯** in a low panel) has three entries:
+The same menu has three entries for the page and style new songs start with:
 
 - **Save as my default** keeps the song's page and style as yours. Every new song
   (<kbd>Ctrl</kbd>+<kbd>N</kbd>) starts with it. Songs you open keep their own.

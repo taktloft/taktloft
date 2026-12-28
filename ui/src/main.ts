@@ -253,7 +253,10 @@ function toggleSettings(): void {
     dock.show("settings", true);
   }
 }
-installPageStyle(() => dock.show("pagestyle", true));
+installPageStyle(
+  () => dock.show("pagestyle", true),
+  () => songTabs().active || null,
+);
 setSettingsOpener(() => {
   if (document.body.dataset.landing === "true") {
     if (!settingsDialogOpen()) toggleSettingsDialog(showSettingsState);

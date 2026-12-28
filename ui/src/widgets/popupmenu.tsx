@@ -5,7 +5,7 @@
 // and Space choose, Esc closes and gives the focus back to the button. It looks like the View
 // menu (`.popup-menu` in style.css).
 
-import { createSignal, For, type JSX, onCleanup, Show } from "solid-js";
+import { createEffect, createSignal, For, type JSX, on, onCleanup, Show } from "solid-js";
 import { Portal } from "solid-js/web";
 import { Icon, type IconName } from "../icon";
 import { placeMenu } from "../menuposition";
@@ -20,9 +20,12 @@ export interface MenuItem {
   key?: string;
   disabled?: boolean;
   run: () => void;
+  /** A ✕ at the end of the row, for what the user made: Delete does the same, and the right arrow
+   *  goes to it. */
+  remove?: { label: string; run: () => void };
 }
 
-export type MenuEntry = MenuItem | "separator";
+export type MenuEntry = MenuItem | { heading: string } | "separator";
 
 export function MenuButton(props: {
   /** The button's id; the menu's is `<id>-menu`. */
@@ -42,9 +45,10 @@ export function MenuButton(props: {
   let button!: HTMLButtonElement;
   let menu: HTMLUListElement | undefined;
 
-  const items = () => [...(menu?.querySelectorAll<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])') ?? [])];
+  const items = () => [...(menu?.querySelectorAll<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"]):not(.menu-remove)') ?? [])];
 
   function show(): void {
+    focusedId = undefined;
     setOpen(true);
     queueMicrotask(() => {
       if (!menu) return;
@@ -52,6 +56,22 @@ export function MenuButton(props: {
       (menu.querySelector<HTMLElement>('[aria-checked="true"]') ?? items()[0] ?? menu).focus();
     });
   }
+
+  // When the entries change while the menu is open, they are drawn again, and the one with the
+  // focus is gone: the new one gets it, or no key would reach the menu.
+  let focusedId: string | undefined;
+  createEffect(
+    on(
+      () => open() && props.entries(),
+      () =>
+        // After the new entries are in the page.
+        queueMicrotask(() => {
+          const active = button.ownerDocument.activeElement;
+          if (!open() || !menu || focusedId === undefined || (active && active !== button.ownerDocument.body)) return;
+          (items().find((item) => item.dataset["item"] === focusedId) ?? items()[0] ?? menu).focus();
+        }),
+    ),
+  );
 
   function close(focusButton: boolean): void {
     setOpen(false);
@@ -74,7 +94,10 @@ export function MenuButton(props: {
 
   function keydown(event: KeyboardEvent): void {
     const list = items();
-    const at = list.indexOf(button.ownerDocument.activeElement as HTMLElement);
+    const focused = button.ownerDocument.activeElement as HTMLElement | null;
+    const row = focused?.closest(".menu-row");
+    const remove = row?.querySelector<HTMLElement>(".menu-remove");
+    const at = list.indexOf((row?.querySelector<HTMLElement>("[data-item]") ?? focused) as HTMLElement);
     switch (event.key) {
       case "ArrowDown":
         list[(at + 1) % list.length]?.focus();
@@ -88,6 +111,15 @@ export function MenuButton(props: {
       case "End":
         list[list.length - 1]?.focus();
         break;
+      case "ArrowRight":
+        remove?.focus();
+        break;
+      case "ArrowLeft":
+        list[at]?.focus();
+        break;
+      case "Delete":
+        remove?.click();
+        break;
       case "Escape":
         close(true);
         break;
@@ -96,7 +128,7 @@ export function MenuButton(props: {
         return;
       case "Enter":
       case " ":
-        list[at]?.click();
+        (focused === remove ? remove : list[at])?.click();
         break;
       default:
         return;
@@ -111,29 +143,37 @@ export function MenuButton(props: {
     item.run();
   }
 
+  const itemProps = (entry: MenuItem) => ({
+    role: entry.checked === undefined ? ("menuitem" as const) : ("menuitemradio" as const),
+    "aria-checked": entry.checked,
+    "aria-disabled": entry.disabled,
+    tabindex: "-1" as const,
+    "data-item": entry.id,
+    onClick: () => choose(entry),
+  });
+
   const list = () => (
-    <ul ref={menu} id={`${props.id}-menu`} class="popup-menu" classList={{ "popup-overlay": props.overlay }} role="menu" aria-label={props.label} tabindex="-1" style={style()} onKeyDown={keydown}>
+    <ul ref={menu} id={`${props.id}-menu`} class="popup-menu" classList={{ "popup-overlay": props.overlay }} role="menu" aria-label={props.label} tabindex="-1" style={style()} onKeyDown={keydown} onFocusIn={(event) => (focusedId = (event.target as HTMLElement).closest(".menu-row")?.querySelector<HTMLElement>("[data-item]")?.dataset["item"] ?? (event.target as HTMLElement).dataset["item"])}>
       <For each={props.entries()}>
         {(entry) =>
           entry === "separator" ? (
             <li role="separator" />
+          ) : "heading" in entry ? (
+            <li role="presentation" class="menu-heading">
+              {entry.heading}
+            </li>
+          ) : entry.remove ? (
+            <li role="none" class="menu-row">
+              <div {...itemProps(entry)} title={entry.label}>
+                <ItemText entry={entry} />
+              </div>
+              <button type="button" role="menuitem" class="menu-remove" tabindex="-1" aria-label={entry.remove.label} title={entry.remove.label} onClick={() => (close(true), entry.remove?.run())}>
+                <Icon name="x" />
+              </button>
+            </li>
           ) : (
-            <li
-              role={entry.checked === undefined ? "menuitem" : "menuitemradio"}
-              aria-checked={entry.checked}
-              aria-disabled={entry.disabled}
-              tabindex="-1"
-              data-item={entry.id}
-              onClick={() => choose(entry)}
-            >
-              <span class="menu-check" aria-hidden="true">
-                {entry.checked ? "✓" : ""}
-              </span>
-              <Show when={entry.icon}>{(icon) => <Icon name={icon()} />}</Show>
-              <span class="menu-label">{entry.label}</span>
-              <Show when={entry.key}>
-                <kbd>{entry.key}</kbd>
-              </Show>
+            <li {...itemProps(entry)}>
+              <ItemText entry={entry} />
             </li>
           )
         }
@@ -165,6 +205,22 @@ export function MenuButton(props: {
         <Show when={props.overlay} fallback={list()}>
           <Portal mount={button.ownerDocument.body}>{list()}</Portal>
         </Show>
+      </Show>
+    </>
+  );
+}
+
+/** What an item shows: the check, its picture, its text and its key. */
+function ItemText(props: { entry: MenuItem }): JSX.Element {
+  return (
+    <>
+      <span class="menu-check" aria-hidden="true">
+        {props.entry.checked ? "✓" : ""}
+      </span>
+      <Show when={props.entry.icon}>{(icon) => <Icon name={icon()} />}</Show>
+      <span class="menu-label">{props.entry.label}</span>
+      <Show when={props.entry.key}>
+        <kbd>{props.entry.key}</kbd>
       </Show>
     </>
   );

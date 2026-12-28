@@ -1,0 +1,55 @@
+/* SPDX-FileCopyrightText: 2026 Taktloft contributors
+   SPDX-License-Identifier: GPL-3.0-or-later */
+
+/* The presets of Page and style (presets.tsx): the button that names the one in use, and the row
+   that asks for a name. */
+
+.page-style #style-default {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.style-in-use {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.style-name {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  box-sizing: border-box;
+  max-height: 60%;
+  padding: 8px 12px;
+  overflow: auto;
+  border-top: 1px solid var(--line);
+  background: var(--bg3);
+}
+
+.style-name label {
+  flex: 1 1 190px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.style-name input {
+  flex: 1 1 110px;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg1);
+  color: var(--text);
+  font: inherit;
+}

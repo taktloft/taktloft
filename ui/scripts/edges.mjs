@@ -64,17 +64,23 @@ function check(ok, where, what) {
   console.log(`FAIL ${where}: ${what}`);
 }
 
-/** A fresh page with the demo song and nothing remembered but the interface size. */
+/** A name as long as one can be. */
+const LONG_PRESET = "Rehearsal copy for the second guitar, with chord diagrams";
+
+/** A fresh page with the demo song and nothing remembered but the interface size and presets of
+ *  page and style. */
 async function open(width, height, size) {
   const context = await browser.newContext({ viewport: { width, height } });
-  await context.addInitScript((p) => {
+  await context.addInitScript(([p, name]) => {
     if (!sessionStorage.getItem("edges-test")) {
       localStorage.clear();
       localStorage.setItem("uiSize", String(p));
       localStorage.setItem("sizeUnit", "2");
+      const presets = [name, ...Array.from({ length: 15 }, (_, k) => `Preset ${k + 1}`)];
+      localStorage.setItem("stylesheetPresets", JSON.stringify(presets.map((n) => ({ name: n, style: {} }))));
       sessionStorage.setItem("edges-test", "1");
     }
-  }, size);
+  }, [size, LONG_PRESET]);
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -490,6 +496,16 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
         await checkPart(page, `${label} page and style: ${subject}`, ".page-style", stress);
         if (shots) await page.screenshot({ path: `${shots}/${label}-style-${subject}.png` });
       }
+      // The menu with many presets and a long name (#787), and the row that asks for a name.
+      const more = (await page.locator("#style-default").count()) ? "#style-default" : "#style-more";
+      await checkDialog(page, `${label} page and style: presets`, `${more}-menu`, () => page.click(more, { timeout: 3000 }));
+      await page.click(more, { timeout: 3000 });
+      await page.locator(`${more}-menu [data-item="save-preset"]`).click({ timeout: 3000 });
+      await page.fill("#style-preset-name", LONG_PRESET);
+      await page.keyboard.press("Enter");
+      await checkPart(page, `${label} page and style: replace a preset`, ".style-name", stress);
+      if (shots) await page.screenshot({ path: `${shots}/${label}-style-name.png` });
+      await page.click("#style-preset-cancel", { timeout: 3000 });
       await page.evaluate(() => window.taktloft.dock.hide("pagestyle"));
       await page.waitForTimeout(100);
     }

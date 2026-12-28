@@ -3,7 +3,7 @@
 
 // Page and style (#143, #146, #150): the song's stylesheet in a panel of its own, beside the
 // live score. Subjects on the left (a list at the top in a narrow panel), a search over all of
-// them, and at the bottom the user's default (behind ⋯ in a low panel). Every change applies at
+// them, and at the bottom the user's presets and default (behind ⋯ in a low panel, presets.tsx). Every change applies at
 // once and is one undo step. A dot marks what differs from the user's default; a click on it
 // puts that setting back. The settings themselves are listed in app/stylesheet.ts.
 
@@ -37,14 +37,19 @@ import { change, useInspection } from "../widgets/edit-sections";
 import { MenuButton, type MenuEntry } from "../widgets/popupmenu";
 import { TopicPanel } from "../widgets/topics";
 import { Control, PageFields, sideName, type StyleControlProps } from "./controls";
+import { createPresets, PresetName } from "./presets";
 
 /** What the search or a button asked to show, until the panel has done it. */
 const [wanted, setWanted] = createSignal<StyleKey | null>(null);
 /** The subject stays while the panel is closed. */
 const [subject, setSubject] = createSignal<StyleSubject>("page");
 
+/** The id of the song in front (its presets, presets.tsx). */
+let frontSong: () => string | null = () => null;
+
 /** Lets `openPageStyle` open the panel: `show` brings it to the front. */
-export function installPageStyle(show: () => void): void {
+export function installPageStyle(show: () => void, front: () => string | null): void {
+  frontSong = front;
   setPageStyleOpener((key) => {
     if (key) setWanted(key);
     show();
@@ -109,25 +114,32 @@ function PageStyle(props: { app: AppStore }): JSX.Element {
     const now = style();
     return now !== null && Object.keys(changesTo(now, mine())).length > 0;
   };
-  const allTo = (target: StylesheetJson) => {
-    const now = style();
+  // Asked afresh: the inspection catches up with edits only when they pause.
+  const fresh = async (): Promise<StylesheetJson | null> => (await editorApi().inspect())?.stylesheet ?? style();
+  const allTo = async (target: StylesheetJson): Promise<void> => {
+    const now = await fresh();
     if (now) set(changesTo(now, target));
   };
+  const presets = createPresets({ app, song: () => frontSong(), style, known: () => data()?.stylesheet, mine: () => (hasMine() ? mine() : null), fresh, apply: allTo });
+  /** The focus goes back to the button the row of the name was opened from. */
+  const named = () => root.querySelector<HTMLElement>("#style-default, #style-more")?.focus();
   async function saveDefault(): Promise<void> {
-    // Asked afresh: the inspection catches up with edits only when they pause.
-    const now = (await editorApi().inspect())?.stylesheet ?? style();
+    const now = await fresh();
     if (!now) return;
     saveDefaultStylesheet(now);
     setMine(withDefaults(defaultStylesheetJson()));
     setHasMine(true);
+    presets.isMine();
     app.actions.showMessage(m.styleDefaultSaved(), asDone);
   }
   const defaults = (): MenuEntry[] => [
+    ...presets.entries(),
+    "separator",
     { id: "save-default", label: m.styleSaveDefault(), run: () => void saveDefault() },
-    { id: "use-default", label: m.styleUseDefault(), disabled: !hasMine(), run: () => allTo(mine()) },
-    { id: "factory", label: m.styleFactory(), run: () => allTo(STYLE_DEFAULTS) },
+    { id: "use-default", label: m.styleUseDefault(), checked: hasMine() && presets.isIn("mine"), disabled: !hasMine(), run: () => void presets.use({ id: "mine", style: mine() }) },
+    { id: "factory", label: m.styleFactory(), checked: presets.isIn("factory"), run: () => void presets.use({ id: "factory", style: STYLE_DEFAULTS }) },
   ];
-  const everything = (): MenuEntry[] => [...defaults(), "separator", { id: "reset-all", label: m.styleResetAll(), disabled: !differs(), run: () => allTo(mine()) }];
+  const everything = (): MenuEntry[] => [...defaults(), "separator", { id: "reset-all", label: m.styleResetAll(), disabled: !differs(), run: () => void allTo(mine()) }];
 
   return (
     <TopicPanel
@@ -141,17 +153,22 @@ function PageStyle(props: { app: AppStore }): JSX.Element {
       listLabel={m.styleSubject()}
       searchLabel={m.styleSearch()}
       more={() => (
-        <MenuButton id="style-more" label={m.styleMore()} title={m.styleMore()} entries={everything}>
+        <MenuButton id="style-more" label={m.styleInUse({ name: presets.title() })} title={m.styleInUse({ name: presets.title() })} entries={everything} overlay>
           <Icon name="ellipsis" />
         </MenuButton>
       )}
+      above={() => (
+        <Show when={presets.naming()}>
+          <PresetName presets={presets} done={named} />
+        </Show>
+      )}
       end={() => (
         <div class="style-end">
-          <MenuButton id="style-default" label={m.styleMyDefault()} title={m.styleMyDefault()} entries={defaults}>
-            {m.styleMyDefault()}
+          <MenuButton id="style-default" label={m.styleInUse({ name: presets.title() })} title={m.styleInUse({ name: presets.title() })} entries={defaults} overlay>
+            <span class="style-in-use">{presets.title()}</span>
             <Icon name="chevron-down" />
           </MenuButton>
-          <button type="button" id="style-reset-all" title={m.styleResetAllTooltip()} disabled={!differs()} onClick={() => allTo(mine())}>
+          <button type="button" id="style-reset-all" title={m.styleResetAllTooltip()} disabled={!differs()} onClick={() => void allTo(mine())}>
             {m.styleResetAll()}
           </button>
         </div>
