@@ -123,11 +123,12 @@ choose *Drums* ([Add a track](/how-to/add-a-track/)).
   to that beat. Each edit is one undo step.
 - **Shift+click on the focused tile** (or <kbd>Shift</kbd>+<kbd>Enter</kbd>) sets a loud hit
   (f) with an accent; an accent shows as a small mark.
-- The **mouse wheel** scrolls vertically. Hold <kbd>Shift</kbd> to scroll horizontally
-  or <kbd>Ctrl</kbd> to zoom at the pointer. Click the percentage to reset zoom.
-- Choose a VST3 or CLAP drum instrument in the toolbar. Taktloft sends General MIDI drum
-  notes. The first pair plays on the instrument track. Additional outputs appear as blue
-  strips in the mixer. Assign kit pieces to their outputs inside the instrument.
+- The **mouse wheel** scrolls as in the score: over the bars sideways through the song, over the
+  lane names up and down through the lanes. <kbd>Shift</kbd> inverts it, <kbd>Ctrl</kbd> zooms at
+  the pointer. Click the percentage to reset the zoom.
+- The menu beside the track's name chooses what plays the drums: the SoundFont, the Taktloft Rock
+  Kit or a drum plugin (it gets General MIDI drum notes).
+  [Mix single drums](/how-to/buses-and-sends/#mix-single-drums) in the mixer.
 - <kbd>Alt</kbd>+**wheel** over a set tile, or <kbd>Page up</kbd> and <kbd>Page down</kbd> on a
   focused one, change its velocity from ppp to fff; the strength of the colour shows it.
 - The arrow keys move between the tiles, also across bar lines, <kbd>Enter</kbd> presses one,

@@ -7,35 +7,57 @@ sidebar:
   order: 4
 ---
 
-Press <kbd>F8</kbd> for the **Mixer**: one channel strip per track and the **Master** strip on
-the right. Changes are heard at once, also while the song plays, and are saved with the song.
+Press <kbd>F8</kbd> for the **Mixer**: one channel strip per track and the **Master** on the
+right. Changes are heard at once, also while the song plays, and are saved with the song.
 
-## A channel strip
+## The two views
 
-From top to bottom:
+- **Full strips** show everything a channel has on its strip: input, inserts, sends, output,
+  pan, **M**, **S**, fader and meter. The mixer shows them when the panel is tall enough for all
+  of it; drag its upper edge up or maximise it.
+- **Compact strips** show pan, **M**, **S**, fader and meter; under the name stands how many
+  effects and sends the channel has. The rest of one channel is in the **column** beside them:
+  click a channel's name to see it there. The blocks follow the way of the signal, and the line
+  beside them shows it.
 
+The buttons at the right of the panel's header:
+
+- **The channel's name** opens and closes the column (compact strips). In a narrow panel the
+  column lies over the strips; <kbd>Esc</kbd> closes it.
+- **Full strips** switches between the views. It is dimmed while the panel is too low for full
+  strips.
+- **+ Bus** makes a [bus or an FX channel](/how-to/buses-and-sends/).
+
+The Edit panel's Track tab shows the same column for the cursor's track, under **Level and pan**.
+
+## A channel
+
+In the order of the signal:
+
+- **Input:** **Trim** changes the level by up to 18 dB either way before the first effect, **Ø**
+  inverts the polarity.
 - **Inserts:** the track's effects, in the order they run ([Add effect
   plugins](#add-effect-plugins)). On a guitar or bass the first is its amp,
   [**Taktloft Amp**](#the-amp).
 - **Pan**, from far left to far right.
 - **M** (mute) silences the track. **S** (solo) plays only the soloed tracks; several can be
-  soloed. Hold <kbd>Alt</kbd> and click **S** to replace the solo selection with this channel.
-  Soloing a child keeps its path through the bus open. Soloing a bus includes its sources.
-  A track that is muted and soloed is heard. Solo doesn't silence the metronome, and
-  neither changes which tracks the score shows.
+  soloed, and <kbd>Alt</kbd>+click solos only this one. A track that is muted and soloed is
+  heard. Solo doesn't silence the metronome, and neither changes which tracks the score shows.
 - **The fader:** the track's volume from −∞ to +10 dB, with most of its travel between −20 and
-  +10 dB, as on a real desk.
-- **The level** as a number: click it and type a value in decibels.
-- **The name tape:** click it to go to the track (while the song plays, to where the
-  [music is](/getting-started/play/#switch-track-while-it-plays)); the Edit panel shows its
-  [Track tab](/getting-started/inspector/#the-track-tab).
+  +10 dB, as on a real desk. The number under it is the level: click it and type a value.
+- **Sends** and **Output:** where else the signal goes ([Group tracks with buses and
+  sends](/how-to/buses-and-sends/)).
 
-The **Master** strip has a fader for everything together and inserts for plugins on the master;
-no pan, mute or solo.
+**Click the name** to go to the track (while the song plays, to where the
+[music is](/getting-started/play/#switch-track-while-it-plays)); the Edit panel shows its
+[Track tab](/getting-started/inspector/#the-track-tab). **Drag the name** to move the channel.
+<kbd>Ctrl</kbd>+click and <kbd>Shift</kbd>+click select several channels.
 
-The Track tab in the Edit panel shows the same channel strip. Adjust trim, polarity,
-inserts, sends or the destination in either place. The other view follows the change.
-Use the section buttons in the mixer to hide controls and leave more space for the faders.
+The **Master** has a fader for everything together, an input and inserts; no pan, mute or solo.
+
+**The colour:** each channel has one, in its icon and the line above its name; the score's track
+names and the track overview use it too. Click the round colour field in the column to change
+it. Right-click a channel and choose **Colour tabs and notes** to tint its score as well.
 
 ## Faders and pan knobs
 
@@ -48,8 +70,7 @@ They all work alike:
   fine steps; a click on a fader's slot moves it there first.
 - **Double-click** (or <kbd>Delete</kbd> on a pan knob) sets 0 dB or the centre.
 - **Type an exact value:** right-click the control, or focus it and press the context-menu key
-  or <kbd>Shift</kbd>+<kbd>F10</kbd>. In the mixer you can also click the value below the control.
-  Type a level (`-6.5`, `-60`, `-inf` for silence) or a
+  or <kbd>Shift</kbd>+<kbd>F10</kbd>. Type a level (`-6.5`, `-60`, `-inf` for silence) or a
   pan position (`30 L`, `45 R`, `0` or `centre`), then <kbd>Enter</kbd>; <kbd>Esc</kbd> leaves it.
 - **With the keyboard:** on a fader <kbd>↑</kbd> and <kbd>↓</kbd> move by half a decibel
   (<kbd>Shift</kbd>: a tenth), <kbd>Page&nbsp;up</kbd> and <kbd>Page&nbsp;down</kbd> by three,
@@ -64,42 +85,32 @@ you change.
 
 ## Level meters
 
-While the song plays, each strip shows a level meter beside its fader: green up to −18 dB,
-yellow up to −3 dB, red above. A thin mark holds the highest peak for a moment, and the light
-above the meter turns red when the signal reached full scale (it may have distorted); click it
-to clear it. Mono strips have one bar. Stereo strips have independent left and right bars,
-including the master. The filled LEDs show the RMS level of the samples since the last meter update.
-A bright segment follows the sample peak. The second marker and the numeric peak in dBFS
-hold the maximum for 1.5 seconds. These readings are taken after the fader.
+While the song plays, each strip shows a level meter beside its fader, one bar for a mono channel
+and two for a stereo one, measured after the fader: green up to −18 dB, yellow up to −3 dB, red
+above. The bar is the energy (RMS), the thin line above it the highest sample; a second line and
+the number above the meter (in dBFS) keep the highest sample for 1.5 seconds.
+
+The light on top of the meter turns red when the signal reached full scale (it may have
+distorted); click it to clear it.
 
 The small meters beside each track's volume in the [track names](/getting-started/views/#track-names)
-and the [track overview](/getting-started/panels/#the-track-overview) fall back gradually too.
-
-## Channel colours and drum buses
-
-Click the colour strip under the name to choose a channel colour. Score headers and the
-track overview follow the track colour. Right-click a channel and choose **Colour tabs and
-notes** to tint its score too. The fader line is white for tracks, blue for buses and red
-for the master. An FX return has a red cap with a black line.
-
-Double-click a drum bus name to reveal the drum grid lanes to its left. Each lane has
-a channel strip. Adding a grid lane adds the matching channel. The Rock Kit mixes and meters individual sounds before the drum bus inserts.
-With SoundFonts and external instruments the faders adjust the velocity of new notes,
-up to the MIDI maximum. Use an instrument's separate audio outputs for post-instrument
-mixing and metering.
+and the [track overview](/getting-started/panels/#the-track-overview) work the same way.
 
 ## Add effect plugins
 
 Each track and the master can run VST3 and CLAP effect plugins (a reverb, an EQ, a compressor,
 an amp such as Neural Amp Modeler) in their **Inserts**:
 
-- **+** opens a search over the plugins on your computer. Type part of a name and press
+- **+ Insert** opens a search over the plugins on your computer. Type part of a name and press
   <kbd>Enter</kbd> for the first match, or pick one. A track has room for eight.
 - **Click a plugin's name** to show or hide its own window with its knobs. Plugin windows stay
   in front of Taktloft; close one with its own close button.
-- The **power button** (⏻) bypasses a plugin, **×** removes it, and dragging a row changes the
-  order; plugins run from top to bottom, before the track's volume and pan.
-- **⋯** opens the full list, with **↑** and **↓** to reorder by keyboard and **Add plugin…**.
+- The **light** in front of the name (in the column the power button **⏻**) bypasses a plugin,
+  **×** removes it. Drag a row, or press <kbd>Alt</kbd>+<kbd>↑</kbd> or
+  <kbd>Alt</kbd>+<kbd>↓</kbd> on it, to change the order; you can also drag it to another
+  channel. Plugins run from top to bottom, before the volume and pan.
+- **⋯** saves all of a channel's effects as a file (**Save chain**: their order, settings and
+  bypass) or adds the ones from such a file (**Load chain**). Only load files you trust.
 
 You can change plugins while the song plays. The plugins, their order, bypass and settings are
 saved with the song. A plugin that isn't installed on this computer is left out with a message;
@@ -154,64 +165,11 @@ The amp is an insert like any other: bypass it, remove it, move it, or add it to
 the master (**+**, vendor *Taktloft*). To use your own amp plugin instead:
 [Use your own amp plugin](/how-to/choose-a-sound/#use-your-own-amp-plugin-nam).
 
-## Buses and sends
-
-Right-click empty mixer space to create a bus or FX return without routing any tracks.
-Double-click a bus name to fold its sources or show them again. The same commands are
-in the context menu. Folding leaves the audio paths intact.
-
-At the top of each strip, **Trim** adjusts the signal by up to 18 dB in either
-direction before the first insert. Double-click to reset. **Ø** reverses the polarity
-of both sides. These controls are also available on instrument outputs, buses and Main.
-
-**Ctrl** (Cmd on macOS) adds or removes a strip from the selection. **Shift** selects
-a range. Right-click a selected strip to route the whole selection to Main or a bus.
-You can name a new bus here or choose an existing one. The output selector below
-**Sends** changes a single output. Double-click a bus name to rename it.
-A bus can feed another bus. Choices that would create a feedback loop are unavailable.
-
-**New FX channel with sends** creates one return and a send from each selected strip.
-The original outputs stay connected. Insert a wet effect on the return. Select an
-existing FX channel to add any missing sends without resetting levels.
-
-Use **+** beside **Sends** to send to a bus or an effect's sidechain. Switch each send
-between **POST** (default, follows the fader and pan) and **PRE** (after inserts,
-before the fader and pan). Click the name to change the send level or disconnect it.
-To duck bass with a kick, put a compressor on the bass and send the kick to that
-compressor. On a Taktloft compressor choose **External** or leave **Auto** enabled.
-
-## Insert chains
-
-Open **...** next to Inserts. **Save chain** writes a .tlchain file containing the
-insert order, plugin states and bypass switches. **Load chain** appends the file's
-effects to the strip. Channel trim, polarity, routing and sidechain connections
-stay with the song. Only load files you trust. The plugins must be installed locally.
-
-## Instrument outputs
-
-The instrument track plays the first output. Taktloft puts additional audio outputs
-directly to its right, in blue. Each has a meter, volume, pan, mute, solo, inserts,
-sends and an output selector. Double-click a strip name to change it. Shift-click
-the last strip to select a range and right-click to group the channels on one bus.
-
-Assign sounds to the individual outputs **inside the instrument**. A stereo preset
-can leave every other output silent. Mono ports take one strip, multichannel ports
-are split into pairs. Taktloft reads the port layout at load time. The mix export
-includes all active outputs. Track stems capture the first pair only.
-
-When changing instruments, Taktloft keeps matching strip positions. A discontinued
-output with inserts stays in the mixer as an effects bus to preserve its chain.
-
-## Limits
-
-The mixer supports 16 buses, 128 additional instrument strips (up to 63 per instance) and 256 routes. An empty rack shows two slots. A populated rack keeps one slot free until all eight are in use. A mix export includes bus processing. Individual track exports are taken before
-the buses.
-
 ## The panel
 
 The mixer is a panel like any other: drag it to another edge or into its own window
 ([Arrange the panels](/getting-started/panels/)); a taller panel gives longer faders. The strips
-stay in line: every insert rack is as tall as the one with the most effects. <kbd>Tab</kbd>
+stay in line: every list of effects is as tall as the longest one. <kbd>Tab</kbd>
 reaches every control; <kbd>Esc</kbd> returns to the score.
 
 A song you open from a Guitar Pro file starts with the file's volume and pan. Save it as a
