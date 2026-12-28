@@ -226,7 +226,7 @@ check(
 // The user's default: saved, given to a new song, written into another.
 const myDefault = async (item) => {
   await panel.locator("#style-default").click();
-  await panel.locator(`#style-default-menu [data-item="${item}"]`).click();
+  await page.locator(`#style-default-menu [data-item="${item}"]`).click();
 };
 await myDefault("save-default");
 await page.waitForFunction(() => localStorage.getItem("stylesheetDefault") !== null, null, { timeout: 5000 }).catch(() => undefined);

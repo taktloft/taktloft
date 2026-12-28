@@ -87,6 +87,7 @@ const TESTS = {
   "songtime.mjs": { args: ["--demo"], seconds: 15 },
   "sound.mjs": { args: ["--demo"], seconds: 20 },
   "statusbar.mjs": { args: ["--demo"], seconds: 15 },
+  "stylepresets.mjs": { args: ["--demo"], seconds: 15 },
   "stylesheet.mjs": { args: ["--demo"], seconds: 25 },
   "tabs.mjs": { own: true, seconds: 25 },
   "trackmenu.mjs": { args: ["--demo"], seconds: 25 },
