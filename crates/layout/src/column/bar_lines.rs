@@ -62,13 +62,15 @@ impl<'a> Builder<'a, '_> {
         }
 
         // Bar lines of meter regions inside the column, with their time signatures.
-        let local: Vec<(usize, Rational, TimeSignature, bool)> = self
-            .bars
-            .iter()
-            .filter(|b| b.local && b.start > self.t0 && b.start < self.t1)
-            .map(|b| (b.model, b.start, b.time_signature, b.show_time_signature))
+        let local: Vec<(usize, Rational, Option<TimeSignature>, f32)> = (0..self.bars.len())
+            .map(|index| (index, &self.bars[index]))
+            .filter(|(_, b)| b.local && b.start > self.t0 && b.start < self.t1)
+            .map(|(index, b)| {
+                let shown = b.show_time_signature.then_some(b.time_signature);
+                (b.model, b.start, shown, self.local_clef_room(index).1)
+            })
             .collect();
-        for (model, start, time_signature, show) in local {
+        for (model, start, time_signature, clef) in local {
             let event = self
                 .events
                 .binary_search(&(start, EVENT_BAR_LINE))
@@ -85,12 +87,16 @@ impl<'a> Builder<'a, '_> {
                     THIN_BAR,
                     color::REGION_BAR_LINE,
                 );
-                if show {
+                let clef = match staff.kind {
+                    StaffKind::Standard => clef,
+                    _ => 0.0,
+                };
+                if let Some(time_signature) = time_signature {
                     let digits_width = time_signature_width(self.style(), time_signature, MUSIC);
                     self.draw_time_signature(
                         &staff,
                         time_signature,
-                        line + 0.6 + digits_width / 2.0,
+                        line + clef + 0.6 + digits_width / 2.0,
                     );
                 }
             }

@@ -58,6 +58,12 @@ impl<'a> Builder<'a, '_> {
         self.draw_tempo(x);
         let (bars, beats, notes) = self.targets(x);
         let dynamics = self.voice_dynamics();
+        let clef_room = if self.starting_clef_room() > 0.0 {
+            self.begins_system = true;
+            header.width - self.header().width
+        } else {
+            0.0
+        };
         Column {
             width,
             fixed,
@@ -66,6 +72,7 @@ impl<'a> Builder<'a, '_> {
             notes,
             texts,
             dynamics,
+            clef_room,
             ..self.finish()
         }
     }

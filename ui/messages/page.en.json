@@ -187,6 +187,11 @@
   "styleLegatoLetters": "H and P over legato",
   "styleTechniqueLines": "Lines after P.M. and let ring",
   "styleTab": "Tab",
+  "styleClefs": "Clefs",
+  "styleClefChanges": "Clef changes",
+  "styleClefChangesBefore": "Before the bar line",
+  "styleClefChangesAfter": "After the bar line",
+  "styleGuitarClefEight": "8 at the clef of guitars and basses",
   "styleTabClef": "TAB clef",
   "searchSynonymsStyle": "stylesheet, style, layout, print, hide, show"
 }

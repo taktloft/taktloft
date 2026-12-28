@@ -98,8 +98,7 @@ pages above.
 - [ ] **How it sounds:** grace notes before the beat and on it, golpe, pick scrape and rasgueado were set by calculation; other speeds with
       **Taktloft Guitar** and with instrument plugins; how long the fermatas hold.
 - [ ] **Guitar Pro 8:** the test song and the `.gp` files of the topics. A few things are guesses there:
-      which of two nested tuplets is the outer one, the guitar's clef in bar 6 of `clefs.gp`, the golpe
-      with the thumb.
+      which of two nested tuplets is the outer one, and the golpe with the thumb.
 - [ ] **MuseScore 4 or Dorico:** the test song and the `.musicxml` files.
 - [ ] **Your own songs:** red notes and bar lines stand only where something is wrong; clefs, octave
       signs, similes and techniques look and sound as in Guitar Pro.

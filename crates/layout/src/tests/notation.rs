@@ -202,6 +202,9 @@ fn only_guitars_and_basses_are_written_an_octave_up() {
         tracks: vec![track(&mut ids, InstrumentKind::Fretted, vec![notes])],
         ..Score::default()
     };
+    score
+        .stylesheet
+        .set_switch(model::Switch::GuitarClefEight, true);
     let guitar = all_columns(&score);
     let column = guitar.column(0).unwrap();
     assert_eq!(glyph_count(column, Smufl::GClef8vb), 1);

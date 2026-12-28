@@ -19,10 +19,14 @@ the five lines is another one.
 The clefs are treble and bass, each also with an 8 or a 15 above or below, alto and tenor. An 8 below
 a clef means that the notes sound an octave lower than written, an 8 above it an octave higher.
 
-Guitars and basses are usually written an octave higher than they sound. Their clef has an 8 below
-for that; **Treble** without it writes the notes where they sound.
+Guitars and basses are written an octave higher than they sound, under a plain clef, as is usual for
+them. With an 8 above, the notes stand where they sound. If you want to see the octave, switch on
+**8 at the clef of guitars and basses** in [Page and style](/how-to/stylesheet/#notation): the usual clef
+then has an 8 below, and the one for notes where they sound is plain.
 
-The new clef stands, a little smaller, in front of the bar line where it begins. With several bars
+The new clef stands, a little smaller, in front of the bar line where it begins, or after it:
+**Clef changes** in Page and style. After the bar line, a new line starts with the new clef only; in
+front of it, the line before announces it. With several bars
 selected, these bars get the clef, in every selected track but the drums. A track that shows only tab
 has no clef to choose.
 

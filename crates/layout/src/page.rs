@@ -9,7 +9,7 @@ use super::*;
 use crate::breaking::Part;
 use crate::columns::in_parallel;
 use crate::placement::{self, Stacker, outline};
-use crate::rows::Row;
+use crate::rows::{self, Row};
 
 /// The row of the bar numbers, those of the first staff.
 const NUMBERS: usize = Row::BarNumber as usize;
@@ -73,7 +73,7 @@ impl Layout {
         let parts = (0..count).map(|i| self.part(score, i)).collect();
         let stretch_last = self.style.switch(Switch::StretchLast);
         let breaker = Breaker::new(parts, width, stretch_last);
-        let systems = systems_of(&breaker, self.indents);
+        let systems = self.systems_of(&breaker);
         self.page = Some(Page {
             breaker,
             outlines: vec![None; count],
@@ -104,7 +104,7 @@ impl Layout {
         page.outlines[changed.clone()].fill(None);
         page.breaker
             .update(changed.clone(), |i| self.part(score, i));
-        let systems = systems_of(&page.breaker, self.indents);
+        let systems = self.systems_of(&page.breaker);
         let old = std::mem::replace(&mut page.systems, systems);
         let mut old_placements = std::mem::take(&mut page.placements);
         let new = &page.systems;
@@ -191,11 +191,12 @@ impl Layout {
                         if let (Some(column), Some(outline)) =
                             (&self.columns[index], &page.outlines[index])
                         {
-                            let left = page.offsets[index];
-                            let outline = if index > system.first && self.numbers_systems() {
-                                placement::without_row(outline, NUMBERS).into()
-                            } else {
+                            let left = self.natural_offset(index);
+                            let hidden = self.hidden_rows(index, system.first);
+                            let outline = if hidden.is_empty() {
                                 outline.into()
+                            } else {
+                                placement::without_rows(outline, &hidden).into()
                             };
                             stacker.add(column, outline, left, system.scale);
                         }
@@ -218,27 +219,34 @@ impl Layout {
             start: if index == 0 {
                 self.indents[0]
             } else {
-                self.indents[1] + column::start_width_of(score, index)
+                // What the column has less where it begins a system.
+                let clef = self.clef_room(index);
+                self.indents[1] + column::start_width_of(score, index) - clef
             },
             rule: self.break_rules.get(index).copied().unwrap_or_default(),
         }
     }
 
     pub(super) fn update_offsets(&mut self) {
-        let Some(page) = &mut self.page else {
+        let Some(page) = &self.page else {
             return;
         };
         let mut offsets = Vec::with_capacity(self.columns.len() + 1);
         for system in &page.systems {
             let mut x = system.start_width;
-            for column in &self.columns[system.first..system.end] {
+            for (index, column) in (system.first..).zip(&self.columns[system.first..system.end]) {
                 offsets.push(x);
+                if index == system.first {
+                    x -= self.clef_room(index);
+                }
                 let (width, fixed) = column.as_ref().map_or((0.0, 0.0), |c| (c.width, c.fixed));
                 x += fixed + (width - fixed) * system.scale;
             }
         }
         offsets.push(page.systems.last().map_or(0.0, |s| s.width));
-        page.offsets = offsets;
+        if let Some(page) = &mut self.page {
+            page.offsets = offsets;
+        }
     }
 
     /// x of column `index`'s left edge in its system (page view), else from the start.
@@ -247,6 +255,20 @@ impl Layout {
             Some(page) => page.offsets[index],
             None => (0..index).map(|i| self.width_or_estimate(i)).sum(),
         }
+    }
+
+    /// The room of the small clef after the left bar line of column `index`, or 0.
+    fn clef_room(&self, index: usize) -> f32 {
+        let column = self.columns[index].as_ref();
+        column.map_or(0.0, |c| c.clef_room)
+    }
+
+    /// Where the natural column `index` ([`Layout::column`]) would begin for its content to be
+    /// where the view has it: at a system's start the view's has no small clef.
+    pub fn natural_offset(&self, index: usize) -> f32 {
+        let begins = self.system_of(index).is_some_and(|(_, s)| s.first == index);
+        let clef = if begins { self.clef_room(index) } else { 0.0 };
+        self.column_offset(index) - clef
     }
 
     /// The system that holds master bar `bar`.
@@ -262,13 +284,14 @@ impl Layout {
         let Some(page) = &self.page else {
             return;
         };
-        let wanted: Vec<(usize, f32)> = indices
+        let wanted: Vec<(usize, f32, bool)> = indices
             .iter()
             .filter_map(|&i| {
                 let k = page.systems.partition_point(|s| s.end <= i);
-                let scale = page.systems.get(k)?.scale;
+                let system = page.systems.get(k)?;
+                let scale = system.scale;
                 let stale = self.shown[i].as_ref().is_none_or(|(s, _)| *s != scale);
-                stale.then_some((i, scale))
+                stale.then_some((i, scale, system.first == i))
             })
             .collect();
         if wanted.is_empty() {
@@ -278,11 +301,11 @@ impl Layout {
             let context = column::Context::new(score, self);
             in_parallel(&wanted, self.parallel_min(), |some| {
                 some.iter()
-                    .map(|&(i, scale)| column::lay_out(&context, i, scale))
+                    .map(|&(i, scale, begins)| column::lay_out(&context, i, scale, begins))
                     .collect()
             })
         };
-        for (&(i, scale), column) in wanted.iter().zip(laid_out) {
+        for (&(i, scale, _), column) in wanted.iter().zip(laid_out) {
             self.shown[i] = Some((scale, column));
         }
     }
@@ -357,6 +380,17 @@ impl Layout {
         Some(placed)
     }
 
+    /// The rows of the natural column `index` that aren't drawn in the system starting with column
+    /// `first`: bar numbers inside it, and at its start the small clef.
+    fn hidden_rows(&self, index: usize, first: usize) -> Vec<usize> {
+        if index > first {
+            return Vec::from_iter(self.numbers_systems().then_some(NUMBERS));
+        }
+        let changed = self.clef_room(index) > 0.0;
+        let staves = 0..if changed { self.staves.len() } else { 0 };
+        staves.map(|k| rows::index(k, Row::ClefChange)).collect()
+    }
+
     /// What the system starting with column `first` shows before it, as the view draws it;
     /// `None` if no system starts there, or for the first one.
     pub fn placed_start(&self, first: usize) -> Option<Column> {
@@ -364,23 +398,20 @@ impl Layout {
         let start = self.start_column(first).filter(|_| system.first == first)?;
         Some(self.place(start, self.placement(k)?))
     }
-}
 
-/// The systems a breaker found, justified.
-fn systems_of(breaker: &Breaker, indents: [f32; 2]) -> Vec<SystemBreak> {
-    breaker
-        .lines()
-        .into_iter()
-        .map(|line| {
+    /// The systems a breaker found, justified.
+    fn systems_of(&self, breaker: &Breaker) -> Vec<SystemBreak> {
+        let system = |line: Range<usize>| {
             let (start_width, scale, width) = breaker.measure(&line);
             SystemBreak {
                 first: line.start,
                 end: line.end,
-                start_width,
-                indent: indents[usize::from(line.start > 0)],
+                start_width: start_width + self.clef_room(line.start),
+                indent: self.indents[usize::from(line.start > 0)],
                 scale,
                 width,
             }
-        })
-        .collect()
+        };
+        breaker.lines().into_iter().map(system).collect()
+    }
 }

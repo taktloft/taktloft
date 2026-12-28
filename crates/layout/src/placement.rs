@@ -124,9 +124,9 @@ pub(crate) fn outline_of(column: &Column, runs: Range<usize>) -> Vec<Piece> {
     out
 }
 
-/// An outline without the pieces of row `row`.
-pub(crate) fn without_row(outline: &[Piece], row: usize) -> Vec<Piece> {
-    let others = outline.iter().filter(|p| p.row as usize != row);
+/// An outline without the pieces of `rows`.
+pub(crate) fn without_rows(outline: &[Piece], rows: &[usize]) -> Vec<Piece> {
+    let others = outline.iter().filter(|p| !rows.contains(&(p.row as usize)));
     others.copied().collect()
 }
 
@@ -332,8 +332,10 @@ impl<'a> Stacker<'a> {
             self.staff.clear(bins);
             self.staff.up.fill(staff.top);
             self.staff.down.fill(staff.bottom());
-            if self.read(rows::index(k, Row::Notes), bins) {
-                self.staff.merge(&self.row, 0.0);
+            for row in [Row::Notes, Row::ClefChange] {
+                if self.read(rows::index(k, row), bins) {
+                    self.staff.merge(&self.row, 0.0);
+                }
             }
             for row in ABOVE {
                 if self.read(rows::index(k, row), bins) {

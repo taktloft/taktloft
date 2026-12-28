@@ -5,10 +5,11 @@
 
 import { createEffect, on } from "solid-js";
 
-/** The room a drawing has, and what it says to a screen reader. */
+/** The room a drawing has with no scrollbar, how thick one is, and what it says to a screen reader. */
 export interface Size {
   width: number;
   height: number;
+  bar: number;
   label: string;
 }
 

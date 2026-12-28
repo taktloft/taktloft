@@ -91,6 +91,9 @@ fn a_stretched_column_keeps_its_glyphs_and_widens_only_the_space_between_beats()
 #[test]
 fn a_system_starts_with_clefs_and_the_key_but_the_time_signature_only_where_it_changes() {
     let mut score = guitar_score(40);
+    score
+        .stylesheet
+        .set_switch(model::Switch::GuitarClefEight, true);
     for bar in &mut score.master_bars[..20] {
         bar.key_signature.accidentals = 2;
     }

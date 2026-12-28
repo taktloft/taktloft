@@ -187,6 +187,11 @@
   "styleLegatoLetters": "H und P über Legato",
   "styleTechniqueLines": "Linien nach P.M. und let ring",
   "styleTab": "Tabulatur",
+  "styleClefs": "Schlüssel",
+  "styleClefChanges": "Schlüsselwechsel",
+  "styleClefChangesBefore": "Vor dem Taktstrich",
+  "styleClefChangesAfter": "Nach dem Taktstrich",
+  "styleGuitarClefEight": "8 am Schlüssel von Gitarren und Bässen",
   "styleTabClef": "TAB-Schlüssel",
   "searchSynonymsStyle": "Stilvorlage, Stil, Layout, Druck, ausblenden, zeigen"
 }

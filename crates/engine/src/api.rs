@@ -200,8 +200,9 @@ pub enum MeterChange {
 pub struct ClefJson {
     #[ts(type = "ClefName")]
     pub name: String,
-    /// How many octaves the notes sound above what is written: -1 with a small 8 under the
-    /// clef, 2 with a 15 over it.
+    /// What its sign says, how many octaves the notes sound above what is written: -1 with a
+    /// small 8 under the clef, 2 with a 15 over it. A guitar's plain clef has 0, unless the
+    /// stylesheet's `guitarClefEight` is on.
     pub octaves: i32,
 }
 

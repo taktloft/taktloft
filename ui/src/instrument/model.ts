@@ -202,3 +202,14 @@ export function keyAt([low, high]: [number, number], white: number, height: numb
   }
   return null;
 }
+
+/** The room for a drawing that is at least `least` large: without the scrollbars it needs, and only
+ * those. The panel measures itself without any, so that a scrollbar never decides about itself. */
+export function roomFor(size: { width: number; height: number; bar: number }, least: { width: number; height: number }): { width: number; height: number } {
+  const below = (beside: boolean) => size.width - (beside ? size.bar : 0) < least.width;
+  const beside = (below: boolean) => size.height - (below ? size.bar : 0) < least.height;
+  // Each takes room from the other, so one can make the other one needed.
+  const upright = beside(below(false));
+  const flat = below(upright);
+  return { width: size.width - (upright ? size.bar : 0), height: size.height - (flat ? size.bar : 0) };
+}

@@ -303,12 +303,14 @@ struct Group {
 /// after the first event: the space between events and the padding at the end) by that
 /// factor, for justified systems in the page view; glyphs and fixed widths stay as they are.
 /// 1.0 is the natural layout of the horizontal view.
-pub(crate) fn lay_out(cx: &Context, index: usize, stretch: f32) -> Column {
+///
+/// `begins_system`: a whole clef stands before it, so it has no small one after its bar line.
+pub(crate) fn lay_out(cx: &Context, index: usize, stretch: f32, begins_system: bool) -> Column {
     let serif = cx.layout.style().choice(Choice::Font) == "serif";
-    with_typeface(serif, || lay_out_column(cx, index, stretch))
+    with_typeface(serif, || lay_out_column(cx, index, stretch, begins_system))
 }
 
-fn lay_out_column(cx: &Context, index: usize, stretch: f32) -> Column {
+fn lay_out_column(cx: &Context, index: usize, stretch: f32, begins_system: bool) -> Column {
     let starts = cx.layout.starts();
     let mut builder = Builder {
         cx,
@@ -327,6 +329,7 @@ fn lay_out_column(cx: &Context, index: usize, stretch: f32) -> Column {
         groups: Vec::new(),
         display: DisplayList::default(),
         runs: Vec::new(),
+        begins_system,
     };
     builder.collect_bars();
     builder.collect_slots();
@@ -376,6 +379,7 @@ pub(super) struct Builder<'a, 'c> {
     display: DisplayList,
     /// Which row of which staff the items belong to, in drawing order ([`Builder::row`]).
     runs: Vec<Run>,
+    begins_system: bool,
 }
 
 /// What is drawn after the bar line on each staff: clef, key signature, time signature.

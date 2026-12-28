@@ -59,7 +59,8 @@ function InstrumentPanel(props: PanelProps) {
 
   let root!: HTMLDivElement;
   let main: HTMLDivElement | undefined;
-  const [room, setRoom] = createSignal({ width: 0, height: 0 }, { equals: (a, b) => a.width === b.width && a.height === b.height });
+  let ruler!: HTMLDivElement;
+  const [room, setRoom] = createSignal({ width: 0, height: 0, bar: 0 }, { equals: (a, b) => a.width === b.width && a.height === b.height && a.bar === b.bar });
   const [low, setLow] = createSignal(false);
   const [narrow, setNarrow] = createSignal(false);
   // Its size is all that is measured, and only when it changes. Behind another tab it is 0.
@@ -67,7 +68,9 @@ function InstrumentPanel(props: PanelProps) {
     setLow(root.clientHeight <= LOW);
     setNarrow(root.clientWidth < NARROW);
     state.setVisible(root.clientWidth > 0 && root.clientHeight > 0);
-    if (main) setRoom({ width: main.clientWidth, height: main.clientHeight });
+    // With its scrollbars, if there are any: which ones it needs is worked out from this (`roomFor`).
+    // One pixel less, because the sizes are rounded.
+    if (main) setRoom({ width: main.offsetWidth - 1, height: main.offsetHeight - 1, bar: ruler.offsetWidth - ruler.clientWidth });
   }
   const observer = new ResizeObserver(measure);
   onMount(() => {
@@ -124,6 +127,7 @@ function InstrumentPanel(props: PanelProps) {
 
   return (
     <div ref={root} class="instrument" data-low={low()} data-view={view() ?? undefined}>
+      <div ref={ruler} class="instrument-ruler" aria-hidden="true" />
       <Show when={state.data()} fallback={<p class="instrument-empty">{state.place() ? "" : m.instrumentNoCursor()}</p>}>
         <div class="instrument-bar">
           <Show when={!low()}>

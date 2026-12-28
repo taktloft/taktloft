@@ -11,7 +11,8 @@
 import { launchBrowser, needPlayer, poll } from "./browser.mjs";
 
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
-const browser = await launchBrowser({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+// With the scrollbars people have, which Playwright hides otherwise.
+const browser = await launchBrowser({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"], ignoreDefaultArgs: ["--hide-scrollbars"] });
 let failed = 0;
 function check(ok, what, detail) {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok || detail === undefined ? "" : ` (${JSON.stringify(detail)})`}`);
@@ -217,6 +218,57 @@ check((await page.evaluate(() => window.taktloft.view.canUndo)) === undoable, "a
 await page.evaluate(() => document.getElementById("score").focus());
 await page.keyboard.press("Space");
 await page.waitForFunction(() => !window.taktloft.app.state.playback.playing, null, { timeout: 20000 });
+
+// ---- Scrollbars (#824) ----------------------------------------------------------------------
+
+/** Gives the panel many sizes: where its scrollbars change while its size doesn't, and where one is
+ * there although the drawing isn't at its least size. */
+const scrollbars = (drawing, least) =>
+  page.evaluate(
+    async ([drawing, least]) => {
+      const root = document.querySelector(".instrument");
+      const main = root.querySelector(".instrument-main");
+      const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+      const before = root.getAttribute("style") ?? "";
+      const wrong = [];
+      let bars = 0;
+      for (const width of [420, 700, 1200, 1900]) {
+        for (let height = 90; height <= 420; height += 11) {
+          root.style.cssText = `${before};position:fixed;left:0;top:0;width:${width}px;height:${height}px`;
+          for (let i = 0; i < 3; i++) await frame();
+          const seen = new Set();
+          for (let i = 0; i < 4; i++) {
+            await frame();
+            seen.add([main.offsetWidth > main.clientWidth, main.offsetHeight > main.clientHeight].join());
+          }
+          const svg = main.querySelector(drawing);
+          const size = { width: svg.width.baseVal.value, height: svg.height.baseVal.value };
+          const [beside, below] = [...seen][0].split(",").map((s) => s === "true");
+          if (beside || below) bars++;
+          const needless = (below && size.width > least.width + 0.5) || (beside && size.height > least.height + 0.5);
+          if (seen.size > 1 || needless) wrong.push(`${width}x${height}: ${[...seen].join(" / ")}`);
+        }
+      }
+      root.style.cssText = before;
+      return { wrong, bars };
+    },
+    [drawing, least],
+  );
+const showKeys = async (on) => {
+  await goTo(0, 4);
+  await panel.locator(`[data-choice="${on ? "keyboard" : "fretboard"}"]`).click();
+};
+const whites = () => panel.locator(".instrument-keys rect.white").count();
+for (const [name, drawing, show, least] of [
+  ["fretboard", ".instrument-neck", () => showKeys(false), async () => ({ width: 24 * 36, height: 92 })],
+  ["keyboard", ".instrument-keys", () => showKeys(true), async () => ({ width: (await whites()) * 18, height: 60 })],
+  ["drum kit", ".instrument-kit", () => goTo(3, 4), async () => ({ width: 520 * 0.62, height: 200 * 0.62 })],
+]) {
+  await show();
+  await panel.locator(drawing).waitFor();
+  const { wrong, bars } = await scrollbars(drawing, await least());
+  check(wrong.length === 0 && bars > 0, `the ${name}'s scrollbars stand still and are there only when needed`, { bars, wrong: wrong.slice(0, 6) });
+}
 
 check(errors.length === 0, "no script errors", errors);
 await browser.close();

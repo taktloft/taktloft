@@ -336,6 +336,7 @@ impl Line {
             near,
         };
         cell.merge(self, k, Row::Notes);
+        cell.merge(self, k, Row::ClefChange);
         for &row in done {
             cell.merge(self, k, row);
         }
