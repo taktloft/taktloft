@@ -93,6 +93,8 @@ a **list on page 1** under the title, or **both**.
 | **Tempo**, **Dynamics**, **Hairpins**, **Free text**, **Lyrics**, **Pick strokes** | shown | What is hidden still plays. Without dynamics there are no hairpins either. |
 | **H and P over legato** | shown | The letters over hammer-ons and pull-offs; the slurs stay |
 | **Lines after P.M. and let ring** | shown | The dashed line to the last note |
+| **Clef changes** | Before the bar line | Where the small [clef](/how-to/clefs-and-octave-signs/#clefs) stands when it changes: before or after the bar line |
+| **8 at the clef of guitars and basses** | off | An 8 below their clef says that they sound an octave lower than written |
 | **TAB clef** | shown | |
 
 ## Presets

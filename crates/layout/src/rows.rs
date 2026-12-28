@@ -29,6 +29,9 @@ pub(crate) enum Row {
     /// The staff itself: notes, stems, beams, rests, ties, slurs, tuplets, articulations,
     /// clefs, signatures, a tab staff's rhythm, and bends, which rise from their notes.
     Notes,
+    /// The small clef after a bar line ([`model::Choice::ClefChanges`]): it belongs to the
+    /// staff as the notes do, but isn't drawn where the bar begins a system.
+    ClefChange,
     Whammy,
     Vibrato,
     /// Vibrato with the whammy bar.

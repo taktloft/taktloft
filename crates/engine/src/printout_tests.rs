@@ -11,7 +11,7 @@ fn a_part_has_its_own_pages() {
     assert!(part.page_count() < all.page_count());
     assert_eq!(part.page_mm(), [210.0, 297.0]);
     let (whole, bass) = (all.svg(0).unwrap(), part.svg(0).unwrap());
-    assert!(whole.contains("id=\"gClef8vb\"") && whole.contains("id=\"fClef"));
+    assert!(whole.contains("id=\"gClef\"") && whole.contains("id=\"fClef"));
     assert!(!bass.contains("id=\"gClef") && bass.contains("id=\"fClef"));
     assert!(part.svg(part.page_count()).is_none());
     assert!(part.svg(part.page_count() - 1).is_some());

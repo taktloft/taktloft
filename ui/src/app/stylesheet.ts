@@ -289,6 +289,24 @@ export const STYLE_GROUPS: readonly StyleGroup[] = [
     title: () => m.styleTechniques(),
     settings: [shown("legatoLetters", () => m.styleLegatoLetters()), shown("techniqueLines", () => m.styleTechniqueLines())],
   },
+  {
+    subject: "notation",
+    title: () => m.styleClefs(),
+    settings: [
+      {
+        key: "clefChanges",
+        label: () => m.styleClefChanges(),
+        control: {
+          kind: "select",
+          options: [
+            ["before", () => m.styleClefChangesBefore()],
+            ["after", () => m.styleClefChangesAfter()],
+          ],
+        },
+      },
+      shown("guitarClefEight", () => m.styleGuitarClefEight()),
+    ],
+  },
   { subject: "notation", title: () => m.styleTab(), settings: [shown("tabClef", () => m.styleTabClef())] },
 ];
 

@@ -4,7 +4,7 @@
 //! Clef changes (#177) and octave signs (#178).
 
 use model::OctaveSign::{self, Down8, Down15, Up8, Up15};
-use model::{BarClef, Clef};
+use model::{BarClef, Choice, Clef, Switch};
 
 use crate::notation::clef_info;
 
@@ -36,6 +36,7 @@ fn heads(column: &Column) -> Vec<f32> {
 #[test]
 fn a_change_is_announced_smaller_in_front_of_the_bar_line() {
     let mut score = guitar_score(3);
+    score.stylesheet.set_switch(Switch::GuitarClefEight, true);
     let plain = all_columns(&score);
     set(&mut score, 1, Clef::Bass, None);
     let layout = all_columns(&score);
@@ -62,6 +63,7 @@ fn a_change_is_announced_smaller_in_front_of_the_bar_line() {
 #[test]
 fn a_change_lays_out_the_bar_before_it_again() {
     let mut score = guitar_score(4);
+    score.stylesheet.set_switch(Switch::GuitarClefEight, true);
     let mut layout = all_columns(&score);
     set(&mut score, 2, Clef::Tenor, None);
     let bar = score.master_bars[2].id;
@@ -169,4 +171,120 @@ fn the_first_sign_of_a_song_makes_room() {
         layout = all_columns(&score);
         assert!(!layout.bar_needs_new_lanes(&score, staff, bar));
     }
+}
+
+/// #823: usual guitar notation has no 8 at the clef; one written as it sounds has it above.
+#[test]
+fn a_guitars_clef_has_no_eight_unless_the_page_says_so() {
+    let mut score = guitar_score(3);
+    set(&mut score, 1, Clef::Treble, Some(Up8));
+    set(&mut score, 2, Clef::Tenor, None);
+    let count = |score: &Score, glyph| {
+        let layout = all_columns(score);
+        let columns = (0..3).map(|i| found(layout.column(i).unwrap(), glyph).len());
+        columns.sum::<usize>()
+    };
+    let clefs = [Smufl::GClef, Smufl::GClef8va, Smufl::GClef8vb, Smufl::Clef8];
+    assert_eq!(clefs.map(|glyph| count(&score, glyph)), [1, 1, 0, 0]);
+    let without = all_columns(&score);
+    score.stylesheet.set_switch(Switch::GuitarClefEight, true);
+    assert_eq!(clefs.map(|glyph| count(&score, glyph)), [1, 0, 1, 1]);
+    // The notes stay where they are.
+    let with = all_columns(&score);
+    let on_staff = |layout: &Layout, i: usize| heads(layout.column(i).unwrap());
+    assert!((0..3).all(|i| on_staff(&with, i) == on_staff(&without, i)));
+}
+
+fn after(score: &mut Score) {
+    score.stylesheet.set_choice(Choice::ClefChanges, "after");
+}
+
+#[test]
+fn a_change_can_stand_after_the_bar_line() {
+    let mut score = guitar_score(3);
+    set(&mut score, 1, Clef::Bass, None);
+    score.master_bars[1].key_signature.accidentals = 2;
+    let before = all_columns(&score);
+    after(&mut score);
+    let layout = all_columns(&score);
+    let column = |i: usize| layout.column(i).unwrap();
+    assert_eq!(found(column(0), Smufl::FClef).len(), 0);
+    let clef = found(column(1), Smufl::FClef);
+    let sharps = found(column(1), Smufl::AccidentalSharp);
+    assert!(clef[0].size < found(column(0), Smufl::GClef)[0].size);
+    let right = clef[0].x + clef[0].glyph.width() * clef[0].size;
+    assert!(clef[0].x > 0.0 && right < sharps[0].x, "{right}");
+    // Its room moves from the end of one bar to the start of the next.
+    let width = |l: &Layout, i: usize| l.column(i).unwrap().width;
+    assert!(width(&layout, 0) <= width(&before, 0));
+    assert!(column(1).beats[0].x > before.column(1).unwrap().beats[0].x + 1.0);
+    // Without a signature, the first note comes after the clef.
+    let last = found(column(2), Smufl::GClef)[0];
+    assert!(last.x + last.glyph.width() * last.size < column(2).beats[0].x0);
+}
+
+/// A system that starts with the new clef has only that, in full size.
+#[test]
+fn a_change_after_the_bar_line_is_not_announced() {
+    let mut score = guitar_score(2);
+    set(&mut score, 1, Clef::Bass, None);
+    let paged = |score: &Score, width: f32| {
+        let mut layout = Layout::new(score, Options::default());
+        layout.set_page(score, width);
+        layout.ensure_shown(score, &[0, 1]);
+        layout
+    };
+    let clefs =
+        |layout: &Layout, i: usize| found(&layout.placed_column(i).unwrap(), Smufl::FClef).len();
+    let narrow = paged(&score, 30.0);
+    assert_eq!([clefs(&narrow, 0), clefs(&narrow, 1)], [1, 0]);
+    after(&mut score);
+    let narrow = paged(&score, 30.0);
+    assert_eq!(narrow.systems().len(), 2);
+    assert_eq!([clefs(&narrow, 0), clefs(&narrow, 1)], [0, 0]);
+    let start = narrow.placed_start(1).unwrap();
+    assert_eq!(found(&start, Smufl::FClef).len(), 1);
+    // The first note is as far from it as with the usual place, also for the playhead.
+    let first = |layout: &Layout| {
+        let system = layout.systems()[1];
+        let x = layout.placed_column(1).unwrap().beats[0].x;
+        let start = layout.start_column(1).unwrap().width;
+        assert!((start - system.start_width).abs() < 1e-4);
+        let natural = layout.column(1).unwrap();
+        let natural = natural.fixed + (natural.beats[0].x - natural.fixed) * system.scale;
+        assert!((layout.natural_offset(1) + natural - layout.column_offset(1) - x).abs() < 1e-3);
+        layout.column_offset(1) + x
+    };
+    let changed = first(&narrow);
+    score.stylesheet.set_choice(Choice::ClefChanges, "before");
+    let same = first(&paged(&score, 30.0));
+    assert!((changed - same).abs() < 1e-3, "{changed} {same}");
+    // In one system the small clef is there.
+    after(&mut score);
+    let wide = paged(&score, 500.0);
+    assert_eq!(wide.systems().len(), 1);
+    assert_eq!([clefs(&wide, 0), clefs(&wide, 1)], [0, 1]);
+}
+
+/// A repeat sign stays at the bar line, before the clef; where a system starts, no gap is left.
+#[test]
+fn a_repeat_sign_stands_before_the_clef() {
+    let mut score = guitar_score(2);
+    set(&mut score, 1, Clef::Bass, None);
+    score.master_bars[1].repeat_start = true;
+    after(&mut score);
+    let layout = all_columns(&score);
+    let column = layout.column(1).unwrap();
+    let dots = found(column, Smufl::RepeatDot);
+    let clef = found(column, Smufl::FClef)[0].x;
+    assert!(dots.iter().all(|dot| dot.x < clef));
+    let first = |score: &Score| {
+        let mut layout = Layout::new(score, Options::default());
+        layout.set_page(score, 30.0);
+        layout.ensure_shown(score, &[1]);
+        layout.column_offset(1) + layout.placed_column(1).unwrap().beats[0].x
+    };
+    let after = first(&score);
+    score.stylesheet.set_choice(Choice::ClefChanges, "before");
+    assert!((after - first(&score)).abs() < 1e-3);
 }

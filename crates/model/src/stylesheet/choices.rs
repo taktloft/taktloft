@@ -32,10 +32,12 @@ pub enum Choice {
     ChordRepeat,
     /// The typeface of all texts: `sans` or `serif`.
     Font,
+    /// Where the small clef of a clef change stands: `before` or `after` the bar line (#823).
+    ClefChanges,
 }
 
 impl Choice {
-    pub const ALL: [Choice; 8] = [
+    pub const ALL: [Choice; 9] = [
         Choice::TrackNames,
         Choice::BarNumbering,
         Choice::ChordPlace,
@@ -44,6 +46,7 @@ impl Choice {
         Choice::ChordFrets,
         Choice::ChordRepeat,
         Choice::Font,
+        Choice::ClefChanges,
     ];
 
     /// Its key in the store and the JSON.
@@ -57,6 +60,7 @@ impl Choice {
             Choice::ChordFrets => "chordFrets",
             Choice::ChordRepeat => "chordRepeat",
             Choice::Font => "font",
+            Choice::ClefChanges => "clefChanges",
         }
     }
 
@@ -70,6 +74,7 @@ impl Choice {
             Choice::ChordFrets => &["4", "5", "6"],
             Choice::ChordRepeat => &["diagram", "name", "nothing"],
             Choice::Font => &["sans", "serif"],
+            Choice::ClefChanges => &["before", "after"],
         }
     }
 
@@ -83,6 +88,7 @@ impl Choice {
             Choice::ChordFrets => "5",
             Choice::ChordRepeat => "diagram",
             Choice::Font => "sans",
+            Choice::ClefChanges => "before",
         }
     }
 }

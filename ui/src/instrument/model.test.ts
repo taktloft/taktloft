@@ -15,6 +15,7 @@ import {
   notesAtCursor,
   notesPlaying,
   placeOnStrings,
+  roomFor,
   sameShown,
   stringY,
   whitesBelow,
@@ -177,5 +178,22 @@ describe("the drum kit", () => {
     expect(kick && usualSound(kick, new Set())).toBe(36);
     const cowbell = { midi: 56, name: "Cowbell (hit)" };
     expect(otherSounds([{ midi: 38, name: "Snare (hit)" }, cowbell, cowbell])).toEqual([{ midi: 56, name: "Cowbell" }]);
+  });
+});
+
+describe("the room for a drawing", () => {
+  const least = { width: 100, height: 50 };
+  const room = (width: number, height: number) => Object.values(roomFor({ width, height, bar: 10 }, least));
+
+  it("is all of it where the drawing fits", () => {
+    expect(room(100, 50)).toEqual([100, 50]);
+  });
+  it("leaves out only the scrollbar that is needed", () => {
+    expect(room(99, 60)).toEqual([99, 50]);
+    expect(room(110, 49)).toEqual([100, 49]);
+  });
+  it("leaves out both where one makes the other needed", () => {
+    expect(room(99, 59)).toEqual([89, 49]);
+    expect(room(109, 49)).toEqual([99, 39]);
   });
 });

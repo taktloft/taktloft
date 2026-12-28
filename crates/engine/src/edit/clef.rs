@@ -4,14 +4,19 @@
 //! Setting the clef (#177) of the cursor's bar, or of the selected bars.
 
 use document::Op;
-use model::{BarClef, Clef, InstrumentKind, Score, Staff, Track};
+use model::{BarClef, Clef, InstrumentKind, Score, Staff, Switch, Track};
 
 use super::cursor::staff_of;
 use super::selection::master_range;
 use super::{CursorRef, Problem, Selection};
 
-/// The clef of the cursor's bar as it is written, and how many octaves above it the notes
-/// sound; `None` where no five-line staff with pitches is shown.
+/// Whether a track's clefs show that it is written an octave higher than it sounds (#823).
+fn shows_eight(score: &Score, track: &Track) -> bool {
+    track.instrument.written_octave_up() && score.stylesheet.switch(Switch::GuitarClefEight)
+}
+
+/// The clef of the cursor's bar and how many octaves its sign says that the notes sound above
+/// it, both as the staff shows them; `None` where no five-line staff with pitches is shown.
 pub(crate) fn at(score: &Score, cursor: &CursorRef) -> Option<(Clef, i32)> {
     let (track, _) = staff_of(score, cursor.staff)?;
     let kind = track.instrument.kind;
@@ -22,12 +27,12 @@ pub(crate) fn at(score: &Score, cursor: &CursorRef) -> Option<(Clef, i32)> {
     let clef = super::locate(score, cursor.staff, cursor.bar)?
         .bar
         .bar_clef();
-    let octaves = clef.octaves(track.instrument.written_octave_up());
+    let octaves = clef.octaves(shows_eight(score, track));
     Some((clef.clef, octaves))
 }
 
 /// Gives bars the clef: several selected ones, else the cursor's bar and, `until_next`, the ones
-/// after it up to the next clef change. `octaves`: how far above the written notes it sounds.
+/// after it up to the next clef change. `octaves`: what its sign says, as [`at`] has it.
 pub(crate) fn set(
     score: &Score,
     cursor: &CursorRef,
@@ -35,7 +40,7 @@ pub(crate) fn set(
     (clef, octaves): (Clef, i32),
     until_next: bool,
 ) -> Result<Vec<Op>, Problem> {
-    let of = |track: &Track| BarClef::sounding(clef, octaves, track.instrument.written_octave_up());
+    let of = |track: &Track| BarClef::sounding(clef, octaves, shows_eight(score, track));
     let op = |staff: &Staff, bar, clef| Op::SetBarClef {
         staff: staff.id,
         bar,

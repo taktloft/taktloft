@@ -12,15 +12,15 @@ What is where in the song (4/4):
 
 | Bar | Guitar | Cello |
 | --- | --- | --- |
-| 1 | treble clef with an 8 below | bass clef |
+| 1 | plain treble clef | bass clef |
 | 2 | 8va over the whole bar, into bar 3; a text and a fermata above it | |
 | 3 | 8va on the first and the last beat | tenor clef |
 | 4 | 8va on the first beat, 15ma on the last two | treble clef |
 | 5 | low notes, a repeat end | treble clef with an 8 above |
-| 6 | plain treble clef | alto clef |
+| 6 | treble clef with an 8 above | alto clef |
 | 7 | 8vb below, with a crescendo | alto clef with an 8 below |
 | 8 | 15mb below | bass clef with an 8 below |
-| 9 | treble clef with an 8 below | bass clef |
+| 9 | plain treble clef | bass clef |
 
 ## Clefs (#177)
 
@@ -31,8 +31,13 @@ What is where in the song (4/4):
 - [ ] Click in the guitar's bar 2, **Edit → Bar**, click the clef, set **A change reaches** to *this
       bar only* and choose *Bass*: only bar 2 changes, and bar 3 starts with the treble clef
       again. The frets in the tab are the same.
-- [ ] Set **A change reaches** to *up to the next change* and the clef of bar 1 to *Treble*: bars 1
+- [ ] Set **A change reaches** to *up to the next change* and the clef of bar 1 to *Treble, 8 above*: bars 1
       to 5 change, and the clef in front of bar 6 is gone.
+- [ ] **View → Page and style → Notation → Clefs** (#823): *Clef changes* → *After the bar line*: the small
+      clefs stand behind their bar lines. A line that starts with a new clef has only the full one, and
+      the line before doesn't announce it. Back to *Before the bar line*.
+- [ ] There, switch on *8 at the clef of guitars and basses*: the guitar's clefs have an 8 below, the one in
+      bar 6 is plain. The cello and all notes stay. Switch it off again.
 - [ ] Select bars 2 to 4 in both tracks and choose *Tenor*: these bars change in both.
 - [ ] Click a drum track in another song: the **Bar** tab shows no clef.
 
@@ -52,9 +57,7 @@ What is where in the song (4/4):
 
 ## Only you can check
 
-- [ ] Open `clefs.gp` in Guitar Pro 8. The clefs and signs are the same as in Taktloft. Look at bar 6 of
-      the guitar: Taktloft reads a clef's octave sign as counted from the guitar's usual writing, so
-      8va makes it a plain treble clef and the notes stand an octave lower than in bar 1. This is how
-      other projects read the file; Guitar Pro itself has not been asked.
+- [ ] Open `clefs.gp` in Guitar Pro 8. The clefs and signs are the same as in Taktloft, also
+      the guitar's in bars 1 and 6.
 - [ ] Open `clefs.musicxml` in MuseScore 4 or Dorico: the same clefs, signs and sounding notes.
 - [ ] Open your own Guitar Pro songs with octave signs or clef changes.

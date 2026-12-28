@@ -25,7 +25,8 @@ impl<'a> Builder<'a, '_> {
             _ => Some(master.time_signature),
         };
         let free = feel::free_time_begins(score, self.index);
-        let clef_width = if show_clef { CLEF_WIDTH } else { 0.0 };
+        let clef_change = self.starting_clef_room();
+        let clef_width = if show_clef { CLEF_WIDTH } else { clef_change };
         let key_width = key.map_or(0.0, key_signature_width);
         // Room for the master time signature, and for the time signature of a meter region's
         // local bar that starts with this column.
@@ -51,7 +52,7 @@ impl<'a> Builder<'a, '_> {
         let time_x = key_x + key_width;
         let width = if self.index == 0 {
             repeat_x + repeat_width
-        } else if key_width + time_width > 0.0 {
+        } else if clef_width + key_width + time_width > 0.0 {
             time_x + time_width
         } else {
             repeat_width
@@ -117,10 +118,10 @@ impl<'a> Builder<'a, '_> {
                 let cell = staff * events + event;
                 let clef = match self.cx.layout.staves[staff].kind {
                     StaffKind::Standard => self.local_clef_room(index),
-                    _ => 0.0,
+                    _ => (0.0, 0.0),
                 };
-                lefts[cell] = max_or(lefts[cell], 0.6 + clef);
-                rights[cell] = max_or(rights[cell], local_bar_reach(self.style(), bar));
+                lefts[cell] = max_or(lefts[cell], 0.6 + clef.0);
+                rights[cell] = max_or(rights[cell], local_bar_reach(self.style(), bar) + clef.1);
             }
         }
 

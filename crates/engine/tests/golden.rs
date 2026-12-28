@@ -61,6 +61,7 @@ enum Song {
     Demo,
     /// `fixtures/clefs.rs`.
     Clefs,
+    ClefsAfter,
     /// `fixtures/collisions.rs`.
     Collisions,
     /// `fixtures/graces.rs`.
@@ -137,6 +138,12 @@ const CASES: &[Case] = &[
         song: Song::Clefs,
         part: Part::Systems(90.0, 0..4),
     },
+    // The same with the clefs after the bar line, and an 8 at the guitar's.
+    Case {
+        name: "clefs-after",
+        song: Song::ClefsAfter,
+        part: Part::Systems(90.0, 0..4),
+    },
     file("dead-notes", "gp/dead.gp"),
     file("drums", "gp5/percussion-all.gp5"),
     file("fermatas", "gp/fermata.gp"),
@@ -185,6 +192,13 @@ fn score(case: &Case) -> Score {
         Song::File(file) => file,
         Song::Demo => return engine::demo::score(),
         Song::Clefs => return clefs::score(),
+        Song::ClefsAfter => {
+            let mut score = clefs::score();
+            let style = &mut score.stylesheet;
+            style.set_choice(Choice::ClefChanges, "after");
+            style.set_switch(Switch::GuitarClefEight, true);
+            return score;
+        }
         Song::Collisions => return collisions::score(),
         Song::Graces => return graces::score(),
         Song::GuitarMarks => return guitar_marks::score(),
