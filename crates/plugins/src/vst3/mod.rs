@@ -285,16 +285,16 @@ impl Vst3Plugin {
             }
             let mut pairs = crate::OutputPairs::default();
             if info.kind == crate::Kind::Instrument {
-                for (i, &arr) in outputs.arrangements.iter().enumerate() {
-                    if Some(i) == outputs.main
-                        || component.activateBus(kAudio as i32, kOutput as i32, i as i32, 1)
+                let active =
+                    crate::activate_outputs(outputs.arrangements.len(), outputs.main, |i, on| {
+                        component.activateBus(kAudio as i32, kOutput as i32, i as i32, on.into())
                             == kResultOk
-                    {
-                        pairs.add(i, channels(arr), outputs.main, &outputs.names[i]);
-                    }
+                    });
+                for i in active {
+                    let count = channels(outputs.arrangements[i]);
+                    pairs.add(i, count, outputs.main, &outputs.names[i]);
                 }
-            }
-            if let Some(m) = outputs.main {
+            } else if let Some(m) = outputs.main {
                 component.activateBus(kAudio as i32, kOutput as i32, m as i32, 1);
             }
             let event_inputs = component.getBusCount(kEvent as i32, kInput as i32);

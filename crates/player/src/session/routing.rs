@@ -145,6 +145,20 @@ impl Console {
     pub(super) fn has(&self, id: usize) -> bool {
         self.buses.iter().any(|b| b.id == id)
     }
+    /// Whether `id` is the strip of an instrument's separate output that isn't in use: the
+    /// track's "separate outputs" are off, so the strip isn't shown and must not sound. Many
+    /// synths send their parts to them all the time, besides the main output, where neither the
+    /// track's volume, mute and solo nor the plugin's own volume would reach them (#695).
+    fn unused_output(&self, id: usize) -> bool {
+        self.buses
+            .iter()
+            .find(|b| b.id == id)
+            .and_then(|b| b.port.as_ref())
+            .is_some_and(|p| p.pair < 128 && !self.separate_outputs(p.track))
+    }
+    fn separate_outputs(&self, track: usize) -> bool {
+        self.styles.iter().any(|v| v.id == track && v.all_outputs)
+    }
     fn build(&self, s: &Session) -> Result<audio::Routing, String> {
         if self.buses.len() > BUS_COUNT || self.sends.len() > 256 {
             return Err("Routing capacity exceeded".into());
@@ -160,7 +174,7 @@ impl Console {
             {
                 return Err("Invalid automation".into());
             }
-            if p.points.is_empty() {
+            if p.points.is_empty() || self.unused_output(p.track) {
                 continue;
             }
             let count = counts.entry((p.track, p.insert)).or_insert(0);
@@ -226,6 +240,9 @@ impl Console {
             {
                 return Err("Invalid bus".into());
             }
+            if self.unused_output(bus.id) {
+                continue;
+            }
             if bus.solo {
                 r.solo_buses.push(bus.id);
             }
@@ -259,6 +276,9 @@ impl Console {
                 || !(to < s.tracks || to == MASTER || self.has(to))
             {
                 return Err("Unknown routing channel".into());
+            }
+            if self.unused_output(link.from) || self.unused_output(link.to) {
+                continue;
             }
             if let Some(id) = link.key
                 && !s.player.as_ref().is_some_and(|p| {
@@ -412,7 +432,9 @@ impl Session {
         let routing_changed = new.parameters != self.console.parameters
             || new.inputs != self.console.inputs
             || new.buses != self.console.buses
-            || new.sends != self.console.sends;
+            || new.sends != self.console.sends
+            || (0..self.tracks)
+                .any(|t| new.separate_outputs(t) != self.console.separate_outputs(t));
         self.update_console(new, routing_changed)?;
         self.write_settings();
         Ok(())
@@ -561,6 +583,16 @@ impl Session {
                     pan: 0.,
                     mute: false,
                 });
+                // Into the instrument's track, whose volume, mute and solo then cover it; the
+                // strip's output menu can send it elsewhere.
+                next.sends.push(Link {
+                    from: id,
+                    to: track,
+                    key: None,
+                    db: 0.,
+                    group: true,
+                    pre: false,
+                });
             }
         }
         self.apply_console(next)
@@ -680,6 +712,33 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An instrument with a separate output, as `sync_returns` sets its strip up.
+    fn console(all_outputs: bool) -> Console {
+        serde_json::from_value(serde_json::json!({
+            "styles": [{"id": 1, "allOutputs": all_outputs}],
+            "buses": [{"id": BUS_BASE + 16, "name": "Scene A", "db": 0.0, "pan": 0.0,
+                "mute": false, "solo": true, "port": {"track": 1, "pair": 0, "label": "Scene A"}}],
+            "sends": [{"from": BUS_BASE + 16, "to": 1, "key": null, "db": 0.0, "group": true}]
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn separate_outputs_sound_only_when_switched_on_and_then_through_the_track() {
+        let score = engine::demo::score();
+        let mut session = Session::new(None, Default::default());
+        session.open_song(&score, None);
+        // Off: nothing of the strip reaches the mix, not even its forgotten solo (#695).
+        let off = console(false).build(&session).unwrap();
+        assert!(off.buses.is_empty() && off.sends.is_empty());
+        assert!(off.returns.is_empty() && off.solo_buses.is_empty());
+        let on = console(true).build(&session).unwrap();
+        assert_eq!(on.returns, [(BUS_BASE + 16, 1, 0, true)]);
+        assert_eq!((on.sends[0].to, on.sends[0].group), (1, true));
+        assert!(on.compile(score.tracks.len() + 1).unwrap().is_some());
+        assert!(console(true).separate_outputs(1) && !console(true).separate_outputs(0));
+    }
 
     #[test]
     fn switch_points_are_binary_and_hold_until_the_next_point() {

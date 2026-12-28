@@ -5,9 +5,15 @@
 //! (`ui/scripts/inserts.mjs`, `mixer.mjs`) and the player's tests need a plugin to insert,
 //! and no plugin may be assumed on a test machine. Build it with
 //! `cargo build -p testplugin`, then copy `target/debug/libtestplugin.so` to a folder named
-//! in `CLAP_PATH` as `Taktloft Test Gain.clap`.
+//! in `CLAP_PATH` as `Taktloft Test Gain.clap`. The same file has an instrument with separate
+//! outputs, "Taktloft Test Scenes" (`synth.rs`).
 
+use std::ffi::CStr;
+
+use clack_plugin::entry::prelude::*;
 use clack_plugin::prelude::*;
+
+mod synth;
 
 pub struct TestGain;
 
@@ -20,24 +26,11 @@ impl Plugin for TestGain {
     type MainThread<'a> = ();
 }
 
-impl DefaultPluginFactory for TestGain {
-    fn get_descriptor() -> PluginDescriptor {
-        use clack_plugin::plugin::features::{AUDIO_EFFECT, STEREO, UTILITY};
-        PluginDescriptor::new("de.strassan.taktloft.test-gain", "Taktloft Test Gain")
-            .with_vendor("Taktloft tests")
-            .with_features([AUDIO_EFFECT, UTILITY, STEREO])
-    }
-
-    fn new_shared(_host: HostSharedHandle<'_>) -> Result<Self::Shared<'_>, PluginError> {
-        Ok(())
-    }
-
-    fn new_main_thread<'a>(
-        _host: HostMainThreadHandle<'a>,
-        _shared: &'a Self::Shared<'a>,
-    ) -> Result<Self::MainThread<'a>, PluginError> {
-        Ok(())
-    }
+fn gain_descriptor() -> PluginDescriptor {
+    use clack_plugin::plugin::features::{AUDIO_EFFECT, STEREO, UTILITY};
+    PluginDescriptor::new("de.strassan.taktloft.test-gain", "Taktloft Test Gain")
+        .with_vendor("Taktloft tests")
+        .with_features([AUDIO_EFFECT, UTILITY, STEREO])
 }
 
 pub struct Processor;
@@ -83,4 +76,51 @@ impl<'a> PluginAudioProcessor<'a, (), ()> for Processor {
     }
 }
 
-clack_export_entry!(SinglePluginEntry<TestGain>);
+/// Both plugins of the file.
+struct Factory([PluginDescriptor; 2]);
+
+impl PluginFactoryImpl for Factory {
+    fn plugin_count(&self) -> u32 {
+        self.0.len() as u32
+    }
+
+    fn plugin_descriptor(&self, index: u32) -> Option<&PluginDescriptor> {
+        self.0.get(index as usize)
+    }
+
+    fn create_plugin<'a>(&'a self, host: HostInfo<'a>, id: &CStr) -> Option<PluginInstance<'a>> {
+        let [gain, scenes] = &self.0;
+        if Some(id) == gain.id() {
+            Some(PluginInstance::new::<TestGain>(
+                host,
+                gain,
+                |_| Ok(()),
+                |_, _| Ok(()),
+            ))
+        } else if Some(id) == scenes.id() {
+            Some(PluginInstance::new::<synth::TestScenes>(
+                host,
+                scenes,
+                |_| Ok(()),
+                |_, _| Ok(synth::Main),
+            ))
+        } else {
+            None
+        }
+    }
+}
+
+struct TestEntry(PluginFactoryWrapper<Factory>);
+
+impl Entry for TestEntry {
+    fn new(_: Option<&CStr>) -> Result<Self, EntryLoadError> {
+        let plugins = [gain_descriptor(), synth::descriptor()];
+        Ok(TestEntry(PluginFactoryWrapper::new(Factory(plugins))))
+    }
+
+    fn declare_factories<'a>(&'a self, builder: &mut EntryFactories<'a>) {
+        builder.register_factory(&self.0);
+    }
+}
+
+clack_export_entry!(TestEntry);

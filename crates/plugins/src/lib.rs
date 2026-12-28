@@ -509,6 +509,37 @@ mod tests {
         assert_eq!(pairs.mono_outputs(Some(0), &buffers), 0b1001);
     }
 
+    /// A plugin that takes its main output with both scenes or with none (as Surge XT), and
+    /// ends up with the layout it accepted last.
+    #[test]
+    fn the_main_output_stays_on_when_a_plugin_refuses_single_extra_ones() {
+        let (mut wanted, mut layout, mut first) = ([false; 3], [false; 3], None);
+        let on = activate_outputs(3, Some(0), |i, on| {
+            first.get_or_insert(i);
+            wanted[i] = on;
+            let accepted = wanted[1] == wanted[2];
+            if accepted {
+                layout = wanted;
+            }
+            accepted
+        });
+        assert_eq!(first, Some(0));
+        assert_eq!(on, [0, 1, 2]);
+        assert_eq!(layout, [true; 3]);
+    }
+
+    #[test]
+    fn an_output_that_stays_refused_is_switched_off_again() {
+        let mut calls = Vec::new();
+        let on = activate_outputs(3, Some(1), |i, on| {
+            calls.push((i, on));
+            i != 2
+        });
+        assert_eq!(on, [0, 1]);
+        assert_eq!(calls.last(), Some(&(2, false)));
+        assert_eq!(activate_outputs(0, None, |_, _| true), Vec::<usize>::new());
+    }
+
     fn info(format: Format, name: &str) -> PluginInfo {
         PluginInfo {
             format,
@@ -536,6 +567,34 @@ mod tests {
         assert_eq!(select(&list, "clap:effects").len(), 1);
         assert!(select(&list, "dragonfly").is_empty());
     }
+}
+
+/// Switches on an instrument's outputs with `activate` (bus, on) and returns the buses that
+/// are on, in order. The main one comes first, so that it is on whatever the plugin says about
+/// the others. Many plugins (JUCE's wrapper asks them for every layout) only take some
+/// combinations: Surge XT's two scene outputs work together, but not one alone. So an output
+/// that was refused gets a second try when the others are on, and one that stays refused is
+/// switched off again.
+fn activate_outputs(
+    count: usize,
+    main: Option<usize>,
+    mut activate: impl FnMut(usize, bool) -> bool,
+) -> Vec<usize> {
+    if let Some(main) = main {
+        activate(main, true);
+    }
+    let extra: Vec<usize> = (0..count).filter(|&i| Some(i) != main).collect();
+    let mut on: Vec<bool> = extra.iter().map(|&i| activate(i, true)).collect();
+    for (&i, on) in extra.iter().zip(&mut on).filter(|(_, on)| !**on) {
+        *on = activate(i, true);
+        if !*on {
+            activate(i, false);
+        }
+    }
+    let on = extra.iter().zip(on).filter(|(_, on)| *on).map(|(&i, _)| i);
+    let mut all: Vec<usize> = main.into_iter().chain(on).collect();
+    all.sort_unstable();
+    all
 }
 
 /// Physical output bus and first channel for each additional stereo strip.
