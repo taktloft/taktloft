@@ -69,6 +69,9 @@ await page.waitForTimeout(500);
 // The mixer is the second tab under the track overview: bring it to the front.
 await page.evaluate(() => window.taktloft.dock.show("mixer"));
 await page.waitForTimeout(400);
+// Tall enough for full strips, whatever height the fonts of this machine need.
+await page.evaluate(() => window.taktloft.dock.api.getPanel("mixer").group.api.setSize({ height: 600 }));
+await page.locator('.console.mixer[data-view="full"]').waitFor();
 const json = (path) => page.evaluate((p) => fetch(p).then((r) => r.json()), path);
 
 // ---- The insert rack ---------------------------------------------------------------------

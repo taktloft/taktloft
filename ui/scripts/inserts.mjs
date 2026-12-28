@@ -54,6 +54,9 @@ await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 
 // The mixer is the second tab under the track overview: bring it to the front.
 await page.evaluate(() => window.taktloft.dock.show("mixer"));
 await page.waitForTimeout(400);
+// Tall enough for full strips.
+await page.evaluate(() => window.taktloft.dock.api.getPanel("mixer").group.api.setSize({ height: 600 }));
+await page.locator('.console.mixer[data-view="full"]').waitFor();
 
 const fx = page.locator('.channel-strip[data-track="0"] .rack-more');
 check((await popover.count()) === 0, "the inserts popover starts closed");
