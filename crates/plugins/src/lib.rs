@@ -492,81 +492,6 @@ pub fn short_path(path: &Path) -> String {
         .unwrap_or_else(|| path.display().to_string())
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn mono_mask_follows_declared_main_and_aux_outputs_even_when_silent() {
-        let mut pairs = OutputPairs::default();
-        let buffers = vec![vec![vec![]; 1], vec![vec![]; 2], vec![vec![]; 3]];
-        for (bus, channels) in buffers.iter().enumerate() {
-            pairs.add(bus, channels.len(), Some(0), "Kit");
-        }
-        // Main mono, then stereo, stereo and the unpaired last output.
-        assert_eq!(pairs.mono_outputs(Some(0), &buffers), 0b1001);
-    }
-
-    /// A plugin that takes its main output with both scenes or with none (as Surge XT), and
-    /// ends up with the layout it accepted last.
-    #[test]
-    fn the_main_output_stays_on_when_a_plugin_refuses_single_extra_ones() {
-        let (mut wanted, mut layout, mut first) = ([false; 3], [false; 3], None);
-        let on = activate_outputs(3, Some(0), |i, on| {
-            first.get_or_insert(i);
-            wanted[i] = on;
-            let accepted = wanted[1] == wanted[2];
-            if accepted {
-                layout = wanted;
-            }
-            accepted
-        });
-        assert_eq!(first, Some(0));
-        assert_eq!(on, [0, 1, 2]);
-        assert_eq!(layout, [true; 3]);
-    }
-
-    #[test]
-    fn an_output_that_stays_refused_is_switched_off_again() {
-        let mut calls = Vec::new();
-        let on = activate_outputs(3, Some(1), |i, on| {
-            calls.push((i, on));
-            i != 2
-        });
-        assert_eq!(on, [0, 1]);
-        assert_eq!(calls.last(), Some(&(2, false)));
-        assert_eq!(activate_outputs(0, None, |_, _| true), Vec::<usize>::new());
-    }
-
-    fn info(format: Format, name: &str) -> PluginInfo {
-        PluginInfo {
-            format,
-            path: PathBuf::from(name),
-            id: String::new(),
-            name: name.to_string(),
-            vendor: String::new(),
-            version: String::new(),
-            kind: Kind::Effect,
-            categories: String::new(),
-        }
-    }
-
-    #[test]
-    fn select_prefers_exact_names_and_honours_the_format() {
-        let list = vec![
-            info(Format::Clap, "Surge XT"),
-            info(Format::Vst3, "Surge XT"),
-            info(Format::Clap, "Surge XT Effects"),
-        ];
-        assert_eq!(select(&list, "surge xt").len(), 2);
-        let vst3 = select(&list, "vst3:Surge XT");
-        assert_eq!(vst3.len(), 1);
-        assert_eq!(vst3[0].format, Format::Vst3);
-        assert_eq!(select(&list, "clap:effects").len(), 1);
-        assert!(select(&list, "dragonfly").is_empty());
-    }
-}
-
 /// Switches on an instrument's outputs with `activate` (bus, on) and returns the buses that
 /// are on, in order. The main one comes first, so that it is on whatever the plugin says about
 /// the others. Many plugins (JUCE's wrapper asks them for every layout) only take some
@@ -653,5 +578,80 @@ impl OutputPairs {
         let &(bus, c) = self.ports.get(index)?;
         let b = buffers.get(bus)?;
         Some((b.get(c)?, b.get(c + 1).unwrap_or(&b[c])))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mono_mask_follows_declared_main_and_aux_outputs_even_when_silent() {
+        let mut pairs = OutputPairs::default();
+        let buffers = vec![vec![vec![]; 1], vec![vec![]; 2], vec![vec![]; 3]];
+        for (bus, channels) in buffers.iter().enumerate() {
+            pairs.add(bus, channels.len(), Some(0), "Kit");
+        }
+        // Main mono, then stereo, stereo and the unpaired last output.
+        assert_eq!(pairs.mono_outputs(Some(0), &buffers), 0b1001);
+    }
+
+    /// A plugin that takes its main output with both scenes or with none (as Surge XT), and
+    /// ends up with the layout it accepted last.
+    #[test]
+    fn the_main_output_stays_on_when_a_plugin_refuses_single_extra_ones() {
+        let (mut wanted, mut layout, mut first) = ([false; 3], [false; 3], None);
+        let on = activate_outputs(3, Some(0), |i, on| {
+            first.get_or_insert(i);
+            wanted[i] = on;
+            let accepted = wanted[1] == wanted[2];
+            if accepted {
+                layout = wanted;
+            }
+            accepted
+        });
+        assert_eq!(first, Some(0));
+        assert_eq!(on, [0, 1, 2]);
+        assert_eq!(layout, [true; 3]);
+    }
+
+    #[test]
+    fn an_output_that_stays_refused_is_switched_off_again() {
+        let mut calls = Vec::new();
+        let on = activate_outputs(3, Some(1), |i, on| {
+            calls.push((i, on));
+            i != 2
+        });
+        assert_eq!(on, [0, 1]);
+        assert_eq!(calls.last(), Some(&(2, false)));
+        assert_eq!(activate_outputs(0, None, |_, _| true), Vec::<usize>::new());
+    }
+
+    fn info(format: Format, name: &str) -> PluginInfo {
+        PluginInfo {
+            format,
+            path: PathBuf::from(name),
+            id: String::new(),
+            name: name.to_string(),
+            vendor: String::new(),
+            version: String::new(),
+            kind: Kind::Effect,
+            categories: String::new(),
+        }
+    }
+
+    #[test]
+    fn select_prefers_exact_names_and_honours_the_format() {
+        let list = vec![
+            info(Format::Clap, "Surge XT"),
+            info(Format::Vst3, "Surge XT"),
+            info(Format::Clap, "Surge XT Effects"),
+        ];
+        assert_eq!(select(&list, "surge xt").len(), 2);
+        let vst3 = select(&list, "vst3:Surge XT");
+        assert_eq!(vst3.len(), 1);
+        assert_eq!(vst3[0].format, Format::Vst3);
+        assert_eq!(select(&list, "clap:effects").len(), 1);
+        assert!(select(&list, "dragonfly").is_empty());
     }
 }
