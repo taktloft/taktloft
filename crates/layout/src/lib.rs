@@ -244,6 +244,9 @@ pub struct Column {
     /// The dynamics its marks were drawn from, to tell after an edit which later column shows
     /// another one ([`Layout::relayout_bar`]).
     pub(crate) dynamics: Vec<VoiceDynamics>,
+    /// The room of the small clef after its left bar line ([`rows::Row::ClefChange`]), which it
+    /// doesn't have where it begins a system.
+    pub(crate) clef_room: f32,
 }
 
 /// The dynamics of one voice with notes in a column.

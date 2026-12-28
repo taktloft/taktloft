@@ -70,8 +70,9 @@ export type KeyJson = {
 export type ClefJson = {
   name: ClefName;
   /**
-   * How many octaves the notes sound above what is written: -1 with a small 8 under the
-   * clef, 2 with a 15 over it.
+   * What its sign says, how many octaves the notes sound above what is written: -1 with a
+   * small 8 under the clef, 2 with a 15 over it. A guitar's plain clef has 0, unless the
+   * stylesheet's `guitarClefEight` is on.
    */
   octaves: number;
 };

@@ -114,6 +114,9 @@ pub enum Switch {
     TabStems,
     /// The word TAB at the start of a tab staff.
     TabClef,
+    /// The 8 below the clef of guitars and basses, which sound an octave lower than written.
+    /// Usual guitar notation, and Guitar Pro, leave it out (#823).
+    GuitarClefEight,
     /// Beams are level instead of following the notes.
     FlatBeams,
     /// The marks for a triplet feel or a groove.
@@ -140,7 +143,7 @@ pub enum Switch {
 
 impl Switch {
     /// Every switch, in the order the stylesheet lists them.
-    pub const ALL: [Switch; 29] = [
+    pub const ALL: [Switch; 30] = [
         Switch::HideTabRhythm,
         Switch::HideChordDiagrams,
         Switch::HideDynamics,
@@ -159,6 +162,7 @@ impl Switch {
         Switch::TabRests,
         Switch::TabStems,
         Switch::TabClef,
+        Switch::GuitarClefEight,
         Switch::FlatBeams,
         Switch::FeelMarks,
         Switch::Hairpins,
@@ -193,6 +197,7 @@ impl Switch {
             Switch::TabRests => "tabRests",
             Switch::TabStems => "tabStems",
             Switch::TabClef => "tabClef",
+            Switch::GuitarClefEight => "guitarClefEight",
             Switch::FlatBeams => "flatBeams",
             Switch::FeelMarks => "feelMarks",
             Switch::Hairpins => "hairpins",
@@ -220,7 +225,8 @@ impl Switch {
             | Switch::DivideSystems
             | Switch::CommonTime
             | Switch::SectionFrame
-            | Switch::FlatBeams => false,
+            | Switch::FlatBeams
+            | Switch::GuitarClefEight => false,
             Switch::BarNumbers
             | Switch::ShowTitle
             | Switch::ShowArtist

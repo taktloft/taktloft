@@ -4,7 +4,7 @@
 // The fretboard: all frets of the staff's strings, the lowest string at the bottom as in the tab.
 
 import { createMemo, createSignal, For, Index, Show } from "solid-js";
-import { fretX, FRETS, neckFret, neckPlace, type NeckShape, noteName, OPEN, stringGap, stringY, wireX } from "./model";
+import { fretX, FRETS, neckFret, neckPlace, type NeckShape, noteName, OPEN, roomFor, stringGap, stringY, wireX } from "./model";
 import { pointIn, type Size, Spot, useReveal } from "./parts";
 import type { InstrumentState } from "./state";
 
@@ -22,14 +22,18 @@ export function Neck(props: { state: InstrumentState; size: Size; left: boolean;
     const used = (state.data()?.beats ?? []).flatMap((b) => b.notes).map((n) => neckFret({ capo: capo() }, n.fret ?? 0));
     return used.reduce((a, b) => Math.max(a, b), FRETS);
   });
-  const neck = createMemo<NeckShape>(() => ({
-    width: Math.max(props.size.width, frets() * FRET_WIDTH),
-    height: Math.max(Math.min(props.size.height, 200), 42 + (tuning().length - 1) * 10),
-    strings: tuning().length,
-    frets: frets(),
-    capo: capo(),
-    left: props.left,
-  }));
+  const neck = createMemo<NeckShape>(() => {
+    const least = { width: frets() * FRET_WIDTH, height: 42 + (tuning().length - 1) * 10 };
+    const room = roomFor(props.size, least);
+    return {
+      width: Math.max(room.width, least.width),
+      height: Math.max(Math.min(room.height, 200), least.height),
+      strings: tuning().length,
+      frets: frets(),
+      capo: capo(),
+      left: props.left,
+    };
+  });
   const spotAt = (string: number, fret: number) => {
     const n = neck();
     const x = fretX(n, neckFret(n, fret));

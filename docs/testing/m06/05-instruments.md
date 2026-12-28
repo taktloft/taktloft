@@ -12,6 +12,8 @@ piano and drums.
 
 - [ ] Click the first note of track 1, press <kbd>F3</kbd>. The fretboard opens under the score: a filled
       **G** on the highest string, fret 3, and a lighter **G** on the lowest string (voice 2).
+- [ ] Drag the panel's upper edge slowly up and down, with a guitar, the keyboard and the drums: nothing
+      flickers, and scrollbars are there only when the panel is very small (#824).
 - [ ] Move the mouse over the neck: a dashed circle with the note's name follows it.
 - [ ] Click the B string at fret 5: an **E**, in the tab too. Click it again: it is gone.
       <kbd>Ctrl</kbd>+<kbd>Z</kbd> twice: the bar is as before.

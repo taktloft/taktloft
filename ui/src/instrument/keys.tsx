@@ -5,12 +5,14 @@
 
 import { createMemo, createSignal, For, onMount, Show } from "solid-js";
 import { m } from "../i18n";
-import { BLACK_HALF, BLACK_HEIGHT, isBlack, keyAt, keyRange, noteName, placeOnStrings, type Shown, whitesBelow } from "./model";
+import { BLACK_HALF, BLACK_HEIGHT, isBlack, keyAt, keyRange, noteName, placeOnStrings, roomFor, type Shown, whitesBelow } from "./model";
 import { pointIn, type Size, Spot, useReveal } from "./parts";
 import type { InstrumentState } from "./state";
 
 /** The narrowest white key; below it the keyboard scrolls. */
 const KEY_WIDTH = 18;
+/** The lowest keyboard; below it, too. */
+const KEY_HEIGHT = 60;
 
 export function Keys(props: { state: InstrumentState; size: Size }) {
   const { state } = props;
@@ -25,9 +27,10 @@ export function Keys(props: { state: InstrumentState; size: Size }) {
   const keys = createMemo(() => Array.from({ length: range()[1] - range()[0] + 1 }, (_, i) => range()[0] + i));
   const whites = createMemo(() => keys().filter((k) => !isBlack(k)));
   const blacks = createMemo(() => keys().filter(isBlack));
-  const white = () => Math.max(props.size.width / whites().length, KEY_WIDTH);
+  const room = createMemo(() => roomFor(props.size, { width: whites().length * KEY_WIDTH, height: KEY_HEIGHT }));
+  const white = () => Math.max(room().width / whites().length, KEY_WIDTH);
   const width = () => white() * whites().length;
-  const height = () => Math.max(60, Math.min(170, props.size.height));
+  const height = () => Math.max(KEY_HEIGHT, Math.min(170, room().height));
   /** The middle of a key. */
   const x = (midi: number) => (whitesBelow(range()[0], midi) + (isBlack(midi) ? 0 : 0.5)) * white();
 

@@ -31,7 +31,8 @@ whammy bar vibrato and the legato slur stand on the beat, wide vibrato and the p
 - `<Beat>`: the same `<Ottavia>` after the stem orientations and right before `<Notes>`, on every beat
   under the sign; there is no start or end. **verified**: test files
 - The clef's octave is added to the track's `<Transpose>` (a guitar has −1 octave there), so 8va on a
-  guitar gives a plain treble clef. **reported**: alphaTab. **unverified**: in Guitar Pro 8
+  guitar cancels it: the notes stand where they sound. Guitar Pro 8 draws a guitar's clef without any 8,
+  and this one with an 8 above. **verified**: `docs/testing/m06/files/clefs.gp`, bar 6 (owner, 2026-12-28)
 
 ### Slashes and guitar techniques, GP7 and GP8
 
@@ -77,10 +78,9 @@ and `tremolo-vibrato.gp`, 2026-12-25; "manual" = the
 
 - What do GP3 to GP5 beat vibratos and rasgueados look like in Guitar Pro 8, how does it draw a thumb's
   golpe, and which way go the strokes of *ppp*?
-- What does Guitar Pro 8 show for an 8va or 8vb clef on a guitar? (Open
-  `docs/testing/m06/files/clefs.gp` in GP8 and look at bar 6.)
 
 ## Changelog
 
 - 2026-12-25: slashes and guitar techniques added (#176, #185).
 - 2026-12-25: created for #177 and #178.
+- 2026-12-28: a guitar's clefs in Guitar Pro 8 (#823). Only that part reviewed.
