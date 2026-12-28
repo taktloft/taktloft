@@ -512,6 +512,7 @@
 }
 .dB-head div {
   display: flex;
+  flex: 1;
   flex-direction: column;
   min-width: 0;
 }
@@ -640,15 +641,7 @@
   height: 28px;
 }
 /* A narrow panel: the detail column folds away; the channel's button opens it over the strips. */
-@container (max-width: 520px) {
-  .mB-body {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .dB {
-    display: none;
-  }
 
-}
 
 /* Mute, solo and phase on a block: one step lighter than the block, as everywhere else. */
 .blk .mix-toggle:not([aria-pressed="true"]) {
@@ -742,9 +735,7 @@
   width: 14px;
   height: 14px;
 }
-.mx-head .mB-open {
-  display: none;
-}
+
 /* A narrow panel: the buttons keep their icons and lose their words (the tooltip names them);
    the compact view's channel button appears, since its detail column folds away. */
 .mx-head.narrow span {
@@ -754,6 +745,71 @@
   width: 28px;
   padding: 0;
 }
-.mx-head.narrow .mB-open {
-  display: inline-flex;
+
+
+/* The header's buttons never wrap: when the tabs need the room, they drop their words (see
+   .narrow) and dockview's own overflow menu lists the tabs that don't fit. */
+.mx-head button {
+  white-space: nowrap;
+  flex: none;
+}
+/* Full strips switched off automatically: the panel is too small for them. The button stays
+   in place, dimmed, and says why; the user's choice comes back when the panel is big enough. */
+.mx-head .view-toggle[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+.mx-tip {
+  position: fixed;
+  z-index: 50;
+  max-width: 260px;
+  padding: 6px 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg3);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.35;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
+}
+/* The compact view's channel column: closed, the strips take the whole width. */
+.mB.column-closed .mB-body {
+  grid-template-columns: minmax(0, 1fr);
+}
+.mB.column-closed .dB {
+  display: none;
+}
+/* A narrow panel: the column opens as a sheet over the strips, from the left. */
+.mB.column-sheet .mB-body {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr);
+}
+.mB.column-sheet .dB {
+  position: absolute;
+  z-index: 5;
+  inset: 0 auto 0 0;
+  width: min(270px, 88%);
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  box-shadow: 6px 0 18px rgb(0 0 0 / 0.35);
+}
+/* dockview's menu of the tabs that don't fit (the "⌄ 2" in a crowded header): #680 never
+   styled it, so it opens see-through. Like the app's other menus (in the app this belongs in
+   shell/dock.css, for every panel group). */
+.dv-tabs-overflow-container {
+  padding: 4px;
+  border: 1px solid var(--border) !important;
+  border-radius: 6px;
+  background: var(--bg2) !important;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
+}
+.dv-tabs-overflow-container .dv-tab {
+  border-radius: 4px;
+  background: transparent !important;
+}
+.dv-tabs-overflow-container .dv-tab:not(:last-child) {
+  border-bottom: none !important;
+}
+.dv-tabs-overflow-container .dv-tab:hover {
+  background: var(--bg3) !important;
 }

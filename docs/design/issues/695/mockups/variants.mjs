@@ -17,9 +17,9 @@ const name = (c) =>
  * actions), shown while the Mixer tab is active: no toolbar row of their own. One toggle
  * between the two views (it replaces #680's section buttons), and the one "+ Bus". In a narrow
  * compact view, the selected channel's button opens its detail column. */
-export const headerActions = (full, sel = "") => `<div class="mx-head track-mix" role="toolbar" aria-label="Mixer">
-  ${full ? "" : `<button type="button" class="mB-open" title="Show ${sel}'s inserts, sends and output">${icon("panel")}<span>${sel}</span></button>`}
-  <button type="button" class="view-toggle" aria-pressed="${full}" title="Full strips: inserts, sends and output on every strip (Ctrl+Shift+M)">${icon(full ? "rows" : "columns")}<span>Full strips</span></button>
+export const headerActions = (full, sel = "", { auto = false, column = true } = {}) => `<div class="mx-head track-mix" role="toolbar" aria-label="Mixer">
+  ${full ? "" : `<button type="button" class="channel-toggle" aria-pressed="${column}" title="${column ? "Hide" : "Show"} ${sel}'s inserts, sends and output">${icon("panel")}<span>${sel}</span></button>`}
+  <button type="button" class="view-toggle" aria-pressed="${full}"${auto ? ' aria-disabled="true"' : ""} title="${auto ? "Full strips need a taller panel: drag its edge up or maximise it" : "Full strips: inserts, sends and output on every strip (Ctrl+Shift+M)"}">${icon(full ? "rows" : "columns")}<span>Full strips</span></button>
   <button type="button" class="add-bus" title="Add a bus">${icon("plus")}<span>Bus</span></button>
 </div>`;
 
@@ -106,7 +106,7 @@ function detail(c) {
     )
     .join("");
   return `<aside class="dB" data-flow-root style="--track-color:${c.color}" aria-label="Channel ${c.name}">
-  <header class="dB-head">${icon(c.icon, "ch-icon")}<div><b>${c.name}</b><small>${c.sub}</small></div></header>
+  <header class="dB-head">${icon(c.icon, "ch-icon")}<div><b>${c.name}</b><small>${c.sub}</small></div><button type="button" class="quiet" title="Hide the channel (the ${c.name} button in the header shows it again)">${icon("x")}</button></header>
   <div class="blk" data-flow="input"><h3>Input</h3>
     <div class="d-grid">
       <span class="d-label">Trim</span><input type="range" class="track-volume" min="0" max="100" value="50" style="--fill:50%" aria-label="Trim"><span class="d-value">${c.trim} dB</span>
@@ -120,9 +120,11 @@ function detail(c) {
 </aside>`;
 }
 
-export function compact() {
+/** `column`: "open" (beside the strips), "closed" (the header's channel button opens it) or
+ * "sheet" (a narrow panel: over the strips, from the left). */
+export function compact({ column = "open" } = {}) {
   const sel = channels.find((c) => c.selected);
-  return `<div class="mx mB track-mix">
+  return `<div class="mx mB track-mix column-${column}">
   <div class="mB-body">
     ${detail(sel)}
     <div class="mB-row"><div class="mB-strips">${channels.map((c) => slim(c)).join("")}</div>${slim(master, true)}</div>
