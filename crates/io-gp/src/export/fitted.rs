@@ -461,6 +461,14 @@ fn strums_say_how_long_and_how_early_they_are() {
     assert!(!says(&text(Rational::ZERO, 0)));
     assert!(says(&text(Rational::ZERO, 1)));
     assert!(says(&text(Rational::new(1, 16), 0)));
+    // Guitar Pro has 1 for a strum on the beat and 0 for one that ends there (#820).
+    let position = |early| {
+        let text = text(Rational::new(1, 16), early);
+        let after = text.split("687935490").nth(1).unwrap().to_string();
+        let float = after.split("<Float>").nth(1).unwrap().to_string();
+        float.split('<').next().unwrap().parse::<f64>().unwrap()
+    };
+    assert_eq!([0, 250, 1000].map(position), [1.0, 0.75, 0.0]);
 }
 
 #[test]

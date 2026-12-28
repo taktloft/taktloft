@@ -141,11 +141,10 @@ and its neighbours (`Gp7To8Importer.ts`, `PartConfiguration.ts`, `../model/Autom
   of real files (2026-11-15) and alphaTab (`Beat.ts`, `MidiFileGenerator.ts _fillBrushInfo`,
   main, 2026-11-15; `GpifParser.ts`, main, 2026-12-23: reads 687935489 as the brush duration,
   not 687935490). Imported since 2026-11-15 (`model::Stroke`).
-- **687935490 is very likely the stroke's position** against the beat: GP8's Brush and Arpeggio
-  windows set "the duration" and "the position"
-  ([manual](https://www.guitar-pro.com/docs/gp8/playeffects/harmonics-percussive-effects/rasgueado-brush-arpeggio),
-  **reported**, 2026-12-23). That this property holds it, and which end is 0, is
-  **unverified**; Taktloft reads 0 as "starts on the beat" (#367).
+- **687935490 is the stroke's position** against the beat: 1 starts it on the beat, 0 ends it there.
+  **verified** in Guitar Pro 8 with a file of ours, which had it the other way round (owner,
+  2026-12-28, #820). GP8's Brush and Arpeggio windows call it "the position"
+  ([manual](https://www.guitar-pro.com/docs/gp8/playeffects/harmonics-percussive-effects/rasgueado-brush-arpeggio)).
 - How alphaTab draws them: brush and arpeggio as a vertical arrow left of the chord, an
   up-stroke's arrowhead at the bottom, a down-stroke's at the top, on standard and tab staves;
   arpeggios as a rotated vibrato wave, brushes as a straight line, and brushes only on the tab;
@@ -303,8 +302,6 @@ main, read 2026-12-24. Nobody has opened a file of it in Guitar Pro yet.
 - Does `Midi` include the capo in Guitar Pro's own files, as in alphaTab's? (needs one with a capo)
 - Bend units, slide and accent bits are known from alphaTab only; confirm against GP8 with a
   file for each (the étude typed into GP8 would do).
-- Is `XProperty 687935490` the stroke's position, and which way does it count? (Two GP8 files with
-  the position at either end. Dead end: a web search for the number, 2026-12-23.)
 - Does Guitar Pro 8 open the files we write (#161), and what does it say about the parts we
   leave at a guess (effect settings, headers)? Only a person with the program can tell.
 - Does GP8 open a file without `ScoreViews/*.gpsv` (as our monster generator writes)?
@@ -326,3 +323,4 @@ main, read 2026-12-24. Nobody has opened a file of it in Guitar Pro yet.
 - 2026-12-24: tremolo picking and trills corrected (#743): the fractions had been noted from memory,
   two of them swapped, and a trill's MIDI note was read as a fret.
 - 2026-12-24: writing files (#161), the capo in `Midi`. The part on importing not checked again.
+- 2026-12-28: the stroke's position verified and corrected (#820). Only that part reviewed.

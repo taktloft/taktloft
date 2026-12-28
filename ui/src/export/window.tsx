@@ -459,10 +459,10 @@ function Window(props: { deps: ExportDeps; start: Choices; closed(focus: boolean
                   </fieldset>
                 </Show>
               </Show>
-              <Show when={format().Options}>
-                {(Options) => {
-                  const Part = Options();
-                  const id = format().id;
+              {/* Keyed: another format has other settings, not the ones that are there (#821). */}
+              <Show when={format().Options && format()} keyed>
+                {({ id, Options: Part }) => {
+                  if (!Part) return null;
                   return (
                     <Part
                       value={optionsOf(id)}

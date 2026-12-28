@@ -88,6 +88,7 @@ export type StylesheetJson = {
   barNumbers: boolean;
   showTitle: boolean;
   showArtist: boolean;
+  showAlbum: boolean;
   showCredits: boolean;
   showTuning: boolean;
   headerFirstPage: boolean;
@@ -139,7 +140,7 @@ export type StylesheetJson = {
 export type StylesheetChange = { [K in keyof StylesheetJson]?: StylesheetJson[K] | null };
 
 /** The stylesheet of a song that sets nothing. */
-export const STYLE_DEFAULTS: StylesheetJson = {"barNumbering":"every","barNumbers":true,"chordFingers":true,"chordFrets":"5","chordListSize":"medium","chordNames":true,"chordOpenMuted":true,"chordPlace":"above","chordRepeat":"diagram","chordSize":"medium","commonTime":false,"divideSystems":false,"feelMarks":true,"flatBeams":false,"font":"sans","footerCenter":"%PAGE%/%PAGES%","footerLeft":"%COPYRIGHT%","footerRight":"","freeTexts":true,"hairpins":true,"headerCenter":"","headerFirstPage":false,"headerLeft":"","headerRight":"","hideChordDiagrams":false,"hideDynamics":false,"hideTabRhythm":false,"hideTempo":false,"landscape":false,"legatoLetters":true,"lyrics":true,"marginBottom":15.0,"marginLeft":15.0,"marginRight":15.0,"marginTop":15.0,"paper":"a4","paperHeight":297.0,"paperWidth":210.0,"pickStrokes":true,"sectionFrame":false,"showArtist":true,"showCredits":true,"showTitle":true,"showTuning":true,"sizeBarNumbers":100.0,"sizeChords":100.0,"sizeCredits":100.0,"sizeFreeText":100.0,"sizeHeaderFooter":100.0,"sizeLyrics":100.0,"sizeSections":100.0,"sizeTempo":100.0,"sizeTitle":100.0,"sizeTrackNames":100.0,"spreadSystems":false,"staffDistance":4.5,"staffSize":7.0,"stretchLastSystem":false,"systemGap":4.0,"tabClef":true,"tabRests":true,"tabStems":true,"techniqueLines":true,"trackDistance":6.0,"trackNames":"every"};
+export const STYLE_DEFAULTS: StylesheetJson = {"barNumbering":"every","barNumbers":true,"chordFingers":true,"chordFrets":"5","chordListSize":"medium","chordNames":true,"chordOpenMuted":true,"chordPlace":"above","chordRepeat":"diagram","chordSize":"medium","commonTime":false,"divideSystems":false,"feelMarks":true,"flatBeams":false,"font":"sans","footerCenter":"%PAGE%/%PAGES%","footerLeft":"%COPYRIGHT%","footerRight":"","freeTexts":true,"hairpins":true,"headerCenter":"","headerFirstPage":false,"headerLeft":"","headerRight":"","hideChordDiagrams":false,"hideDynamics":false,"hideTabRhythm":false,"hideTempo":false,"landscape":false,"legatoLetters":true,"lyrics":true,"marginBottom":15.0,"marginLeft":15.0,"marginRight":15.0,"marginTop":15.0,"paper":"a4","paperHeight":297.0,"paperWidth":210.0,"pickStrokes":true,"sectionFrame":false,"showAlbum":false,"showArtist":true,"showCredits":true,"showTitle":true,"showTuning":true,"sizeBarNumbers":100.0,"sizeChords":100.0,"sizeCredits":100.0,"sizeFreeText":100.0,"sizeHeaderFooter":100.0,"sizeLyrics":100.0,"sizeSections":100.0,"sizeTempo":100.0,"sizeTitle":100.0,"sizeTrackNames":100.0,"spreadSystems":false,"staffDistance":4.5,"staffSize":7.0,"stretchLastSystem":false,"systemGap":4.0,"tabClef":true,"tabRests":true,"tabStems":true,"techniqueLines":true,"trackDistance":6.0,"trackNames":"every"};
 
 // ---- Requests (crates/engine/src/api.rs) ----
 

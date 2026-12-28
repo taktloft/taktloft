@@ -244,6 +244,16 @@ The same measurement found the bundled pianos silent at velocities 57 and 58: th
 modulators take the filter's resonance below 0 dB, where RustySynth's filter is unstable (#734,
 fixed in our copy).
 
+## Dynamics in Surge XT (2026-12-28, #829)
+
+- **Velocity** changes the loudness only as far as the patch's **Amp Vel** slider is turned down: it "has
+  no effect at the maximum position of 0 dB". **reported**:
+  [manual, scene controls](https://surge-synth-team.org/surge-xt/manual/scene-controls/), 2026-12-28.
+- **Expression (CC 11)** is one of the modulators; it does nothing until a patch routes it to a
+  parameter. **reported**:
+  [manual, modulation routing](https://surge-synth-team.org/surge-xt/manual/modulation-routing/), 2026-12-28.
+- A user heard neither dynamics nor swells on it (#829). That fits, but isn't reproduced here.
+
 ## Open questions
 
 - How do the kit's stand-ins and the mix sound? (Listen to `audiocheck kit --tour`.)
@@ -272,3 +282,4 @@ fixed in our copy).
   updated; no new outside facts.
 - 2026-12-23: how loud a velocity is on each of our sound sources (#390); the rest of the note
   unchecked since 2026-12-11.
+- 2026-12-28: velocity and expression in Surge XT (#829). The rest not reviewed.
