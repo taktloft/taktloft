@@ -4,10 +4,10 @@
 //! Plugin inserts (VST3 and CLAP effects) on tracks and on the master.
 //!
 //! ```text
-//!  main thread (Player) â”€â”€requestsâ”€â”€â–¶ plugin host thread: owns every `plugins::Plugin`,
-//!        â”‚                             loads/unloads them, opens editors, runs the
-//!        â”‚ Insert (processor)          plugins' main loop (windows, timers, callbacks)
-//!        â–¼
+//!  main thread (Player) ──requests──▶ plugin host thread: owns every `plugins::Plugin`,
+//!        │                             loads/unloads them, opens editors, runs the
+//!        │ Insert (processor)          plugins' main loop (windows, timers, callbacks)
+//!        ▼
 //!  audio thread: the processors, in `Track::inserts`
 //! ```
 //!
@@ -36,7 +36,8 @@
 //! The built-in amp ("Taktloft Amp", [`crate::ampinsert`]) is an insert too: it has no plugin
 //! on the host thread, its processor is made here, and its settings are structured values
 //! that are saved with the song rather than a state blob (issue #382). Its latency is
-//! compensated by the guitar sequences ([`Inserts::latency`]).
+//! compensated by the guitar sequences ([`Inserts::latency`]); on a bus, where no sequence
+//! can start early, the graph delays the other channels instead.
 //!
 //! The Windows desktop isolates external plugins. A shared fault flag lets the UI report a failed worker.
 
@@ -766,7 +767,7 @@ impl Inserts {
             return Err(format!("at most {MAX_INSERTS} inserts per track"));
         }
         self.rate = Some(rate);
-        let (handle, processor) = AmpHandle::new(settings, rate)?;
+        let (handle, processor) = AmpHandle::new(settings, rate, audio::is_bus(track))?;
         let id = keep.unwrap_or_else(|| {
             self.next_amp += 1;
             self.next_amp - 1

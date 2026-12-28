@@ -793,7 +793,9 @@ impl Player {
         let Some(timeline) = &self.timeline else {
             return Status::Stopped;
         };
-        let t = position(engine) as f64 / self.sample_rate - engine.output_latency();
+        // What is heard now: rendered this much earlier.
+        let late = engine.delay() as f64 / self.sample_rate + engine.output_latency();
+        let t = position(engine) as f64 / self.sample_rate - late;
         if timeline.looping.is_none() && t >= timeline.end {
             engine.pause();
             self.timeline = None;
@@ -871,10 +873,23 @@ impl Player {
         plan: Option<Box<audio::RoutePlan>>,
         routes: audio::Routing,
     ) -> bool {
-        if let Some(engine) = &mut self.engine
-            && !engine.route(plan)
-        {
-            return false;
+        if let Some(engine) = &mut self.engine {
+            // Effects on a strip that wasn't in use when the engine started (an instrument's
+            // separate outputs, just switched on) are still parked: they go in first.
+            for &(id, _, _) in &routes.buses {
+                let mut parked = self.inserts.take_parked(id).into_iter();
+                while let Some(insert) = parked.next() {
+                    let index = self.inserts.find(insert.id).map_or(usize::MAX, |(_, i)| i);
+                    if let Err(back) = engine.add_insert(id, index, insert) {
+                        self.inserts.park(back);
+                        parked.for_each(|i| self.inserts.park(i));
+                        return false;
+                    }
+                }
+            }
+            if !engine.route(plan) {
+                return false;
+            }
         }
         self.routes = routes;
         true

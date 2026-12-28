@@ -31,7 +31,7 @@ mod output;
 mod presets;
 mod recue;
 mod session;
-mod swells;
+pub(crate) mod swells;
 mod timeline;
 mod track_sounds;
 mod trainer;

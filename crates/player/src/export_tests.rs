@@ -369,3 +369,96 @@ fn a_job_reports_how_it_goes() {
         r#"{"state":"failed","error":"disk full"}"#
     );
 }
+
+/// Counts up from 1 on every frame, or holds what goes through it back by some frames.
+enum Signal {
+    Ramp(u32),
+    Late(std::collections::VecDeque<(f32, f32)>),
+}
+
+impl audio::Processor for Signal {
+    fn name(&self) -> &str {
+        "test signal"
+    }
+    fn latency_frames(&self) -> Option<u32> {
+        match self {
+            Signal::Ramp(_) => Some(0),
+            Signal::Late(line) => Some(line.len() as u32),
+        }
+    }
+    fn process(&mut self, _: &[audio::Event], left: &mut [f32], right: &mut [f32]) {
+        for (l, r) in left.iter_mut().zip(right) {
+            match self {
+                Signal::Ramp(n) => {
+                    *n += 1;
+                    (*l, *r) = (*n as f32, -(*n as f32));
+                }
+                Signal::Late(line) => {
+                    line.push_back((*l, *r));
+                    (*l, *r) = line.pop_front().unwrap();
+                }
+            }
+        }
+    }
+    fn into_any(self: Box<Self>) -> Box<dyn std::any::Any + Send> {
+        self
+    }
+}
+
+/// Effects that take their time (a lookahead) don't move the music in the file: neither the
+/// mix, which also waits for the master's, nor the tracks' own files, which don't.
+#[test]
+fn an_export_starts_where_the_song_does_whatever_the_effects_delay() {
+    let late = |id, frames| {
+        let line = std::iter::repeat_n((0.0, 0.0), frames).collect();
+        audio::Insert::new(id, Box::new(Signal::Late(line)))
+    };
+    let track = |inserts| audio::Track {
+        name: String::new(),
+        instrument: Box::new(Signal::Ramp(0)),
+        inserts,
+        sequence: audio::Sequence::default(),
+        gain: 1.0,
+    };
+    let bus = audio::BUS_BASE;
+    let routes = audio::Routing {
+        buses: vec![(bus, 1.0, 1.0)],
+        ..Default::default()
+    };
+    // Shorter and longer than a block, and with the graph's other way of mixing.
+    for (on_track, on_master, routed) in [
+        (0, 0, false),
+        (300, 700, false),
+        (3 * BLOCK, 5, false),
+        (300, 700, true),
+    ] {
+        for wanted in [vec![Part::Mix], vec![Part::Track(0), Part::Track(1)]] {
+            let mut graph = Graph::with_workers(
+                vec![track(vec![late(1, on_track)]), track(vec![])],
+                vec![late(2, on_master)],
+                0,
+            );
+            if routed {
+                graph.set_routes(routes.compile(2).unwrap());
+            }
+            graph.keep_stems();
+            graph.set_playing(true);
+            let mut out = Collect::default();
+            out.start(&wanted, 48_000).unwrap();
+            let total = 2 * BLOCK as u64 + 11;
+            let progress = Progress::default();
+            let frames = render(&mut graph, &wanted, 2, total, total, &progress, &mut out);
+            assert_eq!(frames.unwrap(), total);
+            for (l, r) in &out.audio {
+                assert_eq!((l.len(), r.len()), (total as usize, total as usize));
+                // The mix is both tracks, a file one of them.
+                let one = if wanted.len() == 1 { 2.0 } else { 1.0 };
+                for (i, (l, r)) in l.iter().zip(r).enumerate() {
+                    let at = one * (i + 1) as f32;
+                    assert_eq!((*l, *r), (at, -at), "frame {i}, {on_track} + {on_master}");
+                }
+            }
+            graph.stop();
+        }
+    }
+}

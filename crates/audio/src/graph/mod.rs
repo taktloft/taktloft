@@ -138,6 +138,8 @@ pub struct Graph {
     stems: bool,
     /// Frames of the last block rendered.
     last_frames: usize,
+    /// How late the last block was: at the sum of the tracks, and after the master's chain.
+    delays: [u32; 2],
 }
 
 impl Graph {
@@ -222,6 +224,7 @@ impl Graph {
             snap_gains: false,
             stems: false,
             last_frames: 0,
+            delays: [0; 2],
         }
     }
 
@@ -552,6 +555,7 @@ impl Graph {
                     longest - slot.latency,
                 );
             }
+            self.delays = [longest; 2];
         }
         // Sum in track order, whichever thread rendered which track.
         left.fill(0.0);
@@ -627,6 +631,9 @@ impl Graph {
             for effect in &mut self.master {
                 if !effect.bypass.load(Relaxed) {
                     effect.processor.process(&[], left, right);
+                    let latency = effect.processor.latency_frames();
+                    self.delays[1] =
+                        self.delays[1].saturating_add(latency.unwrap_or(effect.latency));
                 }
             }
         }
@@ -650,6 +657,18 @@ impl Graph {
             self.position += frames as u64;
         }
         dropped
+    }
+
+    /// Frames the music in the last block came later than the position says: the channels wait
+    /// for the slowest one, and the master's effects take their own time.
+    pub fn delay(&self) -> u32 {
+        self.delays[1]
+    }
+
+    /// [`Graph::delay`] of the tracks' own parts ([`Graph::stem`]), which don't pass the
+    /// master's effects.
+    pub fn stem_delay(&self) -> u32 {
+        self.delays[0]
     }
 
     /// A track's target gains: the mixer's, with the automation of the block on top (tracks

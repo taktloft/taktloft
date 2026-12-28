@@ -7,6 +7,9 @@ use super::Session;
 use crate::saved::SavedInsert;
 use audio::{BUS_BASE, BUS_COUNT, MASTER, is_bus};
 use serde::{Deserialize, Serialize};
+mod returning;
+pub(super) use returning::Removed;
+
 const META: &str = "builtin:routing-v1";
 const BUS: &str = "builtin:bus/";
 const MAIN: usize = BUS_BASE - 1;

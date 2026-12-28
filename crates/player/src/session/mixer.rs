@@ -15,6 +15,7 @@ impl Session {
     pub fn reset_mixer(&mut self) {
         self.mix = None;
         self.console = Default::default();
+        self.removed = Default::default();
         self.mix_set = false;
         self.sounds.clear();
         if let Some(player) = &mut self.player {

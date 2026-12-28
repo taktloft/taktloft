@@ -53,7 +53,8 @@ A drum plugin mixes its drums itself, or through its separate outputs.
 Some instrument plugins have more than one audio output, for example one per drum. Right-click
 the track's strip and choose **Use the separate outputs**: each gets a strip beside the track,
 with its own effects, sends, fader and meter, and plays into the track's strip. So the track's
-volume, mute and solo always work on the whole instrument. **Leave the separate outputs out**
+volume, mute and solo always work on the whole instrument, and mute also silences what these
+strips send to other channels. **Leave the separate outputs out**
 goes back to the main output alone, which many plugins play the full sound on.
 
 Which sound goes to which output is set inside the plugin.

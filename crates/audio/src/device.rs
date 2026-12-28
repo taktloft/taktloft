@@ -51,6 +51,8 @@ struct Transport {
     /// Time from the callback to the moment its first frame is heard, in microseconds, as
     /// the driver reports it (0 if it doesn't).
     latency_us: AtomicU64,
+    /// Frames the graph delays the music by ([`Graph::delay`]).
+    delay: AtomicU64,
     /// When the first block after the last [`Engine::play`] is heard, in nanoseconds since
     /// `epoch` ([`NOT_YET`] until then): the callback's start plus the driver's latency.
     first_sound_ns: AtomicU64,
@@ -66,6 +68,7 @@ impl Transport {
             position: AtomicU64::new(0),
             playing: AtomicBool::new(false),
             latency_us: AtomicU64::new(0),
+            delay: AtomicU64::new(0),
             first_sound_ns: AtomicU64::new(NOT_YET),
             epoch: Instant::now(),
         }
@@ -361,6 +364,12 @@ impl Engine {
     /// Whether the graph was playing in the last callback.
     pub fn is_playing(&self) -> bool {
         self.transport.playing.load(Ordering::Acquire)
+    }
+
+    /// Frames the music is heard after [`Engine::position`], because of the effects' delays
+    /// ([`Graph::delay`]).
+    pub fn delay(&self) -> u64 {
+        self.transport.delay.load(Ordering::Acquire)
     }
 
     /// Seconds between a callback and when its first frame is heard, if the driver says.
@@ -663,6 +672,9 @@ impl Callback {
             self.transport
                 .position
                 .store(graph.position(), Ordering::Release);
+            self.transport
+                .delay
+                .store(u64::from(graph.delay()), Ordering::Release);
             self.transport
                 .playing
                 .store(graph.is_playing(), Ordering::Release);

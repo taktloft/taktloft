@@ -26,7 +26,8 @@ impl Session {
     /// instrument plugin, the way it was at its place before. A track that is new to the
     /// player (an undo brought it back) gets what the song's document holds for it, which is
     /// `saved` ([`crate::saved::from_mixer`] of `score`: by track ID, kept for a removed track
-    /// so that undoing its removal gives it back). The tracks that are gone lose theirs from
+    /// so that undoing its removal gives it back), and the routing it was removed with
+    /// ([`Session::keep_removed_routing`]). The tracks that are gone lose theirs from
     /// the player (not from the document).
     ///
     /// Playback stops: the graph is built for the old order, and the next play builds it
@@ -49,6 +50,11 @@ impl Session {
             .collect();
         let count = ids.len();
         let saved = saved.unwrap_or_default();
+        let gone: Vec<Id> = (old.iter().zip(&went))
+            .filter(|(_, new)| new.is_none())
+            .map(|(id, _)| *id)
+            .collect();
+        self.keep_removed_routing(&old, &gone);
         let new_here = |track: usize| came[track].is_none();
         // What was told is old: the settings the player holds are written again below, in the
         // new order, from the player's own state.
@@ -117,10 +123,17 @@ impl Session {
             .into_iter()
             .filter(|s| new_here(s.track))
             .collect();
-        self.restore_inserts(score, inserts);
+        let restored = self.restore_inserts(score, inserts);
         self.restore_sounds(score, choices);
-        if let Err(e) = self.sync_returns(score) {
-            self.missing.push(e);
+        let back: Vec<usize> = (0..count).filter(|&t| new_here(t)).collect();
+        let without = self.console.clone();
+        self.return_routing(&back, &restored);
+        if self.sync_returns(score).is_err() {
+            // What came back doesn't fit what the user has routed since.
+            self.console = without;
+            if let Err(e) = self.sync_returns(score) {
+                self.missing.push(e);
+            }
         }
 
         // What the song is to hold now, in the new order.

@@ -78,7 +78,7 @@ fn amped_graph(
     let mut latency = 0;
     if let Some(p) = preset {
         let (handle, processor) =
-            crate::ampinsert::AmpHandle::new(crate::AmpSettings::preset(p), rate).unwrap();
+            crate::ampinsert::AmpHandle::new(crate::AmpSettings::preset(p), rate, false).unwrap();
         latency = handle.latency();
         inserts.push(audio::Insert::new(1, Box::new(processor)));
         // The handle can go: the processor keeps its amp.

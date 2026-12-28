@@ -412,9 +412,12 @@ impl RoutePlan {
             if is_bus(id) {
                 // The worker pool has already rendered the single instrument instance.
                 // Its extra pairs branch before any inserts on the main pair.
+                // The track's mute covers every strip its instrument plays on, with what they
+                // send elsewhere: only the strips' own way into the track passes its fader.
                 let audible = self.nodes[i].audible
                     && !self.nodes[i].port.is_some_and(|(t, p, _)| {
-                        p >= 128 && g.slots[t].track.instrument.drum_levels().is_none()
+                        !g.mixer.audible(t, false)
+                            || (p >= 128 && g.slots[t].track.instrument.drum_levels().is_none())
                     });
                 let input = if let Some((track, pair, _)) = self.nodes[i].port {
                     let instrument = &g.slots[track].track.instrument;
@@ -559,7 +562,8 @@ impl RoutePlan {
             }
         }
         g.master_input.scale_stereo(l, r, self.master_gain);
-        self.chain(MASTER, &mut g.master, l, r, max);
+        let end = self.chain(MASTER, &mut g.master, l, r, max);
+        g.delays = [max, end];
     }
 }
 impl Graph {

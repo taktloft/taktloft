@@ -105,6 +105,8 @@ enum KitState {
 /// A player whose SoundFont and drum kit load in the background.
 pub struct Session {
     console: routing::Console,
+    /// The routing of the tracks removed since the song opened, for an undo.
+    removed: routing::Removed,
     font: Font,
     kit: KitState,
     /// How long loading the SoundFont took and when it was done, once it has loaded.
@@ -191,6 +193,7 @@ impl Session {
             missing: Vec::new(),
             saved_inserts: Vec::new(),
             console: Default::default(),
+            removed: Default::default(),
             sounds: Vec::new(),
             kept_sounds: Vec::new(),
             saved_sounds: Vec::new(),

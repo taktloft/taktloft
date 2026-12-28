@@ -334,6 +334,61 @@ fn a_tracks_volume_mute_and_solo_cover_its_separate_outputs() {
     g.stop();
 }
 
+/// A muted track is silent everywhere: its strips' sends too, before and after their faders.
+#[test]
+fn a_tracks_mute_covers_the_sends_of_its_strips() {
+    struct Synth([f32; MAX_BLOCK]);
+    impl Processor for Synth {
+        fn name(&self) -> &str {
+            "Scenes"
+        }
+        fn process(&mut self, _: &[Event], l: &mut [f32], r: &mut [f32]) {
+            l.fill(0.);
+            r.fill(0.);
+        }
+        fn output(&self, pair: usize) -> Option<(&[f32], &[f32])> {
+            (pair == 0).then_some((&self.0, &self.0))
+        }
+        fn into_any(self: Box<Self>) -> Box<dyn Any + Send> {
+            self
+        }
+    }
+    let (fx, strip) = (crate::BUS_BASE, crate::BUS_BASE + 16);
+    for pre in [false, true] {
+        let send = |to, group, gain, pre| crate::AudioSend {
+            from: strip,
+            to,
+            insert: None,
+            gain,
+            group,
+            pre,
+        };
+        let routes = crate::Routing {
+            buses: vec![(fx, 1., 1.), (strip, 1., 1.)],
+            returns: vec![(strip, 0, 0, false)],
+            sends: vec![send(0, true, 1., false), send(fx, false, 0.5, pre)],
+            ..Default::default()
+        };
+        let mut synth = signal(0., vec![]);
+        synth.instrument = Box::new(Synth([0.5; MAX_BLOCK]));
+        let mut g = Graph::with_workers(vec![synth], vec![], 0);
+        g.set_routes(routes.compile(1).unwrap());
+        g.start();
+        g.set_playing(true);
+        let mixer = Arc::clone(g.mixer());
+        let mut heard = |change: &dyn Fn(&Mixer)| {
+            change(&mixer);
+            last(&mut g, 1024);
+            last(&mut g, 1024).0
+        };
+        assert_eq!(heard(&|_| ()), 0.75, "pre: {pre}");
+        assert_eq!(heard(&|m| m.set_mute(0, true)), 0., "pre: {pre}");
+        // Solo wins over mute, as on every track.
+        assert_eq!(heard(&|m| m.set_solo(0, true)), 0.75, "pre: {pre}");
+        g.stop();
+    }
+}
+
 /// The room the drums share follows each drum's own strip: a muted drum isn't in it (#695).
 #[test]
 fn a_split_drums_strip_sets_its_share_of_the_room() {

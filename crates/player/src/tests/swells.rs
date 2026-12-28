@@ -287,7 +287,7 @@ fn a_chord_played_by_hand_starts_its_swell_quietly() {
 }
 
 /// A SoundFont of one sustained sine, with the bundled font's velocity curve.
-pub(super) fn sine_font() -> Arc<synth::SoundFont> {
+pub(crate) fn sine_font() -> Arc<synth::SoundFont> {
     fn chunk(id: &[u8; 4], body: &[u8]) -> Vec<u8> {
         let mut out = id.to_vec();
         out.extend((body.len() as u32).to_le_bytes());
