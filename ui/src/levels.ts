@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-FileCopyrightText: 2026 Taktloft contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 /** The volume range of a track, in dB; the bottom is silence (the fader's end stop). */
