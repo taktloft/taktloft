@@ -112,6 +112,7 @@ fn a_new_song_has_the_usual_look() {
             "hideChordDiagrams",
             "hideDynamics",
             "hideTempo",
+            "showAlbum",
             "headerFirstPage",
             "stretchLastSystem",
             "spreadSystems",

@@ -401,7 +401,8 @@ fn stroke_marks() {
         direction: StrokeDirection::Down,
         kind: StrokeKind::Brush {
             length: Rational::new(216, 3840),
-            early: 770,
+            // Its position is 0.77, and 1 is on the beat.
+            early: 230,
         },
     });
     assert_eq!(strokes(0, 0), vec![None, None, brush, brush]);

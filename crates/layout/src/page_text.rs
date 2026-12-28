@@ -187,6 +187,7 @@ fn title_block(list: &mut DisplayList, layout: &Layout, score: &Score, width: f3
         (Switch::ShowTitle, &meta.title, TITLE * title),
         (Switch::ShowTitle, &meta.subtitle, SUBTITLE * title),
         (Switch::ShowArtist, &meta.artist, ARTIST * credits),
+        (Switch::ShowAlbum, &meta.album, ARTIST * credits),
     ] {
         let text = text.trim();
         if !style.switch(switch) || text.is_empty() {

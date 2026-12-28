@@ -207,6 +207,8 @@ Subject **Chords**, page 1 in sight:
 
 - [ ] **Edit → Song → Information:** change **Words by** and **Music by**: the names on page 1
       follow. The same name in both: "Words and music by". Undo (#807).
+- [ ] **Edit → Song → Information:** give the song an **Album**. **Page and style → Page → Title block** →
+      *Album*: it stands below the artist; without the switch it doesn't (#822).
 - [ ] In a view with pages, <kbd>Ctrl</kbd>+<kbd>K</kbd>, `page 3`, <kbd>Enter</kbd>: page 3 is at the
       top, the cursor in its first bar (#808).
 
@@ -271,6 +273,10 @@ out or guessed stays until you close it; close it before you open the next file.
       the diagrams.
 - [ ] **Guitar Pro** (#161), marked experimental: only the grooves of sections are not in the file. Save it and
       open the file here: it looks like the song.
+- [ ] <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd>, then **MusicXML**, then **Audio**: each has only its own
+      settings (#821).
+- [ ] Save the guitar as **MIDI** and open it: bar 5 is in one voice, with *let ring*, bar 6 in
+      one without (#819).
 - [ ] **MIDI** (#154): save it and open the file here: the notes are right; repeats are written out, and
       shuffle, strums and techniques are note values, so it looks different.
 - [ ] Press <kbd>Ctrl</kbd>+<kbd>K</kbd> and type `MusicXML`, <kbd>Enter</kbd>: the window opens there.
@@ -303,8 +309,8 @@ We had no way to try these: they need other programs, devices or your ears.
 - [ ] The test song and the demo song, saved as Guitar Pro, open without an error: bars, notes, frets,
       techniques and words are right, and both play with a guitar, a bass and drums that sound like ones.
 - [ ] Volume, pan, mute and tempo that you changed in Taktloft are the same there.
-- [ ] Bar 8 of the test song: open **Brush** on both chords. Is the first on the beat and the second before
-      it? That it isn't the other way round is a guess.
+- [ ] Bar 8 of the test song: open **Brush** on both chords. The first is on the beat, the second before it
+      (#820).
 - [ ] Save the file in Guitar Pro and open that here: still the same song.
 - [ ] Your own Guitar Pro 3, 4 and 6 files look and sound here as they do there: above all drums (toms, which
       of the two crashes; also the two drum tabs of #163), texts, tremolo picking and trills (#743).

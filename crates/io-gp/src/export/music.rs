@@ -328,9 +328,11 @@ fn write_beat(
             xml.node("XProperty", &[("id", &687935489)], |xml| {
                 xml.leaf("Int", ticks)
             });
-            let share = f64::from(early) / f64::from(model::MAX_STRUM_EARLY);
+            // 1 is on the beat (#820).
+            let most = model::MAX_STRUM_EARLY;
+            let position = f64::from(most.saturating_sub(early)) / f64::from(most);
             xml.node("XProperty", &[("id", &687935490)], |xml| {
-                xml.leaf("Float", share)
+                xml.leaf("Float", position)
             });
         });
     }

@@ -57,6 +57,13 @@ fn the_first_page_begins_with_the_title_block() {
         ["Title", "Artist", "WordsbyPoet", "MusicbyComposer"]
     );
     assert!(lines(&score, 1).is_empty());
+    // The album only when it is switched on, and only if there is one.
+    score.stylesheet.set_switch(Switch::ShowAlbum, true);
+    assert_eq!(lines(&score, 0).len(), 4);
+    score.meta.album = "Album".into();
+    assert_eq!(lines(&score, 0)[1..3], ["Artist", "Album"]);
+    score.stylesheet.set_switch(Switch::ShowAlbum, false);
+    assert_eq!(lines(&score, 0).len(), 4);
     let top = on_paper(&score).pages()[0].tops[0];
     score.meta.words = "Composer".into();
     assert_eq!(lines(&score, 0)[2], "WordsandmusicbyComposer");

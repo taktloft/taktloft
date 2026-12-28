@@ -127,6 +127,11 @@ A MIDI file holds what is played, not what is written:
 - Tempo, time and key signatures, section names and lyrics are in it. Strings and frets, chord
   names, dynamics as marks, golpes, effects and plugins are not. Muted tracks are.
 
+When you open a MIDI file, Taktloft works out note values, voices, strings and frets. On guitars and
+basses, notes that ring into each other become one voice with *let ring*. There is a second voice only
+where notes start together and end apart, such as a melody over a held bass; the higher notes are in the
+first voice.
+
 ## Open what was written
 
 When the files are written, the window says so and offers **Open file**, with the program your

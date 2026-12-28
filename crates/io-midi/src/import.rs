@@ -166,6 +166,24 @@ struct Chord {
     rings: bool,
 }
 
+impl Chord {
+    /// Whether all its notes are lower than those of `other`.
+    fn is_below(&self, other: &Chord) -> bool {
+        let highest = self.notes.iter().map(|n| n.key).max();
+        highest < other.notes.iter().map(|n| n.key).min()
+    }
+
+    /// Takes the notes it doesn't have yet from `other`.
+    fn join(&mut self, other: Chord) {
+        for note in other.notes {
+            if self.notes.iter().all(|n| n.key != note.key) {
+                self.notes.push(note);
+            }
+        }
+        self.rings = true;
+    }
+}
+
 struct Importer<'a> {
     song: &'a Song,
     ids: IdGen,
@@ -354,7 +372,7 @@ impl Importer<'_> {
         chords.sort_by_key(|c| (c.start, Reverse(c.notes.iter().map(|n| n.key).max())));
         let voices = match kind {
             InstrumentKind::Drums => vec![chords],
-            InstrumentKind::Fretted => share_voices(chords, FRETTED_VOICES),
+            InstrumentKind::Fretted => ring_or_hold(chords),
             InstrumentKind::Pitched => share_voices(chords, VOICES),
         };
         let mut lyrics = self.lyrics(source);
@@ -642,14 +660,7 @@ fn share_voices(chords: Vec<Chord>, count: usize) -> Vec<Vec<Chord>> {
             let Some(voice) = first else { continue };
             match voice.last_mut() {
                 // All start now: it joins one of them.
-                Some(last) if last.start >= chord.start => {
-                    for note in chord.notes {
-                        if last.notes.iter().all(|n| n.key != note.key) {
-                            last.notes.push(note);
-                        }
-                    }
-                    last.rings = true;
-                }
+                Some(last) if last.start >= chord.start => last.join(chord),
                 Some(last) => {
                     last.end = chord.start;
                     last.rings = true;
@@ -660,6 +671,52 @@ fn share_voices(chords: Vec<Chord>, count: usize) -> Vec<Vec<Chord>> {
         }
     }
     voices
+}
+
+/// The voices of a guitar or a bass (#819). Notes that start one after the other while the
+/// earlier ones still sound are one voice that rings. Only notes that start together and last
+/// differently are two, the higher ones in the first; as long as one of them is held, the other
+/// voice goes on beside it.
+fn ring_or_hold(chords: Vec<Chord>) -> Vec<Vec<Chord>> {
+    let mut high: Vec<Chord> = Vec::new();
+    let mut low: Vec<Chord> = Vec::new();
+    // Until when the first voice holds a note above the second.
+    let mut held = Rational::ZERO;
+    let mut chords = chords.into_iter().peekable();
+    // Those that start together come one after the other, the highest first.
+    while let Some(first) = chords.next() {
+        let start = first.start;
+        let mut below: Option<Chord> = None;
+        while let Some(next) = chords.next_if(|c| c.start == start) {
+            match &mut below {
+                None => below = Some(next),
+                Some(below) => {
+                    below.end = below.end.max(next.end);
+                    below.join(next);
+                }
+            }
+        }
+        if let Some(below) = below {
+            held = first.end;
+            follow(&mut high, first);
+            follow(&mut low, below);
+        } else if held > start && high.last().is_some_and(|h| first.is_below(h)) {
+            follow(&mut low, first);
+        } else {
+            held = Rational::ZERO;
+            follow(&mut high, first);
+        }
+    }
+    vec![high, low]
+}
+
+/// Adds a chord to a voice; what still sounds there rings on.
+fn follow(voice: &mut Vec<Chord>, chord: Chord) {
+    if let Some(last) = voice.last_mut().filter(|last| last.end > chord.start) {
+        last.end = chord.start;
+        last.rings = true;
+    }
+    voice.push(chord);
 }
 
 fn clef(kind: InstrumentKind, source: &Source, staff: usize) -> Clef {
@@ -685,4 +742,85 @@ fn dynamic(velocity: u8) -> Dynamic {
     let all = [PPP, PP, P, MP, MF, F, FF, FFF];
     let nearest = all.into_iter().min_by(|a, b| off(a).total_cmp(&off(b)));
     nearest.unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Chords from (start, end, keys) in eighths, as [`Importer::chords`] sorts them.
+    fn chords(of: &[(i64, i64, &[u8])]) -> Vec<Chord> {
+        let chord = |&(start, end, keys): &(i64, i64, &[u8])| Chord {
+            start: Rational::new(start, 8),
+            end: Rational::new(end, 8),
+            notes: keys
+                .iter()
+                .map(|&key| Raw {
+                    start: 0,
+                    end: 0,
+                    key,
+                    velocity: 90,
+                    channel: 0,
+                })
+                .collect(),
+            rings: false,
+        };
+        of.iter().map(chord).collect()
+    }
+
+    /// A chord as (start, end, keys, rings) in eighths.
+    type Eighths = (f64, f64, Vec<u8>, bool);
+
+    fn voices(of: &[(i64, i64, &[u8])]) -> [Vec<Eighths>; 2] {
+        let eighths = |r: Rational| r.to_f64() * 8.0;
+        let voices = ring_or_hold(chords(of)).into_iter().map(|voice| {
+            let chord = |c: Chord| {
+                let keys = c.notes.iter().map(|n| n.key).collect();
+                (eighths(c.start), eighths(c.end), keys, c.rings)
+            };
+            voice.into_iter().map(chord).collect()
+        });
+        voices.collect::<Vec<_>>().try_into().unwrap()
+    }
+
+    #[test]
+    fn an_arpeggio_that_rings_is_one_voice() {
+        let [high, low] = voices(&[(0, 8, &[40]), (1, 8, &[47]), (2, 8, &[52]), (3, 8, &[59])]);
+        assert_eq!(
+            high,
+            [
+                (0.0, 1.0, vec![40], true),
+                (1.0, 2.0, vec![47], true),
+                (2.0, 3.0, vec![52], true),
+                (3.0, 8.0, vec![59], false),
+            ]
+        );
+        assert!(low.is_empty());
+    }
+
+    #[test]
+    fn a_melody_over_a_held_bass_is_two_voices() {
+        let [high, low] = voices(&[(0, 2, &[64]), (0, 8, &[40]), (2, 4, &[65]), (4, 8, &[67])]);
+        assert_eq!(high.len(), 3);
+        assert_eq!(low, [(0.0, 8.0, vec![40], false)]);
+        assert!(high.iter().all(|c| !c.3));
+    }
+
+    #[test]
+    fn a_bass_goes_on_below_a_held_note() {
+        let [high, low] = voices(&[(0, 6, &[64]), (0, 2, &[40]), (2, 4, &[47]), (4, 6, &[40])]);
+        assert_eq!(high, [(0.0, 6.0, vec![64], false)]);
+        assert_eq!(low.len(), 3);
+        // A higher one is the next note of the first voice.
+        let [high, low] = voices(&[(0, 6, &[64]), (0, 2, &[40]), (2, 4, &[67]), (4, 6, &[40])]);
+        assert_eq!(high.len(), 3);
+        assert_eq!((low.len(), high[0].3), (1, true));
+    }
+
+    #[test]
+    fn three_that_start_together_are_two_voices() {
+        let [high, low] = voices(&[(0, 2, &[64]), (0, 4, &[52, 47]), (0, 8, &[40, 47])]);
+        assert_eq!(high, [(0.0, 2.0, vec![64], false)]);
+        assert_eq!(low, [(0.0, 8.0, vec![52, 47, 40], true)]);
+    }
 }
