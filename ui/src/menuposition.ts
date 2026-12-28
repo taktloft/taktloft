@@ -17,3 +17,22 @@ export function menuPosition(rect: DOMRect, zoom: number): { left: number; top: 
   const top = rect.bottom + 2;
   return { left: rect.left / zoom, top: top / zoom, maxHeight: Math.max(0, window.innerHeight - top - MARGIN) / zoom };
 }
+
+/**
+ * The style of a menu that is open and rendered: inside the window, and above its button if there
+ * is more room.
+ */
+export function placeMenu(button: HTMLElement, menu: HTMLElement): { left: string; top?: string; bottom?: string; "max-height": string } {
+  const win = button.ownerDocument.defaultView ?? window;
+  const zoom = Number(win.getComputedStyle(win.document.documentElement).getPropertyValue("--ui-zoom")) || 1;
+  const rect = button.getBoundingClientRect();
+  const left = Math.max(MARGIN, Math.min(rect.left, win.innerWidth - menu.getBoundingClientRect().width - MARGIN));
+  const roomBelow = win.innerHeight - rect.bottom - 2 - MARGIN;
+  const roomAbove = rect.top - 2 - MARGIN;
+  const up = menu.scrollHeight * zoom > roomBelow && roomAbove > roomBelow;
+  return {
+    left: `${left / zoom}px`,
+    ...(up ? { bottom: `${(win.innerHeight - rect.top + 2) / zoom}px` } : { top: `${(rect.bottom + 2) / zoom}px` }),
+    "max-height": `${Math.max(0, up ? roomAbove : roomBelow) / zoom}px`,
+  };
+}
