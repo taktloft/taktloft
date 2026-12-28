@@ -102,7 +102,7 @@ const LANE_VERSION: u8 = 2;
 /// new targets are added at the end) followed by the track's ID for the track targets, and for
 /// a drum its MIDI key.
 pub fn encode_automation(lane: &StoredLane) -> Vec<u8> {
-    let mut w = Writer::with_version(32 + lane.points.len() * 45, LANE_VERSION);
+    let mut w = Writer::with_version(256, LANE_VERSION);
     w.id(lane.id);
     match lane.target {
         AutomationTarget::MasterVolume => w.u8(0),
