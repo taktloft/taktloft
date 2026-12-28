@@ -96,6 +96,27 @@ mod tests {
         assert_ne!(keys[1], 38);
         assert_eq!(keys[2], 38);
     }
+
+    /// A doubled drum takes the first key that no piece and no General MIDI drum has.
+    #[test]
+    fn a_doubled_drum_leaves_the_other_drums_their_keys() {
+        let keys = mixer_keys(&[
+            piece("Kick L", 36),
+            piece("Kick R", 36),
+            piece("Kick C", 36),
+            piece("Lowest", 0),
+        ]);
+        assert_eq!(keys, [36, 1, 2, 0]);
+    }
+
+    #[test]
+    fn every_key_is_used_before_two_drums_share_one() {
+        let mut keys = mixer_keys(&vec![piece("Kick", 36); 129]);
+        assert_eq!(keys.pop(), Some(36));
+        keys.sort_unstable();
+        assert_eq!(keys, (0..128).collect::<Vec<u8>>());
+    }
+
     #[test]
     fn techniques_map_to_guitar_pros_articulation_numbers() {
         for (name, note, key) in [
