@@ -162,3 +162,21 @@ fn two_letters_have_no_glyph() {
     let printout = engine::printout::Printout::new(letters(), None);
     assert_eq!(printout.missing_characters(), ['歌', '海']);
 }
+
+/// The arpeggio of bar 5 and what follows comes back from a MIDI file in one voice (#819).
+#[test]
+fn arpeggios_come_back_from_midi_in_one_voice() {
+    let mut song = m05_song::score();
+    song.tracks.truncate(1);
+    let file = io_midi::export(song, None, &mut |_| true).unwrap();
+    let read = io_midi::import(&file).unwrap().score;
+    for bar in [5, 6] {
+        let voices = &read.tracks[0].staves[0].bars[bar - 1].voices;
+        assert_eq!(voices.len(), 1, "bar {bar}");
+        let beats = &voices[0].beats;
+        assert!(beats.iter().all(|b| !b.is_rest()), "bar {bar}");
+        let rings = |b: &model::Beat| b.notes.iter().all(|n| n.effects.let_ring);
+        // Bar 6 has nothing that rings.
+        assert_eq!(beats.iter().any(rings), bar != 6, "bar {bar}");
+    }
+}

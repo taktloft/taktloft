@@ -29,6 +29,7 @@ only show on pages: the panel says so, with a button that switches to the
 | **Orientation** | Portrait | Landscape turns the paper sideways |
 | **Margins** | 15 mm | 0 to 100 mm on each side |
 | **Title and subtitle**, **Artist**, **Words and music**, **Tuning and capo** | shown | The title block at the top of page 1, from the song's information (Edit panel, **Song** tab) and the tracks |
+| **Album** | off | The album below the artist |
 | **Staff height** | 7 mm | The height of a five-line staff, 3 to 12 mm: smaller staves fit more bars on a line and more lines on a page |
 
 ## Header, footer

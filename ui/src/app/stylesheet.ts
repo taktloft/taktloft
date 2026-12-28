@@ -105,6 +105,7 @@ export const STYLE_GROUPS: readonly StyleGroup[] = [
     settings: [
       shown("showTitle", () => m.styleShowTitle(), { pages: true }),
       shown("showArtist", () => m.styleShowArtist(), { pages: true }),
+      shown("showAlbum", () => m.styleShowAlbum(), { pages: true }),
       shown("showCredits", () => m.styleShowCredits(), { pages: true }),
       shown("showTuning", () => m.styleShowTuning(), { pages: true }),
     ],

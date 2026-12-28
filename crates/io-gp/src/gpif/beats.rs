@@ -187,14 +187,14 @@ impl Importer {
                                 .unwrap_or(0)
                                 .max(0);
                         }
-                        // Its position in Guitar Pro's window, 0 to 1. Which end means that
-                        // the last string is on the beat isn't documented anywhere: taken as 1.
+                        // Its position in Guitar Pro's window: at 1 the first string is on the
+                        // beat, at 0 the last one (seen in Guitar Pro 8, #820).
                         if property.attribute("id") == Some("687935490") {
                             let position = child_named(property, "Float")
                                 .and_then(|f| text(f).trim().parse::<f64>().ok())
-                                .unwrap_or(0.0);
+                                .unwrap_or(1.0);
                             let most = f64::from(model::MAX_STRUM_EARLY);
-                            brush_early = (position * most).round().clamp(0.0, most) as u16;
+                            brush_early = ((1.0 - position) * most).round().clamp(0.0, most) as u16;
                         }
                     }
                 }

@@ -92,6 +92,8 @@ pub enum Switch {
     ShowTitle,
     /// The artist on the first page.
     ShowArtist,
+    /// The album on the first page (#822).
+    ShowAlbum,
     /// Who wrote the words and the music, on the first page.
     ShowCredits,
     /// The tuning and the capo on the first page.
@@ -140,7 +142,7 @@ pub enum Switch {
 
 impl Switch {
     /// Every switch, in the order the stylesheet lists them.
-    pub const ALL: [Switch; 29] = [
+    pub const ALL: [Switch; 30] = [
         Switch::HideTabRhythm,
         Switch::HideChordDiagrams,
         Switch::HideDynamics,
@@ -148,6 +150,7 @@ impl Switch {
         Switch::BarNumbers,
         Switch::ShowTitle,
         Switch::ShowArtist,
+        Switch::ShowAlbum,
         Switch::ShowCredits,
         Switch::ShowTuning,
         Switch::HeaderFirstPage,
@@ -182,6 +185,7 @@ impl Switch {
             Switch::HideTempo => "hideTempo",
             Switch::ShowTitle => "showTitle",
             Switch::ShowArtist => "showArtist",
+            Switch::ShowAlbum => "showAlbum",
             Switch::ShowCredits => "showCredits",
             Switch::ShowTuning => "showTuning",
             Switch::HeaderFirstPage => "headerFirstPage",
@@ -220,7 +224,8 @@ impl Switch {
             | Switch::DivideSystems
             | Switch::CommonTime
             | Switch::SectionFrame
-            | Switch::FlatBeams => false,
+            | Switch::FlatBeams
+            | Switch::ShowAlbum => false,
             Switch::BarNumbers
             | Switch::ShowTitle
             | Switch::ShowArtist
