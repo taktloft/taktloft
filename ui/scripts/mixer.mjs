@@ -102,7 +102,7 @@ await strip(0).locator(".scribble").click();
 // ---- The amp: the guitar's first insert (#382) ------------------------------------------------
 let inserts = await json("api/inserts");
 const amp0 = inserts.tracks[0][0];
-const bars = (i) => strip(i).locator(".meter-peak").count();
+const bars = (i) => strip(i).locator(".clip-led i").count();
 check("mono guitar and stereo drums use their own layouts even before playback", (await bars(0)) === 1 && (await bars(3)) === 2);
 check("the demo guitar's rack starts with the amp", (await rack.locator(".rack-name").first().textContent()) === "Taktloft Amp");
 check("the player has it, with the preset's settings", amp0?.format === "built-in" && amp0.amp?.preset === "crunch" && amp0.amp.gain === amp0.amp.defaults.gain, amp0);
@@ -188,7 +188,7 @@ await page.waitForFunction(() => document.querySelectorAll('.console:not(.inspec
 check("Enter adds the plugin and the popover closes", (await page.locator(".insert-popover").count()) === 0);
 check("the rack shows it after the amp", (await rack.locator(".rack-name").nth(1).textContent()) === "Taktloft Test Gain");
 inserts = await json("api/inserts");
-check("the stereo insert opens two real meter bars", (await bars(0)) === 2 && (await strip(0).locator(".meter-canvas").evaluate((el) => el.clientWidth)) === 54);
+check("the stereo insert opens two real meter bars", (await bars(0)) === 2 && (await strip(0).locator(".meter-canvas").evaluate((el) => el.clientWidth)) === 14);
 check("the player has it on track 1", inserts.tracks[0].length === 2 && inserts.tracks[0][1].name === "Taktloft Test Gain", inserts.tracks[0]);
 
 await rack.locator(".rack-power").nth(1).click();
@@ -228,7 +228,7 @@ const layout = () =>
     const parts = [".pan-row", ".mute-solo", ".fader-row", ".db-readout", ".scribble"];
     const console_ = document.querySelector(".console:not(.inspector-strip)").getBoundingClientRect();
     const strips = [...document.querySelectorAll(".console:not(.inspector-strip) .channel-strip")];
-    const tops = Object.fromEntries(parts.map((p) => [p, strips.map((s) => Math.round(s.querySelector(p).getBoundingClientRect().top))]));
+    const tops = Object.fromEntries(parts.map((p) => [p, strips.flatMap((s) => { const part = s.querySelector(p); return part ? [Math.round(part.getBoundingClientRect().top)] : []; })]));
     const names = strips.map((s) => {
       const r = s.querySelector(".scribble").getBoundingClientRect();
       const strip = s.getBoundingClientRect();

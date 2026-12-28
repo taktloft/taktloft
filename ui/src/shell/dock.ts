@@ -25,7 +25,7 @@ import {
   type IContentRenderer,
   type IDockviewPanel,
 } from "dockview-core";
-import { createComponent } from "solid-js";
+import { createComponent, createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import type { AppStore } from "../app/store";
 import { m } from "../i18n";
@@ -133,8 +133,22 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
 
   const notify = () => listeners.forEach((fn) => fn());
 
-  function handleOf(id: string): PanelHandle {
+  /** Where panel `id` shows its own header buttons: beside its tab, or at the top of the sheet. */
+  function headerSlot(id: string): HTMLElement | null {
+    if (!dock.isVisible(id)) return null;
+    if (sheetPanel === id) return sheet.actions;
+    return api.getPanel(id)?.group.element.querySelector<HTMLElement>(".dv-right-actions-container") ?? null;
+  }
+
+  function handleOf(id: string): PanelHandle & { dispose: () => void } {
+    const [header, setHeader] = createSignal<HTMLElement | null>(null);
+    const update = () => void setHeader(() => headerSlot(id));
+    listeners.add(update);
+    // The dock isn't laid out yet while a panel is being made.
+    queueMicrotask(update);
     return {
+      header,
+      dispose: () => listeners.delete(update),
       id,
       window: () => api.getPanel(id)?.api.getWindow() ?? window,
       visible: () => dock.isVisible(id),
@@ -185,7 +199,12 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     return {
       element,
       init: () => {
-        dispose = render(() => createComponent(def.component, { app, panel: handleOf(id) }), element);
+        const panel = handleOf(id);
+        const unmount = render(() => createComponent(def.component, { app, panel }), element);
+        dispose = () => {
+          panel.dispose();
+          unmount();
+        };
       },
       dispose: () => {
         dispose?.();
@@ -830,6 +849,7 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
   api.onDidActivePanelChange((event) => {
     const id = event?.panel?.id;
     if (id && id !== SCORE_ID) last = id;
+    notify();
     if (id === "mixer" && !mixerSized) requestAnimationFrame(fitMixer);
   });
 

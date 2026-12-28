@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Four wishes from the band (2026-12-18):
-//  1. "Level and pan" in the Edit panel's Track tab is the mixer's channel strip of the track:
+//  1. "Level and pan" in the Edit panel's Track tab is the mixer's channel column of the track:
 //     input trim and phase, inserts, sends, the output, pan, mute and solo, the fader with its
 //     scale, the level meters, the level, the name and the colour; a change there is the
 //     mixer's change.
@@ -42,7 +42,7 @@ async function open(uiSize = null) {
 {
   const { context, page, errors } = await open();
   await page.click('.edit-tabs [data-tab="track"]');
-  await page.waitForSelector(".inspector-strip .channel-strip");
+  await page.waitForSelector(".inspector-strip .channel-column");
   const strip = (selector) => page.locator(`.inspector-strip ${selector}`).count();
   const parts = {
     trim: await strip(".input-stage"),
@@ -54,11 +54,11 @@ async function open(uiSize = null) {
     solo: await strip(".solo"),
     fader: await strip(".fader-row .fader-input"),
     meter: await strip(".fader-row .meter, .fader-row canvas"),
-    name: await strip(".scribble"),
+    name: await strip(".channel-column > header b"),
     colour: await strip(".strip-color"),
   };
-  check(Object.values(parts).every((n) => n >= 1), "Level and pan has every part of the mixer's strip", parts);
-  check((await page.locator(".inspector-strip .channel-strip").count()) === 1, "one strip: the track's");
+  check(Object.values(parts).every((n) => n >= 1), "Level and pan has every part of the mixer's column", parts);
+  check((await page.locator(".inspector-strip .channel-column").count()) === 1, "one column: the track's");
 
   const mute = page.locator(".inspector-strip .mute").first();
   await mute.click();
@@ -75,10 +75,10 @@ async function open(uiSize = null) {
   check(mix === true, "a second click unmutes it");
 
   // Another track: the strip follows (the cursor on it, as a click there puts it).
-  const name = async () => (await page.locator(".inspector-strip .scribble-name").textContent())?.trim();
+  const name = async () => (await page.locator(".inspector-strip .channel-column > header b").textContent())?.trim();
   const before = await name();
   await page.evaluate(() => window.taktloft.editorApi.goTo(1, 0));
-  await page.waitForFunction((was) => document.querySelector(".inspector-strip .scribble-name")?.textContent?.trim() !== was, before, { timeout: 4000 }).catch(() => undefined);
+  await page.waitForFunction((was) => document.querySelector(".inspector-strip .channel-column > header b")?.textContent?.trim() !== was, before, { timeout: 4000 }).catch(() => undefined);
   check((await name()) === "Guitar 2" && before === "Guitar 1", "another track: the strip shows it", [before, await name()]);
   await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
 
@@ -153,11 +153,17 @@ for (const size of [null, "100", "125", "150"]) {
 {
   const { context, page } = await open();
   await needPlayer(url, browser, failures);
+  const speed = async (percent) => {
+    await page.click("#speed");
+    await page.locator("#speed-value").fill(percent);
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Escape");
+  };
   const seconds = async () => {
     const s = await api(page, "api/playback");
     return s.state === "playing" ? s.seconds : null;
   };
-  await page.selectOption("#speed", "0.5");
+  await speed("50");
   await page.keyboard.press("Control+Space");
   const first = await poll(seconds, { timeout: 20000 });
   await page.waitForTimeout(1500);
@@ -165,7 +171,7 @@ for (const size of [null, "100", "125", "150"]) {
   await page.waitForTimeout(1000);
   const b = await seconds();
   check(a !== null && b !== null && Math.abs(b - a - 0.5) < 0.2, `at 50 % one second plays half a second of music (${(b - a).toFixed(2)})`);
-  await page.selectOption("#speed", "1");
+  await speed("100");
   await page.waitForTimeout(400);
   const c = await poll(seconds, { timeout: 5000 });
   check(first !== null && c !== null && c >= b - 0.05, `switched to 100 %, the music goes on where it was (${b?.toFixed(2)} → ${c?.toFixed(2)})`);

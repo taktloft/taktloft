@@ -12,12 +12,8 @@
 import { For, onMount, Show } from "solid-js";
 import type { AppStore } from "../app/store";
 import { InsertPanel } from "../inserts";
-import { SoloButton } from "../widgets/solo";
 import { m } from "../i18n";
-import { Fader } from "../widgets/fader";
-import { Knob } from "../widgets/knob";
-import { createMixEditor } from "../widgets/mixeditor";
-import { instrumentText, dbText, panText, TrackList } from "../tracks";
+import { instrumentText, TrackList } from "../tracks";
 import { registerSection } from "../shell/registry";
 import { registerSoundSection } from "../widgets/sound";
 
@@ -56,61 +52,6 @@ function TrackInfo(props: { app: AppStore }) {
       <dt>{m.inspectorTrackType()}</dt>
       <dd>{typeName(props.app)}</dd>
     </dl>
-  );
-}
-
-function TrackMix(props: { app: AppStore }) {
-  const track = () => current(props.app);
-  const mix = () => props.app.state.mixer.tracks[track()];
-  const change = props.app.actions.setMix;
-  // A right-click on the fader or the knob: type an exact volume or pan.
-  const editor = createMixEditor({
-    name: () => props.app.state.song.tracks[track()]?.name || m.trackUnnamed({ number: track() + 1 }),
-    volume: () => mix()?.volume ?? 0,
-    pan: () => mix()?.pan ?? 0,
-    onVolume: (volume) => change(track(), { volume }),
-    onPan: (pan) => change(track(), { pan }),
-    onLeave: props.app.actions.focusScore,
-  });
-  return (
-    <div class="compact-mix">
-      <div class="compact-controls">
-        <Knob
-          value={mix()?.pan ?? 0}
-          label={m.mixPanKnob()}
-          valueText={panText(mix()?.pan ?? 0)}
-          onChange={(pan) => change(track(), { pan })}
-          onLeave={props.app.actions.focusScore}
-          onContextMenu={editor.open("pan")}
-        />
-        <button
-          type="button"
-          class="mix-toggle mute"
-          aria-pressed={mix()?.mute ?? false}
-          aria-label={m.mixMute()}
-          title={m.mixMuteTooltip()}
-          onClick={() => change(track(), { mute: !mix()?.mute })}
-        >
-          {m.mixMuteShort()}
-        </button>
-        <SoloButton app={props.app} id={track()} />
-      </div>
-      <div class="compact-stack">
-        <div class="compact-fader">
-          <Fader
-            value={mix()?.volume ?? 0}
-            label={m.mixFader()}
-            onChange={(volume) => change(track(), { volume })}
-            onLeave={props.app.actions.focusScore}
-            onContextMenu={editor.open("volume")}
-          />
-        </div>
-        <button class="compact-level" onClick={editor.open("volume")}>
-          {dbText(mix()?.volume ?? 0)}
-        </button>
-      </div>
-      {editor.view()}
-    </div>
   );
 }
 
@@ -178,16 +119,6 @@ export function registerBuiltinSections(): void {
     when: hasTrack,
     // Extension point: the editor core adds rename, colour and notation options here.
     component: TrackInfo,
-  });
-  registerSection({
-    id: "track.mix",
-    host: "inspector",
-    group: "track",
-    order: 20,
-    title: () => m.inspectorTrackMix(),
-    value: (props) => <>{dbText(props.app.state.mixer.tracks[current(props.app)]?.volume ?? 0)}</>,
-    when: hasTrack,
-    component: TrackMix,
   });
   registerSection({
     id: "track.sound",

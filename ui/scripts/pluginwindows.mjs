@@ -31,7 +31,7 @@ let asked = 0;
 await page.route("**/api/inserts", (route) => {
   asked++;
   const insert = { id: 1, name: "Test Amp", format: "CLAP", bypass: false, latency: 0, editor: true, editorOpen: windowOpen };
-  route.fulfill({ json: { max: 8, missing: [], master: [], tracks: [[insert]] } });
+  route.fulfill({ json: { max: 8, routing: "", buses: [], missing: [], master: [], tracks: [[insert]] } });
 });
 
 const address = new URL(url);
@@ -42,7 +42,7 @@ await page.waitForFunction(() => window.taktloft?.ready && window.taktloft.view.
 await page.evaluate(() => window.taktloft.dock.show("mixer"));
 await page.evaluate(() => window.taktloft.app.inserts.refresh());
 
-const button = '.channel-strip[data-track="0"] .rack-name';
+const button = '.console [data-rack="0"] .rack-name';
 const pressed = (state) =>
   page
     .waitForFunction(([s, v]) => document.querySelector(s)?.getAttribute("aria-pressed") === v, [button, state], { timeout: 4000 })
@@ -54,11 +54,11 @@ const before = asked;
 windowOpen = false;
 check(await pressed("false"), "closed by its own close button, the button goes dark without a click");
 check(asked > before, "the mixer asked the player again by itself", { before, asked });
-// With every window closed, it stops asking.
+// With every window closed, it only looks now and then whether a plugin has crashed.
 await page.waitForTimeout(800);
 const settled = asked;
-await page.waitForTimeout(1500);
-check(asked === settled, "with no window open it stops asking", { settled, asked });
+await page.waitForTimeout(3500);
+check(asked - settled <= 3, "with no window open it asks far less often", { settled, asked });
 // The app's window getting the focus back asks at once while a window is open.
 windowOpen = true;
 await page.evaluate(() => window.taktloft.app.inserts.refresh());

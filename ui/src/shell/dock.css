@@ -168,3 +168,29 @@ body.tl-corner-dragging * {
 body[data-layout="focus"] .tl-corner-layer {
   display: none;
 }
+
+/* A group with more tabs than room: dockview's menu of the tabs that don't fit, like the app's
+   other menus (dockview draws it see-through). The tabs give way before the panel's own
+   buttons beside them (#695). */
+.dockview-theme-taktloft .dv-tabs-and-actions-container > .dv-right-actions-container {
+  flex: none;
+}
+
+.dv-tabs-overflow-container {
+  padding: 4px;
+  border: 1px solid var(--border) !important;
+  border-radius: 6px;
+  background: var(--bg2) !important;
+  color: var(--text);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
+}
+
+.dv-tabs-overflow-container .dv-tab {
+  border-bottom: none !important;
+  border-radius: 4px;
+  background: transparent !important;
+}
+
+.dv-tabs-overflow-container .dv-tab:hover {
+  background: var(--bg3) !important;
+}

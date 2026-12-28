@@ -11,7 +11,8 @@ import type { DrumGrid } from "../bridge/api";
 import { whenIdle } from "../widgets/edit-sections";
 import { drumRows } from "../widgets/drumrows";
 import { type DrumRow, syncDrumBuses } from "./drumbuses";
-import { DRUM_PAIR, routing } from "./routing";
+import { DRUM_PAIR } from "./routes";
+import { routing } from "./routing";
 
 /** Keeps the strips of the kit on `track` in step with its lanes. (Without a change `edit` does nothing.) */
 export function DrumStrips(props: { track: number }) {

@@ -1,28 +1,52 @@
-// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-FileCopyrightText: 2026 Taktloft contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The mixer panel: a console of channel strips, one per track, with the master strip pinned
-// on the right. Like a real desk, a taller panel gives longer faders. The level meters appear
-// once the engine reports levels (`app.state.meters`). Controls whose lane has points show the
-// lane's value (`automated.ts`) with an "A" marker; the control itself sets the trim.
+// The mixer panel (#695): one strip per channel with the master pinned on the right. A panel
+// that is tall enough shows full strips; otherwise the strips are compact and the picked
+// channel's blocks are in a column beside them (view.ts; the buttons are in the panel header,
+// header.tsx). A taller panel gives longer faders.
 
 import "./mixer.css";
-import { For, Show, onMount, onCleanup } from "solid-js";
+import { For, onCleanup, onMount, Show } from "solid-js";
 import { m } from "../i18n";
+import { Icon } from "../icon";
 import type { PanelDefinition, PanelProps } from "../shell/registry";
-import { createMixerSections } from "./sections";
-import { createFollowed } from "./automated";
-import { MAIN, createRouting, RoutingContext, RoutingMenu } from "./routing";
+import { createFollowed } from "../widgets/automated";
+import { ChannelColumn } from "./column";
 import { DrumStrips } from "./drums";
-import { ChannelStrip, MasterStrip, BusStrip } from "./strip";
+import { MixerHead } from "./header";
+import { MAIN } from "./routes";
+import { createRouting, RoutingContext } from "./routing";
+import { RoutingMenu } from "./routingmenu";
+import { Strip } from "./strip";
+import { createMixerView, fullHeight } from "./view";
 
 function MixerPanel(props: PanelProps) {
   const app = props.app;
   const c = createRouting(app);
   const followed = createFollowed(app);
-  const sections = createMixerSections();
+  // Every list is as tall as the longest one, so that the blocks, knobs and faders of all strips
+  // stay in line (#561). One row more than the inserts and sends there are: the "+".
+  const channels = () => [...c.sources(), MAIN];
+  const rows = (id: number) => app.inserts.of(id === MAIN ? null : id).length + Number(!!c.instrument(id));
+  const insertRows = () => Math.min(app.inserts.state().max + 1, Math.max(...channels().map(rows)) + 1);
+  const sendRows = () => Math.max(...channels().map((id) => c.links(id).filter((s) => !s.group).length)) + 1;
+  const view = createMixerView(() => fullHeight(insertRows(), sendRows()));
   let panel!: HTMLDivElement;
   // Select in capture so the strip also responds when a control consumes the event.
+  c.onReveal(() => {
+    if (!view.full()) view.setColumn(true);
+  });
+  // A channel picked for its column leaves with its track or bus.
+  const picked = () => {
+    const id = c.focus();
+    return id === MAIN || c.sources().includes(id) ? id : (c.sources()[0] ?? MAIN);
+  };
+  onMount(() => {
+    const observer = new ResizeObserver(() => view.setSize({ width: panel.clientWidth, height: panel.clientHeight }));
+    observer.observe(panel);
+    onCleanup(() => observer.disconnect());
+  });
   onMount(() => {
     const strip = (e: MouseEvent) => (e.target as Element).closest<HTMLElement>(".channel-strip[data-track]");
     const modified = (e: MouseEvent) =>
@@ -66,10 +90,19 @@ function MixerPanel(props: PanelProps) {
       pending = e.type === "click" ? null : el;
     }
     function context(e: MouseEvent) {
+      const target = e.target as Element;
+      if (target.closest("dialog,.insert-popover,.route-error")) return;
+      // The fader and the knobs open their value to type in (mixeditor.tsx).
+      if (target.closest(".fader-row .fader-input,.pan-row .knob")) return;
+      const column = target.closest<HTMLElement>(".channel-column");
+      if (column && Number(column.dataset.track) !== MAIN) {
+        e.stopPropagation();
+        c.show(e, Number(column.dataset.track));
+        return;
+      }
       const el = strip(e);
-      if ((e.target as Element).closest("dialog,.insert-popover,.route-error")) return;
       if (!el) {
-        const master = (e.target as Element).closest(".master-strip");
+        const master = (e.target as Element).closest(".master-strip,.channel-column");
         e.preventDefault();
         e.stopPropagation();
         if (master) c.selectMaster();
@@ -80,11 +113,13 @@ function MixerPanel(props: PanelProps) {
       c.show(e, Number(el.dataset.track), true);
     }
     const escape = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && c.menu()) {
-        e.preventDefault();
-        e.stopPropagation();
-        c.open(undefined);
-      }
+      if (e.key !== "Escape") return;
+      const inColumn = view.covers() && view.column() && !!(e.target as Element).closest?.(".mixer .channel-column");
+      if (!c.menu() && !inColumn) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (c.menu()) c.open(undefined);
+      else view.setColumn(false);
     };
     function scrollStrips(e: Event) {
       const strip = e.target as HTMLElement;
@@ -105,30 +140,14 @@ function MixerPanel(props: PanelProps) {
       panel.ownerDocument.removeEventListener("keydown", escape, true);
     });
   });
-  // Every insert rack is as tall as the one with the most inserts, so that the knobs, buttons
-  // and faders of all strips stay in line (#561).
-  const rackRows = () =>
-    Math.max(
-      2,
-      Math.min(app.inserts.state().max, app.inserts.of(null).length + 1),
-      ...c.data().buses.map((b) => Math.min(app.inserts.state().max, app.inserts.of(b.id).length + 1)),
-      ...app.state.mixer.tracks.map((_, track) =>
-        Math.min(app.inserts.state().max, app.inserts.of(track).length + 1 + Number(!!c.instrument(track))),
-      ),
-    );
   return (
     <RoutingContext.Provider value={c}>
       <div
         ref={panel}
-        class="console"
-        data-hidden={sections.hidden()}
-        style={{
-          "--rack-rows": rackRows(),
-          "--send-rows": Math.max(
-            1,
-            ...c.data().sends.map((s) => c.links(s.from).filter((link) => !link.group).length),
-          ),
-        }}
+        class="console mixer track-mix"
+        data-view={view.full() ? "full" : "compact"}
+        data-column={view.column() ? (view.covers() ? "sheet" : "beside") : undefined}
+        style={{ "--rack-rows": insertRows(), "--send-rows": sendRows() }}
         onKeyDown={(event) => {
           // Escape from a button or knob leaves the panel; the fields handle their own.
           if (event.key === "Escape" && (event.target as Element).tagName !== "INPUT") {
@@ -137,24 +156,33 @@ function MixerPanel(props: PanelProps) {
           }
         }}
       >
-        <sections.Toolbar />
+        <MixerHead slot={props.panel.header()} view={view} name={c.name(picked())} />
+        <For each={view.column() ? [picked()] : []}>
+          {(id) => {
+            // Closed, or gone because full strips fit now: the focus goes on to the channel's strip.
+            onCleanup(() => {
+              const root = panel.getRootNode() as Document;
+              if (!root.activeElement?.closest(".channel-column") || !panel.contains(root.activeElement)) return;
+              queueMicrotask(() => {
+                if (view.column()) return;
+                const strip = id === MAIN ? ".master-strip" : `.channel-strip[data-track="${id}"]`;
+                panel.querySelector<HTMLElement>(`${strip} .scribble`)?.focus();
+              });
+            });
+            return <ChannelColumn app={app} id={id} followed={followed} onClose={() => view.setColumn(false)} />;
+          }}
+        </For>
         <div class="strips" role="group" aria-label={m.panelMixer()}>
-          <For each={c.sources()}>
-            {(id) =>
-              id < MAIN ? (
-                <>
-                  <ChannelStrip track={id} app={app} followed={followed} />
-                  <Show when={c.drums(id) && (!c.folded(id) || c.hasDrums(id))}>
-                    <DrumStrips track={id} />
-                  </Show>
-                </>
-              ) : (
-                <BusStrip id={id} app={app} followed={followed} />
-              )
-            }
-          </For>
+          <For each={c.sources()}>{(id) => <Strip id={id} app={app} followed={followed} full={view.full()} />}</For>
         </div>
-        <MasterStrip app={app} followed={followed} />
+        <Strip id={MAIN} app={app} followed={followed} full={view.full()} />
+        <For each={app.state.mixer.tracks.map((_, id) => id).filter((id) => c.drums(id))}>
+          {(id) => (
+            <Show when={!c.folded(id) || c.hasDrums(id)}>
+              <DrumStrips track={id} />
+            </Show>
+          )}
+        </For>
         <Show when={c.drag()}>
           {(d) => (
             <div class="rack-journey">
@@ -179,8 +207,8 @@ function MixerPanel(props: PanelProps) {
           {(msg) => (
             <div role="alert" class="route-error">
               {msg()}{" "}
-              <button aria-label={m.mixDismiss()} onClick={app.inserts.dismiss}>
-                ×
+              <button type="button" aria-label={m.mixDismiss()} title={m.mixDismiss()} onClick={app.inserts.dismiss}>
+                <Icon name="x" />
               </button>
             </div>
           )}
@@ -196,7 +224,7 @@ export const mixerPanel: PanelDefinition = {
   defaultEdge: "bottom",
   // The second tab after the track overview (#350).
   order: 15,
-  defaultSize: 660,
+  defaultSize: 420,
   minimumSize: 180,
   defaultVisible: true,
   shortcut: "panelMixer",

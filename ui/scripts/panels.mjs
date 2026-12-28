@@ -129,11 +129,11 @@ check(await page.evaluate(() => window.taktloft.dock.api.getPanel("score").group
   check(Math.abs((await api()).tracks[0].volume + 3.5) < 0.01, "a typed -3.5 dB is applied");
   check((await strip.locator(".db-readout").textContent()) === "−3.5 dB", "and shown");
   const knob = strip.getByRole("slider", { name: "Pan" });
-  await strip.locator(".pan-readout").click();
-  await strip.locator(".pan-input").fill("30 L");
+  await knob.click({ button: "right" });
+  await page.locator(".value-editor input").fill("30 L");
   await page.keyboard.press("Enter");
   await settle(200);
-  check((await strip.locator(".pan-readout").innerText()) === "30 L" && Math.abs((await api()).tracks[0].pan + 0.3) < 0.001, "pan reads and edits inline");
+  check((await knob.getAttribute("aria-valuetext")) === "30 left" && Math.abs((await api()).tracks[0].pan + 0.3) < 0.001, "a right-click on the pan knob takes a typed value");
   await knob.focus();
   await page.keyboard.press("Delete");
   await page.keyboard.press("ArrowRight");
@@ -166,11 +166,11 @@ check(await page.evaluate(() => window.taktloft.dock.api.getPanel("score").group
   const count = await page.evaluate(() => window.taktloft.app.state.song.tracks.length);
   await page.evaluate((count) => window.taktloft.app.set("meters", { tracks: Array(count).fill([0.5, 0.25]), master: [0.7, 1.2] }), count);
   await settle(300);
-  check((await page.locator(".meter-canvas").count()) === count + 1, "a meter per track and one for the master appear when levels arrive");
+  check((await page.locator(".mixer .meter-canvas").count()) === count + 1, "a meter per track and one for the master appear when levels arrive");
   check((await page.locator(".master-strip .clip-led.on").count()) === 1, "a master peak above full scale lights the clip LED");
   check((await page.locator(".track-strip .clip-led.on").count()) === 0, "and no track's");
   check((await page.locator(".track-strip .meter-peak").first().innerText()) === "−6.0", "the track reads sample peak in dBFS");
-  check((await page.locator(".master-strip .meter-peak.hot").innerText()) === "+1.6", "the right master peak lights up independently");
+  check((await page.locator(".master-strip .meter-peak.hot").innerText()) === "+1.6", "the master reads the higher of its two sides");
   // The meter column draws something (not an empty canvas).
   const drawn = await page.locator(".track-strip .meter-canvas").first().evaluate((c) => {
     const data = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
@@ -179,15 +179,13 @@ check(await page.evaluate(() => window.taktloft.dock.api.getPanel("score").group
     return lit;
   });
   check(drawn > 0, "the meter canvas is drawn");
-  const leftClip = page.locator('.master-strip .clip-led[data-side="L"]');
-  const rightClip = page.locator('.master-strip .clip-led[data-side="R"]');
-  check(await leftClip.isDisabled() && await rightClip.isEnabled(), "only the right side clips");
+  const clip = page.locator(".master-strip .clip-led");
+  const lights = () => clip.locator("i").evaluateAll((els) => els.map((e) => e.classList.contains("on")).join());
+  check((await lights()) === "false,true", "only the right side clips", await lights());
   await page.evaluate(() => window.taktloft.app.set("meters", "master", [1.1, 0]));
-  check(await leftClip.isEnabled() && await rightClip.isEnabled(), "both clips are held independently");
-  await leftClip.click();
-  check(await leftClip.isDisabled() && await rightClip.isEnabled(), "resetting L leaves R lit");
-  await rightClip.click();
-  check((await page.locator(".master-strip .clip-led.on").count()) === 0, "clicking the clip LED clears it");
+  check((await lights()) === "true,true", "both clips are held", await lights());
+  await clip.click();
+  check((await lights()) === "false,false" && (await clip.isDisabled()), "clicking the clip LED clears it", await lights());
   await page.evaluate(() => window.taktloft.app.set("meters", null));
   await settle(200);
   check(await page.locator(".master-strip .meter-peak").last().innerText() === "+1.6", "peak is held after playback");

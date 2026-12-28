@@ -1,440 +1,16 @@
 // SPDX-FileCopyrightText: 2026 Taktloft contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { controllerFor } from "../widgets/sound";
-import { createEffect, on, createContext, createMemo, createSignal, For, Show, useContext } from "solid-js";
-import type { AppStore } from "../app/store";
-import { channelColor, stripStyle, type StripStyle } from "../channelcolors";
-import { editorApi } from "../editor-api";
-import { dbText } from "../tracks";
-import { VOLUME_MIN } from "../levels";
+// The menu of a channel, of the selected channels or of the empty console (a right-click, a
+// send, "+ Bus"): new buses and FX channels, the output, sends, sidechains, colours.
+
+import { For, Show } from "solid-js";
+import { channelColor, stripStyle } from "../channelcolors";
 import { m } from "../i18n";
-import { BUS, type Bus, DRUM_PAIR, type DrumFader, type Link, MAIN, type Routes } from "./routes";
-
-export { BUS, DRUM_PAIR, MAIN };
-export type { Bus };
-
-export function createRouting(app: AppStore) {
-  const data = createMemo<Routes>(() => JSON.parse(app.inserts.state().routing || '{"buses":[],"sends":[]}'));
-  const [picked, select] = createSignal<number[]>();
-  const [menu, open] = createSignal<{ source: number; group: boolean; empty?: boolean; x: number; y: number }>();
-  let anchor: number | undefined;
-  /** Queues a change; what fails shows in the panel's problem bar. */
-  const edit = (update: (r: Routes) => void): void => void app.inserts.editRouting(update);
-  function drum(track: number, key: number) {
-    return (
-      data().drums?.find((d) => d.track === track && d.key === key) ?? { track, key, db: 0, mute: false, solo: false }
-    );
-  }
-  function changeDrum(track: number, key: number, patch: Partial<DrumFader>) {
-    edit((r) => {
-      const drums = (r.drums ??= []);
-      const at = drums.findIndex((d) => d.track === track && d.key === key);
-      const old = at < 0 ? undefined : drums.splice(at, 1)[0];
-      const d = { ...(old ?? { track, key, db: 0, mute: false, solo: false }), ...patch };
-      if (d.db || d.mute || d.solo || d.color || d.mono != null) drums.push(d);
-    });
-  }
-  function changeBus(id: number, patch: Partial<Bus>) {
-    edit((r) => {
-      const b = r.buses.find((b) => b.id === id);
-      if (b) Object.assign(b, patch);
-    });
-  }
-  const input = (id: number | null) =>
-    data().inputs?.find((v) => v.id === (id ?? MAIN)) ?? { id: id ?? MAIN, db: 0, invert: false };
-  function setInput(channel: number | null, change: { db?: number; toggle?: boolean }) {
-    const id = channel ?? MAIN;
-    return app.inserts.editRouting<Routes>((r) => {
-      const current = r.inputs?.find((v) => v.id === id);
-      const db = change.db ?? current?.db ?? 0;
-      const invert = change.toggle ? !current?.invert : (current?.invert ?? false);
-      r.inputs = (r.inputs ?? []).filter((v) => v.id !== id);
-      if (db !== 0 || invert) r.inputs.push({ id, db, invert });
-    });
-  }
-  const outputs = (id: number) =>
-    data()
-      .buses.filter((b) => b.port?.track === id)
-      .sort((a, b) => a.port!.pair - b.port!.pair);
-  const sounds = controllerFor(app);
-  createEffect(
-    on(
-      () => [
-        app.state.song.fileName,
-        app.state.song.title,
-        app.state.song.tracks.map((t) => t.name).join(),
-        app.inserts.state().tracks.length,
-      ],
-      () => void sounds.refresh(),
-    ),
-  );
-  const drums = (id: number) => app.state.song.tracks[id]?.instrument === 1 && !sounds.state().tracks[id]?.plugin;
-  const separate = (id: number) => !!instrument(id) && !!stripStyle(app, id)?.allOutputs;
-  const foldable = (id: number) => drums(id) || separate(id) || data().buses.some((b) => b.id === id && !b.port && !b.fx);
-  const folded = (id: number) => stripStyle(app, id)?.collapsed ?? drums(id);
-  function hidden(id: number) {
-    const seen = new Set<number>();
-    while (!seen.has(id)) {
-      seen.add(id);
-      const dest = links(id).find((s) => s.group)?.to;
-      if (dest === undefined) return false;
-      if (folded(dest)) return true;
-      id = dest;
-    }
-    return false;
-  }
-  async function style(ids: number[], patch: Partial<StripStyle>) {
-    if ("color" in patch && ids.some((id) => id < MAIN)) {
-      const ov = await app.transport.overview();
-      for (const id of ids.filter((i) => i < MAIN)) {
-        const track = ov.tracks[id]?.id;
-        if (track)
-          await editorApi().set({
-            track: {
-              track,
-              color: patch.color ?? ["#6f9fea", "#3fb8b0", "#e0a040", "#ad8cf0", "#ee7fa6", "#8fc35a"][id % 6],
-            },
-          });
-      }
-      ids = ids.filter((id) => id >= MAIN);
-      if (!ids.length) return;
-    }
-    edit((r) => {
-      const styles = (r.styles ??= []);
-      for (const id of ids) {
-        const s = styles.find((v) => v.id === id);
-        if (s) Object.assign(s, patch);
-        else styles.push({ id, ...patch });
-      }
-    });
-  }
-  const fold = (id: number) => void style([id], { collapsed: !folded(id) });
-  const [drag, setDrag] = createSignal<{
-    id: number;
-    index: number;
-    track: number | null;
-    name: string;
-    source: string;
-  }>();
-  const [target, setTarget] = createSignal<{ track: number | null; slot: number }>();
-  const parent = (id: number) => links(id).find((s) => s.group)?.to;
-  const port = (id: number) => data().buses.find((b) => b.id === id)?.port;
-  /** The kit on `track` has strips for its drums already. */
-  const hasDrums = (track: number) =>
-    data().buses.some((b) => b.port?.track === track && b.port.pair >= DRUM_PAIR);
-  const drumPort = (id: number) => {
-    const p = port(id);
-    return p && p.pair >= DRUM_PAIR ? p : undefined;
-  };
-  const instrument = (id: number) => sounds.state().tracks[id]?.plugin;
-  /** The drums of each kit, in the drum grid's order: `drums.tsx` reads them from the same rows
-   * (`drumRows`), so the drum bus always shows the grid's lanes (#695). */
-  const [drumLanes, setDrumLanes] = createSignal<Record<number, number[]>>({});
-  const laneRank = (b: Bus) => (b.port ? (drumLanes()[b.port.track]?.indexOf(b.port.pair) ?? 0) : -1);
-  const visible = (b: Bus) => {
-    const p = b.port;
-    if (!p) return true;
-    if (p.pair >= DRUM_PAIR) return !instrument(p.track) && !folded(p.track) && laneRank(b) >= 0;
-    // Only separate outputs that are switched on sound (`Console::unused_output` in the player).
-    return !!instrument(p.track) && !!stripStyle(app, p.track)?.allOutputs;
-  };
-  const sources = createMemo(
-    () => {
-      const out: number[] = [],
-        seen = new Set<number>();
-      const all = [
-        ...app.state.mixer.tracks.map((_, i) => i),
-        ...data()
-          .buses.filter(visible)
-          .map((b) => b.id),
-      ];
-      const lanes = new Map(data().buses.flatMap((b) => ((b.port?.pair ?? 0) >= DRUM_PAIR ? [[b.id, laneRank(b)]] : [])));
-      const order = (id: number) => lanes.get(id) ?? stripStyle(app, id)?.rank ?? all.indexOf(id);
-      const visit = (id: number) => {
-        if (seen.has(id) || hidden(id)) return;
-        seen.add(id);
-        if (!folded(id))
-          all
-            .filter((i) => parent(i) === id)
-            .sort((a, b) => order(a) - order(b))
-            .forEach(visit);
-        out.push(id);
-      };
-      all
-        .filter((i) => parent(i) === undefined)
-        .sort((a, b) => order(a) - order(b))
-        .forEach(visit);
-      return out;
-    },
-    [],
-    { equals: (a, b) => a.join() === b.join() },
-  );
-  function reorder(id: number, to: number, after: boolean) {
-    const a = sources().filter((v) => v !== id);
-    a.splice(a.indexOf(to) + Number(after), 0, id);
-    edit((r) => {
-      const styles = (r.styles ??= []);
-      a.forEach((v, rank) => {
-        if (v < MAIN) return;
-        const s = styles.find((x) => x.id === v);
-        if (s) s.rank = rank;
-        else styles.push({ id: v, rank });
-      });
-    });
-  }
-  const name = (id: number) =>
-    id === MAIN
-      ? m.mixMasterStrip()
-      : (data().buses.find((b) => b.id === id)?.name ?? app.state.song.tracks[id]?.name ?? String(id + 1));
-  function links(id: number) {
-    return data().sends.filter((s) => s.from === id);
-  }
-  function list(id: number) {
-    return app.inserts.of(id === MAIN ? null : id);
-  }
-  const label = (s: Link) =>
-    s.key === null ? name(s.to) : name(s.to) + " · " + (list(s.to).find((i) => i.id === s.key)?.name ?? "SC");
-  // The score supplies the initial highlight. An explicit empty selection is valid.
-  const group = createMemo(() => {
-    const order = sources();
-    const ids = picked();
-    const focus = app.state.selection.track;
-    if (ids === undefined) return focus !== null && order.includes(focus) ? [focus] : [];
-    return ids.filter((id) => order.includes(id));
-  });
-  createEffect(
-    on(
-      () => app.state.selection.track,
-      () => {
-        anchor = undefined;
-        select(undefined);
-      },
-      { defer: true },
-    ),
-  );
-  const masterSelected = () => picked()?.includes(MAIN) ?? false;
-  let base: number[] = [];
-  function single(id: number) {
-    anchor = id;
-    base = [id];
-    select(base);
-  }
-  function pick(e: MouseEvent, id: number) {
-    const toggle = e.ctrlKey || e.metaKey;
-    if (!toggle && !e.shiftKey) {
-      single(id);
-      return;
-    }
-    const existing = group();
-    const start = anchor ?? existing.at(-1);
-    if (e.shiftKey && start !== undefined) {
-      const order = sources();
-      const a = order.indexOf(start),
-        b = order.indexOf(id);
-      if (a !== -1 && b !== -1) {
-        anchor = start;
-        const range = order.slice(Math.min(a, b), Math.max(a, b) + 1);
-        select([...new Set([...(toggle ? existing : base.filter((i) => order.includes(i))), ...range])]);
-        return;
-      }
-    }
-    if (!toggle) return single(id);
-    base = existing.includes(id) ? existing.filter((i) => i !== id) : [...existing, id];
-    anchor = base.at(-1);
-    select(base);
-  }
-  function show(e: MouseEvent, source: number, grouped = false) {
-    e.preventDefault();
-    if (grouped && !group().includes(source)) single(source);
-    open({ source, group: grouped, x: e.clientX, y: e.clientY });
-  }
-  function blocked(from: number, to: number) {
-    const stack = [to],
-      seen = new Set<number>();
-    while (stack.length) {
-      const node = stack.pop()!;
-      if (node === from) return true;
-      if (seen.has(node)) continue;
-      seen.add(node);
-      for (const a of links(node)) stack.push(a.to);
-    }
-    return false;
-  }
-  function output(src: number, to: number) {
-    edit((r) => {
-      r.sends = r.sends.filter((a) => a.from !== src || (!a.group && (a.to !== to || a.key !== null)));
-      if (to !== MAIN) r.sends.push({ from: src, to, key: null, db: 0, group: true });
-    });
-  }
-  function link(to: number, key: number | null, output: boolean) {
-    const from = menu()!.source;
-    const ids = menu()!.group ? group() : [from];
-    edit((r) => {
-      for (const src of ids) {
-        if (output) {
-          r.sends = r.sends.filter((a) => a.from !== src || (!a.group && (a.to !== to || a.key !== null)));
-        } else if (r.sends.some((a) => a.from === src && a.to === to && a.key === key)) {
-          continue;
-        }
-        if (to !== MAIN || key !== null) r.sends.push({ from: src, to, key, db: 0, group: output });
-      }
-    });
-    open(undefined);
-  }
-  function togglePre(send: Link) {
-    edit((r) => {
-      const current = r.sends.find((s) => !s.group && s.from === send.from && s.to === send.to && s.key === send.key);
-      if (current) current.pre = !current.pre;
-    });
-  }
-  const free = () => Array.from({ length: 16 }, (_, i) => BUS + i).find((i) => !data().buses.some((b) => b.id === i));
-  function add(text: string, output: boolean) {
-    const id = free();
-    if (id === undefined) return;
-    const ids = menu()!.empty ? [] : menu()!.group ? group() : [menu()!.source];
-    edit((r) => {
-      let number = 1;
-      const prefix = output ? "Bus " : "FX ";
-      while (r.buses.some((b) => b.name === prefix + number)) number++;
-      r.buses.push({ id, fx: !output, name: text.trim() || prefix + number, db: 0, pan: 0, mute: false });
-      for (const from of ids) {
-        if (output) r.sends = r.sends.filter((a) => a.from !== from || !a.group);
-        r.sends.push({ from, to: id, key: null, db: 0, group: output });
-      }
-    });
-    open(undefined);
-  }
-  return {
-    app,
-    data,
-    drum,
-    changeDrum,
-    sources,
-    sounds,
-    instrument,
-    port,
-    drumPort,
-    setDrumLanes,
-    hasDrums,
-    parent,
-    reorder,
-    drag,
-    setDrag,
-    target,
-    setTarget,
-    outputs,
-    foldable,
-    folded,
-    fold,
-    hidden,
-    style,
-    drums,
-    input,
-    setInput,
-    blocked,
-    output,
-    group,
-    edit,
-    changeBus,
-    menu,
-    open,
-    name,
-    list,
-    links,
-    label,
-    pick,
-    masterSelected,
-    selectMaster: () => single(MAIN),
-    show,
-    link,
-    togglePre,
-    add,
-    free,
-  };
-}
-export const RoutingContext = createContext<ReturnType<typeof createRouting>>();
-export const routing = () => useContext(RoutingContext)!;
-
-export function SendRack(props: { id?: number }) {
-  const c = routing();
-  const links = () => c.links(props.id ?? MAIN).filter((s) => !s.group);
-  return (
-    <div class="send-rack">
-      <Show when={props.id !== undefined}>
-        <div class="rack-header">
-          <span class="rack-title">{m.mixSends()}</span>
-          <button type="button" class="rack-add" aria-label={m.mixSends()} onClick={(e) => c.show(e, props.id!)}>
-            +
-          </button>
-        </div>
-        <For each={links()}>
-          {(s) => (
-            <div class="send-slot">
-              <button
-                type="button"
-                class="send-tap"
-                aria-pressed={!!s.pre}
-                title={s.pre ? m.mixPre() : m.mixPost()}
-                aria-label={c.label(s) + " · " + m.mixPre()}
-                onClick={() => c.togglePre(s)}
-              >
-                {s.pre ? "PRE" : "POST"}
-              </button>
-              <button type="button" class="send-row" title={c.label(s)} onClick={(e) => c.show(e, s.from)}>
-                <span>
-                  {s.key !== null ? "SC " : ""}
-                  {s.key === null
-                    ? c.name(s.to)
-                    : c
-                        .list(s.to)
-                        .find((i) => i.id === s.key)
-                        ?.name.replace(/^Taktloft /, "")}
-                </span>
-                <b>{s.db <= VOLUME_MIN ? "−∞" : s.db.toFixed(1)}</b>
-              </button>
-            </div>
-          )}
-        </For>
-      </Show>
-    </div>
-  );
-}
-
-export function OutputMenu(props: { id?: number }) {
-  const c = routing();
-  const id = () => props.id ?? MAIN;
-  const dest = () => c.links(id()).find((a) => a.group)?.to ?? MAIN;
-  return (
-    <div class="route-output">
-      <Show when={props.id !== undefined} fallback={<span>Main</span>}>
-        <select
-          aria-label={m.mixBusOutput()}
-          title={m.mixBusOutput()}
-          onChange={(e) => c.output(id(), +e.currentTarget.value)}
-        >
-          <Show when={c.port(id())}>
-            {(p) => (
-              <option value={p().track} selected={dest() === p().track}>
-                {c.name(p().track)}
-              </option>
-            )}
-          </Show>
-          <option value={MAIN} selected={dest() === MAIN}>
-            Main
-          </option>
-          <For each={c.data().buses.filter((b) => !b.port && (!b.fx || dest() === b.id) && !c.blocked(id(), b.id))}>
-            {(b) => (
-              <option value={b.id} selected={dest() === b.id}>
-                {b.name}
-              </option>
-            )}
-          </For>
-        </select>
-      </Show>
-    </div>
-  );
-}
+import { VOLUME_MIN } from "../levels";
+import { dbText } from "../tracks";
+import { DRUM_PAIR, MAIN } from "./routes";
+import { routing } from "./routing";
 
 export function RoutingMenu() {
   const c = routing();
@@ -446,9 +22,9 @@ export function RoutingMenu() {
         const master = info.source === MAIN && !info.empty;
         const rack = (e: MouseEvent, selector: string) => {
           const panel = (e.currentTarget as HTMLElement).closest(".console");
-          const strip = panel?.querySelector(master ? ".master-strip" : `.channel-strip[data-track="${info.source}"]`);
           c.open(undefined);
-          queueMicrotask(() => strip?.querySelector<HTMLElement>(selector)?.click());
+          c.reveal(info.source);
+          queueMicrotask(() => panel?.querySelector<HTMLElement>(`[data-rack="${info.source}"] ${selector}`)?.click());
         };
         const bus = () => c.data().buses.find((b) => b.id === info.source);
         const destinations = () =>
@@ -471,7 +47,6 @@ export function RoutingMenu() {
               )
               .map((e) => ({ id, key: e.id, name: c.name(id) + " · " + e.name + " #" + (c.list(id).indexOf(e) + 1) })),
           );
-        const current = (s: Link, a: Link) => a.from === s.from && a.to === s.to && a.key === s.key;
         let input!: HTMLInputElement;
         return (
           <dialog
@@ -656,7 +231,7 @@ export function RoutingMenu() {
                                 if (field === "invert") {
                                   if (c.input(id).invert !== value) void c.setInput(id, { toggle: true });
                                 } else if (id < MAIN) c.app.actions.setMix(id, { [field]: value });
-                                else c.changeBus(id, { [field]: value });
+                                else void c.changeBus(id, { [field]: value });
                               }
                               c.open(undefined);
                             }}
@@ -687,7 +262,7 @@ export function RoutingMenu() {
                           }}
                           onChange={(e) => {
                             if (e.currentTarget.value.trim())
-                              c.changeBus(info.source, { name: e.currentTarget.value.trim() });
+                              void c.changeBus(info.source, { name: e.currentTarget.value.trim() });
                           }}
                         />
                         <Show when={!b().port}>
@@ -761,7 +336,7 @@ export function RoutingMenu() {
                               type="button"
                               class="route-tap"
                               aria-pressed={!!s.pre}
-                              onClick={() => c.togglePre(s)}
+                              onClick={() => c.setSend(s, { pre: !s.pre })}
                             >
                               {s.pre ? m.mixPre() : m.mixPost()}
                             </button>
@@ -778,21 +353,13 @@ export function RoutingMenu() {
                                 e.currentTarget.nextElementSibling!.textContent = dbText(Number(e.currentTarget.value));
                               }}
                               onChange={(e) => {
-                                const db = e.currentTarget.valueAsNumber;
-                                c.edit((r) => {
-                                  const item = r.sends.find((a) => current(s, a));
-                                  if (item) item.db = db;
-                                });
+                                c.setSend(s, { db: e.currentTarget.valueAsNumber });
                               }}
                             />
                             <output>{dbText(s.db)}</output>
                             <button
                               aria-label={m.insertRemove()}
-                              onClick={() =>
-                                c.edit((r) => {
-                                  r.sends = r.sends.filter((a) => !current(s, a));
-                                })
-                              }
+                              onClick={() => c.removeSend(s)}
                             >
                               ×
                             </button>

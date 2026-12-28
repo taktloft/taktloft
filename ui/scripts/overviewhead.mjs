@@ -197,16 +197,8 @@ check("... and on its pan knob centres it", (await pan(1)) === 0, await pan(1));
 /** Right-click `control`, type `text`: the value it applied; and a double-click back to 0. */
 async function viaWindow(where, control, text, read, want) {
   await control.click({ button: "right" });
-  if(where.startsWith("mixer")||where.startsWith("master")){
-    const menu=page.locator("dialog.route-menu");
-    await menu.getByRole("button",{name:where.endsWith("knob")?"Pan":"Volume fader",exact:true}).click();
-    const edited=page.locator(".console .db-input,.console .pan-input");
-    await edited.fill(text);
-    await edited.press("Enter");
-  }else{
-    await field.waitFor();
-    await typeValue(text);
-  }
+  await field.waitFor();
+  await typeValue(text);
   check(`${where}: the window applies ${text}`, Math.abs((await read()) - want) < 0.001, await read());
   await control.dblclick();
   check(`${where}: a double-click resets to 0`, (await read()) === 0, await read());
@@ -221,9 +213,9 @@ await page.locator(".dv-tab", { hasText: "Track overview" }).click();
 await page.waitForSelector(".overview .ov-track");
 
 await page.locator('.ov-track[data-track="1"] .ov-name').click();
-await page.waitForSelector(".compact-mix .fader-input");
-await viaWindow("Edit panel fader", page.locator(".compact-mix .fader-input"), "-7,5", () => level(1), -7.5);
-await viaWindow("Edit panel knob", page.locator(".compact-mix .knob"), "R60", () => pan(1), 0.6);
+await page.waitForSelector(".inspector-strip .fader-input");
+await viaWindow("Edit panel fader", page.locator(".inspector-strip .fader-input"), "-7,5", () => level(1), -7.5);
+await viaWindow("Edit panel knob", page.locator(".inspector-strip .pan-row .knob"), "R60", () => pan(1), 0.6);
 
 // ---- Resizing ------------------------------------------------------------------------------
 await page.locator('.ov-track[data-track="2"] .ov-cell').nth(5).click();

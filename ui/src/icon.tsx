@@ -20,6 +20,9 @@ const OWN = {
   instrument: `<path d="M3 6h18" /> <path d="M3 12h7" /> <path d="M18 12h3" /> <path d="M3 18h18" /> <path d="M7 3v18" /> <circle cx="14" cy="12" r="4" fill="currentColor" stroke="none" /> <path d="M21 3v18" />`,
   // The tuner (#202).
   "tuning-fork": `<path d="M7 2v8a5 5 0 0 0 10 0V2" /> <path d="M12 15v7" />`,
+  // The mixer (#695): a bus that collects channels, and "invert the phase".
+  bus: `<path d="M4 6h10" /> <path d="M4 12h16" /> <path d="M4 18h10" /> <path d="M14 6v12" />`,
+  phase: `<circle cx="12" cy="12" r="8" /> <path d="M19 5 5 19" />`,
 } as const;
 
 const ICONS: Record<string, string> = { ...LUCIDE, ...OWN };

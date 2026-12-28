@@ -24,18 +24,12 @@ try {
   await wait(600);
 
   const strip = (i) => loc(".track-strip").nth(i);
-  const toggle = (s) => loc('.mixer-sections [data-section="' + s + '"]');
-  const compact = loc(".faders-only");
+  // Full strips show every part of a channel; compact ones only the fader's (#695).
+  const full = loc(".mixer-head .view-toggle");
   const sections = [".input-stage", ".insert-rack", ".send-rack", ".route-output"];
-  async function visible(mask) {
-    for (const [j, cls] of sections.entries())
-      assert.equal(
-        await loc(".strip-body > " + cls).evaluateAll(
-          (els) => els.filter((e) => getComputedStyle(e).display !== "none").length,
-        ),
-        mask[j] ? await loc(".channel-strip").count() : 0,
-        cls,
-      );
+  async function visible(shown) {
+    for (const cls of sections)
+      assert.equal(await loc(".channel-strip " + cls).count(), shown ? await loc(".channel-strip").count() : 0, cls);
     const rects = await loc(".fader-row").evaluateAll((nodes) => nodes.map((el) => el.getBoundingClientRect().top));
     assert.ok(Math.max(...rects) - Math.min(...rects) < 1, JSON.stringify(rects));
   }
@@ -44,38 +38,24 @@ try {
       .locator(".fader-row")
       .evaluate((e) => e.clientHeight);
   const tall = await fader();
-  console.log("start", tall);
-  await visible([1, 1, 1, 1]);
-  await toggle("inserts").click();
-  await visible([1, 0, 1, 1]);
-  await compact.click();
-  await visible([0, 0, 0, 0]);
-  console.log("faders only", await fader());
+  await visible(true);
+  await full.click();
+  await loc(".channel-strip .insert-rack").first().waitFor({ state: "detached" });
+  await visible(false);
   assert.ok((await fader()) > tall + 100);
-  await compact.click();
-  await visible([1, 0, 1, 1]);
-  await toggle("outputs").click();
-  await toggle("sends").click();
-  await visible([1, 0, 0, 0]);
-  await toggle("trim").click();
-  await visible([0, 0, 0, 0]);
-  await compact.click();
-  await visible([1, 1, 1, 1]);
-  await strip(0).locator(".rack-more").click();
-  await wait(100);
-  assert.deepEqual(await loc(".insert-popover button").allTextContents(), ["Kette laden", "Kette speichern"]);
-  await pg.keyboard.press("Escape");
-  await toggle("sends").click();
-  await compact.click();
   await pg.reload();
   await pg.waitForFunction(() => window.taktloft?.ready);
   await pg.evaluate(() => window.taktloft.dock.show("mixer"));
   await wait(450);
-  await visible([0, 0, 0, 0]);
-  await compact.click();
-  await visible([1, 1, 0, 1]);
-  await toggle("sends").click();
-  console.log("Show/hide, size, persistence OK");
+  await visible(false);
+  await full.click();
+  await loc(".channel-strip .insert-rack").first().waitFor();
+  await visible(true);
+  await strip(0).locator(".rack-more").click();
+  await wait(100);
+  assert.deepEqual(await loc(".insert-popover button").allTextContents(), ["Kette laden", "Kette speichern"]);
+  await pg.keyboard.press("Escape");
+  console.log("Full and compact strips, size, persistence OK");
   const drums = loc(".drum-bus");
   const drumS = drums.locator(".solo");
   const ch = (id) => loc('.channel-strip[data-track="' + id + '"] .solo');
@@ -91,7 +71,7 @@ try {
       { timeout: 3000 },
     );
   }
-  await drums.locator(".strip-family").click();
+  await drums.locator(".strip-fold").click();
   await child.first().waitFor();
   const count = await child.count();
   assert.ok(count > 3);
@@ -116,11 +96,11 @@ try {
   await snare.click();
   await state(drumS, null);
   await state(header(3), null);
-  await drums.locator(".strip-family").click();
+  await drums.locator(".strip-fold").click();
   await wait(250);
   await drumS.click();
   await state(drumS, "direct");
-  await drums.locator(".strip-family").click();
+  await drums.locator(".strip-fold").click();
   await state(kick, "bus");
   await drumS.click();
   await state(kick, null);
@@ -205,7 +185,7 @@ try {
   await state(snare, null);
   await state(ch(1), null);
   await state(ch(fx), null);
-  await drums.locator(".strip-family").click();
+  await drums.locator(".strip-fold").click();
   await exclusive(header(0), 0);
   await state(drumS, null);
   await state(ch(bus), "source");

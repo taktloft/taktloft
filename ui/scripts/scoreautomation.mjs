@@ -15,13 +15,13 @@ try{
  await page.waitForFunction(()=>window.taktloft?.ready && window.taktloft.view.allColumnsAt>0);
  await page.evaluate(()=>window.taktloft.dock.show("mixer"));
  const drums=page.locator(".drum-bus");
- await drums.locator(".strip-family").click();
+ await drums.locator(".strip-fold").click();
  const children=page.locator(".drum-lane");
  await children.first().waitFor();
  assert.equal(await children.count(),await children.locator(".insert-rack").count());
  assert.ok(await children.last().evaluate(el=>el.nextElementSibling?.classList.contains("drum-bus")));
- const area=children.first().locator(".pan-row");
- await area.click({position:{x:81,y:11},button:"right"});
+ const area=children.first().locator(".strip-name");
+ await area.click({button:"right"});
  await page.locator("dialog.route-menu").waitFor();
  await page.keyboard.press("Escape");
  await page.keyboard.press("a");
