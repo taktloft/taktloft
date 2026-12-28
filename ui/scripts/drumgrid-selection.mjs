@@ -37,9 +37,11 @@ await page.waitForTimeout(300); // the touchpad gesture is over
 // beside a light score; its text and hits stand out from it in each.
 const colours = (theme) =>
   page.evaluate(async (theme) => {
-    document.querySelector(".drumgrid").getAnimations({ subtree: true }).forEach((a) => a.finish());
     window.taktloft.settings.setSetting("theme", theme);
-    await new Promise((r) => setTimeout(r, 200));
+    // The new colours are in the styles, and their transitions over: on a slow machine without
+    // frames a transition stays at the old colour however long one waits.
+    for (let i = 0; i < 2; i++) await new Promise((r) => requestAnimationFrame(r));
+    document.querySelector(".drumgrid").getAnimations({ subtree: true }).forEach((a) => a.finish());
     const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
     const light = (css) => {
       canvas.fillStyle = css;
