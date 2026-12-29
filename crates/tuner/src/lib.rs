@@ -20,6 +20,7 @@
 mod decimate;
 mod fit;
 mod hear;
+mod one;
 mod solve;
 mod spectrum;
 
@@ -93,6 +94,8 @@ pub struct Detector {
     /// What the last look found, and how many looks have started from the one before.
     known: Vec<Voice>,
     followed: usize,
+    /// Looks for one string at a time.
+    one: bool,
 }
 
 impl Detector {
@@ -113,7 +116,13 @@ impl Detector {
             pieces: [0.0; 8],
             known: Vec::new(),
             followed: 0,
+            one: false,
         }
+    }
+
+    /// Listens for one string at a time instead of all at once (#827).
+    pub fn one_string(self, one: bool) -> Detector {
+        Detector { one, ..self }
     }
 
     /// Takes the next samples (one channel) and looks at them when it is time.
@@ -194,7 +203,7 @@ impl Detector {
                 self.known.clear();
             }
             let spectrum = self.transform.of(&self.sound[self.sound.len() - fresh..]);
-            self.known = hear::hear(&spectrum, &self.targets, &self.known);
+            self.known = hear::hear(&spectrum, &self.targets, &self.known, self.one);
             hear::pitches(&self.known, &self.targets)
         };
         for ((track, heard), &target) in self.tracks.iter_mut().zip(heard).zip(&self.targets) {

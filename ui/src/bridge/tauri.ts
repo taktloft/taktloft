@@ -249,8 +249,8 @@ export class TauriTransport implements Transport {
   async audioInputs(): Promise<AudioInputs> {
     return (await this.tauri.core.invoke("audio_inputs")) as AudioInputs;
   }
-  async tuner({ input, strings, a4 }: TunerRequest): Promise<TunerStatus> {
-    return (await this.tauri.core.invoke("tuner", { ...input, strings, a4 })) as TunerStatus;
+  async tuner({ input, strings, a4, one }: TunerRequest): Promise<TunerStatus> {
+    return (await this.tauri.core.invoke("tuner", { ...input, strings, a4, one })) as TunerStatus;
   }
   async tunerStop(): Promise<void> {
     await this.tauri.core.invoke("tuner_stop");

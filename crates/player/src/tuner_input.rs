@@ -41,6 +41,8 @@ pub struct TunerRequest {
     pub strings: Vec<u8>,
     /// The concert pitch (A4) in Hz.
     pub a4: f64,
+    /// Listens for one string at a time instead of all at once (#827).
+    pub one: bool,
 }
 
 /// The tuner. It listens only while it is asked.
@@ -91,9 +93,11 @@ impl Tuner {
             .get_or_insert_with(|| Listener::start(request, fake.clone()));
         let mut shared = lock(&listener.shared);
         shared.asked = Instant::now();
-        if shared.strings != request.strings || shared.a4 != request.a4 {
+        if shared.strings != request.strings || shared.a4 != request.a4 || shared.one != request.one
+        {
             shared.strings.clone_from(&request.strings);
             shared.a4 = request.a4;
+            shared.one = request.one;
             shared.status.strings = vec![None; request.strings.len()];
         }
         let status = shared.status.clone();
@@ -117,6 +121,7 @@ struct Listener {
 struct Shared {
     strings: Vec<u8>,
     a4: f64,
+    one: bool,
     /// When the panel last asked.
     asked: Instant,
     stop: bool,
@@ -138,6 +143,7 @@ impl Listener {
         let shared = Arc::new(Mutex::new(Shared {
             strings: request.strings.clone(),
             a4: request.a4,
+            one: request.one,
             asked: Instant::now(),
             stop: false,
             status: TunerStatus {
@@ -222,7 +228,7 @@ fn record(shared: &Mutex<Shared>, mut stream: InputStream, channel: Option<u16>)
     let rate = f64::from(stream.sample_rate());
     let mut detector = None;
     // What the detector listens for.
-    let mut tuning = (Vec::new(), 0.0);
+    let mut tuning = (Vec::new(), 0.0, false);
     let (mut sound, mut one) = (Vec::new(), Vec::new());
     loop {
         {
@@ -230,8 +236,9 @@ fn record(shared: &Mutex<Shared>, mut stream: InputStream, channel: Option<u16>)
             if shared.over() {
                 return false;
             }
-            if tuning.0 != shared.strings || tuning.1 != shared.a4 {
-                tuning = (shared.strings.clone(), shared.a4);
+            let wanted = (shared.strings.clone(), shared.a4, shared.one);
+            if tuning != wanted {
+                tuning = wanted;
                 detector = None;
             }
         }
@@ -251,14 +258,14 @@ fn record(shared: &Mutex<Shared>, mut stream: InputStream, channel: Option<u16>)
         let level = one.iter().fold(0.0_f32, |most, x| most.max(x.abs()));
         let detector = detector.get_or_insert_with(|| {
             let strings = tuning.0.iter().map(|&midi| tuner::pitch(midi, tuning.1));
-            Detector::new(rate, &strings.collect::<Vec<_>>())
+            Detector::new(rate, &strings.collect::<Vec<_>>()).one_string(tuning.2)
         });
         detector.push(&one);
         let readings = detector.readings();
         {
             let mut shared = lock(shared);
             shared.status.level = shared.status.level.max(f64::from(level));
-            if tuning.0 == shared.strings {
+            if tuning.0 == shared.strings && tuning.2 == shared.one {
                 let strings = readings.into_iter().map(|reading| {
                     reading.map(|r| TunerString {
                         cents: r.cents,
