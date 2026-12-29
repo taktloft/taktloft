@@ -46,8 +46,9 @@ From top to bottom:
   [any other tuplet](/how-to/enter-tab/#note-values-dots-and-tuplets) and the
   [slash](/how-to/slash-notation/).
 - **Technique:** palm mute, hammer-on or pull-off, slide, bend, vibrato, let ring, dead note,
-  ghost note **(g)**, harmonic, pinch harmonic, tapping, tremolo picking and whammy bar. **▾** has
-  the [rarer techniques](/how-to/guitar-techniques/).
+  ghost note **(g)**, harmonic, pinch harmonic, tapping, tremolo picking,
+  [fade in, fade out and volume swell](/how-to/enter-tab/#fades). **▾** has
+  the whammy bar and the [rarer techniques](/how-to/guitar-techniques/).
 - **Strum:** pick strokes, strums and arpeggios ([Strokes](/how-to/enter-tab/#strokes)).
 - **Marks:** accent, staccato, crescendo, decrescendo
   ([Dynamics](/how-to/enter-tab/#crescendo-and-decrescendo)), [fermata](/how-to/fermatas/),

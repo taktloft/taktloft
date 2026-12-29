@@ -124,7 +124,8 @@ Every track shows tab, standard notation, [slashes](/how-to/slash-notation/) or 
   "½") and whammy bar dips, vibrato, palm mute (P.M.), let ring, harmonics, dead notes (x), ghost
   notes in brackets, accents, tremolo picking, trills ("tr"), slap, pop and tap ("S", "P", "T"),
   strokes and arpeggios, and the rarer [guitar techniques](/how-to/guitar-techniques/).
-- **Dynamics:** *ppp* to *fff*, crescendo and decrescendo hairpins, fades and volume swells.
+- **Dynamics:** *ppp* to *fff*, crescendo and decrescendo hairpins, [fades](/how-to/enter-tab/#fades) as filled
+  wedges.
 - **Text:** [text above a beat](/how-to/text-and-free-time/), chord names and diagrams
   ([Chord diagrams](/how-to/chord-diagrams/)) and lyrics ([Lyrics](/how-to/lyrics/)).
 

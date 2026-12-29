@@ -32,6 +32,12 @@
   display: none;
 }
 
+/* The count-in's word steps aside first (#826): in a tight row, and while the trainer's step shows. */
+body[data-tight] #count-in-label,
+.practice-group:has(.practice-button small) #count-in-label {
+  display: none;
+}
+
 /* Where the transport row is short of room (data-width, #647), playing must not make it wrap:
    the step is short, and in narrow windows it takes the arrow's place and the lights are in the
    button's lower edge. */

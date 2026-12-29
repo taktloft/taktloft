@@ -103,8 +103,8 @@ Whether the tips show, and which fields show at the bottom right
 
 ## Playback
 
-- **Metronome** and **Count-in:** the same settings as in the transport's speed button
-  ([Practise a passage](/how-to/practise/)); changed there, they change here.
+- **Metronome** and **Count-in:** the same settings as in the transport and its
+  speed button ([Practise a passage](/how-to/practise/)); changed there, they change here.
 - **Speed of a song without its own:** Taktloft remembers the speed with each song. This one, 10 %
   to 300 %, is for songs where you haven't set a speed.
 
