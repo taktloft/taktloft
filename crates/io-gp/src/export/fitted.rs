@@ -321,6 +321,19 @@ fn an_electric_guitar_without_a_sound_gets_one() {
     assert_eq!(guitar(&|i| i.midi_program = 33), none);
     assert_eq!(guitar(&|i| i.gp_type = "electricBass".to_string()), none);
     assert_eq!(guitar(&|i| i.gp_type = "nylonGuitar".to_string()), none);
+    // Without a channel in the mixer, the file's fader and pan stay.
+    let fitted = changed(|s| {
+        s.mixer.channels.clear();
+        s.automation.clear();
+        let instrument = &mut s.tracks[0].instrument;
+        instrument.midi_program = 27;
+        instrument.gp_sound.mixer_volume = Some(0.5);
+        instrument.gp_sound.mixer_pan = Some(-0.5);
+    });
+    let sound = &fitted.score.tracks[0].instrument.gp_sound;
+    assert_eq!(sound.soundbank, "Classic-Guitar");
+    let mix = (sound.mixer_volume, sound.mixer_pan);
+    assert_eq!(mix, (Some(0.5), Some(-0.5)));
     // Only a General MIDI sound can have a bank.
     let fitted = changed(|s| {
         s.tracks[0].instrument.midi_program = 27;
