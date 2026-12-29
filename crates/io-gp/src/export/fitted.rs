@@ -293,6 +293,43 @@ fn guitars_without_a_tuning_and_with_a_pickup() {
     assert_ne!(bass(28, "electricGuitar"), neck);
 }
 
+/// #835: an electric guitar names its pickup, or Guitar Pro chooses another; the rest is left
+/// to its General MIDI program.
+#[test]
+fn an_electric_guitar_without_a_sound_gets_one() {
+    let guitar = |change: &dyn Fn(&mut model::Instrument)| {
+        let fitted = changed(|s| {
+            let instrument = &mut s.tracks[0].instrument;
+            instrument.midi_program = 27;
+            instrument.gp_type = "electricGuitar".to_string();
+            change(instrument);
+        });
+        assert!(!fitted.issues.contains(&ExportIssue::Sounds));
+        let instrument = &fitted.score.tracks[0].instrument;
+        (instrument.gp_sound.soundbank.clone(), instrument.pickup)
+    };
+    let (bridge, middle) = (
+        model::Pickup::BridgeHumbucker,
+        model::Pickup::MiddleSingleCoil,
+    );
+    let none = (String::new(), None);
+    let classic = ("Classic-Guitar".to_string(), Some(bridge));
+    let strat = ("Strat-Guitar".to_string(), Some(middle));
+    assert_eq!(guitar(&|_| ()), classic);
+    assert_eq!(guitar(&|i| i.pickup = Some(middle)), strat);
+    assert_eq!(guitar(&|i| i.midi_program = 25), none);
+    assert_eq!(guitar(&|i| i.midi_program = 33), none);
+    assert_eq!(guitar(&|i| i.gp_type = "electricBass".to_string()), none);
+    assert_eq!(guitar(&|i| i.gp_type = "nylonGuitar".to_string()), none);
+    // Only a General MIDI sound can have a bank.
+    let fitted = changed(|s| {
+        s.tracks[0].instrument.midi_program = 27;
+        s.tracks[0].instrument.midi_bank = 1;
+    });
+    let instrument = &fitted.score.tracks[0].instrument;
+    assert_eq!((instrument.midi_bank, instrument.pickup), (1, None));
+}
+
 #[test]
 fn a_barre_is_a_finger_on_several_strings() {
     let diagram = |frets: [u8; 4], fingers: Vec<Option<Finger>>, barre| {

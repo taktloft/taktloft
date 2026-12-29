@@ -134,13 +134,32 @@
 <Sound>
 <Name><![CDATA[Electric Guitar]]></Name>
 <Label><![CDATA[Electric Guitar]]></Label>
-<Path><![CDATA[Midi/29]]></Path>
+<Path><![CDATA[Stringed/Electric Guitars/Overdrive Guitar]]></Path>
 <Role>User</Role>
 <MIDI>
 <LSB>0</LSB>
 <MSB>0</MSB>
 <Program>29</Program>
 </MIDI>
+<RSE>
+<SoundbankPatch><![CDATA[Classic-Guitar]]></SoundbankPatch>
+<Pickups>
+<OverloudPosition>2</OverloudPosition>
+<Volumes>1 1</Volumes>
+<Tones>1 1</Tones>
+</Pickups>
+<EffectChain>
+<Effect id="E03_OverdriveScreamer">
+<Parameters>0.84 0.5 0.84</Parameters>
+</Effect>
+<Effect id="A05_StackBritishVintage">
+<Parameters>0.85 0.67 0.36 0.66 0.52</Parameters>
+</Effect>
+<Effect id="E30_EqGEq">
+<Parameters>0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5</Parameters>
+</Effect>
+</EffectChain>
+</RSE>
 </Sound>
 </Sounds>
 <MidiConnection>
@@ -150,7 +169,7 @@
 <ForeOneChannelPerString>false</ForeOneChannelPerString>
 </MidiConnection>
 <PlaybackState>Solo</PlaybackState>
-<AudioEngineState>MIDI</AudioEngineState>
+<AudioEngineState>RSE</AudioEngineState>
 <Lyrics dispatched="true">
 <Line>
 <Text><![CDATA[Techni-ques]]></Text>
@@ -252,7 +271,7 @@
 <Bar>0</Bar>
 <Position>0</Position>
 <Visible>true</Visible>
-<Value><![CDATA[Midi/29;Electric Guitar;User]]></Value>
+<Value><![CDATA[Stringed/Electric Guitars/Overdrive Guitar;Electric Guitar;User]]></Value>
 </Automation>
 </Automations>
 </Track>

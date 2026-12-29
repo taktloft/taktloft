@@ -9,7 +9,8 @@ use std::collections::{BTreeSet, HashMap};
 
 use model::{
     ChannelMix, Chord, ChordDiagram, DrumPiece, ExportIssue, Finger, GpSound, Groove, Id,
-    InstrumentKind, Meta, Notation, Score, SwingGrid, TempoChange, Track, TripletFeel,
+    Instrument, InstrumentKind, Meta, Notation, Pickup, Score, SwingGrid, TempoChange, Track,
+    TripletFeel,
 };
 use timing::Rational;
 
@@ -273,9 +274,21 @@ fn fit_instrument(track: &mut Track, issues: &mut Issues) {
     } else {
         instrument.drum_pieces.clear();
     }
+    let bass = (32..=39).contains(&instrument.midi_program)
+        || instrument.gp_type.to_lowercase().contains("bass");
+    let guitar = electric_guitar(instrument, bass);
     let sound = &mut instrument.gp_sound;
     sound.soundbank = trimmed(&sound.soundbank);
-    if sound.soundbank.is_empty() {
+    if sound.soundbank.is_empty()
+        && let Some(guitar) = guitar
+    {
+        *sound = GpSound {
+            name: instruments::name(instrument.midi_program).to_string(),
+            mixer_volume: sound.mixer_volume,
+            mixer_pan: sound.mixer_pan,
+            ..guitar
+        };
+    } else if sound.soundbank.is_empty() {
         if instrument.kind == InstrumentKind::Drums {
             // The program is the kit's, which is in the place of the bank here.
             instrument.midi_program = 0;
@@ -300,8 +313,6 @@ fn fit_instrument(track: &mut Track, issues: &mut Issues) {
     for effect in &mut sound.effects {
         *effect = clean(effect);
     }
-    let bass = (32..=39).contains(&instrument.midi_program)
-        || instrument.gp_type.to_lowercase().contains("bass");
     let fretted = instrument.kind == InstrumentKind::Fretted;
     let own = instrument.pickup;
     instrument.pickup = fretted
@@ -311,6 +322,19 @@ fn fit_instrument(track: &mut Track, issues: &mut Issues) {
         ExportIssue::Sounds,
         fretted && own.is_some() && own != instrument.pickup,
     );
+}
+
+/// The sound to name for an electric guitar without one of its own. A nylon guitar can have an
+/// electric one's program, and only a General MIDI sound can have a bank.
+fn electric_guitar(instrument: &Instrument, bass: bool) -> Option<GpSound> {
+    let kind = instrument.gp_type.to_lowercase();
+    let acoustic = kind.contains("nylon") || kind.contains("classical");
+    let fretted = instrument.kind == InstrumentKind::Fretted;
+    if !fretted || bass || acoustic || instrument.midi_bank != 0 {
+        return None;
+    }
+    let pickup = instrument.pickup.unwrap_or(Pickup::BridgeHumbucker);
+    sound::electric_guitar(instrument.midi_program, pickup)
 }
 
 /// A diagram counts its frets from the one before its first, so none can be below that; and a
