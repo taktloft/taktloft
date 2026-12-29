@@ -17,7 +17,7 @@ the technique by its name. Choosing it again takes it away. **Rasgueado** is beh
 | **Legato slur** | the notes go into each other without a gap | a slur |
 | **Rasgueado** | a strum with one finger after the other | "rasg." and the fingers |
 | **Golpe, finger**, **Golpe, thumb** | a knock on the guitar | an asterisk, a boxed *p* |
-| **Pick scrape down**, **up** | the pick's edge along the string, towards the bridge or the neck | a jagged line |
+| **Pick scrape down**, **up** | the pick's edge along the string: down towards the neck, up towards the bridge | a jagged line, falling or rising |
 
 The box also has the legato slide, bend release, pre-bend, artificial harmonic,
 [ring break](/how-to/enter-tab/#stop-a-let-ring-ring-break) and whammy dip.
