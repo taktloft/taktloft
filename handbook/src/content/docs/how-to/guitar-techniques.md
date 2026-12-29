@@ -39,8 +39,9 @@ A golpe can stand on a chord or on a rest. Guitars with [Taktloft Guitar](/how-t
 on their own body. With the SoundFont you hear a conga, and a track that plays an instrument plugin
 has no knock.
 
-A pick scrape goes on low strings, for the length of the note. Taktloft Guitar plays the pick's rattle
-over the string; the SoundFont lets the note slide away.
+A pick scrape goes on low strings, for the length of the note. Taktloft Guitar plays the pick
+catching on the windings, with a pitch that falls (**down**) or rises (**up**); the SoundFont lets the note
+slide away.
 
 ## Other programs
 

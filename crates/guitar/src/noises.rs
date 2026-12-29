@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Sounds that aren't a string's note (#185): the golpe, a knock on the guitar's top, and the
-//! pick scrape, the pick's edge along a wound string. Both are noise shaped by simple filters and
-//! go the way of the strings' sum, through the pickup or the body. Nothing allocates.
+//! pick scrape, the pick's edge along a wound string. Both go the way of the strings' sum, through
+//! the pickup or the body. Nothing allocates while it sounds.
 //!
-//! The numbers are judgement, not measurement, and not yet compared by ear
-//! (knowledge/guitar-physical-model.md, "Golpe and pick scrape").
+//! The knock's numbers are judgement (knowledge/guitar-physical-model.md, "Golpe and pick
+//! scrape"); the scrape's were chosen by ear (#825, knowledge/pick-scrape.md).
 
 use std::f64::consts::TAU;
 
@@ -35,7 +35,7 @@ struct Mode {
 const SILENT: f32 = 1e-5;
 /// Peak level of a knock at full velocity, against a single note's −18 dBFS.
 const KNOCK_LEVEL: f32 = 0.16;
-const SCRAPE_LEVEL: f32 = 0.11;
+const SCRAPE_LEVEL: f32 = 0.12;
 
 /// The factor per sample of something that falls by 60 dB in `seconds`.
 fn decay(seconds: f64, fs: f64) -> f32 {
@@ -103,8 +103,9 @@ impl Knock {
     }
 }
 
-/// The pick's edge going over the windings of one string: a rattle whose pitch rises or falls
-/// with the way it goes, in noise.
+/// The pick's edge going along one wound string. The pick catches on the windings: hard, uneven
+/// clicks. They ring in the piece of string between the pick and the bridge, whose pitch glides
+/// as the pick moves, and the edge rubs on the metal in between.
 pub struct Scrape {
     fs: f64,
     rng: Rng,
@@ -113,19 +114,52 @@ pub struct Scrape {
     /// Frames it has to go, and all of them.
     left: u32,
     frames: u32,
-    /// How often it hits a winding, in Hz: at the start and at the end.
+    /// The pitch of the piece of string, in Hz: at the start and at the end.
     from: f64,
     to: f64,
-    phase: f64,
+    /// Frames until the pick catches again.
+    next: f32,
+    /// The click that sounds now: its level and how fast it dies.
+    click: f32,
+    click_decay: f32,
+    /// How hard the hand presses and moves, wandering around 1, and where it is going.
+    hand: f32,
+    hand_to: f32,
+    hand_step: f32,
+    /// What travels on the piece of string.
+    line: Vec<f32>,
+    at: usize,
+    damp: f32,
     level: f32,
     /// 1, or falling to 0 once it is stopped.
     fade: f32,
     fade_step: f32,
     previous: f32,
+    /// The low part of the noise, and how fast it follows it.
+    body: f32,
+    body_step: f32,
 }
 
 /// How fast a scrape comes in and goes out.
 const EDGE_SECONDS: f64 = 0.008;
+/// The piece of string's lowest pitch over the open string's, and the highest over the lowest.
+const LOW: f64 = 3.5;
+const SPAN: f64 = 5.0;
+/// How often the pick catches in a second, about.
+const CATCHES: f32 = 260.0;
+/// How long a click takes to die.
+const CLICK_SECONDS: f64 = 0.0016;
+/// How unevenly the hand moves: 0 is steady.
+const UNSTEADY: f32 = 0.7;
+/// How loud the edge rubs between the clicks, which are up to 2.
+const RUB: f32 = 0.35;
+/// What is left on the piece of string each time around, and of its treble.
+const RING: f32 = 0.91;
+const BRIGHT: f32 = 0.6;
+/// How much of the clicks and the rubbing is heard as it is, without the string.
+const DIRECT: f32 = 0.8;
+/// The lowest pitch of the piece of string a scrape has room for.
+const LOWEST_HZ: f64 = 60.0;
 
 impl Scrape {
     pub fn new(fs: f64, seed: u32) -> Scrape {
@@ -135,31 +169,41 @@ impl Scrape {
             string: 0,
             left: 0,
             frames: 1,
-            from: 0.0,
-            to: 0.0,
-            phase: 0.0,
+            from: LOWEST_HZ,
+            to: LOWEST_HZ,
+            next: 0.0,
+            click: 0.0,
+            click_decay: decay(CLICK_SECONDS, fs),
+            hand: 1.0,
+            hand_to: 1.0,
+            hand_step: (1.0 - (-TAU * 60.0 / fs).exp()) as f32,
+            line: vec![0.0; (fs / LOWEST_HZ) as usize + 4],
+            at: 0,
+            damp: 0.0,
             level: 0.0,
             fade: 0.0,
             fade_step: 0.0,
             previous: 0.0,
+            body: 0.0,
+            body_step: (1.0 - (-TAU * 900.0 / fs).exp()) as f32,
         }
     }
 
     /// Scrapes along `string` (its open pitch is `open`) for `frames`, up or down in pitch.
     pub fn start(&mut self, string: u8, open: f64, velocity: f32, frames: u32, up: bool) {
-        // Thicker windings are further apart: the low strings rattle lower.
-        let low = 6.0 * pitch_to_hz(open);
-        let (from, to) = if up {
-            (low, 5.0 * low)
-        } else {
-            (5.0 * low, low)
-        };
+        let low = (LOW * pitch_to_hz(open)).max(LOWEST_HZ);
+        let high = SPAN * low;
+        let (from, to) = if up { (low, high) } else { (high, low) };
         self.string = string;
         self.frames = frames.max(1);
         self.left = self.frames;
         self.from = from;
         self.to = to;
-        self.phase = 0.0;
+        self.next = 0.0;
+        self.click = 0.0;
+        self.hand = 1.0;
+        self.line.fill(0.0);
+        self.damp = 0.0;
         self.level = SCRAPE_LEVEL * velocity.clamp(0.0, 1.0);
         self.fade = 1.0;
         self.fade_step = 0.0;
@@ -186,16 +230,36 @@ impl Scrape {
             }
             let done = f64::from(self.frames - self.left);
             let t = done / f64::from(self.frames);
-            // Even steps in pitch.
-            let rate = self.from * (self.to / self.from).powf(t);
-            self.phase = (self.phase + rate / self.fs).fract();
-            // Each winding: a burst that dies before the next one.
-            let burst = (1.0 - self.phase as f32).powi(3);
+            self.next -= self.hand;
+            if self.next <= 0.0 {
+                self.next += self.fs as f32 / CATCHES * (1.0 + 0.65 * self.rng.bipolar());
+                // Most are light, a few catch hard.
+                let hard = 0.5 * (1.0 + self.rng.bipolar());
+                self.click = self.click.max(0.25 + 1.75 * hard.powi(3));
+                self.hand_to = 1.0 + UNSTEADY * self.rng.bipolar();
+            }
+            self.hand += self.hand_step * (self.hand_to - self.hand);
             let white = self.rng.bipolar();
-            let grit = 0.6 * (white - self.previous);
+            let hiss = 0.6 * (white - self.previous);
             self.previous = white;
+            self.body += self.body_step * (white - self.body);
+            let metal = 0.5 * hiss + 3.0 * self.body;
+            let struck = (self.click + RUB * self.hand) * metal;
+            self.click *= self.click_decay;
+            // Even steps in pitch.
+            let pitch = self.from * (self.to / self.from).powf(t);
+            let delay = (self.fs / pitch) as f32 - 0.5;
+            let whole = delay as usize;
+            let part = delay - whole as f32;
+            let size = self.line.len();
+            let tap = |n: usize| self.line[(self.at + size - n) % size];
+            let back = tap(whole) * (1.0 - part) + tap(whole + 1) * part;
+            self.damp += BRIGHT * (back - self.damp);
+            let wave = struck + RING * self.damp;
+            self.line[self.at] = wave;
+            self.at = (self.at + 1) % size;
             let envelope = (done / edge).min(f64::from(self.left) / edge).min(1.0) as f32;
-            let x = (burst - 0.25) + grit * (0.3 + burst);
+            let x = RING * self.damp + DIRECT * struck;
             *sample += self.level * envelope * self.fade * x;
             self.fade = (self.fade - self.fade_step).max(0.0);
             self.left -= 1;
@@ -260,13 +324,26 @@ mod tests {
             assert!(!scrape.is_active());
             assert!(rms(&out[1000..19_000]) > 0.01);
             assert!(out[20_000..].iter().all(|&x| x == 0.0));
-            // The rattle: how much of the level changes from sample to sample.
-            let rattle = |x: &[f32]| {
-                let steps: Vec<f32> = x.windows(2).map(|w| w[1] - w[0]).collect();
-                rms(&steps) / rms(x)
+            // The glide: the sound repeats at the pitch of the piece of string, there and then.
+            // How alike it is one period on; 1 is a clean tone, 0 is noise.
+            let alike = |at: usize, periods: f64| {
+                let low = LOW * pitch_to_hz(40.0);
+                let t = at as f64 / 20_000.0;
+                let pitch = low * SPAN.powf(if up { t } else { 1.0 - t });
+                let lag = (periods * FS / pitch).round() as usize;
+                let (a, b) = (
+                    &out[at - 600..at + 600],
+                    &out[at - 600 + lag..at + 600 + lag],
+                );
+                a.iter().zip(b).map(|(a, b)| a * b).sum::<f32>() / (1200.0 * rms(a) * rms(b))
             };
-            let (start, end) = (rattle(&out[1000..5000]), rattle(&out[15_000..19_000]));
-            assert_eq!(end > start, up, "{start} {end}");
+            let mean = |periods: f64| {
+                let places: Vec<usize> = (2000..18_000).step_by(1000).collect();
+                places.iter().map(|&at| alike(at, periods)).sum::<f32>() / places.len() as f32
+            };
+            let (on, between) = (mean(1.0), mean(1.5));
+            assert!(on > between + 0.4, "no pitch: {on} {between}");
+            assert!(on < 0.9, "a whistle, not a scrape: {on}");
         }
     }
 
