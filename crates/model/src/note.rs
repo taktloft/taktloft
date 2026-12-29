@@ -184,9 +184,9 @@ pub mod slide {
     pub const OUT_UP: u8 = 0x08;
     pub const IN_FROM_BELOW: u8 = 0x10;
     pub const IN_FROM_ABOVE: u8 = 0x20;
-    /// A pick scrape: the pick's edge along the string, towards the bridge (down) …
+    /// A pick scrape: the pick's edge along the string, towards the neck, falling in pitch …
     pub const SCRAPE_DOWN: u8 = 0x40;
-    /// … or away from it, towards the neck (up).
+    /// … or towards the bridge, rising. Up and down are the pitch's, as with slides (#841).
     pub const SCRAPE_UP: u8 = 0x80;
 
     /// To the next note: shift or legato.

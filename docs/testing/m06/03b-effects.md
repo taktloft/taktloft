@@ -62,7 +62,7 @@ slashes alone; the drums show slashes in every second bar.
 
 - [ ] Does the golpe of **Taktloft Guitar** sound like a guitar? Its values were chosen by calculation.
 - [ ] The pick scrape (bar 6) is the version chosen by ear (#825): scraping noise and uneven clicks, and
-      you hear the pitch fall, then rise. Try it on other strings and through a distorted amp too.
+      you hear the pitch fall (down, towards the neck), then rise (up, towards the bridge). Try it on other strings and through a distorted amp too.
 - [ ] Open `guitar-marks.gp` in Guitar Pro 8: it opens, and slashes and marks are the same. Look at
       where the golpe with the thumb stands and what it looks like.
 - [ ] A Guitar Pro 3, 4 or 5 song with a vibrato on the whole beat: Taktloft takes it as slight vibrato
