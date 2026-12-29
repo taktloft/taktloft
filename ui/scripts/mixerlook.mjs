@@ -111,7 +111,7 @@ await editRouting(`
   r.sends = [...(r.sends ?? []), { from: 1, to: 1000002, key: null, db: -12, pre: false, group: false }];
 `);
 await strip(1000002).waitFor();
-const cap = (s) => s.locator(".fader-thumb").evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e, "::after").backgroundColor].join());
+const cap = (s) => s.locator(".fader-thumb").evaluate((e) => [getComputedStyle(e, "::before").backgroundImage, getComputedStyle(e, "::after").backgroundColor].join());
 const caps = [await cap(strip(1)), await cap(strip(1000001)), await cap(strip(1000002)), await cap(page.locator(".master-strip"))];
 check(new Set(caps).size === 4, "track, bus, FX channel and master have fader caps of their own", caps);
 check((await cap(strip(2))) === caps[0], "all tracks the same one");

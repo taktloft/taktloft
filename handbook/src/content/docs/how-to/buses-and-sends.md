@@ -30,12 +30,12 @@ bus, with the bus's effects.
 2. Add the reverb to the FX channel's inserts, and set it to its wet signal only.
 3. Set how much each track sends: the slider under **Sends**, in the channel's column.
 
-The tracks keep their own way to the master. For another track use **+ Send** and choose the FX
+The tracks keep their own way to the master. For another track click **+** under **Sends** and choose the FX
 channel. **Post** sends what comes after the fader, so the reverb gets quieter with the track;
 **Pre** sends the signal before the fader and pan. On a full strip **P** in front of the send
 switches between the two; it is lit for **Pre**.
 
-**Duck the bass under the kick:** put a compressor on the bass and send the kick to it; **+ Send**
+**Duck the bass under the kick:** put a compressor on the bass and send the kick to it; **+** under **Sends**
 lists the plugins with a sidechain input too. On a Taktloft compressor choose **External** or
 leave **Auto** on.
 

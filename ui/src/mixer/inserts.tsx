@@ -92,6 +92,20 @@ export function InsertRack(props: { app: AppStore; track: number | null; label: 
     )?.focus();
   }
 
+  /** "⋯": in the column beside the title, on a strip (which has none) beside the "+". */
+  const more = () => (
+    <button
+      type="button"
+      class="rack-more"
+      title={m.mixInsertsAll()}
+      aria-label={m.mixInsertsAll()}
+      aria-expanded={anchor() !== null && !picking()}
+      onClick={(event) => open(event.currentTarget, false)}
+    >
+      <Icon name="ellipsis" />
+    </button>
+  );
+
   return (
     <>
       <div
@@ -109,16 +123,7 @@ export function InsertRack(props: { app: AppStore; track: number | null; label: 
       >
         <div class="block-head">
           <h3>{m.mixInserts()}</h3>
-          <button
-            type="button"
-            class="rack-more"
-            title={m.mixInsertsAll()}
-            aria-label={m.mixInsertsAll()}
-            aria-expanded={anchor() !== null && !picking()}
-            onClick={(event) => open(event.currentTarget, false)}
-          >
-            <Icon name="ellipsis" />
-          </button>
+          <Show when={props.wide}>{more()}</Show>
         </div>
         <ul class="rack-list">
           <Show when={instrument()}>
@@ -258,20 +263,25 @@ export function InsertRack(props: { app: AppStore; track: number | null; label: 
               </li>
             )}
           </For>
-          <Show when={!full()}>
-            <li>
-              <button
-                type="button"
-                class="add-row rack-add"
-                disabled={ctl.loading() !== null}
-                title={m.mixInsertAdd()}
-                aria-label={m.mixInsertAdd()}
-                aria-expanded={anchor() !== null && picking()}
-                onClick={(event) => open(event.currentTarget, true)}
-              >
-                <Icon name="plus" />
-                <span>{props.wide ? m.mixAddInsert() : m.mixInsertShort()}</span>
-              </button>
+          <Show when={!props.wide || !full()}>
+            <li class="rack-end">
+              <Show when={!full()}>
+                <button
+                  type="button"
+                  class="add-row rack-add"
+                  disabled={ctl.loading() !== null}
+                  title={m.mixInsertAdd()}
+                  aria-label={m.mixInsertAdd()}
+                  aria-expanded={anchor() !== null && picking()}
+                  onClick={(event) => open(event.currentTarget, true)}
+                >
+                  <Icon name="plus" />
+                  <Show when={props.wide}>
+                    <span>{m.mixAddInsert()}</span>
+                  </Show>
+                </button>
+              </Show>
+              <Show when={!props.wide}>{more()}</Show>
             </li>
           </Show>
         </ul>

@@ -40,7 +40,7 @@ export function ChannelIcon(props: { ch: Channel }): JSX.Element {
 export function ColorField(props: { app: AppStore; ch: Channel }): JSX.Element {
   const c = routing();
   return (
-    <label class="strip-color" title={m.mixChannelColor()}>
+    <label class="strip-swatch strip-color" title={m.mixChannelColor()}>
       <ChannelIcon ch={props.ch} />
       <input
         type="color"
@@ -150,7 +150,7 @@ export function Strip(props: { app: AppStore; id: number; followed: Followed; fu
   return (
     <section
       class={`channel-strip ${CLASSES[ch.kind]}`}
-      classList={{ selected: selected(), full: props.full }}
+      classList={{ selected: selected(), full: props.full, muted: ch.mute() }}
       role="group"
       aria-label={ch.kind === "track" || ch.kind === "drums" ? m.mixerStripOf({ track: ch.name() }) : ch.name()}
       data-track={id === MAIN ? undefined : id}
@@ -174,7 +174,7 @@ export function Strip(props: { app: AppStore; id: number; followed: Followed; fu
       }}
     >
       <div class="strip-name">
-        <Show when={id !== MAIN} fallback={<ChannelIcon ch={ch} />}>
+        <Show when={id !== MAIN} fallback={<span class="strip-swatch"><ChannelIcon ch={ch} /></span>}>
           <ColorField app={app} ch={ch} />
         </Show>
         <button

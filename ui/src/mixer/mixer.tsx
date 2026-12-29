@@ -21,6 +21,20 @@ import { RoutingMenu } from "./routingmenu";
 import { Strip } from "./strip";
 import { createMixerView, fullHeight } from "./view";
 
+/** The names of the blocks, once, at the left of the full strips (each strip has them for screen
+ * readers). */
+function Rail() {
+  return (
+    <div class="strip-rail" aria-hidden="true">
+      <span class="input-stage">{m.mixInput()}</span>
+      <span class="insert-names">{m.mixInserts()}</span>
+      <span class="send-names">{m.mixSends()}</span>
+      <span class="route-output">{m.mixBusOutput()}</span>
+      <span>{m.mixPanKnob()}</span>
+    </div>
+  );
+}
+
 function MixerPanel(props: PanelProps) {
   const app = props.app;
   const c = createRouting(app);
@@ -181,6 +195,9 @@ function MixerPanel(props: PanelProps) {
             return <ChannelColumn app={app} id={id} followed={followed} onClose={() => view.setColumn(false)} />;
           }}
         </For>
+        <Show when={view.full()}>
+          <Rail />
+        </Show>
         <div class="strips" role="group" aria-label={m.panelMixer()}>
           <For each={c.sources()}>{(id) => <Strip id={id} app={app} followed={followed} full={view.full()} />}</For>
         </div>

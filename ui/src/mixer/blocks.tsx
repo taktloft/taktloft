@@ -70,37 +70,11 @@ export function InputBlock(props: { ch: Channel; wide?: boolean }) {
   return (
     <div class="mix-block input-stage" data-flow="input">
       <h3>{m.mixInput()}</h3>
-      <Show
-        when={props.wide}
-        fallback={
-          <div class="input-row">
-            <Knob value={db() / TRIM} label={m.mixTrim()} valueText={text()} onChange={(v) => adjust(v * TRIM)} />
-            <b title={m.mixTrim()}>{text()}</b>
-            {phase()}
-          </div>
-        }
-      >
-        <div class="input-grid">
-          <span>{m.mixTrimShort()}</span>
-          <input
-            type="range"
-            class="track-volume"
-            min={-TRIM}
-            max={TRIM}
-            step="0.1"
-            value={db()}
-            style={{ "--fill": `${((db() + TRIM) / (2 * TRIM)) * 100}%` }}
-            aria-label={m.mixTrim()}
-            aria-valuetext={text()}
-            title={m.mixTrim()}
-            onInput={(e) => adjust(e.currentTarget.valueAsNumber)}
-            onDblClick={() => adjust(0)}
-          />
-          <output>{text()}</output>
-          <span>{m.mixPhaseShort()}</span>
-          {phase()}
-        </div>
-      </Show>
+      <div class="input-row">
+        <Knob value={db() / TRIM} label={m.mixTrim()} valueText={text()} onChange={(v) => adjust(v * TRIM)} />
+        <b title={m.mixTrim()}>{props.wide ? text() : text().replace(/ dB$/, "")}</b>
+        {phase()}
+      </div>
     </div>
   );
 }
@@ -213,9 +187,17 @@ export function SendBlock(props: { ch: Channel; wide?: boolean }) {
             </Show>
           )}
         </For>
-        <button type="button" class="add-row send-add" title={m.mixBusTargets()} onClick={(e) => c.show(e, props.ch.id)}>
+        <button
+          type="button"
+          class="add-row send-add"
+          title={m.mixBusTargets()}
+          aria-label={m.mixAddSend()}
+          onClick={(e) => c.show(e, props.ch.id)}
+        >
           <Icon name="plus" />
-          <span>{props.wide ? m.mixAddSend() : m.mixSendShort()}</span>
+          <Show when={props.wide}>
+            <span>{m.mixAddSend()}</span>
+          </Show>
         </button>
       </Show>
     </div>

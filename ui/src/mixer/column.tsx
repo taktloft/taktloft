@@ -96,7 +96,7 @@ export function ChannelColumn(props: {
       style={{ "--track-color": ch.kind === "master" ? "var(--primary)" : channelColor(app, id) }}
     >
       <header>
-        <Show when={ch.kind !== "master"} fallback={<ChannelIcon ch={ch} />}>
+        <Show when={ch.kind !== "master"} fallback={<span class="strip-swatch"><ChannelIcon ch={ch} /></span>}>
           <ColorField app={app} ch={ch} />
         </Show>
         <div>

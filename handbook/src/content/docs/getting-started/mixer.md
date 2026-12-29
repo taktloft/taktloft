@@ -58,7 +58,7 @@ In the order of the signal:
 
 The **Master** has a fader for everything together, an input and inserts; no pan, mute or solo.
 
-**The colour:** each channel has one, in its icon and the line above its name; the score's track
+**The colour:** each channel has one, in its icon and as the tint of its strip; the score's track
 names and the track overview use it too. Click the icon on a strip or in the column to change
 it. Right-click a channel and choose **Colour tabs and notes** to tint its score as well.
 
@@ -104,7 +104,7 @@ and the [track overview](/getting-started/panels/#the-track-overview) work the s
 Each track and the master can run VST3 and CLAP effect plugins (a reverb, an EQ, a compressor,
 an amp such as Neural Amp Modeler) in their **Inserts**:
 
-- **+ Insert** opens a search over the plugins on your computer. Type part of a name and press
+- **+** under **Inserts** opens a search over the plugins on your computer. Type part of a name and press
   <kbd>Enter</kbd> for the first match, or pick one. A track has room for eight.
 - **Click a plugin's name** to show or hide its own window with its knobs. Plugin windows stay
   in front of Taktloft; close one with its own close button.

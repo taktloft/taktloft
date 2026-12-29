@@ -8,7 +8,7 @@
 import { createSignal } from "solid-js";
 
 /** Layout px of a full strip (mixer.css): everything but the insert and send rows (its padding,
- * the name, the input and output blocks, the lists' titles, the fader block at its lowest). */
+ * the name, the input and output blocks, pan, a fader long enough to be worth the switch, the level). */
 const FULL_BASE = 446;
 /** One row of the inserts or the sends, with its gap. */
 const ROW = 25;

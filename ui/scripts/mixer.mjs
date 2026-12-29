@@ -191,7 +191,7 @@ await page.waitForFunction(() => document.querySelectorAll('.console:not(.inspec
 check("Enter adds the plugin and the popover closes", (await page.locator(".insert-popover").count()) === 0);
 check("the rack shows it after the amp", (await rack.locator(".rack-name").nth(1).textContent()) === "Taktloft Test Gain");
 inserts = await json("api/inserts");
-check("the stereo insert opens two real meter bars", (await bars(0)) === 2 && (await strip(0).locator(".meter-canvas").evaluate((el) => el.clientWidth)) === 14);
+check("the stereo insert opens two real meter bars", (await bars(0)) === 2 && (await strip(0).locator(".meter-canvas").evaluate((el) => el.clientWidth)) === 18);
 check("the player has it on track 1", inserts.tracks[0].length === 2 && inserts.tracks[0][1].name === "Taktloft Test Gain", inserts.tracks[0]);
 
 await rack.locator(".rack-power").nth(1).click();

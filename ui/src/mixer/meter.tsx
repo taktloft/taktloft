@@ -20,7 +20,9 @@ import { FALL_DB_PER_SECOND } from "../widgets/falling";
 
 const FLOOR = MIN_DB;
 const HOLD_MS = 1500;
-const BAR_WIDTH = 6;
+const BAR_WIDTH = 8;
+/** The bars are lit in segments of this height with a dark line between two, as on a desk. */
+const SEGMENT = 4;
 const GAP = 2;
 
 /** The bar's colours from the bottom, each up to this level. */
@@ -146,6 +148,8 @@ export function Meter(props: MeterProps) {
         }
         from = Math.min(from, y(top));
       }
+      context.fillStyle = color("--meter-well");
+      for (let line = height - SEGMENT; line > y(rms); line -= SEGMENT) context.fillRect(x, line, BAR_WIDTH, 1);
       for (const db of [held, shown]) {
         if (db <= FLOOR) continue;
         context.fillStyle = color(db >= 0 ? "--meter-red" : "--meter-marker");
