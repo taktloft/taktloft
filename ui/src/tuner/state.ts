@@ -83,6 +83,7 @@ export function createTunerState(props: PanelProps) {
 
   const input = () => settingValue<string>("inputDevice");
   const reference = () => settingValue<number>("tunerReference");
+  const one = () => settingValue<boolean>("tunerOneString");
   const listening = createMemo(() => visible() && input() !== NO_INPUT);
 
   let timer = 0;
@@ -94,7 +95,7 @@ export function createTunerState(props: PanelProps) {
       // A window that can't be seen doesn't listen: the input closes by itself.
       if (props.panel.window().document.visibilityState === "visible") {
         const tuning = strings().tuning;
-        const now = await props.app.transport.tuner({ input: parseInput(input()), strings: [...tuning], a4: reference() });
+        const now = await props.app.transport.tuner({ input: parseInput(input()), strings: [...tuning], a4: reference(), one: one() });
         // Not what was asked for another track's strings.
         if (mine === run && tuning === strings().tuning) {
           batch(() => {
@@ -144,7 +145,7 @@ export function createTunerState(props: PanelProps) {
     void props.app.transport.tunerStop().catch(() => undefined);
   });
 
-  return { setVisible, strings, status, heard, input, reference, inputs: audioInputs };
+  return { setVisible, strings, status, heard, input, reference, one, inputs: audioInputs };
 }
 
 export type TunerState = ReturnType<typeof createTunerState>;

@@ -39,6 +39,7 @@ fn request(id: Option<&str>, channel: Option<u16>) -> TunerRequest {
         },
         strings: GUITAR.to_vec(),
         a4: 440.0,
+        one: false,
     }
 }
 
@@ -86,6 +87,31 @@ fn hears_all_strings_on_the_chosen_channel_without_allocating_in_the_callback() 
     assert!(device.is_open());
     tuner.stop();
     assert!(!device.is_open());
+}
+
+#[test]
+fn hears_one_string_at_a_time_if_asked() {
+    let inputs = inputs();
+    let sound = strum(
+        44_100,
+        1.8,
+        &[FakeString::new(tuner::pitch(45, 440.0))],
+        0.0,
+        0.0,
+        1,
+    );
+    inputs.device("usb").unwrap().play(1, sound);
+    let mut tuner = Tuner::new(Some(inputs));
+    let all = request(Some("usb"), Some(1));
+    let one = TunerRequest {
+        one: true,
+        ..all.clone()
+    };
+    wait(&mut tuner, &all, |s| s.strings[1].is_some());
+    // Another way to listen starts afresh, on the same input.
+    assert_eq!(tuner.listen(&one).strings, vec![None; 6]);
+    let status = wait(&mut tuner, &one, |s| s.strings[1].is_some());
+    assert_eq!(status.strings.iter().flatten().count(), 1, "{status:?}");
 }
 
 #[test]

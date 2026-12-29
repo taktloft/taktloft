@@ -15,11 +15,11 @@ const NEAR: f64 = 80.0;
 /// neighbour.
 const FAR: f64 = 400.0;
 /// Quieter than this (of full scale) is silence.
-const SILENCE: f64 = 2e-4;
+pub(crate) const SILENCE: f64 = 2e-4;
 /// A string quieter than this part of the loudest one only rings along with it.
 const FAINT: f64 = 0.02;
 /// The least sure pitch that is shown: one standard deviation, in cents.
-const SURE: f64 = 2.0;
+pub(crate) const SURE: f64 = 2.0;
 
 /// How badly a string's partials may fit in one row ([`Voice::strain`]).
 const STRAIN: f64 = 1.5;
@@ -35,21 +35,22 @@ pub(crate) fn cents(hz: f64, from: f64) -> f64 {
 
 /// A tone that sticks out of the spectrum.
 #[derive(Clone, Copy, Debug)]
-struct Peak {
-    hz: f64,
-    level: f64,
+pub(crate) struct Peak {
+    pub(crate) hz: f64,
+    pub(crate) level: f64,
 }
 
-struct Listener<'a> {
-    heard: Heard<'a>,
+pub(crate) struct Listener<'a> {
+    pub(crate) heard: Heard<'a>,
     /// The strings' pitches in Hz.
-    targets: &'a [f64],
-    loudest: f64,
+    pub(crate) targets: &'a [f64],
+    pub(crate) loudest: f64,
 }
 
 /// The strings of `targets` (in Hz, any order) that sound, and the hum. `known`: those that
-/// sounded a moment ago, if that is worth starting from; it saves most of the work.
-pub(crate) fn hear(spectrum: &Spectrum, targets: &[f64], known: &[Voice]) -> Vec<Voice> {
+/// sounded a moment ago, if that is worth starting from; it saves most of the work. With `one`
+/// it looks for a single string only ([`crate::one`]).
+pub(crate) fn hear(spectrum: &Spectrum, targets: &[f64], known: &[Voice], one: bool) -> Vec<Voice> {
     let heard = Heard::new(spectrum);
     let audible = spectrum.bin(20.0)..=spectrum.bin(crate::TOP);
     let loudest = heard.magnitudes[audible]
@@ -64,6 +65,9 @@ pub(crate) fn hear(spectrum: &Spectrum, targets: &[f64], known: &[Voice]) -> Vec
         targets,
         loudest,
     };
+    if one {
+        return listener.one();
+    }
     if let Some(voices) = listener.still(known) {
         return voices;
     }
@@ -94,7 +98,7 @@ pub(crate) fn pitches(voices: &[Voice], targets: &[f64]) -> Vec<Option<f64>> {
 
 impl Listener<'_> {
     /// The tones in `rest` (what is left of the spectrum), loudest first.
-    fn peaks(&self, rest: &[f64], least: f64) -> Vec<Peak> {
+    pub(crate) fn peaks(&self, rest: &[f64], least: f64) -> Vec<Peak> {
         let spectrum = self.heard.spectrum;
         let mut peaks = Vec::new();
         for m in spectrum.bin(18.0).max(1)..spectrum.bin(crate::TOP) {
@@ -119,7 +123,7 @@ impl Listener<'_> {
     }
 
     /// The mains' hum, if it is there: a voice that doesn't fade, at 50 or 60 Hz.
-    fn hum(&self) -> Vec<Voice> {
+    pub(crate) fn hum(&self) -> Vec<Voice> {
         let peaks = self.peaks(&self.heard.magnitudes, 0.0);
         let near = |hz: f64| peaks.iter().find(|p| (p.hz - hz).abs() < 0.35);
         for mains in [50.0, 60.0] {

@@ -57,8 +57,8 @@ The rhythm guitar has a line of slashes only; the drums have slashes in bars 14 
       plays, <kbd>-</kbd> and <kbd>+</kbd> change the speed; when it's stopped, they change the note.
 - [ ] **6. Fretboard:** click the first note of the guitar, press <kbd>F3</kbd>. Click a fret: the note is
       in the score. Then click a beat of the drums: the panel is a drum kit.
-- [ ] **7. Tuner:** press <kbd>F10</kbd> with the guitar track chosen, choose your input and strum: a value
-      for every string.
+- [ ] **7. Tuner:** press <kbd>F10</kbd> with the guitar track chosen, choose your input and play one string after the
+      other: only the row of the one you play moves. With **One string** off, strum: a value for every string.
 - [ ] **8. Settings:** <kbd>Ctrl</kbd>+<kbd>,</kbd>: topics at the left, a search at the top. Under
       **Audio**, choose another **Device** while the song plays: it goes on there.
 - [ ] **9. Where you left it:** save the song as a file of your own, scroll to bar 15, close it and open it

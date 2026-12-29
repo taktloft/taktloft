@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The tuner's panel (#202, mock-up A): one row per string of the cursor's track, the highest at
-// the top as in the tablature, with how many cents each is off, all at once after a strum.
+// the top as in the tablature, with how many cents each is off: of the one string that is played, or
+// (#827) of all at once after a strum.
 
 import "./tuner.css";
 import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
@@ -74,10 +75,12 @@ function TunerPanel(props: PanelProps) {
     }
   };
 
+  const toggleOne = () => setSetting("tunerOneString", !state.one());
   const options = () => inputOptions(state.inputs(), state.input());
   const entries = (): MenuEntry[] => [
     ...options().map((o) => ({ id: o.value, label: o.label(), checked: o.value === state.input(), run: () => setSetting("inputDevice", o.value) })),
     "separator" as const,
+    { id: "one", label: m.tunerOne(), checked: state.one(), run: toggleOne },
     { id: "reference", label: m.tunerReferenceShown({ hz: state.reference() }), run: () => focusSetting("tunerReference") },
   ];
   const level = () => (
@@ -90,12 +93,17 @@ function TunerPanel(props: PanelProps) {
     <div ref={root} class="tuner" data-low={low()} data-narrow={narrow()} data-tight={tight()}>
       <Show when={!tiny()}>
         <div class="tuner-head">
-          <p class="tuner-title">
-            <Show when={state.strings().track}>
-              <b>{state.strings().track}</b>
-            </Show>
-            <span>{tuningName()}</span>
-          </p>
+          <div class="tuner-top">
+            <p class="tuner-title">
+              <Show when={state.strings().track}>
+                <b>{state.strings().track}</b>
+              </Show>
+              <span>{tuningName()}</span>
+            </p>
+            <button type="button" id="tuner-one" aria-pressed={state.one()} title={m.tunerOneTooltip()} onClick={toggleOne}>
+              {m.tunerOne()}
+            </button>
+          </div>
           <div class="tuner-input">
             <Icon name="mic" />
             <select id="tuner-input" aria-label={m.tunerInput()} title={m.tunerInput()} onChange={(e) => setSetting("inputDevice", e.currentTarget.value)}>
@@ -130,7 +138,7 @@ function TunerPanel(props: PanelProps) {
       <Show when={!tiny() && !problem()}>
         <p class="tuner-foot">
           <Show when={state.heard()} fallback={m.tunerNothing()}>
-            {m.tunerHow()} {state.strings().capo > 0 ? m.tunerCapo() : ""} {m.tunerReferenceShown({ hz: state.reference() })}{" "}
+            {state.one() ? m.tunerHowOne() : m.tunerHow()} {state.strings().capo > 0 ? m.tunerCapo() : ""} {m.tunerReferenceShown({ hz: state.reference() })}{" "}
             <button type="button" id="tuner-reference" onClick={() => focusSetting("tunerReference")}>
               {m.tunerChange()}
             </button>
