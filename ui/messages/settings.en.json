@@ -45,6 +45,8 @@
   "settingsInputDeviceHint": "The tuner listens on it, and only while its panel is open.",
   "settingsTunerReference": "Concert pitch",
   "settingsTunerReferenceHint": "The A above middle C (A4) that the tuner tunes to",
+  "settingsTunerOneString": "One string at a time",
+  "settingsTunerOneStringHint": "The tuner listens for the string you play. Off: for all strings of a strum at once.",
   "audioNoInput": "No input",
   "audioInputChannel": "{device}, input {channel}"
 }

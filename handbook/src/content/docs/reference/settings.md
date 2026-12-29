@@ -62,6 +62,7 @@ Every setting, by its topic in the [settings](/getting-started/settings/)
 | Setting | Default | What it does |
 |---|---|---|
 | Concert pitch | 440 Hz | The A above middle C (A4) that the tuner tunes to |
+| One string at a time | On | The tuner listens for the string you play. Off: for all strings of a strum at once. |
 
 ## Playback
 
