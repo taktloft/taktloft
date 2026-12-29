@@ -5,8 +5,8 @@
 //! pick scrape, the pick's edge along a wound string. Both go the way of the strings' sum, through
 //! the pickup or the body. Nothing allocates while it sounds.
 //!
-//! The knock's numbers are judgement; the scrape's were chosen by ear (#825,
-//! knowledge/guitar-physical-model.md, "Golpe and pick scrape").
+//! The knock's numbers are judgement (knowledge/guitar-physical-model.md, "Golpe and pick
+//! scrape"); the scrape's were chosen by ear (#825, knowledge/pick-scrape.md).
 
 use std::f64::consts::TAU;
 
