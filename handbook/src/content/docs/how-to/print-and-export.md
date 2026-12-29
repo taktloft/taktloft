@@ -95,9 +95,10 @@ This makes a `.gp` file for Guitar Pro 7 and 8. It is **experimental**: look at 
 Pro before you rely on it, and keep the song as a Taktloft file.
 
 The file has the notes with strings and frets, techniques, chords with their diagrams, lyrics,
-sections, repeats, jumps, tempo, the tracks' sounds and the mixer. A song you opened from a Guitar
-Pro 7 or 8 file has the same music when you save it as one again. When the format can't hold
-something of your song, the window says so above the button before you save:
+sections, repeats, jumps, tempo, the tracks' sounds (electric guitars with their pickup) and the
+mixer. A song you opened from a Guitar Pro 7 or 8 file has the same music when you save it as one
+again. When the format can't hold something of your song, the window says so above the button before
+you save:
 
 | In the song | In the file |
 |---|---|
@@ -107,7 +108,7 @@ something of your song, the window says so above the button before you save:
 | Curved volume and pan changes | Straight lines |
 | Volumes above Guitar Pro's highest | Guitar Pro's highest |
 | Some chord diagrams | Another first fret or fingering |
-| The master volume, plugins, sounds and pickups you chose, the grooves of sections, ring breaks, notes behind the end of their bar or without a string or drum | Left out |
+| The master volume, plugins and sounds you chose, the grooves of sections, ring breaks, notes behind the end of their bar or without a string or drum | Left out |
 
 What only Taktloft has is never in it: the page style, humanizing and how the drum lanes are set
 up. A track without strings, such as a piano, gets a tuning in the file, because Guitar Pro needs

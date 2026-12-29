@@ -21,7 +21,7 @@ use vst3::Steinberg::kResultOk;
 use vst3::{ComPtr, ComWrapper};
 
 use crate::AudioSetup;
-use crate::midi::MidiMap;
+use crate::midi::{MidiMap, Rest};
 
 use super::com::{EventList, ParameterChanges};
 
@@ -51,6 +51,7 @@ pub(super) struct Vst3Processor {
     midi_map: MidiMap,
     /// Channels with a bend or expression other than the rest value.
     bent: u16,
+    rest: Rest,
     processing: bool,
 }
 
@@ -129,6 +130,7 @@ impl Vst3Processor {
             held: [0; 16],
             midi_map,
             bent: 0,
+            rest: Rest::default(),
             processing: false,
         }
     }
@@ -182,6 +184,11 @@ impl Vst3Processor {
     /// parameter (its `IMidiMapping`); otherwise they are dropped.
     fn push_controls(&mut self, e: &AudioEvent) {
         let frame = e.frame as i32;
+        for channel in self.rest.before(&e.kind) {
+            if let Some((id, v)) = self.midi_map.expression(channel, 1.0) {
+                self.param_in.add_point(id, frame, v);
+            }
+        }
         match e.kind {
             EventKind::PitchBend { channel, semitones } => {
                 if let Some((id, v)) = self.midi_map.bend(channel, semitones) {
