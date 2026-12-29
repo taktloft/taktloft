@@ -35,6 +35,9 @@ button** is the one with **100 %** in the toolbar.
 
 - [ ] In the menu switch the trainer off and choose Count-in **2**. <kbd>Space</kbd>: 1 2 3 4, 1 2 3 4 in
       large numbers over the score, with clicks, then the music.
+- [ ] **Count-in** beside **Metronome** is coloured. Click it: no count-in at the next play. Click it
+      again: two bars, as before (#826).
+- [ ] The speed button has a speedometer beside **100 %** (#826).
 - [ ] Tick **Silent (only shown)**: the same without clicks.
 - [ ] Watch the lights beside the speed button: one per beat, together with what you hear.
 - [ ] Go to **C Odd part** (bar 17) and play: the count-in and the lights have that bar's beats.

@@ -5,7 +5,7 @@ title: Practise a passage
 description: Play slower or faster, let the speed trainer raise the speed, and use the count-in and the metronome.
 ---
 
-Click the **speed button** in the transport (it shows the speed, such as **100 %**): a menu opens
+Click the **speed button** in the transport (a speedometer and the speed, such as **100 %**): a menu opens
 with the speed, the speed trainer, the count-in and the metronome. To practise a passage, select
 it, press <kbd>L</kbd> to [loop](/getting-started/play/#loop-a-passage) it, choose a speed and
 press <kbd>Space</kbd>.
@@ -52,7 +52,8 @@ loop goes on until you stop.
 
 ## Count-in
 
-Choose **1** to **4** bars, or **Off**. The clicks have the meter and the speed of the bar where
+**Count-in** beside **Metronome** in the transport switches it on and off. How many bars it counts,
+**1** to **4**, you choose in the speed button's menu. The clicks have the meter and the speed of the bar where
 the music starts. With **Silent (only shown)** you see the beats and hear nothing. Before a
 [pickup bar](/how-to/pickup-bars/#how-it-is-played) the count goes on until the pickup's beat.
 

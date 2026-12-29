@@ -8,6 +8,7 @@ import { iconSvg, setIconButton } from "../icon";
 import { shortcutLabel } from "../shortcuts";
 import {
   backButton,
+  countInBox,
   dropOverlay,
   exportButton,
   loopButton,
@@ -40,6 +41,10 @@ export function labelControls(): void {
   setIconButton(stopButton, "square", m.stop());
   document.getElementById("metronome-label")!.textContent = m.metronome();
   document.getElementById("metronome-icon")!.innerHTML = iconSvg("metronome");
+  document.getElementById("count-in-label")!.textContent = m.practiceCountIn();
+  document.getElementById("count-in-icon")!.innerHTML = iconSvg("count-in");
+  document.getElementById("count-in-toggle")!.title = m.countInTooltip();
+  countInBox.setAttribute("aria-label", m.practiceCountIn()); // Narrow windows hide the word.
   setIconButton(loopButton, "repeat", m.loop(), m.loop());
   dropOverlay.textContent = m.dropHint();
   setIconButton(saveButton, "save", m.save());

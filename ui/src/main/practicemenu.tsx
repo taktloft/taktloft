@@ -120,6 +120,7 @@ export function PracticeButton(props: Props): JSX.Element {
         aria-controls="practice-menu"
         onClick={() => (open() ? close(false) : show())}
       >
+        <Icon name="gauge" />
         <span class="practice-percent num">{percent()} %</span>
         <Show when={step()}>{(s) => <small>
               <span class="long">{m.practiceStep({ step: s().step, steps: s().steps })}</span>

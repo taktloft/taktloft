@@ -105,6 +105,13 @@ For the whole beat: <kbd>K</kbd> tremolo picking, <kbd>D</kbd> down-stroke, <kbd
 up-stroke, <kbd>Shift</kbd>+<kbd>G</kbd> [grace note](/how-to/grace-notes/). The rarer techniques are behind **▾** in the Note tab's **Technique** group
 ([Guitar techniques](/how-to/guitar-techniques/)).
 
+### Fades
+
+**Fade in**, **Fade out** and **Volume swell** in the **Technique** group turn the volume of a beat up from
+silence, down to silence, or up and down again, as with the guitar's volume knob. In the score they are
+filled wedges: a [crescendo](#crescendo-and-decrescendo) is open, and is about how hard you play over
+several beats.
+
 ### Stop a let ring: ring break
 
 A let ring note sounds until the next note on its string, so the strings a new chord doesn't

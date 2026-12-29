@@ -27,6 +27,7 @@
   "practiceNow": "Durchgang {pass} von {passes}, dann {next} %.",
   "practiceNowLast": "Das letzte Tempo: Es geht weiter, bis du stoppst.",
   "practiceCountIn": "Einzähler",
+  "countInTooltip": "Vor dem Start einzählen. Wie viele Takte, steht im Menü der Tempo-Schaltfläche.",
   "practiceOff": "Aus",
   "practiceBars": "Takte",
   "practiceSilent": "Stumm (nur anzeigen)",

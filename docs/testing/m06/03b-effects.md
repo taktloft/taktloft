@@ -43,6 +43,9 @@ slashes alone; the drums show slashes in every second bar.
       slur only the first note is struck.
 - [ ] **Edit → Note → Technique → ▾**: choose each technique below the line on a note
       of bar 1. The mark appears; a second click takes it away.
+- [ ] The last three signs of **Technique**: fade in, fade out, volume swell (#828). Give each to a long
+      note: a filled wedge appears, unlike the open crescendo. Play it: the note comes up from silence,
+      goes down to it, or both. A second click takes it away.
 - [ ] Choose **Strum → ▾ → Rasgueado** on a chord and choose other **Rasgueado
       fingers** under **Details → Strum**: the text in the score and the rhythm of the strokes change.
 - [ ] The slur over the bar line between bars 7 and 8 is one arch, on the staff and in the tab.
