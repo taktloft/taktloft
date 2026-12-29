@@ -34,6 +34,9 @@ has been measured yet.
   Looking for one fundamental (`crates/tuner/src/one.rs`, #827) it is right for all 39, also with the
   lows below 300 Hz weakened; at a fifth of the level for 36. **verified**: own measurement with
   generated strings, 2026-12-29
+- A very stiff string (3e-4) can make a fit settle on the wrong stiffness: 1 of 1008 generated single
+  strings was 5 cents off. Trying other stiffnesses where the partials don't line up cures it (all
+  within 1.5 cents, also 1,500 random ones). **verified**: own measurement, 2026-12-29
 - cpal 0.18.2 has `PermissionDenied`, and ALSA maps to it; WASAPI's "access denied" becomes
   `BackendError`, so on Windows a blocked microphone looks like any other error. **verified**: cpal's
   source, 2026-12-25
