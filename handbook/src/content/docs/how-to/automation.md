@@ -84,8 +84,8 @@ is faster and **rit.** when it is slower.
 The text is the **Tempo text** field in the [Edit panel's Bar tab](/getting-started/inspector/#the-bar-tab):
 it belongs to the tempo change at the start of the cursor's bar, and typing a text at a bar
 without one starts a tempo change there, at the tempo in force. Guitar Pro files bring their
-tempo texts along (Guitar Pro 5 to 8). The stylesheet's **Hide tempo** hides the marks
-([Stylesheet](/how-to/stylesheet/#notation)).
+tempo texts along (Guitar Pro 5 to 8). **Tempo** in
+[Page and style](/how-to/stylesheet/#notation) hides the marks.
 
 ## Select several points
 

@@ -12,10 +12,12 @@ use timing::Rational;
 use crate::api::{
     BarJson, BeatsJson, DurationJson, FEEL_NAMES, GRID_NAMES, GrooveJson, GrooveSectionJson,
     InstrumentJson, JUMP_NAMES, KeyJson, NotationJson, NotesJson, PieceJson, SectionJson,
-    StaffJson, TARGET_NAMES, TempoJson, TrackJson, duration_json, dynamic_name, tri,
+    StaffJson, StrumJson, TARGET_NAMES, TempoJson, TrackJson, duration_json, dynamic_name, tri,
 };
+use crate::edit::{self, CursorRef};
 use crate::{Error, techniques};
 
+use super::effects::STRUM_TICKS;
 use super::{color_text, lower_first};
 
 pub(super) fn track_json(index: usize, track: &Track) -> TrackJson {
@@ -108,7 +110,7 @@ pub(super) fn parse_groove(g: &GrooveJson) -> Result<model::Groove, Error> {
     })
 }
 
-pub(super) fn bar_json(score: &Score, index: usize) -> BarJson {
+pub(super) fn bar_json(score: &Score, index: usize, cursor: &CursorRef) -> BarJson {
     let bar = &score.master_bars[index];
     let tempo_at = |change: &model::TempoChange| (change.bar, change.offset);
     let in_effect = score
@@ -159,6 +161,10 @@ pub(super) fn bar_json(score: &Score, index: usize) -> BarJson {
         jumps: bar.jumps.iter().map(|&j| JUMP_NAMES[j as usize]).collect(),
         triplet_feel: FEEL_NAMES[bar.triplet_feel as usize],
         double_bar: bar.double_bar,
+        free_time: bar.free_time,
+        text: edit::locate(score, cursor.staff, cursor.bar)
+            .and_then(|here| edit::first_beat(here.bar, cursor.voice))
+            .map(|(_, beat)| beat.text.clone()),
     }
 }
 
@@ -184,6 +190,26 @@ fn distinct<I: IntoIterator<Item = DurationJson>>(items: I) -> Vec<DurationJson>
     out
 }
 
+/// How the strums among `beats` are played, if there are any.
+fn strum_json(beats: &[Beat]) -> Option<StrumJson> {
+    let strums: Vec<(Rational, u16)> = beats
+        .iter()
+        .filter_map(|b| match b.stroke?.kind {
+            StrokeKind::Brush { length, early } => Some((length, early)),
+            _ => None,
+        })
+        .collect();
+    (!strums.is_empty()).then(|| StrumJson {
+        length: tri(strums.iter().map(|&(length, _)| {
+            (length > Rational::ZERO).then(|| {
+                let ticks = (length.to_f64() * f64::from(STRUM_TICKS)).round() as u32;
+                ticks.max(1)
+            })
+        })),
+        early: tri(strums.iter().map(|&(_, early)| early)),
+    })
+}
+
 pub(super) fn beats_json(beats: &[Beat]) -> BeatsJson {
     BeatsJson {
         count: beats.len(),
@@ -197,6 +223,8 @@ pub(super) fn beats_json(beats: &[Beat]) -> BeatsJson {
         tremolo_picking: tri(beats.iter().map(|b| b.marks.tremolo_picking)),
         ring_break: tri(beats.iter().map(|b| b.marks.ring_break)),
         stroke: tri(beats.iter().map(|b| stroke_name(b.stroke))),
+        strum: strum_json(beats),
+        text: tri(beats.iter().map(|b| b.text.clone())),
         fade: tri(beats.iter().map(|b| {
             b.marks.fade.map(|f| match f {
                 Fade::In => "in",

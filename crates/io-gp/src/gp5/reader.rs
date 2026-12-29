@@ -49,7 +49,7 @@ impl Reader<'_> {
         usize::try_from(value)
             .ok()
             .filter(|&n| n <= max)
-            .ok_or_else(|| Error::Gp5(format!("{what} {value} is out of range")))
+            .ok_or_else(|| Error::Gp3To5(format!("{what} {value} is out of range")))
     }
 
     fn text(bytes: &[u8]) -> String {

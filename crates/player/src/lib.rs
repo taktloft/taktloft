@@ -92,6 +92,13 @@ const DRUM_CHANNEL: u8 = 9;
 const EFFECT_CHANNELS: [u8; 14] = [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15];
 /// Seconds an effect channel stays taken after its note ends, for the sound's release.
 const EFFECT_RELEASE: f64 = 0.5;
+/// How loud a velocity is on the bundled SoundFont: the gain is the velocity to this power, so
+/// *f* is 7.4 dB louder than *p* (measured over its programs, median 1.66; #390). The font
+/// gives its instruments a softer curve than the standard's.
+const SOUNDFONT_VELOCITY_POWER: f64 = 2.0 * 800.0 / 960.0;
+/// The same for instrument plugins: the standard curve of General MIDI and SoundFonts, which
+/// CC 11 follows too (8.9 dB from *p* to *f*). What a plugin really does can't be asked.
+const PLUGIN_VELOCITY_POWER: f64 = 2.0;
 /// Seconds between the pitch-bend and expression events of a curve.
 const CONTROL_STEP: f64 = 0.005;
 

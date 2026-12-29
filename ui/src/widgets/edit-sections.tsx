@@ -25,7 +25,8 @@ export { BarFields, GrooveFields, MeterSection };
 export { bendKindLabel, CurveFields, EditCurveButton, whammyKindLabel } from "./edit/curve";
 export { Check, Row, SelectField, TextField, Toggles } from "./edit/fields";
 export { change, INSPECT_DELAY_MS, useInspection, whenIdle } from "./edit/inspection";
-export { ChordFields, LyricsFields } from "./edit/lyrics-chord";
+export { ChordFields, LyricsFields, shownText, TextFields } from "./edit/lyrics-chord";
+export { StrumFields } from "./edit/strum";
 export { MeterFields } from "./edit/meter";
 
 let registered = false;

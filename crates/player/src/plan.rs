@@ -14,8 +14,11 @@ use timing::Rational;
 
 use crate::guitar::{GUITAR_GAIN, GuitarInstrument};
 use crate::sounds::{Available, resolve};
-use crate::timeline::Timeline;
-use crate::{DRUM_CHANNEL, EFFECT_CHANNELS, Error, KIT_GAIN, MixState, PlayFrom, Settings, Sound};
+use crate::timeline::{Curves, Timeline};
+use crate::{
+    DRUM_CHANNEL, EFFECT_CHANNELS, Error, KIT_GAIN, MixState, PLUGIN_VELOCITY_POWER, PlayFrom,
+    SOUNDFONT_VELOCITY_POWER, Settings, Sound,
+};
 
 /// Seconds the player keeps going after the last bar, so the last notes ring out.
 const TAIL: f64 = 2.0;
@@ -437,12 +440,26 @@ impl Plan {
                                 .copied()
                                 .collect();
                             let vary = humanizer.map(|h| h.variations(&notes));
-                            t.sequence(&notes, &[], channel, false, vary.as_deref(), sample_rate)
+                            t.sequence(
+                                &notes,
+                                Curves::NONE,
+                                channel,
+                                false,
+                                vary.as_deref(),
+                                sample_rate,
+                            )
                         } else {
-                            // The SoundFont and instrument plugins get the bends and fades as
+                            // The SoundFont and instrument plugins get the bends, fades and swells as
                             // pitch-bend and expression events (a plugin applies them if it takes
                             // MIDI, or maps them as VST3 parameters).
-                            let curves = &p.curves[..];
+                            let velocity_power = match sound {
+                                Sound::Plugin { .. } => PLUGIN_VELOCITY_POWER,
+                                _ => SOUNDFONT_VELOCITY_POWER,
+                            };
+                            let curves = Curves {
+                                curves: &p.curves,
+                                velocity_power,
+                            };
                             let vary = humanizer.map(|h| h.variations(&p.notes));
                             t.sequence(
                                 &p.notes,
@@ -467,7 +484,7 @@ impl Plan {
                         let vary = humanizer.map(|h| h.variations(&p.notes));
                         t.sequence(
                             &notes,
-                            &[],
+                            Curves::NONE,
                             DRUM_CHANNEL,
                             false,
                             vary.as_deref(),
@@ -477,7 +494,14 @@ impl Plan {
                 }
             })
             .collect();
-        sequences.push(t.sequence(&self.clicks, &[], DRUM_CHANNEL, true, None, sample_rate));
+        sequences.push(t.sequence(
+            &self.clicks,
+            Curves::NONE,
+            DRUM_CHANNEL,
+            true,
+            None,
+            sample_rate,
+        ));
         sequences
     }
 }

@@ -226,51 +226,103 @@ const CHASE_DECAY: f32 = 2.5;
 /// The quietest a chased note starts, as a share of the velocity it was struck with.
 const CHASE_FLOOR: f32 = 0.35;
 
+/// A string sounding before the play position.
+#[derive(Clone, Copy)]
+struct Held {
+    /// The struck note (its Pluck, with the pitch it has moved to), and when.
+    note: Action,
+    at: u64,
+    vibrato: Option<Action>,
+    /// The swell under way: when it started, from and to which velocity, over how many frames.
+    swell: Option<(u64, f32, f32, u32)>,
+    /// The velocity factor of its swells so far.
+    swelled: f32,
+}
+
+impl Held {
+    /// Takes the swell under way as far as it is at `frame` into account; returns what is left
+    /// of it.
+    fn end_swell(&mut self, frame: u64) -> Option<Action> {
+        let (start, from, to, frames) = self.swell.take()?;
+        let done = (frame.saturating_sub(start)).min(u64::from(frames)) as u32;
+        let now = if done >= frames {
+            to
+        } else {
+            from + (to - from) * done as f32 / frames as f32
+        };
+        self.swelled *= now / from;
+        (done < frames).then_some(Action::Swell {
+            from: now,
+            to,
+            frames: frames - done,
+        })
+    }
+}
+
 /// The events of a performance from frame `start` on, as if playing began there: the
 /// strings that were struck before `start` and not damped since get their note again, at
 /// frame 0, quieter by the time that has passed (a string rings down). The events from
 /// `start` on follow, moved so that `start` is frame 0. A hammer-on, pull-off or slide
-/// before `start` moves the chased note's pitch; vibrato stays on.
+/// before `start` moves the chased note's pitch; vibrato and a hairpin's swell go on.
 pub fn resume(events: &[(u64, u8, Action)], start: u64, sample_rate: u32) -> StringEvents {
     let strings = events
         .iter()
         .map(|e| usize::from(e.1) + 1)
         .max()
         .unwrap_or(0);
-    // The struck note (its Pluck, with the pitch it has moved to), when, and vibrato.
-    let mut held: Vec<Option<(Action, u64, Option<Action>)>> = vec![None; strings];
+    let mut held: Vec<Option<Held>> = vec![None; strings];
     let split = events.partition_point(|e| e.0 < start);
     for &(frame, string, action) in &events[..split] {
         let slot = &mut held[usize::from(string)];
-        match action {
-            Action::Pluck { .. } => *slot = Some((action, frame, None)),
-            Action::Legato { pitch, .. } | Action::Glide { to: pitch, .. } => {
-                if let Some((Action::Pluck { pitch: p, .. }, _, _)) = slot {
-                    *p = pitch;
-                }
-            }
-            Action::Vibrato { depth, .. } => {
-                if let Some((_, _, vibrato)) = slot {
-                    *vibrato = (depth > 0.0).then_some(action);
-                }
-            }
-            Action::Release => *slot = None,
+        if let Action::Pluck { .. } = action {
+            *slot = Some(Held {
+                note: action,
+                at: frame,
+                vibrato: None,
+                swell: None,
+                swelled: 1.0,
+            });
+            continue;
         }
-    }
-    let mut out = Vec::with_capacity(events.len() - split + 2 * strings);
-    for (string, slot) in held.iter().enumerate() {
-        let Some((mut action, at, vibrato)) = *slot else {
+        let Some(held) = slot else {
             continue;
         };
-        let age = (start - at) as f32 / sample_rate as f32;
+        match action {
+            Action::Legato { pitch, .. } | Action::Glide { to: pitch, .. } => {
+                if let Action::Pluck { pitch: p, .. } = &mut held.note {
+                    *p = pitch;
+                }
+                if matches!(action, Action::Legato { .. }) {
+                    held.end_swell(frame);
+                }
+            }
+            Action::Vibrato { depth, .. } => held.vibrato = (depth > 0.0).then_some(action),
+            Action::Swell { from, to, frames } => {
+                held.end_swell(frame);
+                held.swell = Some((frame, from, to, frames));
+            }
+            Action::Release => *slot = None,
+            Action::Pluck { .. } => {}
+        }
+    }
+    let mut out = Vec::with_capacity(events.len() - split + 3 * strings);
+    for (string, slot) in held.into_iter().enumerate() {
+        let Some(mut held) = slot else {
+            continue;
+        };
+        let rest = held.end_swell(start);
+        let age = (start - held.at) as f32 / sample_rate as f32;
         let scale = (-age / CHASE_DECAY).exp().max(CHASE_FLOOR);
-        if let Action::Pluck { velocity, .. } = &mut action {
-            *velocity *= scale;
+        if let Action::Pluck { velocity, .. } = &mut held.note {
+            *velocity = (*velocity * scale * held.swelled).min(1.0);
         }
-        out.push((0, string as u8, action));
-        if let Some(vibrato) = vibrato {
-            out.push((0, string as u8, vibrato));
-        }
+        let actions = [Some(held.note), held.vibrato, rest];
+        out.extend(
+            actions
+                .into_iter()
+                .flatten()
+                .map(|action| (0, string as u8, action)),
+        );
     }
     out.extend(events[split..].iter().map(|&(f, s, a)| (f - start, s, a)));
     out

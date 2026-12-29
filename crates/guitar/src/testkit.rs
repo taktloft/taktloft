@@ -28,6 +28,7 @@ pub fn compile(
     let mut slots = Vec::new();
     if let Some(staff) = score.tracks.get(track).and_then(|t| t.staves.first()) {
         let staff_bars = StaffBars::new(score, staff);
+        let hairpins = playback::hairpin::ramps(score, staff);
         let mut times = Vec::new();
         for occurrence in &once.bars {
             let feel = BarFeel::of(score, occurrence.bar, occurrence.length);
@@ -40,14 +41,19 @@ pub fn compile(
                 let beat_unit =
                     Rational::new(1, i64::from(placed.time_signature.denominator.max(1)));
                 beat_times(&feel, &placed.within(occurrence), voice, &mut times);
-                bar_slots.extend(times.iter().map(|time| Slot {
-                    voice,
-                    beat: time.beat,
-                    offset: time.offset,
-                    start: time.start,
-                    end: time.end,
-                    beat_unit,
-                    gain: time.gain,
+                bar_slots.extend(times.iter().map(|time| {
+                    Slot {
+                        voice,
+                        beat: time.beat,
+                        offset: time.offset,
+                        start: time.start,
+                        end: time.end,
+                        beat_unit,
+                        gain: time.gain,
+                        hairpin: hairpins
+                            .get(&voice.beats[time.beat].id)
+                            .map(|ramp| (ramp.start, ramp.end)),
+                    }
                 }));
             }
             slots.push(BarSlots {

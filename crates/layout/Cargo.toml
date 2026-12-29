@@ -24,6 +24,8 @@ ttf-parser.workspace = true
 
 [dev-dependencies]
 io-gp.workspace = true
+proptest.workspace = true
+testgen.workspace = true
 
 [lints]
 workspace = true

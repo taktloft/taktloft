@@ -140,16 +140,14 @@ for (const size of SIZES) {
   }
   if (shots) await page.screenshot({ path: `${shots}/uisize-${size}.png` });
 
-  // Toolbar buttons under a real mouse: the view toggle, there and back. The page starts in the
-  // view the last one left on the server (it sends its view every second), which can be the page
-  // view when that one closed soon after its second click (#652).
-  const pressed = () => page.getAttribute("#page-view", "aria-pressed");
-  const before = await pressed();
-  const [there, back] = before === "true" ? ["horizontal", "page"] : ["page", "horizontal"];
-  await click(page, "#page-view");
-  check((await pressed()) === (before === "true" ? "false" : "true"), `${label}: clicking Page view switches the view (to the ${there} view)`);
-  await click(page, "#page-view");
-  check((await pressed()) === before, `${label}: clicking it again switches back (to the ${back} view)`);
+  // Toolbar buttons under a real mouse: the view dropdown, there and back.
+  const choose = async (mode) => {
+    await click(page, "#view-mode");
+    await click(page, `#view-mode-menu [data-item="${mode}"]`);
+    return page.evaluate(() => window.taktloft.view.mode);
+  };
+  check((await choose("page")) === "page", `${label}: the view dropdown shows the continuous scroll`);
+  check((await choose("horizontal")) === "horizontal", `${label}: and the horizontal line again`);
 
   // The View menu opens under its button, inside the window.
   await click(page, "#view-menu-button");

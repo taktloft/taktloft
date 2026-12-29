@@ -1,14 +1,14 @@
 ---
-updated: 2026-12-05
+updated: 2026-12-23
 area: formats
 ---
 
-# Guitar Pro 6 and 5 file formats
+# Guitar Pro 6 and 3 to 5 file formats
 
 **Summary:** Guitar Pro 6 (`.gpx`) wraps the same GPIF XML as `.gp` in a compressed container
 ("BCFZ" → "BCFS", a small sector file system) and an older GPIF revision (11686). Guitar Pro 5
-(`.gp5`) is a binary format read field by field; GP3 and GP4 use the same signature with other
-versions. Both are read from alphaTab's reading of the formats and checked against its test
+(`.gp5`) is a binary format read field by field; GP3 and GP4 are the same format with fewer
+fields. All are read from alphaTab's reading of the formats and checked against its test
 files; our readers are `crates/io-gp/src/gpx.rs` and `gp5.rs`. GP7/8 `.gp` and the GPIF
 structure are in [gp-file-format](gp-file-format.md); the sound (RSE) and mixer fields of all
 three formats are in [gp-rse-sound](gp-rse-sound.md).
@@ -45,10 +45,27 @@ files with `gpx.rs`.
   ref="…"` (`s-gtr6`, `e-gtr6`, `a-bass4`) instead of `InstrumentSet`; `Track/GeneralMidi`
   holds `Program`, `Port`, `PrimaryChannel`, and `table="Percussion"` marks a drum track;
   `Track/PartSounding` holds the transposition (`TranspositionPitch` −12 for bass); the track
-  `RSE` differs too (see gp-rse-sound). **verified** for what the test files contain. Drum
-  tracks are **reported** (alphaTab): GP6 drum notes carry `Element` and `Variation`
-  properties, mapped to GP7 articulation IDs with a 17 × 3 table (element 15 = ride: middle 51,
-  edge 93, bell 127). None of alphaTab's `.gpx` files has a drum track.
+  `RSE` differs too (see gp-rse-sound). **verified** for what the test files contain.
+- **Drums (#163):** the file has no kit. A drum note has the properties `Element` (which part of
+  the instrument) and `Variation` (how it is played, 0 the plain hit), counted per instrument;
+  `Track/Instrument ref` names it: `drmkt` the drum kit, `cngKit` congas, `bngKit` bongos, `trngl`
+  triangle, … Single instruments (claves, triangle) also have `Midi`, the General MIDI note.
+  **verified**: MuseScore's `all-percussion.gpx` (commit `08a6ff74`, 21 percussion tracks,
+  revision 11686), read 2026-12-23. No alphaTab `.gpx` has drums.
+- **Which sound an element is** (all **reported**, read 2026-12-23; the table is in
+  `crates/io-gp/src/gpif/drums.rs`):
+  - Drum kit, 17 elements: alphaTab's `PercussionMapper.ts` and MuseScore's
+    `gpdrumsetresolver.cpp` agree (0 kick, 1 snare hit/rim shot/side stick, 2–4 cowbells, 5–9 toms
+    from very low to very high, 10 hi-hat closed/half/open, 11 pedal, 12 medium and 13 high crash,
+    14 splash, 15 ride, 16 china), except for the ride's bell (127 or 53: the same sound).
+  - The other instruments: only MuseScore has a table.
+  - **What speaks against it:** `all-percussion.gpx` was converted by Guitar Pro 6 from a GP5 file
+    with the General MIDI notes in order, and it turned 49 into element 12 (not 13), 41 43 45 47 48
+    50 into 5 6 7 8 9 9, and the high bongo, timbale and conga into the element that MuseScore
+    calls low. TuxGuitar's `.gpx` reader follows that numbering for toms and crashes. Opening the
+    file in Guitar Pro 8 and listening would settle it.
+- Guitar Pro 7 writes `<InstrumentArticulation>-1</…>` for a drum note it has no articulation for.
+  **verified**: MuseScore's `all-percussion.gp`, 2026-12-23
 
 ## Guitar Pro 5 (`.gp5`)
 
@@ -57,7 +74,7 @@ reader `gp5.rs` follows it, reads all 46 GP5 test files, and for 31 features the
 duration, pitch, tie), bars and tunings equal the GP7 files' (**verified**, 2026-11-16).
 
 - **Header:** a byte length + 30-byte field "FICHIER GUITAR PRO v5.00" or "v5.10" (GP3/GP4:
-  v3.00/v4.06). Then texts (32-bit field size, byte length, text): title, subtitle, artist,
+  see below). Then texts (32-bit field size, byte length, text): title, subtitle, artist,
   album, words, music, copyright, tab author, instructions, notice lines; lyrics (track + 5
   lines); 5.10 only: 19 bytes RSE master effect; page setup (28 bytes, 16-bit flags, 10
   template texts); tempo name and tempo; 64 MIDI channels × 12 bytes (program as int32 first);
@@ -101,11 +118,46 @@ duration, pitch, tie), bars and tunings equal the GP7 files' (**verified**, 2026
   `tremolo.gp5`, 2026-11-17. Only the fade-in flag is imported (alphaTab reads no other fade).
 - Chord diagrams and lyrics in GP5: see gp-file-format ("Chord diagrams", "Lyrics").
 
+## Guitar Pro 3 and 4 (`.gp3`, `.gp4`): what differs from 5
+
+Sources: alphaTab `Gp3To5Importer.ts` (commit `5f50046a0e`), TuxGuitar's `GP3InputStream` and
+`GP4InputStream` (github.com/helge17/tuxguitar, commit `2b52b5f8`, 2026-12-03), both read
+2026-12-23. **verified** where alphaTab's 18 `.gp3` and 22 `.gp4` files or MuseScore's (commit
+`08a6ff74`, 31 files) have the field: all import, and the notes of the features that exist as GP5
+file too are equal; **reported** otherwise.
+
+- **Versions:** v3.00; v4.00, v4.06, and "FICHIER GUITAR PRO L4.06" (**reported**: TuxGuitar).
+- **Header:** no field for the music's author (one author of words and music); after the notices
+  one byte: triplet feel for the whole song; lyrics from GP4; no page setup, tempo name or
+  navigation marks; the key is int8 + 3 bytes, GP4 adds one byte (octave).
+- **Master bar:** no beam grouping, mask, triplet feel or trailing byte. Flag 0x10 has a byte: the
+  ending counts *up to* this number, so its passes are those not taken by the endings before it in
+  the same repeat. (alphaTab and TuxGuitar work this out differently for a third ending; ours
+  follows TuxGuitar.) The repeat count is the number of repeats, in GP5 one more.
+- **Track:** ends after the colour. **Bar:** one voice, no byte before it.
+- **Beat:** no int16 at the end. Effects: GP3 has one flag byte (0x01, 0x02 vibrato, 0x04 natural
+  and 0x08 artificial harmonic for all notes, 0x10 fade-in, 0x20 slap byte + int32: with slap byte
+  0 the depth of a whammy dive in cents, 0x40 strum), GP4 has GP5's two. Strum bytes: down, up
+  (GP5: up, down).
+- **Mix table:** no RSE bank, tempo name, wah; GP3 without the "all tracks" byte.
+- **Note:** flag 0x01 is followed by 2 bytes, not a f64; no accidental byte. GP3 has one effect
+  flag byte, where 0x04 is a slide; GP4 has two; the grace note has no flags byte (always before
+  the beat). GP4 slides are int8: 1 shift, 2 legato, 3 out down, 4 out up, −1 in from below, −2 in
+  from above. GP4 harmonics: 1 natural, 3 tapped, 4 pinch, 5 semi, 15/17/22 artificial at +5/+7/+12
+  frets, no further bytes.
+- **Chord diagram:** a first byte 0 means a short layout: name, first fret (int32), and if it is
+  not 0 the frets (6 int32; 7 from v4.06). Otherwise GP3: 25 bytes, name in a 34-byte field, first
+  fret, 6 frets, 36 bytes; GP4: GP5's layout.
+- **At the end** many GP3 files have 4 more bytes nothing reads.
+
 ## Open questions
 
+- High or low element for GP6 bongos, congas, timbales; medium or high crash (see "Drums").
 - Unit of the mix-table duration (see above).
+- GP3's strum order and dive depth unit: from the readers above, not compared with Guitar Pro.
 - GP6 and GP5 mixer values of files other than the test files were not checked.
 
 ## Changelog
 
+- 2026-12-23: Guitar Pro 3 and 4 (#158); GP6 drums from a real file (#163).
 - 2026-12-05: split out of gp-file-format (#405); GP5 mix-table and note-effect text condensed.

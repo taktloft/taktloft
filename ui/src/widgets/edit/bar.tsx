@@ -1,12 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The bar's fields: time and key signature, tempo, section, repeats, marks and triplet feel.
+// The bar's fields: time and key signature, tempo, text, section, repeats, marks and triplet feel.
 
 import { createSignal, For, Show } from "solid-js";
 import type { AppStore } from "../../app/store";
 import { type BarJson, JUMP_NAMES, type JumpName, MAX_REPEAT, TARGET_NAMES, type TargetName, type TripletFeel } from "../../bridge/api";
 import { m } from "../../i18n";
+import { FeelMark } from "./feelmark";
 import { Check, keepTyped, Row, SelectField, TextField, Toggles } from "./fields";
 import { change, useInspection } from "./inspection";
 
@@ -42,7 +43,7 @@ export function BarFields(props: { app: AppStore }) {
         <div class="edit-fields">
           <p class="edit-bar-title">{m.inspectorBarNumber({ n: b().index + 1 })}</p>
           <Row label={m.inspectorTimeSignature()}>
-            <span class="edit-pair">
+            <span class="edit-pair edit-time">
               <input
                 type="number"
                 min="1"
@@ -80,6 +81,7 @@ export function BarFields(props: { app: AppStore }) {
               </select>
             </span>
           </Row>
+          <Check label={m.barFreeTime()} value={b().freeTime} onCommit={(freeTime) => void change(props.app, { bar: { freeTime } })} />
           <SelectField
             label={m.inspectorKeySignature()}
             value={String(b().keySignature.accidentals)}
@@ -149,6 +151,9 @@ export function BarFields(props: { app: AppStore }) {
               });
             }}
           />
+          <Show when={b().text !== null}>
+            <TextField label={m.barText()} value={b().text ?? ""} onCommit={(text) => void change(props.app, { bar: { text } })} />
+          </Show>
           <TextField
             label={m.inspectorSection()}
             value={b().section?.name ?? ""}
@@ -223,6 +228,9 @@ export function BarFields(props: { app: AppStore }) {
             options={FEELS.map((f): [string, string] => [f, feelLabel(f)])}
             onCommit={(f) => void change(props.app, { bar: { tripletFeel: f as TripletFeel } })}
           />
+          <Show when={feelOf(b())} keyed>
+            {(feel) => <FeelMark feel={feel} />}
+          </Show>
           <Show when={b().groove !== null && b().tripletFeel !== "none"}>
             <p class="pending edit-hint" data-field="groove-overrides">
               {m.inspectorGrooveOverrides({ feel: feelLabel(b().tripletFeel) })}
@@ -233,6 +241,9 @@ export function BarFields(props: { app: AppStore }) {
     </Show>
   );
 }
+
+/** The feel whose mark is shown: none for an even one. */
+const feelOf = (bar: BarJson) => (bar.tripletFeel === "none" ? null : bar.tripletFeel);
 
 const targetLabel = (t: TargetName): string =>
   ({

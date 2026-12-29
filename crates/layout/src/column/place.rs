@@ -6,6 +6,15 @@
 use super::*;
 
 impl<'a> Builder<'a, '_> {
+    pub(super) fn style(&self) -> &Stylesheet {
+        self.cx.layout.style()
+    }
+
+    /// The size of a kind of text that is usually `usual` large.
+    pub(super) fn text_size(&self, style: TextStyle, usual: f32) -> f32 {
+        usual * self.style().text_size(style)
+    }
+
     /// The drawn staves of a model staff.
     pub(super) fn drawn_staves(&self, model: usize) -> impl Iterator<Item = usize> + use<> {
         let staff = &self.cx.layout.model_staves[model];
@@ -21,6 +30,7 @@ impl<'a> Builder<'a, '_> {
                 .shift(shape.glyphs.clone(), shape.quads.clone(), dx);
         }
         for g in 0..self.groups.len() {
+            self.row(self.shapes[self.groups[g].shapes[0]].staff, Row::Notes);
             self.draw_group(g, x);
         }
         self.draw_tremolo_picking(x);
@@ -32,6 +42,7 @@ impl<'a> Builder<'a, '_> {
         self.draw_dynamics(x);
         self.draw_hairpins(x);
         self.draw_lyrics(x, width);
+        let texts = self.draw_texts(x, width);
         self.draw_bar_lines(x, width, header);
         if let Some(repeat_x) = header.repeat_x {
             self.draw_repeat_start(repeat_x);
@@ -40,41 +51,53 @@ impl<'a> Builder<'a, '_> {
         self.draw_system_marks(width, header.width);
         self.draw_tempo(x);
         let (bars, beats, notes) = self.targets(x);
-        let (glyph_bands, quad_bands) = self.sort_into_bands();
+        let dynamics = self.voice_dynamics();
         Column {
             width,
             fixed,
-            display: self.display,
-            glyph_bands,
-            quad_bands,
             bars,
             beats,
             notes,
+            texts,
+            dynamics,
+            ..self.finish()
         }
     }
 
-    /// Sorts the items by the staff band they are in (a stable counting sort: each item's
-    /// band is computed once); returns where each band starts.
-    pub(super) fn sort_into_bands(&mut self) -> (Vec<u32>, Vec<u32>) {
-        let layout = self.cx.layout;
-        let bands = layout.staves.len();
-        let glyph_keys: Vec<usize> = self
-            .display
-            .glyphs
-            .iter()
-            .map(|item| layout.band_of(item.y))
-            .collect();
-        let quad_keys: Vec<usize> = self
-            .display
-            .quads
-            .iter()
-            .map(|item| layout.band_of(item.y1.min(item.y2)))
-            .collect();
-        let glyph_starts = band_starts(&glyph_keys, bands);
-        let quad_starts = band_starts(&quad_keys, bands);
-        self.display.glyphs = sort_by_band(&self.display.glyphs, &glyph_keys, &glyph_starts);
-        self.display.quads = sort_by_band(&self.display.quads, &quad_keys, &quad_starts);
-        (glyph_starts, quad_starts)
+    /// What is drawn from now on belongs to `row` of drawn staff `staff`.
+    pub(super) fn row(&mut self, staff: usize, row: Row) {
+        let row = rows::index(staff, row) as u32;
+        if self.runs.last().is_none_or(|run| run.row != row) {
+            self.runs.push(Run {
+                row,
+                glyphs: self.display.glyphs.len() as u32,
+                quads: self.display.quads.len() as u32,
+            });
+        }
+    }
+
+    /// The items drawn, sorted by the row they belong to.
+    pub(super) fn finish(mut self) -> Column {
+        let runs = rows::sort(&self.runs, &mut self.display);
+        let staves = self.cx.layout.staves.len();
+        let (glyph_bands, quad_bands) = rows::staff_bands(&runs, &self.display, staves);
+        Column {
+            display: self.display,
+            glyph_bands,
+            quad_bands,
+            runs,
+            ..Column::default()
+        }
+    }
+
+    /// What is drawn next belongs to the voice of a beat, until `display.voice` is 0 again.
+    pub(super) fn voice_of_slot(&mut self, slot: usize) {
+        self.display.voice = self.slots[slot].voice + 1;
+    }
+
+    /// What is drawn next belongs to the voice of a shape's beat.
+    pub(super) fn voice_of(&mut self, shape: usize) {
+        self.voice_of_slot(self.shapes[shape].slot);
     }
 
     /// Stems, beams and the tuplet number of a beam group.
@@ -110,9 +133,12 @@ impl<'a> Builder<'a, '_> {
             let ideal_first = first.1.outer + direction * length;
             let ideal_last = last.1.outer + direction * length;
             let span = (last.0 - first.0).max(0.01);
-            let slope = ((ideal_last - ideal_first) / span)
-                .clamp(-0.25, 0.25)
-                .clamp(-1.0 / span, 1.0 / span);
+            let steepest = if self.style().switch(Switch::FlatBeams) {
+                0.0
+            } else {
+                (1.0 / span).min(0.25)
+            };
+            let slope = ((ideal_last - ideal_first) / span).clamp(-steepest, steepest);
             let clearance = 2.5 + extra;
             let mut y0 = ideal_first;
             for (stem_x, stem, _) in &members {
@@ -122,6 +148,7 @@ impl<'a> Builder<'a, '_> {
             (y0, slope)
         };
         let beam_y = |stem_x: f32| y0 + slope * (stem_x - first.0);
+        self.voice_of(self.groups[g].shapes[0]);
 
         for (stem_x, stem, _) in &members {
             self.display
@@ -174,6 +201,8 @@ impl<'a> Builder<'a, '_> {
                 );
             }
         }
+
+        self.display.voice = 0;
 
         // The beams are part of what the beats reach up or down to.
         let reach = thickness / 2.0 + f32::from(max_beams.saturating_sub(1)) * step + 0.1;

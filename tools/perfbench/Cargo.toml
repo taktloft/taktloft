@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: 2026 Taktloft contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[package]
+name = "perfbench"
+description = "Times the performance budgets on generated songs, for the performance CI (scripts/perf.mjs)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+engine.workspace = true
+layout.workspace = true
+model.workspace = true
+player.workspace = true
+serde_json.workspace = true
+synth.workspace = true
+zip.workspace = true
+
+[lints]
+workspace = true
+
+# Architecture layer (ADR 0009); the rules are in the workspace Cargo.toml.
+[package.metadata.taktloft]
+layer = "tool"

@@ -72,6 +72,8 @@ If the list is empty, install an instrument
   are kept for when the plugin is installed.
 - **Changing to or from a plugin while the music plays** starts the music again from the bar it
   was in, because the instruments are built anew.
+- **Swells and fades** reach plugins as expression (CC 11) too. If your plugin doesn't follow them,
+  connect expression to its volume; it gets full expression before the first note.
 - **Techniques** reach plugins as MIDI pitch bend and expression (CC 11). A CLAP instrument gets
   them with a bend range of 12 semitones (RPN 0). A VST3 instrument gets them only if it maps
   pitch bend or expression to a parameter, and bends over its own range, usually 2 semitones:

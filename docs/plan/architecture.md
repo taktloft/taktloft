@@ -72,10 +72,12 @@ score before showing anything, or draws more than is visible. The design avoids 
    springs; a pure function of content and context.
 2. **Time-aligned spacing:** columns are onset times shared by all visible tracks, so meter
    regions line up by time.
-3. **System breaking:** incremental, re-break from the edited system until the breaks line up
-   again; manual breaks and "N bars per system" are fixed points (#147); better than greedy:
-   #168.
-4. **Vertical layout per system:** skylines (#167).
+3. **System breaking** (#168): total fit, the breaks with the least badness over the whole song,
+   not line by line; incremental: an edit goes on from the edited bar until the breaks line up
+   again; manual breaks and "N bars per system" are fixed points (`BreakRule`, #147).
+4. **Vertical layout per system** (#167): each staff's marks are in **rows** (chord names, volta,
+   dynamics, lyrics, …), stacked outwards from the staff by their skylines, then the staves by
+   theirs. New text above or below a staff is a new row (`crates/layout/src/rows.rs` says how).
 5. **Page breaking** (#143).
 6. **Display lists per system**, every item tagged with its element ID for hit-testing.
 
@@ -85,7 +87,8 @@ model → re-layout one column → re-break → changed display lists → draw, 
 visible ones drawn; colour roles, so themes switch without layout; binary messages, no JSON.
 
 **Built** ([ADR 0004](../adr/0004-layout-and-rendering.md)): horizontal view (one system cut into
-one column per master bar) and a continuous page view (greedy breaking, justified systems).
+one column per master bar), a continuous page view (steps 3 and 4, justified systems) and pages on
+paper (#143, #144).
 A column is laid out again in 0.06–0.23 ms, so no bar cache is needed yet.
 
 **Stylesheet** (#145): one per song, in the document's `style` map, one entry per setting (last
@@ -144,20 +147,20 @@ are added, removed or reordered).
 
 | Format | Read | Write | Milestone / issue |
 |---|---|---|---|
-| GP7/8 `.gp` (ZIP + GPIF) | ✔ | opt-in | write: M05 #161 |
-| GP6 `.gpx` | ✔ (drums: #163) | – | |
+| GP7/8 `.gp` (ZIP + GPIF) | ✔ | experimental | the song is fitted to the format first, and what changes is said (#161); meter regions as in MusicXML |
+| GP6 `.gpx` | ✔ | – | drums: #163 |
 | GP5 | ✔ | – | |
-| GP3, GP4 | M05 #158 | – | |
+| GP3, GP4 | ✔ | – | #158 |
 | Native `.tlft` | ✔ | ✔ | ZIP: manifest + CRDT snapshot + content-addressed blobs; format level; autosave journal ([ADR 0007](../adr/0007-native-file-format.md)) |
-| MusicXML 4 | M05 #155 | M05 #155 | meter regions on the shared grid with ties |
-| MIDI (SMF) | M05 #154 | M05 #154 | round-trip tested |
-| PDF / print | – | M05 #151, #152 | |
+| MusicXML 4 | ✔ | ✔ | meter regions on the shared grid with ties |
+| MIDI (SMF) | ✔ | ✔ | round-trip tested; repeats written out |
+| PDF / print | – | ✔ | the pages of the page views as vector drawing (`crates/pdf`, #151, #152); parts (#149) |
 | SVG / PNG | – | M05 #153 | |
-| Audio (WAV/FLAC/MP3/OGG) | M11 #245, #275 | ✔ M05 #157 | AIFF #397 |
+| Audio (WAV/FLAC/MP3/OGG) | M11 #245, #275 | ✔ #157 | AIFF #397 |
 | ASCII tab | clipboard ✔, files #156 | clipboard ✔, files #156 | |
-| MuseScore `.mscz` | M05 #160 | – | |
+| MuseScore 3 and 4 `.mscz` | ✔ | – | said again as MusicXML and read as that (`crates/io-mscz`, #160) |
 | PowerTab, TablEdit | M05 #159 | – | |
-| TuxGuitar `.tg` | M05 #165 | – | |
+| TuxGuitar `.tg` | ✔ | – | #165 |
 | DAWproject | – | M13 #286 | |
 
 **Testing:** a private corpus (git-ignored) imported by `cargo test`; alphaTab's feature files

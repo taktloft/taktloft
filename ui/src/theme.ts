@@ -233,6 +233,7 @@ export function contrastChecks(t: Tokens): Array<{ name: string; ratio: number; 
   const pair = (name: string, a: string, b: string, minimum: number) => ({ name, ratio: contrast(a, b), minimum });
   return [
     pair("text on window", t.text, t.bg0, 4.5),
+    pair("other voices on the page", otherVoice(t), t.page, 3),
     pair("text on controls", t.text, t.bg2, 4.5),
     pair("muted text on panels", t.muted, t.bg1, 4.5),
     pair("accent text on panels", t.primaryText, t.bg1, 4.5),
@@ -366,6 +367,14 @@ function rgba(hex: string, alpha = 1): [number, number, number, number] {
   return [...channels(hex), alpha];
 }
 
+/** The notes of the voices not being written: halfway between the ink and the page, opaque,
+ * so that staff lines don't shine through. */
+function otherVoice(t: Tokens): string {
+  const [ink, page] = [channels(t.text), channels(t.page)];
+  const middle = ink.map((v, k) => Math.round(((v + (page[k] ?? v)) / 2) * 255));
+  return `#${middle.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+}
+
 /** The score renderer's colour roles (renderer.ts) from the tokens. */
 export function scoreTheme(t: Tokens, theme: Scheme): Theme {
   const dark = theme === "dark";
@@ -390,6 +399,9 @@ export function scoreTheme(t: Tokens, theme: Scheme): Theme {
       rgba(t.primary, dark ? 0.16 : 0.09), // 14 selected bars
       rgba(t.playhead, 0.12), // 15 looped bars
       rgba(t.text, dark ? 0.38 : 0.32), // 16 ghost rest at the end slot (#333)
+      rgba(dark ? t.bg0 : t.bg3), // 17 what the pages lie on
+      rgba(t.border), // 18 a page's edge
+      rgba(otherVoice(t)), // 19 the voices not being written (#792)
     ],
   };
 }

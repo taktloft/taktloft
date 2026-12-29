@@ -8,6 +8,7 @@ use super::*;
 impl<'a> Builder<'a, '_> {
     /// Phase 2 for one drawn staff.
     pub(super) fn shapes_for_staff(&mut self, staff_index: usize) {
+        self.row(staff_index, Row::Notes);
         let staff = self.cx.layout.staves[staff_index];
         let model = usize::from(staff.model);
         let mut order: Vec<usize> = (0..self.slots.len())
@@ -104,6 +105,7 @@ impl<'a> Builder<'a, '_> {
                 Some(g) => group_up[g],
                 None => up_for(&[k], self),
             };
+            self.voice_of_slot(slot_index);
             let shape = match staff.kind {
                 StaffKind::Tab => {
                     self.tab_shape(staff_index, &staff, slot_index, group_of[k].is_some())
@@ -124,6 +126,7 @@ impl<'a> Builder<'a, '_> {
             shape_of.push(self.shapes.len());
             self.shapes.push(shape);
         }
+        self.display.voice = 0;
         for members in groups {
             self.groups.push(Group {
                 shapes: members.iter().map(|&k| shape_of[k]).collect(),

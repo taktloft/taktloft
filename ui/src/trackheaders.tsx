@@ -7,7 +7,7 @@
 // as in the track overview, #571), and a hairline in that colour across the score where a track
 // begins. The column doesn't scroll sideways, and a cell's name and controls stick to the top of
 // the visible part of its track until the next track pushes them away, so you can always tell
-// which staves belong to which track. In the page view every system has its cells. The wheel
+// which staves belong to which track. In the continuous scroll every system has its cells; pages have none. The wheel
 // over the column scrolls the score as over the score itself. The focus layout shows the same
 // column. The "Track names" setting (View menu, settings) hides it all.
 //
@@ -18,13 +18,14 @@
 // (`setTrackRoom`), and the engine lays the staves out with that room.
 
 import "./trackheaders.css";
-import { createSignal, For, type JSX, onCleanup, Show } from "solid-js";
+import { createRenderEffect, createRoot, createSignal, For, type JSX, on, onCleanup, Show } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 import { render } from "solid-js/web";
 import type { AppStore } from "./app/store";
 import { Icon, type IconName } from "./icon";
 import { m } from "./i18n";
 import type { TrackInfo } from "./bridge/protocol";
+import { layoutKind } from "./bridge/viewmodes";
 import { onSetting, settingValue } from "./app/settings";
 import { instrumentText, instrumentType } from "./tracks";
 import { trackBands } from "./view/bands";
@@ -68,14 +69,14 @@ interface Cell {
 /** The cells in view, from the view's camera. */
 function cellsInView(view: ScoreView): Cell[] {
   const system = view.system;
-  if (!system) return [];
-  const bands = trackBands(system);
+  if (!system || view.paper) return [];
   const scale = view.scale;
   const height = view.canvas.clientHeight || 1e6;
   const out: Cell[] = [];
   const [first, last] = view.isPage ? view.visibleSystems(0) : [0, 0];
   for (let k = first; k <= last; k++) {
     const origin = view.systemTop(k);
+    const bands = trackBands(system, view.stavesOf(k), view.systemHeight(k));
     bands.forEach((band, index) => {
       const top = (origin + band.top - view.y) * scale;
       const bottom = (origin + band.bottom - view.y) * scale;
@@ -195,22 +196,24 @@ export function installTrackHeaders(
   options: TrackHeaderOptions & { resize: () => void },
 ): void {
   const host = document.getElementById("track-headers-host")!;
+  // On pages the names are on the paper (Page and style), not beside it.
+  const isOn = () => settingValue<boolean>("trackHeaders") && layoutKind(app.state.ui.viewMode) !== "paper";
   const apply = () => {
-    const on = settingValue<boolean>("trackHeaders");
-    document.body.dataset.trackHeaders = on ? "on" : "off";
-    host.hidden = !on;
+    const visible = isOn();
+    document.body.dataset.trackHeaders = visible ? "on" : "off";
+    host.hidden = !visible;
     // Every track gets the height its name and controls need (#571).
-    view.setTrackRoom(on ? TRACK_ROOM : 0);
+    view.setTrackRoom(visible ? TRACK_ROOM : 0);
     requestAnimationFrame(options.resize);
   };
   render(
     () => (
-      <Show when={settingValue<boolean>("trackHeaders")}>
+      <Show when={isOn()}>
         <TrackHeaders view={view} app={app} options={{ onSelect: options.onSelect }} />
       </Show>
     ),
     host,
   );
   onSetting("trackHeaders", apply);
-  apply();
+  createRoot(() => createRenderEffect(on(isOn, apply)));
 }

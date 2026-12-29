@@ -42,11 +42,23 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Strg</kbd>+<kbd>A</kbd> | Den ganzen Song auswählen, alle Notensysteme ([Mehr](/de/how-to/copy-and-paste/)) |
 | <kbd>Esc</kbd> | Auswahl aufheben ([Mehr](/de/how-to/copy-and-paste/)) |
 | <kbd>L</kbd> | Vom ersten bis zum letzten gewählten Ton wiederholen, sonst das ganze Stück; nochmal zum Beenden ([Mehr](/de/getting-started/play/)) |
-| <kbd>V</kbd> | Zwischen horizontaler Ansicht und Seitenansicht wechseln ([Mehr](/de/getting-started/views/)) |
+| <kbd>V</kbd> | Zwischen der waagerechten Zeile und der zuletzt benutzten Ansicht wechseln ([Mehr](/de/getting-started/views/)) |
+| – | Ansicht: waagerechte Zeile ([Mehr](/de/getting-started/views/)) |
+| – | Ansicht: fortlaufend ([Mehr](/de/getting-started/views/)) |
+| – | Ansicht: Seiten untereinander ([Mehr](/de/getting-started/views/)) |
+| – | Ansicht: Seiten nebeneinander ([Mehr](/de/getting-started/views/)) |
+| – | Ansicht: Seiten als Raster ([Mehr](/de/getting-started/views/)) |
+| – | Auf Seitenbreite zoomen (auf Seiten) ([Mehr](/de/getting-started/views/)) |
+| – | Auf die ganze Seite zoomen (auf Seiten) ([Mehr](/de/getting-started/views/)) |
 | <kbd>F</kbd> | Während der Wiedergabe: zurück zum Wiedergabe-Cursor springen und wieder mitscrollen ([Mehr](/de/getting-started/play/)) |
 | <kbd>Strg</kbd>+<kbd>O</kbd> | Einen Song öffnen ([Mehr](/de/getting-started/first-song/)) |
 | <kbd>Strg</kbd>+<kbd>S</kbd> | Den Song speichern ([Mehr](/de/how-to/save-and-restore/)) |
 | <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>S</kbd> | Den Song unter einem neuen Namen speichern ([Mehr](/de/how-to/save-and-restore/)) |
+| <kbd>Strg</kbd>+<kbd>P</kbd> | Den Song oder einige seiner Spuren drucken, oder erst die Seiten ansehen ([Mehr](/how-to/print-and-export/)) |
+| – | Den Song als PDF speichern: die Partitur, eine Stimme pro Spur oder beides ([Mehr](/how-to/print-and-export/#save-as-pdf)) |
+| – | Den Song als MusicXML für MuseScore, Dorico und andere Notenprogramme speichern ([Mehr](/how-to/print-and-export/#save-as-musicxml)) |
+| – | Den Song als Datei für Guitar Pro 7 oder 8 speichern (.gp, experimentell) ([Mehr](/how-to/print-and-export/#save-as-guitar-pro)) |
+| – | Den Song als MIDI-Datei speichern, etwa für eine DAW ([Mehr](/how-to/print-and-export/#save-as-midi)) |
 | <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>E</kbd> | Den Song als Audio exportieren: WAV, FLAC, MP3 oder Ogg Vorbis, den ganzen Song oder einige Takte, den Mix oder eine Datei pro Spur ([Mehr](/de/how-to/export-audio/)) |
 | <kbd>Strg</kbd>+<kbd>N</kbd>, <kbd>Strg</kbd>+<kbd>T</kbd> | Einen neuen Song in einem neuen Tab beginnen ([Mehr](/de/how-to/several-songs/)) |
 | <kbd>Strg</kbd>+<kbd>W</kbd>, <kbd>Strg</kbd>+<kbd>F4</kbd> | Den Song im Vordergrund schließen ([Mehr](/de/how-to/several-songs/)) |
@@ -96,6 +108,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>A</kbd> | Akzent: Akzent, dann starker Akzent, dann keiner ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>O</kbd> | Natürliches Flageolett ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Umschalt</kbd>+<kbd>L</kbd> | Liedtext eingeben: Silben eintippen, eine pro Note ([Mehr](/de/how-to/lyrics/)) |
+| <kbd>Umschalt</kbd>+<kbd>X</kbd> | Text über dem Schlag: auf der Partitur tippen ([Mehr](/how-to/text-and-free-time/#text-above-a-beat)) |
 | <kbd>C</kbd> | Akkord aus den Noten am Cursor (Name und Akkorddiagramm) ([Mehr](/de/how-to/chord-diagrams/)) |
 | <kbd>K</kbd> | Tremolo Picking: Achtel, Sechzehntel, Zweiunddreißigstel, keines ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>D</kbd> | Abschlag ([Mehr](/de/how-to/enter-tab/)) |
@@ -145,6 +158,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>F9</kbd> | Die Spurübersicht zeigen und fokussieren, oder ausblenden, wenn sie den Fokus hat ([Mehr](/de/getting-started/panels/)) |
 | <kbd>Strg</kbd>+<kbd>,</kbd> | Die Einstellungen zeigen und fokussieren, oder ausblenden, wenn sie den Fokus haben ([Mehr](/de/getting-started/settings/)) |
 | <kbd>F4</kbd> | Die Automationsspuren zeigen und fokussieren, oder ausblenden, wenn sie den Fokus haben ([Mehr](/de/how-to/automation/)) |
+| – | Seite und Stil zeigen und den Fokus dorthin setzen, oder ausblenden, wenn der Fokus dort ist ([Mehr](/de/how-to/stylesheet/)) |
 | <kbd>Umschalt</kbd>+<kbd>F1</kbd> | Den Reiter Note des Bereichs Bearbeiten zeigen ([Mehr](/de/getting-started/inspector/)) |
 | <kbd>Umschalt</kbd>+<kbd>F2</kbd> | Den Reiter Takt des Bereichs Bearbeiten zeigen ([Mehr](/de/getting-started/inspector/)) |
 | <kbd>Umschalt</kbd>+<kbd>F3</kbd> | Den Reiter Spur des Bereichs Bearbeiten zeigen ([Mehr](/de/getting-started/inspector/)) |

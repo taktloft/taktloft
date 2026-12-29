@@ -594,6 +594,7 @@ fn put(engine: &mut Engine, bar: usize, specs: &[Spec]) {
                     } else {
                         vec![s.lyric.to_string()]
                     },
+                    text: String::new(),
                 },
             );
             if let Some((fret, tied)) = s.note {

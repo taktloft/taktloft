@@ -16,7 +16,7 @@ impl<'a> Builder<'a, '_> {
         }
         match self.events.binary_search(&(bar.start, EVENT_BAR_LINE)) {
             Ok(event) if bar.start > self.t0 => {
-                x[event] + local_bar_reach(bar) + GAP + EMPTY_BAR_HALF_WIDTH
+                x[event] + local_bar_reach(self.style(), bar) + GAP + EMPTY_BAR_HALF_WIDTH
             }
             _ => x[0],
         }

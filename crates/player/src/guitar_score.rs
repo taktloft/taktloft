@@ -14,7 +14,7 @@ use playback::{BarFeel, Occurrence, bars_once, beat_times};
 use timing::Rational;
 
 /// The beats of `score.tracks[track]` (first staff) in the bars `occurrences`, as they
-/// sound: triplet feel, grace notes and the section's groove applied, and inside a meter
+/// sound: triplet feel, grace notes, the section's groove and hairpins applied, and inside a meter
 /// region the region's local bars that start in each master bar. Empty if the track has no
 /// staff.
 pub fn bar_slots<'a>(
@@ -26,6 +26,7 @@ pub fn bar_slots<'a>(
         return Vec::new();
     };
     let staff_bars = StaffBars::new(score, staff);
+    let hairpins = playback::hairpin::ramps(score, staff);
     let mut times = Vec::new();
     occurrences
         .iter()
@@ -40,14 +41,21 @@ pub fn bar_slots<'a>(
                 let beat_unit =
                     Rational::new(1, i64::from(placed.time_signature.denominator.max(1)));
                 beat_times(&feel, &placed.within(occurrence), voice, &mut times);
-                slots.extend(times.iter().map(|time| Slot {
-                    voice,
-                    beat: time.beat,
-                    offset: time.offset,
-                    start: time.start,
-                    end: time.end,
-                    beat_unit,
-                    gain: time.gain,
+                slots.extend(times.iter().map(|time| {
+                    Slot {
+                        voice,
+                        beat: time.beat,
+                        offset: time.offset,
+                        start: time.start,
+                        end: time.end,
+                        beat_unit,
+                        gain: time.gain,
+                        hairpin: voice
+                            .beats
+                            .get(time.beat)
+                            .and_then(|beat| hairpins.get(&beat.id))
+                            .map(|ramp| (ramp.start, ramp.end)),
+                    }
                 }));
             }
             BarSlots {

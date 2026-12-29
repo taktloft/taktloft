@@ -2,9 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The player's commands: playback, the mixer, plugin inserts, sounds, the free instruments
-//! and the audio export; and the measurements of playback the desktop app prints.
+//! and the measurements of playback the desktop app prints.
 
-use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
@@ -12,7 +11,7 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 
 use super::request::number;
-use super::{App, Failure, Reply, Request, SaveAsk, SaveKind, lock};
+use super::{App, Failure, Reply, Request, lock};
 
 type Answer = Result<Reply, Failure>;
 
@@ -676,90 +675,4 @@ pub fn download_answer(app: &Arc<App>, request: &Request) -> Answer {
         .ok_or_else(|| Failure::Invalid(format!("unknown answer {answer:?}")))?;
     downloads(app)?.answer(&request.text("id").unwrap_or_default(), parsed)?;
     downloads_state(app, request)
-}
-
-// ---- Audio export (#157) --------------------------------------------------------------------
-
-/// Starts an audio export of the open song (the parameters of `player::export::request_from`,
-/// in `options` or at the top, and `name`, the file name to suggest). Asks the host where to
-/// save it first; answers `"cancelled"` if the user didn't say, else `"started"`. The export
-/// renders on a thread of its own, with the player: `export_status` says how it goes,
-/// `export_cancel` stops it. The music stops.
-pub fn export_audio(app: &Arc<App>, request: &Request) -> Answer {
-    if lock(&app.export)
-        .as_ref()
-        .is_some_and(player::export::Job::is_running)
-    {
-        return Err(Failure::Busy("an export is running".into()));
-    }
-    let option = |name: &str| match request.grouped("options", name)? {
-        Value::String(text) => Some(text.clone()),
-        other => Some(other.to_string()),
-    };
-    let (export, file_options, metronome_name) = player::export::request_from(option)?;
-    let (score, file) = app.with_song(|song| {
-        (
-            song.engine.document().score().clone(),
-            song.file().map(Path::to_path_buf),
-        )
-    })?;
-    let extension = file_options.format.extension();
-    let name = option("name");
-    let suggested = name
-        .as_deref()
-        .map(str::trim)
-        .filter(|n| !n.is_empty())
-        .unwrap_or("song");
-    let label = file_options.format.label();
-    let ask = SaveAsk {
-        kind: SaveKind::Export,
-        suggested,
-        chosen: name.as_deref(),
-        extension,
-        label,
-        folder: file.as_deref().and_then(Path::parent),
-    };
-    let Some(path) = app.host.save_path(&ask)? else {
-        return Ok(Reply::Value(Value::String("cancelled".into())));
-    };
-    let target = player::export::Target {
-        path: path.with_extension(extension),
-        options: file_options,
-        metronome_name,
-    };
-    let job = player::export::Job::new();
-    *lock(&app.export) = Some(job.clone());
-    app.playing.store(false, Ordering::Relaxed);
-    let app = Arc::clone(app);
-    std::thread::spawn(move || {
-        let started = Instant::now();
-        let outcome = lock(&app.player).export_audio(&score, &export, &target, &job.progress);
-        match &outcome {
-            Ok(files) => app.print(&format!(
-                "export: {} file(s) in {:.2} s",
-                files.len(),
-                started.elapsed().as_secs_f64()
-            )),
-            Err(e) => app.print(&format!("export: {e}")),
-        }
-        job.finish(outcome);
-    });
-    Ok(Reply::Value(Value::String("started".into())))
-}
-
-/// How the audio export goes, as JSON (`player::export::Job::status_json`; `{"state":"idle"}`
-/// when none has run).
-pub fn export_status(app: &Arc<App>, _: &Request) -> Answer {
-    Ok(Reply::JsonText(lock(&app.export).as_ref().map_or_else(
-        || player::export::IDLE_JSON.to_string(),
-        player::export::Job::status_json,
-    )))
-}
-
-/// Cancels the audio export; its files are removed.
-pub fn export_cancel(app: &Arc<App>, _: &Request) -> Answer {
-    if let Some(job) = lock(&app.export).as_ref() {
-        job.cancel();
-    }
-    Ok(Reply::Empty)
 }

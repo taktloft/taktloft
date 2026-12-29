@@ -343,7 +343,8 @@ const layout = await page.evaluate(() => {
   return {
     systems: v.systems.map((s) => s.first),
     tops: v.systems.map((_, k) => v.systemTop(k)),
-    height: v.system?.height ?? 0,
+    height: Math.min(...v.systems.map((s) => s.height)),
+    staves: v.systems.map((s) => s.staffTops),
     visible: v.canvas.clientHeight / v.scale,
   };
 });
@@ -360,7 +361,9 @@ if (layout.systems.length > 1 && layout.height > layout.visible) {
     v.setPlayhead(5, bar);
     v.followPlayhead();
   }, layout.systems[1]);
-  const offset = (await camera()).y - layout.tops[1];
+  // The first staff in view is where it was in the line before.
+  const k = Math.max(0, layout.staves[0].findIndex((top) => top >= down - layout.tops[0]));
+  const offset = (await camera()).y - layout.tops[1] - layout.staves[1][k] + layout.staves[0][k];
   check(
     Math.abs(offset - (down - layout.tops[0])) < 0.5,
     `#331: page view: the next line keeps the instruments in view (offset ${offset.toFixed(1)}, was ${(down - layout.tops[0]).toFixed(1)})`,

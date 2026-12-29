@@ -36,8 +36,10 @@ mod automation;
 mod beat;
 mod chord;
 mod duration;
+mod export;
 mod groove;
 mod ids;
+mod import;
 pub mod instruments;
 mod lyrics;
 mod master;
@@ -45,28 +47,32 @@ mod meta;
 mod meter;
 mod mix;
 mod note;
+mod spelling;
 mod stylesheet;
 mod track;
 
 pub use automation::{
     AutomationLane, AutomationPoint, AutomationTarget, CurveShape, EXPONENTIAL_STEEPNESS,
-    VOLUME_MAX_DB, VOLUME_MIN_DB, db_from_gp_fader,
+    VOLUME_MAX_DB, VOLUME_MIN_DB, db_from_gp_fader, gp_fader_from_db,
 };
 pub use chord::{
     Chord, ChordDiagram, Finger, chord_from_notes, chord_qualities, diagram_from_notes,
     name_from_pitches,
 };
+pub use export::ExportIssue;
 pub use groove::{Groove, GrooveTemplate, SwingGrid, TemplateStep, TemplateTable};
+pub use import::{ImportIssue, ImportReport};
 pub use lyrics::{MAX_LYRIC_LINES, apply_lyrics_text, lyric_line, set_lyric_line, split_lyrics};
 pub use meter::{LocalBar, MeterRegion, RegionProblem, TimelineBar};
+pub use spelling::{Diatonic, Spelled, spell};
 pub use stylesheet::{
-    Align, MAX_LINE_CHARS, MAX_MARGIN_MM, Paper, STAFF_SIZE_MM, StyleField, StyleValue, Stylesheet,
-    Switch, TEXT_FIELDS, fill_in,
+    Align, Amount, Choice, MAX_LINE_CHARS, MAX_MARGIN_MM, Paper, STAFF_SIZE_MM, StyleField,
+    StyleValue, Stylesheet, Switch, TEXT_FIELDS, TextStyle, fill_in,
 };
 
 pub use beat::{
-    Bar, Beat, BeatMarks, BeatProperties, Clef, Fade, Hairpin, Slap, Staff, Stroke,
-    StrokeDirection, StrokeKind, Voice,
+    Bar, Beat, BeatMarks, BeatProperties, Clef, Fade, Hairpin, MAX_STRUM_EARLY, Slap, Staff,
+    Stroke, StrokeDirection, StrokeKind, Voice, one_line,
 };
 pub use duration::{Duration, NoteValue, Tuplet};
 pub use ids::{Id, IdGen};

@@ -37,6 +37,7 @@ pub fn compile(score: &Score, track: usize, bars: std::ops::Range<usize>) -> Per
                 end: time.end,
                 beat_unit,
                 gain: time.gain,
+                hairpin: None,
             }));
         }
         slots.push(BarSlots {

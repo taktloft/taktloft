@@ -4,8 +4,10 @@
 // The view mode, zoom and cutting the systems again when the width changes.
 
 import { decodeUpdate } from "../bridge/protocol";
+import { layoutKind, type ViewMode } from "../bridge/viewmodes";
 import { trackBands } from "./bands";
 import { ZOOM_MAX, ZOOM_MIN } from "./constants";
+import { PAGE_GAP_MM, pageNear } from "./pages";
 import { ViewTabs } from "./tabs";
 
 /** How long after the last resize or zoom the page view cuts its systems again. */
@@ -22,23 +24,70 @@ export abstract class ViewRelayout extends ViewTabs {
       // A new size clears the canvas: drawing now, not on the next frame, keeps the frame in
       // between from showing an empty score (#516).
       this.scheduleRelayout();
+      this.resizePages();
       this.drawNow();
       return;
     }
     this.scheduleRelayout();
+    this.resizePages();
     this.requestDraw();
   }
 
-  setZoom(zoom: number, anchorCssX = this.canvas.clientWidth / 2): void {
+  private resizePages(): void {
+    if (!this.paper) return;
+    this.rearrange(this.placeOnPage(0, 0));
+    this.onPagesResized();
+  }
+
+  setZoom(zoom: number, anchorCssX = this.canvas.clientWidth / 2, anchorCssY = 0): void {
     const worldX = this.x + anchorCssX / this.scale;
+    const place = this.placeOnPage(anchorCssX, anchorCssY);
     this.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, zoom));
     this.onZoom();
+    if (place) {
+      // The pages only need another arrangement; what is at the anchor stays there.
+      this.rearrange(place);
+      return;
+    }
     // The page view's systems fill the width: a new zoom cuts them again, once it has
     // settled. In both views a track may need another height for its controls (#571).
     if (this.isPage) this.x = 0;
     else this.x = worldX - anchorCssX / this.scale;
     this.scheduleRelayout();
     this.requestDraw();
+  }
+
+  /** On paper: the page nearest to a point of the canvas, and the point from that page's corner. */
+  private placeOnPage(cssX: number, cssY: number): { page: number; dx: number; dy: number; cssX: number; cssY: number } | null {
+    if (!this.paper) return null;
+    const [x, y] = [this.x + cssX / this.scale, this.y + cssY / this.scale];
+    const page = pageNear(this.paper, x, y);
+    const corner = this.paper.pages[page] ?? { x: 0, y: 0 };
+    return { page, dx: x - corner.x, dy: y - corner.y, cssX, cssY };
+  }
+
+  /** Arranges the pages for the view's size and zoom, with `place` where it was on the screen. */
+  private rearrange(place: ReturnType<ViewRelayout["placeOnPage"]>): void {
+    this.placeSystems();
+    const corner = place && this.paper?.pages[place.page];
+    if (place && corner) {
+      this.x = corner.x + place.dx - place.cssX / this.scale;
+      this.y = corner.y + place.dy - place.cssY / this.scale;
+    }
+    this.clampScroll();
+    this.requestDraw();
+  }
+
+  /** The zoom at which a page is as wide as the view, wholly in it, or two fit side by side. */
+  zoomToFit(what: "width" | "page" | "two"): number {
+    const paper = this.paper;
+    if (!paper) return this.zoom;
+    const gap = PAGE_GAP_MM / paper.spaceMm;
+    const pages = what === "two" ? 2 : 1;
+    // A little less, so that rounding doesn't leave the last page out.
+    const wide = (0.999 * this.canvas.clientWidth) / (pages * (paper.width + gap) + gap);
+    const high = this.canvas.clientHeight / (paper.height + 2 * gap);
+    return (what === "page" ? Math.min(wide, high) : wide) / this.unzoomedScale;
   }
 
   /** The height every track needs beside the score for its name and controls, in CSS px (0:
@@ -54,19 +103,39 @@ export abstract class ViewRelayout extends ViewTabs {
    * be padded, now or then. */
   private roomChanged(): boolean {
     const system = this.system;
-    const want = this.trackRoom > 0 ? Math.ceil(this.trackRoom / this.scale) + 2 : 0;
+    const want = this.wantedRoom();
     if (!system || want === this.sentRoom) return false;
     const limit = Math.max(want, this.sentRoom) + 3;
-    return trackBands(system).some((band) => band.bottom - band.top < limit);
+    const systems = this.isPage ? this.systems.keys() : [0];
+    for (const k of systems) {
+      const bands = trackBands(system, this.stavesOf(k), this.systemHeight(k));
+      if (bands.some((band) => band.bottom - band.top < limit)) return true;
+    }
+    return false;
   }
 
-  /** Switches between the horizontal and the page view, keeping the bar in view. */
-  async setMode(mode: "horizontal" | "page"): Promise<void> {
+  /** Shows the score in another view, keeping the bar in view: at `zoom`, or smaller where
+   * the pages need it to have `fit` in view (zoomToFit). */
+  async setMode(mode: ViewMode, zoom = this.zoom, fit?: "width" | "page" | "two"): Promise<void> {
     if (mode === this.mode) return;
     const bar = this.anchorBar();
+    const again = layoutKind(mode) !== this.kind;
     this.mode = mode;
     this.followedSystem = null;
-    await this.restart(bar);
+    this.zoom = zoom;
+    const fitPages = () => {
+      if (fit && this.paper) this.zoom = Math.max(ZOOM_MIN, Math.min(zoom, this.zoomToFit(fit)));
+      this.placeSystems();
+      this.onZoom();
+    };
+    if (!again) {
+      fitPages();
+      this.showBar(bar);
+      this.requestDraw();
+      this.fetchMissing();
+      return;
+    }
+    await this.restart(bar, false, fitPages);
   }
 
   /** The master bar the view is anchored on: the cursor's if it is in view, else the first
@@ -77,20 +146,41 @@ export abstract class ViewRelayout extends ViewTabs {
     return cursor !== undefined && cursor >= first && cursor <= last ? cursor : Math.max(0, first);
   }
 
+  /** On paper: scrolls to the system of bar `bar`; to its page if that fits. */
+  private showBar(bar: number): void {
+    const paper = this.paper;
+    if (!paper) return;
+    const k = this.systemOf(bar);
+    const page = paper.pages.findIndex((p) => k < p.end);
+    const { x, y } = paper.pages[page] ?? { x: 0, y: 0 };
+    this.x = x;
+    this.y = y;
+    this.reveal(x - 1, y - 1, x + paper.width + 1, y + paper.height + 1);
+    this.revealSystem(k, this.columnX(bar));
+    // A page's first system shows with what is above it (the title), if that leaves it room.
+    const above = this.systemTop(k) - y;
+    if (page >= 0 && k === (paper.pages[page - 1]?.end ?? 0) && above < this.canvas.clientHeight / this.scale / 2) {
+      this.y = Math.max(0, y - PAGE_GAP_MM / paper.spaceMm);
+      this.clampScroll();
+    }
+  }
+
   /** Starts a new view of the current mode and width, scrolled to `bar`; with `keep`, the
-   * horizontal view stays where it is scrolled to. */
-  private restart(bar: number, keep = false): Promise<void> {
+   * horizontal view stays where it is scrolled to. `arrived` runs before the new view shows. */
+  private restart(bar: number, keep = false, arrived?: () => void): Promise<void> {
     clearTimeout(this.relayoutTimer);
     this.edits = this.edits.then(async () => {
       const width = this.requestWidth();
       const [x, y] = [this.x, this.y];
-      const update = decodeUpdate(await this.transport.view(width, this.isPage, this.room()));
+      const update = decodeUpdate(await this.transport.view(width, this.kind, this.room()));
       this.pageWidth = width;
       this.apply(update);
+      arrived?.();
       this.x = this.isPage ? 0 : -2;
       this.y = this.isPage ? this.systemTop(this.systemOf(bar)) - 1 : 0;
       if (!this.isPage) this.x = Math.max(-2, this.offsets[bar] - 2);
       if (!this.isPage && keep) [this.x, this.y] = [x, y];
+      this.showBar(bar);
       this.clampScroll();
       this.drawNow();
       this.fetchMissing();
@@ -104,7 +194,7 @@ export abstract class ViewRelayout extends ViewTabs {
     if (!this.system) return;
     clearTimeout(this.relayoutTimer);
     this.relayoutTimer = setTimeout(() => {
-      const width = this.isPage && Math.abs(this.systemWidth() - this.pageWidth) >= 0.5;
+      const width = this.kind === "page" && Math.abs(this.systemWidth() - this.pageWidth) >= 0.5;
       if (width || this.roomChanged()) void this.restart(this.anchorBar(), true);
     }, RELAYOUT_DELAY_MS);
   }

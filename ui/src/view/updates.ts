@@ -11,6 +11,7 @@ import {
   FLAG_DIRTY,
   FLAG_RESET,
   type Id,
+  PAGE,
   sameId,
   type SelectionRef,
   START,
@@ -18,15 +19,17 @@ import {
   type Update,
 } from "../bridge/protocol";
 import type { Pos } from "./types";
-import { ViewCursor } from "./cursor";
+import { ViewTexts } from "./texts";
+import { movedStaves } from "./systems";
 
 const EMPTY = new Uint8Array(0);
 const EMPTY_BANDS = new Uint32Array(0);
 
-export abstract class ViewUpdates extends ViewCursor {
+export abstract class ViewUpdates extends ViewTexts {
   apply(update: Update): void {
     const titleBefore = this.system?.title;
     const offsetsBefore = this.offsets;
+    const anchor = this.anchorStaff();
     if (update.flags & FLAG_RESET && update.system) {
       this.keepTargetAcross(update.system);
       this.system = update.system;
@@ -35,10 +38,12 @@ export abstract class ViewUpdates extends ViewCursor {
       this.pending.clear();
       this.renderer.clearColumns();
       this.systems = [];
+      this.paper = null;
       // A background fetch of the previous view stops by itself (it checks the generation).
       this.backgroundFetch = false;
       this.allColumnsAt = 0;
       this.onSystem(update.system);
+      this.onPaper();
     }
     // The song information changed (the Edit panel's song info, its undo; #303): the title
     // bar and the tab show the new title. Without a new structure the system keeps the old one.
@@ -47,7 +52,21 @@ export abstract class ViewUpdates extends ViewCursor {
       this.onTitle();
     }
     if (update.offsets) this.offsets = update.offsets.slice();
-    if (update.systems) this.systems = update.systems;
+    if (update.systems) {
+      this.systems = update.systems;
+      this.systemGap = update.systemGap;
+      this.paper = update.paper;
+      this.placeSystems();
+      this.onPaper();
+    }
+    if (update.line && this.system) this.placeLine(this.system, update.line);
+    if (update.dropped.length > 0) this.droppedColumns = true;
+    for (const index of update.dropped) {
+      this.columns.delete(index);
+      this.renderer.dropColumn(index);
+      this.renderer.dropColumn(START + index);
+    }
+    this.keepAnchor(anchor);
     for (const column of update.columns) {
       this.renderer.setColumn(
         column.index,
@@ -64,8 +83,8 @@ export abstract class ViewUpdates extends ViewCursor {
       column.quads = EMPTY;
       column.glyphBands = EMPTY_BANDS;
       column.quadBands = EMPTY_BANDS;
-      // The start of a system (page view) is only drawn: no hit-test data.
-      if (column.index < START) this.columns.set(column.index, column);
+      // The start of a system and the texts of a page are only drawn: no hit-test data.
+      if (column.index < PAGE) this.columns.set(column.index, column);
     }
     this.canUndo = (update.flags & FLAG_CAN_UNDO) !== 0;
     this.canRedo = (update.flags & FLAG_CAN_REDO) !== 0;
@@ -79,6 +98,73 @@ export abstract class ViewUpdates extends ViewCursor {
     this.onStatus();
     for (const listener of this.updateListeners) listener(update);
     if (update.cursor || update.selection || update.flags & FLAG_RESET) this.notifyTarget();
+  }
+
+  /** An edit's update. Where it gave the pages another size (the paper, its orientation, the
+   * staff height), fitted pages are fitted again. */
+  protected applyEdit(update: Update): void {
+    const before = this.paper;
+    this.apply(update);
+    const now = this.paper;
+    if (before && now && (before.width !== now.width || before.height !== now.height)) this.onPagesResized();
+  }
+
+  /** The horizontal view: where its staves are. Their places are part of `system` there. */
+  private placeLine(system: System, line: { height: number; staffTops: number[] }): void {
+    if (system.height === line.height && system.staves.every((s, k) => s.top === line.staffTops[k])) return;
+    this.system = { ...system, height: line.height, staves: movedStaves(system.staves, line.staffTops) };
+  }
+
+  /** What an update must not move on the screen: the staff the cursor is on if its system is
+   * in view, else the first system in view. Null at the top of the song. */
+  private anchorStaff(): { column: number; staff: number | null; x: number; y: number } | null {
+    if (!this.system || (this.y <= 0 && !(this.paper && this.x > 0))) return null;
+    const visible = this.canvas.clientHeight / this.scale;
+    const cursor = this.cursor;
+    if (cursor && cursor.column < this.offsets.length - 1) {
+      const y = this.anchorY(cursor.column, cursor.staff);
+      const x = this.anchorX(cursor.column);
+      const beside = this.paper !== null && (x > this.x + this.widthInStaffSpaces || x < this.x - this.paper.width);
+      if (y !== null && y > this.y - 5 && y < this.y + visible && !beside) return { column: cursor.column, staff: cursor.staff, x, y };
+    }
+    if (!this.isPage) return null;
+    const column = this.systems[this.visibleSystems()[0]]?.first;
+    return column === undefined ? null : { column, staff: null, x: this.anchorX(column), y: this.columnY(column) };
+  }
+
+  /** World x of the system a column is in. */
+  private anchorX(column: number): number {
+    return this.systemLeft(this.isPage ? this.systemOf(column) : 0);
+  }
+
+  /** World y of the drawn staff with the cursor's box (the tab, if a model staff has one) at a
+   * column; of the system's top for null. */
+  private anchorY(column: number, staff: number | null): number | null {
+    if (staff === null) return this.columnY(column);
+    const model = this.system?.modelStaves[staff];
+    const drawn = model && this.columnStaves(column)[model.tab >= 0 ? model.tab : model.standard];
+    return drawn ? this.columnY(column) + drawn.top : null;
+  }
+
+  /** Whether that drawn staff is wholly in view. */
+  private staffInView(column: number, staff: number): boolean {
+    const y = this.anchorY(column, staff);
+    const visible = this.canvas.clientHeight / this.scale;
+    return y !== null && y >= this.y && y + 8 <= this.y + visible;
+  }
+
+  /** Scrolls by as much as the systems and staves above the anchor grew or shrank (#167). */
+  private keepAnchor(anchor: ReturnType<ViewUpdates["anchorStaff"]>): void {
+    if (!anchor) return;
+    // A new view keeps the cursor's bar and staff at new indices.
+    const at = anchor.staff === null ? anchor : this.cursor;
+    const y = at && this.anchorY(at.column, at.staff);
+    if (!at || y === null) return;
+    const x = this.paper ? this.anchorX(at.column) - anchor.x : 0;
+    if (x === 0 && y === anchor.y) return;
+    this.x += x;
+    this.y += y - anchor.y;
+    this.clampScroll();
   }
 
   /**
@@ -154,7 +240,7 @@ export abstract class ViewUpdates extends ViewCursor {
   /** Applies an update the engine sent for a request that wasn't an edit command (inspector
    * and drum grid writes): the same as the answer to an edit. */
   applyExternal(buffer: ArrayBuffer): void {
-    this.apply(decodeUpdate(buffer));
+    this.applyEdit(decodeUpdate(buffer));
     this.drawNow();
   }
 
@@ -163,8 +249,12 @@ export abstract class ViewUpdates extends ViewCursor {
     const staff = this.system?.modelStaves.findIndex((s) => sameId(s.id, c.staff)) ?? -1;
     if (staff < 0) return;
     const string = c.string === 255 ? (this.cursor?.string ?? 0) : c.string;
+    const before = this.cursor;
     this.cursor = { staff, column: c.column, bar: c.bar, voice: c.voice, beat: c.beat, string };
-    this.scrollToCursor();
+    // An edit inside a line of the page view leaves the scroll alone while the staff is in view,
+    // also when the line isn't wholly: it would jump with every note that makes it higher.
+    const sameLine = this.isPage && before && this.systemOf(before.column) === this.systemOf(c.column);
+    if (!sameLine || !this.staffInView(c.column, staff)) this.scrollToCursor();
   }
 
   /** The selection a paste left (update version 4). */

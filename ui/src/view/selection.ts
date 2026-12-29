@@ -14,7 +14,6 @@ import {
 import { ROLE_CURSOR_EDGE, ROLE_LOOP, ROLE_SELECTION } from "../renderer";
 import type { LoopSpan } from "../bridge/sound";
 import type { BandArea, Pos, RubberBand, SelectedNote, SelectionState } from "./types";
-import { PAGE_MARGIN } from "./constants";
 import { ViewPlayhead } from "./playhead";
 
 const noteKey = (id: Id): string => id.join(",");
@@ -43,6 +42,7 @@ export abstract class ViewSelection extends ViewPlayhead {
     const to = this.systemOf(b.column);
     for (let k = Math.max(firstSystem, from); k <= Math.min(lastSystem, to); k++) {
       const info = this.systems[k];
+      if (!info) continue;
       result.push({
         system: k,
         x0: k === from ? left(a) : this.barStartX(info.first),
@@ -95,13 +95,14 @@ export abstract class ViewSelection extends ViewPlayhead {
       }
     }
     if (last < 0) return;
-    const topStaff = system.staves[first];
-    const bottomStaff = system.staves[last];
-    const top = topStaff.top - 2;
-    const bottom = bottomStaff.top + (bottomStaff.lines - 1) * bottomStaff.lineSpacing + 2;
     const role = this.looping ? ROLE_LOOP : ROLE_SELECTION;
     for (const segment of this.selectionSegments(selection)) {
-      const y = this.isPage ? this.systemTop(segment.system) : 0;
+      const y = this.systemTop(segment.system);
+      const staves = this.stavesOf(segment.system);
+      const [topStaff, bottomStaff] = [staves[first], staves[last]];
+      if (!topStaff || !bottomStaff) continue;
+      const top = topStaff.top - 2;
+      const bottom = bottomStaff.top + (bottomStaff.lines - 1) * bottomStaff.lineSpacing + 2;
       this.overlay.push(segment.x0, y + top, segment.x1, y + bottom, 0, role, 2);
     }
   }
@@ -320,42 +321,60 @@ export abstract class ViewSelection extends ViewPlayhead {
     const bottom = this.y + Math.max(band.y0, band.y1) / scale;
     let systems: [number, number] = [0, 0];
     if (this.isPage) {
-      const last = Math.max(0, this.systems.length - 1);
-      const at = (y: number) => Math.max(0, Math.min(last, Math.floor((y - PAGE_MARGIN) / this.pitch)));
-      systems = [at(top), at(bottom)];
+      // From the corner that comes first in the song to the other: on pages side by side the one
+      // further down can be on an earlier page.
+      const corner = (cssX: number, cssY: number) => {
+        const [x, y] = [this.x + cssX / scale, this.y + cssY / scale];
+        return { x, y, system: this.systemNear(x, y) };
+      };
+      let [a, b] = [corner(band.x0, band.y0), corner(band.x1, band.y1)];
+      if (a.system > b.system || (a.system === b.system && a.y > b.y)) [a, b] = [b, a];
+      systems = [a.system, b.system];
+      if (this.paper && a.system !== b.system) {
+        return { systems, left, right, top, bottom, topX: a.x, bottomX: b.x, staves: this.stavesFromTo(systems, a.y, b.y) };
+      }
     }
+    const staves = this.stavesFromTo(systems, top, bottom);
+    const [topX, bottomX] = (band.y0 <= band.y1 ? [band.x0, band.x1] : [band.x1, band.x0]).map((x) => this.x + x / scale);
+    return { systems, left, right, top, bottom, topX, bottomX, staves };
+  }
+
+  /** The model staves a band touches that goes from world y `top` in the first of `systems` to
+   * `bottom` in the second. */
+  private stavesFromTo(systems: [number, number], top: number, bottom: number): [number, number] | null {
     const from = top - this.systemTop(systems[0]);
     const to = bottom - this.systemTop(systems[1]);
     const oneSystem = systems[0] === systems[1];
     let first = Infinity;
     let last = -1;
-    for (const staff of system.staves) {
-      const staffTop = staff.top - 1;
+    // The staves' places in the first system and in the last (the same one mostly).
+    const lastStaves = this.stavesOf(systems[1]);
+    for (const [index, staff] of this.stavesOf(systems[0]).entries()) {
+      const staffTop = (lastStaves[index] ?? staff).top - 1;
       const staffBottom = staff.top + (staff.lines - 1) * staff.lineSpacing + 1;
       const touched = oneSystem ? staffBottom >= from && staffTop <= to : staffBottom >= from || staffTop <= to;
       if (!touched) continue;
       first = Math.min(first, staff.model);
       last = Math.max(last, staff.model);
     }
-    const [topX, bottomX] = (band.y0 <= band.y1 ? [band.x0, band.x1] : [band.x1, band.x0]).map((x) => this.x + x / scale);
-    return { systems, left, right, top, bottom, topX, bottomX, staves: last < 0 ? null : [first, last] };
+    return last < 0 ? null : [first, last];
   }
 
-  /** The vertical extent (in the system) of the drawn staves of the model staves `range`. */
-  protected stavesExtent(range: [number, number]): [number, number] | null {
-    const system = this.system;
-    if (!system) return null;
+  /** The vertical extent, from the top of system `k`, of the drawn staves of the model staves
+   * `range`. */
+  protected stavesExtent(range: [number, number], k: number): [number, number] | null {
+    const staves = this.stavesOf(k);
     let first = Infinity;
     let last = -1;
-    for (const [index, staff] of system.staves.entries()) {
+    for (const [index, staff] of staves.entries()) {
       if (staff.model >= range[0] && staff.model <= range[1]) {
         first = Math.min(first, index);
         last = Math.max(last, index);
       }
     }
-    if (last < 0) return null;
-    const bottomStaff = system.staves[last];
-    return [system.staves[first].top - 2, bottomStaff.top + (bottomStaff.lines - 1) * bottomStaff.lineSpacing + 2];
+    const [topStaff, bottomStaff] = [staves[first], staves[last]];
+    if (!topStaff || !bottomStaff) return null;
+    return [topStaff.top - 2, bottomStaff.top + (bottomStaff.lines - 1) * bottomStaff.lineSpacing + 2];
   }
 
   /** The loaded columns a band spans: also those scrolled out of view while it was dragged

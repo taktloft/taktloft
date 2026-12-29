@@ -74,7 +74,7 @@ proptest! {
 fn every_alphatab_file_survives_the_native_format() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../io-gp/tests/alphatab");
     let mut count = 0;
-    for format in ["gp", "gpx", "gp5"] {
+    for format in ["gp", "gpx", "gp5", "gp4", "gp3"] {
         for entry in std::fs::read_dir(root.join(format)).unwrap() {
             let path = entry.unwrap().path();
             if path.extension().is_none_or(|e| e != format) {

@@ -68,6 +68,8 @@ export function installCompactLayout(dock: Dock, hooks: CompactHooks): void {
   });
   // A click on the score or the bottom bar closes the menu (one in a menu it opened doesn't).
   workspace?.addEventListener("pointerdown", () => setMenu(false));
+  // So does a choice in it that leads elsewhere: to a panel, or back to the score.
+  workspace?.addEventListener("focusin", () => setMenu(false));
 
   function move(on: boolean): void {
     for (const [id, to] of MOVES) {

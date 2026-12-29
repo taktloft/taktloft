@@ -66,6 +66,9 @@ export interface EditorApi {
   setLyric(line: number, text: string | undefined, move: 0 | 1 | 2): Promise<void>;
   /** Spreads a text over the sung beats from the cursor on (one undo step). */
   pasteLyrics(line: number, text: string): Promise<void>;
+  /** Writes the free text of the beat at the cursor (undefined: only move), then moves the
+   * cursor: 0 stays, 1 next, 2 previous beat. */
+  setText(text: string | undefined, move: 0 | 1 | 2): Promise<void>;
 }
 
 export function createEditorApi(view: ScoreView, transport: Transport, editor: EditorHandle): EditorApi {
@@ -212,6 +215,7 @@ export function createEditorApi(view: ScoreView, transport: Transport, editor: E
     },
     setLyric: (line, text, move) => view.edit(EditCode.SetLyric, performance.now(), { a: line, b: move, text }),
     pasteLyrics: (line, text) => view.edit(EditCode.PasteLyrics, performance.now(), { a: line, text }),
+    setText: (text, move) => view.edit(EditCode.SetText, performance.now(), { b: move, text }),
     drumGrid: (request) => transport.drumGrid(request),
     async setDrumHit(change) {
       await view.queued(async () => view.applyExternal(await transport.drumGridSet(change)));
@@ -295,6 +299,9 @@ export function editorApi(): EditorApi {
     },
     pasteLyrics: async (line, text) => {
       await current?.pasteLyrics(line, text);
+    },
+    setText: async (text, move) => {
+      await current?.setText(text, move);
     },
   };
 }

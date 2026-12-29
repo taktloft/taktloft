@@ -81,7 +81,10 @@ impl Importer {
         let mut note = NoteTemplate::default();
         for child in elements(node) {
             match child.tag_name().name() {
-                "InstrumentArticulation" => note.articulation = Some(parse(text(child))?),
+                "InstrumentArticulation" => {
+                    // -1: none, as Guitar Pro 7 writes for a drum it doesn't know.
+                    note.articulation = u16::try_from(parse::<i64>(text(child))?).ok()
+                }
                 "Properties" => {
                     for property in elements(child) {
                         self.read_note_property(property, &mut note)?;
@@ -114,6 +117,9 @@ impl Importer {
         match name {
             "String" => note.string = Some(parse(value("String"))?),
             "Fret" => note.fret = Some(parse(value("Fret"))?),
+            // Guitar Pro 6's drums.
+            "Element" => note.element = Some(parse(value("Element"))?),
+            "Variation" => note.variation = parse(value("Variation"))?,
             "Midi" => note.midi = Some(parse(value("Number"))?),
             "ConcertPitch" => {
                 note.concert_midi = child_named(property, "Pitch").and_then(pitch_to_midi)

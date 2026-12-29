@@ -33,6 +33,7 @@ pub(super) fn hand(counter: &mut u32, value: NoteValue, pitches: &[NotePitch]) -
         marks: Default::default(),
         chord: None,
         lyrics: Vec::new(),
+        text: String::new(),
         notes: pitches
             .iter()
             .map(|&pitch| model::Note {

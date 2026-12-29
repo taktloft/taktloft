@@ -18,20 +18,21 @@
 
 mod beats;
 mod build;
-mod master_bars;
+mod drums;
+pub(crate) mod master_bars;
 mod notes;
 mod parse;
-mod track_sound;
-mod tracks;
+pub(crate) mod track_sound;
+pub(crate) mod tracks;
 mod xml;
 
 use std::collections::{BTreeMap, HashMap};
 
 use model::{
-    Bar, BeatMarks, Chord, Clef, Duration, Dynamic, Grace, Id, IdGen, InstrumentKind, Meta,
-    NoteEffects, Score, Section, Stroke, Track,
+    Bar, BeatMarks, ChannelMix, Chord, Clef, Duration, Dynamic, Grace, Id, IdGen, InstrumentKind,
+    Meta, NoteEffects, Score, Section, Stroke, Track,
 };
-use roxmltree::{Document, Node};
+use roxmltree::{Document, Node, ParsingOptions};
 
 use crate::{Error, FileInfo, Import};
 use master_bars::build_tempo_changes;
@@ -41,9 +42,22 @@ use xml::{child_text, elements, format_error, gpif_id, missing};
 
 type Result<T> = std::result::Result<T, Error>;
 
+/// Upper limit for the elements and texts of a score: a guard against small files that unpack to
+/// millions of empty elements, each of which takes memory (#757). The largest score we know, 28
+/// tracks with 200,000 notes as Taktloft exports it, has 15 million.
+const MAX_NODES: u32 = 24_000_000;
+
+fn parse_xml(xml: &str, nodes_limit: u32) -> Result<Document<'_>> {
+    let options = ParsingOptions {
+        nodes_limit,
+        ..ParsingOptions::default()
+    };
+    Ok(Document::parse_with_options(xml, options)?)
+}
+
 /// Imports a score from GPIF XML (the contents of `Content/score.gpif`).
 pub fn import_gpif(xml: &str) -> Result<Import> {
-    let doc = Document::parse(xml)?;
+    let doc = parse_xml(xml, MAX_NODES)?;
     let root = doc.root_element();
     if !root.has_tag_name("GPIF") {
         return Err(format_error(format!(
@@ -177,6 +191,7 @@ pub fn import_gpif(xml: &str) -> Result<Import> {
                             .ok_or_else(|| missing("master bar", index as i64, "bar", bar_id))?;
                         let context = NoteContext {
                             kind: track.instrument.kind,
+                            instrument: &track.instrument.gp_type,
                             tuning: &staff.tuning,
                             capo_fret: staff.capo_fret,
                             drum_pieces: track.instrument.drum_pieces.len(),
@@ -214,6 +229,8 @@ pub fn import_gpif(xml: &str) -> Result<Import> {
         }
     }
     score.tracks = tracks;
+    score.mixer.channels = std::mem::take(&mut im.channels);
+    score.mixer.channels.sort_by_key(|&(track, _)| track);
     score.tempo_changes = build_tempo_changes(&mut im, &raw_tempo, &score.master_bars)?;
 
     info.not_imported = im.not_imported;
@@ -250,6 +267,7 @@ struct BeatTemplate {
     marks: BeatMarks,
     chord: Option<i64>,
     lyrics: Vec<String>,
+    text: String,
     notes: Vec<i64>,
     /// Guitar Pro 6: the sound bank the beat switches to (usually the track's own).
     bank: Option<String>,
@@ -266,6 +284,9 @@ struct NoteTemplate {
     concert_midi: Option<u8>,
     /// Index into the track's drum pieces.
     articulation: Option<u16>,
+    /// Guitar Pro 6's drums: the part of the instrument, and how it is played.
+    element: Option<u8>,
+    variation: u8,
     tied: bool,
     effects: NoteEffects,
 }
@@ -273,6 +294,8 @@ struct NoteTemplate {
 /// What a note needs to know about its staff to get its pitch.
 struct NoteContext<'a> {
     kind: InstrumentKind,
+    /// The kind of instrument, as the file names it.
+    instrument: &'a str,
     tuning: &'a [u8],
     capo_fret: u8,
     drum_pieces: usize,
@@ -319,6 +342,8 @@ struct Importer {
     beat_lyrics: bool,
     /// Per track: its channel strip, for the volume and pan changes after the start.
     strips: HashMap<Id, ChannelStrip>,
+    /// The mixer channels of the tracks that are muted or solo.
+    channels: Vec<(Option<Id>, ChannelMix)>,
     not_imported: BTreeMap<String, usize>,
     warnings: BTreeMap<String, usize>,
 }
@@ -349,4 +374,21 @@ fn read_meta(node: Node) -> Meta {
     }
     // The rest of <Score> is page layout (headers, footers, zoom, systems per line), which
     // belongs to printing (M4).
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn more_elements_than_the_limit_are_refused() {
+        // The document itself, <GPIF> and three elements in it.
+        let xml = "<GPIF><A/><A/><A/></GPIF>";
+        assert!(parse_xml(xml, 5).is_ok());
+        let error = parse_xml(xml, 4).unwrap_err();
+        assert!(matches!(
+            error,
+            Error::Xml(roxmltree::Error::NodesLimitReached)
+        ));
+    }
 }

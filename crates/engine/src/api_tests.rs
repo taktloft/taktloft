@@ -17,6 +17,7 @@ mod status;
 mod staves;
 mod strings;
 mod stylesheet;
+mod texts;
 mod tracks;
 
 use model::{Clef, InstrumentKind, NotePitch, Score};

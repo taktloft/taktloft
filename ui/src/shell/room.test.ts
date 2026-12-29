@@ -10,6 +10,8 @@ describe("room", () => {
     expect(roomOf(800, 600, 2)).toMatchObject({ width: 400, height: 300, compact: true, widthClass: "narrow" });
     expect(roomOf(1920, 1080, 1)).toMatchObject({ compact: false, widthClass: "wide" });
     expect(roomOf(1280, 800, 1).widthClass).toBe("medium");
+    expect(roomOf(1499, 900, 1).widthClass).toBe("medium");
+    expect(roomOf(1500, 900, 1).widthClass).toBe("wide");
   });
 
   it("switches to the compact layout below 720×540 layout px", () => {

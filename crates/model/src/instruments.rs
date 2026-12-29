@@ -34,6 +34,16 @@
 use crate::drums::gm_kit;
 use crate::{Clef, GpSound, Instrument, InstrumentKind};
 
+/// Colours new tracks cycle through.
+pub const TRACK_COLORS: [[u8; 3]; 6] = [
+    [0xd9, 0x6c, 0x2f],
+    [0x3a, 0x8f, 0xb7],
+    [0x6a, 0xa8, 0x4f],
+    [0xb0, 0x5f, 0xb8],
+    [0xc9, 0xa2, 0x27],
+    [0xc2, 0x4d, 0x4d],
+];
+
 /// The id of the drum kit entry (GM percussion).
 pub const DRUM_KIT: &str = "drum-kit";
 

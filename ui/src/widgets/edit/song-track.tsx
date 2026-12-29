@@ -16,7 +16,7 @@ import { change, useInspection } from "./inspection";
 
 export function SongFields(props: { app: AppStore }) {
   const data = useInspection();
-  const field = (key: "title" | "subtitle" | "artist" | "album" | "copyright" | "tabber", label: () => string) => (
+  const field = (key: "title" | "subtitle" | "artist" | "album" | "words" | "music" | "copyright" | "tabber", label: () => string) => (
     <TextField label={label()} value={data()?.song[key] ?? ""} onCommit={(v) => void change(props.app, { song: { [key]: v } })} />
   );
   return (
@@ -25,6 +25,8 @@ export function SongFields(props: { app: AppStore }) {
       {field("subtitle", () => m.inspectorSongSubtitle())}
       {field("artist", () => m.inspectorSongArtist())}
       {field("album", () => m.inspectorSongAlbum())}
+      {field("words", () => m.inspectorSongWords())}
+      {field("music", () => m.inspectorSongMusic())}
       {field("copyright", () => m.inspectorSongCopyright())}
       {field("tabber", () => m.inspectorSongTabber())}
     </div>

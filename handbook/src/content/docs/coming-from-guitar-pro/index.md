@@ -12,13 +12,12 @@ its own, not a version of Guitar Pro.
 
 ## Your files
 
-- **Opens** Guitar Pro 5, 6, 7 and 8 files (`.gp5`, `.gpx`, `.gp`). Guitar Pro 3 and 4 are on the
-  roadmap ([#158](https://github.com/taktloft/taktloft/issues/158)). What is read from each
-  format: [File formats](/reference/file-formats/).
+- **Opens** the files of Guitar Pro 3 to 8 (`.gp3`, `.gp4`, `.gp5`, `.gpx`, `.gp`); all
+  formats Taktloft opens: [File formats](/reference/file-formats/).
 - **Never changes them.** Saving a Guitar Pro song writes a Taktloft song (`.tlft`) next to it
   ([Save and restore](/how-to/save-and-restore/)).
 - **Volume and pan changes during the song** (automation in Guitar Pro 7 and 8, mix table
-  changes in 5) become [automation lanes](/how-to/automation/) you can see, edit and play.
+  changes in 3 to 5) become [automation lanes](/how-to/automation/) you can see, edit and play.
 
 What Guitar Pro has and Taktloft doesn't yet, and how to vote for it:
 [Guitar Pro parity](/coming-from-guitar-pro/parity/).
@@ -29,7 +28,8 @@ What Guitar Pro has and Taktloft doesn't yet, and how to vote for it:
 |---|---|
 | Edit palette and inspector | One **Edit** panel on the left: <kbd>F6</kbd>, <kbd>F2</kbd> for its Note tab ([The Edit panel](/getting-started/inspector/)) |
 | Global view (mixer) | **Mixer**, <kbd>F8</kbd>, tabbed with the track overview (<kbd>F9</kbd>) at the bottom ([Mix the tracks](/getting-started/mixer/)) |
-| Stylesheet (<kbd>F7</kbd>) | The folded **Stylesheet** section of the Edit panel's Song tab ([The stylesheet](/how-to/stylesheet/)) |
+| Stylesheet (<kbd>F7</kbd>) | The panel **Page and style**, in the view dropdown at the right end of the transport ([Page and style](/how-to/stylesheet/)) |
+| Page modes and screen modes | The view dropdown: horizontal line, continuous scroll, and three arrangements of pages ([The views](/getting-started/views/)) |
 | Sidebars on <kbd>F5</kbd> and <kbd>F6</kbd> | <kbd>F6</kbd> and the other function keys ([Arrange the panels](/getting-started/panels/)); <kbd>F5</kbd> is left to the browser's reload |
 
 Every panel can be moved, tabbed or opened in its own window, and a key pressed twice hides it.

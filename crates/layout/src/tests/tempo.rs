@@ -120,6 +120,21 @@ fn the_stylesheet_hides_tempo_marks() {
     );
 }
 
+/// "Moderate ♩ = 120 rit.": one part begins where the one before ends.
+#[test]
+fn the_parts_of_the_row_stand_side_by_side() {
+    let score = tempo_score();
+    let layout = all_columns(&score);
+    let baseline = layout.system_lanes().tempo.unwrap();
+    let glyphs = &layout.column(0).unwrap().display.glyphs;
+    let row: Vec<_> = glyphs.iter().filter(|g| g.y == baseline).collect();
+    let written = "Moderate♩ = 120rit.";
+    assert_eq!(row.len(), written.chars().count());
+    for pair in row.windows(2) {
+        assert!(pair[1].x > pair[0].x, "{} after {}", pair[1].x, pair[0].x);
+    }
+}
+
 #[test]
 fn tempo_edits_lay_out_the_bars_with_tempo_marks_again() {
     let mut score = tempo_score();

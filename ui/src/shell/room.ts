@@ -13,7 +13,7 @@ export const COMPACT_BELOW = { width: 720, height: 540 } as const;
 /** Narrow: the rail and the transport's less used parts step aside. Medium: the transport
  *  row's labels shrink to icons, so it stays one row. */
 export const NARROW_BELOW = 900;
-export const MEDIUM_BELOW = 1400;
+export const MEDIUM_BELOW = 1500;
 
 /** An area beside the score asks for at most this share of the dock across (a side area) or
  *  down (a top or bottom area), whatever its panel's minimum: two areas and the score fit. */

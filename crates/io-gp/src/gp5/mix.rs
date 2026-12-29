@@ -108,12 +108,18 @@ impl Gp5<'_> {
     pub(super) fn read_mix_table(&mut self) -> Result<MixChange> {
         let d = &mut self.data;
         let instrument = d.i8()?;
-        d.skip(16)?; // RSE sound bank
+        if self.version >= 500 {
+            d.skip(16)?; // RSE sound bank
+        }
         let mut changes = [0i8; 6]; // volume, balance, chorus, reverb, phaser, tremolo
         for change in &mut changes {
             *change = d.i8()?;
         }
-        let tempo_name = d.string_int_byte()?;
+        let tempo_name = if self.version >= 500 {
+            d.string_int_byte()?
+        } else {
+            String::new()
+        };
         let tempo = d.i32()?;
         let mut beats = [0u8; 6];
         for (k, &change) in changes.iter().enumerate() {
@@ -127,8 +133,12 @@ impl Gp5<'_> {
                 d.skip(1)?; // hide tempo
             }
         }
-        d.skip(1)?; // which changes apply to all tracks
-        d.skip(1)?; // wah pedal
+        if self.version >= 400 {
+            d.skip(1)?; // which changes apply to all tracks
+        }
+        if self.version >= 500 {
+            d.skip(1)?; // wah pedal
+        }
         if self.version >= 510 {
             d.string_int_byte()?; // RSE effect name
             d.string_int_byte()?; // RSE effect category

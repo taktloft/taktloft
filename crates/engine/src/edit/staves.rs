@@ -29,9 +29,9 @@ use timing::Rational;
 
 use super::cursor::locate;
 use super::entry::new_beat;
-use super::fingering::{Fretboard, assign, midi_of};
 use super::targets;
 use super::{CursorRef, EditCommand, Outcome, Problem};
+use fingering::{Fretboard, assign, midi_of};
 
 /// A bar has at most this many voices.
 const VOICES: u8 = 4;
@@ -183,6 +183,7 @@ pub(super) fn perform(doc: &mut Document, command: &EditCommand) -> Result<Outco
                     .iter()
                     .map(|b| Beat {
                         notes: Vec::new(),
+                        text: String::new(),
                         ..b.clone()
                     })
                     .collect()

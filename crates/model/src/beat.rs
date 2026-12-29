@@ -66,6 +66,9 @@ pub struct Beat {
     /// for no syllable on that line; at most [`MAX_LYRIC_LINES`] lines. A syllable ending in `-`
     /// continues its word on the next sung beat; `_` alone extends the previous syllable.
     pub lyrics: Vec<String>,
+    /// Free text written above the staff at the beat ("with distortion"); empty for none. One
+    /// line: [`one_line`] turns line breaks into spaces.
+    pub text: String,
     /// Empty: the beat is a rest.
     pub notes: Vec<Note>,
 }
@@ -80,6 +83,7 @@ pub struct BeatProperties {
     pub marks: BeatMarks,
     pub chord: Option<Id>,
     pub lyrics: Vec<String>,
+    pub text: String,
 }
 
 /// Marks on a beat that Guitar Pro stores per beat (or per note, but meant for the beat).
@@ -130,6 +134,14 @@ pub enum Slap {
     Pop,
 }
 
+/// The most a strum can be [early](StrokeKind::Brush): its last string sounds on the beat.
+pub const MAX_STRUM_EARLY: u16 = 1000;
+
+/// `text` as a beat's [free text](Beat::text): in one line, without space around it.
+pub fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 /// How the strings of a beat are struck, as marked in the score (Guitar Pro's PickStroke,
 /// Brush and Arpeggio). Unmarked beats are left to the player (or the playback compiler).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -150,8 +162,10 @@ pub enum StrokeKind {
     /// The pick's direction only.
     Pick,
     /// A strum whose notes are spread over `length` (whole notes, from the first string to
-    /// the last); zero when the score doesn't say.
-    Brush { length: Rational },
+    /// the last); zero when the score doesn't say ("natural"). `early` is how much of the
+    /// strum lies before the beat, in per mille up to [`MAX_STRUM_EARLY`]: at 0 its first
+    /// string sounds on the beat, at the most its last one does.
+    Brush { length: Rational, early: u16 },
     /// A rolled (arpeggiated) chord.
     Arpeggio,
 }
@@ -166,6 +180,7 @@ impl Beat {
             marks: self.marks.clone(),
             chord: self.chord,
             lyrics: self.lyrics.clone(),
+            text: self.text.clone(),
         }
     }
 
@@ -177,6 +192,7 @@ impl Beat {
         self.marks = p.marks;
         self.chord = p.chord;
         self.lyrics = p.lyrics;
+        self.text = p.text;
     }
 
     /// A rest with these properties.
@@ -190,6 +206,7 @@ impl Beat {
             marks: p.marks,
             chord: p.chord,
             lyrics: p.lyrics,
+            text: p.text,
             notes: Vec::new(),
         }
     }
@@ -231,6 +248,12 @@ mod tests {
     use crate::{IdGen, NoteValue};
 
     #[test]
+    fn a_text_becomes_one_line() {
+        assert_eq!(one_line("  let\r\nfeedback\tring "), "let feedback ring");
+        assert_eq!(one_line(" \n "), "");
+    }
+
+    #[test]
     fn grace_beats_do_not_fill_the_bar() {
         let mut ids = IdGen::default();
         let mut beat = Beat {
@@ -242,6 +265,7 @@ mod tests {
             marks: BeatMarks::default(),
             chord: None,
             lyrics: Vec::new(),
+            text: String::new(),
             notes: Vec::new(),
         };
         assert_eq!(beat.bar_fill(), Rational::new(1, 8));

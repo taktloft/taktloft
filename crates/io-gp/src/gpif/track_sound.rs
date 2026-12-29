@@ -4,11 +4,11 @@
 //! Reading a track's sound and channel strip.
 
 use super::Result;
+use super::master_bars::offset_of;
 use super::xml::{child_named, child_text, elements, parse_attr};
 use crate::sound;
 use model::{GpSound, Id, IdGen, MasterBar};
 use roxmltree::Node;
-use timing::Rational;
 
 /// A `<Sound>` of Guitar Pro 7 and 8: name, library path and RSE sound bank, pickup
 /// setting and effect chain.
@@ -36,27 +36,27 @@ pub(super) fn read_sound(sound: Node) -> GpSound {
 }
 
 /// One automation of a channel strip.
-pub(super) struct StripPoint {
-    bar: usize,
+pub(crate) struct StripPoint {
+    pub bar: usize,
     /// Fraction of the bar (0 = start, 1 = end).
-    position: f64,
+    pub position: f64,
     /// As the file stores it: 0-1.
-    value: f32,
-    linear: bool,
+    pub value: f32,
+    pub linear: bool,
 }
 
 /// A track's channel strip: where its fader and pan start, and what changes later.
 #[derive(Default)]
-pub(super) struct ChannelStrip {
+pub(crate) struct ChannelStrip {
     /// Start fader (0-1) and pan (-1 to 1).
-    pub(super) volume: Option<f32>,
-    pub(super) pan: Option<f32>,
+    pub volume: Option<f32>,
+    pub pan: Option<f32>,
     /// Whether the start automation (bar 0) is a linear one; false for a start that comes
     /// from the parameter.
-    volume_linear: bool,
-    pan_linear: bool,
-    volume_changes: Vec<StripPoint>,
-    pan_changes: Vec<StripPoint>,
+    pub volume_linear: bool,
+    pub pan_linear: bool,
+    pub volume_changes: Vec<StripPoint>,
+    pub pan_changes: Vec<StripPoint>,
 }
 
 /// The track's starting fader and pan from its `<ChannelStrip>` (Guitar Pro 7 and 8, inside
@@ -129,8 +129,8 @@ pub(super) fn read_channel_strip(strip: Node) -> ChannelStrip {
 
 /// The volume and pan lanes of a track from its channel strip's later automations. The volume
 /// lane holds dB relative to the start volume (the fader starts there), the pan lane the
-/// pan itself. Positions are fractions of the bar, rounded to 1/1920 like tempo changes.
-pub(super) fn strip_lanes(
+/// pan itself.
+pub(crate) fn strip_lanes(
     ids: &mut IdGen,
     track: Id,
     strip: &ChannelStrip,
@@ -150,11 +150,9 @@ pub(super) fn strip_lanes(
                 .iter()
                 .filter_map(|p| {
                     let bar = master_bars.get(p.bar)?;
-                    let grid = 1920;
-                    let steps = (p.position.clamp(0.0, 1.0) * f64::from(grid)).round() as i64;
                     Some(crate::automation::Change {
                         bar: p.bar,
-                        offset: bar.time_signature.bar_length() * Rational::new(steps, grid.into()),
+                        offset: offset_of(p.position, bar.time_signature.bar_length()),
                         value: value(p.value),
                         shape: shape(p.linear),
                     })

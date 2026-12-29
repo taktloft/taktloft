@@ -1,0 +1,43 @@
+/*
+SPDX-FileCopyrightText: 2026 Taktloft contributors
+SPDX-License-Identifier: GPL-3.0-or-later
+*/
+
+/* Issue #729 mock-ups: layout only. Colours, type and controls are the app's own tokens. */
+
+.mk-layer, .mk-pop { position: fixed; z-index: 900; zoom: var(--ui-zoom, 1); color: var(--text); font: 13px/1.4 Inter, system-ui, sans-serif; }
+.mk-layer { inset: 0; pointer-events: none; }
+.mk-layer > * { pointer-events: auto; }
+.mk-backdrop { display: flex; align-items: center; justify-content: center; background: rgb(0 0 0 / .4); }
+.mk-pop, .mk-dialog { box-sizing: border-box; background: var(--bg1); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 32px -8px rgb(0 0 0 / .4); overflow: auto; }
+.mk-pop { padding: 6px; }
+.mk-dialog { display: flex; flex-direction: column; overflow: hidden; }
+.mk-on, .mk-pop [aria-checked="true"] { color: var(--primary-text); }
+.mk h2, .mk-cap { margin: 0; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+.mk-cap { padding: 8px 10px 4px; }
+.mk-hint { margin: 0; color: var(--faint); font-size: 12px; }
+.mk-spacer { flex: 1; }
+.mk-sep { height: 1px; margin: 5px 0; background: var(--line); }
+.mk-pop kbd { color: var(--muted); font: inherit; font-size: 12px; }
+.mk-chip { display: inline-flex; align-items: center; gap: 5px; height: 24px; min-width: 0; padding: 0 9px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg2); font-size: 12px; white-space: nowrap; }
+.mk-primary { background: var(--primary) !important; color: var(--on-primary) !important; font-weight: 600; }
+.mk-seg { display: inline-flex; padding: 2px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg2); }
+.mk-seg button { height: 24px; min-width: 0; padding: 0 9px; background: none; color: var(--muted); }
+.mk-seg button.on { background: var(--pressed); color: var(--primary-text); font-weight: 600; }
+:is(.mk-pop, .mk-dialog, .mk-panel, .mk-field) input:is([type="text"], [type="number"], [type="search"]) { box-sizing: border-box; height: var(--control-height); min-width: 0; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg2); color: var(--text); font: inherit; }
+:is(.mk-pop, .mk-dialog, .mk-panel) input[type="checkbox"], :is(.mk-pop, .mk-dialog) input[type="radio"] { accent-color: var(--primary); width: 15px; height: 15px; margin: 0; flex: none; }
+
+/* Paper pages: a picture of the real score between a drawn title block and footer. */
+.mk-over { position: absolute; inset: 0; z-index: 5; overflow: hidden; background: var(--bg3); }
+.mk-pages { position: absolute; inset: 0; overflow: hidden; padding: 20px; display: flex; gap: 20px; box-sizing: border-box; }
+.mk-pages.vertical { flex-direction: column; align-items: center; }
+.mk-pages.horizontal { flex-direction: row; align-items: center; }
+.mk-pages.grid { flex-flow: row wrap; align-content: flex-start; justify-content: center; }
+.mk-paper { position: relative; flex: none; box-sizing: border-box; width: 1290px; padding: 64px 70px 0; background: #fff; color: #1d1a1a; box-shadow: 0 3px 16px rgb(0 0 0 / .28); font: 24px/1.3 "Noto Sans", Inter, sans-serif; overflow: hidden; }
+.mk-paper.dark { background: var(--mk-dark-page, #1c1716); color: #eee4e2; }
+.mk-title { display: grid; grid-template-columns: 1fr 1fr; height: 120px; align-content: start; }
+.mk-title b { grid-column: 1 / -1; text-align: center; font-size: 50px; line-height: 1.2; }
+.mk-title span:last-child { text-align: right; }
+.mk-running { display: flex; justify-content: space-between; height: 50px; font-size: 20px; opacity: .7; }
+.mk-system { width: 1150px; background-repeat: no-repeat; }
+.mk-foot { position: absolute; left: 0; right: 0; bottom: 26px; text-align: center; font-size: 20px; opacity: .7; }

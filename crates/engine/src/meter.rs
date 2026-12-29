@@ -236,6 +236,7 @@ fn rest(duration: Duration) -> Beat {
         marks: BeatMarks::default(),
         chord: None,
         lyrics: Vec::new(),
+        text: String::new(),
         notes: Vec::new(),
     }
 }
@@ -243,7 +244,7 @@ fn rest(duration: Duration) -> Beat {
 /// Whether `next` only carries on `beat` and can be written as part of it without losing
 /// anything: two plain rests of the same kind, or notes that are all tied to the same notes
 /// of `beat` with the same techniques, and nothing on `next` that is its own (grace, lyrics,
-/// chord, a different dynamic or mark). Tuplets stay as they are.
+/// text, chord, a different dynamic or mark). Tuplets stay as they are.
 fn continues(beat: &Beat, next: &Beat) -> bool {
     if beat.grace.is_some()
         || next.grace.is_some()
@@ -251,6 +252,7 @@ fn continues(beat: &Beat, next: &Beat) -> bool {
         || next.duration.tuplet.is_some()
         || next.chord.is_some()
         || next.lyrics.iter().any(|l| !l.is_empty())
+        || !next.text.is_empty()
         || beat.dynamic != next.dynamic
         || beat.stroke != next.stroke
         || beat.marks != next.marks
@@ -364,6 +366,7 @@ fn cut(items: Vec<(Rational, Beat)>, lengths: &[Rational]) -> Result<Vec<Vec<Bea
                     if !first {
                         piece.grace = None;
                         piece.lyrics.clear();
+                        piece.text.clear();
                         piece.chord = None;
                         for note in &mut piece.notes {
                             note.tied = true;

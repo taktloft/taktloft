@@ -18,9 +18,13 @@ impl<'a> Builder<'a, '_> {
             _ => None,
         };
         let time = match previous {
-            Some(p) if p.time_signature == master.time_signature => None,
+            // Free time has no meter.
+            _ if master.free_time => None,
+            // Where free time ends, the meter is written again.
+            Some(p) if p.time_signature == master.time_signature && !p.free_time => None,
             _ => Some(master.time_signature),
         };
+        let free = feel::free_time_begins(score, self.index);
         let clef_width = if show_clef { CLEF_WIDTH } else { 0.0 };
         let key_width = key.map_or(0.0, key_signature_width);
         // Room for the master time signature, and for the time signature of a meter region's
@@ -29,11 +33,12 @@ impl<'a> Builder<'a, '_> {
             .bars
             .iter()
             .filter(|b| b.local && b.start == self.t0 && b.show_time_signature)
-            .map(|b| time_signature_width(b.time_signature, MUSIC) + 1.0)
+            .map(|b| time_signature_width(self.style(), b.time_signature, MUSIC) + 1.0)
             .fold(0.0, f32::max);
         let time_width = time
-            .map_or(0.0, |t| time_signature_width(t, MUSIC) + 1.0)
-            .max(local_width);
+            .map_or(0.0, |t| time_signature_width(self.style(), t, MUSIC) + 1.0)
+            .max(local_width)
+            .max(if free { feel::free_width() + 1.0 } else { 0.0 });
         // A start repeat sign comes after clef, key and time signature at the start of the
         // song, and right at the bar line elsewhere.
         let repeat_width = self.repeat_start_width();
@@ -60,6 +65,7 @@ impl<'a> Builder<'a, '_> {
             show_clef,
             key,
             time,
+            free,
         }
     }
 
@@ -104,7 +110,7 @@ impl<'a> Builder<'a, '_> {
             for staff in self.drawn_staves(bar.model) {
                 let cell = staff * events + event;
                 lefts[cell] = max_or(lefts[cell], 0.6);
-                rights[cell] = max_or(rights[cell], local_bar_reach(bar));
+                rights[cell] = max_or(rights[cell], local_bar_reach(self.style(), bar));
             }
         }
 
@@ -133,6 +139,7 @@ impl<'a> Builder<'a, '_> {
             if kind == EVENT_END {
                 position = position.max(header.width + self.marks_width());
                 position = position.max(self.tempo_end(&x));
+                position = position.max(self.text_end(&x));
             }
             x.push(position);
             for (staff, right) in last_right.iter_mut().enumerate() {

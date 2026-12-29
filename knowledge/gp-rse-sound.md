@@ -79,6 +79,14 @@ files of alphaTab, 2026-11-16; "alphaTab" = its `GpifParser.ts` (`_parseSound`, 
   setting 2 in the GP7 version of the same file (lyrics-template), which fits "one pickup p =
   2p" but can't tell neck from bridge. **unverified**
 
+- **A file without a sound of its own** (`Path` `Midi/27`, no `RSE`) gets one when GP8 saves it:
+  program 27 the bank `Strat-Guitar` with pickup 0 (neck), `A01_ComboTop30` and `E30_EqGEq`; 29 the same
+  guitar with `E03_OverdriveScreamer` and `A05_StackBritishVintage`; 33 `Pre-Bass` with `A10_StackClassic`;
+  48 `Violin1-Ensemble`. The faders stay. **verified**: our test song before and after, 2026-12-28.
+  So our export names a sound for electric guitars (#835): `Classic-Guitar` 2 for the bridge humbucker,
+  `Strat-Guitar` for single coils, and the program's amp chain. That Guitar Pro 8 keeps these is
+  **unverified** (the owner checks it).
+
 ## GP6 (`.gpx`)
 
 Track `RSE` holds `Bank` (the same sound bank names as GP7's `SoundbankPatch`), `BankChanges`
@@ -126,3 +134,5 @@ were not checked.
   2026-11-15 pickup setting and sound bank patch found; 2026-11-16 effect-chain ids, banks and
   pickups across all three formats, mixer start values (importer reads them); 2026-11-21 later
   volume/pan automations imported as lanes.
+- 2026-12-28: what GP8 adds to a file without sounds. The rest not reviewed.
+- 2026-12-29: what our export writes for electric guitars (#835). The rest not reviewed.

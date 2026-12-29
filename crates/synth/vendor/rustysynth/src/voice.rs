@@ -151,7 +151,10 @@ impl Voice {
         }
 
         self.cutoff = region.get_initial_filter_cutoff_frequency();
-        self.resonance = SoundFontMath::decibels_to_linear(region.get_initial_filter_q());
+        // Taktloft patch: SF2.04 allows no resonance below 0 dB. Modulators can bring it there,
+        // where the filter's formula for Q turns negative: an unstable filter.
+        self.resonance =
+            SoundFontMath::decibels_to_linear(region.get_initial_filter_q().max(0_f32));
 
         self.vib_lfo_to_pitch = 0.01_f32 * region.get_vibrato_lfo_to_pitch() as f32;
         self.mod_lfo_to_pitch = 0.01_f32 * region.get_modulation_lfo_to_pitch() as f32;

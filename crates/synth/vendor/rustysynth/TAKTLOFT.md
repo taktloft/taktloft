@@ -25,7 +25,7 @@ Every changed place is marked `Taktloft patch`.
 | `src/zone.rs`, `src/soundfont_parameters.rs` | Read `pmod` and `imod` and give each zone its modulators (only those that can be evaluated at note-on: `Modulator::is_static`) |
 | `src/preset_region.rs`, `src/instrument_region.rs` | A region keeps the modulators of its global zone plus its own; an identical local one replaces the global one |
 | `src/region_pair.rs` | Evaluates both lists for the note's key and velocity; every generator getter adds the result. The attenuation's share is kept apart (`get_attenuation_modulation`) |
-| `src/voice.rs` | The attenuation modulators' output is added in decibels without the 40 % scaling that generators get |
+| `src/voice.rs` | The attenuation modulators' output is added in decibels without the 40 % scaling that generators get; the filter resonance is held at 0 dB or more, below which the filter is unstable (#734) |
 | `src/synthesizer.rs`, `src/lib.rs` | Pass key and velocity to `RegionPair::new`; `mod modulator` |
 
 Left out on purpose: modulators driven by controllers (mod wheel, pitch wheel, pressure, CCs)

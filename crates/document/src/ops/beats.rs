@@ -40,6 +40,7 @@ impl Document {
                     marks: Default::default(),
                     chord: None,
                     lyrics: Vec::new(),
+                    text: String::new(),
                     notes: Vec::new(),
                 };
                 self.mark_voice(voice)?;

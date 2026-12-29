@@ -272,3 +272,81 @@ fn fingering_adds_height_only_when_the_chord_has_it() {
     let hidden = all_columns(&score);
     assert!(hidden.staves()[0].top < top_without);
 }
+
+/// Two bars that have the chord C twice, then once; `value` for the choice `choice`.
+fn repeated(choice: model::Choice, value: &'static str) -> Layout {
+    let mut score = guitar_score(3);
+    let mut ids = IdGen::new(7);
+    let c = chord(&mut ids, "C", &OPEN_C, true);
+    let id = c.id;
+    let staff = &mut score.tracks[0].staves[0];
+    staff.chords.push(c);
+    staff.bars[0].voices[0].beats[0].chord = Some(id);
+    staff.bars[0].voices[0].beats[2].chord = Some(id);
+    staff.bars[2].voices[0].beats[0].chord = Some(id);
+    score.stylesheet.set_choice(choice, value);
+    all_columns(&score)
+}
+
+/// How many diagrams and names of the chord C each bar has.
+fn written(layout: &Layout) -> [(usize, usize); 3] {
+    [0, 1, 2].map(|bar| {
+        let column = layout.column(bar).unwrap();
+        (
+            glyph_count(column, Smufl::FretboardX),
+            glyph_count(column, text_glyph('C')),
+        )
+    })
+}
+
+#[test]
+fn a_repeated_chord_can_be_shorter() {
+    let with = |value| written(&repeated(model::Choice::ChordRepeat, value));
+    assert_eq!(with("diagram"), [(2, 2), (0, 0), (1, 1)]);
+    assert_eq!(with("name"), [(1, 2), (0, 0), (0, 1)]);
+    assert_eq!(with("nothing"), [(1, 1), (0, 0), (0, 0)]);
+}
+
+#[test]
+fn a_chord_further_on_follows_an_edit_before_it() {
+    let mut score = guitar_score(4);
+    let mut ids = IdGen::new(7);
+    let c = chord(&mut ids, "C", &OPEN_C, true);
+    let id = c.id;
+    let staff = &mut score.tracks[0].staves[0];
+    staff.chords.push(c);
+    staff.bars[0].voices[0].beats[0].chord = Some(id);
+    staff.bars[3].voices[0].beats[0].chord = Some(id);
+    score
+        .stylesheet
+        .set_choice(model::Choice::ChordRepeat, "nothing");
+    let mut layout = all_columns(&score);
+    let shown = |layout: &Layout| glyph_count(layout.column(3).unwrap(), Smufl::FretboardX);
+    assert_eq!(shown(&layout), 0);
+    score.tracks[0].staves[0].bars[0].voices[0].beats[0].chord = None;
+    let laid_out = layout.relayout_bar(&score, score.master_bars[0].id);
+    assert!(laid_out.contains(&3));
+    assert_eq!(shown(&layout), 1);
+}
+
+#[test]
+fn chords_in_the_list_only_are_names_above_the_staves() {
+    let layout = repeated(model::Choice::ChordPlace, "list");
+    assert_eq!(written(&layout), [(0, 2), (0, 0), (0, 1)]);
+}
+
+#[test]
+fn diagrams_have_three_sizes() {
+    let size = |value| {
+        let layout = repeated(model::Choice::ChordSize, value);
+        let glyphs = &layout.column(0).unwrap().display.glyphs;
+        let sign = glyphs.iter().find(|g| g.glyph == Smufl::FretboardX.into());
+        (sign.unwrap().size, layout.height())
+    };
+    let [small, medium, large] = ["small", "medium", "large"].map(size);
+    assert!(small.0 < medium.0 && medium.0 < large.0);
+    assert!(
+        small.1 < medium.1 && medium.1 < large.1,
+        "and need that room"
+    );
+}

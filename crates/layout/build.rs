@@ -6,7 +6,9 @@
 //! Every glyph of `src/glyph_list.rs` becomes a multi-channel signed distance field (MSDF):
 //! a small RGB image from which the UI's shader draws the glyph sharp at any size. The
 //! fields are packed into one image (`atlas.rgb` in `OUT_DIR`), and their metrics into a
-//! Rust table (`glyph_table.rs`) that `src/glyphs.rs` includes.
+//! Rust table (`glyph_table.rs`) that `src/glyphs.rs` includes. The table also has every
+//! glyph's outline and its number in its font, for drawing in vector formats (`src/svg.rs`,
+//! `crates/pdf`).
 //!
 //! Generating takes about a second on one core, far too slow for starting the app, so it
 //! happens here, once per build. Threads speed it up.
@@ -30,6 +32,11 @@ include!("src/glyph_list.rs");
 /// per staff space; text is drawn smaller and needs fewer.
 const MUSIC_PX_PER_EM: f64 = 64.0;
 const TEXT_PX_PER_EM: f64 = 48.0;
+/// The characters outside [`COMMON`] are many and seldom: smaller cells keep the atlas, which
+/// the UI loads at every start, small.
+const RARE_PX_PER_EM: f64 = 32.0;
+/// Western and Central European letters, Greek and Cyrillic as they are written today.
+const COMMON: [std::ops::RangeInclusive<u32>; 3] = [0x20..=0x17F, 0x370..=0x3FF, 0x400..=0x45F];
 /// Width of the distance range in atlas pixels: the field covers ±2 pixels around an edge.
 /// The shader needs the same number (`DISTANCE_RANGE`).
 const RANGE: f64 = 4.0;
@@ -37,10 +44,15 @@ const RANGE: f64 = 4.0;
 const PADDING: u32 = 3;
 /// Empty pixels between cells, so that sampling one glyph never picks up its neighbour.
 const GAP: u32 = 1;
-const ATLAS_WIDTH: u32 = 1024;
+/// Every GPU that can do WebGL 2 takes textures of 2048 pixels, and in practice of 4096.
+const ATLAS_WIDTH: u32 = 2048;
 
 const BRAVURA: &str = "fonts/Bravura.otf";
-const TEXT_FONT: &str = "fonts/NotoSans-SemiBold.ttf";
+/// The text fonts, as many as `TEXT_FACES`.
+const TEXT_FONTS: [&str; 2] = [
+    "fonts/NotoSans-SemiBold.ttf",
+    "fonts/NotoSerif-SemiBold.ttf",
+];
 
 /// One glyph's distance field and metrics. Lengths in em, y upwards (font convention).
 struct Generated {
@@ -58,14 +70,18 @@ struct Generated {
 fn main() {
     println!("cargo::rerun-if-changed=src/glyph_list.rs");
     println!("cargo::rerun-if-changed={BRAVURA}");
-    println!("cargo::rerun-if-changed={TEXT_FONT}");
+    for font in TEXT_FONTS {
+        println!("cargo::rerun-if-changed={font}");
+    }
 
     let bravura = std::fs::read(BRAVURA).expect("Bravura is in fonts/");
-    let text = std::fs::read(TEXT_FONT).expect("the text font is in fonts/");
-    let faces = [
-        Face::parse(&bravura, 0).expect("Bravura parses"),
-        Face::parse(&text, 0).expect("the text font parses"),
-    ];
+    let text = TEXT_FONTS.map(|font| std::fs::read(font).expect("the text fonts are in fonts/"));
+    let mut faces = vec![Face::parse(&bravura, 0).expect("Bravura parses")];
+    faces.extend(
+        text.iter()
+            .map(|font| Face::parse(font, 0).expect("a text font parses")),
+    );
+    assert_eq!(faces.len(), 1 + TEXT_FACES as usize);
 
     // (face, character, pixels per em) for every glyph, in glyph-number order.
     let mut sources: Vec<(usize, char, f64)> = Vec::new();
@@ -73,9 +89,17 @@ fn main() {
         assert_eq!(*glyph as usize, index, "{name} is out of order");
         sources.push((0, char::from_u32(*code).unwrap(), MUSIC_PX_PER_EM));
     }
-    for &(first, last) in TEXT_RANGES {
-        for code in first..=last {
-            sources.push((1, char::from_u32(code).unwrap(), TEXT_PX_PER_EM));
+    for face in 1..faces.len() {
+        for &(first, last) in TEXT_RANGES {
+            for code in first..=last {
+                let common = COMMON.iter().any(|range| range.contains(&code));
+                let px_per_em = if common {
+                    TEXT_PX_PER_EM
+                } else {
+                    RARE_PX_PER_EM
+                };
+                sources.push((face, char::from_u32(code).unwrap(), px_per_em));
+            }
         }
     }
 
@@ -116,7 +140,7 @@ fn main() {
         x += glyph.width + GAP;
         shelf_height = shelf_height.max(glyph.height);
     }
-    let atlas_height = (y + shelf_height + GAP).next_power_of_two();
+    let atlas_height = (y + shelf_height + GAP).next_multiple_of(64);
 
     let mut atlas = vec![0u8; (ATLAS_WIDTH * atlas_height * 3) as usize];
     for (glyph, &(gx, gy)) in generated.iter().zip(&positions) {
@@ -155,9 +179,72 @@ fn main() {
     }
     writeln!(table, "];").unwrap();
 
+    // The outlines, for drawing outside the UI (src/svg.rs).
+    writeln!(
+        table,
+        "pub static GLYPH_OUTLINES: [&[PathCommand]; {}] = [",
+        sources.len()
+    )
+    .unwrap();
+    for &(face, character, _) in &sources {
+        writeln!(table, "    &[{}],", outline(&faces[face], character)).unwrap();
+    }
+    writeln!(table, "];").unwrap();
+    let ids: Vec<u16> = sources
+        .iter()
+        .map(|&(face, character, _)| faces[face].glyph_index(character).map_or(0, |id| id.0))
+        .collect();
+    writeln!(
+        table,
+        "pub static FONT_GLYPHS: [u16; {}] = {ids:?};",
+        ids.len()
+    )
+    .unwrap();
+
     let out = std::env::var("OUT_DIR").unwrap();
     std::fs::write(Path::new(&out).join("atlas.rgb"), atlas).unwrap();
     std::fs::write(Path::new(&out).join("glyph_table.rs"), table).unwrap();
+}
+
+/// A glyph's outline as Rust source: `PathCommand`s in font units.
+fn outline(face: &Face, character: char) -> String {
+    // `glyphs::OUTLINE_UNITS_PER_EM`.
+    assert_eq!(face.units_per_em(), 1000, "every font has 1,000 units");
+    let mut out = Outline(String::new());
+    if let Some(id) = face.glyph_index(character) {
+        face.outline_glyph(id, &mut out);
+    }
+    out.0
+}
+
+struct Outline(String);
+
+impl Outline {
+    fn push(&mut self, name: &str, points: &[(f32, f32)]) {
+        let points: Vec<String> = points
+            .iter()
+            .map(|(x, y)| format!("[{}, {}]", x.round() as i16, y.round() as i16))
+            .collect();
+        write!(self.0, "PathCommand::{name}({}), ", points.join(", ")).unwrap();
+    }
+}
+
+impl ttf_parser::OutlineBuilder for Outline {
+    fn move_to(&mut self, x: f32, y: f32) {
+        self.push("Move", &[(x, y)]);
+    }
+    fn line_to(&mut self, x: f32, y: f32) {
+        self.push("Line", &[(x, y)]);
+    }
+    fn quad_to(&mut self, x1: f32, y1: f32, x: f32, y: f32) {
+        self.push("Quad", &[(x1, y1), (x, y)]);
+    }
+    fn curve_to(&mut self, x1: f32, y1: f32, x2: f32, y2: f32, x: f32, y: f32) {
+        self.push("Cubic", &[(x1, y1), (x2, y2), (x, y)]);
+    }
+    fn close(&mut self) {
+        self.0.push_str("PathCommand::Close, ");
+    }
 }
 
 fn generate(face: &Face, character: char, px_per_em: f64) -> Generated {

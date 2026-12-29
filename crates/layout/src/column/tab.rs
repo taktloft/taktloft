@@ -31,12 +31,11 @@ impl<'a> Builder<'a, '_> {
         // notation they are always shown.
         let show_tied = slot.first_in_bar || !self.cx.layout.has_standard(usize::from(staff.model));
         let line_of = |string: u8| lines - 1 - i32::from(string).min(lines - 1);
-        // The stylesheet can hide the rhythm (stems, beams, flags, dots, rests) of a tab staff
-        // under standard notation.
+        // The stylesheet can hide the rhythm (stems, beams, flags, dots) and the rests.
         let rhythm = self.cx.layout.tab_rhythm(usize::from(staff.model));
 
-        if beat.is_rest() && !rhythm {
-            // Nothing: the rest is in the standard notation above.
+        if beat.is_rest() && !self.cx.layout.tab_rests(usize::from(staff.model)) {
+            // Nothing.
         } else if beat.is_rest() {
             let glyph = rest_glyph(value);
             let width = GlyphId::from(glyph).width() * TAB_REST;

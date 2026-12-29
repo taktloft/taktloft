@@ -9,6 +9,11 @@ import { LUCIDE } from "./lucide";
 
 const OWN = {
   metronome: `<path d="M9 3h6l4 18H5z" /> <path d="M12 16l5-9" /> <path d="M7.5 16h9" />`,
+  // The views of the score (#144).
+  "view-line": `<path d="M2 8h20" /> <path d="M2 12h20" /> <path d="M2 16h20" /> <path d="M7 8v8" /> <path d="M17 8v8" />`,
+  "view-scroll": `<path d="M4 5h16" /> <path d="M4 10h16" /> <path d="M4 15h16" /> <path d="M4 20h16" />`,
+  "view-pages": `<rect width="10" height="8" x="7" y="2" rx="1" /> <rect width="10" height="8" x="7" y="14" rx="1" />`,
+  "view-spread": `<rect width="8" height="11" x="2" y="6.5" rx="1" /> <rect width="8" height="11" x="14" y="6.5" rx="1" />`,
 } as const;
 
 const ICONS: Record<string, string> = { ...LUCIDE, ...OWN };

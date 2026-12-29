@@ -11,7 +11,7 @@
 //! **Update** (engine → UI), the answer to every request:
 //!
 //! ```text
-//! "TKLU"  u32 version (5)  u32 flags  u32 view generation
+//! "TKLU"  u32 version (9)  u32 flags  u32 view generation
 //! f32 × 4 timings in µs: operation, layout, encoding, total
 //! if flags & RESET:   f32 system height
 //!                     u32 n, n × staff:  f32 top, f32 line spacing, u8 lines, u8 kind, u16 model staff
@@ -27,13 +27,23 @@
 //!                     u32 m, m × section:  u32 first bar, id, string letter, string name
 //! if flags & OFFSETS: u32 n, (n + 1) × f32: left edge of every column, then the end
 //!                     (page view: x within its system, and the end of the last column)
-//!                     u32 m, m × system:  u32 first column, u32 end column, f32 width of the
-//!                     start (clefs and key before the first column), f32 width of the system
-//!                     (m = 0 in the horizontal view: one system, no start)
+//!                     u32 m, u32 s drawn staves, m × system:  u32 first column, u32 end
+//!                     column, f32 width of the start (clefs and key before the first column),
+//!                     f32 how far its staves are moved in (part of that width), f32 width of
+//!                     the system, f32 its height, s × f32 top of each staff
+//!                     (m = 0 in the horizontal view: one system, no start; then its height
+//!                     and its staves' tops follow here);
+//!                     f32 distance between two systems of the page view;
+//!                     u32 p pages on paper (0 in the other views); if there are any:
+//!                     f32 × 2 width and height of a page, f32 millimetres per staff space,
+//!                     f32 left edge of the systems, p × u32 end system, m × f32 top of each
+//!                     system on its page;
+//!                     u32 d, d × u32 columns the UI holds that look different now and aren't
+//!                     in this update: to be asked for again when they come into view
 //! u32 n, n × column:  u32 index, f32 width, u32 glyphs, u32 quads, u32 bars, u32 beats,
-//!                     u32 notes, u32 bands (staves + 1), bands × u32 where each staff's
-//!                     glyphs start, bands × u32 where its quads start, then the five arrays
-//!                     (layout::display: 16, 24, 16, 36 and 24 bytes per item)
+//!                     u32 notes, u32 texts, u32 bands (staves + 1), bands × u32 where each staff's
+//!                     glyphs start, bands × u32 where its quads start, then the six arrays
+//!                     (layout::display: 16, 24, 20, 36, 24 and 28 bytes per item)
 //! ```
 //!
 //! After the columns, in this order, each only if its flag is set:
@@ -48,7 +58,9 @@
 //! ```
 //!
 //! In the page view, the start of a system (the clefs and key signature before its first
-//! column) travels as a column with the index `START | first column`, without hit-test data.
+//! column) travels as a column with the index `START | first column`, without hit-test data,
+//! and what a page on paper has besides its systems as one with the index `PAGE | page`, from
+//! the page's top left corner.
 //!
 //! A string is `u32` byte length, UTF-8, zero bytes up to the next multiple of four.
 //!
@@ -60,18 +72,23 @@
 //!
 //! The editor's commands (version 2, marker byte `0xE0`) are described in [`crate::edit`].
 
-use layout::display::{encode_bars, encode_beats, encode_notes};
+use layout::display::{encode_bars, encode_beats, encode_notes, encode_texts};
 use layout::{Column, Layout};
 use model::{Id, InstrumentKind, Score};
 
 /// The update format's version: 2 added each track's instrument and whether it is shown; 3
 /// the systems of the page view; 4 the master bars and sections in a reset, and the cursor,
 /// selection, problem, title and dirty sections; 6 each track's SoundFont bank or drum kit
-/// (#487); 7 where each bar's content starts, for the cursor in an empty bar.
-pub const VERSION: u32 = 7;
+/// (#487); 7 where each bar's content starts, for the cursor in an empty bar;
+/// 8 each system's own height and staff tops, and columns to drop (#167);
+/// 9 the pages on paper (#143).
+pub const VERSION: u32 = 9;
 
 /// Added to a column index to name the start of the system that begins with that column.
 pub const START: u32 = 0x8000_0000;
+
+/// Added to the number of a page to name its texts.
+pub const PAGE: u32 = 0x4000_0000;
 
 pub const FLAG_RESET: u32 = 1;
 pub const FLAG_OFFSETS: u32 = 2;
@@ -108,6 +125,10 @@ pub(crate) struct Update<'a> {
     pub score: &'a Score,
     pub layout: &'a Layout,
     pub columns: &'a [usize],
+    /// Pages on paper whose texts go with this update.
+    pub pages: &'a [usize],
+    /// Columns the UI holds that look different now and don't come with this update.
+    pub dropped: &'a [usize],
     pub extras: Extras<'a>,
 }
 
@@ -207,24 +228,41 @@ pub(crate) fn encode_update(update: &Update) -> Vec<u8> {
         }
         let systems = layout.systems();
         put_u32(&mut out, systems.len() as u32);
-        for system in systems {
+        put_u32(&mut out, layout.staves().len() as u32);
+        for (k, system) in systems.iter().enumerate() {
             put_u32(&mut out, system.first as u32);
             put_u32(&mut out, system.end as u32);
             put_f32(&mut out, system.start_width);
+            put_f32(&mut out, system.indent);
             put_f32(&mut out, system.width);
+            put_placement(&mut out, layout, k);
+        }
+        if systems.is_empty() {
+            put_placement(&mut out, layout, 0);
+        }
+        put_f32(
+            &mut out,
+            update.score.stylesheet.amount(model::Amount::SystemGap),
+        );
+        put_pages(&mut out, layout);
+        put_u32(&mut out, update.dropped.len() as u32);
+        for &index in update.dropped {
+            put_u32(&mut out, index as u32);
         }
     }
-    let mut columns: Vec<(u32, &Column)> = Vec::new();
+    let mut columns: Vec<(u32, Column)> = Vec::new();
     for &i in update.columns {
-        if let Some(column) = layout.shown_column(i) {
+        if let Some(column) = layout.placed_column(i) {
             columns.push((i as u32, column));
             // The start of the system this column begins.
-            if layout.system_of(i).is_some_and(|(_, s)| s.first == i)
-                && let Some(start) = layout.start_column(i)
-            {
+            if let Some(start) = layout.placed_start(i) {
                 columns.push((START | i as u32, start));
             }
         }
+    }
+    for &page in update.pages {
+        let texts = layout.page_text(update.score, page);
+        columns.push((PAGE | page as u32, Column::from(texts)));
     }
     put_u32(&mut out, columns.len() as u32);
     for (index, column) in columns {
@@ -235,6 +273,7 @@ pub(crate) fn encode_update(update: &Update) -> Vec<u8> {
         put_u32(&mut out, column.bars.len() as u32);
         put_u32(&mut out, column.beats.len() as u32);
         put_u32(&mut out, column.notes.len() as u32);
+        put_u32(&mut out, column.texts.len() as u32);
         put_u32(&mut out, column.glyph_bands.len() as u32);
         for start in column.glyph_bands.iter().chain(&column.quad_bands) {
             put_u32(&mut out, *start);
@@ -244,6 +283,7 @@ pub(crate) fn encode_update(update: &Update) -> Vec<u8> {
         encode_bars(&column.bars, &mut out);
         encode_beats(&column.beats, &mut out);
         encode_notes(&column.notes, &mut out);
+        encode_texts(&column.texts, &mut out);
     }
     if let Some((cursor, column)) = &update.extras.cursor {
         put_id(&mut out, cursor.staff);
@@ -282,6 +322,36 @@ fn instrument_kind(kind: InstrumentKind) -> u8 {
 pub(crate) fn set_total(message: &mut [u8], total: f32, encoding: f32) {
     message[TIMINGS_OFFSET + 8..TIMINGS_OFFSET + 12].copy_from_slice(&encoding.to_le_bytes());
     message[TIMINGS_OFFSET + 12..TIMINGS_OFFSET + 16].copy_from_slice(&total.to_le_bytes());
+}
+
+/// The height of a system and the tops of its staves.
+fn put_placement(out: &mut Vec<u8>, layout: &Layout, system: usize) {
+    if let Some(placement) = layout.placement(system) {
+        put_f32(out, placement.height());
+        for &top in placement.staff_tops() {
+            put_f32(out, top);
+        }
+    }
+}
+
+/// The pages on paper: their size and where the systems are.
+fn put_pages(out: &mut Vec<u8>, layout: &Layout) {
+    let pages = layout.pages();
+    put_u32(out, pages.len() as u32);
+    if pages.is_empty() {
+        return;
+    }
+    let [width, height] = layout.page_size();
+    let left = layout.system_on_page(0).map_or(0.0, |(_, at)| at[0]);
+    for value in [width, height, layout.space_mm(), left] {
+        put_f32(out, value);
+    }
+    for page in pages {
+        put_u32(out, page.systems.end as u32);
+    }
+    for &top in pages.iter().flat_map(|page| &page.tops) {
+        put_f32(out, top);
+    }
 }
 
 fn put_u32(out: &mut Vec<u8>, value: u32) {

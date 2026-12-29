@@ -14,7 +14,7 @@
 //!   stays so as another guitar or a piano); any other gets the entry's tuning. A track
 //!   that had no tab shows it now.
 //! - **Notes.** They keep their sounding pitch. A fretted target fingers them again on its
-//!   strings (`edit::fingering`), by octaves where a pitch is out of reach, and leaves out
+//!   strings (`fingering`), by octaves where a pitch is out of reach, and leaves out
 //!   notes that find no free string; a pitched target gets the pitches. Drum notes are pieces
 //!   of a kit, not pitches: a track with notes can't change between drums and a melodic
 //!   instrument ([`Problem::DrumsLocked`]), an empty one can.
@@ -28,8 +28,8 @@ use model::instruments::StaffSetup;
 use model::{Beat, Id, Instrument, InstrumentKind, Notation, Score, Track};
 
 use crate::edit::Problem;
-use crate::edit::fingering::{Refinger, Stats};
 use crate::{Error, tracks};
+use fingering::{Refinger, Stats};
 
 /// A bar has at most this many voices.
 const VOICES: u8 = 4;
@@ -190,7 +190,7 @@ pub fn change_instrument(
             }
         }
     }
-    stats.notices(notices);
+    crate::edit::fingering_notices(&stats, notices);
 
     // A track that had no tab shows it: without it, its notes can't be entered (#553).
     let had_strings = old_kind == InstrumentKind::Fretted

@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-13
+updated: 2026-12-24
 area: competitors, notation, sounds
 ---
 
@@ -11,10 +11,8 @@ plugins, repeats, chords, lyrics, automation, polymeter and a drum kit. It lacks
 weight: sounds and instruments beyond guitar, bass, drums and General MIDI (GP8's "Orchestra"
 and keyboard families); output (print, PDF/PNG/SVG, MIDI, MusicXML, ASCII; audio export
 exists since 2026-12-03, without a sample-rate choice or AIFF);
-part of the notation that GP8 draws (fermatas, text, slash and numbered notation, octave signs,
-ornaments, fingering; dynamics, hairpins, tempo marks and stroke arrows are drawn, and each track
-chooses standard notation, tab or both, since 2026-12-03); layout control (stylesheet, design mode, page
-modes); GP8's tools (scales, transposition, tuner, MIDI capture, line-in, assistants,
+part of the notation that GP8 draws (fermatas, slash and numbered notation, octave signs,
+ornaments, fingering); design mode (manual breaks, bars per system, #147); GP8's tools (scales, transposition, tuner, MIDI capture, line-in, assistants,
 command palette, file protection); and the audio track. The gap list of issue #97 is built
 from this note; since 2026-11-27 every gap is a GitHub issue labelled `gp-parity`, its ID
 (N1, S8, F4 …) at the start of the title.
@@ -141,34 +139,32 @@ read 2026-11-25 through a summarizing fetcher (pages named below).
   grooves; automation (tempo, volume, pan); capo and tuning; copy/paste v2; arranger;
   drum grid; mouse editing; mixer with VST3/CLAP inserts and instruments; GM SoundFont; guitar
   and bass engine with amp; Rock Kit; speed 25–150 %, loop, metronome, count-in (one bar);
-  `.tlft`; GP5/6/7/8 import.
-- Not drawn although stored or playable: triplet-feel and free-time marks. (Dynamics, tempo
-  marks and stroke arrows were in this list; drawn since 2026-12-03, see below.)
-  The glyph list has no fermata or ornament glyphs (metronome-mark glyphs since #137).
-- No model or UI for: fermata, text, octave signs, simile bars, ornaments (mordent,
+  `.tlft`; import of GP3 to 8 and TuxGuitar.
+- Everything stored is drawn; the glyph list has no fermata or ornament glyphs.
+- No model or UI for: fermata, octave signs, simile bars, ornaments (mordent,
   turn), wah, golpe, rasgueado, pick scrape, fingering marks, wide vibrato, quarter-tone bar,
   slash/numbered notation (N9 #176, N10 #288), clef or transposition setting,
-  nested tuplets, beaming and stem control, courtesy accidentals, piano pedal, free-time
-  editing UI.
-- No: print, PDF/PNG/SVG, MIDI/MusicXML/ASCII import or export, stylesheet
-  (v1 since #145, see below), design mode, page setup and headers/footers (stored since #145,
-  used once paper pages and print exist), scale/transposition/tuner/capture/line-in tools,
-  speed trainer, command palette, file protection, audio track, MIDI input, instrument views
+  nested tuplets, beaming and stem control, courtesy accidentals, piano pedal.
+- No: print, PDF/PNG/SVG, MIDI/MusicXML/ASCII export, MusicXML or ASCII
+  import, design mode, scale/transposition/tuner/capture/line-in tools,
+  speed trainer, file protection, audio track, MIDI input, instrument views
   (fretboard, keyboard), sound-change automation, per-element drum mix, playing-style settings.
 - Sound: tracks play GM (MuseScore General, 128 programs), the guitar/bass engine, the Rock
   Kit or any CLAP/VST3 instrument. GP's *Orchestra* and keyboard families therefore play, but
   with General MIDI quality.
 - Since this check (2026-11-26): semitone and octave transposition keys for the selection
   (#115); the search (Ctrl+K) runs commands, a partial answer to GP's command palette.
-  2026-12-03: a stylesheet per song (#145: paper, margins, staff size, header and footer with
-  GP's fields, switches hide tab rhythm, hide chord diagrams, bar numbers); dynamics drawn
+  2026-12-24: pages, GP's page modes and the panel *Page and style* (#143, #144, #146, #150)
+  cover most of GP's stylesheet; what is left out is listed in the handbook
+  (`how-to/stylesheet.md`, "Not offered"). 2026-12-23: free text, triplet-feel and free-time marks
+  (#138, #139), strum length and position (#367). 2026-12-03: dynamics drawn
   under the staff where they change, with GP's "Hide dynamics" switch (#135); tempo marks
   (♩ = 120, with their text, accel./rit.) above the system, with "Hide tempo" (#137, PR #366);
   stroke marks (#140): brush and arpeggio arrows left of the chord on standard and tab staves,
   pick strokes as down-bow/up-bow signs in the marks lane, all six set from the Edit panel;
   crescendo and decrescendo hairpins (#136): imported from GP6–8 files (GP3–5 have none), drawn
-  under the staff, set from the Note tab and played as a velocity ramp to the next dynamic,
-  but held notes don't swell (#390); notation per track (#141): standard notation, tab or both
+  under the staff, set from the Note tab and played as a velocity ramp to the next dynamic
+  that held notes follow too (#390); notation per track (#141): standard notation, tab or both
   for each fretted track, single or grand staff (split and merge) for any instrument but drums,
   guitars and basses, imported from GP5–8, set in the Track tab; a piano's two staves joined by a brace and shared
   bar lines, notes moved between them (#142). Audio export (#157): WAV, FLAC, MP3 and Ogg
@@ -218,3 +214,6 @@ read 2026-11-25 through a summarizing fetcher (pages named below).
 - 2026-12-13: "Where Taktloft stands" corrected for the instrument catalogue (#483, #484: the
   five track presets were outdated) and strings for every instrument (#553, owner's decision
   to follow GP); entry by pitch linked (#552). Rest reviewed, still current
+- 2026-12-23: held notes swell under a hairpin (#390). Rest unchecked since 2026-12-13.
+- 2026-12-24: pages, view modes and Page and style; free text, feel and free-time marks; summary
+  and lists corrected. GP8's manual unchecked since 2026-12-03.

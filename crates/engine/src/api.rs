@@ -288,6 +288,16 @@ pub struct PartialBeatFx {
     pub ring_break: Option<bool>,
     #[serde(default, deserialize_with = "double_option")]
     pub stroke: Option<Option<String>>,
+    /// How long the strum takes from its first string to its last, in ticks of 960 a quarter
+    /// (1 to 960), `null` for the natural length. Only beats with a strum get it (#367).
+    #[serde(default, deserialize_with = "double_option")]
+    pub strum_length: Option<Option<u16>>,
+    /// How much of the strum lies before the beat, in per mille: 0 starts on the beat, at 1000
+    /// the last string sounds on it. Only beats with a strum get it (#367).
+    pub strum_early: Option<u16>,
+    /// The text above the beat, empty for none (#138). On several beats: a text goes on the
+    /// first, an empty one takes the texts of all away.
+    pub text: Option<String>,
     #[serde(default, deserialize_with = "double_option")]
     pub fade: Option<Option<String>>,
     /// "crescendo" or "decrescendo", `null` for none.
@@ -356,6 +366,10 @@ pub struct PartialBarJson {
     #[ts(optional, type = "TripletFeel")]
     pub triplet_feel: Option<String>,
     pub double_bar: Option<bool>,
+    /// No meter from here to the next bar without it (#139).
+    pub free_time: Option<bool>,
+    /// The text above the bar's first beat, in the target's staff and voice (#138).
+    pub text: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, TS)]

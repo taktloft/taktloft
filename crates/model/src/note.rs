@@ -111,6 +111,23 @@ impl Bend {
     /// Semitones for a curve value: the values are 50 per semitone, so 100 is a whole tone.
     pub const VALUE_PER_SEMITONE: f32 = 50.0;
 
+    /// A curve with four of the `points` (offset, value), for files that hold any number of
+    /// them: the first two and the last two. `None` without points.
+    pub fn from_points(points: &[(f32, f32)]) -> Option<Bend> {
+        let (&origin, &destination) = (points.first()?, points.last()?);
+        let (middle1, middle2) = match points {
+            [_, middle, _] => (*middle, *middle),
+            [_, middle1, .., middle2, _] => (*middle1, *middle2),
+            _ => (origin, destination),
+        };
+        Some(Bend {
+            origin,
+            middle1,
+            middle2,
+            destination,
+        })
+    }
+
     /// The curve as points (offset, value) with offsets in percent of the note's (or beat's)
     /// duration, rising: the origin, the middle points that lie between origin and
     /// destination, and the destination (at 100 % when the file gives none). After the last
@@ -245,6 +262,31 @@ pub mod drums {
     pub fn gm_piece_for(midi: u8) -> Option<usize> {
         KIT.iter().position(|&(_, _, note)| note == midi)
     }
+
+    /// The kit importers give a drum track whose file has none: [`gm_kit`] and a last piece
+    /// for sounds the kit doesn't know, on the snare line.
+    pub fn import_kit() -> Vec<DrumPiece> {
+        let mut kit = gm_kit();
+        kit.push(DrumPiece {
+            name: "Other".to_string(),
+            staff_line: 3,
+            midi_note: 38,
+        });
+        kit
+    }
+
+    /// The piece of [`import_kit`] for a file's drum note `midi`, and whether the kit knows
+    /// it. Some Roland GS sounds below General MIDI's 35 to 81 are their nearest General MIDI
+    /// sound (as in alphaTab).
+    pub fn import_piece(midi: u8) -> (u16, bool) {
+        let midi = match midi {
+            27 => 42,
+            28 => 60,
+            other => other,
+        };
+        let known = gm_piece_for(midi);
+        (known.unwrap_or(KIT.len()) as u16, known.is_some())
+    }
 }
 
 #[cfg(test)]
@@ -256,6 +298,40 @@ mod tests {
             kind: "Natural".to_string(),
             fret,
         }
+    }
+
+    #[test]
+    fn a_curve_from_any_number_of_points() {
+        let of = |n: usize| {
+            let points: Vec<_> = (0..n).map(|i| (i as f32, i as f32 * 10.0)).collect();
+            Bend::from_points(&points).map(|b| {
+                [b.origin, b.middle1, b.middle2, b.destination].map(|point| point.0 as usize)
+            })
+        };
+        assert_eq!(of(0), None);
+        assert_eq!(of(1), Some([0, 0, 0, 0]));
+        assert_eq!(of(2), Some([0, 0, 1, 1]));
+        assert_eq!(of(3), Some([0, 1, 1, 2]));
+        assert_eq!(of(4), Some([0, 1, 2, 3]));
+        assert_eq!(of(7), Some([0, 1, 5, 6]));
+    }
+
+    #[test]
+    fn the_import_kit_has_a_piece_for_every_note() {
+        let kit = drums::import_kit();
+        let of = |midi| {
+            let (index, known) = drums::import_piece(midi);
+            (&*kit[usize::from(index)].name, known)
+        };
+        assert_eq!(of(38), ("Snare (hit)", true));
+        assert_eq!(of(27), ("Hi-Hat (closed)", true));
+        assert_eq!(of(28), ("Bongo High (hit)", true));
+        assert_eq!(of(32), ("Other", false));
+        assert_eq!(of(100), ("Other", false));
+        // Key 51 is the ride's middle, not its edge (the kit tells them apart).
+        assert_eq!(of(51), ("Ride (middle)", true));
+        let other = kit.last().unwrap();
+        assert_eq!((other.staff_line, other.midi_note), (3, 38));
     }
 
     #[test]

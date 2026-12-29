@@ -35,7 +35,7 @@ const staffInView = () =>
   page.evaluate(() => {
     const v = window.taktloft.view;
     const model = v.system.modelStaves[v.cursor.staff];
-    const drawn = [model.standard, model.tab].filter((k) => k >= 0).map((k) => v.system.staves[k]);
+    const drawn = [model.standard, model.tab].filter((k) => k >= 0).map((k) => v.columnStaves(v.cursor.column)[k]);
     const base = v.columnY(v.cursor.column);
     const top = base + Math.min(...drawn.map((s) => s.top));
     const bottom = base + Math.max(...drawn.map((s) => s.top + (s.lines - 1) * s.lineSpacing));

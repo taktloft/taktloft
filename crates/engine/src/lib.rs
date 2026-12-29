@@ -36,7 +36,9 @@ mod meter;
 pub mod native;
 mod open;
 mod overview;
+mod pages;
 mod positions;
+pub mod printout;
 pub mod protocol;
 mod session;
 mod status;
@@ -47,11 +49,21 @@ pub mod typescript;
 mod view;
 
 pub use edit::MAX_FRET;
+/// The writers of other programs' formats, for the exports of the window "Print and export".
+pub use {io_gp, io_midi, io_musicxml};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error(transparent)]
     Import(#[from] io_gp::Error),
+    #[error(transparent)]
+    TuxGuitar(#[from] io_tuxguitar::Error),
+    #[error(transparent)]
+    Midi(#[from] io_midi::Error),
+    #[error(transparent)]
+    MuseScore(#[from] io_mscz::Error),
+    #[error(transparent)]
+    MusicXml(#[from] io_musicxml::Error),
     #[error(transparent)]
     Document(#[from] document::Error),
     #[error(transparent)]
@@ -102,18 +114,24 @@ pub enum JournalEvent {
 }
 
 /// Where a song came from, and what the engine kept of it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Opened {
     /// A Taktloft file.
     Native,
-    /// A Guitar Pro file, imported.
-    GuitarPro,
+    /// Another program's file, and what the import left out or guessed.
+    Imported(model::ImportReport),
 }
+
+/// The file name extensions of what [`Engine::from_bytes`] imports, without the dot, in the
+/// order the open dialogs list them. The UI has the same list (`ui/src/bridge/songs.ts`).
+pub const IMPORT_EXTENSIONS: [&str; 13] = [
+    "gp", "gpx", "gp5", "gp4", "gp3", "tg", "mid", "midi", "mscz", "mscx", "musicxml", "mxl", "xml",
+];
 
 /// How long opening took, in milliseconds.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct OpenTimings {
-    /// Reading the Guitar Pro file into a score (0 for the demo).
+    /// Reading another program's file into a score (0 for the demo).
     pub import: f64,
     /// Building the document store from the score.
     pub document: f64,
@@ -127,6 +145,8 @@ pub enum ViewMode {
     Horizontal,
     /// Systems that fill the view's width, one below the other.
     Page,
+    /// The systems on pages of the song's paper (`layout::Sheet`).
+    Paper,
 }
 
 pub struct Engine {
@@ -138,6 +158,15 @@ pub struct Engine {
     /// Per column: whether the UI has been sent it since the view started (page view: an edit
     /// sends only what the UI holds).
     sent: Vec<bool>,
+    /// The view on paper: the pages whose texts the UI holds, and those that go out with the
+    /// next update.
+    sent_pages: Vec<bool>,
+    pages_out: Vec<usize>,
+    /// Columns the UI holds that look different after the last update and that it has to drop:
+    /// it asks for them again when they come into view ([`Engine::nearest`]).
+    dropped: Vec<usize>,
+    /// The horizontal view: whether the line has made room for every column of the song.
+    line_fits: bool,
     /// Counts views: a new one starts when the layout is made from scratch. The numbers come
     /// from one counter for all songs ([`next_generation`]), so the UI can tell a view of the
     /// song in another tab from late answers about this one.

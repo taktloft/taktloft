@@ -477,6 +477,7 @@ impl ClapPlugin {
             midi: notes.is_some_and(|(_, _, midi)| midi),
             ranged: 0,
             bent: 0,
+            rest: midi::Rest::default(),
             held: [0; 16],
             steady_time: 0,
         };
@@ -752,6 +753,7 @@ struct ClapProcessor {
     ranged: u16,
     /// Channels with a bend or expression other than the rest value.
     bent: u16,
+    rest: midi::Rest,
     /// Held keys per channel, for all-notes-off.
     held: [u128; 16],
     steady_time: u64,
@@ -763,6 +765,12 @@ impl ClapProcessor {
             return;
         };
         let time = event.frame;
+        if self.midi {
+            for channel in self.rest.before(&event.kind) {
+                let m = midi::expression_message(channel, 1.0);
+                self.events.push(&MidiEvent::new(time, port, m));
+            }
+        }
         match event.kind {
             EventKind::NoteOn {
                 channel,

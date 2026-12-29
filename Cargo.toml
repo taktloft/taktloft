@@ -19,8 +19,13 @@ publish = false
 timing = { path = "crates/timing" }
 technique = { path = "crates/technique" }
 model = { path = "crates/model" }
+fingering = { path = "crates/fingering" }
 io-gp = { path = "crates/io-gp" }
+io-midi = { path = "crates/io-midi" }
+io-mscz = { path = "crates/io-mscz" }
+io-musicxml = { path = "crates/io-musicxml" }
 io-native = { path = "crates/io-native" }
+io-tuxguitar = { path = "crates/io-tuxguitar" }
 io-audio = { path = "crates/io-audio" }
 workspace = { path = "crates/workspace" }
 audio = { path = "crates/audio" }
@@ -29,6 +34,7 @@ sampler = { path = "crates/sampler" }
 plugins = { path = "crates/plugins" }
 document = { path = "crates/document" }
 layout = { path = "crates/layout" }
+pdf = { path = "crates/pdf" }
 engine = { path = "crates/engine" }
 playback = { path = "crates/playback" }
 player = { path = "crates/player" }
@@ -110,6 +116,11 @@ flacenc = "0.5"
 mp3lame-encoder = "0.3"
 vorbis_rs = { version = "0.5", default-features = false }
 sha2 = "0.10"
+# PDF export (#152), both by the Typst project: writes the file's objects, and cuts the
+# embedded fonts down to the glyphs used. Without the default `variable-fonts` feature: our
+# fonts are static ones.
+pdf-writer = "0.16"
+subsetter = { version = "0.2", default-features = false }
 # The native file format and its journal (ADR 0007).
 crc32fast = "1.5"
 

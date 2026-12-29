@@ -376,6 +376,9 @@ pub enum Action {
     Glide { to: f32, frames: u32, stepped: bool },
     /// Finger vibrato: depth in semitones (0 stops it), rate in Hz.
     Vibrato { depth: f32, rate: f32 },
+    /// A hairpin over a held note: over `frames`, the string gets as loud as if it had been
+    /// struck at velocity `to` rather than `from`, relative to how loud it is.
+    Swell { from: f32, to: f32, frames: u32 },
     /// The note ends; the string is damped.
     Release,
 }
@@ -525,6 +528,7 @@ impl Guitar {
                 stepped,
             } => string.glide(f64::from(to + detune), frames, stepped),
             Action::Vibrato { depth, rate } => string.vibrato(f64::from(depth), f64::from(rate)),
+            Action::Swell { from, to, frames } => string.swell(from, to, frames),
             Action::Release => string.release(),
         }
     }
@@ -534,6 +538,8 @@ impl Guitar {
 mod acoustic_tests;
 #[cfg(test)]
 mod doubling;
+#[cfg(test)]
+mod swell_tests;
 #[cfg(test)]
 mod testkit;
 #[cfg(test)]

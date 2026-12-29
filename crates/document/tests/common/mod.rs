@@ -52,6 +52,7 @@ fn beat(ids: &mut IdGen, value: NoteValue, pitches: &[NotePitch]) -> Beat {
         marks: Default::default(),
         chord: None,
         lyrics: Vec::new(),
+        text: String::new(),
         notes: pitches.iter().map(|&pitch| note(ids, pitch)).collect(),
     }
 }

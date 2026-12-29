@@ -115,12 +115,17 @@ fn every_gp5_file_imports() {
     }
 }
 
-/// Compares the music of every feature that exists both as `older` and as GP7 file;
-/// `exempt` lists features whose files differ (checked by hand).
-fn agree_with_gp7(older: &str, exempt: &[&str]) {
-    let gp7: std::collections::HashMap<String, io_gp::Import> = import_all("gp")
+/// Compares the music of every feature that exists both as `older` and as `newer` file (at
+/// least `at_least` of them); `exempt` lists features whose files differ (checked by hand).
+fn agree(older: &str, newer: &str, at_least: usize, exempt: &[&str]) {
+    let theirs: std::collections::HashMap<String, io_gp::Import> = import_all(newer)
         .into_iter()
-        .map(|(name, import)| (name.trim_end_matches(".gp").to_string(), import))
+        .map(|(name, import)| {
+            (
+                name.trim_end_matches(&format!(".{newer}")).to_string(),
+                import,
+            )
+        })
         .collect();
     let mut compared = 0;
     let mut differences = Vec::new();
@@ -129,9 +134,11 @@ fn agree_with_gp7(older: &str, exempt: &[&str]) {
         if exempt.contains(&name.as_str()) {
             continue;
         }
-        let Some(gp7) = gp7.get(&name) else { continue };
+        let Some(newer) = theirs.get(&name) else {
+            continue;
+        };
         compared += 1;
-        let (a, b) = (fingerprint(&import.score), fingerprint(&gp7.score));
+        let (a, b) = (fingerprint(&import.score), fingerprint(&newer.score));
         if a != b {
             let first = a
                 .iter()
@@ -139,13 +146,16 @@ fn agree_with_gp7(older: &str, exempt: &[&str]) {
                 .position(|(x, y)| x != y)
                 .unwrap_or(a.len().min(b.len()));
             differences.push(format!(
-                "{name}: .{older} {:?} vs .gp {:?}",
+                "{name}: .{older} {:?} vs newer {:?}",
                 a.get(first),
                 b.get(first)
             ));
         }
     }
-    assert!(compared >= 25, "only {compared} features in both formats");
+    assert!(
+        compared >= at_least,
+        "only {compared} features in both formats"
+    );
     assert!(differences.is_empty(), "{}", differences.join("\n"));
 }
 
@@ -155,14 +165,28 @@ fn agree_with_gp7(older: &str, exempt: &[&str]) {
 fn gpx_and_gp7_versions_agree() {
     // These two were written separately for each version: their GP7 files have more bars
     // (checked in the XML, 2026-11-16).
-    agree_with_gp7("gpx", &["beaming-mode", "slash"]);
+    agree("gpx", "gp", 25, &["beaming-mode", "slash"]);
 }
 
 #[test]
 fn gp5_and_gp7_versions_agree() {
     // Written separately for each version: the GP5 files have 2 bars, the GP7 files 5 and 14
     // (the bar count is stored in each file's header; checked 2026-11-16).
-    agree_with_gp7("gp5", &["chords", "ottavia"]);
+    agree("gp5", "gp", 25, &["chords", "ottavia"]);
+}
+
+/// Guitar Pro 3 and 4 files against the Guitar Pro 5 file of the same feature (#158).
+#[test]
+fn gp4_and_gp5_versions_agree() {
+    // The GP4 file of the harmonic types shows other types (GP4 has three artificial ones), and
+    // the score info's GP5 file has a second track (checked by hand, 2026-12-23).
+    agree("gp4", "gp5", 20, &["harmonic-types", "score-info"]);
+}
+
+#[test]
+fn gp3_and_gp5_versions_agree() {
+    // The GP5 file has a second track.
+    agree("gp3", "gp5", 16, &["score-info"]);
 }
 
 fn import(file: &str) -> model::Score {
@@ -261,42 +285,36 @@ fn mixer_start_values() {
     }
 }
 
-/// The beat marks of every beat of the first staff, with the notes' trills.
-fn marks_of(score: &model::Score) -> (Vec<model::BeatMarks>, usize) {
+/// The beat marks of every beat of the first staff, with the notes that have a trill.
+fn marks_of(score: &model::Score) -> (Vec<model::BeatMarks>, Vec<(model::NotePitch, u8)>) {
     let staff = &score.tracks[0].staves[0];
     let beats = || staff.bars.iter().flat_map(|bar| bar.beats());
     let marks = beats().map(|b| b.marks.clone()).collect();
     let trills = beats()
         .flat_map(|b| &b.notes)
-        .filter(|n| n.effects.trill.is_some())
-        .count();
+        .filter_map(|n| n.effects.trill.map(|trill| (n.pitch, trill)))
+        .collect();
     (marks, trills)
 }
 
+/// Three files of the same song. Guitar Pro 5 stores the repeated note value and the fret a
+/// trill goes to themselves, the others a fraction and a MIDI note (#743).
 #[test]
-fn tremolo_picking_fades_whammy_and_slaps_are_imported() {
-    use model::{Fade, Slap};
-    let (marks, trills) = marks_of(&import("gp/effects.gp"));
-    let slashes: Vec<u8> = marks
-        .iter()
-        .map(|m| m.tremolo_picking)
-        .filter(|&s| s > 0)
-        .collect();
-    // GPIF names 1/8, 1/4 and 1/2 of the beat; the slashes are those of the note value.
-    assert_eq!(slashes, [3, 1, 2]);
+fn tremolo_picking_and_trills_are_the_same_in_every_version() {
+    for file in ["gp5/effects.gp5", "gpx/effects.gpx", "gp/effects.gp"] {
+        let (marks, trills) = marks_of(&import(file));
+        let slashes = marks.iter().map(|m| m.tremolo_picking);
+        let slashes: Vec<u8> = slashes.filter(|&s| s > 0).collect();
+        assert_eq!(slashes, [3, 2, 1], "{file}");
+        let note = model::NotePitch::Fretted { string: 4, fret: 2 };
+        assert_eq!(trills, [(note, 2)], "{file}");
+    }
+}
 
-    // The Guitar Pro 5 file has the same three marks (in its own order; its tremolo picking
-    // is stored as the note value directly): the mapping above covers the same set.
-    let (gp5, _) = marks_of(&import("gp5/effects.gp5"));
-    let gp5_slashes: Vec<u8> = gp5
-        .iter()
-        .map(|m| m.tremolo_picking)
-        .filter(|&s| s > 0)
-        .collect();
-    let mut sorted = gp5_slashes.clone();
-    sorted.sort();
-    assert_eq!(sorted, [1, 2, 3]);
-    assert_eq!(trills, 1);
+#[test]
+fn fades_whammy_and_slaps_are_imported() {
+    use model::{Fade, Slap};
+    let (marks, _) = marks_of(&import("gp/effects.gp"));
     assert!(marks.iter().any(|m| m.fade == Some(Fade::In)));
     assert!(marks.iter().any(|m| m.slap == Some(Slap::Slap)));
     assert!(marks.iter().any(|m| m.slap == Some(Slap::Pop)));
@@ -309,7 +327,7 @@ fn tremolo_picking_fades_whammy_and_slaps_are_imported() {
     // about the whammy bar.
     let (marks, trills) = marks_of(&import("gp5/trills.gp5"));
     assert!(marks.iter().any(|m| m.tremolo_picking > 0));
-    assert_eq!(trills, 1);
+    assert_eq!(trills.len(), 1);
     let (marks, _) = marks_of(&import("gp5/tremolo.gp5"));
     assert!(marks.iter().any(|m| m.whammy.is_some()));
 }

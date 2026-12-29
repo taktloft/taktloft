@@ -101,9 +101,16 @@ fn merge_voice(
                         model::set_lyric_line(&mut properties.lyrics, line, syllable);
                     }
                 }
+                // So does the clip's text where the target has none.
+                if properties.text.is_empty() {
+                    properties.text.clone_from(&c.beat.text);
+                }
             }
             // The rest of a beat that goes on under the other one is not sung again.
-            (None, None) => properties.lyrics.clear(),
+            (None, None) => {
+                properties.lyrics.clear();
+                properties.text.clear();
+            }
             _ => {}
         }
         let parts = Duration::decompose(e - s, properties.duration.tuplet)?;
@@ -119,6 +126,7 @@ fn merge_voice(
             if i > 0 {
                 properties.grace = None;
                 properties.lyrics.clear();
+                properties.text.clear();
             }
             let part_notes = if i == 0 {
                 notes.clone()

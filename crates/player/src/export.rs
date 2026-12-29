@@ -305,7 +305,7 @@ pub fn part_path(target: &Target, part: Part, names: &[String]) -> PathBuf {
 }
 
 /// `name` without the characters file names can't have on Windows, macOS or Linux.
-fn file_safe(name: &str) -> String {
+pub fn file_safe(name: &str) -> String {
     let cleaned: String = name
         .chars()
         .map(|c| match c {

@@ -4,7 +4,9 @@
 //! Pitch bend and expression as MIDI, for instrument plugins: pure conversions that the CLAP
 //! and VST3 hosts share, so they can be tested without a plugin.
 
-use audio::BEND_RANGE;
+use std::ops::Range;
+
+use audio::{BEND_RANGE, EventKind};
 
 /// Pitch-bend value at rest (14 bits, centre).
 pub(crate) const BEND_CENTRE: u16 = 8192;
@@ -42,6 +44,29 @@ pub(crate) fn expression_message(channel: u8, value: f32) -> [u8; 3] {
         CC_EXPRESSION,
         expression_value(value),
     ]
+}
+
+/// When a plugin needs full expression on every channel (#834): before the first event since
+/// it started or was stopped. Some synthesizers start with expression at 0 and would play
+/// almost silently until the first swell.
+#[derive(Debug, Default)]
+pub(crate) struct Rest {
+    sent: bool,
+}
+
+impl Rest {
+    /// The channels that get full expression right before an event of this kind.
+    pub(crate) fn before(&mut self, kind: &EventKind) -> Range<u8> {
+        if matches!(kind, EventKind::AllNotesOff) {
+            self.sent = false;
+            return 0..0;
+        }
+        if std::mem::replace(&mut self.sent, true) {
+            0..0
+        } else {
+            0..16
+        }
+    }
 }
 
 /// The messages that set `channel`'s pitch-bend range to [`BEND_RANGE`]: RPN 0 (pitch-bend
@@ -155,6 +180,28 @@ mod tests {
         assert!((centre - 0.5).abs() < 1e-4);
         assert_eq!(map.expression(0, 1.0), Some((2000, 1.0)));
         assert_eq!(map.expression(1, 1.0), None);
+    }
+
+    #[test]
+    fn full_expression_comes_once_before_the_first_event_and_again_after_a_stop() {
+        let note = EventKind::NoteOn {
+            channel: 3,
+            key: 60,
+            velocity: 0.5,
+        };
+        // A swell that is under way when the music starts must not be overwritten after it.
+        let swell = EventKind::Expression {
+            channel: 3,
+            value: 0.2,
+        };
+        let mut rest = Rest::default();
+        assert_eq!(rest.before(&EventKind::AllNotesOff), 0..0);
+        assert_eq!(rest.before(&swell), 0..16);
+        assert_eq!(rest.before(&note), 0..0);
+        assert_eq!(rest.before(&swell), 0..0);
+        assert_eq!(rest.before(&EventKind::AllNotesOff), 0..0);
+        assert_eq!(rest.before(&note), 0..16);
+        assert_eq!(rest.before(&note), 0..0);
     }
 
     #[test]

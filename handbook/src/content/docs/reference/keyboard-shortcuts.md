@@ -42,11 +42,23 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Ctrl</kbd>+<kbd>A</kbd> | Select the whole song, all staves ([More](/how-to/copy-and-paste/#select)) |
 | <kbd>Esc</kbd> | Clear the selection ([More](/how-to/copy-and-paste/#select)) |
 | <kbd>L</kbd> | Loop from the first to the last selected note, or the whole song; again to stop looping ([More](/getting-started/play/#loop-a-passage)) |
-| <kbd>V</kbd> | Switch between the horizontal and the page view ([More](/getting-started/views/)) |
+| <kbd>V</kbd> | Switch between the horizontal line and the view used last ([More](/getting-started/views/)) |
+| – | View: horizontal line ([More](/getting-started/views/)) |
+| – | View: continuous scroll ([More](/getting-started/views/)) |
+| – | View: pages, one below the other ([More](/getting-started/views/)) |
+| – | View: pages, side by side ([More](/getting-started/views/)) |
+| – | View: pages in a grid ([More](/getting-started/views/)) |
+| – | Zoom to the page width (on pages) ([More](/getting-started/views/)) |
+| – | Zoom to the whole page (on pages) ([More](/getting-started/views/)) |
 | <kbd>F</kbd> | While the song plays: jump back to the play cursor and scroll along with it again ([More](/getting-started/play/#scroll-while-it-plays)) |
 | <kbd>Ctrl</kbd>+<kbd>O</kbd> | Open a song ([More](/getting-started/first-song/)) |
 | <kbd>Ctrl</kbd>+<kbd>S</kbd> | Save the song ([More](/how-to/save-and-restore/)) |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> | Save the song under a new name ([More](/how-to/save-and-restore/)) |
+| <kbd>Ctrl</kbd>+<kbd>P</kbd> | Print the song or some of its tracks, or see the pages first ([More](/how-to/print-and-export/)) |
+| – | Save the song as PDF: the score, a part per track, or both ([More](/how-to/print-and-export/#save-as-pdf)) |
+| – | Save the song as MusicXML for MuseScore, Dorico and other notation programs ([More](/how-to/print-and-export/#save-as-musicxml)) |
+| – | Save the song as a Guitar Pro 7 or 8 file (.gp, experimental) ([More](/how-to/print-and-export/#save-as-guitar-pro)) |
+| – | Save the song as a MIDI file, for a DAW ([More](/how-to/print-and-export/#save-as-midi)) |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd> | Export the song as audio: WAV, FLAC, MP3 or Ogg Vorbis, the whole song or some bars, the mix or one file per track ([More](/how-to/export-audio/)) |
 | <kbd>Ctrl</kbd>+<kbd>N</kbd>, <kbd>Ctrl</kbd>+<kbd>T</kbd> | Start a new song in a new tab ([More](/how-to/several-songs/)) |
 | <kbd>Ctrl</kbd>+<kbd>W</kbd>, <kbd>Ctrl</kbd>+<kbd>F4</kbd> | Close the song in front ([More](/how-to/several-songs/)) |
@@ -96,6 +108,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>A</kbd> | Accent: accent, then heavy accent, then none ([More](/how-to/enter-tab/#effects)) |
 | <kbd>O</kbd> | Natural harmonic ([More](/how-to/enter-tab/#effects)) |
 | <kbd>Shift</kbd>+<kbd>L</kbd> | Enter lyrics: type the syllables, one per note ([More](/how-to/lyrics/#type-the-syllables)) |
+| <kbd>Shift</kbd>+<kbd>X</kbd> | Text above the beat: type it on the score ([More](/how-to/text-and-free-time/#text-above-a-beat)) |
 | <kbd>C</kbd> | Chord from the notes at the cursor (name and diagram) ([More](/how-to/chord-diagrams/#from-the-notes)) |
 | <kbd>K</kbd> | Tremolo picking: eighths, sixteenths, thirty-seconds, none ([More](/how-to/enter-tab/#effects)) |
 | <kbd>D</kbd> | Down-stroke ([More](/how-to/enter-tab/#strokes)) |
@@ -145,6 +158,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>F9</kbd> | Show the track overview and focus it, or hide it if it has the focus ([More](/getting-started/panels/)) |
 | <kbd>Ctrl</kbd>+<kbd>,</kbd> | Show the settings and focus them, or hide them if they have the focus ([More](/getting-started/settings/)) |
 | <kbd>F4</kbd> | Show the automation lanes and focus them, or hide them if they have the focus ([More](/how-to/automation/)) |
+| – | Show Page and style and focus it, or hide it if it has the focus ([More](/how-to/stylesheet/)) |
 | <kbd>Shift</kbd>+<kbd>F1</kbd> | Show the Edit panel's Note tab ([More](/getting-started/inspector/)) |
 | <kbd>Shift</kbd>+<kbd>F2</kbd> | Show the Edit panel's Bar tab ([More](/getting-started/inspector/)) |
 | <kbd>Shift</kbd>+<kbd>F3</kbd> | Show the Edit panel's Track tab ([More](/getting-started/inspector/)) |

@@ -169,7 +169,7 @@ Any rectangle of bars × tracks, optionally limited to voices and drum pieces; p
 *insert*, *overwrite*, *merge*; paste special (rhythm, pitches, effects, dynamics); drum remap
 and fill; across instruments (keep pitch or frets); paste N times and into several tracks;
 section moves via the arranger; clipboard as ASCII tab and MusicXML (#155). 32 bars × 7 tracks
-in < 50 ms. Built in M02/M03 except the MusicXML clipboard.
+in < 50 ms. Built in M02/M03, the MusicXML clipboard in M05.
 
 ### 5.3 Tempo, volume and other continuous changes
 DAW-style **automation lanes**: breakpoints with step, linear, exponential and S-curve shapes,

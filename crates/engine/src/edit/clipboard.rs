@@ -6,6 +6,7 @@
 //! merges.
 
 mod merge;
+pub(super) mod musicxml;
 mod text;
 mod write;
 

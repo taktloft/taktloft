@@ -90,9 +90,9 @@ impl Engine {
     }
 
     /// Copies a selection (in the binary form of [`edit`]) into this window's clipboard and
-    /// answers with JSON: `{"text": "<ASCII tab>", "bars": n, "staves": n, "kinds": [instrument kind
+    /// answers with JSON: `{"text": "<ASCII tab>", "musicxml": "<the same as MusicXML; empty for a large selection>", "bars": n, "staves": n, "kinds": [instrument kind
     /// of each clip staff: 0 fretted, 1 drums, 2 pitched], "pieces": [{"piece": kit index, "name":
-    /// text}] (the drum pieces the clip uses)}`. The text is for
+    /// text}] (the drum pieces the clip uses)}`. Text and MusicXML are for
     /// the system clipboard; pasting it back into this window pastes the exact copy.
     pub fn copy(&mut self, selection: &[u8]) -> Result<String, Error> {
         let selection =
@@ -114,9 +114,11 @@ impl Engine {
             .iter()
             .map(|(piece, name)| format!("{{\"piece\":{piece},\"name\":{}}}", json_string(name)))
             .collect();
+        let xml = edit::clip_musicxml(self.document.score(), &selection, &clip);
         let json = format!(
-            "{{\"text\":{},\"bars\":{},\"staves\":{},\"kinds\":[{}],\"pieces\":[{}]}}",
+            "{{\"text\":{},\"musicxml\":{},\"bars\":{},\"staves\":{},\"kinds\":[{}],\"pieces\":[{}]}}",
             json_string(&clip.text),
+            json_string(&xml.unwrap_or_default()),
             bars,
             clip.staves.len(),
             kinds.join(","),

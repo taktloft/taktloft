@@ -11,9 +11,8 @@ import {
   backButton,
   countInBox,
   dropOverlay,
-  exportAudioButton,
+  exportButton,
   loopButton,
-  pageViewButton,
   playButton,
   redoButton,
   saveAsButton,
@@ -51,11 +50,10 @@ export function labelControls(): void {
   document.getElementById("count-in-label")!.textContent = m.countIn();
   countInBox.checked = settingValue<boolean>("countIn");
   setIconButton(loopButton, "repeat", m.loop(), m.loop());
-  setIconButton(pageViewButton, "file-text", m.pageView(), m.pageView());
   dropOverlay.textContent = m.dropHint();
   setIconButton(saveButton, "save", m.save());
   setIconButton(saveAsButton, "save-all", m.saveAs());
-  setIconButton(exportAudioButton, "file-audio", m.exportAudio());
+  setIconButton(exportButton, "upload", m.exportTitle());
 }
 
 /** A command's first key as shown in a tooltip ("no key" if the user took them all). */
@@ -72,9 +70,8 @@ export function showShortcutTexts(playing: boolean): void {
   playButton.title = playing ? m.pauseTooltip({ key: keyOf("play") }) : m.playTooltip({ key: keyOf("play"), stopKey: keyOf("playOrStop") });
   stopButton.title = m.stopTooltip({ key: keyOf("playOrStop") });
   loopButton.title = m.loopTooltip({ key: keyOf("loop") });
-  pageViewButton.title = m.pageViewTooltip({ key: keyOf("toggleView") });
   document.getElementById("follow-playback")!.title = m.followPlaybackTitle({ key: keyOf("followPlayback") });
   saveButton.title = m.saveTooltip({ key: keyOf("save") });
   saveAsButton.title = m.saveAsTooltip({ key: keyOf("saveAs") });
-  exportAudioButton.title = m.exportAudioTooltip({ key: keyOf("exportAudio") });
+  exportButton.title = m.exportOpenTooltip({ key: keyOf("print") });
 }

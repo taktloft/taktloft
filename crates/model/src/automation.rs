@@ -81,6 +81,16 @@ pub fn db_from_gp_fader(fader: f32) -> f32 {
     (40.0 * (fader / GP_UNITY).log10()).clamp(VOLUME_MIN_DB, VOLUME_MAX_DB)
 }
 
+/// The way back of [`db_from_gp_fader`]: where Guitar Pro's fader is for a volume, to six
+/// decimals. Its end, 1.0, is almost 4 dB.
+pub fn gp_fader_from_db(db: f32) -> f32 {
+    if db.is_nan() || db <= VOLUME_MIN_DB {
+        return 0.0;
+    }
+    let fader = f64::from(GP_UNITY) * 10f64.powf(f64::from(db) / 40.0);
+    ((fader * 1e6).round() / 1e6).min(1.0) as f32
+}
+
 /// The curve from a point to the next one.
 ///
 /// With `u` running from 0 at the point to 1 at the next point (in musical time; ADR 0008
@@ -196,6 +206,21 @@ mod tests {
             assert_eq!(shape.ease(0.0), 0.0, "{shape:?}");
             assert_eq!(shape.ease(-3.0), 0.0, "{shape:?}");
             assert_eq!(shape.ease(7.0), 1.0, "{shape:?}");
+        }
+    }
+
+    #[test]
+    fn a_gp_fader_comes_back_from_its_decibels() {
+        assert_eq!(gp_fader_from_db(0.0), 0.8);
+        assert_eq!(gp_fader_from_db(-10.0), 0.449_873);
+        assert_eq!(gp_fader_from_db(6.0), 1.0);
+        assert_eq!(gp_fader_from_db(-59.9), 0.025_444);
+        for silent in [VOLUME_MIN_DB, -90.0, f32::NAN] {
+            assert_eq!(gp_fader_from_db(silent), 0.0);
+        }
+        for hundredth in 10u8..=100 {
+            let fader = f32::from(hundredth) / 100.0;
+            assert_eq!(gp_fader_from_db(db_from_gp_fader(fader)), fader);
         }
     }
 

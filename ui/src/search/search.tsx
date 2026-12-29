@@ -5,7 +5,7 @@
 // search field; a click or Ctrl+K opens it over the window. One index finds:
 //  - Go to: bars ("17"), sections (by letter or name) and the bars whose lyrics match;
 //  - Commands, with their keys (keymap.json and the message catalog);
-//  - Settings of the Edit panel (where they are: "Edit › Bar"), and Preferences (the settings
+//  - Settings of the Edit panel (where they are: "Edit › Bar") and of Page and style, and Preferences (the settings
 //    panel, from settings/settings.tsx);
 //  - Panels, with their keys; tracks.
 // A prefix narrows it: ">" commands, "@" settings and preferences, ":" go to, "#" tracks; the
@@ -24,6 +24,7 @@ import { m } from "../i18n";
 import { type EditTab, showEditTab } from "../app/edit-tab";
 import type { SectionInfo } from "../bridge/protocol";
 import { SETTING_SECTIONS, SETTINGS } from "../app/settings";
+import { openPageStyle, STYLE_GROUPS, subjectTitle } from "../app/stylesheet";
 import { hasUpdates } from "../updates";
 import { panelDefinitions } from "../shell/registry";
 import { commandName, matchesCommand, shortcutCommands, shortcutLabel } from "../shortcuts";
@@ -65,6 +66,8 @@ export interface SearchHooks {
   focusPreference(id: string): void;
   /** Puts the cursor on a track's first beat in a bar (0-based) and scrolls there. */
   goTo(track: number, bar: number): void;
+  /** Scrolls to the top of a page (0-based) and puts the cursor into its first bar. */
+  goToPage(track: number, page: number): void;
   /** Puts the cursor on a track (a hidden one is shown): in the bar it is in, while playing
    * where the music is, without interrupting it (#716). */
   goToTrack(track: number): void;
@@ -72,6 +75,8 @@ export interface SearchHooks {
   cursorAt(): { track: number; bar: number } | null;
   /** The song's bars and sections. */
   barCount(): number;
+  /** How many pages the view shows; 0 in a view without pages. */
+  pageCount(): number;
   sections(): SectionInfo[];
   lyrics(): Promise<LyricText[]>;
 }
@@ -124,7 +129,9 @@ const EDIT_SETTINGS: EditSetting[] = [
   { id: "whammy", label: () => m.inspectorWhammy(), synonyms: () => m.searchSynonymsWhammy(), tab: "note", section: "note.whammy", selector: 'select[data-field="whammy"]' },
   { id: "chord", label: () => m.inspectorChord(), synonyms: () => m.searchSynonymsChord(), tab: "note", section: "note.chord", selector: ".chord-fields select" },
   { id: "lyrics", label: () => m.inspectorLyrics(), synonyms: () => m.searchSynonymsLyrics(), tab: "note", section: "note.lyrics", selector: ".lyric-syllable" },
+  { id: "text", label: () => m.textLabel(), tab: "note", section: "note.text", selector: ".beat-text" },
   { id: "timeSignature", label: () => m.inspectorTimeSignature(), synonyms: () => m.searchSynonymsTimeSignature(), tab: "bar" },
+  { id: "freeTime", label: () => m.barFreeTime(), tab: "bar" },
   { id: "keySignature", label: () => m.inspectorKeySignature(), synonyms: () => m.searchSynonymsKeySignature(), tab: "bar" },
   { id: "tempo", label: () => m.inspectorTempo(), synonyms: () => m.searchSynonymsTempo(), tab: "bar" },
   { id: "section", label: () => m.inspectorSection(), synonyms: () => m.searchSynonymsSection(), tab: "bar" },
@@ -234,7 +241,20 @@ function settingResults(hooks: SearchHooks): SearchResult[] {
       run: () => hooks.focusPreference(s.id),
     };
   });
-  return [...edit, ...preferences];
+  const style = STYLE_GROUPS.flatMap((group) =>
+    group.settings.map((s) => {
+      const detail = `${m.stylePanel()} › ${subjectTitle(group.subject)}`;
+      return {
+        key: `style:${s.key}`,
+        group: "settings" as const,
+        label: s.label(),
+        detail,
+        terms: lower(`${s.label()} ${group.title()} ${detail} ${m.searchSynonymsStyle()}`),
+        run: () => openPageStyle(s.key),
+      };
+    }),
+  );
+  return [...edit, ...style, ...preferences];
 }
 
 function panelResults(hooks: SearchHooks): SearchResult[] {
@@ -281,22 +301,24 @@ function sectionResults(hooks: SearchHooks): SearchResult[] {
   });
 }
 
-/** "17", "bar 17", "takt 17": the bar, if there is one. */
-function barResult(hooks: SearchHooks, query: string): SearchResult | null {
-  const match = /(\d+)\s*$/.exec(query.trim());
-  if (!match) return null;
-  const words = query.trim().slice(0, match.index).trim();
-  const barWord = lower(m.editTabBar());
-  if (words !== "" && !barWord.startsWith(lower(words)) && !"bar".startsWith(lower(words))) return null;
-  const n = Number(match[1]);
-  if (n < 1 || n > hooks.barCount()) return null;
-  return {
-    key: `bar:${n}`,
-    group: "goto",
-    label: m.searchGoToBar({ n }),
-    terms: "",
-    run: () => hooks.goTo(hooks.cursorAt()?.track ?? 0, n - 1),
-  };
+/** "17", "bar 17", "takt 17": the bar, if there is one; "3", "page 3", "seite 3": the page, in
+ * a view that has pages (#808). */
+function placeResults(hooks: SearchHooks, query: string): SearchResult[] {
+  const match = /^(.*?)\s*(\d+)$/.exec(query.trim());
+  if (!match) return [];
+  const typed = lower(match[1]!);
+  const n = Number(match[2]);
+  const names = (...words: string[]) => words.some((word) => lower(word).startsWith(typed));
+  const track = () => hooks.cursorAt()?.track ?? 0;
+  const place = (key: string, label: string, run: () => void): SearchResult => ({ key, group: "goto", label, terms: "", run });
+  const out: SearchResult[] = [];
+  if (n >= 1 && n <= hooks.barCount() && names("bar", m.editTabBar())) {
+    out.push(place(`bar:${n}`, m.searchGoToBar({ n }), () => hooks.goTo(track(), n - 1)));
+  }
+  if (n >= 1 && n <= hooks.pageCount() && names("page", m.searchGoToPage({ n }))) {
+    out.push(place(`page:${n}`, m.searchGoToPage({ n }), () => hooks.goToPage(track(), n - 1)));
+  }
+  return out;
 }
 
 function lyricResults(hooks: SearchHooks, lyrics: LyricText[], words: string[]): SearchResult[] {
@@ -383,8 +405,7 @@ export function searchResults(
     return [...recent, ...panelResults(hooks)];
   }
   const found: SearchResult[] = [];
-  const bar = barResult(hooks, rest);
-  if (bar) found.push(bar);
+  found.push(...placeResults(hooks, rest));
   const scored = all
     .map((r) => ({ r, s: score(r, words) }))
     .filter((x) => x.s >= 0)

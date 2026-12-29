@@ -107,6 +107,10 @@ pub struct StringVoice {
     vibrato_phase: f64,
     vibrato_fade: f64,
 
+    swell: Option<Swell>,
+    /// What the vibration is multiplied with each time round the loop, for a swell.
+    swell_gain: f32,
+
     damping: Damping,
     /// Pitch and damping the loss filter was computed for.
     loss_for: Option<(f64, Damping)>,
@@ -148,6 +152,29 @@ struct Glide {
     done: u32,
     stepped: bool,
 }
+
+/// A held note getting louder or softer under a hairpin ([`crate::Action::Swell`]).
+#[derive(Clone, Copy, Debug)]
+struct Swell {
+    /// Velocities.
+    from: f64,
+    to: f64,
+    frames: u32,
+    done: u32,
+}
+
+impl Swell {
+    fn velocity(&self) -> f64 {
+        self.from + (self.to - self.from) * f64::from(self.done) / f64::from(self.frames)
+    }
+}
+
+/// How loud a velocity is: a pluck's amplitude is the velocity to this power (+5.8 dB from *p*
+/// to *f*). A swell follows the same rule, so it ends where the next pluck starts.
+const VELOCITY_POWER: f64 = 1.3;
+
+/// The least and most a swell may multiply the vibration with in one period.
+const SWELL_PER_ROUND: (f64, f64) = (0.7, 1.3);
 
 /// Pitch smoothing time constant (fret steps of a slide, hammer-ons).
 const SMOOTH_SECONDS: f64 = 0.0015;
@@ -200,6 +227,8 @@ impl StringVoice {
             vibrato_rate: 0.0,
             vibrato_phase: 0.0,
             vibrato_fade: 0.0,
+            swell: None,
+            swell_gain: 1.0,
             damping: Damping::Ringing,
             loss_for: None,
             loss_coefficients: Loss::default(),
@@ -260,6 +289,7 @@ impl StringVoice {
         self.glide = None;
         self.vibrato_depth = 0.0;
         self.vibrato_fade = 0.0;
+        self.stop_swell();
         self.damping = match mute {
             Mute::Open => Damping::Ringing,
             Mute::Palm => Damping::Palm,
@@ -317,6 +347,7 @@ impl StringVoice {
         self.target = pitch;
         self.glide = None;
         self.vibrato_depth = 0.0;
+        self.stop_swell();
         self.damping = Damping::Ringing;
         self.palm_mix = 0.0;
         self.touch_left = 0;
@@ -366,6 +397,24 @@ impl StringVoice {
             self.damping = Damping::Released;
         }
         self.vibrato_depth = 0.0;
+        self.stop_swell();
+    }
+
+    /// A hairpin over the sounding note: the vibration itself grows or dies away, as if
+    /// energy were put into it or taken, so nothing jumps when the next note is struck.
+    pub fn swell(&mut self, from: f32, to: f32, frames: u32) {
+        let velocity = |v: f32| f64::from(v.clamp(0.01, 1.0));
+        self.swell = Some(Swell {
+            from: velocity(from),
+            to: velocity(to),
+            frames: frames.max(1),
+            done: 0,
+        });
+    }
+
+    fn stop_swell(&mut self) {
+        self.swell = None;
+        self.swell_gain = 1.0;
     }
 
     /// Adds this string's output to `out`.
@@ -407,6 +456,7 @@ impl StringVoice {
                 self.contact_pos += 1;
                 self.contact_left -= 1;
             }
+            y *= self.swell_gain;
             if self.excitation_pos < self.excitation_len {
                 y += self.excitation[self.excitation_pos];
                 self.excitation_pos += 1;
@@ -496,7 +546,21 @@ impl StringVoice {
             self.vibrato_phase += 2.0 * PI * self.vibrato_rate * dt;
             self.vibrato_fade = (self.vibrato_fade + dt / 0.15).min(1.0);
         }
-        let new_delay = self.loop_delay(self.pitch + self.vibrato_offset());
+        let pitch = self.pitch + self.vibrato_offset();
+        if let Some(swell) = &mut self.swell {
+            let before = swell.velocity();
+            swell.done = (swell.done + CONTROL as u32).min(swell.frames);
+            let change = (swell.velocity() / before).powf(VELOCITY_POWER);
+            // The vibration goes round the loop once per period and gets its share of the change
+            // each time. A swell shorter than a few periods doesn't get all the way.
+            let rounds = dt * pitch_to_hz(pitch);
+            let (least, most) = SWELL_PER_ROUND;
+            self.swell_gain = change.powf(1.0 / rounds).clamp(least, most) as f32;
+            if before == swell.velocity() {
+                self.stop_swell();
+            }
+        }
+        let new_delay = self.loop_delay(pitch);
         self.delay_step = (new_delay - self.delay) / CONTROL as f32;
     }
 
@@ -666,7 +730,7 @@ impl StringVoice {
         // An upstroke catches the string a little more lightly than a downstroke, and pulls
         // it the other way.
         let stroke = if upstroke { 0.9 } else { 1.0 };
-        let amplitude = (0.095 * velocity.powf(1.3) * level * stroke) as f32;
+        let amplitude = (0.095 * velocity.powf(VELOCITY_POWER) * level * stroke) as f32;
         let sign = if upstroke { -1.0 } else { 1.0 };
         let pole = (-2.0 * PI * cutoff.min(0.45 * self.fs) / self.fs).exp() as f32;
         // One period: the whole round trip of the released shape.

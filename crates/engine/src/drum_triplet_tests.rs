@@ -71,6 +71,7 @@ fn beat(length: Rational, tuplet: Option<(u8, u8)>, piece: Option<u16>) -> model
             marks: model::BeatMarks::default(),
             chord: None,
             lyrics: Vec::new(),
+            text: String::new(),
         },
     );
     if let Some(piece) = piece {

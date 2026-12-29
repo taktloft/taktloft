@@ -135,7 +135,8 @@ pub(super) fn perform(
         | EditCode::SectionDuplicate
         | EditCode::ShiftString
         | EditCode::Transpose
-        | EditCode::MoveToStaff => Ok(Outcome::at(command.cursor)),
+        | EditCode::MoveToStaff
+        | EditCode::SetText => Ok(Outcome::at(command.cursor)),
     })
 }
 
@@ -151,6 +152,7 @@ pub(crate) fn new_beat(duration: Duration, notes: Vec<Note>) -> Beat {
         marks: BeatMarks::default(),
         chord: None,
         lyrics: Vec::new(),
+        text: String::new(),
         notes,
     }
 }

@@ -81,8 +81,9 @@ AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (
 NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED
 OF THE POSSIBILITY OF SUCH DAMAGE.
 
-## Bravura and Noto Sans (score symbols and text)
+## Bravura, Noto Sans and Noto Serif (score symbols and text)
 
 The symbols and numbers in the score are drawn from the fonts Bravura (Steinberg Media
-Technologies GmbH) and Noto Sans (The Noto Project Authors), both under the SIL Open Font
-License 1.1: `Bravura-OFL.txt` and `NotoSans-OFL.txt` in this folder.
+Technologies GmbH), Noto Sans and Noto Serif (The Noto Project Authors), all under the SIL
+Open Font License 1.1: `Bravura-OFL.txt` and, for both Noto fonts, `NotoSans-OFL.txt` in this
+folder.

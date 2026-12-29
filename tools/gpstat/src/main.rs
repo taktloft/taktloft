@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! `gpstat`: what's in a Guitar Pro 5–8 file, and how fast we import it (spike S0).
+//! `gpstat`: what's in a Guitar Pro 3–8 file, and how fast we import it (spike S0).
 //!
 //! ```text
 //! gpstat stats bench/corpus/*.gp           # numbers as in plan §6, plus import time
@@ -23,7 +23,7 @@ use timing::Rational;
 mod monster;
 
 #[derive(Parser)]
-#[command(version, about = "Statistics and benchmarks for Guitar Pro 5–8 files")]
+#[command(version, about = "Statistics and benchmarks for Guitar Pro 3–8 files")]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -33,7 +33,7 @@ struct Cli {
 enum Command {
     /// Print what a file contains and how long the import takes.
     Stats {
-        /// Guitar Pro 5–8 files (.gpx, .gp).
+        /// Guitar Pro 3–8 files (.gp3, .gp4, .gp5, .gpx, .gp).
         #[arg(required = true)]
         files: Vec<PathBuf>,
         /// How often to repeat the import for the timing.
@@ -352,7 +352,7 @@ fn time_import(file: &[u8], repeat: usize) -> Result<Timing> {
     let mut runs = Vec::with_capacity(repeat);
     let mut xml_bytes = 0;
     for _ in 0..repeat {
-        // Guitar Pro 5 files are binary: there is only the import to time.
+        // Guitar Pro 3 to 5 files are binary: there is only the import to time.
         if !file.starts_with(b"PK") && !file.starts_with(b"BCF") {
             let start = Instant::now();
             drop(io_gp::import(file)?);

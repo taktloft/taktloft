@@ -15,8 +15,8 @@ use document::Op;
 use model::{Beat, DirectionJump, DirectionTarget, Note, TripletFeel};
 
 use crate::api::{
-    BeatsJson, FEEL_NAMES, Inspection, InspectorSet, JUMP_NAMES, LyricText, SongJson, TARGET_NAMES,
-    Target, TimingJson, duration_json, parse,
+    BeatText, BeatsJson, FEEL_NAMES, Inspection, InspectorSet, JUMP_NAMES, LyricText, SongJson,
+    TARGET_NAMES, Target, TimingJson, duration_json, parse,
 };
 use crate::edit::{self, CursorRef, Problem};
 use crate::protocol::Extras;
@@ -57,6 +57,12 @@ fn upper_first(text: &str) -> String {
     chars.next().map_or(String::new(), |c| {
         c.to_uppercase().collect::<String>() + chars.as_str()
     })
+}
+
+/// The bars of a staff: its own, and those of its polymeter regions.
+fn all_bars(staff: &model::Staff) -> impl Iterator<Item = &model::Bar> {
+    let local = staff.regions.iter().flat_map(|r| &r.bars).map(|b| &b.bar);
+    staff.bars.iter().chain(local)
 }
 
 // ---- Reading ---------------------------------------------------------------------------------
@@ -102,6 +108,28 @@ impl Engine {
                 }
             }
         }
+        to_json(&out)
+    }
+
+    /// The texts above the beats of the song, each once with how often it is used, the most
+    /// used first (the suggestions while typing one, #138). JSON:
+    /// `[{"text": "let ring", "count": 3}, …]`.
+    pub fn beat_texts(&self) -> String {
+        let mut out: Vec<BeatText> = Vec::new();
+        let staves = self.document.score().tracks.iter().flat_map(|t| &t.staves);
+        for beat in staves.flat_map(all_bars).flat_map(model::Bar::beats) {
+            if beat.text.is_empty() {
+                continue;
+            }
+            match out.iter_mut().find(|t| t.text == beat.text) {
+                Some(known) => known.count += 1,
+                None => out.push(BeatText {
+                    text: beat.text.clone(),
+                    count: 1,
+                }),
+            }
+        }
+        out.sort_by_key(|t| std::cmp::Reverse(t.count));
         to_json(&out)
     }
 
@@ -157,7 +185,7 @@ impl Engine {
             chords: chords::staff_of(score, cursor.staff).map(chords::chords_json),
             bar: edit::master_index(score, cursor.bar)
                 .filter(|&i| i < score.master_bars.len())
-                .map(|i| bar_json(score, i)),
+                .map(|i| bar_json(score, i, &cursor)),
             beats,
             notes: (!notes.is_empty()).then(|| notes_json(&notes)),
             entry: duration_json(entry),

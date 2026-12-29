@@ -9,6 +9,7 @@
 import { createStore, type SetStoreFunction } from "solid-js/store";
 import type { InsertsController } from "../inserts";
 import type { ThemeName } from "../theme";
+import type { ViewMode } from "../bridge/viewmodes";
 import type { TrackInfo } from "../bridge/protocol";
 import type { MeterFrame, MixChange, MixState, PlaybackStatus, Transport } from "../bridge/transport";
 import type { ShowMessage } from "../messagestackview";
@@ -43,7 +44,16 @@ export interface AppState {
   selection: SelectionState;
   /** The editor core's JSON inspector data for the selection. Opaque to the shell. */
   inspector: Record<string, unknown> | null;
-  ui: { theme: ThemeName; uiSize: number; scoreSize: number };
+  ui: {
+    theme: ThemeName;
+    uiSize: number;
+    scoreSize: number;
+    /** How the score is shown (main/viewcontrols.tsx). */
+    viewMode: ViewMode;
+    /** On pages: how high a staff is drawn, in mm (less than the stylesheet's staff height if
+     *  the tracks don't fit on a page); null in the other views. */
+    staffMm: number | null;
+  };
 }
 export interface AppActions {
   /** Clamps, updates the store and sends the change to the engine. Track null: the master. */
@@ -54,6 +64,8 @@ export interface AppActions {
   /** The user put the cursor somewhere with a click (a note in the score, a bar in the track
    * overview): while playing, the music goes on from there, and Stop comes back there. */
   playFromCursor(): Promise<void>;
+  /** Shows the score in another view and remembers it for the song. */
+  setViewMode(mode: ViewMode): void;
   /** Moves the focus to the score (from a panel, also from a pop-out window). */
   focusScore(): void;
   showMessage: ShowMessage;

@@ -198,6 +198,7 @@ fn merge_engine() -> Engine {
             marks: Default::default(),
             chord: None,
             lyrics: Vec::new(),
+            text: String::new(),
             notes: pieces
                 .iter()
                 .map(|&piece| model::Note {

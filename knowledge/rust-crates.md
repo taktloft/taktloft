@@ -282,6 +282,7 @@ versions in `Cargo.lock` (`aotuv_lancer_vorbis_sys` 0.1.6, `ogg_next_sys` 0.1.5)
 - 2026-11-19: M2 kit sampler: claxon, hound, flacenc (and sha2 for kitbuild)
 - 2026-12-03: cargo-deny `wrappers` to fence a crate to its one workspace user (architecture
   check); changelog put in date order
+- 2026-12-24: linked [printing-and-pdf](printing-and-pdf.md) (`pdf-writer`, `subsetter`); the note itself was not changed.
 - 2026-12-05: ts-rs for the UI's generated API types (#376)
 - 2026-12-04: audio export encoders of #157 (hound, flacenc, mp3lame-encoder, vorbis_rs) and
   the encoders not chosen; reviewed the whole note, nothing outdated found
