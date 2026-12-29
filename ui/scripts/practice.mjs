@@ -286,6 +286,19 @@ check((await page.locator(".countdown-circle, .beat-lights").count()) === 0, "wi
 await page.click("#metronome-toggle");
 await until("the metronome's button counts in again", (s) => s.state === "countIn");
 await stop();
+// The count-in's button (#826): off, and on again with its two bars.
+const bars = () => page.evaluate(() => Number(localStorage.getItem("countIn")));
+check(await page.isChecked("#count-in-on"), "the count-in's button is on");
+await page.click("#count-in-toggle");
+check((await bars()) === 0 && !(await page.isChecked("#count-in-on")), "a click switches the count-in off", await bars());
+await page.click("#count-in-toggle");
+check((await bars()) === 2 && (await page.isChecked("#count-in-on")), "another on again with its bars", await bars());
+await page.click("#speed");
+await page.click('#count-in [data-value="0"]');
+check(!(await page.isChecked("#count-in-on")), "Off in the menu switches the button off");
+await page.click('#count-in [data-value="2"]');
+check(await page.isChecked("#count-in-on"), "a number in the menu switches it on");
+await page.keyboard.press("Escape");
 
 // ---- What is remembered -------------------------------------------------------------------------
 

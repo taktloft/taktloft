@@ -252,7 +252,13 @@ fixed in our copy).
 - **Expression (CC 11)** is one of the modulators; it does nothing until a patch routes it to a
   parameter. **reported**:
   [manual, modulation routing](https://surge-synth-team.org/surge-xt/manual/modulation-routing/), 2026-12-28.
-- A user heard neither dynamics nor swells on it (#829). That fits, but isn't reproduced here.
+- **Measured** (**verified**, 2026-12-29, 1.3.4 for Linux, CLAP and VST3 alike, through our player and
+  plugin host): the start patch plays *ppp* to *fff*, a crescendo and a fade-in all at −19.9 dB. Its *Amp
+  Vel* is 0 dB and Expression isn't routed. With *Amp Vel* at −24 dB the same song goes from −38.3
+  (*ppp*) to −19.9 dB (*fff*); with Expression routed to *VCA Gain* (24 dB) crescendo and fade are heard.
+- **Expression starts at 0 in Surge**, not at 127: until the first CC 11 comes, a patch with Expression on
+  the gain plays 24 dB too soft. Since #834 we send full
+  expression before the first note, which cures it. **verified** (same measurement).
 
 ## Open questions
 
@@ -283,3 +289,4 @@ fixed in our copy).
 - 2026-12-23: how loud a velocity is on each of our sound sources (#390); the rest of the note
   unchecked since 2026-12-11.
 - 2026-12-28: velocity and expression in Surge XT (#829). The rest not reviewed.
+- 2026-12-29: dynamics in Surge XT measured (#829); it was only read in the manual before. The rest not reviewed.

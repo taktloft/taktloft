@@ -204,6 +204,18 @@ check((await box.locator("button").count()) > tiles + 8 && (await more.getAttrib
 check((await named("Palm mute").count()) === 1 && (await box.locator("hr").count()) === 1, "with its name, the rare ones below a line");
 await page.keyboard.press("Escape");
 check((await box.count()) === 0 && (await more.evaluate((e) => e === document.activeElement)), "Esc closes the box and goes back to ▾");
+// Fades (#828): one kind at a time, and a second click takes it away.
+const [fadeIn, swell] = ["Fade in: from silence to full volume, as with the volume knob", "Volume swell: from silence to full volume and back"];
+const fade = async () => (await inspect()).beats.fade;
+await tile(fadeIn).click();
+await settle();
+check((await fade()) === "in" && (await shows(fadeIn, "true")), "Fade in is given to the beat", await fade());
+await tile(swell).click();
+await settle();
+check((await fade()) === "swell" && (await shows(fadeIn, "false")), "another kind takes its place", await fade());
+await tile(swell).click();
+await settle();
+check((await fade()) === null, "a second click takes it away", await fade());
 await more.click();
 await named("Wide vibrato").click();
 await settle();

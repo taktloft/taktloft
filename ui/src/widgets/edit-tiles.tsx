@@ -202,7 +202,7 @@ const kind = (key: "vibrato" | "slide" | "accent" | "harmonic" | "pickScrape", n
 });
 
 /** One of several kinds of a beat effect. */
-const beatKind = (key: "stroke" | "hairpin" | "octave" | "barVibrato" | "golpe", name: string): Mark => ({
+const beatKind = (key: "stroke" | "hairpin" | "fade" | "octave" | "barVibrato" | "golpe", name: string): Mark => ({
   state: (d) => tri<string | null>(beats(d)?.[key], (v) => v === name),
   set: (on) => ({ beatEffects: { [key]: on ? name : null } }),
 });
@@ -261,6 +261,9 @@ const effects: Item[] = [
     { state: (d) => tri(beats(d)?.tremoloPicking, (v) => v > 0), set: (on) => ({ beatEffects: { tremoloPicking: on ? 1 : 0 } }) },
     { run: "tremoloPicking", name: () => m.signTremolo() },
   ),
+  sign("fadeIn", () => m.paletteFadeIn(), beatKind("fade", "in"), { name: () => m.signFadeIn() }),
+  sign("fadeOut", () => m.paletteFadeOut(), beatKind("fade", "out"), { name: () => m.signFadeOut() }),
+  sign("volumeSwell", () => m.paletteVolumeSwell(), beatKind("fade", "swell"), { name: () => m.signVolumeSwell() }),
 ];
 
 const moreEffects: Item[] = [

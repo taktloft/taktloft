@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Taktloft contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { m } from "../i18n";
 import { shortcutCommands } from "../shortcuts";
 import metadata from "./settings.json";
-import { searchSettings, SETTING_GROUPS, SETTINGS, showGroupWhen } from "./settings";
+import { lastCountIn, searchSettings, SETTING_GROUPS, SETTINGS, setSetting, showGroupWhen } from "./settings";
 import { CURSOR_FIELDS, SELECTION_FIELDS } from "./statusbar";
 
 describe("settings.json", () => {
@@ -56,5 +56,26 @@ describe("searchSettings", () => {
     expect(ids("pre-releases")).toEqual([]);
     showGroupWhen("updates", () => true);
     expect(SETTING_GROUPS.map((g) => g.id)).toContain("updates");
+  });
+});
+
+describe("the count-in's button (#826)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("switches on again with the bars it had", () => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => void kept.set(key, value),
+      removeItem: (key: string) => void kept.delete(key),
+    });
+    expect(lastCountIn()).toBe(1);
+    setSetting("countIn", 3);
+    setSetting("countIn", 0);
+    expect(lastCountIn()).toBe(3);
+    setSetting("countIn", 0);
+    expect(lastCountIn()).toBe(3);
+    kept.set("countInBars", "0");
+    expect(lastCountIn()).toBe(1);
   });
 });
