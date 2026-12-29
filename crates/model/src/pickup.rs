@@ -79,6 +79,8 @@ impl Score {
             wanted.contains(&(index - 1))
         });
         let now = self.bar_length(0);
+        let master = self.master_bars.first();
+        let full = master.map_or(Rational::ZERO, |b| b.time_signature.bar_length());
         let staves = self.tracks.iter_mut().flat_map(|t| &mut t.staves);
         let mut bars = staves.filter_map(|s| s.bars.first_mut());
         match now.cmp(&length) {
@@ -91,9 +93,24 @@ impl Score {
                 }
             }
             Ordering::Less => {
-                let mut voices = bars.flat_map(|b| &mut b.voices);
-                if let Some(voice) = voices.find(|v| v.length() == now) {
-                    voice.beats.extend(rests(length - now));
+                let voices = bars.flat_map(|b| &mut b.voices);
+                let mut voices: Vec<_> = voices.filter(|v| !v.length().is_zero()).collect();
+                // A voice that rests for a whole bar says nothing: one with notes has to, or all
+                // are filled up, so that none says less.
+                if length == full {
+                    let sounds = |v: &&mut Voice| !v.beats.iter().all(is_silent);
+                    if voices.iter().any(sounds) {
+                        voices.retain(sounds);
+                        voices.sort_by_key(|v| std::cmp::Reverse(v.length()));
+                        voices.truncate(1);
+                    }
+                } else {
+                    let longest = voices.into_iter().find(|v| v.length() == now);
+                    voices = longest.into_iter().collect();
+                }
+                for voice in voices {
+                    let beats = rests(length - voice.length());
+                    voice.beats.extend(beats);
                 }
             }
         }
@@ -338,6 +355,34 @@ mod tests {
         assert_eq!(beats(&shorter, 0), [(Whole, 0, false)]);
         assert_eq!(beats(&shorter, 1), [(Quarter, 0, true), (Eighth, 0, false)]);
         assert!(part(&[]).tracks.is_empty());
+    }
+
+    /// A pickup as long as its meter: rests for the whole bar don't say so.
+    #[test]
+    fn a_part_keeps_a_pickup_that_fills_its_meter() {
+        let mut ids = IdGen::default();
+        let tracks: [&[(NoteValue, bool)]; 5] = [
+            &[(Whole, true)],
+            &[(Quarter, false)],
+            &[(Half, false)],
+            &[(Eighth, true)],
+            &[(Quarter, true)],
+        ];
+        let whole = band(&mut ids, &tracks);
+        let lengths = |wanted: &[usize]| -> Vec<Rational> {
+            let mut part = whole.clone();
+            part.keep_tracks(wanted);
+            assert_eq!(part.bar_length(0), Rational::ONE, "{wanted:?}");
+            let bars = part.tracks.iter().map(|t| &t.staves[0].bars[0]);
+            bars.map(|b| b.voices[0].length()).collect()
+        };
+        let (half, eighth) = (Rational::new(1, 2), Rational::new(1, 8));
+        // Only rests: all of them are filled up.
+        assert_eq!(lengths(&[1]), [Rational::ONE]);
+        assert_eq!(lengths(&[1, 2]), [Rational::ONE, Rational::ONE]);
+        // The longest voice with notes is filled up, also if one with rests is longer.
+        assert_eq!(lengths(&[2, 3]), [half, Rational::ONE]);
+        assert_eq!(lengths(&[2, 3, 4]), [half, eighth, Rational::ONE]);
     }
 
     #[test]
