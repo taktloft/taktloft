@@ -113,15 +113,15 @@ fn fixtures() -> Vec<(String, Score)> {
 }
 
 /// What the formats before Guitar Pro 7 say differently, or not at all: which instrument it is,
-/// the name of a sound that is only a General MIDI program, and that drums have no tab.
+/// the sound where only a General MIDI program says it, and that drums have no tab.
 fn as_guitar_pro_7(score: &mut Score) {
     let fitted = fit(score.clone(), None).score;
     for (track, fitted) in score.tracks.iter_mut().zip(fitted.tracks) {
         let (own, new) = (&mut track.instrument, fitted.instrument);
         own.gp_type = new.gp_type;
         if own.gp_sound.soundbank.is_empty() {
-            own.gp_sound.name = new.gp_sound.name;
-            own.gp_sound.category = new.gp_sound.category;
+            own.gp_sound = new.gp_sound;
+            own.pickup = new.pickup;
         }
         own.gp_sound.mixer_volume.get_or_insert(0.8);
         own.gp_sound.mixer_pan.get_or_insert(0.0);

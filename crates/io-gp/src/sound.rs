@@ -70,6 +70,50 @@ pub fn pickup(sound: &GpSound, bass: bool) -> Option<Pickup> {
     }
 }
 
+/// The Guitar Pro sound of an electric guitar that has none, only its General MIDI program and
+/// the pickup it plays with: a guitar with that pickup, and the amp chain Guitar Pro gives the
+/// program. Left to itself, Guitar Pro takes the neck pickup of a Stratocaster when it saves the
+/// file (#835). `None` for programs that are no electric guitar.
+pub fn electric_guitar(program: u8, pickup: Pickup) -> Option<GpSound> {
+    let (path, effects): (_, &[&str]) = match program {
+        26 => ("Jazz", &["A02_ComboAmericanClean"]),
+        27 | 28 | 31 => ("Clean", &["A01_ComboTop30", "E30_EqGEq"]),
+        29 => (
+            "Overdrive",
+            &[
+                "E03_OverdriveScreamer",
+                "A05_StackBritishVintage",
+                "E30_EqGEq",
+            ],
+        ),
+        30 => (
+            "Distortion",
+            &[
+                "E03_OverdriveScreamer",
+                "A06_StackBritishStack",
+                "E30_EqGEq",
+            ],
+        ),
+        _ => return None,
+    };
+    let (bank, setting) = match pickup {
+        Pickup::NeckHumbucker => ("Classic-Guitar", 0),
+        Pickup::BridgeHumbucker => ("Classic-Guitar", 2),
+        Pickup::NeckSingleCoil => ("Strat-Guitar", 0),
+        Pickup::NeckMiddle => ("Strat-Guitar", 1),
+        Pickup::MiddleSingleCoil => ("Strat-Guitar", 2),
+        Pickup::BridgeMiddle => ("Strat-Guitar", 3),
+        Pickup::BridgeSingleCoil => ("Strat-Guitar", 4),
+    };
+    Some(GpSound {
+        soundbank: bank.to_string(),
+        category: format!("Stringed/Electric Guitars/{path} Guitar"),
+        pickup_setting: Some(setting),
+        effects: effects.iter().map(|e| e.to_string()).collect(),
+        ..GpSound::default()
+    })
+}
+
 /// Sound banks of acoustic instruments, whatever the track calls itself.
 fn is_acoustic(bank: &str) -> bool {
     ["Steel", "Nylon", "Banjo", "Ukulele", "Mandolin"]
@@ -120,6 +164,19 @@ mod tests {
         let mut none = sound("Strat-Guitar", "", 0);
         none.pickup_setting = None;
         assert_eq!(pickup(&none, false), None);
+    }
+
+    #[test]
+    fn an_electric_guitar_keeps_its_pickup() {
+        for program in 26..=31 {
+            for (name, own) in Pickup::ALL {
+                let sound = electric_guitar(program, own).unwrap();
+                assert_eq!(pickup(&sound, false), Some(own), "{program} {name}");
+            }
+        }
+        for program in [24, 25, 32, 33, 48] {
+            assert_eq!(electric_guitar(program, Pickup::BridgeHumbucker), None);
+        }
     }
 
     #[test]

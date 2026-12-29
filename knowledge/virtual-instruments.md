@@ -257,7 +257,8 @@ fixed in our copy).
   Vel* is 0 dB and Expression isn't routed. With *Amp Vel* at −24 dB the same song goes from −38.3
   (*ppp*) to −19.9 dB (*fff*); with Expression routed to *VCA Gain* (24 dB) crescendo and fade are heard.
 - **Expression starts at 0 in Surge**, not at 127: until the first CC 11 comes, a patch with Expression on
-  the gain plays 24 dB too soft. We send CC 11 only for swells and fades. **verified** (same measurement).
+  the gain plays 24 dB too soft. Since #834 we send full
+  expression before the first note, which cures it. **verified** (same measurement).
 
 ## Open questions
 

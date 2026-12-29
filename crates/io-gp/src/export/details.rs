@@ -602,9 +602,10 @@ fn what_the_format_cannot_hold_is_noted() {
                     s.mixer.sounds.push((s.tracks[0].id, sound));
                 },
                 |s| {
-                    let own = &mut s.tracks[0].instrument.pickup;
-                    let other = Pickup::ALL.iter().map(|p| p.1);
-                    *own = other.into_iter().find(|&p| Some(p) != *own);
+                    // A bass by its General MIDI program has no place for a pickup.
+                    let instrument = &mut s.tracks[0].instrument;
+                    instrument.midi_program = 33;
+                    instrument.pickup = Some(Pickup::BridgeSingleCoil);
                 },
                 |s| {
                     let instrument = &mut s.tracks[0].instrument;

@@ -311,7 +311,8 @@ We had no way to try these: they need other programs, devices or your ears.
 - [ ] Volume, pan, mute and tempo that you changed in Taktloft are the same there.
 - [ ] Bar 8 of the test song: open **Brush** on both chords. The first is on the beat, the second before it
       (#820).
-- [ ] Save the file in Guitar Pro and open that here: still the same song.
+- [ ] Save the file in Guitar Pro and open that here: still the same song, and an electric guitar sounds the
+      same here before and after (#835). In Guitar Pro it plays a humbucker guitar ("Classic-Guitar").
 - [ ] Your own Guitar Pro 3, 4 and 6 files look and sound here as they do there: above all drums (toms, which
       of the two crashes; also the two drum tabs of #163), texts, tremolo picking and trills (#743).
 
@@ -332,6 +333,7 @@ We had no way to try these: they need other programs, devices or your ears.
 **Your ears and your songs**
 
 - [ ] The swells of bars 29–38 sound natural; try one with a distorted guitar and with an instrument plugin.
+- [ ] A plugin whose volume follows expression (CC 11) is not too quiet before the first swell (#834).
 - [ ] A few of your own songs: the pages, a PDF and a part look right, and nothing is slow. (A song with
       200,000 notes and 71 pages needs about 18 seconds before it prints.)
 - [ ] Copying and pasting between Taktloft and other programs, in the Windows and the Linux program.
