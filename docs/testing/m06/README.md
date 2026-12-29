@@ -41,7 +41,7 @@ The rhythm guitar has a line of slashes only; the drums have slashes in bars 14 
 
 ## Most important first
 
-- [ ] **1. Look:** choose **Pages, one below the other** in the dropdown right of **View**. Eight pages.
+- [ ] **1. Look:** choose **Pages, one below the other** in the dropdown right of **View**. Nine pages.
       Nothing overlaps, and no bar line or note is red. (Known: the line on page 3 has no bar line at
       its right end, #777.)
 - [ ] **2. Listen:** play the whole song from the pickup. Bars 9–12 come twice, then 9–11 and 13; after

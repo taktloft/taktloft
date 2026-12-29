@@ -27,6 +27,7 @@
   "practiceNow": "Time {pass} of {passes}, then {next} %.",
   "practiceNowLast": "The last speed: it goes on until you stop.",
   "practiceCountIn": "Count-in",
+  "countInTooltip": "Count in before the music starts. How many bars it counts is set in the speed button's menu.",
   "practiceOff": "Off",
   "practiceBars": "bars",
   "practiceSilent": "Silent (only shown)",

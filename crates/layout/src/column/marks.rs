@@ -22,8 +22,11 @@ const BOX_PAD: f32 = 0.25;
 const GOLPE_SIZE: f32 = MUSIC * 0.8;
 /// Gap kept between two labels of one lane.
 const LABEL_GAP: f32 = 0.35;
-/// Height of a fade's hairpin where it is open.
-const HAIRPIN: f32 = 0.8;
+/// Height of a fade's wedge at its thick end, and the bars it is filled with: they overlap a
+/// little there.
+const WEDGE: f32 = 0.8;
+const WEDGE_BAR: f32 = 0.13;
+const WEDGE_BARS: u8 = 8;
 /// How far the whammy bar's curve moves per whole tone, and the limits it is kept in.
 const WHAMMY_PER_TONE: f32 = 0.55;
 const WHAMMY_UP: f32 = 0.9;
@@ -151,25 +154,29 @@ impl Builder<'_, '_> {
             let from = moment.x - 0.3;
             let to = moments.get(k + 1).map_or(width - 0.6, |m| m.x - 0.6);
             if to > from + 0.8 {
-                self.hairpin(fade, from, to, baseline - 0.4);
+                self.wedge(fade, from, to, baseline - 0.4);
             }
         }
     }
 
-    /// A fade as a hairpin: a fade in opens, a fade out closes, a swell does both.
-    fn hairpin(&mut self, fade: Fade, from: f32, to: f32, y: f32) {
-        let half = HAIRPIN / 2.0;
+    /// A fade as a filled wedge, which can't be taken for a hairpin (#828): a fade in grows, a
+    /// fade out shrinks, a swell does both. Filled with bars that fan out from the point.
+    fn wedge(&mut self, fade: Fade, from: f32, to: f32, y: f32) {
         let mid = (from + to) / 2.0;
-        let mut open = |x1: f32, h1: f32, x2: f32, h2: f32| {
-            self.display.line(x1, y - h1, x2, y - h2, LINE, color::INK);
-            self.display.line(x1, y + h1, x2, y + h2, LINE, color::INK);
-        };
-        match fade {
-            Fade::In => open(from, 0.0, to, half),
-            Fade::Out => open(from, half, to, 0.0),
-            Fade::VolumeSwell => {
-                open(from, 0.0, mid, half);
-                open(mid, half, to, 0.0);
+        let reach = (WEDGE - WEDGE_BAR) / 2.0;
+        for k in 0..WEDGE_BARS {
+            let at = y - reach + 2.0 * reach * f32::from(k) / f32::from(WEDGE_BARS - 1);
+            let mut bar = |x1: f32, y1: f32, x2: f32, y2: f32| {
+                self.display.beam(x1, y1, x2, y2, WEDGE_BAR, color::INK);
+            };
+            match fade {
+                Fade::In => bar(from, y, to, at),
+                Fade::Out => bar(from, at, to, y),
+                Fade::VolumeSwell => {
+                    bar(from, y, mid, at);
+                    // Without the overlap a hairline shows between the halves.
+                    bar(mid - 0.05, at, to, y);
+                }
             }
         }
     }

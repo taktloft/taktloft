@@ -118,6 +118,47 @@ fn trills_slaps_fades_and_the_whammy_bar_get_their_lanes() {
     );
 }
 
+/// The quads of `after` that `before` doesn't have.
+fn new_quads(before: &Score, after: &Score) -> Vec<crate::display::QuadItem> {
+    let quads = |score: &Score| all_columns(score).column(0).unwrap().display.quads.clone();
+    let old = quads(before);
+    quads(after)
+        .into_iter()
+        .filter(|q| q.kind == crate::display::quad_kind::BEAM && !old.contains(q))
+        .collect()
+}
+
+#[test]
+fn a_fade_is_a_filled_wedge_from_a_point() {
+    let plain = guitar_score(1);
+    // Top and bottom of the wedge at its left and right end.
+    let ends = |fade: model::Fade| {
+        let mut score = plain.clone();
+        first_beat(&mut score).marks.fade = Some(fade);
+        let bars = new_quads(&plain, &score);
+        let at = |x: f32| {
+            let ys = bars.iter().flat_map(|b| {
+                [(b.x1, b.y1), (b.x2, b.y2)]
+                    .into_iter()
+                    .filter(move |p| (p.0 - x).abs() < 0.001)
+                    .flat_map(|p| [p.1 - b.thickness / 2.0, p.1 + b.thickness / 2.0])
+            });
+            let (top, bottom) = ys.fold((f32::MAX, f32::MIN), |(a, b), y| (a.min(y), b.max(y)));
+            bottom - top
+        };
+        let left = bars.iter().map(|b| b.x1).fold(f32::MAX, f32::min);
+        let right = bars.iter().map(|b| b.x2).fold(f32::MIN, f32::max);
+        (at(left), at((left + right) / 2.0), at(right))
+    };
+    let close = |a: f32, b: f32| (a - b).abs() < 0.01;
+    let (left, _, right) = ends(model::Fade::In);
+    assert!(left < 0.2 && close(right, 0.8), "{left} {right}");
+    let (left, _, right) = ends(model::Fade::Out);
+    assert!(close(left, 0.8) && right < 0.2, "{left} {right}");
+    let (left, middle, right) = ends(model::Fade::VolumeSwell);
+    assert!(left < 0.2 && close(middle, 0.8) && right < 0.2);
+}
+
 #[test]
 fn a_ring_break_splits_the_let_ring_line_and_starts_a_new_label() {
     let mut score = guitar_score(1);

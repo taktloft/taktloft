@@ -5,7 +5,7 @@
 
 import { reconcile } from "solid-js/store";
 import { setMusicPlaying, tellOutputProblem } from "../app/audiooutput";
-import { onSetting, setSetting, settingValue } from "../app/settings";
+import { lastCountIn, onSetting, setSetting, settingValue } from "../app/settings";
 import type { AppStore } from "../app/store";
 import type { Id } from "../bridge/protocol";
 import type { PlaybackStatus, Transport } from "../bridge/transport";
@@ -17,6 +17,7 @@ import type { Cursor, ScoreView, SelectionState } from "../view";
 import {
   backButton,
   canvas,
+  countInBox,
   loopButton,
   metronomeBox,
   playbackStatus,
@@ -196,6 +197,9 @@ export function installPlayback(transport: Transport, view: ScoreView, app: AppS
   metronomeBox.checked = settingValue<boolean>("metronome");
   onSetting<boolean>("metronome", (on) => (metronomeBox.checked = on));
   metronomeBox.addEventListener("change", () => setSetting("metronome", metronomeBox.checked));
+  countInBox.checked = settingValue<number>("countIn") > 0;
+  onSetting<number>("countIn", (bars) => (countInBox.checked = bars > 0));
+  countInBox.addEventListener("change", () => setSetting("countIn", countInBox.checked ? lastCountIn() : 0));
 
   /** Space and the play button: plays from the cursor (see `playStart`); while playing,
    * pauses with the cursor on the beat that was playing. */

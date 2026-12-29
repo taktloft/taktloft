@@ -19,7 +19,7 @@ use std::path::Path;
 
 use layout::svg::{LIGHT, Svg};
 use layout::{Layout, Options};
-use model::{Amount, Choice, Paper, Score, Switch, TextStyle};
+use model::{Amount, Choice, Fade, Hairpin, NoteValue, Paper, Score, Switch, TextStyle};
 
 /// How far a coordinate may be off, in staff spaces: rounding to hundredths can go the other
 /// way on another system.
@@ -70,6 +70,8 @@ enum Song {
     GuitarMarks,
     /// `fixtures/notation.rs`.
     Notation,
+    /// [`fades`].
+    Fades,
     /// `fixtures/tuplets.rs`.
     Tuplets,
     /// The demo song with another stylesheet.
@@ -113,6 +115,12 @@ const CASES: &[Case] = &[
         name: "texts-and-feels",
         song: Song::Notation,
         part: Part::Systems(110.0, 0..4),
+    },
+    // Fades beside a crescendo, on long and short notes.
+    Case {
+        name: "fades",
+        song: Song::Fades,
+        part: Part::Systems(90.0, 0..1),
     },
     // A page on paper: the title block, the list of chords, the header and footer and the
     // names of the tracks, with the notation switches the other way than usual.
@@ -203,6 +211,7 @@ fn score(case: &Case) -> Score {
         Song::Graces => return graces::score(),
         Song::GuitarMarks => return guitar_marks::score(),
         Song::Notation => return notation::score(),
+        Song::Fades => return fades(),
         Song::Tuplets => return tuplets::score(),
         Song::Styled => return styled(),
         Song::Divided => return divided(),
@@ -212,6 +221,34 @@ fn score(case: &Case) -> Score {
         .join(file);
     let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     io_gp::import(&bytes).unwrap().score
+}
+
+/// Bars of half, quarter and eighth notes: a fade in, a fade out, a swell and a crescendo.
+fn fades() -> Score {
+    let mut score = notation::score();
+    score.master_bars.truncate(3);
+    score
+        .master_bars
+        .iter_mut()
+        .for_each(|bar| bar.free_time = false);
+    let bars = &mut score.tracks[0].staves[0].bars;
+    bars.truncate(3);
+    let values = [NoteValue::Half, NoteValue::Quarter, NoteValue::Eighth];
+    let mut fades = [Fade::In, Fade::Out, Fade::VolumeSwell].into_iter().cycle();
+    for (bar, (value, count)) in bars.iter_mut().zip(values.into_iter().zip([2, 4, 8])) {
+        let beats = &mut bar.voices[0].beats;
+        beats.truncate(count);
+        for (k, beat) in beats.iter_mut().enumerate() {
+            beat.duration.value = value;
+            beat.text = String::new();
+            if k == 3 {
+                beat.marks.hairpin = Some(Hairpin::Crescendo);
+            } else {
+                beat.marks.fade = fades.next();
+            }
+        }
+    }
+    score
 }
 
 /// The demo song on a small page, with as much as possible not as usual.

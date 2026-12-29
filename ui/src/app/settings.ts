@@ -60,6 +60,15 @@ const SCORE_RANGE = [25, 500] as const;
 /** How many bars the count-in can have. */
 export const COUNT_INS = [0, 1, 2, 3, 4];
 
+function loadCountIn(): number {
+  return stored("countIn") === "true" ? 1 : storedNumber("countIn", (n) => COUNT_INS.includes(n), 0);
+}
+
+/** The bars the count-in had when it was last switched off: what its button switches on again. */
+export function lastCountIn(): number {
+  return storedNumber("countInBars", (n) => n > 0 && COUNT_INS.includes(n), 1);
+}
+
 /**
  * Sizes saved before #350 count from the unscaled size (100 % = 100 %); today 100 % is smaller.
  * The key says the sizes are in today's unit; without it, what is stored is converted once, so
@@ -302,8 +311,11 @@ const BEHAVIOUR: Record<string, Behaviour> = {
     type: "number",
     options: () => COUNT_INS.map((n) => ({ value: n, label: () => (n === 0 ? m.settingsCountInOff() : n === 1 ? m.settingsCountInOne() : m.settingsCountInMany({ bars: n })) })),
     // "true": it was on or off before it had a number of bars.
-    load: () => (stored("countIn") === "true" ? 1 : storedNumber("countIn", (n) => COUNT_INS.includes(n), 0)),
-    save: (value) => store("countIn", value === 0 ? null : String(value)),
+    load: loadCountIn,
+    save: (value) => {
+      if (value === 0 && loadCountIn() > 0) store("countInBars", String(loadCountIn()));
+      store("countIn", value === 0 ? null : String(value));
+    },
   },
   speed: {
     type: "range",
