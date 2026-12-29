@@ -208,7 +208,7 @@ await page.evaluate(() => window.taktloft.dock.api.getPanel("inspector").group.a
 await showTab("note");
 await showTab("track");
 await line("track.mix").click();
-await popover.locator('[role="slider"]').first().click({ button: "right" });
+await popover.locator('.pan-row [role="slider"]').click({ button: "right" });
 check(await poll(() => reachable(".value-editor"), 5000), "the value editor opened from a box lies over it");
 await page.keyboard.press("Escape");
 check((await page.locator(".value-editor").count()) === 0 && (await popover.count()) === 1, "Escape closes the value editor, not the box");
