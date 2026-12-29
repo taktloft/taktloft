@@ -86,6 +86,7 @@ impl Listener<'_> {
         if !self.heard.fit(&mut voices) {
             return Vec::new();
         }
+        self.straighten(&mut voices);
         voices.retain(|v| v.string.is_none() || v.spread < SURE);
         voices
     }

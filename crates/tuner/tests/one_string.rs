@@ -156,6 +156,25 @@ fn says_nothing_about_silence_noise_and_hum() {
     }
 }
 
+/// A stiff string's higher partials lie far from the multiples, one beside the next one's place.
+#[test]
+fn hears_a_stiff_string() {
+    let tuning = TUNINGS[0].1;
+    let off = -40.25790313678985;
+    let own = FakeString {
+        level: 0.0538506408509365,
+        stiffness: 0.0002748987819690155,
+        decay: 0.9760243287641471,
+        pick: 0.10841988730788804,
+        at: 0.2,
+        ..FakeString::new(pitch(tuning[5], 440.0) * (off / 1200.0_f64).exp2())
+    };
+    let sound = strum(RATE, 1.6, &[own], 4.932844793987451e-5, 0.0, 41291);
+    let (heard, other) = listen(tuning, &sound, 5);
+    let right = heard[5].is_some_and(|r| (r.cents - off).abs() < 0.5);
+    assert!(right && !other, "{heard:?}");
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(48))]
 

@@ -307,7 +307,7 @@ impl Listener<'_> {
 
     /// Tries other stiffnesses for strings whose partials don't fit in one row: a wrong start
     /// puts the higher ones on the neighbours of their peaks.
-    fn straighten(&self, voices: &mut Vec<Voice>) {
+    pub(crate) fn straighten(&self, voices: &mut Vec<Voice>) {
         let cost = |voices: &[Voice]| {
             let strain: f64 = voices
                 .iter()
