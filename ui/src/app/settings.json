@@ -42,6 +42,7 @@
     {"id": "outputBuffer", "group": "output", "label": "settingsOutputBuffer", "hint": "settingsOutputBufferHint", "default": 0, "shown": "audioBufferAutomatic"},
     {"id": "inputDevice", "group": "input", "label": "settingsInputDevice", "hint": "settingsInputDeviceHint", "default": "system", "shown": "audioDefault"},
     {"id": "tunerReference", "group": "tuner", "label": "settingsTunerReference", "hint": "settingsTunerReferenceHint", "default": 440, "unit": "Hz"},
+    {"id": "tunerOneString", "group": "tuner", "label": "settingsTunerOneString", "hint": "settingsTunerOneStringHint", "default": true},
     {"id": "metronome", "group": "metronome", "label": "settingsMetronome", "hint": "settingsMetronomeHint", "default": false},
     {"id": "metronomeVolume", "group": "metronome", "label": "metronomeVolume", "default": 0, "unit": "dB"},
     {"id": "beatLights", "group": "metronome", "label": "settingsBeatLights", "hint": "settingsBeatLightsHint", "default": true},

@@ -30,6 +30,9 @@ guitar with a capo, a bass with 5 strings, a piano and drums.
 
 ## Tuning, with a real instrument
 
+- [ ] **One string** (at the top) is on. Play each string alone, the low E first: only its row gets a value,
+      also while the others ring along, and it is the right row every time (#827).
+- [ ] Switch **One string** off for the next points.
 - [ ] Track 1: strum all six open strings. Within about a second every row shows a number, and ✓ or an
       arrow. Compare with another tuner: they agree within 2 cents.
 - [ ] Turn one string down a little and strum: only its row changes, with **↑ up**.

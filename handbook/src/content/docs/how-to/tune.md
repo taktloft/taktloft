@@ -2,19 +2,29 @@
 # SPDX-FileCopyrightText: 2026 Taktloft contributors
 # SPDX-License-Identifier: CC-BY-4.0
 title: Tune your instrument
-description: The tuner listens to your guitar or bass and shows for every string how far it is off, all at once after a strum.
+description: The tuner listens to your guitar or bass, recognises the string you play and shows how far it is off.
 ---
 
 Press <kbd>F10</kbd> to open the **Tuner**, choose the [input](#choose-the-input) your instrument
-is plugged into, and strum all open strings once. Every string has a row that shows how many cents
-it is off:
+is plugged into, and play one open string. The tuner recognises which one it is; its row shows how
+many cents it is off:
 
 - **✓** and green: in tune, within 5 cents.
 - **↑ up**: too low, tune the string up.
 - **↓ down**: too high, tune it down.
 
-You can also play one string at a time. The panel stays open, and listens, until you close it. The
+The panel stays open, and listens, until you close it. The
 tuning fork in the rail and the search (<kbd>Ctrl</kbd>+<kbd>K</kbd>) open it too.
+
+## One string or all at once
+
+**One string** at the top of the panel is on to begin with: the tuner looks for a single note, the one
+you play, and strings that ring along don't get a value. That is the surest way, above all for low
+strings.
+
+Switch it off to check the whole instrument with one strum: every string gets its value at the same
+time. The choice is remembered, and is also in the [settings](/getting-started/settings/#audio). In
+the smallest windows it is in the **…** menu.
 
 ## Which strings it shows
 
@@ -28,9 +38,9 @@ If the track has a capo, take yours off to tune: the rows are the open strings.
 
 - Let the strings ring for a second or two. When a string has faded, its last value stays for a few
   seconds, paler.
-- A string that can't be told apart from the others stays empty. Play it alone.
-- In a strum, a string is recognised up to about 80 cents from its note. If it is further off, play it
-  alone and bring it closer first.
+- A string is recognised up to 400 cents from its note, but as its neighbour once it is closer to that.
+- In a strum it is 80 cents, and a string that can't be told apart from the others stays empty: switch
+  **One string** on for it.
 - The bar ends at 50 cents; the number goes on.
 
 ## Choose the input

@@ -459,7 +459,7 @@ pub fn audio_inputs(app: &Arc<App>, _: &Request) -> Answer {
 
 /// What the tuner hears (`player::api::TunerStatus`) of the `strings` (MIDI notes) on the
 /// input `id` (named `name`; the system's default without), `channel` (from 0; all of them
-/// together without), with A4 at `a4` Hz. The first call opens the input; the panel asks again
+/// together without), with A4 at `a4` Hz; with `one`, of one string at a time. The first call opens the input; the panel asks again
 /// and again, and the input is closed by `tuner_stop` or when nobody asks any more.
 pub fn tuner(app: &Arc<App>, request: &Request) -> Answer {
     let text = |name| request.text(name).filter(|t| !t.is_empty());
@@ -482,6 +482,7 @@ pub fn tuner(app: &Arc<App>, request: &Request) -> Answer {
             .number("a4")
             .filter(|hz| (400.0..=480.0).contains(hz))
             .unwrap_or(440.0),
+        one: request.flag("one").unwrap_or(false),
     };
     Ok(Reply::Value(json!(lock(&app.tuner).listen(&wanted))))
 }

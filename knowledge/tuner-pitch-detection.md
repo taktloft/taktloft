@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-25
+updated: 2026-12-29
 area: audio
 ---
 
@@ -29,6 +29,11 @@ has been measured yet.
   [Sound on Sound, PolyTune](https://www.soundonsound.com/reviews/tc-electronic-polytune), checked 2026-12-25
 - Our detector with generated strings, 13 tunings: at most 0.44 % of the values shown are more than 2
   cents off, the worst 2.1 cents. **verified**: measured 2026-12-25 (`crates/tuner/tests/accuracy.rs`)
+- Listening for all strings, our detector also shows those that only ring along: with the others at a
+  tenth of the level of the string that is played, never that one alone (0 of 39 strings in 7 tunings).
+  Looking for one fundamental (`crates/tuner/src/one.rs`, #827) it is right for all 39, also with the
+  lows below 300 Hz weakened; at a fifth of the level for 36. **verified**: own measurement with
+  generated strings, 2026-12-29
 - cpal 0.18.2 has `PermissionDenied`, and ALSA maps to it; WASAPI's "access denied" becomes
   `BackendError`, so on Windows a blocked microphone looks like any other error. **verified**: cpal's
   source, 2026-12-25
@@ -48,3 +53,4 @@ has been measured yet.
 ## Changelog
 
 - 2026-12-25: created (research and measurements for the tuner, #202)
+- 2026-12-29: one string at a time (#827); note reviewed, the rest is as of 2026-12-25

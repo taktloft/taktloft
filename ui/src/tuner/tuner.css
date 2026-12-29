@@ -27,6 +27,20 @@ SPDX-License-Identifier: GPL-3.0-or-later
   gap: 8px;
 }
 
+.tuner-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.tuner-top button {
+  flex: none;
+  height: 24px;
+  padding: 0 10px;
+}
+
 .tuner-title {
   display: flex;
   flex-wrap: wrap;
@@ -193,6 +207,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
   gap: 16px;
 }
 
+.tuner[data-narrow="false"] .tuner-top {
+  flex: 1;
+}
+
 .tuner[data-narrow="false"] .tuner-input {
   flex: 0 1 380px;
 }
@@ -243,6 +261,14 @@ SPDX-License-Identifier: GPL-3.0-or-later
 /* Beside the score in a small window. */
 .tuner[data-tight="true"] {
   padding: 8px;
+}
+
+.tuner[data-tight="true"] .tuner-top {
+  flex-wrap: wrap;
+}
+
+.tuner[data-tight="true"] .tuner-title {
+  flex: 1 0 100%;
 }
 
 .tuner[data-tight="true"] .tuner-input {

@@ -73,6 +73,10 @@ const labels = () => page.$$eval("#tuner-input option", (os) => os.map((o) => o.
 const inputs = "No input|System default (Microphone)|Microphone|USB interface, input 1|USB interface, input 2";
 // The devices come in after the panel.
 await poll(async () => (await labels()).join("|") === inputs, { timeout: 5000 });
+const pressed = () => page.getAttribute("#tuner-one", "aria-pressed");
+check((await pressed()) === "true", "one string at a time to begin with");
+await page.click("#tuner-one");
+check((await pressed()) === "false", "a click, and it listens for all");
 check((await labels()).join("|") === inputs, "the inputs to choose from", await labels());
 await page.selectOption("#tuner-input", { label: "USB interface, input 1" });
 let now = await cents(6);
@@ -87,6 +91,17 @@ await shot("play");
 await devices(`strings=${encodeURIComponent("40:0,45:1,50:-2,55:2,59:3,64:-1")}`);
 await poll(async () => (await values()).every((v) => v.endsWith("✓")), { timeout: 20000 });
 check((await values()).every((v) => v.endsWith("✓")), "tuned: ✓ everywhere", await values());
+
+await devices("strings=45:12");
+await page.click("#tuner-one");
+await poll(async () => (await cents(1))[4] === 12, { timeout: 15000 });
+now = await values();
+check(/^\+1[123] ↓/.test(now[4]) && now.filter(Boolean).length === 1, "one string: only the one that is played", now);
+await shot("one");
+await load();
+await panel.waitFor();
+check((await pressed()) === "true", "it is remembered");
+await page.click("#tuner-one");
 
 // ---- The track ----------------------------------------------------------------------------------
 
@@ -190,6 +205,7 @@ await size("large-200", 1440, 900, 200);
 await size("tiny-320", 320, 256);
 await page.click("#tuner-options");
 check((await page.locator("#tuner-options-menu").innerText()).includes("USB interface, input 2"), "the smallest sheet has the inputs in a menu");
+check((await page.locator("#tuner-options-menu").innerText()).includes("One string"), "and the switch");
 await page.keyboard.press("Escape");
 
 check(errors.length === 0, "no page errors", errors);

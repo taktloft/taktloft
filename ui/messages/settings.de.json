@@ -45,6 +45,8 @@
   "settingsInputDeviceHint": "Darauf hört das Stimmgerät, und nur, solange es offen ist.",
   "settingsTunerReference": "Kammerton",
   "settingsTunerReferenceHint": "Das a′ (A4), nach dem das Stimmgerät stimmt",
+  "settingsTunerOneString": "Eine Saite nach der anderen",
+  "settingsTunerOneStringHint": "Das Stimmgerät hört auf die Saite, die du spielst. Aus: auf alle Saiten eines Anschlags zugleich.",
   "audioNoInput": "Kein Eingang",
   "audioInputChannel": "{device}, Eingang {channel}"
 }

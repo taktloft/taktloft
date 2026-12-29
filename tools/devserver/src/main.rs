@@ -91,8 +91,8 @@
 //!                                  plays there from now on (without: the system's default)
 //! POST /api/audio-output/test      plays a few notes; 409 while music plays
 //! GET  /api/audio-inputs           the input devices (`player::api::AudioInputs`)
-//! GET  /api/tuner?strings=40,45[&id=I&name=N][&channel=C][&a4=440]   what the tuner hears of
-//!                                  these strings (`player::api::TunerStatus`); the input is
+//! GET  /api/tuner?strings=40,45[&id=I&name=N][&channel=C][&a4=440][&one=1]
+//!                                  what the tuner hears of these strings (`player::api::TunerStatus`); the input is
 //!                                  open while this is asked again and again
 //! POST /api/tuner/stop             closes it
 //! GET  /api/mixer                  the mixer of the open song as JSON: {"master":dB,

@@ -315,8 +315,8 @@ export class HttpTransport implements Transport {
     if (!response.ok) throw new Error(await response.text());
     return (await response.json()) as AudioInputs;
   }
-  async tuner({ input, strings, a4 }: TunerRequest): Promise<TunerStatus> {
-    const params = new URLSearchParams({ strings: strings.join(","), a4: String(a4) });
+  async tuner({ input, strings, a4, one }: TunerRequest): Promise<TunerStatus> {
+    const params = new URLSearchParams({ strings: strings.join(","), a4: String(a4), one: one ? "1" : "0" });
     if (input) {
       params.set("id", input.id);
       params.set("name", input.name);

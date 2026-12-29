@@ -85,6 +85,8 @@ export interface TunerRequest {
   strings: number[];
   /** The concert pitch (A4) in Hz. */
   a4: number;
+  /** Listen for one string at a time instead of all at once. */
+  one: boolean;
 }
 
 /**
