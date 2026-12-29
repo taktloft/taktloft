@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-25
+updated: 2026-12-29
 area: sounds, audio
 ---
 
@@ -168,12 +168,30 @@ each finger ±11.6 ms (was ±4 ms), ±6 % strength, ±8 % position, ±0.1 depth 
 - Lagrange interpolation (5th order since 2026-12-18) for time-varying delays (smooth under
   modulation, unlike a Thiran allpass, which has transients when its delay changes).
 
-### Golpe and pick scrape (2026-12-25, #185; all values judgement, **unverified** by ear)
+### Golpe and pick scrape (golpe 2026-12-25, #185: judgement, **unverified** by ear; pick scrape 2026-12-29, #825: chosen by ear)
 
 - **Golpe:** filtered noise that dies in 12 to 20 ms plus two decaying resonances of the top: 98 and
   187 Hz for the thumb, 196 and 410 Hz for a finger. Peak 0.16 at full velocity.
-- **Pick scrape:** a burst per winding, at 6 to 30 times the open string's pitch (down: falling), in
-  noise; 8 ms in and out, peak 0.11. Guitar Pro doesn't play it, so there is nothing to compare with.
+- **Pick scrape:** a clean burst per winding with noise on top sounds like a sine wave or a finger
+  on the string, not like a pick (owner, by ear, 2026-12-29, #825). What real ones look like (own
+  measurement, 2026-12-29, **verified** for these recordings: Freesound
+  [161082](https://freesound.org/s/161082/), [334085](https://freesound.org/s/334085/),
+  [699014](https://freesound.org/s/699014/), previews, only measured, not used in Taktloft):
+  - a glide with many harmonics whose lines are grainy and broken up, at about 1 to 1.5 kHz for the
+    lowest; in 334085 a second, faint line at the bottom goes the other way. That fits the piece of
+    string on the bridge's side of the pick and the one on the nut's side (**our reading**);
+  - dense noise between the lines up to 5–7 kHz; 300–2000 Hz holds as much energy as 2–4 kHz;
+    spectral flatness from 0.8 to 6 kHz is −8 to −10 dB (the old sound: −11 to −13).
+  - Finger noise on wound strings: harmonics and level proportional to the speed, plus steady
+    lines from the string's longitudinal modes (Pakarinen, Penttinen, Bank, JASA 2007,
+    [abstract](https://research.aalto.fi/en/publications/analysis-of-handling-noises-on-wound-strings/),
+    2026-12-29, **reported**; full text not read).
+  - **Built (the owner's choice of three, by ear):** about 260 clicks of noise a second at uneven times
+    (±65 %) and strengths, a hand that moves unevenly, and rubbing at 0.35 of a light to middling click;
+    all of it rings in a delay line (0.91 left each time round) tuned from 3.5 to 17.5 times the open
+    string's pitch. The clearer version (less rubbing) and the dirtier one were not taken. The glide
+    stands 17 dB (clean) and 13 dB (distorted) out of the noise. Louder noise over the old clean
+    bursts, up to +9 dB, was a dead end.
 
 ### Measurements (own, 2026-11-11; `tonecheck tuning`, `tonecheck bench`, ADR 0005)
 
@@ -305,3 +323,4 @@ From outside (searched 2026-12-13):
 - 2026-12-17: snarl measured and explained (treble locked to the fundamental); dispersion filter replaced by a high-order design (Abel & Smith); cost updated
 - 2026-12-18: snarl stage 2: shelf-shaped loss filter (decay times measured against sampled guitars), 5th-order Lagrange, plain strings' stiffness per gauge; dispersion design limit and its cost measured; Snarl section moved to [guitar-snarl](guitar-snarl.md)
 - 2026-12-25: golpe and pick scrape added (#185)
+- 2026-12-29: pick scrape: the first sound judged wrong by ear, real recordings measured, a new one chosen (#825)
