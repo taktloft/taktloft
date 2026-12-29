@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-25
+updated: 2026-12-29
 area: sounds, audio
 ---
 
@@ -168,12 +168,11 @@ each finger ±11.6 ms (was ±4 ms), ±6 % strength, ±8 % position, ±0.1 depth 
 - Lagrange interpolation (5th order since 2026-12-18) for time-varying delays (smooth under
   modulation, unlike a Thiran allpass, which has transients when its delay changes).
 
-### Golpe and pick scrape (2026-12-25, #185; all values judgement, **unverified** by ear)
+### Golpe and pick scrape (golpe 2026-12-25, #185: judgement, **unverified** by ear)
 
 - **Golpe:** filtered noise that dies in 12 to 20 ms plus two decaying resonances of the top: 98 and
   187 Hz for the thumb, 196 and 410 Hz for a finger. Peak 0.16 at full velocity.
-- **Pick scrape:** a burst per winding, at 6 to 30 times the open string's pitch (down: falling), in
-  noise; 8 ms in and out, peak 0.11. Guitar Pro doesn't play it, so there is nothing to compare with.
+- **Pick scrape:** in [pick-scrape](pick-scrape.md).
 
 ### Measurements (own, 2026-11-11; `tonecheck tuning`, `tonecheck bench`, ADR 0005)
 
@@ -305,3 +304,4 @@ From outside (searched 2026-12-13):
 - 2026-12-17: snarl measured and explained (treble locked to the fundamental); dispersion filter replaced by a high-order design (Abel & Smith); cost updated
 - 2026-12-18: snarl stage 2: shelf-shaped loss filter (decay times measured against sampled guitars), 5th-order Lagrange, plain strings' stiffness per gauge; dispersion design limit and its cost measured; Snarl section moved to [guitar-snarl](guitar-snarl.md)
 - 2026-12-25: golpe and pick scrape added (#185)
+- 2026-12-29: pick scrape moved to [pick-scrape](pick-scrape.md), with a new sound (#825)
