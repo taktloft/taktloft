@@ -30,12 +30,23 @@ impl Engine {
         Some(left + x0 + (x1 - x0) * f)
     }
 
-    /// The same local x positions as playback, including fixed signatures and page stretch.
+    /// The same x positions as playback, including fixed signatures and page stretch, from the
+    /// left edge of each bar's column as the view has it.
     pub fn automation_grid(&self, first: usize, end: usize) -> String {
         let grid: Vec<_> = (first..end.min(first.saturating_add(512)))
-            .map(|i| self.time_anchors(i).unwrap_or_default())
+            .map(|i| self.shown_anchors(i).unwrap_or_default())
             .collect();
         serde_json::to_string(&grid).unwrap_or_else(|_| "[]".into())
+    }
+
+    fn shown_anchors(&self, bar: usize) -> Option<Vec<(f64, f32)>> {
+        let mut points = self.time_anchors(bar)?;
+        if self.layout.system_of(bar).is_some() {
+            // At a system's start the view's column leaves out the small clef.
+            let clef = self.layout.column_offset(bar) - self.layout.natural_offset(bar);
+            points.iter_mut().for_each(|p| p.1 = (p.1 - clef).max(0.0));
+        }
+        Some(points)
     }
 
     fn time_anchors(&self, bar: usize) -> Option<Vec<(f64, f32)>> {

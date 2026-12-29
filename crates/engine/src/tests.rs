@@ -189,6 +189,44 @@ fn the_playhead_moves_right_and_lands_on_beats() {
     assert_eq!(engine.playhead_x(10_000, 0.0), None);
 }
 
+/// The automation over the score is drawn from the columns' left edges, and its times stand
+/// where the playhead does: also at a system that starts with a new clef, which has it there
+/// in full size and not a second time after the bar line.
+#[test]
+fn automation_and_playhead_share_their_places() {
+    use model::{BarClef, Choice, Clef};
+    let mut score = crate::demo::score();
+    score.stylesheet.set_choice(Choice::ClefChanges, "after");
+    for staff in score.tracks.iter_mut().flat_map(|t| &mut t.staves) {
+        for (i, bar) in staff.bars.iter_mut().enumerate() {
+            let clef = if i % 2 == 0 { Clef::Treble } else { Clef::Bass };
+            bar.set_bar_clef(BarClef { clef, octave: None });
+        }
+    }
+    let mut engine = Engine::from_score(score).unwrap();
+    for mode in [crate::ViewMode::Page, crate::ViewMode::Horizontal] {
+        let _ = engine.view(80.0, mode);
+        let bars = 0..engine.document().score().master_bars.len().min(6);
+        let grid: Vec<Vec<(f64, f32)>> =
+            serde_json::from_str(&engine.automation_grid(bars.start, bars.end)).unwrap();
+        let mut moved = false;
+        for bar in bars {
+            let layout = engine.layout();
+            let left = layout.column_offset(bar);
+            moved |= left != layout.natural_offset(bar);
+            for &(at, x) in &grid[bar] {
+                let playhead = engine.playhead_x(bar, at).unwrap();
+                assert!(
+                    (left + x - playhead).abs() < 1e-3,
+                    "{mode:?}, bar {bar}, {at}: {} but {playhead}",
+                    left + x
+                );
+            }
+        }
+        assert_eq!(moved, mode == crate::ViewMode::Page, "a clef left out");
+    }
+}
+
 #[test]
 fn beats_are_found_by_onset_and_onsets_by_beat() {
     let engine = Engine::demo();
