@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-25
+updated: 2026-12-29
 area: formats
 ---
 
@@ -48,8 +48,9 @@ and `tremolo-vibrato.gp`, 2026-12-25; "manual" = the
 - Beat properties: `Rasgueado` with `<Rasgueado>ii_1</Rasgueado>` (18 patterns: fingers, `_1` even,
   `_2` short short long) and `VibratoWTremBar` with `<Strength>Slight|Wide</Strength>`. **verified**:
   test files. The stroke directions of *ppp* are our guess: **unverified**
-- Note: `<Vibrato>Slight|Wide</Vibrato>`; in `Slide`'s `<Flags>`, 64 = pick scrape towards the bridge,
-  128 = towards the neck. **verified**: test files
+- Note: `<Vibrato>Slight|Wide</Vibrato>`; in `Slide`'s `<Flags>`, 64 = pick scrape down,
+  128 = up. **verified**: test files; [alphaTab](https://github.com/CoderLine/alphaTab)'s importer, 2026-12-29.
+  Taktloft plays down as falling in pitch, towards the neck (#841)
 - `<Whammy>` counts 100 a whole tone, so a quarter tone is 25. **reported**: alphaTab
 - Guitar Pro plays golpes, but no pick scrapes ("only there for notation sake"). **reported**: manual
 - alphaTab draws a finger's golpe as an asterisk above the staff, a thumb's below; Guitar Pro's online
@@ -84,3 +85,4 @@ and `tremolo-vibrato.gp`, 2026-12-25; "manual" = the
 - 2026-12-25: slashes and guitar techniques added (#176, #185).
 - 2026-12-25: created for #177 and #178.
 - 2026-12-28: a guitar's clefs in Guitar Pro 8 (#823). Only that part reviewed.
+- 2026-12-29: the pick scrape's directions corrected: down is towards the neck (#841). Only that part reviewed.

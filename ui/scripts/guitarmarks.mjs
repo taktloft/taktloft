@@ -71,6 +71,14 @@ for (const [name, tiles, group, key, value, none] of [
   await named(name).click();
   check(`${name}: a second click takes it away`, (await read()) === none, await read());
 }
+// Up and down are the pitch's (#841).
+await openAll("effects");
+for (const [name, says] of [["Pick scrape down", "down, towards the neck"], ["Pick scrape up", "up, towards the bridge"]]) {
+  const title = await named(name).getAttribute("title");
+  check(`${name}: its tip says where it goes`, title?.includes(says), title);
+}
+await shot("scrapes");
+await page.keyboard.press("Escape");
 const slash = "Slash: show the rhythm without the notes";
 await tile(slash).click();
 check("the slash has a tile", (await inspect()).beats.slashed === true && (await pressed(slash)));
