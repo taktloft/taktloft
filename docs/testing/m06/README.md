@@ -95,7 +95,7 @@ pages above.
       **WASAPI, exclusive**. Nobody has run that yet. ([Settings](01-settings.md#audio-output-203))
 - [ ] **A real guitar and a real bass** in the tuner, through an interface and a microphone.
       ([Tuner](05b-tuner.md))
-- [ ] **How it sounds:** grace notes before the beat and on it, golpe, pick scrape and rasgueado were set by calculation; other speeds with
+- [ ] **How it sounds:** grace notes before the beat and on it, golpe and rasgueado were set by calculation; other speeds with
       **Taktloft Guitar** and with instrument plugins; how long the fermatas hold.
 - [ ] **Guitar Pro 8:** the test song and the `.gp` files of the topics. A few things are guesses there:
       which of two nested tuplets is the outer one, and the golpe with the thumb.
