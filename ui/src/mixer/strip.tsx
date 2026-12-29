@@ -36,6 +36,22 @@ export function ChannelIcon(props: { ch: Channel }): JSX.Element {
   );
 }
 
+/** The channel's icon on its colour: a click picks another colour. */
+export function ColorField(props: { app: AppStore; ch: Channel }): JSX.Element {
+  const c = routing();
+  return (
+    <label class="strip-color" title={m.mixChannelColor()}>
+      <ChannelIcon ch={props.ch} />
+      <input
+        type="color"
+        aria-label={m.mixChannelColor()}
+        value={channelColor(props.app, props.ch.id)}
+        onChange={(e) => void c.style([props.ch.id], { color: e.currentTarget.value })}
+      />
+    </label>
+  );
+}
+
 /** The window to type an exact volume or pan (a right-click on the fader or the knob). */
 export function channelEditor(app: AppStore, ch: Channel) {
   return createMixEditor({
@@ -57,6 +73,22 @@ const CLASSES: Record<Channel["kind"], string> = {
   output: "bus-strip instrument-out",
   master: "master-strip",
 };
+
+/** What a full strip says beside the name: a bus, an FX channel, a plugin's main output. */
+function Tag(props: { ch: Channel }) {
+  const c = routing();
+  const text = () => {
+    if (props.ch.kind === "fx") return m.mixTagFx();
+    if (props.ch.kind === "bus" || props.ch.kind === "drums") return m.mixTagBus();
+    // The strips of a plugin's other outputs count on from here.
+    return c.data().buses.some((b) => b.port?.track === props.ch.id) ? "1/2" : "";
+  };
+  return (
+    <Show when={text()}>
+      <small class="strip-tag">{text()}</small>
+    </Show>
+  );
+}
 
 /** How many inserts and sends a compact strip has. */
 function Badges(props: { ch: Channel }) {
@@ -132,11 +164,19 @@ export function Strip(props: { app: AppStore; id: number; followed: Followed; fu
       onDragOver={(e) => {
         if (id !== MAIN) overMove(e, id);
       }}
+      onDblClick={(e) => {
+        // A double click on a free part folds the channel, as one on its name does.
+        const free = !(e.target as Element).closest("button, input, select, label, [role=slider], .rack-slot");
+        if (free && c.foldable(id)) c.fold(id);
+      }}
       onDrop={(e) => {
         if (marker()?.at === id) void dropMove(e, app, c.reorder);
       }}
     >
       <div class="strip-name">
+        <Show when={id !== MAIN} fallback={<ChannelIcon ch={ch} />}>
+          <ColorField app={app} ch={ch} />
+        </Show>
         <button
           type="button"
           class="scribble"
@@ -151,8 +191,10 @@ export function Strip(props: { app: AppStore; id: number; followed: Followed; fu
             if (c.foldable(id)) c.fold(id);
           }}
         >
-          <ChannelIcon ch={ch} />
           <span class="scribble-name">{ch.name()}</span>
+          <Show when={props.full}>
+            <Tag ch={ch} />
+          </Show>
         </button>
         <Show when={c.foldable(id)}>
           <button

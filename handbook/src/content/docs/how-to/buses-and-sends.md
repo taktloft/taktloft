@@ -16,7 +16,7 @@ tracks share. Both are strips in the [mixer](/getting-started/mixer/).
 2. Right-click one of them, type a name for the bus and choose **Route to new bus**.
 
 The tracks stand next to their bus, tinted in its colour. The arrow beside the bus's name (or a
-double-click on the name) hides them and shows them again; they stay audible.
+double-click on the name or a free part of the strip) hides them and shows them again; they stay audible.
 
 For a single track choose the bus under **Output**. A bus can play into another bus; a choice
 that would make a loop can't be picked. **+ Bus** in the panel's header makes an empty bus.
@@ -32,7 +32,8 @@ bus, with the bus's effects.
 
 The tracks keep their own way to the master. For another track use **+ Send** and choose the FX
 channel. **Post** sends what comes after the fader, so the reverb gets quieter with the track;
-**Pre** sends the signal before the fader and pan.
+**Pre** sends the signal before the fader and pan. On a full strip **P** in front of the send
+switches between the two; it is lit for **Pre**.
 
 **Duck the bass under the kick:** put a compressor on the bass and send the kick to it; **+ Send**
 lists the plugins with a sidechain input too. On a Taktloft compressor choose **External** or

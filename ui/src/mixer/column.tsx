@@ -16,7 +16,7 @@ import { FaderRow, InputBlock, LevelField, OutputBlock, PanMuteSolo, SendBlock }
 import { createChannel } from "./channel";
 import { InsertRack } from "./inserts";
 import { routing } from "./routing";
-import { ChannelIcon, channelEditor } from "./strip";
+import { ChannelIcon, ColorField, channelEditor } from "./strip";
 
 /** The main line's distance from the column's left edge, and the lane of the pre-fader sends. */
 const LINE = 9;
@@ -96,21 +96,13 @@ export function ChannelColumn(props: {
       style={{ "--track-color": ch.kind === "master" ? "var(--primary)" : channelColor(app, id) }}
     >
       <header>
-        <ChannelIcon ch={ch} />
+        <Show when={ch.kind !== "master"} fallback={<ChannelIcon ch={ch} />}>
+          <ColorField app={app} ch={ch} />
+        </Show>
         <div>
           <b>{ch.name()}</b>
           <small>{ch.about()}</small>
         </div>
-        <Show when={ch.kind !== "master"}>
-          <input
-            class="strip-color"
-            type="color"
-            title={m.mixChannelColor()}
-            aria-label={m.mixChannelColor()}
-            value={channelColor(app, id)}
-            onChange={(e) => void c.style([id], { color: e.currentTarget.value })}
-          />
-        </Show>
         <Show when={props.onClose}>
           {(close) => (
             <button

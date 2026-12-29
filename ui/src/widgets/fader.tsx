@@ -170,7 +170,7 @@ export function Fader(props: FaderProps) {
   }
 
   return (
-    <div class="fader" classList={{ automated: props.display != null }}>
+    <div class="fader" classList={{ automated: props.display != null }} style={{ "--unity": String(dbToPos(0)) }}>
       <div class="fader-scale" aria-hidden="true">
         <For each={MARKS}>
           {([db, text]) => (

@@ -383,6 +383,21 @@
   position: relative;
 }
 
+.console .send-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
 /* The send's level as a line under it. */
 .send-row::after {
   position: absolute;
@@ -402,10 +417,26 @@
   font-variant-numeric: tabular-nums;
 }
 
-.send-pre {
-  color: var(--primary-text);
+.console .send-pre {
+  flex: none;
+  width: 16px;
+  min-width: 0;
+  height: 16px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
   font-size: 9.5px;
-  font-style: normal;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.console .send-pre[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--primary);
+  color: var(--on-primary);
 }
 
 .route-select {
@@ -449,6 +480,8 @@
   padding: 2px 5px 5px;
   border-radius: 8px;
   box-shadow: inset 0 2px 0 var(--track-line);
+  /* A double click folds the strip; it must not select its text. */
+  user-select: none;
 }
 
 .channel-strip.full {
@@ -458,6 +491,26 @@
 /* A drum, a separate output or a channel of a bus: tied to it by its colour. */
 .channel-strip[data-parent] {
   background: color-mix(in srgb, var(--family) 9%, transparent);
+}
+
+/* The fader's cap says what a channel is: a track, a bus, an FX channel or the master. */
+.console {
+  --cap-face: #ece9e6;
+  --cap-line: #57504c;
+}
+
+.channel-strip:is(.bus-strip, .drum-bus):not(.fx-strip, .instrument-out) {
+  --cap-line: #1f7fe0;
+}
+
+.channel-strip.fx-strip {
+  --cap-face: #d8392c;
+  --cap-line: #fff;
+}
+
+.channel-strip.master-strip {
+  --cap-face: #4a4543;
+  --cap-line: #ff5a4d;
 }
 
 .channel-strip.selected {
@@ -610,6 +663,12 @@
 
 .pan-row {
   position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.channel-strip.full .mute-solo {
+  gap: 2px;
 }
 
 .pan-row .auto-badge {
@@ -669,6 +728,23 @@
   transform: translateY(50%);
 }
 
+/* 0 dB: a line across, on compact strips too. */
+.fader::before {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--unity) * (100% - var(--cap)) + var(--cap) / 2);
+  width: 20px;
+  height: 1px;
+  background: var(--text);
+  opacity: 0.6;
+  content: "";
+}
+
+.fader-mark.unity {
+  color: var(--text);
+  font-weight: 600;
+}
+
 .fader-mark:is(.compact-hide:not(:nth-child(7)), .minor) {
   display: none;
 }
@@ -706,7 +782,7 @@
   width: 18px;
   height: var(--cap);
   border-radius: 6px;
-  background: var(--text);
+  background: var(--cap-face);
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
 }
 
@@ -715,8 +791,9 @@
   top: 5px;
   right: 3px;
   left: 3px;
-  height: 1px;
-  background: var(--bg3);
+  height: 2px;
+  margin-top: -0.5px;
+  background: var(--cap-line);
   content: "";
 }
 
@@ -918,29 +995,72 @@
 }
 
 .strip-color {
+  position: relative;
+  display: inline-flex;
   flex: none;
-  width: 18px;
-  height: 18px;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 50%;
-  background: none;
-  appearance: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--track-line) 24%, transparent);
   cursor: pointer;
 }
 
-.strip-color::-webkit-color-swatch-wrapper {
+.strip-color:hover {
+  background: color-mix(in srgb, var(--track-line) 45%, transparent);
+}
+
+.strip-color:focus-within {
+  outline: 2px solid var(--primary-text);
+  outline-offset: 1px;
+}
+
+.strip-color input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
   padding: 0;
+  opacity: 0;
+  cursor: pointer;
 }
 
-.strip-color::-webkit-color-swatch {
-  border: none;
-  border-radius: 50%;
+.strip-tag {
+  flex: none;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 9.5px;
+  font-weight: 600;
 }
 
-.strip-color::-moz-color-swatch {
-  border: none;
-  border-radius: 50%;
+.console :is(.pan-readout, .pan-input) {
+  box-sizing: border-box;
+  width: 28px;
+  height: 18px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  cursor: text;
+}
+
+.console .pan-readout:hover,
+.console .pan-input {
+  border-color: var(--border);
+  background: var(--bg0);
+  color: var(--text);
+}
+
+.console .pan-input[aria-invalid="true"] {
+  border-color: var(--danger);
 }
 
 /* Scrolls as a whole; the blocks keep their heights. */

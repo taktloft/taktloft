@@ -105,6 +105,36 @@ export function InputBlock(props: { ch: Channel; wide?: boolean }) {
   );
 }
 
+/** A send on a full strip: a click on it opens the channel's menu, P switches between before and
+ * after the fader. */
+function SmallSend(props: { send: Link }) {
+  const c = routing();
+  const pre = () => !!props.send.pre;
+  return (
+    <div class="send-row" style={{ "--fill": `${dbToPos(props.send.db) * 100}%` }}>
+      <button
+        type="button"
+        class="send-pre"
+        aria-pressed={pre()}
+        aria-label={m.mixPreOf({ name: c.label(props.send) })}
+        title={pre() ? m.mixPreHint() : m.mixPostHint()}
+        onClick={() => c.setSend(props.send, { pre: !pre() })}
+      >
+        {m.mixPreLetter()}
+      </button>
+      <button
+        type="button"
+        class="send-open"
+        title={`${c.label(props.send)}: ${dbText(props.send.db)} · ${pre() ? m.mixPre() : m.mixPost()}`}
+        onClick={(e) => c.show(e, props.send.from)}
+      >
+        <span>{sendName(c, props.send)}</span>
+        <b>{level(props.send.db)}</b>
+      </button>
+    </div>
+  );
+}
+
 /** Where a send goes: a bus, or an insert's sidechain input there. */
 function sendName(c: ReturnType<typeof routing>, s: Link): string {
   if (s.key === null) return c.name(s.to);
@@ -178,24 +208,7 @@ export function SendBlock(props: { ch: Channel; wide?: boolean }) {
       <Show when={props.ch.kind !== "master"} fallback={<span class="block-none">—</span>}>
         <For each={links()}>
           {(s) => (
-            <Show
-              when={props.wide}
-              fallback={
-                <button
-                  type="button"
-                  class="send-row"
-                  style={{ "--fill": `${dbToPos(s.db) * 100}%` }}
-                  title={`${c.label(s)}: ${dbText(s.db)} · ${s.pre ? m.mixPre() : m.mixPost()}`}
-                  onClick={(e) => c.show(e, s.from)}
-                >
-                  <span>{sendName(c, s)}</span>
-                  <Show when={s.pre}>
-                    <i class="send-pre">{m.mixPreShort()}</i>
-                  </Show>
-                  <b>{level(s.db)}</b>
-                </button>
-              }
-            >
+            <Show when={props.wide} fallback={<SmallSend send={s} />}>
               <WideSend send={s} />
             </Show>
           )}
@@ -269,6 +282,7 @@ export function PanMuteSolo(props: { app: AppStore; ch: Channel; editor: Editor 
               onLeave={props.app.actions.focusScore}
               onContextMenu={props.editor.open("pan")}
             />
+            <MixField pan value={ch().pan()} display={ch().shownPan()} onChange={setPan} />
             <AutoBadge on={ch().shownPan() !== null} pan />
           </div>
           <div class="mute-solo">

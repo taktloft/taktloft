@@ -104,6 +104,61 @@ check(await until(async () => (await column.count()) === 1), "the header's butto
 await page.locator(".master-strip .scribble").click();
 check(await until(async () => (await column.locator("header b").textContent()) === "Master"), "the master has a column too");
 
+// ---- What a strip says and sets by itself ---------------------------------------------------------
+
+await editRouting(`
+  r.buses.push({ id: 1000001, name: "Band", db: 0, pan: 0, mute: false }, { id: 1000002, name: "Room", db: 0, pan: 0, mute: false, fx: true });
+  r.sends = [...(r.sends ?? []), { from: 1, to: 1000002, key: null, db: -12, pre: false, group: false }];
+`);
+await strip(1000002).waitFor();
+const cap = (s) => s.locator(".fader-thumb").evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e, "::after").backgroundColor].join());
+const caps = [await cap(strip(1)), await cap(strip(1000001)), await cap(strip(1000002)), await cap(page.locator(".master-strip"))];
+check(new Set(caps).size === 4, "track, bus, FX channel and master have fader caps of their own", caps);
+check((await cap(strip(2))) === caps[0], "all tracks the same one");
+await strip(1).locator(".pan-readout").click();
+await strip(1).locator(".pan-input").fill("30 L");
+await page.keyboard.press("Enter");
+const panIs = (pan) => until(() => page.evaluate((pan) => Math.abs(window.taktloft.app.state.mixer.tracks[1].pan - pan) < 0.001, pan));
+check(await panIs(-0.3), "the number beside the pan knob can be typed");
+for (const [name, field] of [["Pan", ".pan-input"], ["Volume fader", ".db-input"]]) {
+  await strip(1).locator(".scribble").click({ button: "right" });
+  await page.locator("dialog.route-menu").getByRole("button", { name, exact: true }).click();
+  check(await until(() => strip(1).locator(field).evaluate((e) => e === document.activeElement)), `${name} in the channel's menu opens it`);
+  await page.keyboard.press("Escape");
+}
+await strip(1).locator(".strip-color input").evaluate((e) => {
+  e.value = "#123456";
+  e.dispatchEvent(new Event("change", { bubbles: true }));
+});
+check(await until(() => strip(1).evaluate((e) => e.style.getPropertyValue("--track-color") === "#123456")), "the icon's field sets the channel's colour");
+const folded = () => until(async () => (await mixer.locator(".drum-lane").count()) === 0);
+const kit = mixer.locator(".drum-bus");
+if ((await kit.locator(".strip-fold").getAttribute("aria-expanded")) === "false") await kit.locator(".strip-fold").click();
+await mixer.locator(".drum-lane").first().waitFor();
+await kit.locator(".mute").dblclick();
+check((await mixer.locator(".drum-lane").count()) > 0, "a double click on a button doesn't fold the drums");
+await kit.locator(".strip-foot").dblclick({ position: { x: 2, y: 2 } });
+check(await folded(), "a double click on a free part of the strip does");
+await page.evaluate(() => window.taktloft.dock.api.getPanel("mixer").api.maximize());
+await viewIs("full");
+const send = strip(1).locator(".send-pre");
+check((await send.getAttribute("aria-pressed")) === "false", "a full strip shows that a send is after the fader");
+await send.click();
+check(await until(async () => (await send.getAttribute("aria-pressed")) === "true"), "P sends before it");
+check((await page.locator("dialog.route-menu").count()) === 0, "without opening the menu");
+const tags = await mixer.locator(".channel-strip").evaluateAll((els) => Object.fromEntries(els.map((e) => [e.dataset.track, e.querySelector(".strip-tag")?.textContent ?? ""])));
+check(tags[1000001] === "BUS" && tags[1000002] === "FX" && tags[1] === "", "buses and FX channels say what they are", tags);
+const spilled = await mixer.locator(".pan-ms, .send-row, .strip-name").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => [e.className, e.scrollWidth, e.clientWidth]));
+check(spilled.length === 0, "nothing sticks out of its row", spilled);
+if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-full.png` });
+await page.evaluate(() => window.taktloft.dock.api.exitMaximizedGroup());
+await viewIs("compact");
+if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-compact.png` });
+await editRouting(`
+  r.buses = r.buses.filter((b) => b.id < 1000001);
+  r.sends = r.sends.filter((s) => s.to !== 1000002);
+`);
+
 // ---- The header ---------------------------------------------------------------------------------
 
 const words = () => page.locator(".mixer-head > button > span:last-child").first().isVisible();

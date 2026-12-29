@@ -26,6 +26,16 @@ export function RoutingMenu() {
           c.reveal(info.source);
           queueMicrotask(() => panel?.querySelector<HTMLElement>(`[data-rack="${info.source}"] ${selector}`)?.click());
         };
+        /** Types an exact volume or pan: on the channel's strip, or in its column where no strip is. */
+        const type = (e: MouseEvent, selector: string) => {
+          const panel = (e.currentTarget as HTMLElement).closest(".console");
+          const strip = info.source === MAIN ? ".master-strip" : `.channel-strip[data-track="${info.source}"]`;
+          const field = () =>
+            panel?.querySelector<HTMLElement>(`${strip} ${selector}`) ??
+            panel?.querySelector<HTMLElement>(`.channel-column ${selector}`);
+          c.open(undefined);
+          queueMicrotask(() => field()?.click());
+        };
         const bus = () => c.data().buses.find((b) => b.id === info.source);
         const destinations = () =>
           c
@@ -243,9 +253,9 @@ export function RoutingMenu() {
                     }}
                   </For>
                   <Show when={single()}>
-                    <button onClick={(e) => rack(e, ".db-readout")}>{m.mixFader()}</button>
+                    <button onClick={(e) => type(e, ".db-readout")}>{m.mixFader()}</button>
                     <Show when={!master}>
-                      <button onClick={(e) => rack(e, ".pan-readout")}>{m.mixPanKnob()}</button>
+                      <button onClick={(e) => type(e, ".pan-readout")}>{m.mixPanKnob()}</button>
                     </Show>
                   </Show>
                 </div>

@@ -39,12 +39,15 @@ In the order of the signal:
 - **Inserts:** the track's effects, in the order they run ([Add effect
   plugins](#add-effect-plugins)). On a guitar or bass the first is its amp,
   [**Taktloft Amp**](#the-amp).
-- **Pan**, from far left to far right.
+- **Pan**, from far left to far right. The number beside the knob is the position: click it and
+  type one.
 - **M** (mute) silences the track. **S** (solo) plays only the soloed tracks; several can be
   soloed, and <kbd>Alt</kbd>+click solos only this one. A track that is muted and soloed is
   heard. Solo doesn't silence the metronome, and neither changes which tracks the score shows.
 - **The fader:** the track's volume from −∞ to +10 dB, with most of its travel between −20 and
-  +10 dB, as on a real desk. The number under it is the level: click it and type a value.
+  +10 dB, as on a real desk. The number under it is the level: click it and type a value. The
+  fader's cap shows what the channel is: light with a dark line for a track, with a blue line for
+  a bus, red for an FX channel, dark with a red line for the master.
 - **Sends** and **Output:** where else the signal goes ([Group tracks with buses and
   sends](/how-to/buses-and-sends/)).
 
@@ -56,7 +59,7 @@ In the order of the signal:
 The **Master** has a fader for everything together, an input and inserts; no pan, mute or solo.
 
 **The colour:** each channel has one, in its icon and the line above its name; the score's track
-names and the track overview use it too. Click the round colour field in the column to change
+names and the track overview use it too. Click the icon on a strip or in the column to change
 it. Right-click a channel and choose **Colour tabs and notes** to tint its score as well.
 
 ## Faders and pan knobs

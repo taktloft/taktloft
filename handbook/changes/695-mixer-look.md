@@ -6,4 +6,4 @@ added: 2026-12-28
 area: sound
 ---
 
-The **mixer** shows full strips when there is room, and otherwise slim ones with one channel in full beside them. Its colours follow the theme. [Mix the tracks](/getting-started/mixer/)
+The **mixer** shows full strips when there is room, and otherwise slim ones with one channel in full beside them. Its colours follow the theme, and a fader's cap shows whether it is a track, a bus, an FX channel or the master. [Mix the tracks](/getting-started/mixer/)
