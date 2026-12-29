@@ -1,0 +1,284 @@
+/* SPDX-FileCopyrightText: 2026 Taktloft contributors */
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+
+/* The second round of mock-ups for #695: between a hardware desk and the plain look. The app's
+   tokens, plus the caps' own colours by kind of channel. */
+
+.mx2 {
+  --cap-top: #f1eeeb;
+  --cap-end: #b9b3ae;
+  --cap-line: #37312e;
+  --well: color-mix(in srgb, var(--bg0) 82%, black);
+  --tick: color-mix(in srgb, var(--text) 26%, transparent);
+  --unity: #6fd6c4;
+  --hair: color-mix(in srgb, var(--text) 9%, transparent);
+  display: flex;
+  flex: 1;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: auto hidden;
+  background: var(--bg0);
+  color: var(--text);
+  font-size: 12px;
+}
+:root[data-theme="light"] .mx2 {
+  --cap-top: #fff;
+  --cap-end: #d3cec9;
+  --well: color-mix(in srgb, var(--bg3) 86%, black 5%);
+  --unity: #0b7a6b;
+}
+.mx2 *, .mx2 *::before, .mx2 *::after { box-sizing: border-box; }
+.mx2 .num { font-variant-numeric: tabular-nums; }
+.mx2 h3 { margin: 0; color: var(--muted); font-size: 10.5px; font-weight: 600; letter-spacing: 0.02em; }
+.mx2 button { min-width: 0; min-height: 0; }
+.mx2 .icon { width: 13px; height: 13px; flex: none; }
+
+.mx2 .strips { display: flex; flex: 1 1 0; min-width: 0; overflow: auto; }
+.mx2 .strip, .mx2 .rail {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-flow: column nowrap;
+  min-height: 218px;
+  width: 108px;
+}
+.mx2.compact .strip { width: 84px; }
+.mx2.compact .plate { gap: 4px; padding: 0 5px; font-size: 11.5px; }
+.mx2.compact .plate .swatch { width: 18px; height: 18px; }
+.mx2 .sec { position: relative; flex: none; padding: 6px 7px; }
+
+/* All of a full strip, or the compact ones: nothing is cut off. */
+.mx2.full .strip { min-height: max-content; }
+
+/* Caps: the kind of channel is in the cap, as in #680. */
+.mx2 .cap {
+  position: absolute;
+  bottom: var(--v);
+  left: 50%;
+  width: 30px;
+  height: 36px;
+  transform: translate(-50%, 50%);
+  border-radius: 5px;
+  background: linear-gradient(var(--cap-top), var(--cap-end));
+  box-shadow: inset 0 1px 0 #ffffffb0, inset 0 -2px 0 #0000001f, 0 0 0 1px #0000004d, 0 4px 8px #00000066;
+}
+.mx2 .cap::before {
+  content: "";
+  position: absolute;
+  inset: 7px 6px;
+  background:
+    linear-gradient(#0000003d 0 0) top / 100% 1px no-repeat, linear-gradient(#0000003d 0 0) 0 3px / 100% 1px no-repeat,
+    linear-gradient(#0000003d 0 0) bottom / 100% 1px no-repeat, linear-gradient(#0000003d 0 0) 0 calc(100% - 3px) / 100% 1px no-repeat;
+}
+.mx2 .cap::after {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 1.5px) 0 auto;
+  height: 3px;
+  background: var(--cap-line);
+}
+.mx2 :is(.k-bus, .k-drums) { --cap-line: #1f7fe0; }
+.mx2 .k-fx { --cap-top: #f0705f; --cap-end: #b4291d; --cap-line: #fff; }
+.mx2 .k-master { --cap-line: #e02f2f; --cap-top: #6b6562; --cap-end: #37322f; }
+:root[data-theme="light"] .mx2 .k-master { --cap-top: #6b6562; --cap-end: #37322f; }
+:root[data-theme="light"] .mx2 .k-fx { --cap-top: #f0705f; --cap-end: #b4291d; }
+
+/* The fader's lane. */
+.mx2 .fader-area { flex: 1 1 128px; min-height: 128px; padding: 22px 7px 20px; }
+.mx2 .lane { position: relative; display: grid; grid-template-columns: 22px 30px 17px; gap: 4px; justify-content: center; height: 100%; }
+.mx2 .marks { position: relative; }
+.mx2 .marks span { position: absolute; right: 0; color: var(--muted); font-size: 9.5px; line-height: 1; transform: translateY(50%); }
+.mx2 .marks b { font-weight: 500; }
+.mx2 .marks span::after { content: ""; position: absolute; top: 50%; left: calc(100% + 3px); width: 32px; height: 1px; background: var(--tick); }
+.mx2 .marks .minor b { visibility: hidden; }
+.mx2 .marks .minor::after { left: calc(100% + 11px); width: 16px; }
+.mx2 .marks .unity { color: var(--unity); }
+.mx2 .marks .unity::after { height: 2px; background: var(--unity); }
+.mx2 .groove { position: relative; cursor: ns-resize; }
+.mx2 .groove::before { content: ""; position: absolute; inset: -9px auto -9px calc(50% - 2.5px); width: 5px; border-radius: 3px; background: var(--well); box-shadow: inset 0 1px 2px #0009, 0 0 0 1px var(--hair); }
+.mx2 .bars { position: relative; display: flex; gap: 2px; }
+.mx2 .bars i { position: relative; flex: 1; border-radius: 2px; background: var(--well); overflow: hidden; }
+.mx2 .bars i::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, var(--meter-green) 0 45%, var(--meter-yellow) 45% 69.5%, var(--meter-red) 69.5%);
+  clip-path: inset(calc(100% - var(--l)) 0 0);
+  -webkit-mask: repeating-linear-gradient(to top, #000 0 3px, transparent 3px 4px);
+}
+.mx2 .bars i::after { content: ""; position: absolute; bottom: var(--h); left: 0; right: 0; height: 2px; background: var(--text); }
+.mx2 .peak { position: absolute; right: -4px; bottom: calc(100% + 5px); color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; line-height: 1; white-space: nowrap; }
+.mx2 .peak.hot { color: var(--meter-red); }
+.mx2 .db { align-self: center; height: 20px; margin: 0 0 7px; padding: 0 8px; border: none; border-radius: 4px; background: var(--well); color: var(--text); font-size: 11.5px; }
+.mx2 .db i { color: var(--muted); font-style: normal; }
+.mx2.compact .strip .db i { display: none; }
+
+/* Dials: pan and trim, in the channel's colour. */
+.mx2 .dial { width: 30px; height: 30px; flex: none; }
+.mx2 .dial svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.mx2 .dial-track, .mx2 .dial-arc { fill: none; stroke-width: 3; }
+.mx2 .dial-track { stroke: color-mix(in srgb, var(--text) 17%, transparent); }
+.mx2 .dial-arc { stroke: var(--line-c); }
+.mx2 .dial-body { fill: color-mix(in srgb, var(--text) 15%, var(--bg1)); stroke: #0000004d; }
+.mx2 .dial-pointer { stroke: var(--text); stroke-width: 2.4; stroke-linecap: round; }
+.mx2 :is(.strip, .column, .puck) { --line-c: color-mix(in oklab, var(--c) 78%, var(--text)); }
+.mx2 .s-mix { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.mx2 .pan { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 32px; min-height: 45px; }
+.mx2 .pan-num { height: 14px; padding: 0 4px; border: none; border-radius: 3px; background: transparent; color: var(--muted); font-size: 10.5px; line-height: 14px; }
+.mx2 .pan-num:hover { background: var(--bg3); color: var(--text); }
+.mx2 .ms { display: flex; gap: 3px; }
+.mx2 .ms .mix-toggle { width: 24px; height: 24px; padding: 0; border-radius: 5px; }
+.mx2 .ms .mix-toggle:not([aria-pressed="true"]) { background: var(--bg3); }
+.mx2.compact .strip .s-mix { padding: 4px 5px; }
+.mx2.compact .strip .ms { flex-direction: column; }
+.mx2.compact .strip .ms .mix-toggle { height: 21px; }
+
+/* Rows: inserts, sends, output. */
+.mx2 .row { position: relative; display: flex; align-items: center; gap: 5px; width: 100%; height: 20px; margin-bottom: 2px; padding: 0 5px; border: none; border-radius: 4px; font-size: 11px; }
+.mx2 .row span { flex: 1; min-width: 0; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.mx2 .row:is(.insert, .send) { background: var(--bg3); }
+.mx2 .row.off span { color: var(--muted); text-decoration: line-through; }
+.mx2 .lamp { width: 8px; height: 8px; flex: none; padding: 0; border: none; border-radius: 50%; background: var(--meter-green); box-shadow: 0 0 5px color-mix(in srgb, var(--meter-green) 65%, transparent); }
+.mx2 .lamp[aria-pressed="false"] { background: transparent; box-shadow: inset 0 0 0 1.5px var(--muted); }
+.mx2 .row.send { background: linear-gradient(to right, color-mix(in oklab, var(--c) 34%, var(--bg3)) var(--f), var(--bg3) var(--f)); }
+.mx2 .row.send b { font-size: 10px; font-weight: 500; }
+.mx2 .tap { flex: none; height: 13px; padding: 0 2px; border: none; border-radius: 2px; background: color-mix(in srgb, var(--text) 14%, transparent); color: var(--text); font-size: 8.5px; font-weight: 700; line-height: 13px; }
+.mx2 .row .tap { width: 13px; }
+.mx2 .tap.pre { background: #e9b04a; color: #1b1204; }
+.mx2 .row .tap:not(.pre) { background: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 32%, transparent); color: var(--muted); }
+.mx2 .row.add { justify-content: center; background: transparent; color: color-mix(in srgb, var(--muted) 70%, transparent); }
+.mx2 .row.add:hover { background: var(--bg3); color: var(--text); }
+.mx2 .input { display: flex; align-items: center; gap: 5px; height: 24px; }
+.mx2 .input .dial { width: 22px; height: 22px; }
+.mx2 .input .num { flex: 1; font-size: 11px; }
+.mx2 .phase { width: 20px; height: 20px; padding: 0; border: none; border-radius: 4px; background: transparent; color: var(--muted); }
+.mx2 .phase:hover { background: var(--bg3); }
+.mx2 .route { display: flex; align-items: center; gap: 4px; width: 100%; height: 22px; padding: 0 5px; border: none; border-radius: 4px; background: var(--bg3); font-size: 11px; }
+.mx2 .route span { flex: 1; min-width: 0; overflow: hidden; text-align: left; text-overflow: ellipsis; }
+.mx2 .s-badges { display: flex; gap: 6px; justify-content: center; height: 18px; padding: 3px 4px 0; color: var(--muted); font-size: 10px; line-height: 14px; white-space: nowrap; }
+
+/* The plate with the name: the icon is the colour field. */
+.mx2 .plate { display: flex; flex: none; align-items: center; gap: 5px; height: 30px; padding: 0 6px; }
+.mx2 .plate .name { flex: 1; min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.mx2 .swatch { display: grid; place-items: center; flex: none; width: 20px; height: 20px; padding: 0; border: none; border-radius: 5px; background: var(--c); color: #14100f; }
+.mx2 .swatch .icon { width: 13px; height: 13px; stroke-width: 2.2; }
+.mx2 .tag { flex: none; color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: 0.04em; }
+.mx2 .k-drum .tag { display: none; }
+.mx2.compact .strip .tag { display: none; }
+.mx2 .strip.muted :is(.bars, .cap, .dial) { opacity: 0.45; }
+
+/* The channel's column in the compact view. */
+.mx2 .column { display: flex; flex: none; flex-direction: column; gap: 5px; width: 226px; padding: 0 10px 10px; overflow-y: auto; border-right: 1px solid var(--line); background: var(--bg1); }
+.mx2 .column > * { flex: none; }
+.mx2 .column header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 8px; margin: 0 -10px; padding: 7px 10px; background: linear-gradient(color-mix(in oklab, var(--c) 24%, var(--bg1)) 0 0); }
+.mx2 .column header div { flex: 1; min-width: 0; }
+.mx2 .column header :is(b, small) { display: block; line-height: 1.25; }
+.mx2 .column header small { color: var(--muted); font-size: 10.5px; }
+.mx2 .column .quiet { width: 22px; height: 22px; padding: 0; border: none; background: transparent; }
+.mx2 .column h3 { display: flex; align-items: center; justify-content: space-between; height: 20px; margin-top: 5px; }
+.mx2 .column h3 .row.add { width: 22px; margin: 0; }
+.mx2 .column .row { height: 25px; margin: 0; }
+.mx2 .c-line { display: flex; align-items: center; gap: 9px; }
+.mx2 .c-line .db { margin: 0 0 0 auto; height: 24px; }
+.mx2 .c-line .phase { display: flex; gap: 5px; width: auto; height: 24px; margin-left: auto; padding: 0 8px; background: var(--bg3); color: var(--text); font-size: 11px; }
+.mx2 .c-line .pan { flex-direction: row; width: auto; min-height: 0; }
+.mx2 .c-send { display: grid; grid-template-columns: 1fr auto 38px; align-items: center; gap: 3px 7px; padding: 5px 7px; border-radius: 5px; background: var(--bg3); }
+.mx2 .c-send span { display: flex; align-items: center; gap: 5px; }
+.mx2 .c-send b { font-size: 11px; font-weight: 500; text-align: right; }
+.mx2 .c-send .tap { height: 16px; padding: 0 5px; font-size: 9px; line-height: 16px; }
+.mx2 .c-send input { grid-column: 1 / -1; width: 100%; height: 14px; background: linear-gradient(to right, var(--line-c) var(--fill), var(--bg0) var(--fill)) center / 100% 4px no-repeat; }
+
+/* ---- d: "Desk". Strips are one calm surface, side by side as on a desk. --------------------- */
+.skin-d .strip { border-right: 1px solid color-mix(in srgb, black 45%, var(--bg1)); background: linear-gradient(color-mix(in oklab, var(--c) 9%, var(--bg1)), var(--bg1) 60%); }
+:root[data-theme="light"] .skin-d .strip { border-right-color: var(--border); }
+.skin-d .strip .plate { border-top: 3px solid var(--c); background: color-mix(in oklab, var(--c) 24%, var(--bg1)); }
+.skin-d .strip.selected { background: color-mix(in oklab, var(--c) 17%, var(--bg1)); }
+.skin-d .strip.selected .plate { background: color-mix(in oklab, var(--c) 52%, var(--bg1)); }
+.skin-d .strip.selected::after { content: ""; position: absolute; inset: 0; border: 1.5px solid var(--line-c); pointer-events: none; }
+.skin-d .k-drum { background: color-mix(in oklab, var(--c) 15%, var(--bg0)); }
+.skin-d .k-drum .plate { border-top-width: 3px; background: transparent; }
+.skin-d .k-drum .swatch { background: transparent; color: var(--line-c); }
+.skin-d.full :is(.strip, .rail) .sec { border-bottom: 1px solid var(--hair); }
+.skin-d.full .strip .s-mix, .skin-d.full .rail .s-mix { border: none; }
+.skin-d .fader-area { margin: 0 6px 6px; padding: 22px 2px 20px; border-radius: 6px; background: color-mix(in srgb, var(--bg0) 60%, transparent); }
+.skin-d.compact .lane { grid-template-columns: 30px 15px; gap: 5px; }
+.skin-d.compact .marks { position: absolute; inset: 0 auto 0 0; width: 0; }
+.skin-d.compact .marks b { display: none; }
+.skin-d.compact .marks span::after { left: 0; }
+.skin-d.compact .marks .minor::after { left: 8px; }
+.skin-d .rail { width: 54px; border-right: 1px solid var(--line); background: var(--bg1); }
+.skin-d .rail .plate { height: 30px; }
+.skin-d .rail h3 { height: 22px; line-height: 20px; }
+.skin-d .rail .s-input { height: 37px; }
+.skin-d .rail .s-output { height: 35px; }
+.skin-d .rail .sec { padding-right: 0; }
+.skin-d .k-master { border-right: none; border-left: 4px solid var(--bg0); }
+
+/* ---- e: "Lanes". The meter is the lane the cap runs on; the plate at the foot is solid. ----- */
+.skin-e { gap: 0; }
+.skin-e .strips { gap: 5px; padding: 6px; }
+.skin-e .strip { border-radius: 9px; background: var(--bg2); overflow: hidden; }
+.skin-e > .strip { margin: 6px 6px 6px 0; }
+.skin-e .strip .plate { order: 9; height: 32px; background: var(--c); color: #14100f; }
+.skin-e .strip .plate .swatch { background: #ffffff3d; }
+.skin-e .strip .plate .tag { color: #14100fb8; }
+.skin-e .k-master .plate { color: #fff; }
+.skin-e .k-master .plate :is(.tag, .swatch) { color: #fff; }
+.skin-e .k-drum .plate { background: color-mix(in oklab, var(--c) 45%, var(--bg2)); color: var(--text); }
+.skin-e .k-drum .plate .swatch { background: transparent; color: var(--text); }
+.skin-e .strip.selected { box-shadow: 0 0 0 2px var(--text); }
+.skin-e .strip .sec { padding: 4px 7px; }
+.skin-e .strip .s-input { padding-top: 7px; }
+.skin-e .strip :is(.row.insert, .route) { border-radius: 10px; padding: 0 7px; }
+.skin-e .strip .row.send { border-radius: 10px; padding: 0 6px 0 4px; }
+.skin-e .fader-area { padding: 20px 7px 21px; }
+.skin-e .lane { grid-template-columns: 50px 20px; gap: 5px; }
+.skin-e .bars { grid-area: 1 / 1; gap: 2px; }
+.skin-e .bars i { border-radius: 4px; }
+.skin-e .bars i::before { -webkit-mask: none; background: linear-gradient(to top, color-mix(in oklab, var(--meter-green) 38%, var(--well)), var(--meter-green) 45%, var(--meter-yellow) 47% 69%, var(--meter-red) 70%); }
+.skin-e .groove { grid-area: 1 / 1; z-index: 1; }
+.skin-e .groove::before { display: none; }
+.skin-e .marks { grid-area: 1 / 2; }
+.skin-e .marks span { right: auto; left: 0; }
+.skin-e .marks span::after { display: none; }
+.skin-e .marks .minor { display: none; }
+.skin-e .peak { right: auto; left: 0; width: 50px; text-align: center; }
+.skin-e .cap { width: 58px; height: 22px; border-radius: 6px; background: linear-gradient(var(--cap-top), var(--cap-end)); }
+.skin-e .cap::before { display: none; }
+.skin-e .strip :is(.cap)::after { inset: calc(50% - 1.5px) 7px auto; border-radius: 2px; }
+.skin-e .strip:is(.k-track, .k-drum) .cap::after { background: var(--c); }
+.skin-e.compact .lane { grid-template-columns: 50px; }
+.skin-e.compact .marks { grid-area: 1 / 1; z-index: 0; }
+.skin-e.compact .marks b { display: none; }
+.skin-e.compact .marks .unity::after { display: block; left: -3px; width: 56px; }
+.skin-e .bars::after { content: ""; position: absolute; bottom: 75%; left: -3px; right: -3px; height: 2px; background: var(--unity); }
+
+/* ---- f: "Stage". ---------------------------------------------------------------------------- */
+.skin-f .stage { position: relative; flex: 1 1 0; min-width: 0; overflow: auto; }
+.skin-f .floor { position: relative; min-width: 620px; min-height: 250px; height: 100%; background: radial-gradient(ellipse 75% 95% at 50% 25%, color-mix(in srgb, var(--text) 7%, var(--bg1)), var(--bg0)); }
+.skin-f .floor > i { position: absolute; left: 34px; right: 10px; height: 1px; background: var(--hair); }
+.skin-f .floor > i b { position: absolute; right: calc(100% + 6px); color: var(--muted); font-size: 9.5px; font-style: normal; font-weight: 500; line-height: 0; }
+.skin-f .floor > i.unity { background: color-mix(in srgb, var(--unity) 55%, transparent); }
+.skin-f .floor > i.unity b { color: var(--unity); }
+.skin-f .floor > em { position: absolute; top: 5px; color: var(--muted); font-size: 10.5px; font-style: normal; transform: translateX(-50%); }
+.skin-f .wires { position: absolute; inset: 0; width: 100%; height: 100%; }
+.skin-f .wires line { stroke: var(--text); stroke-width: 1.5; opacity: 0.55; }
+.skin-f .wires .pre { stroke-dasharray: 3 4; }
+.skin-f .wires .home { stroke-width: 1; opacity: 0.3; }
+.skin-f .wire { position: absolute; z-index: 1; height: 17px; padding: 0 6px; transform: translate(-50%, 50%); border: 1px solid var(--border); border-radius: 9px; background: var(--bg1); font-size: 10px; line-height: 15px; }
+.skin-f .puck { position: absolute; z-index: 2; display: grid; justify-items: center; width: 0; height: 0; line-height: 1.15; }
+.skin-f .ring { position: absolute; bottom: -21px; left: -21px; width: 42px; height: 42px; }
+.skin-f .ring > svg { position: absolute; inset: 0; overflow: visible; }
+.skin-f .ring-track, .skin-f .ring-level { fill: none; stroke-width: 4; }
+.skin-f .ring-track { stroke: var(--well); }
+.skin-f .ring-level { stroke: var(--meter-green); }
+.skin-f .disc { position: absolute; inset: 6px; display: grid; place-items: center; border-radius: 50%; background: linear-gradient(color-mix(in oklab, var(--c) 86%, white), var(--c)); color: #14100f; box-shadow: inset 0 1px 0 #ffffff66, 0 3px 7px #0007; }
+.skin-f .disc .icon { width: 15px; height: 15px; }
+.skin-f .puck:is(.k-bus, .k-drums, .k-fx) .disc { border-radius: 8px; }
+.skin-f .puck-name { position: absolute; top: 23px; font-size: 11px; font-weight: 600; white-space: nowrap; text-shadow: 0 0 4px var(--bg0), 0 0 4px var(--bg0); }
+.skin-f .puck-num { position: absolute; top: 36px; color: var(--muted); font-size: 10px; }
+.skin-f .puck.selected .ring { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 50%; }
+.skin-f .puck.muted :is(.disc, .ring-level) { opacity: 0.4; }
+.skin-f .puck .ms { position: absolute; top: 51px; }
