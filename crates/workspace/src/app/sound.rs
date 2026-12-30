@@ -673,7 +673,7 @@ fn amp_change(app: &Arc<App>, request: &Request, id: u64) -> Answer {
     }
     let (track, ordinal) = session.set_amp(id, settings, commit)?;
     let json = session.inserts_json(&score);
-    drop(session);
+    // The player is held until the song has the amp too, so it is still the same song.
     if commit {
         let channel = if track == player::MASTER {
             Some(None)
@@ -684,8 +684,9 @@ fn amp_change(app: &Arc<App>, request: &Request, id: u64) -> Answer {
             app.with_engine(|engine| engine.set_amp(channel, ordinal, settings.to_spec()))?
                 .map_err(|e| Failure::Invalid(e.to_string()))?;
         }
-        app.sync_song();
     }
+    drop(session);
+    app.sync_song();
     Ok(Reply::JsonText(json))
 }
 

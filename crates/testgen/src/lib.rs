@@ -5,10 +5,14 @@
 //! importer could hand to `document::Document::from_score`, small enough that a test can try
 //! hundreds of them.
 //!
+//! Also a small SoundFont ([`sine_soundfont`]).
+//!
 //! Only tests use this crate (as a dev dependency). The strategies first make the parts with
 //! placeholder IDs and references, then [`finish`] gives every object a fresh ID and makes the
 //! references point at objects that exist: notes fit their track's instrument, sections,
 //! tempo changes and automation points lie on existing bars, beats name chords of their staff.
+
+mod soundfont;
 
 use std::collections::BTreeSet;
 
@@ -28,6 +32,8 @@ use proptest::option;
 use proptest::prelude::*;
 use proptest::sample::{select, subsequence};
 use timing::{Rational, TimeSignature};
+
+pub use soundfont::sine_soundfont;
 
 /// The most master bars a generated score has.
 pub const MAX_BARS: usize = 4;

@@ -130,7 +130,8 @@ pub struct App {
     /// plugin host thread, which waits for the main thread while it opens or closes a plugin
     /// window. The hosts run commands that take it on worker threads.
     player: Mutex<player::Session>,
-    /// The ID of the song the player holds the settings of; changed with the player held.
+    /// The ID of the song the player holds the settings of; none while another song comes to
+    /// the front. Changed with the player held.
     in_player: Mutex<Option<String>>,
     /// The tuner (#202); its own lock, so it works while the player is busy.
     tuner: Mutex<player::Tuner>,
@@ -349,6 +350,9 @@ impl App {
             self.started.elapsed().as_secs_f64() * 1000.0
         ));
         *lock(&self.tabs) = Some(tabs);
+        // Taken before the song can be asked for: what changes the player waits until the song
+        // is in it.
+        let mut player = lock(&self.player);
         {
             let mut front = lock(&self.front);
             front.song = Some(song);
@@ -360,7 +364,6 @@ impl App {
         let number = self.latest_open.fetch_add(1, Ordering::SeqCst) + 1;
         let settings = self.settings.get().cloned();
         let score = {
-            let mut player = lock(&self.player);
             let mut front = lock(&self.front);
             front.song.as_mut().map(|song| {
                 song.open_in_player(&mut player, settings.as_deref(), key);
@@ -368,6 +371,7 @@ impl App {
                 song.engine.document().score().clone()
             })
         };
+        drop(player);
         if let Some(score) = score {
             self.prepare_playback(score, number);
         }
@@ -453,43 +457,74 @@ impl App {
     /// let the song go just before (#856). Afterwards the player is to be let go and
     /// [`App::sync_song`] called.
     ///
-    /// While another song comes to the front, the player still has the last one, or the next
-    /// one already: it must not follow the wrong song's tracks (their settings would mix), so
-    /// this waits until the change is done. Not to be called with the tabs or the song held.
+    /// While another song comes to the front ([`App::leave_song`] to [`App::enter_song`]), the
+    /// player must neither follow the wrong song's tracks (their settings would mix) nor take
+    /// changes that are lost when the next song enters it: so this waits until the change is
+    /// done. Not to be called with the tabs, the player or the song held.
     fn in_step<T>(
         &self,
         read: impl FnOnce(&mut Workspace) -> T,
     ) -> Result<(T, MutexGuard<'_, player::Session>), Failure> {
         drop(self.front());
-        let mut waited = false;
-        loop {
-            let mut player = lock(&self.player);
-            let mut front = self.front();
-            let song = front
-                .song
-                .as_mut()
-                .ok_or_else(|| Failure::Internal("no song".into()))?;
-            let same = lock(&self.in_player).as_deref() == Some(song.id());
-            if !same && !waited {
-                drop(front);
-                drop(player);
-                // Held for the whole change of songs.
-                drop(lock(&self.tabs));
-                waited = true;
-                continue;
+        let mut read = Some(read);
+        let mut answer = None;
+        let mut read = |song: &mut Workspace| answer = read.take().map(|read| read(song));
+        let mut player = lock(&self.player);
+        if !self.follow_song(&mut player, &mut read)? {
+            drop(player);
+            // The tabs are held for the whole change of songs, and here until the player is
+            // ours: the next change needs it to begin.
+            let _tabs = lock(&self.tabs);
+            player = lock(&self.player);
+            if !self.follow_song(&mut player, &mut read)? {
+                // The change of songs failed half-way: the song in front enters now.
+                self.put_in_player(&mut player)?;
+                self.follow_song(&mut player, &mut read)?;
             }
-            let tracks = &song.engine.document().score().tracks;
-            let ids: Vec<_> = tracks.iter().map(|t| t.id).collect();
-            let follow = (same && player.tracks_changed(&ids)).then(|| song.for_player());
-            let read = read(song);
-            // Following can load plugins, which must not hold up the song.
-            drop(front);
-            if let Some((score, saved)) = follow {
-                self.playing.store(false, Ordering::Relaxed);
-                player.follow_tracks(&score, saved);
-            }
-            return Ok((read, player));
         }
+        let answer = answer.ok_or_else(|| Failure::Internal("no song".into()))?;
+        Ok((answer, player))
+    }
+
+    /// If `player` holds the song in front, it follows that song's tracks, and the answer is
+    /// true; `read` gets the song at the moment they agree. The song is let go while the player
+    /// follows: that can load plugins.
+    fn follow_song(
+        &self,
+        player: &mut player::Session,
+        read: &mut dyn FnMut(&mut Workspace),
+    ) -> Result<bool, Failure> {
+        loop {
+            let follow = self.with_song(|song| {
+                let same = lock(&self.in_player).as_deref() == Some(song.id());
+                same.then(|| {
+                    let tracks = &song.engine.document().score().tracks;
+                    let ids: Vec<_> = tracks.iter().map(|t| t.id).collect();
+                    let follow = player.tracks_changed(&ids).then(|| song.for_player());
+                    if follow.is_none() {
+                        read(song);
+                    }
+                    follow
+                })
+            })?;
+            match follow {
+                None => return Ok(false),
+                Some(None) => return Ok(true),
+                Some(Some((score, saved))) => {
+                    self.playing.store(false, Ordering::Relaxed);
+                    player.follow_tracks(&score, saved);
+                }
+            }
+        }
+    }
+
+    /// The song in front goes into `player`; its score.
+    fn put_in_player(&self, player: &mut player::Session) -> Result<model::Score, Failure> {
+        let (id, (score, saved)) =
+            self.with_song(|song| (song.id().to_string(), song.for_player()))?;
+        player.open_song(&score, saved);
+        self.set_in_player(&id);
+        Ok(score)
     }
 
     /// Notes that the player holds the song `id` now. Called with the player held.
@@ -575,27 +610,24 @@ impl App {
     /// the song in front (mixer, plugins and their state, sounds) goes into it.
     fn leave_song(&self) {
         self.playing.store(false, Ordering::Relaxed);
-        {
-            let mut player = lock(&self.player);
-            player.pause();
-            player.save_settings();
+        let mut player = lock(&self.player);
+        player.pause();
+        // An edit just before can have changed the tracks.
+        let _ = self.follow_song(&mut player, &mut |_| ());
+        player.save_settings();
+        if let Some(changed) = player.take_changed() {
+            self.write_settings(&mut player, &changed);
         }
-        self.sync_song();
+        // From here on nothing changes in the player until the next song is in it
+        // ([`App::in_step`]).
+        *lock(&self.in_player) = None;
     }
 
-    /// The song now in front goes into the player, and its playback is prepared. The song is
-    /// let go before the player is taken.
+    /// The song now in front goes into the player, and its playback is prepared.
     fn enter_song(self: &Arc<Self>) {
-        let Ok((id, (score, saved))) =
-            self.with_song(|song| (song.id().to_string(), song.for_player()))
-        else {
+        let Ok(score) = self.put_in_player(&mut lock(&self.player)) else {
             return;
         };
-        {
-            let mut player = lock(&self.player);
-            player.open_song(&score, saved);
-            self.set_in_player(&id);
-        }
         let number = self.latest_open.fetch_add(1, Ordering::SeqCst) + 1;
         self.prepare_playback(score, number);
     }

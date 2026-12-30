@@ -210,25 +210,25 @@ fn in_step(app: &App) -> bool {
     lock(&app.player).known_tracks() == ids
 }
 
-/// The demo song with the SoundFont, which the effects and the routing need; `None` where it
-/// isn't there.
-fn app_with_sounds() -> Option<Arc<App>> {
-    let font = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../apps/desktop/sounds/MuseScore_General.sf3");
-    font.exists().then(|| {
-        let options = Options {
-            soundfont: Some(font),
-            kit: Some(std::env::temp_dir().join("taktloft-no-such-folder/no-kit.zip")),
-            fake_outputs: Some(FakeOutputs::new(vec![FakeDevice::new(
-                "a", "Speakers", 48_000,
-            )])),
-            test_song: true,
-            ..Options::default()
-        };
-        let app = Arc::new(App::new(options, Box::new(Quiet)));
-        assert_eq!(app.start(None, true), None);
-        app
-    })
+/// The demo song with a SoundFont, which the effects and the routing need.
+fn app_with_sounds(name: &str) -> Arc<App> {
+    let file = format!("taktloft-{name}-{}.sf2", std::process::id());
+    let font = std::env::temp_dir().join(file);
+    std::fs::write(&font, testgen::sine_soundfont()).unwrap();
+    let options = Options {
+        soundfont: Some(font.clone()),
+        kit: Some(font.with_file_name("taktloft-no-such-kit.zip")),
+        fake_outputs: Some(FakeOutputs::new(vec![FakeDevice::new(
+            "a", "Speakers", 48_000,
+        )])),
+        test_song: true,
+        ..Options::default()
+    };
+    let app = Arc::new(App::new(options, Box::new(Quiet)));
+    assert_eq!(app.start(None, true), None);
+    lock(&app.player).wait_for_font().unwrap();
+    std::fs::remove_file(font).unwrap();
+    app
 }
 
 /// #856: a track's position in a command is the one in the song, also when an edit has just
@@ -271,9 +271,7 @@ fn a_plugin_window_asked_for_right_after_a_track_moved_is_that_tracks() {
 
 #[test]
 fn an_effect_right_after_the_tracks_changed_reaches_that_track() {
-    let Some(app) = app_with_sounds() else {
-        return;
-    };
+    let app = app_with_sounds("effects");
     let ask = |name: &str, args: Value| value(run(&app, name, args).unwrap());
     // How many effects each track has.
     let counts = |inserts: &Value| -> Vec<usize> {
@@ -359,9 +357,7 @@ fn an_effect_right_after_the_tracks_changed_reaches_that_track() {
 
 #[test]
 fn a_send_right_after_a_track_moved_comes_from_that_track() {
-    let Some(app) = app_with_sounds() else {
-        return;
-    };
+    let app = app_with_sounds("sends");
     let route = |from: usize| {
         let routing = json!({
             "buses": [{"id": 1_000_000, "name": "Bus", "pan": 0.0, "db": 0.0, "mute": false}],
@@ -385,12 +381,10 @@ fn a_send_right_after_a_track_moved_comes_from_that_track() {
 }
 
 /// While songs change places the player holds another one than is in front: its master and
-/// buses must not get into the song in front.
+/// buses must not get into the song in front, nor into one with the same tracks (a copy).
 #[test]
-fn the_player_doesnt_follow_the_tracks_of_a_song_it_doesnt_hold() {
+fn the_player_doesnt_follow_or_write_into_a_song_it_doesnt_hold() {
     let app = app(true);
-    run(&app, "set_mixer", json!({"master": -7.0})).unwrap();
-    let known = lock(&app.player).known_tracks().to_vec();
     let master = |app: &App| {
         app.score()
             .unwrap()
@@ -398,29 +392,54 @@ fn the_player_doesnt_follow_the_tracks_of_a_song_it_doesnt_hold() {
             .channel(None)
             .map(|c| c.volume_db)
     };
-    app.with_song(|front| *front = Workspace::blank("Guitar", None))
-        .unwrap();
-    let before = master(&app);
-    run(&app, "inserts", json!({})).unwrap();
-    app.follow_tracks();
-    assert_eq!(lock(&app.player).known_tracks(), known);
-    assert_eq!(master(&app), before);
+    for front in [app.demo(), Workspace::blank("Guitar", None)] {
+        run(&app, "set_mixer", json!({"master": -7.0})).unwrap();
+        app.with_song(|song| *song = front).unwrap();
+        let before = master(&app);
+        let quieter = player::MixUpdate {
+            master_db: Some(-5.0),
+            ..Default::default()
+        };
+        let score = app.score().unwrap();
+        lock(&app.player).set_mixer(&score, None, &quieter);
+        app.sync_song();
+        assert_eq!(master(&app), before);
+        // A command puts the song in front into the player first.
+        run(&app, "inserts", json!({})).unwrap();
+        assert_eq!(master(&app), before);
+        assert!(in_step(&app));
+        let mixer = value(run(&app, "mixer", json!({})).unwrap());
+        assert_ne!(mixer["master"], json!(-5.0), "the other song's");
+    }
+}
 
-    // Nor into a song with the same tracks, such as a copy.
-    let copy = app.demo();
-    app.with_song(|front| *front = copy).unwrap();
-    assert!(in_step(&app));
-    let before = master(&app);
-    let quieter = player::MixUpdate {
-        master_db: Some(-5.0),
-        ..Default::default()
+/// A command that comes while the tabs change waits for the next song and is for that one.
+#[test]
+fn a_command_during_a_change_of_songs_is_not_lost() {
+    let app = app(true);
+    run(&app, "demo_song", json!({})).unwrap();
+    let (asked, wait) = std::sync::mpsc::channel();
+    let set = {
+        let app = Arc::clone(&app);
+        let mut tabs = lock(&app.tabs);
+        app.leave_song();
+        let other = Arc::clone(&app);
+        let set = std::thread::spawn(move || {
+            asked.send(()).unwrap();
+            run(&other, "set_mixer", json!({"master": -11.0})).unwrap();
+        });
+        wait.recv().unwrap();
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(!set.is_finished(), "it waits");
+        let song = app.demo();
+        app.with_song(|front| tabs.as_mut().unwrap().add(front, song))
+            .unwrap();
+        app.enter_song();
+        set
     };
-    lock(&app.player).set_mixer(&app.score().unwrap(), None, &quieter);
-    app.sync_song();
-    assert_eq!(master(&app), before);
-
-    app.enter_song();
-    assert!(in_step(&app));
+    set.join().unwrap();
+    let master = app.score().unwrap().mixer.channel(None).unwrap().volume_db;
+    assert_eq!(master, -11.0);
 }
 
 /// Edits, sounds, reads and changes of the song at once: nobody waits forever, no song's

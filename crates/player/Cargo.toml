@@ -35,6 +35,7 @@ claxon.workspace = true
 engine.workspace = true
 hound.workspace = true
 io-gp.workspace = true
+testgen.workspace = true
 zip.workspace = true
 
 [lints]
