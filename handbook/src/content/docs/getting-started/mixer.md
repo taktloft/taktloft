@@ -73,11 +73,12 @@ They all work alike:
   fine steps; a click on a fader's slot moves it there first.
 - **Double-click** (or <kbd>Delete</kbd> on a pan knob) sets 0 dB or the centre.
 - **Type an exact value:** right-click the control, or focus it and press the context-menu key
-  or <kbd>Shift</kbd>+<kbd>F10</kbd>. Type a level (`-6.5`, `-60`, `-inf` for silence) or a
+  or <kbd>Shift</kbd>+<kbd>F10</kbd>. Type a level (`-6.5`, `-60`, `-inf` for silence), a trim or a
   pan position (`30 L`, `45 R`, `0` or `centre`), then <kbd>Enter</kbd>; <kbd>Esc</kbd> leaves it.
 - **With the keyboard:** on a fader <kbd>↑</kbd> and <kbd>↓</kbd> move by half a decibel
   (<kbd>Shift</kbd>: a tenth), <kbd>Page&nbsp;up</kbd> and <kbd>Page&nbsp;down</kbd> by three,
-  <kbd>Home</kbd> to +10 dB and <kbd>End</kbd> to −∞. On a pan knob the arrows move by 5 %
+  <kbd>Home</kbd> to +10 dB and <kbd>End</kbd> to −∞. The arrows move
+  the trim by half a decibel too (<kbd>Shift</kbd>: a tenth), and a pan knob by 5 %
   (<kbd>Shift</kbd>: 1 %).
 
 **Automated controls** show an **A**: the track has an [automation](/how-to/automation/) lane for

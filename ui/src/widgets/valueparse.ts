@@ -21,6 +21,13 @@ export function volumeText(db: number): string {
   return String(Math.round(db * 10) / 10);
 }
 
+/** A gain in dB up to `limit` either way: "3", "-4,5 dB"; clamped, rounded to 0.1 dB. */
+export function parseGain(text: string, limit: number): number | null {
+  const value = number(text.trim().replace(/\s*db$/i, ""));
+  if (value === null) return null;
+  return Math.round(Math.max(-limit, Math.min(limit, value)) * 10) / 10;
+}
+
 /** "-3.5", "+2", "-3,5 dB", "-inf" (silence); clamped to the range, rounded to 0.1 dB. */
 export function parseVolume(text: string): number | null {
   const plain = text.trim().replace(/\s*db$/i, "");

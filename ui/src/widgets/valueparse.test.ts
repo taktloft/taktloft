@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 
 import { VOLUME_MAX, VOLUME_MIN } from "../levels";
-import { panValueText, parsePan, parseVolume, volumeText } from "./valueparse";
+import { panValueText, parseGain, parsePan, parseVolume, volumeText } from "./valueparse";
 
 describe("volume", () => {
   it("reads what people type", () => {
@@ -25,6 +25,16 @@ describe("volume", () => {
   it("writes what it reads", () => {
     for (const db of [VOLUME_MIN, -80, -60, -12.5, 0, 3]) expect(parseVolume(volumeText(db))).toBe(db);
     expect(volumeText(VOLUME_MIN)).toBe("−∞");
+  });
+});
+
+describe("gain", () => {
+  it("reads, clamps and rounds", () => {
+    expect(parseGain("3", 18)).toBe(3);
+    expect(parseGain("-4,55 dB", 18)).toBe(-4.5);
+    expect(parseGain("+20", 18)).toBe(18);
+    expect(parseGain("-20", 18)).toBe(-18);
+    expect(parseGain("-inf", 18)).toBeNull();
   });
 });
 

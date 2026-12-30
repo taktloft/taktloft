@@ -925,6 +925,8 @@
   "mixAppendChain": "Append a plugin chain after the existing inserts",
   "mixChainSize": "Maximum file size 64 MiB",
   "mixTrim": "Input trim",
+  "mixTrimOf": "Input trim of {name}",
+  "mixTrimEditHint": "In dB, −{limit} to +{limit}. Enter applies, Esc cancels.",
   "mixPhase": "Invert polarity",
   "mixFader": "Volume fader",
   "mixTypeValue": "Type a level in dB",

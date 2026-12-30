@@ -107,7 +107,7 @@ function MixerPanel(props: PanelProps) {
       const target = e.target as Element;
       if (target.closest("dialog,.insert-popover,.route-error")) return;
       // The fader and the knobs open their value to type in (mixeditor.tsx).
-      if (target.closest(".fader-row .fader-input,.pan-row .knob")) return;
+      if (target.closest(".fader-row .fader-input,.pan-row .knob,.input-row .knob")) return;
       const column = target.closest<HTMLElement>(".channel-column");
       if (column && Number(column.dataset.track) !== MAIN) {
         e.stopPropagation();

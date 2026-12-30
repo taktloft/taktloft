@@ -15,6 +15,8 @@ import { dbToPos, Fader, posToDb } from "../widgets/fader";
 import { Knob } from "../widgets/knob";
 import type { createMixEditor } from "../widgets/mixeditor";
 import { SoloButton } from "../widgets/solo";
+import { ValueEditor } from "../widgets/valueeditor";
+import { parseGain, volumeText } from "../widgets/valueparse";
 import type { Channel } from "./channel";
 import { MixField } from "./field";
 import { Meter } from "./meter";
@@ -51,7 +53,8 @@ export function InputBlock(props: { ch: Channel; wide?: boolean }) {
     setPreview(Math.round(value * 10) / 10);
     timer ??= setTimeout(() => void commit(), 25);
   }
-  const text = () => (db() > 0 ? "+" : "") + dbText(db());
+  const text = () => dbText(db());
+  const [typing, setTyping] = createSignal<HTMLElement>();
   const phase = () => (
     <button
       type="button"
@@ -71,10 +74,37 @@ export function InputBlock(props: { ch: Channel; wide?: boolean }) {
     <div class="mix-block input-stage" data-flow="input">
       <h3>{m.mixInput()}</h3>
       <div class="input-row">
-        <Knob value={db() / TRIM} label={m.mixTrim()} valueText={text()} onChange={(v) => adjust(v * TRIM)} />
+        <Knob
+          value={db() / TRIM}
+          decibels={TRIM}
+          label={m.mixTrim()}
+          valueText={text()}
+          onChange={(v) => adjust(v * TRIM)}
+          onLeave={c.app.actions.focusScore}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            setTyping(event.currentTarget as HTMLElement);
+          }}
+        />
         <b title={m.mixTrim()}>{props.wide ? text() : text().replace(/ dB$/, "")}</b>
         {phase()}
       </div>
+      <Show when={typing()}>
+        {(anchor) => (
+          <ValueEditor
+            anchor={anchor()}
+            title={m.mixTrimOf({ name: props.ch.name() })}
+            text={volumeText(db())}
+            hint={m.mixTrimEditHint({ limit: TRIM })}
+            parse={(typed) => parseGain(typed, TRIM)}
+            onCommit={adjust}
+            onClose={(keyed) => {
+              setTyping(undefined);
+              if (keyed) c.app.actions.focusScore();
+            }}
+          />
+        )}
+      </Show>
     </div>
   );
 }

@@ -120,6 +120,21 @@ await strip(1).locator(".pan-input").fill("30 L");
 await page.keyboard.press("Enter");
 const panIs = (pan) => until(() => page.evaluate((pan) => Math.abs(window.taktloft.app.state.mixer.tracks[1].pan - pan) < 0.001, pan));
 check(await panIs(-0.3), "the number beside the pan knob can be typed");
+// The input trim: like a fader in half and tenth decibels, or typed.
+await strip(1).locator(".scribble").click();
+const trim = column.locator('.input-stage [role="slider"]');
+const trimIs = (text) => until(async () => (await trim.getAttribute("aria-valuetext")) === text);
+await trim.focus();
+await page.keyboard.press("ArrowUp");
+await page.keyboard.press("ArrowUp");
+check(await trimIs("+1.0 dB"), "two arrow presses turn the trim up by 1 dB, with one plus sign", await trim.getAttribute("aria-valuetext"));
+await page.keyboard.press("Shift+ArrowDown");
+check(await trimIs("+0.9 dB"), "Shift makes it a tenth", await trim.getAttribute("aria-valuetext"));
+await trim.click({ button: "right" });
+await page.locator(".value-editor input").fill("-6");
+await page.keyboard.press("Enter");
+check(await trimIs("−6.0 dB"), "a right-click on the trim types an exact value", await trim.getAttribute("aria-valuetext"));
+check(await until(() => page.evaluate(() => JSON.parse(window.taktloft.app.inserts.state().routing).inputs?.find((i) => i.id === 1)?.db === -6)), "and the player has it");
 for (const [name, field] of [["Pan", ".pan-input"], ["Volume fader", ".db-input"]]) {
   await strip(1).locator(".scribble").click({ button: "right" });
   await page.locator("dialog.route-menu").getByRole("button", { name, exact: true }).click();

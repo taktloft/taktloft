@@ -650,6 +650,8 @@
   "mixAppendChain": "Plugin-Kette als weitere Inserts anhängen",
   "mixChainSize": "Maximale Dateigröße 64 MiB",
   "mixTrim": "Eingangstrim",
+  "mixTrimOf": "Eingangstrim von {name}",
+  "mixTrimEditHint": "In dB, −{limit} bis +{limit}. Enter übernimmt, Esc bricht ab.",
   "mixPhase": "Polarität umkehren",
   "mixFader": "Lautstärkeregler",
   "mixTypeValue": "Pegel in dB eintippen",
