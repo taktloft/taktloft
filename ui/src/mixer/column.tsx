@@ -15,7 +15,7 @@ import { FaderRow, InputBlock, LevelField, OutputBlock, PanMuteSolo, SendBlock }
 import { createChannel } from "./channel";
 import { InsertRack } from "./inserts";
 import { routing } from "./routing";
-import { ColorField, channelEditor, stripColor } from "./strip";
+import { ColorField, channelEditor, FoldButton, stripColor } from "./strip";
 
 /** The main line's distance from the column's left edge, and the lane of the pre-fader sends. */
 const LINE = 9;
@@ -100,6 +100,7 @@ export function ChannelColumn(props: {
           <b>{ch.name()}</b>
           <small>{ch.about()}</small>
         </div>
+        <FoldButton id={id} />
         <Show when={props.onClose}>
           {(close) => (
             <button

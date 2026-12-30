@@ -41,6 +41,33 @@ export function stripColor(app: AppStore, id: number): string {
   return (id === MAIN ? stripStyle(app, id)?.color : channelColor(app, id)) ?? "var(--primary)";
 }
 
+/** The colour the field starts from: what the strip shows, as the `#rrggbb` the field needs. */
+function fieldColor(app: AppStore, id: number): string | undefined {
+  if (id !== MAIN) return channelColor(app, id);
+  return stripStyle(app, id)?.color ?? getComputedStyle(document.documentElement).getPropertyValue("--primary").trim();
+}
+
+/** Folds the strips that belong to channel `id` (a kit's drums, a bus's members), or shows
+ * them; nothing for a channel without any. */
+export function FoldButton(props: { id: number }): JSX.Element {
+  const c = routing();
+  const label = () => (c.folded(props.id) ? m.mixExpand() : m.mixFold());
+  return (
+    <Show when={c.foldable(props.id)}>
+      <button
+        type="button"
+        class="strip-fold"
+        aria-expanded={!c.folded(props.id)}
+        aria-label={label()}
+        title={label()}
+        onClick={() => c.fold(props.id)}
+      >
+        <Icon name={c.folded(props.id) ? "chevron-right" : "chevron-left"} />
+      </button>
+    </Show>
+  );
+}
+
 /** The channel's icon on its colour: a click picks another colour. */
 export function ColorField(props: { app: AppStore; ch: Channel }): JSX.Element {
   const c = routing();
@@ -50,7 +77,7 @@ export function ColorField(props: { app: AppStore; ch: Channel }): JSX.Element {
       <input
         type="color"
         aria-label={m.mixChannelColor()}
-        value={channelColor(props.app, props.ch.id)}
+        value={fieldColor(props.app, props.ch.id)}
         onChange={(e) => void c.style([props.ch.id], { color: e.currentTarget.value })}
       />
     </label>
@@ -199,18 +226,7 @@ export function Strip(props: { app: AppStore; id: number; followed: Followed; fu
             <Tag ch={ch} />
           </Show>
         </button>
-        <Show when={c.foldable(id)}>
-          <button
-            type="button"
-            class="strip-fold"
-            aria-expanded={!c.folded(id)}
-            aria-label={c.folded(id) ? m.mixExpand() : m.mixFold()}
-            title={c.folded(id) ? m.mixExpand() : m.mixFold()}
-            onClick={() => c.fold(id)}
-          >
-            <Icon name={c.folded(id) ? "chevron-right" : "chevron-left"} />
-          </button>
-        </Show>
+        <FoldButton id={id} />
       </div>
       <div class="strip-body">
         <Show when={props.full} fallback={<Badges ch={ch} />}>

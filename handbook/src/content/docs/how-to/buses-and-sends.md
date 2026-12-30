@@ -58,6 +58,9 @@ volume, mute and solo always work on the whole instrument, and mute also silence
 strips send to other channels. **Leave the separate outputs out**
 goes back to the main output alone, which many plugins play the full sound on.
 
+If some of a plugin's drums are silent, it plays them on a separate output only: choose **Use the
+separate outputs**.
+
 Which sound goes to which output is set inside the plugin.
 
 An output with effects that the next instrument doesn't have stays as a bus, so its effects

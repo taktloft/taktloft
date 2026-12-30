@@ -139,6 +139,8 @@ check(new Set(caps).size === 4, "track, bus, FX channel and master have fader ca
 check((await cap(strip(2))) === caps[0], "all tracks the same one");
 const masterLine = () => page.locator(".master-strip .strip-name").evaluate((e) => getComputedStyle(e).borderTopColor);
 const accent = await masterLine();
+const primary = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--primary").trim());
+check((await page.locator(".master-strip .strip-color input").inputValue()) === primary, "the master's colour field starts from the colour it shows", primary);
 await page.locator('.master-strip .strip-color input').fill("#3fb8b0");
 check(await until(async () => (await masterLine()) !== accent), "the master can have a colour of its own", accent);
 await editRouting("r.styles = r.styles.filter((s) => s.id !== 999999);");

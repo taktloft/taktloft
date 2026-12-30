@@ -74,6 +74,25 @@ async function open(uiSize = null) {
   mix = await poll(async () => ((await api(page, "api/mixer")).tracks[0].mute ? null : true));
   check(mix === true, "a second click unmutes it");
 
+  // The kit's drum strips fold from here too (going to the drums shows the drum grid, so the
+  // mixer comes back to the front first).
+  await page.evaluate(() => window.taktloft.editorApi.goTo(3, 0));
+  const fold = page.locator(".inspector-strip .channel-column > header .strip-fold");
+  await fold.waitFor();
+  await page.waitForTimeout(500);
+  await page.evaluate(() => window.taktloft.dock.show("mixer", false));
+  const kit = ".console:not(.inspector-strip)";
+  await page.waitForSelector(`${kit} .drum-bus`);
+  const drums = async (shown) =>
+    await poll(async () => ((await page.locator(`${kit} .drum-lane`).count()) > 0 === shown ? true : null));
+  check(await drums(false), "a kit's drum strips are folded at first");
+  await fold.click();
+  check(await drums(true), "the column's button shows them in the mixer");
+  await fold.click();
+  check(await drums(false), "and folds them again");
+  await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
+  await page.waitForSelector(".inspector-strip .channel-column[data-track='0']");
+
   // Another track: the strip follows (the cursor on it, as a click there puts it).
   const name = async () => (await page.locator(".inspector-strip .channel-column > header b").textContent())?.trim();
   const before = await name();
