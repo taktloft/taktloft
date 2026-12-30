@@ -140,6 +140,8 @@ pub struct ModelStaff {
     /// Its standard notation is written an octave above the sound (guitars and basses,
     /// `model::Instrument::written_octave_up`).
     pub octave_up: bool,
+    /// It shows a sustain pedal and fingers (`model::Instrument::has_pedal`).
+    pub has_pedal: bool,
 }
 
 impl ModelStaff {
@@ -244,6 +246,9 @@ pub struct Column {
     /// The dynamics its marks were drawn from, to tell after an edit which later column shows
     /// another one ([`Layout::relayout_bar`]).
     pub(crate) dynamics: Vec<VoiceDynamics>,
+    /// The tracks with a sustain pedal, and whether it is down where the column begins, for the
+    /// same reason.
+    pub(crate) pedals: Vec<(usize, bool)>,
     /// The room of the small clef after its left bar line ([`rows::Row::ClefChange`]), which it
     /// doesn't have where it begins a system.
     pub(crate) clef_room: f32,

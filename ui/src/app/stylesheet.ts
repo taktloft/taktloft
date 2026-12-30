@@ -287,7 +287,21 @@ export const STYLE_GROUPS: readonly StyleGroup[] = [
   {
     subject: "notation",
     title: () => m.styleTechniques(),
-    settings: [shown("legatoLetters", () => m.styleLegatoLetters()), shown("techniqueLines", () => m.styleTechniqueLines())],
+    settings: [
+      shown("legatoLetters", () => m.styleLegatoLetters()),
+      shown("techniqueLines", () => m.styleTechniqueLines()),
+      {
+        key: "pedalMarks",
+        label: () => m.stylePedalMarks(),
+        control: {
+          kind: "select",
+          options: [
+            ["lines", () => m.stylePedalMarksLines()],
+            ["classic", () => m.stylePedalMarksClassic()],
+          ],
+        },
+      },
+    ],
   },
   {
     subject: "notation",

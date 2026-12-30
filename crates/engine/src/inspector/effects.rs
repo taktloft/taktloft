@@ -304,6 +304,12 @@ pub(super) fn apply_note_fx(note: &mut Note, fx: &PartialNoteFx) -> Result<(), E
             })
             .transpose()?;
     }
+    if let Some(finger) = fx.finger {
+        if finger.is_some_and(|finger| !(1..=5).contains(&finger)) {
+            return Err(Error::Request("a finger is 1 to 5".into()));
+        }
+        e.finger = finger;
+    }
     if let Some(trill) = &fx.trill {
         e.trill = *trill;
     }

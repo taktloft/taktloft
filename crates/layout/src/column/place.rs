@@ -33,6 +33,7 @@ impl<'a> Builder<'a, '_> {
             self.row(self.shapes[self.groups[g].shapes[0]].staff, Row::Notes);
             self.draw_group(g, x);
         }
+        self.draw_fingers(x);
         self.draw_tremolo_picking(x);
         let runs = self.voice_runs();
         self.draw_links(x, width, &runs);
@@ -46,6 +47,7 @@ impl<'a> Builder<'a, '_> {
         self.draw_dynamics(x);
         self.draw_hairpins(x);
         self.draw_lyrics(x, width);
+        self.draw_pedals(x, width);
         let texts = self.draw_texts(x, width);
         self.draw_bar_lines(x, width, header);
         self.draw_clef_changes(x, width);
@@ -58,6 +60,7 @@ impl<'a> Builder<'a, '_> {
         self.draw_tempo(x);
         let (bars, beats, notes) = self.targets(x);
         let dynamics = self.voice_dynamics();
+        let pedals = self.pedals();
         let clef_room = if self.starting_clef_room() > 0.0 {
             self.begins_system = true;
             header.width - self.header().width
@@ -72,6 +75,7 @@ impl<'a> Builder<'a, '_> {
             notes,
             texts,
             dynamics,
+            pedals,
             clef_room,
             ..self.finish()
         }

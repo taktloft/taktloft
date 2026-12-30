@@ -69,6 +69,9 @@ pub struct NoteEffects {
     pub trill: Option<u8>,
     /// Per-hit loudness (the drum grid's velocity); `None`: the beat's dynamic.
     pub dynamic: Option<Dynamic>,
+    /// The finger that plays the note on a keyboard (#238): 1 (thumb) to 5 (little finger), in
+    /// either hand. Only notes with a pitch of their own show it, not those on a string.
+    pub finger: Option<u8>,
 }
 
 impl NoteEffects {

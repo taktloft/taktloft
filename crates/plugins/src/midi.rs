@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Pitch bend and expression as MIDI, for instrument plugins: pure conversions that the CLAP
+//! Pitch bend, expression and the sustain pedal as MIDI, for instrument plugins: pure conversions that the CLAP
 //! and VST3 hosts share, so they can be tested without a plugin.
 
 use std::ops::Range;
@@ -13,6 +13,9 @@ pub(crate) const BEND_CENTRE: u16 = 8192;
 
 /// MIDI controller number of expression.
 pub(crate) const CC_EXPRESSION: u8 = 11;
+
+/// MIDI controller number of the sustain pedal.
+pub(crate) const CC_SUSTAIN: u8 = 64;
 
 /// VST3's controller number for pitch bend (`ControllerNumbers::kPitchBend`).
 pub(crate) const CTRL_PITCH_BEND: i16 = 129;
@@ -44,6 +47,11 @@ pub(crate) fn expression_message(channel: u8, value: f32) -> [u8; 3] {
         CC_EXPRESSION,
         expression_value(value),
     ]
+}
+
+/// The MIDI CC 64 message for the sustain pedal of `channel`.
+pub(crate) fn sustain_message(channel: u8, on: bool) -> [u8; 3] {
+    [0xB0 | (channel & 15), CC_SUSTAIN, if on { 127 } else { 0 }]
 }
 
 /// When a plugin needs full expression on every channel (#834): before the first event since
@@ -83,13 +91,15 @@ pub(crate) fn bend_range_messages(channel: u8) -> [[u8; 3]; 6] {
     ]
 }
 
-/// Which VST3 parameters a plugin maps pitch bend and expression (CC 11) to, per channel
+/// Which VST3 parameters a plugin maps pitch bend, expression (CC 11) and the sustain pedal
+/// (CC 64) to, per channel
 /// (from its `IMidiMapping`). Channels the plugin doesn't map are `None`: their events are
 /// dropped.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct MidiMap {
     bend: [Option<u32>; 16],
     expression: [Option<u32>; 16],
+    sustain: [Option<u32>; 16],
 }
 
 impl MidiMap {
@@ -100,6 +110,7 @@ impl MidiMap {
         for channel in 0..16 {
             map.bend[channel] = lookup(channel as i16, CTRL_PITCH_BEND);
             map.expression[channel] = lookup(channel as i16, i16::from(CC_EXPRESSION));
+            map.sustain[channel] = lookup(channel as i16, i16::from(CC_SUSTAIN));
         }
         map
     }
@@ -109,6 +120,7 @@ impl MidiMap {
         self.bend
             .iter()
             .chain(&self.expression)
+            .chain(&self.sustain)
             .all(Option::is_none)
     }
 
@@ -122,6 +134,12 @@ impl MidiMap {
     pub(crate) fn expression(&self, channel: u8, value: f32) -> Option<(u32, f64)> {
         let id = self.expression[usize::from(channel & 15)]?;
         Some((id, f64::from(expression_value(value)) / 127.0))
+    }
+
+    /// The parameter and normalised value for the sustain pedal.
+    pub(crate) fn sustain(&self, channel: u8, on: bool) -> Option<(u32, f64)> {
+        let id = self.sustain[usize::from(channel & 15)]?;
+        Some((id, if on { 1.0 } else { 0.0 }))
     }
 }
 
@@ -156,6 +174,12 @@ mod tests {
     }
 
     #[test]
+    fn the_pedal_is_controller_64_on_or_off() {
+        assert_eq!(sustain_message(2, true), [0xB2, 64, 127]);
+        assert_eq!(sustain_message(16, false), [0xB0, 64, 0]);
+    }
+
+    #[test]
     fn range_is_set_with_rpn_zero() {
         let m = bend_range_messages(5);
         assert_eq!(m[0], [0xB5, 101, 0]);
@@ -170,6 +194,7 @@ mod tests {
         let map = MidiMap::resolve(|channel, controller| match controller {
             129 => Some(1000 + channel as u32),
             11 if channel == 0 => Some(2000),
+            64 if channel == 2 => Some(3000),
             _ => None,
         });
         assert!(!map.is_empty());
@@ -180,6 +205,9 @@ mod tests {
         assert!((centre - 0.5).abs() < 1e-4);
         assert_eq!(map.expression(0, 1.0), Some((2000, 1.0)));
         assert_eq!(map.expression(1, 1.0), None);
+        assert_eq!(map.sustain(2, true), Some((3000, 1.0)));
+        assert_eq!(map.sustain(2, false), Some((3000, 0.0)));
+        assert_eq!(map.sustain(0, true), None);
     }
 
     #[test]
@@ -210,5 +238,6 @@ mod tests {
         assert!(map.is_empty());
         assert_eq!(map.bend(0, 1.0), None);
         assert_eq!(map.expression(0, 0.5), None);
+        assert_eq!(map.sustain(0, true), None);
     }
 }

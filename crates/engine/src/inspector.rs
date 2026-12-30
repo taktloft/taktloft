@@ -13,11 +13,11 @@ mod strings;
 use std::time::Instant;
 
 use document::Op;
-use model::{Beat, Clef, DirectionJump, DirectionTarget, FermataKind, Note, TripletFeel};
+use model::{Beat, Clef, DirectionJump, DirectionTarget, FermataKind, Note, Pedal, TripletFeel};
 
 use crate::api::{
     BeatText, BeatsJson, FEEL_NAMES, FERMATA_NAMES, Inspection, InspectorSet, JUMP_NAMES,
-    LyricText, SongJson, TARGET_NAMES, Target, TimingJson, duration_json, parse,
+    LyricText, PEDAL_NAMES, SongJson, TARGET_NAMES, Target, TimingJson, duration_json, parse,
 };
 use crate::edit::simile::Sign;
 use crate::edit::{self, CursorRef, Problem};
@@ -163,7 +163,9 @@ impl Engine {
         } else {
             let place = edit::fermata::place(score, &cursor, selection.as_ref());
             let kind = place.and_then(|place| edit::fermata::kind_at(score, place));
+            let pedal = edit::pedal::at(score, &cursor, selection.as_ref());
             Some(BeatsJson {
+                pedal: pedal.map(|pedal| PEDAL_NAMES[pedal as usize]),
                 fermata: kind.map(|kind| FERMATA_NAMES[kind as usize]),
                 legato,
                 ..beats_json(&beats)
@@ -332,6 +334,12 @@ fn parse_simile(name: &str) -> Result<Sign, Error> {
         "double" => Ok(Sign::Double),
         _ => Err(Error::Request(format!("not a simile sign: {name}"))),
     }
+}
+
+fn parse_pedal(name: &str) -> Result<Pedal, Error> {
+    let mut marks = Pedal::ALL.into_iter();
+    let mark = marks.find(|&mark| PEDAL_NAMES[mark as usize] == name);
+    mark.ok_or_else(|| Error::Request(format!("not a pedal mark: {name}")))
 }
 
 fn parse_fermata(name: &str) -> Result<FermataKind, Error> {

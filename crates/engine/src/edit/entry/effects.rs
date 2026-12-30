@@ -9,10 +9,10 @@ use model::{
     StrokeDirection, StrokeKind, Vibrato,
 };
 
-use crate::edit::cursor::{beat_ref, locate};
+use crate::edit::cursor::{beat_ref, locate, staff_of};
 use crate::edit::selection::{self};
 use crate::edit::{EditCommand, Outcome};
-use crate::edit::{fermata, grace};
+use crate::edit::{Problem, fermata, finger, grace, pedal};
 
 use super::{find_beat, missing, note_at, nothing_selected, targets};
 
@@ -36,6 +36,9 @@ mod note_fx {
     pub const HARMONIC_PINCH: u8 = 16;
     pub const BEND: u8 = 17;
     pub const TRILL: u8 = 18;
+    /// The fingers of a keyboard, from the thumb (#238).
+    pub const FINGER_1: u8 = 19;
+    pub const FINGER_5: u8 = 23;
 }
 
 fn harmonic_kind(fx: u8) -> &'static str {
@@ -151,6 +154,9 @@ pub(super) fn toggle_note_effect(
 ) -> Result<Outcome, Error> {
     let cursor = command.cursor;
     let fx = command.a;
+    if (note_fx::FINGER_1..=note_fx::FINGER_5).contains(&fx) {
+        return type_finger(doc, command, fx - note_fx::FINGER_1 + 1);
+    }
     let score = doc.score();
     // The notes to change: (note, its effects, its fret).
     let mut notes: Vec<(NoteRef, NoteEffects, u8)> = Vec::new();
@@ -217,6 +223,64 @@ pub(super) fn toggle_note_effect(
     Ok(Outcome::at(cursor))
 }
 
+/// Writes a finger on the cursor's note or, on no single note, on one of its beat and of each
+/// selected beat ([`finger::typed`]); or takes it off if all of them have it.
+fn type_finger(doc: &mut Document, command: &EditCommand, finger: u8) -> Result<Outcome, Error> {
+    let score = doc.score();
+    let beats = targets(score, command);
+    if beats.is_empty() {
+        return Ok(nothing_selected(command));
+    }
+    let selected = command.selection.as_ref();
+    let selected = selected.and_then(|selection| selection::resolve(score, selection));
+    let mut chords = Vec::new();
+    let mut keyboard = false;
+    for (target, beat) in &beats {
+        let staff = staff_of(score, target.voice.staff);
+        let Some((track, staff)) = staff.filter(|(track, _)| track.instrument.has_pedal()) else {
+            continue;
+        };
+        keyboard = true;
+        let one = note_at(track, beat, command.cursor.string);
+        let notes: Vec<&Note> = match (&selected, one) {
+            (Some(selected), _) => beat.notes.iter().filter(|n| selected.takes(n)).collect(),
+            (None, Some(note)) => vec![note],
+            (None, None) => beat.notes.iter().collect(),
+        };
+        if !notes.is_empty() {
+            chords.push((*target, staff, notes));
+        }
+    }
+    if !keyboard {
+        return Ok(Outcome::stopped(Problem::KeyboardOnly, "", command.cursor));
+    }
+    let has = |notes: &[&Note]| notes.iter().any(|n| n.effects.finger == Some(finger));
+    let all_have = chords.iter().all(|(_, _, notes)| has(notes));
+    let mut ops = Vec::new();
+    for (beat, staff, notes) in &chords {
+        if has(notes) && !all_have {
+            continue;
+        }
+        let pitch = |n: &Note| fingering::midi_of(&staff.tuning, staff.capo_fret, n.pitch);
+        for (note, finger) in finger::typed(notes, pitch, finger) {
+            ops.push(Op::SetNoteEffects {
+                note: NoteRef {
+                    beat: *beat,
+                    note: note.id,
+                },
+                effects: NoteEffects {
+                    finger,
+                    ..note.effects.clone()
+                },
+            });
+        }
+    }
+    for op in ops {
+        doc.apply(op)?;
+    }
+    Ok(Outcome::at(command.cursor))
+}
+
 /// The beat effects (`ToggleBeatEffect`'s argument).
 mod beat_fx {
     pub const TREMOLO: u8 = 1;
@@ -239,6 +303,8 @@ mod beat_fx {
     pub const FERMATA: u8 = 15;
     pub const FERMATA_SHORT: u8 = 16;
     pub const FERMATA_LONG: u8 = 17;
+    /// The sustain pedal of a keyboard (#238).
+    pub const PEDAL: u8 = 18;
 }
 
 fn beat_fx_fermata(fx: u8) -> Option<FermataKind> {
@@ -309,6 +375,19 @@ pub(super) fn toggle_beat_effect(
         if let Some(place) = place {
             let on = fermata::kind_at(score, place) != Some(kind);
             let op = fermata::set(score, place, on.then_some(kind));
+            doc.apply(op)?;
+        }
+        return Ok(Outcome::at(command.cursor));
+    }
+    if fx == beat_fx::PEDAL {
+        if targets(doc.score(), command).is_empty() {
+            return Ok(nothing_selected(command));
+        }
+        let ops = pedal::toggle(doc.score(), &command.cursor, command.selection.as_ref());
+        let Some(ops) = ops else {
+            return Ok(Outcome::stopped(Problem::KeyboardOnly, "", command.cursor));
+        };
+        for op in ops {
             doc.apply(op)?;
         }
         return Ok(Outcome::at(command.cursor));

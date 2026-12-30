@@ -125,6 +125,7 @@ fn join_tab(events: &mut [Event], tab: &[&Event]) {
             own.bar_vibrato = own.bar_vibrato.max(other.bar_vibrato);
             own.rasgueado = own.rasgueado.or(other.rasgueado);
             let (own, other) = (&mut own.effects, &other.effects);
+            own.finger = own.finger.or(other.finger);
             own.palm_mute |= other.palm_mute;
             own.let_ring |= other.let_ring;
             own.dead |= other.dead;

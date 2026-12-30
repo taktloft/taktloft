@@ -5,8 +5,8 @@
 
 use model::{
     Bar, Beat, BeatMarks, Clef, Duration, Dynamic, GpSound, IdGen, Instrument, InstrumentKind,
-    KeySignature, MasterBar, Notation, Note, NoteEffects, NotePitch, NoteValue, Score, Section,
-    Staff, TempoChange, Track, TripletFeel, Tuplet, Voice,
+    KeySignature, MasterBar, Notation, Note, NoteEffects, NotePitch, NoteValue, Pedal, Score,
+    Section, Staff, TempoChange, Track, TripletFeel, Tuplet, Voice,
 };
 use proptest::prelude::*;
 use proptest::sample::select;
@@ -301,6 +301,41 @@ proptest! {
         prop_assert!((a.mixer_pan.unwrap() - b.mixer_pan.unwrap()).abs() < 0.01);
         // The second time nothing changes at all.
         prop_assert_eq!(read(&write(&back)), back);
+    }
+}
+
+/// What the pedal does in each of the first bars, and when.
+fn pedals(score: &Score, bars: usize) -> Vec<(usize, Rational, Pedal)> {
+    let mut down = false;
+    let mut found = Vec::new();
+    for bar in 0..bars {
+        for (at, mark) in score.pedals_in(&score.tracks[0], bar) {
+            found.extend(mark.from(down).map(|mark| (bar, at, mark)));
+            down = mark.is_down();
+        }
+    }
+    found
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(200))]
+
+    /// The sustain pedal is there again (#238), pressed, renewed or lifted where a bar starts.
+    #[test]
+    fn a_pedal_comes_back(
+        mut song in song(),
+        marks in prop::collection::vec(prop::option::of(select(Pedal::ALL.to_vec())), 5),
+    ) {
+        // A bar of rests has no beats in a MIDI file, so nothing a mark could be on.
+        for (bar, mark) in song.tracks[0].staves[0].bars.iter_mut().zip(marks) {
+            let beats = &mut bar.voices[0].beats;
+            let sounds = beats.iter().any(|beat| !beat.notes.is_empty());
+            beats[0].marks.pedal = mark.filter(|_| sounds);
+        }
+        let back = read(&write(&song));
+        // Silence at the end isn't in the file.
+        let bars = back.master_bars.len();
+        prop_assert_eq!(pedals(&back, bars), pedals(&song, bars));
     }
 }
 

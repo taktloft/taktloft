@@ -523,7 +523,7 @@ fn what_the_format_cannot_hold_is_noted() {
         score.automation[0].points[0].shape = shape;
         score.automation[0].points[1].value = value;
     };
-    let cases: [(ExportIssue, &[Change]); 10] = [
+    let cases: [(ExportIssue, &[Change]); 12] = [
         (
             ExportIssue::NoteDynamics,
             &[|s| {
@@ -630,6 +630,14 @@ fn what_the_format_cannot_hold_is_noted() {
         (
             ExportIssue::RingBreaks,
             &[|s| first(s).marks.ring_break = true],
+        ),
+        (
+            ExportIssue::Pedal,
+            &[|s| first(s).marks.pedal = Some(model::Pedal::Up)],
+        ),
+        (
+            ExportIssue::Fingering,
+            &[|s| first(s).notes[0].effects.finger = Some(1)],
         ),
         (
             ExportIssue::Grooves,

@@ -428,5 +428,6 @@ fn effects(stored: &song::Effects, fret: i32) -> NoteEffects {
             .and_then(|points| curve(points, Bend::VALUE_PER_SEMITONE / 2.0)),
         trill: stored.trill.and_then(|fret| u8::try_from(fret).ok()),
         dynamic: None,
+        finger: None,
     }
 }

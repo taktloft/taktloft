@@ -101,6 +101,8 @@
   "exportIssueStrumLengths": "wie lange Anschläge dauern",
   "exportIssueTrills": "Triller über mehr als einen Ganzton (sie werden zum Ganzton)",
   "exportIssueRingBreaks": "beendetes Ausklingen",
+  "exportIssuePedal": "das Haltepedal",
+  "exportIssueFingering": "Klavierfingersätze",
   "exportIssueFermatas": "Fermaten, an denen kein Schlag beginnt",
   "exportIssueOctaveSigns": "Oktavierungszeichen, wo nur Tabulatur geschrieben wird",
   "exportIssueAutomation": "Lautstärke- und Panoramakurven",

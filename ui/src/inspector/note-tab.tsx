@@ -260,6 +260,14 @@ export function NoteTab(props: { app: AppStore }): JSX.Element {
           <PaletteButtons items={TILES.effects} />
           <MoreTile group={m.paletteTechnique()} used={TILES.effects} rare={TILES.moreEffects} />
         </TileGroup>
+        <Show when={data()?.track?.instrument.pedal}>
+          <TileGroup id="pedal" title={m.palettePedal()} columns={4}>
+            <PaletteButtons items={TILES.pedal} />
+          </TileGroup>
+          <TileGroup id="fingering" title={m.paletteFingering()} columns={5}>
+            <PaletteButtons items={TILES.fingers} />
+          </TileGroup>
+        </Show>
         <TileGroup id="strum" title={m.paletteStrum()} columns={7}>
           <PaletteButtons items={TILES.strums} />
           <MoreTile group={m.paletteStrum()} used={TILES.strums} rare={TILES.moreStrums} />

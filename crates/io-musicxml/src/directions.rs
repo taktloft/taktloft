@@ -4,7 +4,7 @@
 //! `<direction>` elements: tempo, sections, navigation marks, dynamics, hairpins and text.
 
 use model::{
-    DirectionJump, DirectionTarget, Dynamic, Groove, Hairpin, MasterBar, Section, SwingGrid,
+    DirectionJump, DirectionTarget, Dynamic, Groove, Hairpin, MasterBar, Pedal, Section, SwingGrid,
     TempoChange, TripletFeel,
 };
 use timing::Rational;
@@ -155,6 +155,26 @@ pub(crate) fn wedge(xml: &mut Xml, hairpin: Option<Hairpin>, number: usize, plac
             });
         },
         &[],
+    );
+}
+
+/// What the sustain pedal does from here on (#238). Its look is the reader's choice.
+pub(crate) fn pedal(xml: &mut Xml, mark: Pedal, place: Place) {
+    let (kind, sound) = match mark {
+        Pedal::Down => ("start", "yes"),
+        Pedal::Change => ("change", "yes"),
+        Pedal::Up => ("stop", "no"),
+    };
+    direction(
+        xml,
+        "below",
+        place,
+        |xml| {
+            xml.inside("direction-type", &[], |xml| {
+                xml.empty("pedal", &[("type", kind), ("line", "yes"), ("sign", "no")]);
+            });
+        },
+        &[("damper-pedal", sound)],
     );
 }
 

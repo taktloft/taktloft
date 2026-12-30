@@ -8,8 +8,8 @@ use std::collections::HashMap;
 
 use fingering::tuning_for;
 use model::{
-    Clef, GpSound, IdGen, ImportReport, Instrument, InstrumentKind, Meta, Notation, Score, Track,
-    instruments,
+    Clef, GpSound, IdGen, ImportIssue, ImportReport, Instrument, InstrumentKind, Meta, Notation,
+    Score, Track, instruments,
 };
 use timing::Rational;
 
@@ -403,7 +403,27 @@ fn track(
         ours,
     };
     let mut kit = Kit::new(info.sounds, info.names);
-    let staves = build(&data, &lanes, &plan, bars, &mut kit, ids, report);
+    let mut staves = build(&data, &lanes, &plan, bars, &mut kit, ids, report);
+    let mut moves: Vec<(usize, Rational, bool)> = Vec::new();
+    for (index, measure) in data.measures.iter_mut().enumerate() {
+        measure.pedal.sort_by_key(|(at, _)| *at);
+        moves.extend(measure.pedal.iter().map(|&(at, down)| (index, at, down)));
+    }
+    if instrument.has_pedal() {
+        let lost = model::write_pedal(&mut staves, &bars.lengths, moves);
+        report.add_many(ImportIssue::Pedal, lost);
+    } else {
+        report.add_many(ImportIssue::Pedal, moves.len());
+        // Those of a guitarist's left hand mean something else.
+        let bars = staves.iter_mut().flat_map(|staff| &mut staff.bars);
+        let beats = bars
+            .flat_map(|bar| &mut bar.voices)
+            .flat_map(|v| &mut v.beats);
+        for note in beats.flat_map(|beat| &mut beat.notes) {
+            let fingers = usize::from(note.effects.finger.take().is_some());
+            report.add_many(ImportIssue::Fingering, fingers);
+        }
+    }
     let colors = instruments::TRACK_COLORS;
     Track {
         id,
