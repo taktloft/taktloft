@@ -46,6 +46,7 @@ pub(super) fn track_json(index: usize, track: &Track) -> TrackJson {
             program: track.instrument.midi_program,
             bank: track.instrument.midi_bank,
             pickup,
+            pedal: track.instrument.has_pedal(),
         },
         notation: NotationJson {
             standard: track.notation.standard,
@@ -243,6 +244,7 @@ pub(super) fn beats_json(beats: &[Beat]) -> BeatsJson {
         tremolo_picking: tri(beats.iter().map(|b| b.marks.tremolo_picking)),
         ring_break: tri(beats.iter().map(|b| b.marks.ring_break)),
         fermata: None,
+        pedal: None,
         stroke: tri(beats.iter().map(|b| stroke_name(b.stroke))),
         strum: strum_json(beats),
         text: tri(beats.iter().map(|b| b.text.clone())),
@@ -352,6 +354,7 @@ pub(super) fn notes_json(notes: &[Note]) -> NotesJson {
             .map(|n| techniques::points_json(n.effects.bend.as_ref()))),
         trill: tri(notes.iter().map(|n| n.effects.trill)),
         dynamic: tri(notes.iter().map(|n| n.effects.dynamic.map(dynamic_name))),
+        finger: tri(notes.iter().map(|n| n.effects.finger)),
     }
 }
 

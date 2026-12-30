@@ -126,7 +126,9 @@ Facts used here, with sources: [`knowledge/tauri-webview.md`](../../knowledge/ta
     on QWERTZ (WebView2 reports it as its own AltGraph key, after a synthetic Ctrl keydown;
     checked 2026-11-13). With a named key (Insert, the arrows) it is allowed, because AltGr
     types nothing there on any layout: Ctrl+Alt+Insert inserts a bar after the cursor, as the
-    owner decided for Guitar Pro parity (#334, 2026-12-01). Symbols match as characters ("+" is
+    owner decided for Guitar Pro parity (#334, 2026-12-01). Alt alone goes with named keys and
+    with the digit row, matched by position (Alt+1 to Alt+5 are the fingers of a keyboard, #238);
+    not with other characters, nor with the number pad (Windows' character codes). Symbols match as characters ("+" is
     its own key on QWERTZ, Shift+= on QWERTY). Two digits within 600 ms make one fret number,
     as in Guitar Pro. Edits are queued and run one after another, each on the state the
     previous one left, so fast typing never drops or reorders keys (plan §5.1).

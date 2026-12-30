@@ -101,6 +101,8 @@ pub(crate) struct PartMeasure {
     /// By staff (0-based) and the name of the voice.
     pub voices: BTreeMap<(usize, String), Vec<Event>>,
     pub marks: Vec<Mark>,
+    /// When the sustain pedal goes down (`true`) and comes up, in the order of the file.
+    pub pedal: Vec<(Rational, bool)>,
     /// With the octaves that the notes sound above the written ones, by the clef alone.
     pub clefs: Vec<(Clef, i32)>,
     /// The octaves of the part's transposition.
@@ -267,6 +269,7 @@ impl Reader<'_> {
                 "sound" => {
                     self.sound_changes(element);
                     let at = self.cursor;
+                    self.damper(at, element);
                     self.song.sound(index, at, element);
                 }
                 _ => {}
@@ -329,8 +332,29 @@ impl Reader<'_> {
         {
             self.report.add(ImportIssue::SoundChanges);
         }
-        if sound.has_attribute("damper-pedal") {
-            self.report.add(ImportIssue::Pedal);
+    }
+
+    /// The sustain pedal of a `<sound>`: yes, no or how far down it is in percent.
+    fn damper(&mut self, at: Rational, sound: Node) {
+        let down = match sound.attribute("damper-pedal") {
+            None => return,
+            Some("yes") => true,
+            Some(value) => value
+                .trim()
+                .parse::<f32>()
+                .is_ok_and(|percent| percent > 0.0),
+        };
+        self.measure.pedal.push((at, down));
+    }
+
+    /// A written pedal mark. A `continue` and the like say nothing new.
+    fn pedal(&mut self, at: Rational, kind: &str) {
+        match kind {
+            "start" => self.measure.pedal.push((at, true)),
+            "stop" => self.measure.pedal.push((at, false)),
+            "change" => self.measure.pedal.extend([(at, false), (at, true)]),
+            "sostenuto" => self.report.add(ImportIssue::Pedal),
+            _ => {}
         }
     }
 
@@ -614,6 +638,11 @@ impl Reader<'_> {
         let at = self.offset(node);
         if let Some(sound) = child(node, "sound") {
             self.sound_changes(sound);
+            // Beside a written mark it says the same.
+            let types = children(node, "direction-type");
+            if !types.flat_map(elements).any(|e| e.has_tag_name("pedal")) {
+                self.damper(at, sound);
+            }
         }
         // What the song takes: tempo, sections, navigation marks.
         let rest = self.song.direction(self.index, at, node);
@@ -647,9 +676,7 @@ impl Reader<'_> {
                     None if element.attribute("type") == Some("continue") => {}
                     None => self.report.add(ImportIssue::OctaveMarks),
                 },
-                "pedal" if element.attribute("type") != Some("stop") => {
-                    self.report.add(ImportIssue::Pedal);
-                }
+                "pedal" => self.pedal(at, element.attribute("type").unwrap_or_default()),
                 _ => {}
             }
         }

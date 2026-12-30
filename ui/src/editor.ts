@@ -208,6 +208,8 @@ export function problemText(code: number, detail: string): string {
       return m.problemSimileLast();
     case 37:
       return m.problemSimileRegion();
+    case 38:
+      return m.problemKeyboardOnly();
     default:
       return m.problemUnknown({ code: String(code) });
   }

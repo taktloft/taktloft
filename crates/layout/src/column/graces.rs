@@ -312,6 +312,18 @@ impl<'a> Builder<'a, '_> {
                 .glyph(glyph, x, y + bbox[3] * GRACE, GRACE, color::INK);
             y += (bbox[3] - bbox[1]) * GRACE + 0.2;
         }
+        let entry = &self.cx.layout.model_staves[usize::from(staff.model)];
+        let fingers = fingers::glyphs(beat, &heads);
+        if entry.has_pedal && !fingers.is_empty() {
+            let above = entry.staff == 0;
+            let edge = if above {
+                (y_of(highest) - STEM_UP).min(staff.top)
+            } else {
+                y.max(staff.bottom())
+            };
+            let small = GRACE / MUSIC;
+            fingers::stack(&mut self.display, &fingers, 0.0, edge, above, small);
+        }
         let notes = heads
             .iter()
             .map(|head| GraceNote {

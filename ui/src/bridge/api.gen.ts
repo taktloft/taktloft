@@ -5,7 +5,7 @@
 // Don't edit: change the Rust side and write it again. `./build.sh check` fails when this file
 // is out of date.
 
-import type { NoteValueName, DynamicName, OctaveName, VibratoName, GolpeName, RasgueadoName, ClefName, SimileName, FermataName, TargetName, JumpName, TripletFeel, SwingGridName, GrooveTemplateName, DrumGroupId, InstrumentId, CurveShapeName, AutomationTargetName, BendKind, WhammyKind } from "./names.gen";
+import type { NoteValueName, DynamicName, OctaveName, VibratoName, GolpeName, RasgueadoName, ClefName, SimileName, FermataName, PedalName, TargetName, JumpName, TripletFeel, SwingGridName, GrooveTemplateName, DrumGroupId, InstrumentId, CurveShapeName, AutomationTargetName, BendKind, WhammyKind } from "./names.gen";
 import type { StylesheetChange, StylesheetJson } from "./stylesheet.gen";
 
 export * from "./names.gen";
@@ -142,6 +142,11 @@ export type PartialNoteFx = {
   bendPoints?: Array<[number, number]> | null;
   trill?: number | null;
   dynamic?: DynamicName | null;
+  /**
+   * The finger, 1 (thumb) to 5, `null` for none (#238). Notes of guitars, basses and
+   * drums stay as they are.
+   */
+  finger?: number | null;
 };
 
 export type PartialBeatFx = {
@@ -153,6 +158,11 @@ export type PartialBeatFx = {
    * beat.
    */
   fermata?: FermataName | null;
+  /**
+   * What the sustain pedal does where the beat starts, `null` for nothing (#238); at the first
+   * beat of a selection. Not on guitars, basses and drums.
+   */
+  pedal?: PedalName | null;
   stroke?: string | null;
   /**
    * How long the strum takes from its first string to its last, in ticks of 960 a quarter
@@ -687,6 +697,11 @@ export type InstrumentJson = {
   /** The SoundFont bank of `program`; on a drum track the kit (the program in bank 128). */
   bank: number;
   pickup: string | null;
+  /**
+   * Whether the track has a sustain pedal and fingers 1 to 5: not guitars, basses and drums
+   * (#238).
+   */
+  pedal: boolean;
 };
 
 export type StaffJson = {
@@ -785,6 +800,11 @@ export type BeatsJson = {
   ringBreak: Tri<boolean>;
   /** The fermata where the beat starts, where the last one starts for a selection (#175). */
   fermata: FermataName | null;
+  /**
+   * What the sustain pedal does where the first of the beats starts, whichever staff of the
+   * track has the mark (#238).
+   */
+  pedal: PedalName | null;
   stroke: Tri<string | null>;
   /** The strums among the beats; null when there is none (#367). */
   strum: StrumJson | null;
@@ -838,6 +858,8 @@ export type NotesJson = {
   bendPoints: Tri<Array<[number, number]> | null>;
   trill: Tri<number | null>;
   dynamic: Tri<DynamicName | null>;
+  /** The finger on a keyboard, 1 to 5 (#238). */
+  finger: Tri<number | null>;
 };
 
 /** A chord of the staff under the cursor. Strings are lowest first. */

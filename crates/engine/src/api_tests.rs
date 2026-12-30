@@ -15,6 +15,7 @@ mod guitar_marks;
 mod inspect;
 mod instrument_panel;
 mod instruments;
+mod keyboard;
 mod lyrics;
 mod pickup;
 mod restring;

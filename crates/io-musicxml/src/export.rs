@@ -436,6 +436,7 @@ impl<'a> Part<'a> {
     fn write(&self, xml: &mut Xml) {
         let mut state: HashMap<(usize, usize), VoiceState> = HashMap::new();
         let mut last = Last::default();
+        let mut pedal_down = false;
         let count = self.score.master_bars.len();
         xml.start("part", &[("id", &format!("P{}", self.index + 1))]);
         for index in 0..count {
@@ -490,6 +491,15 @@ impl<'a> Part<'a> {
                     }
                 }
             }
+            let lowest = self.staff_number(self.written.len().saturating_sub(1));
+            crate::pedal::write(
+                xml,
+                (self.score, self.track, index),
+                lowest,
+                &mut pedal_down,
+                (cursor, end),
+                |time| self.units(time),
+            );
             if self.index == 0 {
                 directions::jumps(xml, bar);
             }
@@ -829,6 +839,7 @@ impl<'a> Part<'a> {
             capo: written.staff.capo_fret,
             drums: &self.track.instrument.drum_pieces,
             links,
+            fingers: self.track.instrument.has_pedal(),
             // With the tab below, the numbers would be there twice.
             strings: written.tab
                 || !(written.slash && written.copy || self.written.iter().any(|w| w.tab && w.copy)),

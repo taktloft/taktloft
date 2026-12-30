@@ -16,7 +16,7 @@ use model::{
 /// 4 the per-note dynamic (`HAS_DYNAMIC`), version 5 the chord reference, version 6 the lyrics,
 /// version 7 the hairpin, version 8 the ring break, version 9 the free text and how early a
 /// strum is, version 10 a tuplet inside another one (#181), version 11 the later marks
-/// (module `later_marks`, #178) and a note's wide vibrato. Only a beat that has a chord is written as
+/// (module `later_marks`, #178), a note's wide vibrato and its finger (#238). Only a beat that has a chord is written as
 /// version 5 (the reference follows the marks), only one with lyrics as version 6 (a flags
 /// byte, the chord reference if flagged, then the lyric lines), only one with a hairpin as
 /// version 7 (as version 6, with the hairpin's byte after the marks), only one with a ring
@@ -64,6 +64,8 @@ const HAS_DYNAMIC: u16 = 1 << 11;
 const V3_FLAGS: u16 = (1 << 11) - 1;
 /// Beat version 11, with the later mark for it: the note's vibrato is a wide one.
 const WIDE_VIBRATO: u16 = 1 << 12;
+/// Beat version 11, with the later mark for it: a byte follows, the finger from 1 to 5.
+const HAS_FINGER: u16 = 1 << 13;
 
 pub fn encode_beat(beat: &Beat) -> Vec<u8> {
     let early_strum = beat
@@ -313,6 +315,7 @@ fn encode_note(w: &mut Writer, note: &Note) {
         (HAS_BEND, effects.bend.is_some()),
         (HAS_TRILL, effects.trill.is_some()),
         (HAS_DYNAMIC, effects.dynamic.is_some()),
+        (HAS_FINGER, effects.finger.is_some()),
     ] {
         if on {
             flags |= flag;
@@ -333,6 +336,9 @@ fn encode_note(w: &mut Writer, note: &Note) {
     }
     if let Some(dynamic) = effects.dynamic {
         w.u8(dynamic as u8);
+    }
+    if let Some(finger) = effects.finger {
+        w.u8(finger);
     }
 }
 
@@ -487,6 +493,12 @@ fn decode_note(r: &mut Reader, version: u8) -> Result<Note> {
     } else {
         None
     };
+    let finger = if flags & HAS_FINGER != 0 {
+        let finger = Some(r.u8()?).filter(|finger| (1..=5).contains(finger));
+        Some(finger.ok_or_else(|| r.damaged())?)
+    } else {
+        None
+    };
     Ok(Note {
         id,
         pitch,
@@ -509,6 +521,7 @@ fn decode_note(r: &mut Reader, version: u8) -> Result<Note> {
             bend,
             trill,
             dynamic,
+            finger,
         },
     })
 }
@@ -582,6 +595,7 @@ mod tests {
                         }),
                         trill: Some(26),
                         dynamic: Some(Dynamic::PP),
+                        finger: None,
                     },
                 },
                 Note {

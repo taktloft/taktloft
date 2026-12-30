@@ -57,8 +57,19 @@ pub fn compile_on(
     pieces: Vec<model::DrumPiece>,
     bars: Vec<Vec<Beat>>,
 ) -> Part {
+    Performance::compile(&score_on(kind, pieces, bars))
+        .parts
+        .remove(0)
+}
+
+/// The song that [`compile_on`] plays.
+pub fn score_on(
+    kind: InstrumentKind,
+    pieces: Vec<model::DrumPiece>,
+    bars: Vec<Vec<Beat>>,
+) -> Score {
     let mut ids = IdGen::default();
-    let score = Score {
+    Score {
         master_bars: (0..bars.len())
             .map(|_| MasterBar {
                 id: ids.next_id(),
@@ -114,8 +125,7 @@ pub fn compile_on(
             }],
         }],
         ..Score::default()
-    };
-    Performance::compile(&score).parts.remove(0)
+    }
 }
 
 pub fn fx() -> NoteEffects {

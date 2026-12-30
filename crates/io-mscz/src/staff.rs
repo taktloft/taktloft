@@ -30,6 +30,8 @@ pub(crate) enum Mark {
     Dynamic(String),
     /// Louder, softer, or the end of one of them; with a number that both ends have.
     Wedge(Option<bool>, usize),
+    /// The sustain pedal goes down, or comes up.
+    Pedal(bool),
     /// An octave sign or, with 0 octaves, its end.
     Octave(i32, usize),
     Tempo {
@@ -594,7 +596,7 @@ impl Reader<'_> {
                     });
                 }
             }
-            "Pedal" => self.report.add(ImportIssue::Pedal),
+            "Pedal" => self.line_mark((place, until), voice, |_, starts| Mark::Pedal(starts)),
             "Rasgueado" => open(Line::Rasgueado),
             "PickScrape" => open(Line::PickScrape),
             "TextLine" => {
@@ -630,7 +632,10 @@ impl Reader<'_> {
     fn place_ends(&mut self) {
         for (place, end) in std::mem::take(&mut self.ends) {
             if let Some(measure) = self.measures.get_mut(place.measure) {
-                measure.marks.push(end);
+                // A pedal comes up before it goes down at the same time.
+                let first = matches!(end.mark, Mark::Pedal(_));
+                let index = if first { 0 } else { measure.marks.len() };
+                measure.marks.insert(index, end);
             }
         }
     }

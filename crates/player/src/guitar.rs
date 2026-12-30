@@ -161,6 +161,7 @@ impl Processor for GuitarInstrument {
                 EventKind::NoteOn { .. }
                 | EventKind::NoteOff { .. }
                 | EventKind::PitchBend { .. }
+                | EventKind::Sustain { .. }
                 | EventKind::Preset { .. } => {}
             }
         }

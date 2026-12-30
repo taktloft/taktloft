@@ -191,6 +191,9 @@
   "styleClefChanges": "Schlüsselwechsel",
   "styleClefChangesBefore": "Vor dem Taktstrich",
   "styleClefChangesAfter": "Nach dem Taktstrich",
+  "stylePedalMarks": "Klavierpedal",
+  "stylePedalMarksLines": "Linien",
+  "stylePedalMarksClassic": "Ped. und ✱",
   "styleGuitarClefEight": "8 am Schlüssel von Gitarren und Bässen",
   "styleTabClef": "TAB-Schlüssel",
   "searchSynonymsStyle": "Stilvorlage, Stil, Layout, Druck, ausblenden, zeigen"

@@ -41,6 +41,7 @@ pub mod groove;
 pub mod hairpin;
 pub mod humanize;
 mod once;
+mod pedal;
 mod spans;
 pub mod staff;
 pub mod strum;
@@ -56,6 +57,7 @@ pub use curve::NoteCurve;
 pub use groove::BarFeel;
 pub use humanize::{Humanizer, Variation};
 pub use once::{Once, bars_once};
+pub use pedal::{PEDAL_CHANGE, PedalMove, pedal_down_before};
 pub use tempo::{Held, TempoMap, TempoPoint};
 pub use unroll::{Occurrence, play_order, unroll};
 // Moved to `technique` (#465), which the guitar engine shares; kept here for the callers.

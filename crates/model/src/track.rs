@@ -290,9 +290,17 @@ impl Instrument {
     /// Every other instrument with strings (a piano or a violin with tab, #553) is written as
     /// it sounds.
     pub fn written_octave_up(&self) -> bool {
-        if self.kind != InstrumentKind::Fretted {
-            return false;
-        }
+        self.kind == InstrumentKind::Fretted && self.is_guitar_or_bass()
+    }
+
+    /// Whether it can have a sustain pedal and fingers 1 to 5 (#238): pianos, and every other
+    /// instrument that is neither a guitar, a bass nor drums. Its notes may be frets of a tab
+    /// (#553).
+    pub fn has_pedal(&self) -> bool {
+        self.kind != InstrumentKind::Drums && !self.is_guitar_or_bass()
+    }
+
+    fn is_guitar_or_bass(&self) -> bool {
         let gp_type = self.gp_type.to_ascii_lowercase();
         (24..=39).contains(&self.midi_program)
             || gp_type.contains("guitar")

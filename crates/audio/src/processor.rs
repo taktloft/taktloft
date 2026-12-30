@@ -32,7 +32,7 @@ pub enum EventKind {
         key: u8,
     },
     /// Release every sounding note (transport stopped). Pitch bend and expression go back to
-    /// their rest values on every channel.
+    /// their rest values on every channel, and the sustain pedal comes up.
     AllNotesOff,
     /// Bends every note sounding on `channel` (and those that start there next) by
     /// `semitones`, up or down; at most [`BEND_RANGE`] either way. It stays until the next
@@ -46,6 +46,12 @@ pub enum EventKind {
     Expression {
         channel: u8,
         value: f32,
+    },
+    /// The sustain pedal of `channel` goes down or comes up (MIDI CC 64, #238): notes that end
+    /// while it is down ring until it comes up.
+    Sustain {
+        channel: u8,
+        on: bool,
     },
     /// An instrument's own kind of event: entry `index` of the action table its sequence
     /// carries (e.g. a string of the guitar engine plucked, bent or damped). Instruments that

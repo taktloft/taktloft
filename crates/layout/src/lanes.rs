@@ -82,6 +82,11 @@ pub(super) const DYNAMICS_DESCENT: f32 = 0.8;
 pub(super) const DYNAMICS_TAB_BASELINE: f32 = 1.0;
 pub(super) const DYNAMICS_TAB_LANE: f32 = 2.0;
 
+/// The sustain pedal below a track: from the end of its room to the line, and the height it
+/// adds.
+pub(super) const PEDAL_BASELINE: f32 = 2.0;
+pub(super) const PEDAL_LANE: f32 = 2.6;
+
 /// Lanes above the staff that shows a staff's techniques (its tab, or its five-line staff
 /// when it has no tab), one per kind of technique the staff uses anywhere in the song, so
 /// that "P.M.", "let ring", vibrato and bends never overlap (Guitar Pro's effect bands).
@@ -121,6 +126,9 @@ pub struct Lanes {
     /// of the first line, and how many lines the staff has, one below the other.
     pub lyrics: Option<f32>,
     pub lyric_lines: u8,
+    /// The sustain pedal, under everything else of the track's lowest staff: the bottom of its
+    /// line, or the baseline of the classic signs.
+    pub pedal: Option<f32>,
     /// Chords of a staff other than the first (those of the first are in [`SystemLanes`]),
     /// above the staff: like `SystemLanes::chord_name` and `chord_diagram`.
     pub chord_name: Option<f32>,
@@ -145,6 +153,7 @@ impl Lanes {
             &mut self.text,
             &mut self.dynamics,
             &mut self.lyrics,
+            &mut self.pedal,
             &mut self.chord_name,
             &mut self.chord_diagram,
         ]
@@ -155,13 +164,14 @@ impl Lanes {
         }
     }
 
-    /// The lanes above the staff, without the dynamics and lyrics below it.
+    /// The lanes above the staff, without the dynamics, lyrics and pedal below it.
     pub(crate) fn techniques(self) -> Lanes {
         Lanes {
             octave_below: None,
             dynamics: None,
             lyrics: None,
             lyric_lines: 0,
+            pedal: None,
             chord_name: None,
             chord_diagram: None,
             ..self
@@ -397,6 +407,8 @@ pub(super) struct Uses {
     /// An octave sign above the staff, and one below it.
     pub(super) octave_above: bool,
     pub(super) octave_below: bool,
+    /// A beat has a mark for the sustain pedal.
+    pub(super) pedal: bool,
 }
 
 impl Uses {
@@ -419,6 +431,7 @@ impl Uses {
                         .is_some_and(|s| s.kind == model::StrokeKind::Pick));
             uses.octave_above |= beat.marks.octave.is_some_and(OctaveSign::above);
             uses.octave_below |= beat.marks.octave.is_some_and(|sign| !sign.above());
+            uses.pedal |= beat.marks.pedal.is_some();
             uses.whammy |= beat.marks.whammy.is_some();
             uses.bar_vibrato |= beat.marks.bar_vibrato.is_some();
             uses.rasgueado |= beat.marks.rasgueado.is_some();

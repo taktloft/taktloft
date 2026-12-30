@@ -145,6 +145,13 @@ pub enum Smufl {
     NoteheadSlashDoubleWhole,
     GuitarWideVibratoStroke,
     GuitarGolpe,
+    KeyboardPedalPed,
+    KeyboardPedalUp,
+    Fingering1,
+    Fingering2,
+    Fingering3,
+    Fingering4,
+    Fingering5,
 }
 
 /// Every [`Smufl`] glyph with its SMuFL name and code point, in the order of the enum.
@@ -290,6 +297,13 @@ pub const SMUFL_GLYPHS: &[(Smufl, &str, u32)] = &[
         0xEAB3,
     ),
     (Smufl::GuitarGolpe, "guitarGolpe", 0xE842),
+    (Smufl::KeyboardPedalPed, "keyboardPedalPed", 0xE650),
+    (Smufl::KeyboardPedalUp, "keyboardPedalUp", 0xE655),
+    (Smufl::Fingering1, "fingering1", 0xED11),
+    (Smufl::Fingering2, "fingering2", 0xED12),
+    (Smufl::Fingering3, "fingering3", 0xED13),
+    (Smufl::Fingering4, "fingering4", 0xED14),
+    (Smufl::Fingering5, "fingering5", 0xED15),
 ];
 
 /// Characters drawn from a text font. Their glyph numbers follow the SMuFL glyphs, in the

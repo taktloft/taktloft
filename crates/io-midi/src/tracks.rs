@@ -43,7 +43,8 @@ pub(crate) struct Source {
     pub lyrics: Vec<(u64, String)>,
     /// Other programs come later.
     pub program_changes: usize,
-    pub pedal: bool,
+    /// Values of the sustain pedal, in ticks.
+    pub pedal: Vec<(u64, u8)>,
 }
 
 /// The sources of a file, and how many lyrics no notes belong to.
@@ -210,7 +211,7 @@ fn chunk(
             // Everyone sings what the first instrument sings.
             lyrics: std::mem::take(&mut lyrics),
             program_changes: later.count(),
-            pedal: values(control::PEDAL).iter().any(|v| v.1 >= 64),
+            pedal: values(control::PEDAL),
             notes,
         }
     });

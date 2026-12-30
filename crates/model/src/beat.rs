@@ -4,8 +4,8 @@
 //! Staves, bars, voices and beats.
 
 use crate::{
-    Bend, Chord, Duration, Dynamic, Golpe, Grace, Id, MeterRegion, Note, OctaveSign, Rasgueado,
-    Score, Simile, Vibrato,
+    Bend, Chord, Duration, Dynamic, Golpe, Grace, Id, MeterRegion, Note, OctaveSign, Pedal,
+    Rasgueado, Score, Simile, Vibrato,
 };
 use timing::Rational;
 
@@ -113,6 +113,8 @@ pub struct BeatMarks {
     /// A ring break (#697): every note of the staff still ringing from an earlier beat stops
     /// where this beat starts, and a let ring line ends before it and begins again on it.
     pub ring_break: bool,
+    /// What happens with the instrument's sustain pedal where the beat starts (#238).
+    pub pedal: Option<Pedal>,
     /// The beat is written as a slash (#176): its rhythm, without its notes, which stay and
     /// sound.
     pub slashed: bool,

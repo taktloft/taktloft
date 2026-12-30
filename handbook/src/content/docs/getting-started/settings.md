@@ -137,8 +137,8 @@ If the keys belong to another command that works at the same time, Taktloft says
 Shortcuts match the character a key types, so <kbd>Z</kbd> is the key labelled Z on any layout.
 These can't be shortcuts, and Taktloft says why when you press them:
 
-- <kbd>Ctrl</kbd>+<kbd>Alt</kbd> or <kbd>Alt</kbd> with a letter, digit or sign: they type
-  characters on many layouts (<kbd>AltGr</kbd>, a Mac's <kbd>Option</kbd>). With
+- <kbd>Ctrl</kbd>+<kbd>Alt</kbd> with a letter, digit or sign, and <kbd>Alt</kbd> with a letter or
+  sign: they type characters on many layouts (<kbd>AltGr</kbd>, a Mac's <kbd>Option</kbd>). With
   <kbd>Insert</kbd>, the arrows and similar keys they work.
 - <kbd>Tab</kbd> without <kbd>Ctrl</kbd>, and the digits, which type fret numbers.
 

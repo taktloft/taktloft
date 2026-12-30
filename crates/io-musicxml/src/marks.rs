@@ -236,7 +236,11 @@ fn technical(group: Node, marks: &mut Marks, report: &mut ImportReport) {
             },
             // A golpe is the beat's ([`golpe`]).
             "string" | "fret" | "bend" | "open-string" | "golpe" => {}
-            "fingering" | "pluck" | "thumb-position" => report.add(ImportIssue::Fingering),
+            "fingering" => match content(mark).parse() {
+                Ok(finger @ 1..=5) => marks.effects.finger = Some(finger),
+                _ => report.add(ImportIssue::Fingering),
+            },
+            "pluck" | "thumb-position" => report.add(ImportIssue::Fingering),
             _ => report.add(ImportIssue::Ornaments),
         }
     }

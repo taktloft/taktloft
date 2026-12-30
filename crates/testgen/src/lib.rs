@@ -18,10 +18,10 @@ use model::{
     DrumLanes, DrumPiece, Duration, Dynamic, Fade, Fermata, FermataKind, Finger, Golpe, GpSound,
     Grace, Groove, GrooveTemplate, Hairpin, Harmonic, Humanize, Id, IdGen, Instrument,
     InstrumentKind, KeySignature, MAX_MARGIN_MM, MAX_STRUM_EARLY, MasterBar, MasterBarProperties,
-    Meta, Notation, Note, NoteEffects, NotePitch, NoteValue, OctaveSign, Paper, Pickup, Rasgueado,
-    Ratio, STAFF_SIZE_MM, Score, Section, Simile, Slap, Staff, Stroke, StrokeDirection, StrokeKind,
-    StyleField, StyleValue, Stylesheet, SwingGrid, TempoChange, Track, TripletFeel, Tuplet,
-    Vibrato, Voice, set_fermata,
+    Meta, Notation, Note, NoteEffects, NotePitch, NoteValue, OctaveSign, Paper, Pedal, Pickup,
+    Rasgueado, Ratio, STAFF_SIZE_MM, Score, Section, Simile, Slap, Staff, Stroke, StrokeDirection,
+    StrokeKind, StyleField, StyleValue, Stylesheet, SwingGrid, TempoChange, Track, TripletFeel,
+    Tuplet, Vibrato, Voice, set_fermata,
 };
 use proptest::collection::vec;
 use proptest::option;
@@ -286,26 +286,30 @@ pub fn note_effects() -> impl Strategy<Value = NoteEffects> {
         option::weighted(0.2, bend()),
         option::weighted(0.2, 1u8..=24),
         option::weighted(0.2, dynamic()),
+        option::weighted(0.2, 1u8..=5),
     )
         .prop_map(
-            |(flags, accent_flags, slide_flags, harmonic, bend, trill, dynamic)| NoteEffects {
-                palm_mute: flags[0],
-                let_ring: flags[1],
-                dead: flags[2],
-                ghost: flags[3],
-                vibrato: match (flags[4], flags[7]) {
-                    (false, _) => None,
-                    (true, false) => Some(Vibrato::Slight),
-                    (true, true) => Some(Vibrato::Wide),
-                },
-                hammer_pull: flags[5],
-                tapped: flags[6],
-                accent_flags,
-                slide_flags,
-                harmonic,
-                bend,
-                trill,
-                dynamic,
+            |(flags, accent_flags, slide_flags, harmonic, bend, trill, dynamic, finger)| {
+                NoteEffects {
+                    palm_mute: flags[0],
+                    let_ring: flags[1],
+                    dead: flags[2],
+                    ghost: flags[3],
+                    vibrato: match (flags[4], flags[7]) {
+                        (false, _) => None,
+                        (true, false) => Some(Vibrato::Slight),
+                        (true, true) => Some(Vibrato::Wide),
+                    },
+                    hammer_pull: flags[5],
+                    tapped: flags[6],
+                    accent_flags,
+                    slide_flags,
+                    harmonic,
+                    bend,
+                    trill,
+                    dynamic,
+                    finger,
+                }
             },
         )
 }
@@ -349,21 +353,23 @@ fn beat_marks() -> impl Strategy<Value = BeatMarks> {
         )
 }
 
-/// The techniques of a beat that came with #176 and #185.
+/// The techniques of a beat that came with #176, #185 and #238.
 fn technique_marks() -> impl Strategy<Value = BeatMarks> {
     (
         any::<[bool; 3]>(),
         option::weighted(0.2, select(vec![Vibrato::Slight, Vibrato::Wide])),
         option::weighted(0.2, select(Rasgueado::ALL.to_vec())),
         option::weighted(0.2, select(vec![Golpe::Finger, Golpe::Thumb])),
+        option::weighted(0.2, select(Pedal::ALL.to_vec())),
     )
-        .prop_map(|(flags, bar_vibrato, rasgueado, golpe)| BeatMarks {
+        .prop_map(|(flags, bar_vibrato, rasgueado, golpe, pedal)| BeatMarks {
             slashed: flags[0],
             legato: flags[1],
             grace_by_value: flags[2],
             bar_vibrato,
             rasgueado,
             golpe,
+            pedal,
             ..BeatMarks::default()
         })
 }
