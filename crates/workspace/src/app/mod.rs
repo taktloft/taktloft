@@ -130,6 +130,8 @@ pub struct App {
     /// plugin host thread, which waits for the main thread while it opens or closes a plugin
     /// window. The hosts run commands that take it on worker threads.
     player: Mutex<player::Session>,
+    /// The ID of the song the player holds the settings of; changed with the player held.
+    in_player: Mutex<Option<String>>,
     /// The tuner (#202); its own lock, so it works while the player is busy.
     tuner: Mutex<player::Tuner>,
     start: Mutex<StartInfo>,
@@ -215,6 +217,7 @@ impl App {
             loaded: Condvar::new(),
             tabs: Mutex::new(None),
             player: Mutex::new(session),
+            in_player: Mutex::new(None),
             tuner: Mutex::new(player::Tuner::new(fake_inputs)),
             start: Mutex::new(StartInfo::default()),
             recent: OnceLock::new(),
@@ -361,6 +364,7 @@ impl App {
             let mut front = lock(&self.front);
             front.song.as_mut().map(|song| {
                 song.open_in_player(&mut player, settings.as_deref(), key);
+                self.set_in_player(song.id());
                 song.engine.document().score().clone()
             })
         };
@@ -403,34 +407,32 @@ impl App {
     }
 
     /// Writes what the player changed (mixer, inserts, sounds) into the song, so it is saved
-    /// with it. The player's lock is let go before the song's.
+    /// with it. The player is held until it is written, so that no other song can come to the
+    /// front in between and get these settings (#856).
     ///
     /// The settings are by the tracks' positions: if an edit has changed the tracks and the
     /// player hasn't followed yet, they are not written but told again after it has (#848).
     fn sync_song(&self) {
-        let (changed, ids) = {
-            let mut session = lock(&self.player);
-            let Some(changed) = session.take_changed() else {
-                return;
-            };
-            (changed, session.known_tracks().to_vec())
-        };
-        self.write_settings(&changed, &ids);
+        let mut session = lock(&self.player);
+        if let Some(changed) = session.take_changed() {
+            self.write_settings(&mut session, &changed);
+        }
     }
 
-    /// Writes the player's settings `changed`, which are for the tracks `ids`, into the song
-    /// if it has these tracks; otherwise the player tells them again after it has followed.
-    fn write_settings(&self, changed: &player::SavedSong, ids: &[model::Id]) {
+    /// Writes the player's settings `changed` into the song if it is the player's and has the
+    /// tracks the player knows; otherwise the player tells them again after it has followed.
+    fn write_settings(&self, session: &mut player::Session, changed: &player::SavedSong) {
         let written = self.with_song(|song| {
             let tracks = &song.engine.document().score().tracks;
-            let same = tracks.iter().map(|t| &t.id).eq(ids);
+            let same = lock(&self.in_player).as_deref() == Some(song.id())
+                && tracks.iter().map(|t| &t.id).eq(session.known_tracks());
             if same {
                 song.take_player_changes(changed);
             }
             same
         });
         if written == Ok(false) {
-            lock(&self.player).untold();
+            session.untold();
         }
     }
 
@@ -438,42 +440,67 @@ impl App {
     /// others, moved or removed, #579), the player's settings follow their tracks, and the
     /// music stops (its graph is for the old order). Then they are written into the song in
     /// the new order.
-    ///
-    /// The song can change again meanwhile (another edit, which follows by itself), and the
-    /// player may then have followed the older copy last: so it looks again until they agree.
     fn follow_tracks(&self) {
-        while self.follow_once() {}
+        if let Ok((_, player)) = self.in_step(|_| ()) {
+            drop(player);
+            self.sync_song();
+        }
     }
 
-    /// One step of [`App::follow_tracks`]; whether there was something to do.
-    fn follow_once(&self) -> bool {
-        let Ok(ids) = self.with_engine(|engine| {
-            engine
-                .document()
-                .score()
-                .tracks
-                .iter()
-                .map(|t| t.id)
-                .collect::<Vec<_>>()
-        }) else {
-            return false;
-        };
-        if !lock(&self.player).tracks_changed(&ids) {
-            return false;
+    /// The player, following the tracks of the song in front, and what `read` takes from the
+    /// song at that moment. For everything that names a track by its position in the song: as
+    /// long as the player is held, the position is the same track in both, whatever edit has
+    /// let the song go just before (#856). Afterwards the player is to be let go and
+    /// [`App::sync_song`] called.
+    ///
+    /// While another song comes to the front, the player still has the last one, or the next
+    /// one already: it must not follow the wrong song's tracks (their settings would mix), so
+    /// this waits until the change is done. Not to be called with the tabs or the song held.
+    fn in_step<T>(
+        &self,
+        read: impl FnOnce(&mut Workspace) -> T,
+    ) -> Result<(T, MutexGuard<'_, player::Session>), Failure> {
+        drop(self.front());
+        let mut waited = false;
+        loop {
+            let mut player = lock(&self.player);
+            let mut front = self.front();
+            let song = front
+                .song
+                .as_mut()
+                .ok_or_else(|| Failure::Internal("no song".into()))?;
+            let same = lock(&self.in_player).as_deref() == Some(song.id());
+            if !same && !waited {
+                drop(front);
+                drop(player);
+                // Held for the whole change of songs.
+                drop(lock(&self.tabs));
+                waited = true;
+                continue;
+            }
+            let tracks = &song.engine.document().score().tracks;
+            let ids: Vec<_> = tracks.iter().map(|t| t.id).collect();
+            let follow = (same && player.tracks_changed(&ids)).then(|| song.for_player());
+            let read = read(song);
+            // Following can load plugins, which must not hold up the song.
+            drop(front);
+            if let Some((score, saved)) = follow {
+                self.playing.store(false, Ordering::Relaxed);
+                player.follow_tracks(&score, saved);
+            }
+            return Ok((read, player));
         }
-        let Ok((score, saved)) = self.with_song(|song| song.for_player()) else {
-            return false;
-        };
-        self.playing.store(false, Ordering::Relaxed);
-        lock(&self.player).follow_tracks(&score, saved);
-        self.sync_song();
-        true
+    }
+
+    /// Notes that the player holds the song `id` now. Called with the player held.
+    fn set_in_player(&self, id: &str) {
+        *lock(&self.in_player) = Some(id.to_string());
     }
 
     /// An undo or redo changed the song's mixer (an amp's settings, #382; the sound and amp of
     /// a track whose instrument changed, #523): the player takes the song's sounds and amps.
     fn sync_amps(&self) {
-        let changed = self.with_song(|song| {
+        let Ok((changed, mut player)) = self.in_step(|song| {
             let engine = &mut song.engine;
             engine.take_mixer_changed().then(|| {
                 let blobs: Vec<_> = engine
@@ -487,18 +514,20 @@ impl App {
                     .collect();
                 (engine.document().score().clone(), blobs)
             })
-        });
-        if let Ok(Some((score, blobs))) = changed {
+        }) else {
+            return;
+        };
+        if let Some((score, blobs)) = changed {
             let blob = |hash: &model::BlobHash| {
                 blobs
                     .iter()
                     .find(|(h, _)| h == hash)
                     .map(|(_, b)| b.clone())
             };
-            let mut player = lock(&self.player);
             player.sync_sounds(&score, &blob);
             player.sync_amps(&score);
         }
+        drop(player);
         self.sync_song();
     }
 
@@ -557,10 +586,16 @@ impl App {
     /// The song now in front goes into the player, and its playback is prepared. The song is
     /// let go before the player is taken.
     fn enter_song(self: &Arc<Self>) {
-        let Ok((score, saved)) = self.with_song(|song| song.for_player()) else {
+        let Ok((id, (score, saved))) =
+            self.with_song(|song| (song.id().to_string(), song.for_player()))
+        else {
             return;
         };
-        lock(&self.player).open_song(&score, saved);
+        {
+            let mut player = lock(&self.player);
+            player.open_song(&score, saved);
+            self.set_in_player(&id);
+        }
         let number = self.latest_open.fetch_add(1, Ordering::SeqCst) + 1;
         self.prepare_playback(score, number);
     }
