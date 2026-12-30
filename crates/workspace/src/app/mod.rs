@@ -94,6 +94,8 @@ pub struct Options {
     pub fake_inputs: Option<player::FakeInputs>,
     /// Plugins to put on every track of the song opened at start (load tests).
     pub test_inserts: Vec<String>,
+    /// The demo song is the small song of the tests ([`engine::demo`], #849).
+    pub test_song: bool,
 }
 
 /// What was opened at start.
@@ -292,6 +294,16 @@ impl App {
             .unwrap_or_default()
     }
 
+    /// The demo song, or the tests' song in its place ([`Options::test_song`]).
+    fn demo(&self) -> Workspace {
+        let session = self.session.get();
+        if self.options.test_song {
+            Workspace::demo(session)
+        } else {
+            Workspace::showcase(session)
+        }
+    }
+
     /// Opens the song at start: `file`, else the demo song with `demo`, else nothing (the
     /// start page, which offers the last session's songs). A file that can't be opened leaves
     /// the reason for `start_file` and is returned. What the song says about its mixer and
@@ -317,7 +329,7 @@ impl App {
                 }
             },
             None if demo => {
-                let song = Workspace::demo(session);
+                let song = self.demo();
                 let tabs = Tabs::new(&song);
                 (song, tabs, None, None)
             }

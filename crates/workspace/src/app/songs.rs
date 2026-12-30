@@ -113,7 +113,7 @@ pub fn new_song(app: &Arc<App>, request: &Request) -> Answer {
 /// The demo song in a new tab. Answers with the tabs.
 pub fn demo_song(app: &Arc<App>, _: &Request) -> Answer {
     with_tabs(app, |tabs| {
-        add_song(app, tabs, Workspace::demo(app.session.get()))?;
+        add_song(app, tabs, app.demo())?;
         tabs_json(app, tabs)
     })
 }

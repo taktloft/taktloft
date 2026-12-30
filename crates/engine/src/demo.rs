@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! A small song made up in code: what the app shows without a file, and what tests and
-//! screenshots use, because the songs in `bench/corpus/` are private.
+//! A small song made up in code for the tests, which rely on its exact bars and notes (the
+//! songs in `bench/corpus/` are private). The demo song that users open is
+//! [`crate::showcase`] (#849).
 //!
 //! 32 bars for two guitars, bass and drums, in three sections. Guitar 2 plays bars 17–23 in
 //! 7/8 against everybody else's 4/4: eight bars of 7/8 fill seven of 4/4 (a meter region,
@@ -14,6 +15,9 @@ use model::{
     Score, Section, Staff, TempoChange, Track, TripletFeel, Voice,
 };
 use timing::{Rational, TimeSignature};
+
+/// Its title: how a session of the tests tells it from the demo song.
+pub const TITLE: &str = "Demo";
 
 const BARS: usize = 32;
 const REGION: std::ops::Range<usize> = 16..23;
@@ -154,7 +158,7 @@ pub fn score() -> Score {
         mixer: Default::default(),
         automation: Vec::new(),
         meta: Meta {
-            title: "Demo".into(),
+            title: TITLE.into(),
             artist: "Taktloft".into(),
             ..Meta::default()
         },
