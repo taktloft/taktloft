@@ -4,8 +4,8 @@
 //! The player's commands: playback, the mixer, plugin inserts, sounds, the free instruments
 //! and the measurements of playback the desktop app prints.
 
-use std::sync::Arc;
 use std::sync::atomic::Ordering;
+use std::sync::{Arc, MutexGuard};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
@@ -264,6 +264,23 @@ impl App {
         ok
     }
 
+    /// The player in step with the song's tracks, and a copy of the score ([`App::in_step`]).
+    fn player_and_score(&self) -> Result<(model::Score, MutexGuard<'_, player::Session>), Failure> {
+        self.in_step(|song| song.engine.document().score().clone())
+    }
+
+    /// What `read` says about the player and the song's score, by the tracks' positions.
+    fn player_read(
+        &self,
+        read: impl FnOnce(&mut player::Session, &model::Score) -> Result<String, String>,
+    ) -> Result<String, Failure> {
+        let (score, mut session) = self.player_and_score()?;
+        let text = read(&mut session, &score);
+        drop(session);
+        self.sync_song();
+        text.map_err(Failure::Invalid)
+    }
+
     /// Runs `f` on the player with the song's score, then writes what the player changed into
     /// the song. Answers with `answer`'s JSON.
     fn player_change(
@@ -271,13 +288,11 @@ impl App {
         f: impl FnOnce(&mut player::Session, &model::Score) -> Result<(), String>,
         answer: impl FnOnce(&mut player::Session, &model::Score) -> String,
     ) -> Answer {
-        let score = self.score()?;
-        let mut session = lock(&self.player);
-        f(&mut session, &score)?;
-        let json = answer(&mut session, &score);
+        let (score, mut session) = self.player_and_score()?;
+        let done = f(&mut session, &score).map(|()| answer(&mut session, &score));
         drop(session);
         self.sync_song();
-        Ok(Reply::JsonText(json))
+        Ok(Reply::JsonText(done?))
     }
 }
 
@@ -546,8 +561,8 @@ pub fn rescan_plugins(app: &Arc<App>, _: &Request) -> Answer {
 
 /// The plugin inserts of the open song as JSON (`player::Session::inserts_json`).
 pub fn inserts(app: &Arc<App>, _: &Request) -> Answer {
-    let score = app.score()?;
-    Ok(Reply::JsonText(lock(&app.player).inserts_json(&score)))
+    app.player_read(|session, score| Ok(session.inserts_json(score)))
+        .map(Reply::JsonText)
 }
 
 /// Puts the plugin with catalog key `plugin` (`builtin:amp`: the built-in amp, with the
@@ -577,16 +592,12 @@ pub fn insert_change(app: &Arc<App>, request: &Request) -> Answer {
     let action = request.text("action").unwrap_or_default();
     let channel = request.number("track").map(|v| v as usize);
     if action == "parameters" {
-        return Ok(Reply::JsonText(
-            lock(&app.player)
-                .parameter_list(channel.unwrap_or(usize::MAX), id)
-                .map_err(Failure::Invalid)?,
-        ));
+        return app
+            .player_read(|session, _| session.parameter_list(channel.unwrap_or(usize::MAX), id))
+            .map(Reply::JsonText);
     }
     if action == "saveChain" {
-        let data = lock(&app.player)
-            .export_chain(channel)
-            .map_err(Failure::Invalid)?;
+        let data = app.player_read(|session, _| session.export_chain(channel))?;
         if request.flag("download") == Some(true) {
             return Ok(Reply::JsonText(data));
         }
@@ -640,8 +651,7 @@ pub fn insert_change(app: &Arc<App>, request: &Request) -> Answer {
 fn amp_change(app: &Arc<App>, request: &Request, id: u64) -> Answer {
     let preset = request.text("preset");
     let commit = request.flag("commit").unwrap_or(true);
-    let score = app.score()?;
-    let mut session = lock(&app.player);
+    let (mut score, mut session) = app.player_and_score()?;
     let settings = session
         .amp(id)
         .ok_or("no such amp")?
@@ -658,11 +668,12 @@ fn amp_change(app: &Arc<App>, request: &Request, id: u64) -> Answer {
         session.save_settings();
         drop(session);
         app.sync_song();
-        session = lock(&app.player);
+        // Another edit can have moved the tracks since.
+        (score, session) = app.player_and_score()?;
     }
     let (track, ordinal) = session.set_amp(id, settings, commit)?;
     let json = session.inserts_json(&score);
-    drop(session);
+    // The player is held until the song has the amp too, so it is still the same song.
     if commit {
         let channel = if track == player::MASTER {
             Some(None)
@@ -673,16 +684,17 @@ fn amp_change(app: &Arc<App>, request: &Request, id: u64) -> Answer {
             app.with_engine(|engine| engine.set_amp(channel, ordinal, settings.to_spec()))?
                 .map_err(|e| Failure::Invalid(e.to_string()))?;
         }
-        app.sync_song();
     }
+    drop(session);
+    app.sync_song();
     Ok(Reply::JsonText(json))
 }
 
 /// What each track of the open song plays on, and the instruments and the kit that are there
 /// to choose from, as JSON (`player::Session::sounds_json`).
 pub fn sounds(app: &Arc<App>, _: &Request) -> Answer {
-    let score = app.score()?;
-    Ok(Reply::JsonText(lock(&app.player).sounds_json(&score)))
+    app.player_read(|session, score| Ok(session.sounds_json(score)))
+        .map(Reply::JsonText)
 }
 
 /// The SoundFont's presets that a track can be given, by bank and program, with their names
@@ -719,12 +731,9 @@ pub fn join_mixer(app: &Arc<App>, request: &Request) -> Answer {
     if on {
         // The song learns everything the player has (also the amps a track got when the song
         // opened), so the step has the old sound and amp to go back to.
-        app.follow_tracks();
-        let (state, ids) = {
-            let mut session = lock(&app.player);
-            (session.full_state(), session.known_tracks().to_vec())
-        };
-        app.write_settings(&state, &ids);
+        let ((), mut session) = app.in_step(|_| ())?;
+        let state = session.full_state();
+        app.write_settings(&mut session, &state);
     } else {
         app.sync_song();
     }

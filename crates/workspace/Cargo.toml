@@ -20,6 +20,9 @@ serde_json.workspace = true
 thiserror.workspace = true
 ts-rs.workspace = true
 
+[dev-dependencies]
+testgen.workspace = true
+
 [lints]
 workspace = true
 

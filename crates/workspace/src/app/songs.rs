@@ -245,6 +245,7 @@ fn add_opened(
     {
         let mut player = lock(&app.player);
         song.open_in_player(&mut player, app.settings.get().map(PathBuf::as_path), key);
+        app.set_in_player(song.id());
     }
     if let Some(old) = app.with_song(|front| tabs.add(front, song))? {
         old.discard();

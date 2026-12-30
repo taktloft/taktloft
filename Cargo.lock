@@ -4542,6 +4542,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "synth",
+ "testgen",
  "thiserror 2.0.21",
  "timing",
  "ts-rs",
@@ -7747,6 +7748,7 @@ dependencies = [
  "player",
  "serde",
  "serde_json",
+ "testgen",
  "thiserror 2.0.21",
  "ts-rs",
 ]
