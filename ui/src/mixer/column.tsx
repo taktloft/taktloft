@@ -8,7 +8,6 @@
 
 import { createEffect, createSignal, For, type JSX, on, onCleanup, onMount, Show } from "solid-js";
 import type { AppStore } from "../app/store";
-import { channelColor } from "../channelcolors";
 import { m } from "../i18n";
 import { Icon } from "../icon";
 import type { Followed } from "../widgets/automated";
@@ -16,7 +15,7 @@ import { FaderRow, InputBlock, LevelField, OutputBlock, PanMuteSolo, SendBlock }
 import { createChannel } from "./channel";
 import { InsertRack } from "./inserts";
 import { routing } from "./routing";
-import { ChannelIcon, ColorField, channelEditor } from "./strip";
+import { ColorField, channelEditor, stripColor } from "./strip";
 
 /** The main line's distance from the column's left edge, and the lane of the pre-fader sends. */
 const LINE = 9;
@@ -93,12 +92,10 @@ export function ChannelColumn(props: {
       class="channel-column"
       data-track={id}
       aria-label={m.mixChannelOf({ name: ch.name() })}
-      style={{ "--track-color": ch.kind === "master" ? "var(--primary)" : channelColor(app, id) }}
+      style={{ "--track-color": stripColor(app, id) }}
     >
       <header>
-        <Show when={ch.kind !== "master"} fallback={<span class="strip-swatch"><ChannelIcon ch={ch} /></span>}>
-          <ColorField app={app} ch={ch} />
-        </Show>
+        <ColorField app={app} ch={ch} />
         <div>
           <b>{ch.name()}</b>
           <small>{ch.about()}</small>

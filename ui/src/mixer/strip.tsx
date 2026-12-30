@@ -11,7 +11,7 @@ import { type JSX, onCleanup, Show } from "solid-js";
 import { showEditTab } from "../app/edit-tab";
 import { goToTrack } from "../app/go-to-track";
 import type { AppStore } from "../app/store";
-import { channelColor } from "../channelcolors";
+import { channelColor, stripStyle } from "../channelcolors";
 import { m } from "../i18n";
 import { Icon } from "../icon";
 import { Icon as TrackIcon } from "../tracks";
@@ -34,6 +34,11 @@ export function ChannelIcon(props: { ch: Channel }): JSX.Element {
       })()}
     </span>
   );
+}
+
+/** The colour of a strip; the master has the accent colour until it gets one of its own. */
+export function stripColor(app: AppStore, id: number): string {
+  return (id === MAIN ? stripStyle(app, id)?.color : channelColor(app, id)) ?? "var(--primary)";
 }
 
 /** The channel's icon on its colour: a click picks another colour. */
@@ -158,7 +163,7 @@ export function Strip(props: { app: AppStore; id: number; followed: Followed; fu
       data-moving={moving() === id || undefined}
       data-place={marker()?.at === id ? (marker()?.after ? "after" : "before") : undefined}
       style={{
-        "--track-color": id === MAIN ? "var(--primary)" : channelColor(app, id),
+        "--track-color": stripColor(app, id),
         "--family": channelColor(app, parent() ?? id),
       }}
       onDragOver={(e) => {
@@ -174,9 +179,7 @@ export function Strip(props: { app: AppStore; id: number; followed: Followed; fu
       }}
     >
       <div class="strip-name">
-        <Show when={id !== MAIN} fallback={<span class="strip-swatch"><ChannelIcon ch={ch} /></span>}>
-          <ColorField app={app} ch={ch} />
-        </Show>
+        <ColorField app={app} ch={ch} />
         <button
           type="button"
           class="scribble"

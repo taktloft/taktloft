@@ -298,7 +298,7 @@ export function RoutingMenu() {
                     <h4>{m.mixBusOutput()}</h4>
                     <div class="route-targets">
                       <button type="button" onClick={() => c.link(MAIN, null, true)}>
-                        Main
+                        {m.mixMasterStrip()}
                       </button>
                       <For each={destinations().filter((b) => !b.fx)}>
                         {(b) => (
@@ -329,7 +329,7 @@ export function RoutingMenu() {
                           value={c.links(info.source).find((a) => a.group)?.to ?? MAIN}
                           onChange={(e) => c.link(Number(e.currentTarget.value), null, true)}
                         >
-                          <option value={MAIN}>Main</option>
+                          <option value={MAIN}>{m.mixMasterStrip()}</option>
                           <For each={c.data().buses.filter((b) => !b.port && !b.fx && !c.blocked(info.source, b.id))}>
                             {(b) => <option value={b.id}>{b.name}</option>}
                           </For>

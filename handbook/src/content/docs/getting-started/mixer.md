@@ -14,7 +14,9 @@ right. Changes are heard at once, also while the song plays, and are saved with 
 
 - **Full strips** show everything a channel has on its strip: input, inserts, sends, output,
   pan, **M**, **S**, fader and meter. The mixer shows them when the panel is tall enough for all
-  of it; drag its upper edge up or maximise it.
+  of it; drag its upper edge up or maximise it. Click a block's name at the left (**Input**,
+  **Inserts**, **Sends**, **Output**) to fold that block on every strip: the strips then fit in a
+  lower panel. Another click shows it again.
 - **Compact strips** show pan, **M**, **S**, fader and meter; under the name stands how many
   effects and sends the channel has. The rest of one channel is in the **column** beside them:
   click a channel's name to see it there. The blocks follow the way of the signal, and the line
@@ -92,7 +94,8 @@ you change.
 While the song plays, each strip shows a level meter beside its fader, one bar for a mono channel
 and two for a stereo one, measured after the fader: green up to −18 dB, yellow up to −3 dB, red
 above. The bar is the energy (RMS), the thin line above it the highest sample; a second line and
-the number above the meter (in dBFS) keep the highest sample for 1.5 seconds.
+the number above the meter (in dBFS) keep the highest sample for 1.5 seconds. The number is
+the louder side's; point at it to see left and right.
 
 The light on top of the meter turns red when the signal reached full scale (it may have
 distorted); click it to clear it.

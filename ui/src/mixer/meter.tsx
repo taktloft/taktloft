@@ -40,11 +40,10 @@ export interface MeterProps {
 
 const toDb = (peak: number) => (peak > 0.000001 ? Math.max(FLOOR, 20 * Math.log10(peak)) : FLOOR);
 
-/** The highest sample of the last 1.5 s as a number, and the clip lights. */
-function PeakReadout(props: { level: () => number | [number, number] }) {
+/** The highest sample of one side in the last 1.5 s, in dBFS. */
+function createPeak() {
   // Keep the actual highest sample over the last hold window, not a value
   // interpolated by the meter animation. Only falling peaks need queuing.
-  const [clipped, setClipped] = createSignal([false, false]);
   const [peakDb, setPeakDb] = createSignal(-Infinity);
   const recent: { value: number; until: number }[] = [];
   let expiry: ReturnType<typeof setTimeout> | undefined;
@@ -65,25 +64,39 @@ function PeakReadout(props: { level: () => number | [number, number] }) {
       expiry ??= setTimeout(refreshPeak, HOLD_MS);
     }
   }
-  const reading = () => {
-    const db = peakDb();
-    if (db === -Infinity) return "−∞";
-    if (db < -99.9) return "<−99";
-    if (db > 99.9) return ">99";
-    return (db > 0 ? "+" : "") + db.toFixed(1).replace("-", "−");
-  };
+  onCleanup(() => clearTimeout(expiry));
+  return { peakDb, recordPeak };
+}
+
+function reading(db: number): string {
+  if (db === -Infinity) return "−∞";
+  if (db < -99.9) return "<−99";
+  if (db > 99.9) return ">99";
+  return (db > 0 ? "+" : "") + db.toFixed(1).replace("-", "−");
+}
+
+/** The louder side's peak as a number (its tooltip has both sides), and the clip lights. */
+function PeakReadout(props: { level: () => number | [number, number] }) {
+  const [clipped, setClipped] = createSignal([false, false]);
+  const left = createPeak();
+  const right = createPeak();
+  const peakDb = () => Math.max(left.peakDb(), right.peakDb());
   const sides = () => {
     const level = props.level();
     return Array.isArray(level) ? level : [level];
   };
   createEffect(() => {
     const levels = sides();
-    recordPeak(Math.max(...levels), performance.now());
+    const now = performance.now();
+    left.recordPeak(levels[0] ?? 0, now);
+    right.recordPeak(levels[1] ?? 0, now);
     const over = [0, 1].map((side) => (levels[side] ?? 0) >= 1);
     if (over.some(Boolean)) setClipped((was) => was.map((on, side) => on || !!over[side]));
   });
-  onCleanup(() => clearTimeout(expiry));
-  const name = () => m.mixPeak({ level: reading() });
+  const name = () =>
+    sides().length === 2
+      ? m.mixPeakSides({ left: reading(left.peakDb()), right: reading(right.peakDb()) })
+      : m.mixPeak({ level: reading(peakDb()) });
   return (
     <>
       <span
@@ -92,7 +105,7 @@ function PeakReadout(props: { level: () => number | [number, number] }) {
         title={name()}
         aria-label={name()}
       >
-        {reading()}
+        {reading(peakDb())}
       </span>
       <button
         type="button"

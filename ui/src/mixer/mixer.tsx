@@ -19,18 +19,47 @@ import { MAIN } from "./routes";
 import { createRouting, RoutingContext } from "./routing";
 import { RoutingMenu } from "./routingmenu";
 import { Strip } from "./strip";
-import { createMixerView, fullHeight } from "./view";
+import { type Block, BLOCKS, createMixerView, fullHeight, type MixerView } from "./view";
 
 /** The names of the blocks, once, at the left of the full strips (each strip has them for screen
- * readers). */
-function Rail() {
+ * readers). A click on a name folds that block on every strip. */
+function Rail(props: { view: MixerView }) {
+  const view = props.view;
+  const names: Record<Block, [string, () => string]> = {
+    input: ["input-stage", m.mixInput],
+    inserts: ["insert-names", m.mixInserts],
+    sends: ["send-names", m.mixSends],
+    output: ["route-output", m.mixBusOutput],
+  };
   return (
-    <div class="strip-rail" aria-hidden="true">
-      <span class="input-stage">{m.mixInput()}</span>
-      <span class="insert-names">{m.mixInserts()}</span>
-      <span class="send-names">{m.mixSends()}</span>
-      <span class="route-output">{m.mixBusOutput()}</span>
-      <span>{m.mixPanKnob()}</span>
+    <div class="strip-rail" role="group" aria-label={m.mixBlocks()}>
+      <For each={BLOCKS}>
+        {(block) => {
+          const [place, name] = names[block];
+          const folded = () => view.folded().includes(block);
+          const stuck = () => folded() && !view.unfolds(block);
+          const hint = () =>
+            stuck() ? m.mixBlockNoRoom() : folded() ? m.mixBlockShow({ name: name() }) : m.mixBlockHide({ name: name() });
+          return (
+            <button
+              type="button"
+              class={place}
+              aria-expanded={!folded()}
+              aria-disabled={stuck() ? "true" : undefined}
+              title={hint()}
+              onClick={() => {
+                if (!stuck()) view.fold(block, !folded());
+              }}
+            >
+              <span>{name()}</span>
+              <Icon name={folded() ? "chevron-right" : "chevron-down"} />
+            </button>
+          );
+        }}
+      </For>
+      <span class="rail-pan" aria-hidden="true">
+        {m.mixPanKnob()}
+      </span>
     </div>
   );
 }
@@ -45,10 +74,11 @@ function MixerPanel(props: PanelProps) {
   const rows = (id: number) => app.inserts.of(id === MAIN ? null : id).length + Number(!!c.instrument(id));
   const insertRows = () => Math.min(app.inserts.state().max + 1, Math.max(...channels().map(rows)) + 1);
   const sendRows = () => Math.max(...channels().map((id) => c.links(id).filter((s) => !s.group).length)) + 1;
-  const view = createMixerView(() => fullHeight(insertRows(), sendRows()));
+  const view = createMixerView((folded) => fullHeight(insertRows(), sendRows(), folded));
   let panel!: HTMLDivElement;
   // Select in capture so the strip also responds when a control consumes the event.
   c.onReveal(() => {
+    if (view.full()) view.fold("inserts", false);
     if (!view.full()) view.setColumn(true);
   });
   // A channel picked for its column leaves with its track or bus.
@@ -169,6 +199,7 @@ function MixerPanel(props: PanelProps) {
         ref={panel}
         class="console mixer track-mix"
         data-view={view.full() ? "full" : "compact"}
+        data-folded={view.full() ? view.folded().join(" ") : undefined}
         data-column={view.column() ? (view.covers() ? "sheet" : "beside") : undefined}
         style={{ "--rack-rows": insertRows(), "--send-rows": sendRows() }}
         onKeyDown={(event) => {
@@ -196,7 +227,7 @@ function MixerPanel(props: PanelProps) {
           }}
         </For>
         <Show when={view.full()}>
-          <Rail />
+          <Rail view={view} />
         </Show>
         <div class="strips" role="group" aria-label={m.panelMixer()}>
           <For each={c.sources()}>{(id) => <Strip id={id} app={app} followed={followed} full={view.full()} />}</For>

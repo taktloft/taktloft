@@ -54,7 +54,7 @@
   flex: none;
   flex-direction: column;
   box-sizing: border-box;
-  width: 60px;
+  width: 74px;
   padding-top: 33px;
   overflow: hidden;
   border-right: 1px solid var(--line);
@@ -64,18 +64,53 @@
   font-weight: 600;
 }
 
-.strip-rail span {
-  box-sizing: border-box;
+.console .strip-rail button {
+  display: flex;
   flex: none;
-  padding: 10px 4px 0 8px;
-  overflow: hidden;
+  align-items: flex-start;
+  justify-content: space-between;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 10px 3px 0 8px;
+  border: none;
   border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: 14px;
+}
+
+.console .strip-rail button:hover {
+  color: var(--text);
+}
+
+.console .strip-rail button[aria-disabled="true"] {
+  opacity: 0.55;
+}
+
+.console .strip-rail button:focus-visible {
+  outline-offset: -2px;
+}
+
+.strip-rail span:not(.icon-box) {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.strip-rail span:last-child {
-  border: none;
+.strip-rail button :is(svg, .icon-box) {
+  flex: none;
+  width: 12px;
+  height: 14px;
+}
+
+.strip-rail .rail-pan {
+  flex: none;
+  padding: 10px 4px 0 8px;
 }
 
 /* The heights of a full strip's blocks (view.ts adds them up). */
@@ -89,6 +124,25 @@
 
 :is(.channel-strip .send-rack, .strip-rail .send-names) {
   height: calc(var(--send-rows) * 25px + 10px);
+}
+
+/* A folded block (its name in the rail unfolds it) leaves a thin row on every strip. */
+.console[data-folded~="input"] :is(.channel-strip, .strip-rail) .input-stage,
+.console[data-folded~="inserts"] :is(.channel-strip .insert-rack, .strip-rail .insert-names),
+.console[data-folded~="sends"] :is(.channel-strip .send-rack, .strip-rail .send-names),
+.console[data-folded~="output"] :is(.channel-strip, .strip-rail) .route-output {
+  height: 22px;
+}
+
+.console .strip-rail button[aria-expanded="false"] {
+  padding-top: 3px;
+}
+
+.console[data-folded~="input"] .channel-strip .input-stage > :not(h3),
+.console[data-folded~="inserts"] .channel-strip .insert-rack > :not(.block-head),
+.console[data-folded~="sends"] .channel-strip .send-rack > :not(h3),
+.console[data-folded~="output"] .channel-strip .route-output > :not(h3) {
+  display: none;
 }
 
 /* ---- Blocks: each part of a channel in its own box ------------------------------------- */
@@ -803,6 +857,7 @@
 /* The printed scale: a line across the slot per mark, the numbers only where there is room. */
 .fader-scale {
   position: absolute;
+  container-type: size;
   inset: 0 35px 0 0;
   color: var(--muted);
   font-size: 9.5px;
@@ -828,18 +883,21 @@
   content: "";
 }
 
-.fader-mark:is(.minor, .compact-hide:not(:nth-child(7))) {
-  color: transparent;
-}
+/* A short fader has no room for the numbers at +5, -5 and -60 dB; the last is too near to the end
+   of the scale for its line too. */
+@container (height <= 235px) {
+  .fader-mark:is(.minor, .compact-hide:not(:nth-child(7))) {
+    color: transparent;
+  }
 
-.fader-mark:is(.minor, .compact-hide:not(:nth-child(7)))::after {
-  left: calc(100% + 11px);
-  width: 16px;
-}
+  .fader-mark:is(.minor, .compact-hide:not(:nth-child(7)))::after {
+    left: calc(100% + 11px);
+    width: 16px;
+  }
 
-/* -60 dB is too near to the end of the scale. */
-.fader-mark:nth-child(9) {
-  display: none;
+  .fader-mark:nth-child(9) {
+    display: none;
+  }
 }
 
 .fader-mark.unity {
