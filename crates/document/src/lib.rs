@@ -46,6 +46,7 @@ mod mixer;
 mod ops;
 mod refresh;
 mod schema;
+mod step;
 mod store;
 mod style;
 
@@ -57,6 +58,8 @@ pub use ops::{
     BeatRef, NewStaff, NewTrack, NoteRef, Op, PointAt, SectionText, TrackProperty, VoiceRef,
 };
 use refresh::{Dirty, collect_dirty};
+pub use step::{Replay, StepKind, Touched};
+use step::{Step, value_of};
 pub use store::Store;
 
 /// The format level this version of the app writes and the newest it can read (see the
@@ -153,12 +156,14 @@ pub struct Document {
     ids: IdGen,
     /// What takes back this replica's operations, oldest first. A step is one operation or
     /// one group; its actions are stored in the order they must be performed in.
-    undo_steps: Vec<Vec<Action>>,
+    undo_steps: Vec<Step>,
     /// How many undo steps were ever recorded: tells whether a step is the one a caller
     /// expects to be the latest ([`Document::apply_to_latest_step`]).
     steps_recorded: u64,
     /// What brings back the steps that were undone; emptied by every new operation.
-    redo_steps: Vec<Vec<Action>>,
+    redo_steps: Vec<Step>,
+    /// What the latest undo or redo did ([`Document::take_replay`]).
+    replay: Option<Replay>,
     /// Filled by the store's change events, emptied by `refresh`.
     dirty: Arc<Mutex<Vec<Dirty>>>,
     changes: Vec<Change>,
@@ -167,6 +172,8 @@ pub struct Document {
     /// While [`Document::group`] runs: what takes back the operations so far, in the order
     /// they were applied.
     group: Option<Vec<Action>>,
+    /// What the step being recorded is called: the weightiest of its operations so far.
+    recording: Option<StepKind>,
     /// Whether this session has made sure the store names the format level.
     level_written: bool,
     /// What [`Document::take_updates`] has handed out so far.
@@ -239,10 +246,12 @@ impl Document {
             undo_steps: Vec::new(),
             steps_recorded: 0,
             redo_steps: Vec::new(),
+            replay: None,
             dirty,
             changes: Vec::new(),
             last_created: Vec::new(),
             group: None,
+            recording: None,
             level_written: false,
             _subscription: subscription,
         }
@@ -290,7 +299,9 @@ impl Document {
     /// On an error nothing was changed.
     pub fn apply(&mut self, op: Op) -> Result<Option<Id>, Error> {
         self.last_created.clear();
+        let kind = StepKind::of(&op);
         let (created, undo) = self.perform_and_refresh(Action::Op(op))?;
+        self.recording = self.recording.max(Some(kind));
         match &mut self.group {
             Some(group) => group.push(undo),
             None => self.push_undo_step(vec![undo]),
@@ -312,7 +323,9 @@ impl Document {
         self.group = Some(Vec::new());
         let result = work(self);
         let mut step = self.group.take().unwrap_or_default();
-        if !step.is_empty() {
+        if step.is_empty() {
+            self.recording = None;
+        } else {
             // Taking back happens in the opposite order.
             step.reverse();
             self.push_undo_step(step);
@@ -329,8 +342,12 @@ impl Document {
         let mut step = Vec::with_capacity(ops.len());
         let mut result = Ok(());
         for op in ops {
+            let kind = StepKind::of(&op);
             match self.perform_and_refresh(Action::Op(op)) {
-                Ok((_, undo)) => step.push(undo),
+                Ok((_, undo)) => {
+                    self.recording = self.recording.max(Some(kind));
+                    step.push(undo);
+                }
                 Err(error) => {
                     result = Err(error);
                     break;
@@ -361,7 +378,7 @@ impl Document {
         let Some(step) = self.undo_steps.pop() else {
             return Ok(false);
         };
-        let redo = self.perform_step(step)?;
+        let redo = self.perform_step(step, true)?;
         self.redo_steps.push(redo);
         Ok(true)
     }
@@ -373,7 +390,7 @@ impl Document {
         let Some(step) = self.redo_steps.pop() else {
             return Ok(false);
         };
-        let undo = self.perform_step(step)?;
+        let undo = self.perform_step(step, false)?;
         self.undo_steps.push(undo);
         Ok(true)
     }
@@ -424,26 +441,56 @@ impl Document {
     }
 
     /// Performs the actions of an undo or redo step and returns the step that takes them
-    /// back again.
-    fn perform_step(&mut self, step: Vec<Action>) -> Result<Vec<Action>, Error> {
-        let mut inverse = Vec::with_capacity(step.len());
-        for action in step {
+    /// back again. What it did is noted for [`Document::take_replay`].
+    fn perform_step(&mut self, step: Step, undone: bool) -> Result<Step, Error> {
+        let mut inverse = Vec::with_capacity(step.actions.len());
+        let mut touched = Touched::default();
+        let single = (step.actions.len() == 1).then(|| step.actions.first().and_then(value_of));
+        for action in step.actions {
+            let mut named = Touched::default();
+            named.add(&action);
             match self.perform_and_refresh(action) {
-                Ok((_, undo)) => inverse.push(undo),
+                Ok((_, undo)) => {
+                    named.add(&undo);
+                    named.add_replaced(&undo);
+                    touched.append(named);
+                    inverse.push(undo);
+                }
                 // Somebody else's change got there first: nothing to take back here.
                 Err(Error::NotFound(..) | Error::AlreadyExists(..) | Error::Occupied) => {}
                 Err(error) => return Err(error),
             }
         }
         inverse.reverse();
-        Ok(inverse)
+        let before = inverse.first().and_then(value_of);
+        self.replay = Some(Replay {
+            step: step.id,
+            undone,
+            kind: step.kind,
+            values: before.zip(single.flatten()),
+            touched,
+        });
+        Ok(Step {
+            id: step.id,
+            kind: step.kind,
+            actions: inverse,
+        })
+    }
+
+    /// What the latest undo or redo did, once: `None` if there was none since the last call.
+    pub fn take_replay(&mut self) -> Option<Replay> {
+        self.replay.take()
     }
 
     /// Records how to take back an operation that was just applied.
     fn push_undo_step(&mut self, step: Vec<Action>) {
         self.redo_steps.clear();
-        self.undo_steps.push(step);
         self.steps_recorded += 1;
+        self.undo_steps.push(Step {
+            id: next_step(),
+            kind: self.recording.take().unwrap_or(StepKind::BeatProperties),
+            actions: step,
+        });
         if self.undo_steps.len() > MAX_UNDO_STEPS {
             self.undo_steps.remove(0);
         }
@@ -459,6 +506,42 @@ impl Document {
     pub fn compact_snapshot(&self) -> Result<Vec<u8>, Error> {
         let now = self.store.oplog_frontiers();
         Ok(self.store.export(ExportMode::shallow_snapshot(&now))?)
+    }
+
+    /// Notes a change of a channel's volume or pan as an undo step, after it was made without
+    /// one ([`Document::apply_untracked`]): moving a fader is heard and written as it moves, and
+    /// is one step when it is let go (#863). `volume_db` and `pan` are the values before; mute
+    /// and solo are never part of it. Returns `false`, and notes nothing, if the channel has
+    /// these values now or isn't in the mixer.
+    pub fn record_levels(
+        &mut self,
+        track: Option<Id>,
+        volume_db: Option<f32>,
+        pan: Option<f32>,
+    ) -> bool {
+        let Some(now) = self.score.mixer.channel(track) else {
+            return false;
+        };
+        let volume_db = volume_db.filter(|v| v.is_finite() && *v != now.volume_db);
+        let pan = pan.filter(|v| v.is_finite() && *v != now.pan);
+        if volume_db.is_none() && pan.is_none() {
+            return false;
+        }
+        let back = Op::SetLevels {
+            track,
+            volume_db,
+            pan,
+        };
+        self.recording = Some(StepKind::of(&back));
+        self.push_undo_step(vec![Action::Op(back)]);
+        true
+    }
+
+    /// The number of the latest step that can be undone, 0 without one (see [`Replay::step`]).
+    /// The numbers grow, over all documents of the process, so a step that wasn't there before
+    /// has a higher one than every step known.
+    pub fn latest_step(&self) -> u64 {
+        self.undo_steps.last().map_or(0, |step| step.id)
     }
 
     /// How many undo steps this document has recorded so far. Compare it before and after an
@@ -485,7 +568,7 @@ impl Document {
         let (_, undo) = self.perform_and_refresh(Action::Op(op))?;
         // The step is taken back in order, newest change first.
         if let Some(latest) = self.undo_steps.last_mut() {
-            latest.insert(0, undo);
+            latest.actions.insert(0, undo);
         }
         Ok(true)
     }
@@ -571,6 +654,13 @@ impl Document {
             None => schema::local_bar_mut(staff, bar),
         }
     }
+}
+
+/// The number of the next undo step, counted for all documents of the process.
+fn next_step() -> u64 {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed)
 }
 
 /// How many operations can be undone.

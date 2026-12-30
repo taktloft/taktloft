@@ -505,3 +505,40 @@ pub struct DrumGrid {
     /// Notes of tuplets other than triplets (5, 7 …): not on any cell.
     pub off_grid: usize,
 }
+
+/// What an undo or redo did and where (#863); it comes with the update.
+#[derive(Clone, Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ReplayInfo {
+    /// The number of the undo step: the one the update of the edit that made it had.
+    pub step: u32,
+    /// Taken back (undo) or made again (redo).
+    pub undone: bool,
+    #[ts(type = "StepKind")]
+    pub kind: &'static str,
+    /// The value before and after, where the step is one value: a volume in dB, a pan (-1 to
+    /// 1), a fret, a capo.
+    pub values: Option<[f64; 2]>,
+    /// Whether it changed something in the score (the cursor and the selection show it);
+    /// else it is a setting of a track or the song.
+    pub in_score: bool,
+    /// The master bar of the cursor (0-based).
+    pub bar: Option<u32>,
+    /// The track it is about (0-based).
+    pub track: Option<usize>,
+    /// It is about the master's channel.
+    pub master: bool,
+    /// The notes it selects one by one; empty: the selection's beats or bars.
+    pub notes: Vec<ReplayNote>,
+}
+
+#[derive(Clone, Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ReplayNote {
+    pub id: String,
+    pub staff: String,
+    pub bar: String,
+    pub beat: String,
+    /// The bar's master bar (0-based).
+    pub column: u32,
+}

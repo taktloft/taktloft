@@ -5,7 +5,7 @@
 // Don't edit: change the Rust side and write it again. `./build.sh check` fails when this file
 // is out of date.
 
-import type { NoteValueName, DynamicName, OctaveName, VibratoName, GolpeName, RasgueadoName, ClefName, SimileName, FermataName, PedalName, TargetName, JumpName, TripletFeel, SwingGridName, GrooveTemplateName, DrumGroupId, InstrumentId, CurveShapeName, AutomationTargetName, BendKind, WhammyKind } from "./names.gen";
+import type { NoteValueName, DynamicName, OctaveName, VibratoName, GolpeName, RasgueadoName, StepKind, ClefName, SimileName, FermataName, PedalName, TargetName, JumpName, TripletFeel, SwingGridName, GrooveTemplateName, DrumGroupId, InstrumentId, CurveShapeName, AutomationTargetName, BendKind, WhammyKind } from "./names.gen";
 import type { StylesheetChange, StylesheetJson } from "./stylesheet.gen";
 
 export * from "./names.gen";
@@ -617,6 +617,42 @@ export type StatusCursor = {
   filled: [number, number];
   /** The bar's time signature on this staff. */
   signature: [number, number];
+};
+
+export type ReplayNote = {
+  id: string;
+  staff: string;
+  bar: string;
+  beat: string;
+  /** The bar's master bar (0-based). */
+  column: number;
+};
+
+/** What an undo or redo did and where (#863); it comes with the update. */
+export type ReplayInfo = {
+  /** The number of the undo step: the one the update of the edit that made it had. */
+  step: number;
+  /** Taken back (undo) or made again (redo). */
+  undone: boolean;
+  kind: StepKind;
+  /**
+   * The value before and after, where the step is one value: a volume in dB, a pan (-1 to
+   * 1), a fret, a capo.
+   */
+  values: [number, number] | null;
+  /**
+   * Whether it changed something in the score (the cursor and the selection show it);
+   * else it is a setting of a track or the song.
+   */
+  inScore: boolean;
+  /** The master bar of the cursor (0-based). */
+  bar: number | null;
+  /** The track it is about (0-based). */
+  track: number | null;
+  /** It is about the master's channel. */
+  master: boolean;
+  /** The notes it selects one by one; empty: the selection's beats or bars. */
+  notes: Array<ReplayNote>;
 };
 
 export type StatusNote = {

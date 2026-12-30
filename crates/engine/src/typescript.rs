@@ -270,6 +270,13 @@ fn names() -> String {
         "RasgueadoName",
         model::Rasgueado::ALL.map(model::Rasgueado::name),
     );
+    list(
+        &mut out,
+        "What an undo step changed, for its name (#863).",
+        "STEP_KINDS",
+        "StepKind",
+        document::StepKind::ALL.map(document::StepKind::name),
+    );
     union(&mut out, "A clef.", "ClefName", CLEF_NAMES);
     union(
         &mut out,
@@ -455,6 +462,8 @@ fn api() -> String {
     decl::<StatusInfo>(&mut out, &cfg);
     decl::<StatusTrack>(&mut out, &cfg);
     decl::<StatusCursor>(&mut out, &cfg);
+    decl::<ReplayNote>(&mut out, &cfg);
+    decl::<ReplayInfo>(&mut out, &cfg);
     decl::<StatusNote>(&mut out, &cfg);
     decl::<StatusSelection>(&mut out, &cfg);
     decl::<TimingJson>(&mut out, &cfg);
@@ -630,6 +639,11 @@ fn protocol() -> String {
             "FLAG_PICKUP",
             protocol::FLAG_PICKUP,
             "The first bar is a pickup bar: bar numbers start at 0.",
+        ),
+        (
+            "FLAG_REPLAY",
+            protocol::FLAG_REPLAY,
+            "What an undo or redo did follows (JSON, `ReplayInfo`).",
         ),
     ];
     for (name, value, doc) in flags {

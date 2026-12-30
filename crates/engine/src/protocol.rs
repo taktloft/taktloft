@@ -82,7 +82,7 @@ use model::{Id, InstrumentKind, Score};
 /// (#487); 7 where each bar's content starts, for the cursor in an empty bar;
 /// 8 each system's own height and staff tops, and columns to drop (#167);
 /// 9 the pages on paper (#143).
-pub const VERSION: u32 = 9;
+pub const VERSION: u32 = 10;
 
 /// Added to a column index to name the start of the system that begins with that column.
 pub const START: u32 = 0x8000_0000;
@@ -100,6 +100,7 @@ pub const FLAG_PROBLEM: u32 = 64;
 pub const FLAG_TITLE: u32 = 128;
 pub const FLAG_DIRTY: u32 = 256;
 pub const FLAG_PICKUP: u32 = 512;
+pub const FLAG_REPLAY: u32 = 1024;
 
 /// What a request cost inside the engine, in microseconds.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -117,11 +118,15 @@ pub(crate) struct Extras<'a> {
     pub cursor: Option<(crate::edit::CursorRef, u32)>,
     pub selection: Option<&'a crate::edit::Selection>,
     pub problem: Option<(u32, &'a str)>,
+    /// What an undo or redo did (an [`crate::api::ReplayInfo`] as JSON).
+    pub replay: Option<&'a str>,
 }
 
 pub(crate) struct Update<'a> {
     pub flags: u32,
     pub generation: u32,
+    /// The number of the latest undo step (`Document::latest_step`).
+    pub step: u32,
     pub timings: Timings,
     pub score: &'a Score,
     pub layout: &'a Layout,
@@ -151,12 +156,16 @@ pub(crate) fn encode_update(update: &Update) -> Vec<u8> {
     if update.extras.problem.is_some() {
         update_flags |= FLAG_PROBLEM;
     }
+    if update.extras.replay.is_some() {
+        update_flags |= FLAG_REPLAY;
+    }
     let update = &Update {
         flags: update_flags,
         extras: Extras {
             cursor: update.extras.cursor,
             selection: update.extras.selection,
             problem: update.extras.problem,
+            replay: update.extras.replay,
         },
         ..*update
     };
@@ -166,6 +175,7 @@ pub(crate) fn encode_update(update: &Update) -> Vec<u8> {
     for value in [t.operation, t.layout, t.encoding, t.total] {
         put_f32(&mut out, value);
     }
+    put_u32(&mut out, update.step);
     if update.flags & FLAG_RESET != 0 {
         put_f32(&mut out, layout.height());
         put_u32(&mut out, layout.staves().len() as u32);
@@ -308,6 +318,9 @@ pub(crate) fn encode_update(update: &Update) -> Vec<u8> {
     }
     if update.flags & FLAG_TITLE != 0 {
         put_string(&mut out, &update.score.meta.title);
+    }
+    if let Some(replay) = update.extras.replay {
+        put_string(&mut out, replay);
     }
     out
 }

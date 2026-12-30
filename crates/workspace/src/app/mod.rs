@@ -533,7 +533,8 @@ impl App {
     }
 
     /// An undo or redo changed the song's mixer (an amp's settings, #382; the sound and amp of
-    /// a track whose instrument changed, #523): the player takes the song's sounds and amps.
+    /// a track whose instrument changed, #523; a fader, #863): the player takes the song's
+    /// sounds, amps, volumes and pans.
     fn sync_amps(&self) {
         let Ok((changed, mut player)) = self.in_step(|song| {
             let engine = &mut song.engine;
@@ -561,6 +562,7 @@ impl App {
             };
             player.sync_sounds(&score, &blob);
             player.sync_amps(&score);
+            player.sync_levels(&score);
         }
         drop(player);
         self.sync_song();

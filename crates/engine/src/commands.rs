@@ -9,8 +9,9 @@ use std::time::Instant;
 use document::{BeatRef, NoteRef, Op, VoiceRef};
 use model::NotePitch;
 
+use crate::api::{ReplayInfo, ReplayNote};
 use crate::protocol::{Command, CommandKind, Extras, decode_command};
-use crate::{Engine, Error, edit, json_string, micros};
+use crate::{Engine, Error, edit, json_string, micros, to_json};
 
 impl Engine {
     /// Performs an edit command in its binary form: the legacy command of [`protocol`] (52
@@ -56,6 +57,10 @@ impl Engine {
             .problems
             .first()
             .map(|(p, d)| (*p as u32, d.as_str()));
+        let replay = outcome
+            .replay
+            .as_ref()
+            .map(|(replay, place)| to_json(&self.replay_info(replay, place)));
         let message = self.encode(
             flags,
             &columns,
@@ -66,9 +71,38 @@ impl Engine {
                 cursor,
                 selection: outcome.selection.as_ref(),
                 problem,
+                replay: replay.as_deref(),
             },
         );
         Ok((message, outcome))
+    }
+
+    fn replay_info(&self, replay: &document::Replay, place: &edit::Place) -> ReplayInfo {
+        let selection = place.selection.as_ref();
+        let notes = selection.and_then(|s| s.notes.as_deref()).unwrap_or(&[]);
+        ReplayInfo {
+            step: replay.step as u32,
+            undone: replay.undone,
+            kind: replay.kind.name(),
+            values: replay.values.map(|(from, to)| [from, to]),
+            in_score: place.cursor.is_some() && selection.is_some()
+                || !replay.touched.voices.is_empty()
+                || !replay.touched.next_bars.is_empty(),
+            bar: place.cursor.map(|c| self.column_of(c.bar)),
+            track: place.track,
+            master: replay.touched.master,
+            notes: notes
+                .iter()
+                .zip(&place.note_beats)
+                .map(|(note, at)| ReplayNote {
+                    id: note.to_string(),
+                    staff: at.voice.staff.to_string(),
+                    bar: at.voice.bar.to_string(),
+                    beat: at.beat.to_string(),
+                    column: self.column_of(at.voice.bar),
+                })
+                .collect(),
+        }
     }
 
     /// The layout column that shows a bar: its master bar's, or the first one a meter region

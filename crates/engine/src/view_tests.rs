@@ -41,7 +41,7 @@ fn read(message: &[u8]) -> Answer {
     let mut r = Reader(message);
     r.skip(8);
     assert_eq!(r.u32() as u32 & FLAG_RESET, 0);
-    r.skip(4 + 16);
+    r.skip(4 + 16 + 4);
     let columns = r.u32();
     r.skip((columns + 1) * 4);
     let (count, staves) = (r.u32(), r.u32());

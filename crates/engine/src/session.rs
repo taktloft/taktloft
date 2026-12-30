@@ -204,6 +204,20 @@ impl Engine {
         self.join_after = on.then(|| self.document.steps_recorded());
     }
 
+    /// Notes a change of a channel's volume or pan as an undo step, after it was made (a fader
+    /// was let go, #863): `volume_db` and `pan` are the values before it. Answers with the
+    /// step's number, or `None` if nothing changed.
+    pub fn record_levels(
+        &mut self,
+        track: Option<model::Id>,
+        volume_db: Option<f32>,
+        pan: Option<f32>,
+    ) -> Option<u64> {
+        self.document
+            .record_levels(track, volume_db, pan)
+            .then(|| self.document.latest_step())
+    }
+
     /// Whether an edit (an undo or a redo) changed the mixer since the last call: the host
     /// then gives the player the song's amp settings (`player::Session::sync_amps`).
     pub fn take_mixer_changed(&mut self) -> bool {
