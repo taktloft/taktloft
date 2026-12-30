@@ -44,21 +44,26 @@ impl App {
     /// (paused), so the first play only compiles and cues the music (plan §16, "play → first
     /// sound"). Waits for the SoundFont without holding the player; gives up when another
     /// song has been opened since.
-    pub(super) fn prepare_playback(self: &Arc<Self>, score: model::Score, number: u64) {
+    pub(super) fn prepare_playback(self: &Arc<Self>, number: u64) {
         if !self.options.prepare_playback {
             return;
         }
         let app = Arc::clone(self);
         std::thread::spawn(move || {
             loop {
-                let mut session = lock(&app.player);
-                if app.latest_open.load(Ordering::SeqCst) != number {
+                let other = || app.latest_open.load(Ordering::SeqCst) != number;
+                if other() {
                     return;
                 }
-                if session.font_loading() {
-                    drop(session);
+                if lock(&app.player).font_loading() {
                     std::thread::sleep(Duration::from_millis(10));
                     continue;
+                }
+                let Ok((score, mut session)) = app.player_and_score() else {
+                    return;
+                };
+                if other() {
+                    return;
                 }
                 let tests = &app.options.test_inserts;
                 if number == 1 && !tests.is_empty() {
@@ -276,8 +281,7 @@ impl App {
     ) -> Result<String, Failure> {
         let (score, mut session) = self.player_and_score()?;
         let text = read(&mut session, &score);
-        drop(session);
-        self.sync_song();
+        self.tell_song(&mut session);
         text.map_err(Failure::Invalid)
     }
 
@@ -290,8 +294,7 @@ impl App {
     ) -> Answer {
         let (score, mut session) = self.player_and_score()?;
         let done = f(&mut session, &score).map(|()| answer(&mut session, &score));
-        drop(session);
-        self.sync_song();
+        self.tell_song(&mut session);
         Ok(Reply::JsonText(done?))
     }
 }
@@ -317,7 +320,12 @@ pub fn play(app: &Arc<App>, request: &Request) -> Answer {
     let loop_to_beat = request
         .text("loopToBeat")
         .and_then(|t| model::Id::parse(&t));
-    let (score, onset, loop_start, loop_end) = app.with_engine(|engine| {
+    // The player follows the song first, so every track has its own sound (#858).
+    let mut copied = Duration::ZERO;
+    let locking = Instant::now();
+    let ((score, onset, loop_start, loop_end), mut session) = app.in_step(|song| {
+        let copying = Instant::now();
+        let engine = &mut song.engine;
         let onset = beat
             .as_deref()
             .and_then(model::Id::parse)
@@ -330,25 +338,24 @@ pub fn play(app: &Arc<App>, request: &Request) -> Answer {
             .zip(loop_to_beat)
             .and_then(|(bar, beat)| engine.beat_span(bar, beat))
             .map(|(_, end)| end);
-        (
+        let found = (
             engine.document().score().clone(),
             onset,
             loop_start,
             loop_end,
-        )
+        );
+        copied = copying.elapsed();
+        found
     })?;
+    let locked = locking.elapsed().saturating_sub(copied);
     let from = player::PlayFrom {
         bar,
         offset: onset.or_else(|| request.number("offset")).unwrap_or(0.0),
         occurrence: None,
     };
-    let copied = pressed.elapsed();
     let mut settings = player::settings_from(|name| request.number(name));
     settings.loop_start = loop_start.unwrap_or(0.0);
     settings.loop_end = loop_end;
-    let locking = Instant::now();
-    let mut session = lock(&app.player);
-    let locked = locking.elapsed();
     let font_loading = session.font_loading();
     // `keep`: the loop, the speed or the metronome changed while the music plays; it goes on
     // where it is.
@@ -371,9 +378,10 @@ pub fn play(app: &Arc<App>, request: &Request) -> Answer {
         font_loading,
     };
     let stats = session.audio_stats().map(|s| s.snapshot);
+    // Before the player is let go: the next edit is cued into the music.
+    app.playing.store(true, Ordering::Relaxed);
     drop(session);
     *lock(&app.play_stats) = stats;
-    app.playing.store(true, Ordering::Relaxed);
     if app.options.measure {
         app.report_first_sound(times);
     }
@@ -398,8 +406,8 @@ pub fn playback(app: &Arc<App>, _: &Request) -> Answer {
     if session.output_lost() {
         // The device is gone: the music goes on, on the system's default one (#203).
         drop(session);
-        let score = app.score()?;
-        session = lock(&app.player);
+        let score;
+        (score, session) = app.player_and_score()?;
         if let Err(error) = session.recover_output(&score) {
             app.playing.store(false, Ordering::Relaxed);
             return Err(Failure::Internal(error));
@@ -447,8 +455,7 @@ pub fn set_audio_output(app: &Arc<App>, request: &Request) -> Answer {
             .filter(|n| (16.0..=16_384.0).contains(n))
             .map(|n| n as u32),
     };
-    let score = app.score()?;
-    let mut session = lock(&app.player);
+    let (score, mut session) = app.player_and_score()?;
     session
         .set_output(&score, choice)
         .map_err(Failure::Internal)?;
@@ -530,8 +537,8 @@ pub fn beat_at(app: &Arc<App>, request: &Request) -> Answer {
 /// The mixer of the open song as JSON (`player::MixState::to_json`): decibels, pan, mute,
 /// solo per track and the master.
 pub fn mixer(app: &Arc<App>, _: &Request) -> Answer {
-    let score = app.score()?;
-    Ok(Reply::JsonText(lock(&app.player).mixer(&score).to_json()))
+    app.player_read(|session, score| Ok(session.mixer(score).to_json()))
+        .map(Reply::JsonText)
 }
 
 /// Changes the mixer, heard at once while playing: `track` and any of `volume` (dB), `pan`,
@@ -685,8 +692,7 @@ fn amp_change(app: &Arc<App>, request: &Request, id: u64) -> Answer {
                 .map_err(|e| Failure::Invalid(e.to_string()))?;
         }
     }
-    drop(session);
-    app.sync_song();
+    app.tell_song(&mut session);
     Ok(Reply::JsonText(json))
 }
 

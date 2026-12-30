@@ -5,6 +5,7 @@
 //! player when the song opens, and what the user changes in the player goes back into the
 //! song (where the autosave and the file pick it up).
 
+use std::collections::HashMap;
 use std::path::Path;
 
 use player::{SavedSong, Session, SongKey};
@@ -23,6 +24,14 @@ impl Workspace {
         old_settings: Option<&Path>,
         old_key: Option<SongKey>,
     ) {
+        self.take_old_settings(old_settings, old_key);
+        let (score, saved) = self.for_player();
+        session.open_song(&score, saved);
+    }
+
+    /// The first half of [`Workspace::open_in_player`]: an imported song takes over what was
+    /// saved for it before the native format.
+    pub fn take_old_settings(&mut self, old_settings: Option<&Path>, old_key: Option<SongKey>) {
         if let (Some(dir), Source::Imported(path)) = (old_settings, self.source().clone()) {
             let key = old_key.or_else(|| {
                 std::fs::read(&path).ok().map(|bytes| SongKey {
@@ -41,8 +50,16 @@ impl Workspace {
                 eprintln!("taking over the old settings: {error}");
             }
         }
-        let (score, saved) = self.for_player();
-        session.open_song(&score, saved);
+    }
+
+    /// The score and the plugin states of its sounds, for [`Session::sync_sounds`].
+    pub fn mixer_for_player(&self) -> (model::Score, HashMap<model::BlobHash, Vec<u8>>) {
+        let score = self.engine.document().score().clone();
+        let states = score.mixer.sounds.iter().filter_map(|(_, s)| s.state);
+        let blobs = states
+            .filter_map(|hash| Some((hash, self.engine.blob(&hash)?.as_ref().clone())))
+            .collect();
+        (score, blobs)
     }
 
     /// What [`Session::open_song`] needs to play this song: the score and its mixer, inserts

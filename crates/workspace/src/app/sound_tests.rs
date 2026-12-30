@@ -158,21 +158,24 @@ fn the_mixer_between_an_edit_and_the_player_following_it_stays_with_its_tracks()
     }
     move_second_track_up(&app);
     // The second track is the first one now; the player doesn't know it yet.
-    assert_eq!(volumes()[..3], [-4.0, -2.0, -6.0]);
     let louder = player::MixUpdate {
         volume_db: Some(-20.0),
         ..Default::default()
     };
     lock(&app.player).set_mixer(&app.score().unwrap(), Some(0), &louder);
     app.sync_song();
-    assert_eq!(volumes()[..3], [-20.0, -2.0, -6.0]);
     assert_eq!(held()[..3], [-4.0, -2.0, -6.0], "not written by position");
+    assert_eq!(volumes()[..3], [-20.0, -2.0, -6.0]);
+    // Also what only asks sees the tracks as they are.
+    move_second_track_up(&app);
+    assert_eq!(volumes()[..3], [-2.0, -20.0, -6.0]);
+    move_second_track_up(&app);
     // A step that is to hold the sound too writes everything: also by track.
     run(&app, "join_mixer", json!({"on": true})).unwrap();
     assert_eq!(volumes()[..3], [-20.0, -2.0, -6.0]);
     assert_eq!(held()[..3], [-20.0, -2.0, -6.0]);
     run(&app, "join_mixer", json!({"on": false})).unwrap();
-    app.follow_tracks();
+    app.follow();
     assert_eq!(volumes()[..3], [-20.0, -2.0, -6.0]);
     assert_eq!(held()[..3], [-20.0, -2.0, -6.0]);
 }
@@ -267,6 +270,19 @@ fn a_plugin_window_asked_for_right_after_a_track_moved_is_that_tracks() {
     assert!(!in_step(&app));
     assert!(run(&app, "sound_editor", json!({"track": 0, "open": true})).is_err());
     assert!(in_step(&app));
+}
+
+/// Playing uses the tracks' settings by their positions, too (#858).
+#[test]
+fn what_plays_right_after_a_track_moved_has_its_own_sounds() {
+    let app = app_with_sounds("play");
+    move_second_track_up(&app);
+    assert!(!in_step(&app));
+    run(&app, "play", json!({"bar": 0})).unwrap();
+    assert!(in_step(&app));
+    let status = value(run(&app, "playback", json!({})).unwrap());
+    assert_ne!(status["state"], "stopped", "{status}");
+    run(&app, "pause", json!({})).unwrap();
 }
 
 #[test]
@@ -373,7 +389,7 @@ fn a_send_right_after_a_track_moved_comes_from_that_track() {
     };
     move_second_track_up(&app);
     route(0);
-    app.follow_tracks();
+    app.follow();
     assert_eq!(from(), 0);
     // The send stays with its track.
     move_second_track_up(&app);
@@ -467,8 +483,7 @@ fn everything_at_once_neither_hangs_nor_mixes_the_songs() {
     let work: [Work; 5] = [
         |app, _, _| {
             move_second_track_up(app);
-            app.follow_tracks();
-            app.sync_amps();
+            app.follow_soon();
         },
         |app, i, _| {
             let kind = ["soundfont", "guitar"][i % 2];
@@ -505,4 +520,132 @@ fn everything_at_once_neither_hangs_nor_mixes_the_songs() {
         assert_eq!(master(&app), Some(want));
         assert!(in_step(&app));
     }
+}
+
+/// Edits the song with a command of the UI's binary form.
+fn edit(app: &Arc<App>, code: engine::edit::EditCode) {
+    let cursor = app
+        .with_engine(|engine| {
+            let score = engine.document().score();
+            let staff = &score.tracks[0].staves[0];
+            engine::edit::CursorRef {
+                staff: staff.id,
+                bar: score.master_bars[0].id,
+                beat: Some(staff.bars[0].voices[0].beats[0].id),
+                voice: 0,
+                string: 1,
+            }
+        })
+        .unwrap();
+    let body = engine::edit::encode_edit(&engine::edit::EditCommand::new(code, cursor));
+    call(app, "edit", &Request::new(&Map::new(), &body)).unwrap();
+}
+
+/// The desktop app runs the quick commands on its main thread, which a plugin that opens or
+/// closes its window needs while the player (and, as a tab closes, the tabs) is held: none of
+/// them may wait for either (#336, #859).
+#[test]
+fn no_quick_command_waits_for_the_player_or_the_tabs() {
+    let app = app(true);
+    let (staff, bar, beat, second, first) = app
+        .with_engine(|engine| {
+            let score = engine.document().score();
+            let staff = &score.tracks[0].staves[0];
+            (
+                staff.id.to_string(),
+                score.master_bars[0].id.to_string(),
+                staff.bars[0].voices[0].beats[0].id.to_string(),
+                score.tracks[1].id.to_string(),
+                score.tracks[0].id.to_string(),
+            )
+        })
+        .unwrap();
+    let move_track = json!({"request": {
+        "target": {"cursor": {"staff": staff, "bar": bar, "voice": 0, "beat": beat, "string": 1}},
+        "set": {"moveTrack": {"track": second, "before": first}},
+    }});
+    app.playing.store(true, Ordering::Relaxed);
+    let player = lock(&app.player);
+    let tabs = lock(&app.tabs);
+    let (done, answered) = std::sync::mpsc::channel();
+    let commands = {
+        let app = Arc::clone(&app);
+        std::thread::spawn(move || {
+            run(&app, "inspect_set", move_track).unwrap();
+            edit(&app, engine::edit::EditCode::Undo);
+            edit(&app, engine::edit::EditCode::Redo);
+            done.send("the edits").unwrap();
+            for command in COMMANDS.iter().filter(|c| c.quick) {
+                // Most need more than this; what they wait for they mostly wait for first.
+                let _ = run(&app, command.name, json!({}));
+                done.send(command.name).unwrap();
+            }
+        })
+    };
+    let mut last = "nothing";
+    for _ in 0..=COMMANDS.iter().filter(|c| c.quick).count() {
+        last = answered
+            .recv_timeout(Duration::from_secs(20))
+            .unwrap_or_else(|_| panic!("the command after {last} waits"));
+    }
+    commands.join().unwrap();
+    drop(tabs);
+    drop(player);
+    // The player follows by itself, without another command.
+    let start = Instant::now();
+    while !in_step(&app) {
+        assert!(start.elapsed() < Duration::from_secs(20));
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+/// An undo that the player hasn't taken over yet: what comes right after it sees the song's
+/// settings, and a change of the mixer doesn't bring the undone ones back.
+#[test]
+fn what_comes_right_after_an_undo_of_an_amp_keeps_it_undone() {
+    let app = app_with_sounds("undo");
+    let ask = |name: &str, args: Value| value(run(&app, name, args).unwrap());
+    let added = json!({"track": 0, "plugin": "builtin:amp", "preset": "clean"});
+    let inserts = ask("insert_add", added);
+    let id = inserts["tracks"][0].as_array().unwrap().last().unwrap()["id"].clone();
+    let gain = |inserts: Value| {
+        let last = inserts["tracks"][0].as_array().unwrap().last().cloned();
+        last.unwrap()["amp"].clone()
+    };
+    let before = gain(ask("inserts", json!({})));
+    let set = |gain: f64| json!({"id": id, "action": "amp", "gain": gain});
+    let first = gain(ask("insert_change", set(9.5)));
+    assert_ne!(before, first);
+    for round in 0..20 {
+        // Held, so that the player can't follow by itself before the next command.
+        let player = lock(&app.player);
+        edit(&app, engine::edit::EditCode::Undo);
+        drop(player);
+        ask(
+            "set_mixer",
+            json!({"track": 0, "volume": -f64::from(round)}),
+        );
+        assert_eq!(gain(ask("inserts", json!({}))), before);
+        edit(&app, engine::edit::EditCode::Redo);
+        assert_eq!(gain(ask("inserts", json!({}))), first);
+    }
+    // Without following: what the player still has to tell isn't written over the undo.
+    let held = |app: &App| {
+        let score = app.score().unwrap();
+        let chain = score.mixer.chain(Some(score.tracks[0].id)).to_vec();
+        chain.last().unwrap().amp.clone()
+    };
+    app.with_engine(|e| e.take_mixer_changed()).unwrap();
+    let mut player = lock(&app.player);
+    let louder = player::MixUpdate {
+        volume_db: Some(-20.0),
+        ..Default::default()
+    };
+    player.set_mixer(&app.score().unwrap(), Some(0), &louder);
+    edit(&app, engine::edit::EditCode::Undo);
+    let undone = held(&app);
+    app.tell_song(&mut player);
+    assert_eq!(held(&app), undone);
+    drop(player);
+    assert_eq!(gain(ask("inserts", json!({}))), before);
 }

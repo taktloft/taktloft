@@ -210,6 +210,11 @@ impl Engine {
         std::mem::take(&mut self.mixer_changed)
     }
 
+    /// What [`Engine::take_mixer_changed`] would answer: the player is still to get the mixer.
+    pub fn mixer_changed(&self) -> bool {
+        self.mixer_changed
+    }
+
     /// Turns the knobs of the `amp`-th built-in amp (counting only amps) on the chain of
     /// `track` (`None`: the master): one undo step (issue #382). Undo and redo change the
     /// document's mixer; the host then hands the amps' settings to the player
