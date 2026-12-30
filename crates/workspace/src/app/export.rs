@@ -402,12 +402,14 @@ pub fn export_audio(app: &Arc<App>, request: &Request) -> Answer {
         other => Some(other.to_string()),
     };
     let (export, file_options, metronome_name) = player::export::request_from(option)?;
-    let (score, file) = app.with_song(|song| {
+    // The player follows the song first, so every track has its own sound.
+    let ((score, file), player) = app.in_step(|song| {
         (
             song.engine.document().score().clone(),
             song.file().map(Path::to_path_buf),
         )
     })?;
+    drop(player);
     let extension = file_options.format.extension();
     let name = option("name");
     let suggested = name

@@ -127,6 +127,7 @@ impl Engine {
         let layout = Layout::new(document.score(), Options::default());
         let sent = vec![false; layout.column_count()];
         Engine {
+            player_mixer: document.score().mixer.clone(),
             document,
             layout,
             mode: ViewMode::Horizontal,
