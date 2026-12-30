@@ -48,44 +48,78 @@ fn a_tie_continues_the_same_note() {
     }
 }
 
-/// Every sung line ends on the last note of its phrase, so words and notes were counted right.
+/// The syllables on the sung notes of these bars ("" where a note has none).
+fn sung(score: &Score, bars: std::ops::Range<usize>, line: usize) -> Vec<String> {
+    let voice = score.tracks.iter().find(|t| t.name == "Vocals").unwrap();
+    let beats = voice.staves[0].bars[bars].iter().flat_map(|b| b.beats());
+    beats
+        .filter(|b| b.is_sung())
+        .map(|b| model::lyric_line(&b.lyrics, line).to_string())
+        .collect()
+}
+
+/// Every phrase begins on its first note and ends on its last one (held notes, `_`, aside), so
+/// words and notes were counted right.
 #[test]
 fn the_words_fit_the_melody() {
     let score = score();
-    let voice = score.tracks.iter().find(|t| t.name == "Vocals");
-    let voice = &voice.unwrap().staves[0];
-    let last = |bars: std::ops::Range<usize>, line: usize| {
-        let sung = voice.bars[bars].iter().flat_map(|b| b.beats());
-        let words = sung.filter(|b| b.is_sung());
-        let words = words.map(|b| b.lyrics.get(line).cloned().unwrap_or_default());
-        words.filter(|w| !w.is_empty()).last().unwrap_or_default()
-    };
-    for (bars, line, word) in [
-        (8..10, 0, "floor"),
-        (10..12, 0, "more"),
-        (12..14, 0, "eye"),
-        (14..16, 0, "night"),
-        (16..20, 0, "town"),
-        (20..24, 0, "night"),
-        (24..28, 0, "light"),
-        (38..40, 0, "why"),
-        (50..52, 0, "light"),
-        (52..54, 0, "it?"),
-        (56..58, 0, "name,"),
-        (58..60, 0, "er!"),
-        (74..76, 0, "light"),
-        (82..84, 0, "light"),
-        (76..80, 1, "bright"),
-        (84..86, 1, "light"),
-        (91..92, 0, "down!"),
+    for (bars, line, first, last) in [
+        (8..10, 0, "Mid-", "floor"),
+        (10..12, 0, "Neigh-", "more"),
+        (12..14, 0, "Red", "eye"),
+        (14..16, 0, "No-", "night"),
+        (16..18, 0, "You", "down"),
+        (18..20, 0, "But", "town"),
+        (20..24, 0, "Burn,", "night"),
+        (24..28, 0, "Call", "light"),
+        (32..34, 0, "Lip-", "strings"),
+        (34..36, 0, "Bro-", "brings"),
+        (36..38, 0, "Spend", "dry"),
+        (38..40, 0, "Kiss", "why"),
+        (40..42, 0, "You", "down"),
+        (42..44, 0, "But", "town"),
+        (44..48, 0, "Burn,", "night"),
+        (48..52, 0, "Call", "light"),
+        (52..54, 0, "Hush,", "it?"),
+        (54..56, 0, "Fire", "wire"),
+        (56..58, 0, "And", "name,"),
+        (58..60, 0, "loud-", "er!"),
+        (68..72, 0, "Burn,", "night"),
+        (72..76, 0, "Call", "light"),
+        (76..80, 0, "Burn,", "night"),
+        (80..84, 0, "Call", "light"),
+        (76..80, 1, "Burn,", "bright"),
+        (80..82, 1, "Love", "ren,"),
+        (84..86, 1, "we'll", "light"),
+        (86..88, 0, "Burn", "it!"),
+        (88..90, 0, "Burn", "it!"),
+        (90..92, 0, "Burn", "down!"),
     ] {
-        assert_eq!(last(bars.clone(), line), word, "bars {bars:?}");
+        let words = sung(&score, bars.clone(), line);
+        assert_eq!(words[0], first, "bars {bars:?}, line {line}");
+        let end = words.iter().rfind(|w| *w != "_").unwrap();
+        assert_eq!(end, last, "bars {bars:?}, line {line}");
     }
-    assert_eq!(
-        last(82..84, 1),
-        "",
-        "the second pass skips the first ending"
-    );
+}
+
+/// No sung note is left without a syllable or the line of the one before, in either pass of
+/// the last chorus.
+#[test]
+fn every_sung_note_has_its_syllable() {
+    let score = score();
+    // The first pass skips the second ending, the second pass the first one.
+    for (bars, line) in [(0..84, 0), (86..92, 0), (76..82, 1), (84..86, 1)] {
+        let words = sung(&score, bars.clone(), line);
+        let empty = words.iter().position(String::is_empty);
+        assert_eq!(empty, None, "bars {bars:?}, line {line}: {words:?}");
+    }
+    for (bars, line) in [(84..86, 0), (82..84, 1)] {
+        let words = sung(&score, bars.clone(), line);
+        assert!(
+            words.iter().all(String::is_empty),
+            "bars {bars:?}: {words:?}"
+        );
+    }
 }
 
 #[test]
