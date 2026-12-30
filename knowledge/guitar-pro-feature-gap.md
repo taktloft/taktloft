@@ -20,7 +20,7 @@ from this note; since 2026-11-27 every gap is a GitHub issue labelled `gp-parity
 **Used by:** the `gp-parity` issues and the parity milestones (`docs/PLAN.md` §17); `docs/PLAN.md` §12.7
 (sounds for every instrument)
 
-**Related:** [guitar-pro-8-interface](guitar-pro-8-interface.md) (GP8's screen layout),
+**Related:** [drum-editors](drum-editors.md) (how drum editors enter hits); [guitar-pro-8-interface](guitar-pro-8-interface.md) (GP8's screen layout),
 [guitar-pro-user-complaints](guitar-pro-user-complaints.md) (what users dislike),
 [guitar-pro-8-baseline](guitar-pro-8-baseline.md) (speed), [gp-file-format](gp-file-format.md)
 (what GP files store, and what the importer skips), [virtual-instruments](virtual-instruments.md),
