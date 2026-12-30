@@ -134,14 +134,22 @@ for (const size of [null, "100", "125", "150"]) {
   // Without a grid, so nothing snaps.
   const grid = page.locator(".au-tools select").first();
   await grid.selectOption("off");
-  const lane = await svg.boundingBox();
+  // The panel has just opened: the lane's place counts once it no longer moves.
+  let lane = await svg.boundingBox();
+  await poll(async () => {
+    await page.waitForTimeout(100);
+    const [was, now] = [lane, await svg.boundingBox()];
+    lane = now;
+    return JSON.stringify(was) === JSON.stringify(now) ? true : null;
+  });
   const at = { x: lane.x + 260, y: lane.y + lane.height * 0.3 };
   const count = (await api(page, "api/automation")).tempo.length;
+  const drawn = page.locator('.au-lane[data-lane="tempo"] .au-point');
+  const before = await drawn.count();
   await page.mouse.click(at.x, at.y);
   await poll(async () => ((await api(page, "api/automation")).tempo.length > count ? true : null));
-  await page.waitForTimeout(300);
-  const points = await page
-    .locator('.au-lane[data-lane="tempo"] .au-point')
+  await poll(async () => ((await drawn.count()) > before ? true : null));
+  const points = await drawn
     .evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => [r.x + r.width / 2, r.y + r.height / 2]));
   const off = points.map(([x, y]) => Math.hypot(x - at.x, y - at.y)).sort((a, b) => a - b)[0];
   check(off < 2, `at interface size ${size ? `${size} %` : "(the default)"} the new tempo point is under the pointer (${off.toFixed(1)} px away)`);
