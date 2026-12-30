@@ -402,11 +402,28 @@ impl App {
 
     /// Writes what the player changed (mixer, inserts, sounds) into the song, so it is saved
     /// with it. The player's lock is let go before the song's.
+    ///
+    /// The settings are by the tracks' positions: if an edit has changed the tracks and the
+    /// player hasn't followed yet, they are not written but told again after it has (#848).
     fn sync_song(&self) {
-        let Some(changed) = lock(&self.player).take_changed() else {
-            return;
+        let (changed, ids) = {
+            let mut session = lock(&self.player);
+            let Some(changed) = session.take_changed() else {
+                return;
+            };
+            (changed, session.known_tracks().to_vec())
         };
-        let _ = self.with_song(|song| song.take_player_changes(&changed));
+        let written = self.with_song(|song| {
+            let tracks = &song.engine.document().score().tracks;
+            let same = tracks.iter().map(|t| &t.id).eq(&ids);
+            if same {
+                song.take_player_changes(&changed);
+            }
+            same
+        });
+        if written == Ok(false) {
+            lock(&self.player).untold();
+        }
     }
 
     /// After an edit, an undo or a redo: if the tracks changed places (one was added above

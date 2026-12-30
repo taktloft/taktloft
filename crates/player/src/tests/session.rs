@@ -28,19 +28,19 @@ fn a_session_takes_the_mix_from_the_song() {
             ..MixUpdate::default()
         },
     );
-    let saved = first.mixer(&score).clone();
+    let saved = first.mixer(&score);
     let changed = first.take_changed().expect("the settings changed");
     assert!(first.take_changed().is_none());
     // The song holds them: the next session opens it with the same mix.
     let song = with_settings(&score, &changed);
     let mut second = Session::new(None, Default::default());
     second.open_song(&song, saved::from_mixer(&song, &|_| None));
-    assert_eq!(second.mixer(&song), &saved);
+    assert_eq!(second.mixer(&song), saved);
     assert_eq!(saved.tracks[0].volume_db, -9.0);
     // A song without settings starts from what its file says.
     let mut plain = Session::new(None, Default::default());
     plain.open_song(&score, saved::from_mixer(&score, &|_| None));
-    assert_eq!(plain.mixer(&score), &initial_mix(&score));
+    assert_eq!(plain.mixer(&score), initial_mix(&score));
     // Channels of tracks that are gone are dropped, the others kept by ID.
     let mut fewer = song.clone();
     fewer.tracks.remove(0);
@@ -409,4 +409,138 @@ fn a_removed_track_comes_back_with_what_the_song_holds_for_it() {
     assert!(session.follow_tracks(&song, saved::from_mixer(&song, &|_| None)));
     assert_eq!(volumes(&mut session, &song), [-3.0, -6.0, -9.0, -12.0]);
     assert_eq!(session.sound_choices()[2], SoundChoice::SoundFont);
+}
+
+fn volume(db: f32) -> MixUpdate {
+    MixUpdate {
+        volume_db: Some(db),
+        ..MixUpdate::default()
+    }
+}
+
+/// #848: the host asks for the mixer after an edit, before the player follows the tracks.
+#[test]
+fn reading_the_mixer_before_the_tracks_are_followed_keeps_it() {
+    let (_, score) = four_tracks();
+    let mut fewer = score.clone();
+    fewer.tracks.remove(1);
+    let mut moved = score.clone();
+    moved.tracks.swap(0, 3);
+    let mut more = score.clone();
+    let mut new = score.tracks[0].clone();
+    new.id.counter += 7000;
+    more.tracks.insert(1, new.clone());
+    let own = initial_mix(&more).tracks[1].volume_db;
+    for (edited, want) in [
+        (&fewer, vec![-3.0, -9.0, -12.0]),
+        (&moved, vec![-12.0, -6.0, -9.0, -3.0]),
+        (&more, vec![-3.0, own, -6.0, -9.0, -12.0]),
+    ] {
+        let (mut session, _) = four_tracks();
+        assert_eq!(volumes(&mut session, edited), want);
+        // A copy of the song from before the edit has its tracks' settings too.
+        assert_eq!(volumes(&mut session, &score), [-3.0, -6.0, -9.0, -12.0]);
+        assert!(session.follow_tracks(edited, None));
+        assert_eq!(volumes(&mut session, edited), want);
+        assert_eq!(
+            volumes(&mut session, &score)[2..],
+            [-9.0, -12.0],
+            "a late reader with the old order"
+        );
+        assert_eq!(volumes(&mut session, edited), want);
+    }
+}
+
+#[test]
+fn a_mixer_change_before_the_tracks_are_followed_reaches_its_track() {
+    let (mut session, score) = four_tracks();
+    session.take_changed();
+    let mut edited = score.clone();
+    edited.tracks.swap(0, 3);
+    let mut new = score.tracks[0].clone();
+    new.id.counter += 7000;
+    edited.tracks.insert(0, new);
+    // Now: new, 4th, 2nd, 3rd, 1st.
+    session.set_mixer(&edited, Some(0), &volume(-20.0));
+    session.set_mixer(&edited, Some(1), &volume(-21.0));
+    session.set_mixer(&edited, Some(9), &volume(-22.0));
+    let want = [-20.0, -21.0, -6.0, -9.0, -3.0];
+    assert_eq!(volumes(&mut session, &edited), want);
+    assert_eq!(
+        volumes(&mut session, &score),
+        [-3.0, -6.0, -9.0, -21.0],
+        "the player still has the old order"
+    );
+    assert!(session.follow_tracks(&edited, None));
+    assert_eq!(volumes(&mut session, &edited), want);
+    let changed = session.take_changed().expect("the song is told");
+    assert_eq!(changed.mix.unwrap().tracks[1].volume_db, -21.0);
+}
+
+#[test]
+fn the_undo_of_a_removal_gives_the_track_its_mix_back_after_a_read() {
+    let (mut session, score) = four_tracks();
+    let changed = session.take_changed().expect("the settings changed");
+    let song = with_settings(&score, &changed);
+    let mut fewer = song.clone();
+    fewer.tracks.remove(1);
+    session.follow_tracks(&fewer, saved::from_mixer(&fewer, &|_| None));
+    // The track is back in the song, and the player is asked before it knows.
+    let volumes_now = volumes(&mut session, &song);
+    assert_eq!(
+        [volumes_now[0], volumes_now[2], volumes_now[3]],
+        [-3.0, -9.0, -12.0]
+    );
+    session.set_mixer(
+        &song,
+        Some(1),
+        &MixUpdate {
+            pan: Some(0.5),
+            ..MixUpdate::default()
+        },
+    );
+    session.follow_tracks(&song, saved::from_mixer(&song, &|_| None));
+    assert_eq!(volumes(&mut session, &song), [-3.0, -6.0, -9.0, -12.0]);
+    assert_eq!(session.mixer(&song).tracks[1].pan, 0.5);
+}
+
+#[test]
+fn a_mixer_change_before_the_first_one_starts_from_the_file() {
+    let (_, score) = four_tracks();
+    let mut session = Session::new(None, Default::default());
+    session.open_song(&score, None);
+    let mut edited = score.clone();
+    edited.tracks[1].instrument.gp_sound.mixer_volume = Some(0.5);
+    edited.tracks.remove(0);
+    let from_file = initial_mix(&edited).tracks[0].volume_db;
+    session.set_mixer(&edited, Some(1), &volume(-20.0));
+    assert_eq!(volumes(&mut session, &edited)[..2], [from_file, -20.0]);
+    session.follow_tracks(&edited, None);
+    assert_eq!(volumes(&mut session, &edited)[..2], [from_file, -20.0]);
+}
+
+#[test]
+fn settings_that_could_not_be_written_are_told_again() {
+    let (mut session, score) = four_tracks();
+    let changed = session.take_changed().expect("the settings changed");
+    assert!(session.take_changed().is_none());
+    assert_eq!(session.known_tracks().len(), 4);
+    session.untold();
+    assert_eq!(session.take_changed(), Some(changed));
+    // Untold ones are told in the new order, also if they look the same by position.
+    for track in 0..4 {
+        session.set_mixer(&score, Some(track), &volume(-5.0));
+    }
+    let mut moved = score.clone();
+    moved.tracks.swap(0, 1);
+    session.follow_tracks(&moved, None);
+    let changed = session.take_changed().expect("told after following");
+    assert!(
+        changed
+            .mix
+            .unwrap()
+            .tracks
+            .iter()
+            .all(|t| t.volume_db == -5.0)
+    );
 }

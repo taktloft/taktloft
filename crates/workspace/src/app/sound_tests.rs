@@ -132,3 +132,48 @@ fn the_tuner_listens_while_it_is_asked_also_on_the_start_page() {
     run(&app, "tuner_stop", json!({})).unwrap();
     assert!(!mic.is_open());
 }
+
+/// #848: an edit lets the song go before the player follows its tracks. What asks for or
+/// changes the mixer in between must not reset it, nor write it into the song in the old order.
+#[test]
+fn the_mixer_between_an_edit_and_the_player_following_it_stays_with_its_tracks() {
+    let app = app(true);
+    let volumes = || -> Vec<f64> {
+        let mixer = value(run(&app, "mixer", json!({})).unwrap());
+        let tracks = mixer["tracks"].as_array().unwrap().iter();
+        tracks.map(|t| t["volume"].as_f64().unwrap()).collect()
+    };
+    let held = || {
+        let score = app.score().unwrap();
+        let channel = |t: &model::Track| score.mixer.channel(Some(t.id)).unwrap().volume_db;
+        score.tracks.iter().map(channel).collect::<Vec<_>>()
+    };
+    let set = |track: usize, volume: f64| {
+        run(&app, "set_mixer", json!({"track": track, "volume": volume})).unwrap();
+    };
+    let count = volumes().len();
+    assert!(count > 2);
+    for track in 0..count {
+        set(track, -2.0 * (track as f64 + 1.0));
+    }
+    let score = app.score().unwrap();
+    let (first, second) = (score.tracks[0].id, score.tracks[1].id);
+    let staff = score.tracks[0].staves[0].id;
+    let bar = score.master_bars[0].id;
+    let beat = score.tracks[0].staves[0].bars[0].voices[0].beats[0].id;
+    let ask = json!({
+        "target": {"cursor": {"staff": staff.to_string(), "bar": bar.to_string(), "voice": 0, "beat": beat.to_string(), "string": 1}},
+        "set": {"moveTrack": {"track": second.to_string(), "before": first.to_string()}},
+    });
+    app.with_engine(|e| e.inspect_set(&ask.to_string()))
+        .unwrap()
+        .unwrap();
+    // The second track is the first one now; the player doesn't know it yet.
+    assert_eq!(volumes()[..3], [-4.0, -2.0, -6.0]);
+    set(0, -20.0);
+    assert_eq!(volumes()[..3], [-20.0, -2.0, -6.0]);
+    assert_eq!(held()[..3], [-4.0, -2.0, -6.0], "not written by position");
+    app.follow_tracks();
+    assert_eq!(volumes()[..3], [-20.0, -2.0, -6.0]);
+    assert_eq!(held()[..3], [-20.0, -2.0, -6.0]);
+}
