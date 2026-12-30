@@ -185,5 +185,13 @@ mod tests {
         let moves = [(1.0, true), (2.0, false)].map(|(seconds, down)| PedalMove { seconds, down });
         let before = [0.5, 1.0, 1.5, 2.0, 2.5].map(|at| pedal_down_before(&moves, at));
         assert_eq!(before, [false, false, true, true, false]);
+        // Up to a nanosecond earlier is there, too.
+        let early = 1.0 - 1e-9;
+        let moves = [early, 1.0 - 3e-9].map(|seconds| PedalMove {
+            seconds,
+            down: true,
+        });
+        assert!(!pedal_down_before(&moves[..1], 1.0));
+        assert!(pedal_down_before(&moves[1..], 1.0));
     }
 }

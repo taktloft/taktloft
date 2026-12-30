@@ -437,6 +437,32 @@ mod tests {
     }
 
     #[test]
+    fn everything_but_guitars_basses_and_drums_has_a_pedal() {
+        let has = |kind, midi_program, gp_type: &str| {
+            let instrument = Instrument {
+                kind,
+                gp_type: gp_type.to_string(),
+                midi_program,
+                midi_bank: 0,
+                drum_pieces: Vec::new(),
+                pickup: None,
+                gp_sound: GpSound::default(),
+            };
+            instrument.has_pedal()
+        };
+        // A piano has one with and without a tab; the program or the type tells a guitar.
+        for kind in [InstrumentKind::Pitched, InstrumentKind::Fretted] {
+            assert!(has(kind, 0, "acousticPiano"));
+            assert_eq!(
+                [23, 24, 39, 40].map(|p| has(kind, p, "")),
+                [true, false, false, true]
+            );
+            assert!(!has(kind, 0, "electricGuitar") && !has(kind, 0, "acousticBass"));
+        }
+        assert!(!has(InstrumentKind::Drums, 0, ""));
+    }
+
+    #[test]
     fn a_sound_belongs_to_its_drum_or_cymbal() {
         assert_eq!(DrumGroup::of(35, "Kick (hit)"), DrumGroup::Kick);
         assert_eq!(DrumGroup::of(53, "Ride (bell)"), DrumGroup::Ride);

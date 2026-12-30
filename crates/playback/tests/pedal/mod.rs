@@ -76,8 +76,11 @@ fn a_bar_with_a_simile_sign_repeats_the_pedal() {
 
 #[test]
 fn guitars_and_drums_have_none() {
-    let mut score = piano(&[[D, N, U, N]]);
-    assert_eq!(moves(&score).len(), 2);
+    // Down where the repeated bar begins: a guitar with the marks of a piano has it nowhere.
+    let mut score = piano(&[[D, N, N, N], [N, N, U, N]]);
+    score.master_bars[1].repeat_start = true;
+    score.master_bars[1].repeat_end = Some(2);
+    assert_eq!(moves(&score).len(), 4);
     for (kind, program) in [
         (InstrumentKind::Pitched, 29),
         (InstrumentKind::Fretted, 33),
@@ -90,5 +93,5 @@ fn guitars_and_drums_have_none() {
     // A piano on tab staves has one.
     let instrument = &mut score.tracks[0].instrument;
     (instrument.kind, instrument.midi_program) = (InstrumentKind::Fretted, 0);
-    assert_eq!(moves(&score).len(), 2);
+    assert_eq!(moves(&score).len(), 4);
 }

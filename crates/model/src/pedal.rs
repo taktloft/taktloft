@@ -173,6 +173,9 @@ pub fn write_pedal(
     // Stable: of the beats at one time the first one stays.
     places.sort_by_key(|place| place.0);
     places.dedup_by_key(|place| place.0);
+    // The end is the last place, one without a beat.
+    let times: Vec<Rational> = places.iter().map(|place| place.0).chain([end]).collect();
+    let mut place = 0;
     let mut marks: Vec<Option<Pedal>> = vec![None; places.len()];
     let mut down = false;
     // The beat of the last move, and whether the pedal was down before the moves there.
@@ -181,14 +184,10 @@ pub fn write_pedal(
         let Some(at) = start_of(bar).map(|start| start + offset) else {
             continue;
         };
-        let after = places.partition_point(|place| place.0 < at);
-        let time = |index: usize| places.get(index).map_or(end, |place| place.0);
-        let place = match after.checked_sub(1) {
-            Some(before) if distance(time(before), at) < distance(time(after), at) => before,
-            _ => after,
-        };
-        if place == places.len() {
-            continue;
+        while let Some(&[here, next]) = times.get(place..place + 2)
+            && distance(next, at) <= distance(here, at)
+        {
+            place += 1;
         }
         let was_down = match last {
             Some((same, was_down)) if same == place => was_down,
@@ -213,13 +212,17 @@ pub fn write_pedal(
 }
 
 fn distance(a: Rational, b: Rational) -> Rational {
-    if a < b { b - a } else { a - b }
+    a.max(b) - a.min(b)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{BeatMarks, BeatProperties, Clef, Duration, Id, NoteValue, Voice};
+    use crate::{
+        BeatMarks, BeatProperties, Clef, Duration, Id, Instrument, InstrumentKind, LocalBar,
+        MasterBar, MeterRegion, NoteValue, Voice,
+    };
+    use timing::TimeSignature;
 
     fn quarter(pedal: Option<Pedal>) -> Beat {
         let marks = BeatMarks {
@@ -304,6 +307,107 @@ mod tests {
         ];
         let before: Vec<bool> = (0..5).map(|bar| pedal_before(&staves, bar)).collect();
         assert_eq!(before, [false, false, true, true, false]);
+    }
+
+    fn quarters(numerator: u8) -> TimeSignature {
+        TimeSignature {
+            numerator,
+            denominator: 4,
+        }
+    }
+
+    /// Four bars of 4/4 for both hands.
+    fn song(right: Staff, left: Staff) -> Score {
+        let master_bars = (10..14).map(|counter| MasterBar {
+            id: id(counter),
+            time_signature: quarters(4),
+            key_signature: Default::default(),
+            repeat_start: false,
+            repeat_end: None,
+            alternate_endings: 0,
+            targets: Vec::new(),
+            jumps: Vec::new(),
+            triplet_feel: crate::TripletFeel::None,
+            double_bar: false,
+            free_time: false,
+            fermatas: Vec::new(),
+            pickup: false,
+        });
+        let track = Track {
+            id: id(3),
+            name: String::new(),
+            short_name: String::new(),
+            color: [0; 3],
+            instrument: Instrument {
+                kind: InstrumentKind::Pitched,
+                gp_type: String::new(),
+                midi_program: 0,
+                midi_bank: 0,
+                drum_pieces: Vec::new(),
+                pickup: None,
+                gp_sound: Default::default(),
+            },
+            staves: vec![right, left],
+            drum_lanes: None,
+            notation: Default::default(),
+            humanize: Default::default(),
+        };
+        Score {
+            master_bars: master_bars.collect(),
+            tracks: vec![track],
+            ..Score::default()
+        }
+    }
+
+    /// What is written in each bar, by quarters, and where the pedal is down before each bar
+    /// and at the end.
+    fn read(score: &Score) -> (Vec<Vec<(i64, Pedal)>>, Vec<bool>) {
+        let track = &score.tracks[0];
+        let bar = |index| {
+            let marks = score.pedals_in(track, index).into_iter();
+            marks
+                .map(|(offset, mark)| ((0..).find(|&q| at(q) == offset).unwrap(), mark))
+                .collect()
+        };
+        let before = |index| score.pedal_before(track, index);
+        ((0..5).map(bar).collect(), (0..5).map(before).collect())
+    }
+
+    #[test]
+    fn a_hand_in_a_meter_of_its_own_moves_the_same_pedal() {
+        use Pedal::{Down, Up};
+        let right = staff(&[&[N; 4], &[N; 4], &[N; 4], &[N, U, N, N]]);
+        let marks = vec![
+            vec![],
+            vec![(0, Down)],
+            vec![(0, Up), (3, Down)],
+            vec![(1, Up)],
+            vec![],
+        ];
+        let before = vec![false, false, true, true, false];
+
+        let left = staff(&[&[N; 4], &[D, N, N, N], &[U, N, N, D], &[N; 4]]);
+        assert_eq!(
+            read(&song(right.clone(), left)),
+            (marks.clone(), before.clone())
+        );
+
+        // The same moves in bars of 3/4, 3/4 and 2/4 over the second and third bar; what the
+        // staff has under them doesn't count.
+        let mut left = staff(&[&[N; 4], &[N, C, N, N], &[N; 4], &[N; 4]]);
+        let own = staff(&[&[D, N, N], &[N, U, N], &[N, D]]).bars;
+        let own = (20..).zip(own).map(|(counter, bar)| LocalBar {
+            id: id(counter),
+            time_signature: quarters(bar.voices[0].beats.len() as u8),
+            bar,
+        });
+        left.regions.push(MeterRegion {
+            id: id(30),
+            first_bar: id(11),
+            last_bar: id(12),
+            bars: own.collect(),
+        });
+        assert_eq!(read(&song(right, left)), (marks, before));
     }
 
     fn written(moves: &[(usize, Rational, bool)]) -> Vec<Option<Pedal>> {
