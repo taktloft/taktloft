@@ -21,6 +21,19 @@ impl Session {
         !self.track_ids.is_empty() && self.track_ids != ids
     }
 
+    /// The IDs of the tracks the player holds the settings of, in their order: that of what
+    /// [`Session::take_changed`] gives.
+    pub fn known_tracks(&self) -> &[Id] {
+        &self.track_ids
+    }
+
+    /// What [`Session::take_changed`] gave couldn't be written into the song, because its
+    /// tracks are others by now: the settings are to be told again.
+    pub fn untold(&mut self) {
+        self.written = SavedSong::default();
+        self.write_settings();
+    }
+
     /// The tracks of `score` are not in the order the player knows (see
     /// [`Session::tracks_changed`]): every track keeps its mixer, sound, amp, inserts and
     /// instrument plugin, the way it was at its place before. A track that is new to the
@@ -57,8 +70,10 @@ impl Session {
         self.keep_removed_routing(&old, &gone);
         let new_here = |track: usize| came[track].is_none();
         // What was told is old: the settings the player holds are written again below, in the
-        // new order, from the player's own state.
-        self.changed = None;
+        // new order, from the player's own state (even if they look the same by position).
+        if self.changed.take().is_some() {
+            self.written = SavedSong::default();
+        }
 
         // The mixer: the tracks keep theirs; a returning one gets the document's.
         let fresh = initial_mix(score);
@@ -72,8 +87,11 @@ impl Session {
                         .unwrap_or_default()
                 })
                 .collect();
-            MixState { tracks, ..old_mix }
+            let mut mix = MixState { tracks, ..old_mix };
+            self.apply_early(&ids, &mut mix);
+            mix
         });
+        self.early.clear();
         let player_mix = mix.clone().unwrap_or_else(|| initial_mix(score));
 
         // The sound choices, and the saved plugins that couldn't be restored.

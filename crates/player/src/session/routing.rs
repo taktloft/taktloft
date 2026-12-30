@@ -4,6 +4,7 @@
 //! Routing lives with the song. Bus chains use the same state blobs as track
 //! inserts. Convert runtime insert IDs to stable chain positions on save.
 use super::Session;
+use crate::MixUpdate;
 use crate::saved::SavedInsert;
 use audio::{BUS_BASE, BUS_COUNT, MASTER, is_bus};
 use serde::{Deserialize, Serialize};
@@ -371,10 +372,6 @@ impl Session {
         if channel >= score.tracks.len() && !self.console.has(channel) {
             return Err("Unknown solo channel".into());
         }
-        let mut mix = self.mixer(score).clone();
-        for (i, track) in mix.tracks.iter_mut().enumerate() {
-            track.solo = i == channel;
-        }
         let reroute = self
             .console
             .buses
@@ -390,10 +387,21 @@ impl Session {
             }
             self.update_console(next, reroute)?;
         }
-        if let Some(player) = &mut self.player {
-            player.set_mix(&mix);
+        // By the tracks' IDs, like every change of the mixer (#848); the new solo first, so no
+        // moment without one is heard.
+        let tracks = self.mixer(score).tracks;
+        let solo = |on| MixUpdate {
+            solo: Some(on),
+            ..MixUpdate::default()
+        };
+        if tracks.get(channel).is_some_and(|t| !t.solo) {
+            self.set_mixer(score, Some(channel), &solo(true));
         }
-        self.mix = Some(mix);
+        for (i, track) in tracks.iter().enumerate() {
+            if track.solo && i != channel {
+                self.set_mixer(score, Some(i), &solo(false));
+            }
+        }
         self.mix_set = true;
         self.write_settings();
         Ok(())

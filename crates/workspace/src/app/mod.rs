@@ -404,18 +404,49 @@ impl App {
 
     /// Writes what the player changed (mixer, inserts, sounds) into the song, so it is saved
     /// with it. The player's lock is let go before the song's.
+    ///
+    /// The settings are by the tracks' positions: if an edit has changed the tracks and the
+    /// player hasn't followed yet, they are not written but told again after it has (#848).
     fn sync_song(&self) {
-        let Some(changed) = lock(&self.player).take_changed() else {
-            return;
+        let (changed, ids) = {
+            let mut session = lock(&self.player);
+            let Some(changed) = session.take_changed() else {
+                return;
+            };
+            (changed, session.known_tracks().to_vec())
         };
-        let _ = self.with_song(|song| song.take_player_changes(&changed));
+        self.write_settings(&changed, &ids);
+    }
+
+    /// Writes the player's settings `changed`, which are for the tracks `ids`, into the song
+    /// if it has these tracks; otherwise the player tells them again after it has followed.
+    fn write_settings(&self, changed: &player::SavedSong, ids: &[model::Id]) {
+        let written = self.with_song(|song| {
+            let tracks = &song.engine.document().score().tracks;
+            let same = tracks.iter().map(|t| &t.id).eq(ids);
+            if same {
+                song.take_player_changes(changed);
+            }
+            same
+        });
+        if written == Ok(false) {
+            lock(&self.player).untold();
+        }
     }
 
     /// After an edit, an undo or a redo: if the tracks changed places (one was added above
     /// others, moved or removed, #579), the player's settings follow their tracks, and the
     /// music stops (its graph is for the old order). Then they are written into the song in
     /// the new order.
+    ///
+    /// The song can change again meanwhile (another edit, which follows by itself), and the
+    /// player may then have followed the older copy last: so it looks again until they agree.
     fn follow_tracks(&self) {
+        while self.follow_once() {}
+    }
+
+    /// One step of [`App::follow_tracks`]; whether there was something to do.
+    fn follow_once(&self) -> bool {
         let Ok(ids) = self.with_engine(|engine| {
             engine
                 .document()
@@ -425,17 +456,18 @@ impl App {
                 .map(|t| t.id)
                 .collect::<Vec<_>>()
         }) else {
-            return;
+            return false;
         };
         if !lock(&self.player).tracks_changed(&ids) {
-            return;
+            return false;
         }
         let Ok((score, saved)) = self.with_song(|song| song.for_player()) else {
-            return;
+            return false;
         };
         self.playing.store(false, Ordering::Relaxed);
         lock(&self.player).follow_tracks(&score, saved);
         self.sync_song();
+        true
     }
 
     /// An undo or redo changed the song's mixer (an amp's settings, #382; the sound and amp of
