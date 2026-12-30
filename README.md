@@ -11,7 +11,7 @@ lag, plays through real plugins and is meant to keep a whole band's songs in one
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-dark.png">
-  <img alt="Taktloft showing its demo song: guitar, bass and drum tracks as notation and tab, the Edit panel on the left and the track overview below" src="docs/images/readme-light.png">
+  <img alt="Taktloft showing its demo song: bass, vocals and guitars as notation and tab, the Edit panel on the left and the track overview below" src="docs/images/readme-light.png">
 </picture>
 
 *The demo song that comes with Taktloft, in the default layout (light and dark follow your

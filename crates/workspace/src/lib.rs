@@ -650,6 +650,12 @@ impl Workspace {
     }
 
     /// The demo song.
+    pub fn showcase(session: Option<&SessionDir>) -> Workspace {
+        let engine = Engine::showcase();
+        Workspace::start(engine, Source::Demo, session, None, true, Vec::new())
+    }
+
+    /// The small song of the tests in place of the demo song ([`engine::demo`]).
     pub fn demo(session: Option<&SessionDir>) -> Workspace {
         Workspace::start(
             Engine::demo(),
@@ -978,7 +984,12 @@ fn restore_song(session: &SessionDir, song: &SessionSong) -> Option<Restored> {
         (_, Some(path)) if path.is_file() => path.clone(),
         _ if song.demo => {
             let mut workspace = Workspace::start(
-                Engine::demo(),
+                // By its title: a session of the tests, or of a version before #849.
+                if song.title == engine::demo::TITLE {
+                    Engine::demo()
+                } else {
+                    Engine::showcase()
+                },
                 Source::Demo,
                 Some(session),
                 Some(song.id.clone()),

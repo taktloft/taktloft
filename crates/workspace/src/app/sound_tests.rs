@@ -37,6 +37,7 @@ fn app(demo: bool) -> Arc<App> {
             FakeDevice::new("b", "Headphones", 44_100),
         ])),
         fake_inputs: Some(FakeInputs::new(vec![FakeInput::new("m", "Mic", 48_000, 2)])),
+        test_song: true,
         ..Options::default()
     };
     let app = Arc::new(App::new(options, Box::new(Quiet)));

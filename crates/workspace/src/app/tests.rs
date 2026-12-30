@@ -42,6 +42,7 @@ pub(super) fn app(name: &str, demo: bool) -> Arc<App> {
     let options = Options {
         soundfont: Some(dir.join("no-soundfont.sf2")),
         kit: Some(dir.join("no-kit.zip")),
+        test_song: true,
         ..Options::default()
     };
     let app = Arc::new(App::new(options, Box::new(TestHost { dir: dir.clone() })));
@@ -201,6 +202,7 @@ fn app_on(dir: &std::path::Path) -> Arc<App> {
     let options = Options {
         soundfont: Some(dir.join("no-soundfont.sf2")),
         kit: Some(dir.join("no-kit.zip")),
+        test_song: true,
         ..Options::default()
     };
     let app = Arc::new(App::new(
