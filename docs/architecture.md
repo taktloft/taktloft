@@ -50,7 +50,7 @@ Every crate with the crates of ours that it uses.
 | [`lintcheck`](../tools/lintcheck) | Runs clippy; the stricter lints of #633 have a baseline that only shrinks (lint-baseline.json) | – |
 | [`perfbench`](../tools/perfbench) | Times the performance budgets on generated songs, for the performance CI (scripts/perf.mjs) | `engine`, `layout`, `model`, `player`, `synth` |
 | [`sizecheck`](../tools/sizecheck) | Checks the file size limits in size-limits.toml, with a baseline that only shrinks (#404) | – |
-| [`testplugin`](../tools/testplugin) | A CLAP gain effect for tests: the browser and player tests need a plugin to insert | – |
+| [`testplugin`](../tools/testplugin) | CLAP plugins for tests: a gain effect to insert and an instrument with separate outputs | – |
 | [`tonecheck`](../tools/tonecheck) | Guitar sound checks: renders, amp models, CPU and the blind listening test (spike S4) | `amp`, `audio`, `guitar`, `io-gp`, `model`, `player` |
 
 ### composition

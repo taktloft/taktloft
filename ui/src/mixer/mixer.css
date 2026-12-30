@@ -1,21 +1,43 @@
-/* SPDX-FileCopyrightText: 2026 Andreas Strasser */
+/* SPDX-FileCopyrightText: 2026 Taktloft contributors */
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 
-/* The console mixer (mixer/): channel strips like a mixing desk. Every colour is a token set
-   by theme.ts, so both themes, every accent colour and pop-out windows work. */
-
-:root {
-  /* The colours (--console-bg, --fader-cap, --meter-green, ...) come from theme.ts, derived
-     from the accent colour. */
-  --strip-width: 92px;
-  --master-width: 96px;
-}
+/* The mixer (#695): the strips, the channel column (also in the Edit panel) and what opens from
+   them. Every colour is a token set by theme.ts, so both themes, every accent colour and pop-out
+   windows work; the fader caps and the unity line have their own, as on a desk. A channel's own
+   colour (--track-color) draws lines and icons in a lightness that shows on the theme
+   (--track-line) and tints the strip in one that text can be read on (--track-tint). The small mute and solo buttons, sliders and knobs are the track
+   overview's (.track-mix, widgets/trackmix.css). */
 
 .console {
+  --line-from: 0.66;
+  --line-to: 0.92;
+  --line-ink: #14100f;
+  --tint-from: 0.3;
+  --tint-to: 0.58;
+  --unity-line: #6fd6c4;
+  --well: var(--bg0);
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg0);
+  color: var(--text);
+  font-size: 12px;
+}
+
+:root[data-theme="light"] .console {
+  --line-from: 0.2;
+  --line-to: 0.55;
+  --line-ink: #fff;
+  --tint-from: 0.68;
+  --tint-to: 0.9;
+  --unity-line: #0b7a6b;
+  --well: var(--bg3);
+}
+
+/* The column (beside), the strips, the master. */
+.console.mixer {
+  position: relative;
   display: flex;
   flex: 1;
-  min-height: 0;
-  background: var(--console-bg);
 }
 
 .console .strips {
@@ -26,106 +48,1129 @@
   overflow-y: hidden;
 }
 
-.channel-strip {
+/* The blocks' names, in line with the blocks of the full strips. */
+.strip-rail {
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
   flex: none;
-  width: var(--strip-width);
-  min-height: 0;
-  padding: 6px 5px;
-  gap: 5px;
-  background: var(--strip-bg);
-  border-right: 1px solid var(--strip-edge);
-  box-shadow: inset 1px 0 0 var(--strip-highlight);
-}
-
-/* Everything above the level field: it gives up height when the panel is short (the fader
-   down to its least), then it scrolls (#647), so every control can be reached while the level
-   field and the scribble strip stay in view (#561). */
-.strip-body {
-  display: flex;
   flex-direction: column;
-  align-items: stretch;
-  flex: 1 1 0;
-  min-height: 0;
-  gap: 5px;
-  overflow-y: auto;
-  scrollbar-width: thin;
-}
-
-.strip-body > :not(.fader-row),
-.channel-strip > .db-readout,
-.channel-strip > .db-input,
-.channel-strip > .scribble {
-  flex: none;
-}
-
-.channel-strip.master-strip {
-  width: var(--master-width);
-  border-left: 2px solid var(--strip-edge);
-}
-
-.channel-strip.selected {
-  box-shadow:
-    inset 1px 0 0 var(--strip-highlight),
-    inset 0 2px 0 var(--pressed-border);
-}
-
-/* Insert slots: little black label windows, like the insert section of a desk. */
-.insert-slots {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  max-height: 5.4em;
-  overflow-y: auto;
-}
-
-.insert-slot {
-  min-width: 0;
-  width: 100%;
-  height: 20px;
-  padding: 0 4px;
+  box-sizing: border-box;
+  width: 74px;
+  padding-top: 33px;
   overflow: hidden;
-  border: 1px solid var(--strip-edge);
-  border-radius: 2px;
-  background: var(--insert-slot-bg);
-  color: var(--insert-slot-text);
-  font-size: 10px;
-  line-height: 1;
+  border-right: 1px solid var(--line);
+  background: var(--bg1);
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.console .strip-rail button {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  justify-content: space-between;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 10px 3px 0 8px;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: 14px;
+}
+
+.console .strip-rail button:hover {
+  color: var(--text);
+}
+
+.console .strip-rail button[aria-disabled="true"] {
+  opacity: 0.55;
+}
+
+.console .strip-rail button:focus-visible {
+  outline-offset: -2px;
+}
+
+.strip-rail span:not(.icon-box) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.strip-rail button :is(svg, .icon-box) {
+  flex: none;
+  width: 12px;
+  height: 14px;
+}
+
+.strip-rail .rail-pan {
+  flex: none;
+  padding: 10px 4px 0 8px;
+}
+
+/* The heights of a full strip's blocks (view.ts adds them up). */
+:is(.channel-strip, .strip-rail) :is(.input-stage, .route-output) {
+  height: 35px;
+}
+
+:is(.channel-strip .insert-rack, .strip-rail .insert-names) {
+  height: calc(var(--rack-rows) * 25px + 10px);
+}
+
+:is(.channel-strip .send-rack, .strip-rail .send-names) {
+  height: calc(var(--send-rows) * 25px + 10px);
+}
+
+/* A folded block (its name in the rail unfolds it) leaves a thin row on every strip. */
+.console[data-folded~="input"] :is(.channel-strip, .strip-rail) .input-stage,
+.console[data-folded~="inserts"] :is(.channel-strip .insert-rack, .strip-rail .insert-names),
+.console[data-folded~="sends"] :is(.channel-strip .send-rack, .strip-rail .send-names),
+.console[data-folded~="output"] :is(.channel-strip, .strip-rail) .route-output {
+  height: 22px;
+}
+
+.console .strip-rail button[aria-expanded="false"] {
+  padding-top: 3px;
+}
+
+.console[data-folded~="input"] .channel-strip .input-stage > :not(h3),
+.console[data-folded~="inserts"] .channel-strip .insert-rack > :not(.block-head),
+.console[data-folded~="sends"] .channel-strip .send-rack > :not(h3),
+.console[data-folded~="output"] .channel-strip .route-output > :not(h3) {
+  display: none;
+}
+
+/* ---- Blocks: each part of a channel in its own box ------------------------------------- */
+
+.mix-block {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 3px;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.channel-strip .mix-block {
+  padding: 6px 7px;
+  border-bottom: 1px solid var(--line);
+}
+
+.mix-block h3 {
+  margin: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The rail shows them; here they are for screen readers. */
+.channel-strip .mix-block h3 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+.block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.block-none {
+  padding: 0 6px;
+  color: var(--faint);
+  line-height: 22px;
+}
+
+.console output {
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.console :is(.icon, .icon-box, .channel-icon svg) {
+  flex: none;
+  width: 12px;
+  height: 12px;
+}
+
+.console .icon-box {
+  display: inline-flex;
+}
+
+/* The buttons inside a block: one step lighter than the block, quiet ones without a ground. */
+.console .mix-toggle:not([aria-pressed="true"]),
+.console .phase,
+.console .send-tap {
+  background: var(--bg3);
+}
+
+.console :is(.phase, .send-tap) {
+  min-width: 0;
+  height: 20px;
+  min-height: 0;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.console :is(.phase, .send-tap)[aria-pressed="true"] {
+  border-color: var(--primary-line);
+  background: var(--primary-soft);
+  color: var(--primary-text);
+}
+
+.console :is(.rack-more, .rack-remove, .rack-power, .strip-fold, .column-close) {
+  flex: none;
+  min-width: 0;
+  min-height: 0;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+}
+
+.console :is(.rack-more, .rack-remove, .rack-power, .strip-fold, .column-close):hover:not(:disabled) {
+  background: var(--bg3);
+  color: var(--text);
+}
+
+.console .rack-more {
+  height: 14px;
+}
+
+.console :is(button, select):focus-visible,
+.insert-popover button:focus-visible {
+  outline: 2px solid var(--primary-text);
+  outline-offset: 1px;
+}
+
+/* Input: trim and phase. */
+.input-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+}
+
+.console .input-row .knob {
+  width: 20px;
+  height: 20px;
+}
+
+.input-row b {
+  flex: 1;
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.console .input-row .phase {
+  gap: 5px;
+}
+
+.channel-strip .input-row .phase {
+  width: 22px;
+  padding: 0;
+  background: transparent;
+}
+
+.channel-column .input-row {
+  gap: 9px;
+  height: 28px;
+}
+
+.channel-column .input-row .knob {
+  width: 28px;
+  height: 28px;
+}
+
+.channel-column .input-row .phase {
+  height: 24px;
+  padding: 0 8px;
+}
+
+/* Inserts and sends: rows of one height, as many on every full strip (--rack-rows and
+   --send-rows, set by mixer.tsx), so that the next block starts at the same line. */
+.insert-rack {
+  position: relative;
+}
+
+.rack-list {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rack-end {
+  position: relative;
+}
+
+.channel-strip .rack-end {
+  height: 22px;
+}
+
+.channel-strip .rack-end .rack-more {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  height: 18px;
+}
+
+.rack-slot,
+.console .send-row,
+.console .add-row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  height: 22px;
+  min-height: 0;
+  padding: 0 6px;
+  border: none;
+  border-radius: 5px;
+  background: var(--bg3);
+  color: var(--text);
+  font-size: 11.5px;
+  text-align: left;
+}
+
+.rack-slot {
+  gap: 2px;
+  padding: 0 2px;
+  cursor: grab;
+}
+
+.console .rack-name {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding: 0 2px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+}
+
+.rack-name span:not(.icon-box),
+.send-row span,
+.add-row span:not(.icon-box),
+.send-name span:not(.icon-box) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.insert-slot.bypassed {
-  color: var(--insert-slot-bypass);
-  text-decoration: line-through;
+.console .rack-name[aria-pressed="true"],
+.console .rack-name:hover:not(:disabled) {
+  color: var(--primary-text);
 }
 
-.insert-slot.add {
-  text-align: center;
-  color: var(--insert-slot-bypass);
+.rack-slot.bypassed .rack-name {
+  color: var(--muted);
+}
+
+/* On: a lit lamp; bypassed: a hollow one. */
+.lamp {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--success);
+  box-shadow: 0 0 5px color-mix(in srgb, var(--success) 65%, transparent);
+}
+
+.rack-power[aria-pressed="false"] .lamp {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--muted);
+}
+
+.console .rack-power[aria-pressed="true"] {
+  color: var(--success);
+}
+
+.channel-strip .rack-slot .rack-remove {
+  width: 0;
+  overflow: hidden;
+  opacity: 0;
+}
+
+.channel-strip .rack-slot:hover .rack-remove,
+.channel-strip .rack-slot .rack-remove:focus-visible {
+  width: 18px;
+  opacity: 1;
+}
+
+.rack-instrument {
+  box-shadow: inset 2px 0 var(--track-line);
+  padding-left: 6px;
+  cursor: default;
+}
+
+.rack-slot.rack-origin {
+  opacity: 0.5;
+}
+
+.console .add-row {
+  border: 1px dashed var(--border);
+  background: transparent;
+  color: var(--muted);
+}
+
+.channel-strip .add-row {
+  justify-content: center;
+  border: none;
+}
+
+.channel-strip .add-row:hover:not(:disabled) {
+  background: var(--bg3);
+}
+
+.console .add-row:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+/* Where a dragged insert lands, and what is being dragged. */
+.rack-destination {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  left: 0;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--primary);
+  pointer-events: none;
+}
+
+.rack-destination span {
+  position: absolute;
+  right: 0;
+  bottom: 4px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.rack-journey {
+  position: absolute;
+  z-index: 6;
+  bottom: 8px;
+  left: 50%;
+  padding: 4px 10px;
+  transform: translateX(-50%);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg3);
+  pointer-events: none;
+}
+
+/* Over the foot of the rack, so that it does not push this strip's controls out of line. */
+.rack-status {
+  position: absolute;
+  right: 6px;
+  bottom: 4px;
+  left: 6px;
+  margin: 0;
+  overflow: hidden;
+  background: var(--bg2);
+  color: var(--muted);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The send's level fills its row. */
+.console .send-row {
+  background: linear-gradient(
+    to right,
+    color-mix(in oklab, var(--track-tint) 60%, var(--bg3)) var(--fill),
+    var(--bg3) var(--fill)
+  );
+}
+
+.console .send-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.send-row b {
+  font-size: 10.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.console .send-pre {
+  flex: none;
+  width: 16px;
+  min-width: 0;
+  height: 16px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.console .send-pre[aria-pressed="true"] {
+  border-color: transparent;
+  background: #e9b04a;
+  color: #1b1204;
+}
+
+.route-select {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 2px 0 6px;
+  border-radius: 5px;
+  background: var(--bg3);
+  color: var(--muted);
+}
+
+.console .route-select select {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  background-color: transparent;
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+}
+
+/* ---- A strip ------------------------------------------------------------------------------ */
+
+/* The channel's colour for lines and icons, in a lightness that shows on the theme's ground: a
+   nearly black one shows in the dark theme too, a nearly white one in the light theme. */
+.channel-strip,
+.channel-column {
+  --track-line: oklch(from var(--track-color) clamp(var(--line-from), l, var(--line-to)) c h);
+  --track-tint: oklch(from var(--track-color) clamp(var(--tint-from), l, var(--tint-to)) c h);
+  --knob-arc: var(--track-line);
+  --knob-pointer: var(--text);
+  --knob-body: color-mix(in srgb, var(--text) 14%, var(--bg1));
+  --strip-edge: color-mix(in srgb, var(--text) 20%, transparent);
+}
+
+/* One calm surface, side by side as on a desk. */
+.channel-strip {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 84px;
+  min-height: 0;
+  border-right: 1px solid var(--border);
+  background: linear-gradient(color-mix(in oklab, var(--track-tint) 12%, var(--bg1)), var(--bg1) 60%);
+  /* A double click folds the strip; it must not select its text. */
+  user-select: none;
+}
+
+.channel-strip.full {
+  width: 122px;
+}
+
+/* A drum, a separate output or a channel of a bus: tied to it by its colour. */
+.channel-strip[data-parent] {
+  --family-tint: oklch(from var(--family) clamp(var(--tint-from), l, var(--tint-to)) c h);
+  background: color-mix(in oklab, var(--family-tint) 18%, var(--bg0));
+}
+
+.channel-strip.selected {
+  background: color-mix(in oklab, var(--track-tint) 20%, var(--bg1));
+}
+
+.channel-strip.master-strip {
+  border-right: none;
+  border-left: 1px solid var(--border);
+}
+
+/* The frame of a picked strip and the place of a moved one, over everything in the strip. */
+.channel-strip::after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  content: "";
+}
+
+.channel-strip.selected::after {
+  box-shadow: inset 0 0 0 1.5px var(--track-line);
+}
+
+.channel-strip[data-moving] {
+  opacity: 0.5;
+}
+
+.channel-strip[data-place="before"]::after {
+  box-shadow: inset 3px 0 var(--primary);
+}
+
+.channel-strip[data-place="after"]::after {
+  box-shadow: inset -3px 0 var(--primary);
+}
+
+.channel-strip.muted :is(.fader-thumb, .meter-canvas, .knob) {
+  opacity: 0.45;
+}
+
+.strip-name {
+  display: flex;
+  flex: none;
+  gap: 3px;
+  align-items: center;
+  box-sizing: border-box;
+  height: 33px;
+  padding: 0 5px;
+  border-top: 3px solid var(--track-line);
+  background: color-mix(in oklab, var(--track-tint) 30%, var(--bg1));
+}
+
+.channel-strip.selected .strip-name {
+  background: color-mix(in oklab, var(--track-tint) 60%, var(--bg1));
+}
+
+.channel-strip.instrument-out:not(.selected) .strip-name {
+  background: transparent;
+}
+
+.console .scribble {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  min-width: 0;
+  height: 24px;
+  min-height: 0;
+  padding: 0 2px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.channel-strip .strip-fold {
+  width: 12px;
+}
+
+.channel-strip:not(.full) .strip-name {
+  gap: 2px;
+  padding: 0 4px;
+}
+
+.channel-strip:not(.full) .strip-swatch {
+  width: 18px;
+  height: 18px;
+}
+
+.channel-strip:not(.full) .scribble {
+  gap: 4px;
+  padding: 0 1px;
+  font-size: 11.5px;
+}
+
+.console .scribble:hover {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+
+.scribble-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.channel-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--track-line);
+}
+
+.console .channel-icon :is(svg, .icon-box) {
+  width: 15px;
+  height: 15px;
+}
+
+.strip-body {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.strip-badges {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  justify-content: center;
+  height: 18px;
+  padding-top: 3px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 15px;
+  white-space: nowrap;
+}
+
+.channel-strip .fader-block {
+  flex: 1 0 auto;
+  gap: 0;
+  padding: 0 6px;
+  border: none;
+}
+
+.strip-foot {
+  flex: none;
+  padding: 6px 12px 7px;
+}
+
+.pan-ms {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.channel-strip .pan-ms {
+  height: 56px;
+}
+
+.channel-strip:not(.full) .mute-solo {
+  flex-direction: column;
 }
 
 .pan-row {
+  position: relative;
   display: flex;
+  align-items: center;
+}
+
+.channel-strip .pan-row {
+  flex-direction: column;
+}
+
+.channel-strip .pan-row .knob {
+  width: 30px;
+  height: 30px;
+}
+
+.console .channel-strip .mix-toggle {
+  width: 24px;
+  height: 22px;
+}
+
+.pan-row .auto-badge {
+  top: -3px;
+  left: -6px;
+}
+
+.mute-solo {
+  display: flex;
+  gap: 4px;
+}
+
+/* ---- Fader and meter ---------------------------------------------------------------------- */
+
+.fader-row {
+  /* The cap's height: the scale and the meter go from its middle at the bottom to its middle at
+     the top. */
+  --cap: 36px;
+  position: relative;
+  display: grid;
+  flex: 1 0 158px;
+  grid-template-columns: auto auto;
+  gap: 5px;
   justify-content: center;
-  min-height: 36px;
+  box-sizing: border-box;
+  min-height: 158px;
+  padding: 3px 0;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bg0) 60%, transparent);
+}
+
+.fader {
+  position: relative;
+  width: 32px;
+  height: 100%;
+}
+
+.channel-strip.full .fader,
+.channel-column .fader {
+  width: 56px;
+}
+
+/* The printed scale: a line across the slot per mark, the numbers only where there is room. */
+.fader-scale {
+  position: absolute;
+  container-type: size;
+  inset: 0 35px 0 0;
+  color: var(--muted);
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fader-mark {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--p) * (100% - var(--cap)) + var(--cap) / 2);
+  line-height: 1;
+  transform: translateY(50%);
+}
+
+.fader-mark::after {
+  position: absolute;
+  top: calc(50% - 0.5px);
+  left: calc(100% + 3px);
+  width: 32px;
+  height: 1px;
+  background: var(--text);
+  opacity: 0.26;
+  content: "";
+}
+
+/* A short fader has no room for the numbers at +5, -5 and -60 dB; the last is too near to the end
+   of the scale for its line too. */
+@container (height <= 235px) {
+  .fader-mark:is(.minor, .compact-hide:not(:nth-child(7))) {
+    color: transparent;
+  }
+
+  .fader-mark:is(.minor, .compact-hide:not(:nth-child(7)))::after {
+    left: calc(100% + 11px);
+    width: 16px;
+  }
+
+  .fader-mark:nth-child(9) {
+    display: none;
+  }
+}
+
+.fader-mark.unity {
+  color: var(--unity-line);
+  font-weight: 600;
+}
+
+.fader-mark.unity::after {
+  top: calc(50% - 1px);
+  height: 2px;
+  background: var(--unity-line);
+  opacity: 1;
+}
+
+.channel-strip:not(.full) .fader-mark {
+  color: transparent;
+}
+
+.fader-input {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 32px;
+  border-radius: 4px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.fader-slot {
+  position: absolute;
+  inset: 5px auto 5px calc(50% - 2.5px);
+  width: 5px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #06090d, #0d1117 72%, #050609);
+  box-shadow:
+    0 1px 0 1px rgb(255 255 255 / 0.13),
+    0 -1px 0 1px rgb(0 0 0 / 0.35),
+    inset 0 3px 4px rgb(0 0 0 / 0.6);
+}
+
+/* The cap, after the one in #680: a narrow block of aluminium with bevelled ends, a hollow for
+   the finger, ridges to grip and a coloured line across at the value. The same in every theme.
+   It says what a channel is: a track (dark line), a bus (blue), an FX channel (red) or the
+   master (graphite, with a red line). */
+.fader-row {
+  --cap-line: #1d1a18;
+  --cap-edge: linear-gradient(
+    #fff,
+    #c9c6c3 7%,
+    #87837f 24%,
+    #7c7874 51%,
+    #b5b1ad 86%,
+    #f0eeec 93%,
+    #8d8985 97%,
+    #55514e
+  );
+  --cap-face: linear-gradient(
+    #fff,
+    #dcd9d6 8%,
+    #bcb8b4 18%,
+    #a5a19d 36%,
+    #b1ada9 50%,
+    #cfccc8 72%,
+    #e6e3e0 88%,
+    #fbfaf9 95%,
+    #a19d99
+  );
+}
+
+.channel-strip:is(.bus-strip, .drum-bus):not(.fx-strip, .instrument-out) .fader-row {
+  --cap-line: #0f6fd6;
+}
+
+.fx-strip .fader-row {
+  --cap-line: #fff;
+  --cap-edge: linear-gradient(#ffb0a8, #c43029 9%, #76100b 55%, #f73828 88%, #81100b);
+  --cap-face: linear-gradient(#ff8a7b, #d92a22 14%, #a91510 36%, #c4221b 52%, #e13d30 74%, #ff8275 95%, #a5231a);
+}
+
+.master-strip .fader-row {
+  --cap-line: #ff4949;
+  --cap-edge: linear-gradient(
+    #b4bac2,
+    #59616a 6%,
+    #14171b 24%,
+    #111316 51%,
+    #454a52 86%,
+    #7b838c 93%,
+    #282c31 97%,
+    #101216
+  );
+  --cap-face: linear-gradient(
+    #7d838a,
+    #4a4f55 8%,
+    #30343a 16%,
+    #1f2226 34%,
+    #2b2f34 50%,
+    #4b5157 72%,
+    #6b727a 88%,
+    #969ba0 95%,
+    #51555a
+  );
+}
+
+.fader-thumb {
+  position: absolute;
+  bottom: calc(var(--p) * (100% - var(--cap)));
+  left: calc(50% - 12px);
+  width: 24px;
+  height: var(--cap);
+  border-radius: 3px;
+  background:
+    linear-gradient(
+      90deg,
+      rgb(0 0 0 / 0.4),
+      rgb(255 255 255 / 0.27) 5%,
+      transparent 10% 89%,
+      rgb(0 0 0 / 0.4) 96%,
+      rgb(0 0 0 / 0.6)
+    ),
+    var(--cap-edge);
+  box-shadow:
+    inset 0 1px rgb(255 255 255 / 0.4),
+    0 0 0 1px #050609,
+    0 2px 0 1px #101114,
+    0 3px 4px 1px rgb(0 0 0 / 0.6),
+    0 7px 9px rgb(0 0 0 / 0.35);
+}
+
+/* The top of the cap, inside its bevel. */
+.fader-thumb::before {
+  position: absolute;
+  inset: 1px 2px 2px;
+  border-radius: 2px;
+  background:
+    linear-gradient(90deg, rgb(255 255 255 / 0.07), transparent 25%, rgb(0 0 0 / 0.07) 82%, rgb(0 0 0 / 0.2)),
+    var(--cap-face);
+  box-shadow:
+    inset 0 1px rgb(255 255 255 / 0.6),
+    inset 0 -1px rgb(0 0 0 / 0.45),
+    0 0 0 0.5px rgb(9 11 14 / 0.55);
+  content: "";
+}
+
+.fader-grip {
+  --ridges: repeating-linear-gradient(rgb(7 9 11 / 0.66) 0 1px, rgb(255 255 255 / 0.22) 1px 2px, transparent 2px 3px);
+  position: absolute;
+  inset: 5px 4px;
+  background:
+    var(--ridges) top / 100% 8px no-repeat,
+    var(--ridges) bottom / 100% 8px no-repeat;
+}
+
+.fader-thumb::after {
+  position: absolute;
+  inset: calc(50% - 1.5px) 0 auto;
+  height: 3px;
+  background: linear-gradient(90deg, rgb(0 0 0 / 0.33), transparent 10% 90%, rgb(0 0 0 / 0.33)), var(--cap-line);
+  box-shadow:
+    0 -1px rgb(0 0 0 / 0.6),
+    0 1px rgb(8 10 13 / 0.6),
+    inset 0 1px rgb(255 255 255 / 0.2);
+  content: "";
+}
+
+.fader-input:is(:hover, :focus-visible) .fader-thumb {
+  filter: brightness(1.08);
+}
+
+/* Held: pressed closer to the desk. */
+.fader-input:active .fader-thumb {
+  box-shadow:
+    inset 0 1px rgb(255 255 255 / 0.4),
+    0 0 0 1px #050609,
+    0 2px 4px rgb(0 0 0 / 0.7);
+}
+
+.fader-input:focus-visible,
+.knob:focus-visible {
+  outline: 2px solid var(--primary-text);
+  outline-offset: 2px;
+}
+
+.meter {
+  --meter-well: var(--well);
+  --meter-marker: var(--text);
+  position: relative;
+  min-height: 0;
+}
+
+/* On the fader's scale: from the middle of its thumb at the bottom to the middle at the top. */
+.meter-canvas {
+  position: absolute;
+  inset: calc(var(--cap) / 2) 0;
+  width: 100%;
+  height: calc(100% - var(--cap));
+  border-radius: 2px;
+}
+
+.meter-peak {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  color: var(--text);
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 12px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.meter-peak.quiet {
+  color: var(--muted);
+}
+
+.meter-peak.hot {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.console .clip-led {
+  position: absolute;
+  z-index: 1;
+  top: 9px;
+  right: -4px;
+  left: -4px;
+  display: flex;
+  gap: 2px;
+  justify-content: center;
+  min-width: 0;
+  width: auto;
+  height: 10px;
+  min-height: 0;
+  padding: 3px 0 4px;
+  border: none;
+  background: transparent;
+  opacity: 1;
+}
+
+.clip-led i {
+  width: 6px;
+  height: 3px;
+  border-radius: 1px;
+  background: var(--well);
+}
+
+.clip-led i.on {
+  background: var(--meter-red);
+}
+
+.auto-badge {
+  position: absolute;
+  padding: 0 3px;
+  border: 1px solid var(--primary-line);
+  border-radius: 3px;
+  background: var(--bg1);
+  color: var(--primary-text);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 11px;
+  cursor: help;
+}
+
+.fader-row > .auto-badge {
+  top: 0;
+  left: 0;
 }
 
 .knob {
   width: 36px;
   height: 36px;
+  border-radius: 50%;
   cursor: ns-resize;
   touch-action: none;
-  border-radius: 50%;
-}
-
-.knob:focus-visible,
-.fader-input:focus-visible {
-  outline: 2px solid var(--pressed-border);
-  outline-offset: 2px;
 }
 
 .knob-track {
@@ -152,190 +1197,545 @@
   stroke-linecap: round;
 }
 
-.mute-solo {
-  display: flex;
-  justify-content: center;
-  gap: 4px;
-  min-height: 24px;
-}
-
-.mix-toggle {
-  min-width: 0;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1;
-}
-
-.mix-toggle.mute[aria-pressed="true"] {
-  background: var(--mute-on);
-  border-color: var(--mute-on);
-  color: var(--on-danger);
-}
-
-.mix-toggle.solo[aria-pressed="true"] {
-  background: var(--solo-on);
-  border-color: var(--solo-on);
-  color: var(--on-warning);
-}
-
-/* The fader takes the height that is left: a taller panel gives a longer fader. */
-.fader-row {
-  display: flex;
-  flex: 1;
-  min-height: 72px;
-  justify-content: center;
-  gap: 4px;
-}
-
-.fader {
-  position: relative;
-  display: flex;
-  align-items: stretch;
-  gap: 2px;
-}
-
-.fader-scale {
-  position: relative;
-  width: 18px;
-}
-
-.fader-mark {
-  position: absolute;
-  right: 0;
-  bottom: calc(var(--p) * (100% - 14px) + 7px);
-  transform: translateY(50%);
-  color: var(--scale-text);
-  font-size: 9px;
-  line-height: 1;
-}
-
-/* Not a range input (#319): a slot and a thumb, placed by --p (0 at the bottom, 1 at the top)
-   like the scale's marks. */
-.fader-input {
-  position: relative;
-  width: 22px;
-  height: 100%;
-  cursor: pointer;
-  touch-action: none;
-}
-
-.fader-slot {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 8px;
-  width: 6px;
-  border-radius: 3px;
-  background: var(--fader-slot);
-}
-
-.fader-thumb {
-  position: absolute;
-  left: 0;
-  bottom: calc(var(--p) * (100% - 14px));
+.console :is(.db-readout, .db-input) {
   box-sizing: border-box;
-  width: 22px;
-  height: 14px;
-  border: 1px solid var(--strip-edge);
-  border-radius: 2px;
-  background:
-    linear-gradient(var(--fader-cap-line), var(--fader-cap-line)) center / 100% 2px no-repeat,
-    var(--fader-cap);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
-}
-
-.meter {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  padding: 0 2px;
-  background: var(--meter-bg);
-  border-radius: 2px;
-}
-
-/* Its width is set by meter.tsx from the bars (never the canvas's own 300 px, issue #90). */
-.meter-canvas {
-  flex: 1;
-  min-height: 0;
-  image-rendering: pixelated;
-}
-
-.clip-led {
-  min-width: 0;
-  width: 10px;
-  height: 6px;
-  margin-top: 2px;
-  padding: 0;
-  border: 0;
-  border-radius: 1px;
-  background: var(--meter-off);
-}
-
-.clip-led.on {
-  background: var(--meter-red);
-}
-
-.db-readout,
-.db-input {
   width: 100%;
   min-width: 0;
-  height: 22px;
+  height: 21px;
+  min-height: 0;
   padding: 0 2px;
-  border: 1px solid var(--strip-edge);
-  border-radius: 2px;
-  background: var(--meter-bg);
-  color: var(--insert-slot-text);
-  font: inherit;
-  font-size: 11px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: var(--well);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 11.5px;
   font-variant-numeric: tabular-nums;
   text-align: center;
+  cursor: text;
 }
 
-/* The scribble strip: a strip of paper tape at the foot of the channel. */
-.scribble {
+.console .db-readout:hover,
+.console .db-input {
+  border-color: var(--border);
+}
+
+.console .db-input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+/* ---- The channel column ------------------------------------------------------------------- */
+
+.channel-column {
   display: flex;
-  align-items: center;
-  gap: 4px;
-  width: 100%;
-  min-width: 0;
-  height: 26px;
-  padding: 0 4px;
-  border: 1px solid var(--strip-edge);
-  border-radius: 2px;
-  background: var(--scribble-bg);
-  color: var(--scribble-text);
-  font-size: 11px;
-  line-height: 1.1;
-  text-align: left;
-}
-
-.scribble .track-icon {
   flex: none;
-  width: 14px;
-  height: 14px;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 260px;
+  min-height: 0;
+  border-right: 1px solid var(--line);
+  background: var(--bg1);
 }
 
-.scribble-name {
+.channel-column > header {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
+  padding: 7px 8px;
+  background: color-mix(in oklab, var(--track-tint) 30%, var(--bg1));
+}
+
+.channel-column > header > div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   min-width: 0;
+}
+
+.channel-column > header :is(b, small) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.scribble[aria-current="true"] {
-  outline: 2px solid var(--pressed-border);
-  outline-offset: -2px;
+.channel-column > header b {
+  font-size: 13px;
   font-weight: 600;
 }
 
-.master-label {
+.channel-column > header small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.console .column-close {
+  width: 24px;
+  height: 24px;
+}
+
+/* The icon on the channel's colour. */
+.strip-swatch {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
   justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  background: var(--track-line);
+}
+
+.strip-swatch .channel-icon {
+  color: var(--line-ink);
+}
+
+.instrument-out .strip-swatch {
+  background: transparent;
+}
+
+.instrument-out .strip-swatch .channel-icon {
+  color: var(--track-line);
+}
+
+.strip-color:hover {
+  filter: brightness(1.15);
+}
+
+.strip-color:focus-within {
+  outline: 2px solid var(--primary-text);
+  outline-offset: 1px;
+}
+
+.strip-color input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.strip-tag {
+  flex: none;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 9.5px;
   font-weight: 600;
 }
+
+.console :is(.pan-readout, .pan-input) {
+  box-sizing: border-box;
+  width: 34px;
+  height: 16px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  cursor: text;
+}
+
+.console .pan-readout:hover,
+.console .pan-input {
+  border-color: var(--border);
+  background: var(--bg0);
+  color: var(--text);
+}
+
+.console .pan-input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+/* Scrolls as a whole; the blocks keep their heights. */
+.mixer .channel-column {
+  overflow-y: auto;
+}
+
+.column-blocks {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px 10px 10px 20px;
+}
+
+.channel-column .rack-slot {
+  gap: 4px;
+  height: 28px;
+}
+
+.channel-column .rack-instrument {
+  padding-left: 8px;
+}
+
+.console .channel-column .rack-power {
+  width: 24px;
+  height: 24px;
+}
+
+.channel-column :is(.add-row, .route-select) {
+  height: 26px;
+}
+
+.grip {
+  display: inline-flex;
+  padding-left: 2px;
+  color: var(--faint);
+}
+
+.volume-pan {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.volume-pan .pan-ms {
+  gap: 8px;
+}
+
+.console .volume-pan :is(.db-readout, .db-input) {
+  width: 72px;
+  margin-left: auto;
+}
+
+.channel-column .fader-row {
+  flex-basis: 190px;
+}
+
+.send-wide {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr) auto 18px;
+  gap: 4px 6px;
+  align-items: center;
+  padding: 4px 6px 6px;
+  border-radius: 5px;
+  background: var(--bg3);
+}
+
+.send-name {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  min-width: 0;
+}
+
+.send-taps {
+  display: flex;
+  grid-column: 2 / 4;
+  gap: 2px;
+}
+
+.console .send-wide .send-tap:not([aria-pressed="true"]) {
+  background: var(--bg1);
+}
+
+/* The way of the signal, in the left margin (column.tsx measures it). */
+.flow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.flow path {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.flow .branch {
+  stroke-dasharray: 2 3;
+}
+
+.flow .node {
+  fill: var(--bg1);
+}
+
+.flow .tap {
+  fill: var(--border-strong);
+}
+
+/* A narrow panel: the column lies over the strips. */
+.console[data-column="sheet"] .channel-column {
+  position: absolute;
+  z-index: 5;
+  inset: 0 auto 0 0;
+  width: min(270px, 88%);
+  border-right: 1px solid var(--border);
+  box-shadow: 6px 0 18px rgb(0 0 0 / 0.35);
+}
+
+/* ---- The buttons in the panel header -------------------------------------------------------- */
+
+.mixer-head {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  height: 100%;
+  padding: 0 calc(6px * var(--ui-zoom, 1));
+}
+
+/* The header isn't zoomed: dock.css scales its tabs through --ui-zoom, and so does this. */
+.mixer-head > :is(button, .head-measure) {
+  zoom: var(--ui-zoom, 1);
+}
+
+.sheet-head .mixer-head > :is(button, .head-measure) {
+  zoom: 1;
+}
+
+.mixer-head > button {
+  flex: none;
+  gap: 5px;
+  min-width: 0;
+  height: 22px;
+  min-height: 0;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.mixer-head .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.mixer-head .channel-toggle > span:last-child {
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mixer-head > button:hover {
+  background: var(--bg3);
+  color: var(--text);
+}
+
+.mixer-head > button[aria-pressed="true"] {
+  background: var(--primary-soft);
+  color: var(--primary-text);
+}
+
+/* No room for full strips: the button stays and its tooltip says why. */
+.mixer-head > button[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.mixer-head.narrow > button {
+  width: 28px;
+  padding: 0;
+}
+
+.mixer-head.narrow > button > span:last-child {
+  display: none;
+}
+
+/* How wide the buttons are with their words, also while they show none. */
+.head-measure {
+  position: absolute;
+  right: 0;
+  display: flex;
+  height: 0;
+  overflow: hidden;
+  font-size: 12px;
+  white-space: nowrap;
+  visibility: hidden;
+}
+
+.head-measure span {
+  max-width: 110px;
+  padding: 0 19px;
+}
+
+/* ---- The channel menu ------------------------------------------------------------------------ */
+
+.route-menu {
+  position: fixed;
+  zoom: var(--ui-zoom, 1);
+  box-sizing: border-box;
+  inset: auto;
+  width: min(338px, calc(100vw / var(--ui-zoom, 1) - 12px));
+  max-height: min(700px, calc(91vh / var(--ui-zoom, 1)));
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg2);
+  color: var(--text);
+  font-size: 12px;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.35);
+}
+
+.route-menu::backdrop {
+  background: transparent;
+}
+
+.route-menu > div {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+}
+
+.route-menu header,
+.route-line {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.route-menu label {
+  display: grid;
+  grid-template-columns: minmax(0, 40%) minmax(0, 60%);
+  gap: 6px;
+  align-items: center;
+}
+
+.route-menu h4 {
+  margin: 4px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.route-menu :is(button, input, select) {
+  min-width: 0;
+  padding: 5px 7px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg3);
+  color: inherit;
+  font: inherit;
+}
+
+.route-menu input {
+  flex: 1;
+  background: var(--bg0);
+  accent-color: var(--primary);
+}
+
+.route-menu button:hover:not(:disabled) {
+  border-color: var(--border-strong);
+}
+
+.route-menu button[aria-pressed="true"] {
+  border-color: var(--primary-line);
+  background: var(--primary-soft);
+  color: var(--primary-text);
+}
+
+.route-menu button:disabled {
+  opacity: 0.45;
+}
+
+.route-level .route-line > span {
+  overflow-wrap: anywhere;
+}
+
+.route-level output {
+  min-width: 52px;
+}
+
+.route-menu .route-tap {
+  flex: none;
+  font-size: 11px;
+}
+
+.route-targets,
+.route-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.route-targets {
+  max-height: 125px;
+  overflow: auto;
+}
+
+.route-targets button {
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.route-menu .route-actions button {
+  height: auto;
+  min-height: 32px;
+  line-height: 1.25;
+  white-space: normal;
+}
+
+.route-menu .route-actions .route-trim {
+  grid-column: 1 / -1;
+  grid-template-columns: 1fr 85px;
+}
+
+.route-menu .route-color label {
+  display: flex;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.route-menu .route-color input[type="color"] {
+  width: 42px;
+  height: 25px;
+  padding: 1px 3px;
+}
+
+.route-error {
+  position: absolute;
+  z-index: 7;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  max-width: min(280px, calc(100% - 12px));
+  box-sizing: border-box;
+  padding: 8px;
+  border: 1px solid var(--danger);
+  border-radius: 6px;
+  background: var(--bg2);
+}
+
+.console .route-error button {
+  flex: none;
+  min-width: 0;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  padding: 0;
+}
+
+/* ---- What opens from an insert --------------------------------------------------------------- */
 
 .insert-popover {
   position: fixed;
@@ -350,170 +1750,6 @@
   border: 1px solid var(--border);
   border-radius: 6px;
   box-shadow: 0 4px 16px rgb(0 0 0 / 0.3);
-}
-
-.channel-strip button:focus-visible,
-.insert-popover button:focus-visible {
-  outline: 2px solid var(--pressed-border);
-  outline-offset: 1px;
-}
-
-/* The insert rack (Studio One's model): a header with "⋯" and "+", then one row per insert:
-   power, name, remove. */
-.insert-rack {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-height: 38px;
-  padding: 2px;
-  border-radius: 3px;
-  background: var(--insert-slot-bg);
-}
-
-.rack-header {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 0 2px;
-  color: var(--insert-slot-bypass);
-  font-size: 9px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.rack-title {
-  flex: 1;
-}
-
-.rack-header button,
-.rack-slot button {
-  min-width: 0;
-  padding: 0 3px;
-  border: none;
-  border-radius: 2px;
-  background: transparent;
-  color: var(--insert-slot-text);
-  font-size: 11px;
-  line-height: 16px;
-}
-
-.rack-header button:hover:not(:disabled),
-.rack-slot button:hover {
-  background: rgb(255 255 255 / 0.12);
-}
-
-.rack-add {
-  font-weight: 600;
-}
-
-.rack-list {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  overflow-y: auto;
-  /* As many rows as the strip with the most inserts has (--rack-rows, set by mixer.tsx). */
-  height: max(0px, calc(var(--rack-rows, 0) * 17px - 1px));
-  max-height: 120px;
-}
-
-.rack-slot {
-  display: flex;
-  flex: none;
-  align-items: center;
-  height: 16px;
-  border-radius: 2px;
-  background: rgb(255 255 255 / 0.06);
-  cursor: grab;
-}
-
-.rack-slot.drop-target {
-  outline: 1px dashed var(--insert-slot-text);
-}
-
-.rack-power[aria-pressed="true"] {
-  color: var(--primary-text);
-}
-
-.rack-power[aria-pressed="false"] {
-  color: var(--insert-slot-bypass);
-}
-
-.rack-name {
-  /* A block, not the buttons' centred flex box: a long name is cut at its end. */
-  display: block;
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 10px !important;
-}
-
-.rack-name[aria-pressed="true"] {
-  color: var(--warning) !important;
-}
-
-.rack-slot.bypassed .rack-name {
-  color: var(--insert-slot-bypass);
-  text-decoration: line-through;
-}
-
-.rack-remove {
-  opacity: 0;
-}
-
-.rack-slot:hover .rack-remove,
-.rack-remove:focus-visible {
-  opacity: 1;
-}
-
-/* Over the foot of the rack, so that it does not push this strip's controls out of line. */
-.rack-status {
-  position: absolute;
-  right: 2px;
-  bottom: 2px;
-  left: 2px;
-  margin: 0;
-  padding: 0 2px;
-  overflow: hidden;
-  background: var(--insert-slot-bg);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  color: var(--insert-slot-bypass);
-  font-size: 9px;
-}
-
-/* DI / Amp, at the top of a guitar or bass strip and in the inspector. */
-.insert-rack {
-  position: relative;
-  flex-shrink: 0;
-}
-
-/* A control that an automation lane drives: it shows the lane's value and carries an "A". */
-.pan-row,
-.fader-row {
-  position: relative;
-}
-
-.auto-badge {
-  position: absolute;
-  top: 0;
-  left: 0;
-  padding: 0 4px;
-  border: 1px solid var(--strip-edge);
-  border-radius: 2px;
-  color: var(--insert-slot-text);
-  font-size: 9px;
-  line-height: 12px;
-  cursor: help;
-}
-
-.knob.automated .knob-arc {
-  accent-color: var(--primary);
 }
 
 /* The built-in amp's settings (amppanel.tsx), beside the insert rack. */

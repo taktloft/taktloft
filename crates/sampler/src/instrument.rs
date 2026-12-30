@@ -6,7 +6,7 @@
 use std::any::Any;
 use std::sync::Arc;
 
-use audio::{Event, EventKind, Processor};
+use audio::{DrumLanes, Event, EventKind, Processor};
 
 use crate::voice::{Release, Voice};
 use crate::{Kit, MAX_VOICES};
@@ -19,6 +19,7 @@ const SEED: u64 = 0x9E37_79B9_7F4A_7C15;
 pub struct KitInstrument {
     kit: Arc<Kit>,
     voices: Box<[Voice]>,
+    lanes: DrumLanes,
     /// Round-robin counter per slot (see [`Kit`]).
     seq: Box<[u32]>,
     rng: u64,
@@ -30,6 +31,7 @@ impl KitInstrument {
     pub fn new(kit: &Arc<Kit>, sample_rate: u32) -> KitInstrument {
         KitInstrument {
             kit: Arc::clone(kit),
+            lanes: DrumLanes::new(),
             voices: vec![Voice::IDLE; MAX_VOICES].into_boxed_slice(),
             seq: vec![0; kit.slots].into_boxed_slice(),
             rng: SEED,
@@ -85,7 +87,8 @@ impl KitInstrument {
         }
     }
 
-    fn note_on(&mut self, key: u8, velocity: u8) {
+    fn note_on(&mut self, lane: u8, velocity: u8) {
+        let key = self.lanes.key(lane);
         let kit = Arc::clone(&self.kit);
         let range = kit.by_key[usize::from(key)].clone();
         if range.is_empty() {
@@ -101,7 +104,7 @@ impl KitInstrument {
             {
                 continue;
             }
-            self.start_region(&kit, index, key, velocity);
+            self.start_region(&kit, index, lane, velocity);
         }
         // One step per slot, however many of its regions matched.
         for &index in &kit.key_regions[range] {
@@ -112,7 +115,8 @@ impl KitInstrument {
         }
     }
 
-    fn start_region(&mut self, kit: &Kit, index: u32, key: u8, velocity: u8) {
+    fn start_region(&mut self, kit: &Kit, index: u32, lane: u8, velocity: u8) {
+        let key = self.lanes.key(lane);
         let region = &kit.regions[index as usize];
         let rate = self.rate;
 
@@ -141,7 +145,7 @@ impl KitInstrument {
                     v.active
                         && !v.releasing
                         && v.group == region.group
-                        && (!per_key || v.key == key)
+                        && (!per_key || v.key == lane)
                 };
                 let count = self.voices.iter_mut().filter(matching).count();
                 if count < limit as usize {
@@ -173,6 +177,7 @@ impl KitInstrument {
             rate,
             self.clock,
         );
+        self.voices[slot].key = lane;
     }
 
     /// An idle voice, or else the oldest fading one, or else the oldest.
@@ -192,38 +197,81 @@ impl KitInstrument {
     }
 
     fn render(&mut self, left: &mut [f32], right: &mut [f32]) {
+        if left.len() > audio::MAX_BLOCK {
+            for (l, r) in left
+                .chunks_mut(audio::MAX_BLOCK)
+                .zip(right.chunks_mut(audio::MAX_BLOCK))
+            {
+                self.render(l, r);
+            }
+            return;
+        }
         let kit = &*self.kit;
+        let n = left.len();
+        let mut active = 0u128;
         for v in self.voices.iter_mut().filter(|v| v.active) {
+            let (l, r) = self.lanes.buffers(usize::from(v.key), n, &mut active);
             v.render(
                 &kit.regions[v.region as usize],
                 &kit.samples[v.sample as usize],
                 self.rate,
-                left,
-                right,
+                l,
+                r,
             );
         }
+        // Only the lanes with voices. A newly struck, idle drum starts at its gain, while a
+        // ringing voice follows live moves without a click.
+        self.lanes.mix(active, left, right);
     }
 }
 
 impl Processor for KitInstrument {
+    fn split_drums(&mut self, mask: u128) {
+        self.lanes.set_split(mask);
+    }
+    fn output(&self, pair: usize) -> Option<(&[f32], &[f32])> {
+        self.lanes.output(pair)
+    }
+    fn drum_image(&mut self, image: &[Option<bool>; 128]) {
+        self.lanes.set_image(image);
+    }
+    fn drum_keys(&mut self, keys: Option<&[u8; 128]>) {
+        self.lanes.set_keys(keys);
+    }
+    fn drum_gains(&mut self, gains: Option<&[f32; 128]>) -> bool {
+        let ringing = self
+            .voices
+            .iter()
+            .filter(|v| v.active)
+            .fold(0u128, |mask, v| mask | 1 << v.key);
+        self.lanes.set_gains(gains, ringing);
+        true
+    }
+    fn drum_levels(&self) -> Option<&audio::DrumLevels> {
+        Some(self.lanes.levels())
+    }
     fn name(&self) -> &str {
         "kit"
     }
 
     /// Renders between events, so each event takes effect at its frame.
     fn process(&mut self, events: &[Event], left: &mut [f32], right: &mut [f32]) {
+        let frames = left.len();
+        self.lanes.begin(frames);
         left.fill(0.0);
         right.fill(0.0);
         let mut pos = 0;
         for event in events {
-            let frame = (event.frame as usize).min(left.len());
+            let frame = (event.frame as usize).min(frames);
             if frame > pos {
+                self.lanes.seek(pos, frames);
                 self.render(&mut left[pos..frame], &mut right[pos..frame]);
                 pos = frame;
             }
             self.apply(event.kind);
         }
-        if pos < left.len() {
+        if pos < frames {
+            self.lanes.seek(pos, frames);
             self.render(&mut left[pos..], &mut right[pos..]);
         }
     }

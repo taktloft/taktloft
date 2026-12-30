@@ -91,12 +91,13 @@ At the end slot of a bar the tab shows the ghost rest there
 ## The Track tab
 
 The tab shows the chosen track: click it in the Song tab's list, its name beside the score, or
-its name tape in the mixer; otherwise the cursor's track.
+its name in the mixer; otherwise the cursor's track.
 
 - **Track:** name, short name, colour, **Change instrument…**
   ([Change the instrument](/how-to/add-a-track/#change-the-instrument-of-a-track)), remove the
   track, and **Humanize** ([Humanize a track](/how-to/humanize/)).
-- **Level and pan:** fader, pan knob, mute and solo, as in the [mixer](/getting-started/mixer/).
+- **Level and pan:** the track's channel from the [mixer](/getting-started/mixer/#a-channel): input,
+  effects, volume, pan, mute, solo, sends and output.
 - **Sound:** what the track plays on ([Choose a sound for a track](/how-to/choose-a-sound/)).
 - **Effects (inserts):** the track's plugins ([Add effect plugins](/getting-started/mixer/#add-effect-plugins)).
 - **Notation:** **Standard notation**, **Tab** (guitars and basses) and

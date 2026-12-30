@@ -67,7 +67,8 @@ export type InstrumentFamilyId = "piano" | "chromatic-percussion" | "organ" | "g
 export type CurveShapeName = "step" | "linear" | "exponential" | "sCurve";
 
 /** What an automation lane controls. */
-export type AutomationTargetName = "masterVolume" | "trackVolume" | "trackPan";
+export type FixedAutomationTargetName = "masterVolume" | "trackVolume" | "trackPan";
+export type AutomationTargetName = FixedAutomationTargetName | `drumVolume${number}`;
 
 /** The bend presets. */
 export const BEND_KINDS = ["bend", "bendRelease", "preBend", "preBendRelease", "release"] as const;

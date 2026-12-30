@@ -3,9 +3,8 @@
 
 //! Finding plugins on disk.
 //!
-//! Scanning loads every plugin library into this process, so a broken plugin can crash the
-//! scan. Real hosts scan in a separate process; that comes with out-of-process hosting
-//! (plan §3.9).
+//! The Windows desktop scans one bundle per disposable process. The in-process
+//! scanner is also used by the workers and by other platforms.
 
 use std::path::{Path, PathBuf};
 
@@ -24,6 +23,11 @@ fn home() -> Option<PathBuf> {
 /// The standard plugin folders of this platform (CLAP spec "entry.h"; Steinberg's "Plug-in
 /// Locations"), plus `CLAP_PATH` for CLAP.
 pub fn default_paths(format: Format) -> Vec<PathBuf> {
+    // An explicit catalog for reproducible plugin tests, without loading every
+    // third-party binary installed on the developer's machine.
+    if std::env::var_os("TAKTLOFT_PLUGIN_PATH_ONLY").is_some() {
+        return env_paths("TAKTLOFT_PLUGIN_PATH_ONLY");
+    }
     let mut paths = Vec::new();
     if format == Format::Clap {
         paths.extend(env_paths("CLAP_PATH"));
@@ -118,8 +122,18 @@ pub fn scan(extra: &[PathBuf]) -> (Vec<PluginInfo>, Vec<(PathBuf, Error)>) {
     let mut failures = Vec::new();
     for format in [Format::Clap, Format::Vst3] {
         let mut paths = default_paths(format);
-        paths.extend_from_slice(extra);
+        if std::env::var_os("TAKTLOFT_PLUGIN_PATH_ONLY").is_none() {
+            paths.extend_from_slice(extra);
+        }
         for bundle in find_bundles(&paths, format) {
+            #[cfg(windows)]
+            if crate::isolated::enabled() {
+                match crate::isolated::scan(&bundle, format) {
+                    Ok(list) => plugins.extend(list),
+                    Err(e) => failures.push((bundle, e)),
+                }
+                continue;
+            }
             // One bundle per turn, so that loading a plugin doesn't wait for the whole scan.
             let _turn = crate::loading();
             let result = match format {

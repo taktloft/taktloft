@@ -109,9 +109,9 @@ const layout = () =>
   );
 const shown = await layout();
 check(shown.every((s) => s.meter !== null), "every strip shows its meter while playing", shown);
-check(shown[silent].meter !== null && shown[silent].meter <= 6, "a silent track's meter is one bar wide, not the canvas's 300 px", shown[silent]);
+check(shown[silent].meter !== null && shown[silent].meter <= 8, "a silent track's meter is one bar wide, not the canvas's 300 px", shown[silent]);
 check(
-  shown.every((s) => s.meter <= 14 && s.spill <= 1),
+  shown.every((s) => s.meter <= 18 && s.spill <= 1),
   "no fader row spills over its strip",
   shown.map((s) => [s.meter, s.spill]),
 );
@@ -183,7 +183,7 @@ async function dragFader(track, from, to) {
   check(moved && a !== b, "let go, the fader follows its lane again (trim plus lane)", [a, b]);
 }
 {
-  const knob = page.locator('.track-strip[data-track="0"] .knob');
+  const knob = page.locator('.track-strip[data-track="0"] .pan-row .knob');
   const box = await knob.boundingBox();
   const before = (await mix())[0].pan;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);

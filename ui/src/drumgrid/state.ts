@@ -21,7 +21,14 @@ export function createState(props: PanelProps) {
   };
 
   const [inspection, setInspection] = createSignal<Inspection | null>(null);
-  const [stepId, setStepId] = createSignal("16");
+  const [resolution, setStepId] = createSignal("auto");
+  const [snap, setSnap] = createSignal(true);
+  const [zoom, setZoom] = createSignal(1);
+  const quarterW = () => STEP_W * 4 * zoom();
+  const automatic = () =>
+    quarterW() < 30 ? "4" : quarterW() < 62 ? "8" : quarterW() < 145 ? "16" : quarterW() < 300 ? "32" : "64";
+  const nominal = () => (resolution() === "auto" ? automatic() : resolution());
+  const stepId = createMemo(() => (snap() ? nominal() : Number(nominal()) % 3 === 0 ? "96" : "64"));
   const [grid, setGrid] = createSignal<Grid | null>(null);
   const [scrollX, setScrollX] = createSignal(0);
   const [scrollY, setScrollY] = createSignal(0);
@@ -33,7 +40,8 @@ export function createState(props: PanelProps) {
   const [picking, setPicking] = createSignal(false);
 
   /** The song's drum tracks, with their index as the cursor and the mixer count them. */
-  const drumTracks = () => props.app.state.song.tracks.flatMap((t, index) => (t.instrument === 1 ? [{ index, name: t.name }] : []));
+  const drumTracks = () =>
+    props.app.state.song.tracks.flatMap((t, index) => (t.instrument === 1 ? [{ index, name: t.name }] : []));
   const [chosen, setChosen] = createSignal<number | null>(null);
   /** The track shown: the chosen one while it is still a drum track, else the first. */
   const shown = (): number | null => {
@@ -72,18 +80,51 @@ export function createState(props: PanelProps) {
     const g = grid();
     if (!g) return [];
     const map = sessionBeats();
-    return g.bars.map((bar) => layoutBar(bar, step()[1], (q) => map.get(beatKey(bar.id, q))));
+    return g.bars.map((bar) => layoutBar(bar, step()[1], (q) => map.get(beatKey(bar.id, q)), quarterW()));
   });
-  /** How wide a quarter note is, in px. */
-  const quarterW = () => (step()[1] / 4) * STEP_W;
 
   /** What switching a beat did, or why it didn't, said in the message pop-ups (#715). */
   const say: ShowMessage = (text, options) => props.app.actions.showMessage(text, options);
 
   return {
-    dom, props, setInspection, stepId, setStepId, setGrid, grid, scrollX, setScrollX, scrollY, setScrollY,
-    viewWidth, setViewWidth, setCursor, cursor, active, setActive, picking, setPicking, drumTracks, shown,
-    followCursor, choose, track, step, toTicks, beatKey, setSession, layouts, quarterW, say,
+    dom,
+    props,
+    setInspection,
+    snap,
+    setSnap,
+    zoom,
+    setZoom,
+    resolution,
+    automatic,
+    nominal,
+    stepId,
+    setStepId,
+    setGrid,
+    grid,
+    scrollX,
+    setScrollX,
+    scrollY,
+    setScrollY,
+    viewWidth,
+    setViewWidth,
+    setCursor,
+    cursor,
+    active,
+    setActive,
+    picking,
+    setPicking,
+    drumTracks,
+    shown,
+    followCursor,
+    choose,
+    track,
+    step,
+    toTicks,
+    beatKey,
+    setSession,
+    layouts,
+    quarterW,
+    say,
   };
 }
 

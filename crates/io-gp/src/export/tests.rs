@@ -65,6 +65,7 @@ fn numbered(mut score: Score) -> Score {
             AutomationTarget::MasterVolume => AutomationTarget::MasterVolume,
             AutomationTarget::TrackVolume(id) => AutomationTarget::TrackVolume(known[&id]),
             AutomationTarget::TrackPan(id) => AutomationTarget::TrackPan(known[&id]),
+            AutomationTarget::DrumVolume(id, key) => AutomationTarget::DrumVolume(known[&id], key),
         };
     }
     for (track, _) in &mut score.mixer.channels {

@@ -17,6 +17,7 @@ Each guide here explains one task from start to finish.
 - [Lyrics](/how-to/lyrics/)
 - [Text above the notes and free time](/how-to/text-and-free-time/)
 - [Arrange sections](/how-to/arrange-sections/)
+- [Group tracks with buses and sends](/how-to/buses-and-sends/)
 - [Automation: volume, pan and tempo over time](/how-to/automation/)
 - [Swing and grooves](/how-to/swing-and-grooves/)
 - [Different meters per track (polymeter)](/how-to/polymeter/)

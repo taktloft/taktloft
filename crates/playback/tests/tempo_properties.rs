@@ -79,6 +79,32 @@ fn a_fermata_slows_the_music_from_its_start() {
     assert_eq!(qpm, [120.0, 60.0, 120.0]);
 }
 
+/// Plugins get the tempo of the moment (`qpm_at_seconds`): halfway up a ramp, and under a
+/// fermata on it.
+#[test]
+fn the_tempo_of_a_moment_follows_ramps_and_fermatas() {
+    let point = |position, qpm, ramp| TempoPoint {
+        position: Rational::integer(position),
+        qpm,
+        ramp,
+    };
+    let hold = Held {
+        start: Rational::integer(4),
+        end: Rational::integer(5),
+        stretch: 3.0,
+    };
+    let map = TempoMap::new(&[
+        point(0, 120.0, false),
+        point(2, 60.0, true),
+        point(6, 180.0, false),
+    ])
+    .held(&[hold]);
+    for (at, qpm) in [(1, 120.0), (3, 90.0), (4, 40.0), (5, 150.0), (7, 180.0)] {
+        let found = map.qpm_at_seconds(map.seconds(Rational::integer(at)));
+        assert!(close(found, qpm), "{found} instead of {qpm} at {at}");
+    }
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(2048))]
 
@@ -118,6 +144,18 @@ proptest! {
         // slowest tempo under the longest fermata.
         let slack = 240.0 / 20.0 * 3.0 * 1e-6;
         prop_assert!((again - seconds).abs() <= slack, "{seconds} s → {position} → {again} s");
+    }
+
+    /// The tempo of a moment is the tempo of the place the music is at then.
+    #[test]
+    fn a_moment_has_the_tempo_of_its_place(
+        points in vec(point(), 0..=6),
+        holds in holds(),
+        position in (0i64..2400).prop_map(|k| Rational::new(k, 96)),
+    ) {
+        let map = TempoMap::new(&points).held(&holds);
+        let found = map.qpm_at_seconds(map.seconds(position));
+        prop_assert!(close(found, map.qpm(position)), "{found} at {position}");
     }
 
     /// A fermata adds its share of the time written under it, and moves what follows by that;

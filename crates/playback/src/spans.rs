@@ -37,6 +37,8 @@ pub(crate) struct Span {
     pub end: Rational,
     pub key: u8,
     pub articulation: Option<u8>,
+    /// The fader of the drum: see [`crate::drums::mixer_keys`].
+    pub drum_lane: Option<u8>,
     pub velocity: f32,
     pub string: Option<u8>,
     /// See [`PlayedNote::strum`].

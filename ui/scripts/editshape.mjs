@@ -208,7 +208,7 @@ await page.evaluate(() => window.taktloft.dock.api.getPanel("inspector").group.a
 await showTab("note");
 await showTab("track");
 await line("track.mix").click();
-await popover.locator('[role="slider"]').first().click({ button: "right" });
+await popover.locator('.pan-row [role="slider"]').click({ button: "right" });
 check(await poll(() => reachable(".value-editor"), 5000), "the value editor opened from a box lies over it");
 await page.keyboard.press("Escape");
 check((await page.locator(".value-editor").count()) === 0 && (await popover.count()) === 1, "Escape closes the value editor, not the box");
@@ -249,7 +249,7 @@ await sheet.waitForFunction(() => window.taktloft?.ready && window.taktloft.view
 await sheet.click('#rail button[data-panel="inspector"]');
 check(await shapeIs("strip", sheet), "the compact layout's sheet shows the strip");
 await sheet.click('.edit-tabs [data-tab="track"]');
-await sheet.click('.edit-line[data-section="track.info"] > button');
+await sheet.click('.edit-line[data-section="track.mix"] > button');
 check(await poll(() => onTop(sheet), 3000), "a line's box lies over the sheet");
 
 check(errors.length === 0, "no errors on the page", errors);

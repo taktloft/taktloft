@@ -77,8 +77,8 @@ Short form; the reasoning is in git history (v0.3).
   alphaTab). Borrow algorithms, test files and edge cases first; port modules only when that is
   clearly cheaper.
 - **3.8 Performance:** measured against GP8 from the first spike (§16).
-- **3.9 Plugins crash:** continuous autosave and session restore; out-of-process hosting later
-  (#292).
+- **3.9 Plugins crash:** continuous autosave, session restore and out-of-process hosting on Windows
+  (#293).
 - **3.10 "Collaboration only for paid users":** in open source a paywall in the app can be
   removed, so people pay for the **hosted service**; the server enforces access (§4).
 - **3.11 "Like live editing in Word":** for a band most value is asynchronous: M10 (cloud songs,
@@ -196,7 +196,7 @@ From about 120 reviews (2026-11-08); evidence in
 | 3 | Disliked redesign, no dark mode, poor 4K scaling | Dark mode, HiDPI, adjustable UI and score size | ✔ M01 |
 | 4 | One audio track; manual sync hard | Many tracks, sync points, tempo detection | M11 |
 | 5 | Layout control unintuitive | Breaks, bars per line, page defaults, chord diagram size | M05 (#147, #150) |
-| 6 | Crashes, no session restore | Continuous autosave, session restore | ✔ M02; isolation #292 |
+| 6 | Crashes, no session restore | Continuous autosave, session restore | ✔ M02; Windows isolation #293 |
 | 7 | Shortcuts break on non-English layouts | Bound to the **character** a key types; AltGr never a shortcut ([ADR 0004](../adr/0004-layout-and-rendering.md)) | ✔ S2 |
 | 8 | No polymeter | Meter regions (§9) | ✔ M03 |
 | 9 | No MuseScore import; buggy MIDI export | MSCZ import, MIDI round-trip tests | M05 (#154, #160) |

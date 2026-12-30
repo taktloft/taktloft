@@ -23,12 +23,13 @@
 //! - Automation (`automation.rs`): volume and pan curves per track and for the master, evaluated
 //!   once per block and fed into the same smoothing (ADR 0008).
 //!
-//! Not yet: plugin delay compensation, swapping the graph while playing. The playback
+//! The graph aligns plugin paths before mixing. Not yet: swapping the graph while playing. The playback
 //! compiler (score → notes, plan §12.2) is `crates/playback`.
 
 mod alloc;
 mod automation;
 mod device;
+mod drumlanes;
 #[cfg(windows)]
 mod exclusive;
 mod fake;
@@ -48,15 +49,17 @@ mod stats;
 pub use alloc::{CountingAllocator, audio_thread_allocations, is_audio_thread, set_audio_thread};
 pub use automation::{Automation, Knot, Lane, Levels, Param};
 pub use device::{Engine, StartError};
+pub use drumlanes::{DRUM_PAIR, DrumLanes, DrumLevels};
 pub use fake::{FakeDevice, FakeOutputs};
 pub use fake_input::{FakeInput, FakeInputs, FakeString, strum};
 pub use graph::{
-    Command, Cue, Discard, Graph, Insert, InsertChange, MAX_INSERTS, NewInstrument, Silence, Track,
+    AudioSend, BUS_BASE, BUS_COUNT, Command, Cue, Discard, Graph, Insert, InsertChange,
+    MAX_INSERTS, NewInstrument, PluginLane, RoutePlan, Routing, Silence, Track, is_bus,
 };
 pub use input::{Input, InputInfo, InputProblem, InputRequest, InputStream, input_choices};
-pub use mixer::{MASTER, MIN_DB, Mixer, db_to_gain, gain_to_db, pan_gains};
+pub use mixer::{DrumReading, MASTER, MIN_DB, Mixer, db_to_gain, gain_to_db, pan_gains};
 pub use output::{DeviceInfo, Fallback, Output, OutputRequest, device_choices, list_devices};
-pub use processor::{Actions, BEND_RANGE, Event, EventKind, Processor};
+pub use processor::{Actions, BEND_RANGE, Event, EventKind, PluginClock, Processor, Transport};
 pub use sequence::{Control, ControlKind, Note, Sequence};
 pub use stats::{Stats, StatsSnapshot};
 

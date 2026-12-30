@@ -25,7 +25,7 @@ import {
   type IContentRenderer,
   type IDockviewPanel,
 } from "dockview-core";
-import { createComponent } from "solid-js";
+import { createComponent, createSignal } from "solid-js";
 import { render } from "solid-js/web";
 import type { AppStore } from "../app/store";
 import { m } from "../i18n";
@@ -75,6 +75,8 @@ const DIRECTION = { left: "left", right: "right", top: "above", bottom: "below" 
 
 /** In the default layout the score keeps at least this share of the dock's width and height. */
 const SCORE_SHARE = 0.4;
+/** The bottom area's height for the mixer (CSS pixels): compact strips with long faders. */
+const MIXER_HEIGHT = 420;
 
 /** Panels the app has, the score included; a saved layout may hold others (older, newer). */
 const knownPanel = (id: string) => panelDefinition(id) !== undefined || id === SCORE_ID;
@@ -133,8 +135,22 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
 
   const notify = () => listeners.forEach((fn) => fn());
 
-  function handleOf(id: string): PanelHandle {
+  /** Where panel `id` shows its own header buttons: beside its tab, or at the top of the sheet. */
+  function headerSlot(id: string): HTMLElement | null {
+    if (!dock.isVisible(id)) return null;
+    if (sheetPanel === id) return sheet.actions;
+    return api.getPanel(id)?.group.element.querySelector<HTMLElement>(".dv-right-actions-container") ?? null;
+  }
+
+  function handleOf(id: string): PanelHandle & { dispose: () => void } {
+    const [header, setHeader] = createSignal<HTMLElement | null>(null);
+    const update = () => void setHeader(() => headerSlot(id));
+    listeners.add(update);
+    // The dock isn't laid out yet while a panel is being made.
+    queueMicrotask(update);
     return {
+      header,
+      dispose: () => listeners.delete(update),
       id,
       window: () => api.getPanel(id)?.api.getWindow() ?? window,
       visible: () => dock.isVisible(id),
@@ -185,7 +201,12 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     return {
       element,
       init: () => {
-        dispose = render(() => createComponent(def.component, { app, panel: handleOf(id) }), element);
+        const panel = handleOf(id);
+        const unmount = render(() => createComponent(def.component, { app, panel }), element);
+        dispose = () => {
+          panel.dispose();
+          unmount();
+        };
       },
       dispose: () => {
         dispose?.();
@@ -318,7 +339,9 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     group.locked = true;
   }
 
+  let mixerSized = false;
   function defaultLayout(hidden: readonly string[] = []): void {
+    mixerSized = false;
     api.clear();
     places.clear();
     order = DEFAULT_ORDER;
@@ -637,6 +660,8 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
           else panel.api.moveTo({ group: score, position: place });
         });
         nestAreas();
+        // A tall mixer and a newly docked panel can squeeze the score to its minimum.
+        if (score.height < 128 * uiZoom()) makeRoomForScore();
       }
       places.set(id, place);
       panel.api.setActive();
@@ -809,9 +834,25 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     notify();
   });
   api.onDidRemovePanel(notify);
+  // The mixer shares the overview's short tab group. The first time it is in front there, in the
+  // default layout, the group grows so that the faders have room; a size the user chose stays.
+  function fitMixer() {
+    const mixer = api.getPanel("mixer");
+    const score = scoreGroup();
+    if (mixerSized || !mixer?.api.isVisible || !score || !score.height) return;
+    const edge = edgeOf(mixer.group);
+    if (edge !== "bottom" && edge !== "top") return;
+    mixerSized = true;
+    const target = MIXER_HEIGHT * uiZoom();
+    const available = mixer.group.height + score.height - Math.max(175, host.clientHeight * 0.26);
+    const height = Math.min(target, available);
+    if (height > mixer.group.height) mixer.group.api.setSize({ height });
+  }
   api.onDidActivePanelChange((event) => {
     const id = event?.panel?.id;
     if (id && id !== SCORE_ID) last = id;
+    notify();
+    if (id === "mixer" && !mixerSized) requestAnimationFrame(fitMixer);
   });
 
   // ---- Start: the saved layout, or the default one -----------------------------------------
@@ -820,6 +861,7 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
   const restored = restoreLayout(api, knownPanel, unavailable, panelTitle);
   if (restored) {
     order = normalizeOrder(restored.areas);
+    mixerSized = true;
   } else {
     defaultLayout(options.initiallyHidden);
     // Said once the app is up (the message pop-ups are placed at the score).
@@ -827,7 +869,10 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
   }
   configureScore();
   // Once dockview has measured the restored layout.
-  requestAnimationFrame(() => requestAnimationFrame(settleAreas));
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    settleAreas();
+    fitMixer();
+  }));
   // The score had been in a hidden holder; the dock owns it now.
   holder?.remove();
   attachCorners(api, host);

@@ -728,3 +728,63 @@ fn render_cost_stays_small() {
     assert_eq!(inst.active_voices(), 64);
     assert!(elapsed < std::time::Duration::from_secs(2), "{elapsed:?}");
 }
+
+#[test]
+fn drum_fader_changes_audio_without_changing_velocity_layer() {
+    let k = round_robin_kit();
+    let mut inst = KitInstrument::new(&k, 44100);
+    let mut gains = [1.; 128];
+    gains[38] = 0.5;
+    inst.drum_gains(Some(&gains));
+    let (l, _) = render(&mut inst, &[(0, note_on(38, 0.7))], 128);
+    assert!(near(l[10], 0.125));
+    let levels = inst.drum_levels().unwrap();
+    assert!(near(levels[38][0][0], 0.125));
+    assert_eq!(levels[36][0], [0.; 2]);
+}
+
+#[test]
+fn two_rows_playing_the_same_key_keep_their_own_meter_and_gain() {
+    let mut inst = KitInstrument::new(&round_robin_kit(), 44100);
+    let mut keys = std::array::from_fn(|i| i as u8);
+    keys[7] = 38;
+    inst.drum_keys(Some(&keys));
+    let mut gains = [1.; 128];
+    gains[38] = 0.;
+    inst.drum_gains(Some(&gains));
+    let (l, _) = render(
+        &mut inst,
+        &[(0, note_on(38, 0.7)), (0, note_on(7, 0.7))],
+        128,
+    );
+    assert!(near(l[10], 0.5));
+    let levels = inst.drum_levels().unwrap();
+    assert!(near(levels[7][0][0], 0.5));
+    assert_eq!(levels[38][0], [0.; 2]);
+}
+
+#[test]
+fn kick_centres_before_its_strip_and_is_not_also_in_the_sum() {
+    let k = kit(
+        "<region> key=36 pan=70 loop_mode=one_shot sample=a.wav",
+        &[("a.wav", constant(16384, 2000))],
+    );
+    let mut inst = KitInstrument::new(&k, 44100);
+    inst.split_drums(1 << 36);
+    let (l, r) = render(
+        &mut inst,
+        &[(12, note_on(36, 1.)), (61, note_on(36, 0.5))],
+        128,
+    );
+    assert!(l.iter().chain(&r).all(|s| *s == 0.));
+    let (l, r) = inst.output(164).unwrap();
+    assert!(l[..12].iter().all(|s| *s == 0.));
+    assert!(l[30] > 0. && l[100] > 0.);
+    assert_eq!(&l[..128], &r[..128]);
+    let mut image = [None; 128];
+    image[36] = Some(false);
+    inst.drum_image(&image);
+    render(&mut inst, &[], 128);
+    let (l, r) = inst.output(164).unwrap();
+    assert!(r[64] > l[64]);
+}

@@ -169,8 +169,8 @@ fn invalid_lanes_are_refused_and_change_nothing() {
     };
     let refused = [
         // Out of range, not a number, wrong unit for the target.
-        (volume, vec![point(bar, Rational::ZERO, 6.5)]),
-        (volume, vec![point(bar, Rational::ZERO, -61.0)]),
+        (volume, vec![point(bar, Rational::ZERO, 10.5)]),
+        (volume, vec![point(bar, Rational::ZERO, -101.0)]),
         (volume, vec![point(bar, Rational::ZERO, f32::NAN)]),
         (pan, vec![point(bar, Rational::ZERO, 1.5)]),
         // Before the bar; in a bar that isn't there.

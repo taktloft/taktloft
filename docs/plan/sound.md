@@ -17,7 +17,7 @@ measurements and decisions are in [ADR 0005](../adr/0005-guitar-sound.md).
   processed in parallel on a worker pool with real-time priority, summed in track order
   (ADR 0002). Still to come: plugin delay compensation (#236), multi-output instruments
   (#241), sends and buses (#284), offline render for export (#157) and freeze (#240).
-- Plugin host behind an interface: in-process now, out-of-process later (#292).
+- Plugin host behind an interface: out-of-process on Windows desktop (#293), in-process elsewhere.
 
 ### 12.2 Playback compiler: score → performance events (not MIDI)
 Events carry note ID, string, fret, pitch, velocity, technique and continuous per-note curves

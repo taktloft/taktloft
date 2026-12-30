@@ -122,7 +122,8 @@ pub fn render(
         };
         if let Some(preset) = preset {
             let (handle, processor) =
-                AmpHandle::new(AmpSettings::preset(preset), sample_rate).map_err(Error::Plugin)?;
+                AmpHandle::new(AmpSettings::preset(preset), sample_rate, false)
+                    .map_err(Error::Plugin)?;
             let mut insert = audio::Insert::new(i as u64, Box::new(processor));
             insert.latency = handle.latency() as u32;
             tracks[i].inserts.push(insert);

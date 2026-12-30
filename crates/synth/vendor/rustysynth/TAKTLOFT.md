@@ -6,7 +6,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # RustySynth 1.3.8 with SoundFont modulators (#505, ADR 0010)
 
 A copy of [RustySynth](https://github.com/sinshu/rustysynth) 1.3.8 (MIT, `LICENSE.txt`,
-Nobuaki Tanaka) from crates.io, **with one patch**: SoundFont 2 modulators whose sources are
+Nobuaki Tanaka) from crates.io, **with two patches**. The first: SoundFont 2 modulators whose sources are
 the note-on velocity and the key number are applied when a note starts. Upstream reads the
 modulator chunks (`pmod`, `imod`) but throws them away.
 
@@ -14,6 +14,10 @@ Why: MuseScore General builds its pianos on them. The instrument sets the filter
 some preset zones close it further, and modulators (velocity to modulation-envelope filter
 depth, key and velocity to release time) open it again. Without them the grand piano plays
 28 dB too quiet and damp. Measurements in `knowledge/soundfont-sf3.md`.
+
+The second (#695): the synthesizer can render each drum (*lane*) apart, so that the mixer's
+drum bus has a strip per drum with a SoundFont kit as it does with the sampled kit. Without
+`split_lanes` nothing changes.
 
 ## What the patch changes
 
@@ -27,6 +31,7 @@ Every changed place is marked `Taktloft patch`.
 | `src/region_pair.rs` | Evaluates both lists for the note's key and velocity; every generator getter adds the result. The attenuation's share is kept apart (`get_attenuation_modulation`) |
 | `src/voice.rs` | The attenuation modulators' output is added in decibels without the 40 % scaling that generators get; the filter resonance is held at 0 dB or more, below which the filter is unstable (#734) |
 | `src/synthesizer.rs`, `src/lib.rs` | Pass key and velocity to `RegionPair::new`; `mod modulator` |
+| `src/synthesizer.rs`, `src/voice.rs` | Lanes: `split_lanes`, `note_on_lane`, `note_off_lane`, `sounding_lanes`, `set_lane_send`, `render_lanes`; a voice knows its lane |
 
 Left out on purpose: modulators driven by controllers (mod wheel, pitch wheel, pressure, CCs)
 — the synthesizer has its own for the default ones — linked modulators, and the SF2 default

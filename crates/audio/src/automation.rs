@@ -24,6 +24,7 @@ pub enum Param {
     Volume,
     /// -1.0 to 1.0, replacing the fader's.
     Pan,
+    DrumVolume(u8),
 }
 
 /// A value at a time.
@@ -67,6 +68,7 @@ pub struct Automation {
     length: u64,
     wrap_to: u64,
     sample_rate: f64,
+    clock: Option<std::sync::Arc<dyn crate::PluginClock>>,
 }
 
 /// What [`Automation::evaluate`] writes: a gain and a pan per track, and the master gain.
@@ -77,6 +79,7 @@ pub struct Levels {
     pub pan: Vec<f32>,
     /// Linear factor on the master gain.
     pub master: f32,
+    pub drums: Vec<Option<[f32; 128]>>,
 }
 
 impl Levels {
@@ -86,6 +89,7 @@ impl Levels {
             gain: vec![1.0; tracks],
             pan: vec![f32::NAN; tracks],
             master: 1.0,
+            drums: vec![None; tracks],
         }
     }
 
@@ -93,6 +97,7 @@ impl Levels {
         self.gain.fill(1.0);
         self.pan.fill(f32::NAN);
         self.master = 1.0;
+        self.drums.fill(None);
     }
 }
 
@@ -104,6 +109,7 @@ impl Automation {
             length: 0,
             wrap_to: 0,
             sample_rate,
+            clock: None,
         }
     }
 
@@ -122,7 +128,24 @@ impl Automation {
             length,
             wrap_to,
             sample_rate,
+            clock: None,
         }
+    }
+
+    pub fn with_clock(mut self, clock: impl crate::PluginClock + 'static) -> Self {
+        self.clock = Some(std::sync::Arc::new(clock));
+        self
+    }
+
+    pub(crate) fn score_position(&self, t: crate::Transport) -> f64 {
+        self.clock
+            .as_ref()
+            .map_or(t.beats / 4., |c| c.score_position(t))
+    }
+    pub fn transport(&self, position: u64, playing: bool) -> Option<crate::Transport> {
+        self.clock
+            .as_ref()
+            .map(|c| c.at(self.local(position), playing))
     }
 
     pub fn is_empty(&self) -> bool {
@@ -159,6 +182,13 @@ impl Automation {
                 (track, Param::Volume) => {
                     if let Some(gain) = out.gain.get_mut(track) {
                         *gain = db_to_gain(value);
+                    }
+                }
+                (track, Param::DrumVolume(key)) => {
+                    if key < 128
+                        && let Some(lane) = out.drums.get_mut(track)
+                    {
+                        lane.get_or_insert([1.; 128])[usize::from(key)] = db_to_gain(value);
                     }
                 }
                 (track, Param::Pan) => {
@@ -203,10 +233,10 @@ mod tests {
         assert!(out.pan[0].is_nan());
         assert_eq!(out.pan[1], 0.0);
         assert!((out.master - db_to_gain(-6.0)).abs() < 1e-6);
-        // After the end the last values hold; the bottom of the fader is silence.
+        // After the end the last values hold; -60 dB still passes signal.
         out.reset();
         automation.evaluate(10_000, &mut out);
-        assert_eq!(out.gain[0], 0.0);
+        assert!((out.gain[0] - 0.001).abs() < 1e-8);
         assert_eq!(out.pan[1], 1.0);
         // Lanes of tracks that aren't there are ignored.
         let automation = Automation::once(vec![lane(5, Param::Pan, vec![knot(0.0, 1.0)])], 1000.0);
@@ -244,4 +274,34 @@ mod tests {
         assert_eq!(out.master, 1.0);
         assert!(Automation::default().is_empty());
     }
+}
+
+#[cfg(test)]
+#[test]
+fn drum_automation_keeps_the_bus_and_other_articulations_at_unity() {
+    let a = Automation::once(
+        vec![Lane {
+            track: 0,
+            param: Param::DrumVolume(38),
+            knots: vec![
+                Knot {
+                    seconds: 0.,
+                    value: 0.,
+                },
+                Knot {
+                    seconds: 1.,
+                    value: -12.,
+                },
+            ],
+        }],
+        48000.,
+    );
+    let mut out = Levels::new(1);
+    a.evaluate(24000, &mut out);
+    let drums = out.drums[0].unwrap();
+    assert_eq!(drums[38], db_to_gain(-6.));
+    assert_eq!(drums[36], 1.);
+    assert_eq!(out.gain[0], 1.);
+    out.reset();
+    assert!(out.drums[0].is_none());
 }

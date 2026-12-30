@@ -55,11 +55,14 @@ fn the_mixer_reports_peaks_per_track_and_for_the_master() {
     last(&mut g, 256);
     let master = mixer.take_peaks(&mut tracks);
     // Track 0 is muted: no peak. Track 1 is a unit signal at half volume, centred.
-    assert_eq!(tracks[0], 0.0);
-    assert!((tracks[1] - 0.5).abs() < 1e-5, "{tracks:?}");
+    assert_eq!(tracks[0], [0.0; 2]);
+    assert!(
+        tracks[1].iter().all(|v| (v - 0.5).abs() < 1e-5),
+        "{tracks:?}"
+    );
     // Track 2 hard right is +3 dB on the right.
     assert!(
-        (tracks[2] - std::f32::consts::SQRT_2).abs() < 1e-5,
+        tracks[2][0] < 1e-5 && (tracks[2][1] - std::f32::consts::SQRT_2).abs() < 1e-5,
         "{tracks:?}"
     );
     // The master output: right has track 1 and track 2, left only track 1.
@@ -82,4 +85,52 @@ fn a_graph_starts_at_the_mixers_values_without_a_ramp() {
     let (mut l, mut r) = (vec![0.0; 8], vec![0.0; 8]);
     g.render(&mut l, &mut r);
     assert_eq!(l, vec![0.5 * 2.0; 8]);
+}
+
+#[test]
+fn additive_solo_opens_only_the_necessary_paths() {
+    let mixer = Arc::new(Mixer::new(3));
+    let mut g = mixed(mixer.clone());
+    let b = crate::BUS_BASE;
+    let mut routes = crate::Routing {
+        buses: vec![(b, 1., 1.)],
+        sends: (0..2)
+            .map(|from| crate::AudioSend {
+                from,
+                to: b,
+                insert: None,
+                gain: 1.,
+                group: true,
+                pre: false,
+            })
+            .collect(),
+        ..Default::default()
+    };
+    g.set_routes(routes.compile(3).unwrap());
+    g.set_playing(true);
+    mixer.set_solo(0, true);
+    assert_eq!(last(&mut g, 2048), (1., 1.));
+    mixer.set_solo(2, true);
+    assert_eq!(last(&mut g, 2048), (2., 2.));
+    mixer.set_solo(0, false);
+    mixer.set_solo(2, false);
+    routes.solo_buses.push(b);
+    g.set_routes(routes.compile(3).unwrap());
+    assert_eq!(last(&mut g, 2048), (2., 2.));
+    mixer.set_solo(2, true);
+    assert_eq!(last(&mut g, 2048), (3., 3.));
+}
+
+#[test]
+fn parameter_lane_holds_and_interpolates() {
+    let lane = crate::PluginLane {
+        track: 0,
+        insert: Some(20),
+        param: 5,
+        points: vec![(1., 0.2, 0), (2., 0.4, 3), (3., 1., 1)],
+    };
+    assert_eq!(lane.value(0.), Some(0.2));
+    assert_eq!(lane.value(1.9), Some(0.2));
+    assert_eq!(lane.value(2.5), Some(0.7));
+    assert_eq!(lane.value(4.), Some(1.));
 }

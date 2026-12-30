@@ -145,6 +145,10 @@ function inspect(rootSelector) {
     .map((g) => g.element.closest(".dv-resize-container") ?? g.element.parentElement ?? g.element);
   const sheet = document.getElementById("panel-sheet");
   if (sheet && !sheet.hidden) floating.push(sheet);
+  // So does the mixer's channel column in a narrow panel (#695): Esc, its button or going on to a
+  // strip closes it.
+  const column = document.querySelector('.console[data-column="sheet"] .channel-column');
+  if (column) floating.push(column);
   const SCROLLS_WITH_SCORE = ".track-headers, .drumgrid";
   const problems = [];
   let controls = 0;
@@ -328,6 +332,17 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
       if (visible) {
         await checkPart(page, where, null, stress);
         if (shots) await page.screenshot({ path: `${shots}/${label}-${id}.png` });
+        // The mixer's channel column, over or beside the strips (#695).
+        const channel = page.locator(".mixer-head .channel-toggle");
+        if (id === "mixer" && (await channel.count()) > 0) {
+          const open = (await channel.getAttribute("aria-pressed")) === "true";
+          await channel.click({ timeout: 3000 });
+          await settle(page);
+          check((await page.locator(".channel-column").count()) === (open ? 0 : 1), `${where} column`, "its button opens and closes it");
+          await checkPart(page, `${where} column ${open ? "closed" : "open"}`, null, stress);
+          if (shots) await page.screenshot({ path: `${shots}/${label}-${id}-column.png` });
+          await channel.click({ timeout: 3000 });
+        }
       }
       if (!was) await page.evaluate((p) => window.taktloft.dock.hide(p), id);
       await page.waitForTimeout(100);

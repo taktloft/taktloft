@@ -14,6 +14,8 @@ impl Session {
     /// inserts start empty.
     pub fn reset_mixer(&mut self) {
         self.mix = None;
+        self.console = Default::default();
+        self.removed = Default::default();
         self.mix_set = false;
         self.early.clear();
         self.sounds.clear();

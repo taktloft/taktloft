@@ -19,10 +19,10 @@ const FILTER_Q: u16 = 9;
 const ATTENUATION: u16 = 48;
 const INSTRUMENT: u16 = 41;
 const SAMPLE_ID: u16 = 53;
-const SAMPLE_MODES: u16 = 54;
+pub(crate) const SAMPLE_MODES: u16 = 54;
 
 #[derive(Clone, Copy)]
-struct Mod {
+pub(crate) struct Mod {
     source: u16,
     destination: u16,
     amount: i16,
@@ -79,7 +79,7 @@ fn gens_chunk(id: &[u8; 4], gens: &[(u16, i16)]) -> Vec<u8> {
 
 /// A SoundFont with one preset (bank 0, program 0) of one instrument of one looped sine
 /// sample on every key, whose zones carry the given modulators and instrument generators.
-fn sound_font(
+pub(crate) fn sound_font(
     preset_mods: &[Mod],
     instrument_mods: &[Mod],
     instrument_gens: &[(u16, i16)],

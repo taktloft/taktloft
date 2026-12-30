@@ -1,0 +1,815 @@
+/* SPDX-FileCopyrightText: 2026 Taktloft contributors */
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+
+/* The mixer of #695 (A and B with one toggle, owner 2026-12-20). Only the app's tokens (theme.ts,
+   style.css): no colour of its own, so both themes and every accent colour work. */
+
+.mx {
+  container-type: size;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 12px;
+}
+.mx .icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.mx h2,
+.mx h3 {
+  margin: 0;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.mx .num,
+.mx .db,
+.mx .track-pan span {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The toolbar: quiet buttons as in the app's toolbar; the sections as toggles. */
+.mx-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.mx-bar button {
+  height: 24px;
+  padding: 0 8px;
+  background: transparent;
+  color: var(--muted);
+}
+.mx-bar button[aria-pressed="true"] {
+  background: var(--primary-soft);
+  color: var(--primary-text);
+}
+.mx-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--border);
+  margin: 0 4px;
+}
+.mx-grow {
+  flex: 1;
+}
+
+/* A channel's name: the track icon in its colour, as in the track overview. */
+.ch-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 500;
+}
+.ch-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ch-icon {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--track-color);
+}
+
+/* Inserts: rows on the app's button surface, a dot for on (accent) or bypassed (hollow). */
+.slot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: var(--bg2);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.slot:hover {
+  background: var(--bg3);
+}
+.slot .slot-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--success);
+}
+.off .dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--faint);
+}
+.slot.off,
+.chip.off {
+  color: var(--faint);
+}
+.slot.add {
+  width: 100%;
+  justify-content: flex-start;
+  min-width: 0;
+  background: transparent;
+  border: 1px dashed var(--border);
+  color: var(--faint);
+}
+.slot.add .icon {
+  width: 12px;
+  height: 12px;
+}
+
+/* The output: the app's select look. */
+.route {
+  justify-content: flex-start;
+  gap: 4px;
+  height: 24px;
+  min-width: 0;
+  padding: 0 6px;
+  font-size: 11.5px;
+}
+.route span {
+  flex: 1;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.route .icon {
+  width: 12px;
+  height: 12px;
+  color: var(--muted);
+}
+
+.ms {
+  display: flex;
+  gap: 4px;
+  justify-content: center;
+}
+.mx .track-pan {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.mx .knob {
+  width: 26px;
+  height: 26px;
+}
+
+/* The vertical fader: the track overview's slider stood up (thin track, accent fill, round
+   thumb), with a quiet scale and a stereo meter in the app's meter colours. */
+.vf {
+  position: relative;
+  flex: 1 1 140px;
+  min-height: 96px;
+  display: grid;
+  grid-template-columns: 24px 18px 14px;
+  justify-content: center;
+  gap: 4px;
+  padding: 7px 0;
+}
+.vf.no-scale {
+  grid-template-columns: 18px 12px;
+}
+.vf-scale {
+  position: relative;
+  font-size: 9.5px;
+  color: var(--faint);
+}
+.vf-scale span {
+  position: absolute;
+  right: 0;
+  transform: translateY(50%);
+  line-height: 1;
+}
+.vf-track {
+  position: relative;
+  justify-self: center;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--bg3);
+  cursor: pointer;
+}
+.vf-fill {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--v);
+  border-radius: 2px;
+  background: var(--primary);
+}
+.vf-thumb {
+  position: absolute;
+  left: 50%;
+  bottom: var(--v);
+  width: 18px;
+  height: 11px;
+  transform: translate(-50%, 50%);
+  border-radius: 6px;
+  background: var(--text);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+}
+.vf-thumb::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  top: 5px;
+  height: 1px;
+  background: var(--bg3);
+}
+.vm {
+  display: flex;
+  gap: 2px;
+}
+.vm i {
+  position: relative;
+  flex: 1;
+  border-radius: 2px;
+  background: var(--bg0);
+  overflow: hidden;
+}
+.vm i::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, var(--meter-green) 0 60%, var(--meter-yellow) 60% 85%, var(--meter-red) 85%);
+  clip-path: inset(calc(100% - var(--l)) 0 0);
+}
+.vm i::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--p);
+  height: 2px;
+  background: var(--text);
+  opacity: 0.7;
+}
+
+/* The level: the app's input field. */
+.db {
+  flex: none;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg0);
+  font-size: 11.5px;
+}
+
+/* ---- Blocks: each section of a strip sits in its own box, as in #680, on the app's surfaces. */
+
+.blk {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 5px 6px 6px;
+  border-radius: 6px;
+  background: var(--bg2);
+}
+.blk h3 {
+  margin-bottom: 1px;
+}
+.blk .slot:not(.add):not(.blank) {
+  background: var(--bg3);
+}
+.slot.blank {
+  background: transparent;
+  cursor: default;
+}
+.blk.empty .slot.blank:first-of-type::after {
+  content: "—";
+  color: var(--faint);
+}
+.blk .route {
+  background: var(--bg3);
+}
+.mx-send {
+  position: relative;
+  justify-content: space-between;
+}
+.slot-db {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.slot-bar {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 2px;
+  height: 2px;
+  border-radius: 1px;
+  background: linear-gradient(to right, var(--primary) var(--f), transparent var(--f));
+}
+.fader-blk {
+  gap: 6px;
+  min-height: 0;
+}
+.pan-ms {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.view-toggle .icon {
+  color: inherit;
+}
+
+/* ---- Full strips (A) ------------------------------------------------------------------- */
+
+.mF {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+}
+.mF-row {
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+}
+.mF-strips {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px 6px 6px 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+/* Every strip has the same rows and every block the same number of lines, so the blocks and
+   the faders line up across the strips. A low panel scrolls the sections (in the app: all
+   strips together); the fader block keeps its room. */
+.sF {
+  display: grid;
+  grid-template-rows: auto minmax(0, auto) minmax(150px, 1fr);
+  flex: none;
+  width: 118px;
+  min-height: 330px;
+  gap: 6px;
+  padding: 0 5px 5px;
+  border-radius: 8px;
+  box-shadow: inset 0 2px 0 var(--track-color);
+}
+.sF.selected {
+  background: var(--primary-soft);
+  box-shadow:
+    inset 0 2px 0 var(--track-color),
+    inset 0 0 0 1px var(--primary-line);
+}
+.sF-name {
+  padding: 8px 2px 0;
+}
+.sF-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.sF.master {
+  margin: 6px 6px 6px 0;
+  padding-left: 11px;
+  border-left: 1px solid var(--border);
+  border-radius: 0 8px 8px 0;
+}
+.input-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 22px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.input-row b {
+  color: var(--text);
+  font-weight: 500;
+}
+.phase {
+  min-width: 0;
+  width: 22px;
+  height: 20px;
+  padding: 0;
+  background: var(--bg3);
+  color: var(--muted);
+}
+
+/* ---- Compact strips (B) ---------------------------------------------------------------- */
+
+.mB {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+}
+.mB-body {
+  display: grid;
+  grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
+  min-height: 0;
+}
+
+.mB-row {
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+}
+.mB-strips {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.sB {
+  display: grid;
+  grid-template-rows: auto auto minmax(180px, 1fr);
+  flex: none;
+  width: 84px;
+  min-height: 260px;
+  gap: 6px;
+  padding: 0 5px 5px;
+  border-radius: 8px;
+  box-shadow: inset 0 2px 0 var(--track-color);
+  cursor: pointer;
+}
+.sB.selected {
+  background: var(--primary-soft);
+  box-shadow:
+    inset 0 2px 0 var(--track-color),
+    inset 0 0 0 1px var(--primary-line);
+}
+.sB.master {
+  margin: 6px 6px 6px 0;
+  padding-left: 11px;
+  border-left: 1px solid var(--border);
+  border-radius: 0 8px 8px 0;
+}
+.sB-name {
+  padding: 8px 2px 0;
+  font-size: 11.5px;
+}
+.sB-pan {
+  display: flex;
+  justify-content: center;
+}
+.sB .track-pan span {
+  display: none;
+}
+.badges {
+  display: flex;
+  gap: 3px;
+  justify-content: center;
+  height: 16px;
+}
+.badge {
+  padding: 0 5px;
+  border-radius: 8px;
+  background: var(--bg2);
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.badge.none {
+  background: transparent;
+  color: var(--faint);
+}
+
+/* The detail column: the selected channel's blocks, one grid per block, so labels, controls
+   and values each have their own column. */
+.dB {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 8px 8px 8px 18px;
+  overflow-y: auto;
+  border-right: 1px solid var(--line);
+}
+.dB-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px 4px;
+  border-bottom: 2px solid var(--track-color);
+}
+.dB-head div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.dB-head b {
+  font-size: 13px;
+  font-weight: 600;
+}
+.dB-head small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.d-grid {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 54px;
+  align-items: center;
+  gap: 4px 8px;
+}
+.d-label {
+  color: var(--muted);
+}
+.d-value {
+  color: var(--muted);
+  font-size: 11px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.d-grid .track-volume {
+  width: 100%;
+}
+.d-phase {
+  justify-self: start;
+  height: 24px;
+  padding: 0 8px;
+  background: var(--bg3);
+  font-size: 11.5px;
+}
+.d-row {
+  display: grid;
+  grid-template-columns: 12px 24px minmax(0, 1fr) 24px;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 2px 0 6px;
+  border-radius: 5px;
+  background: var(--bg3);
+}
+.d-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.d-name .icon {
+  width: 12px;
+  height: 12px;
+  color: var(--muted);
+}
+.d-row.off .d-name {
+  color: var(--faint);
+}
+.grip {
+  width: 12px;
+  height: 12px;
+  color: var(--faint);
+  cursor: grab;
+}
+.mx .pwr {
+  min-width: 0;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: transparent;
+  color: var(--faint);
+  border-color: transparent;
+}
+.mx .pwr[aria-pressed="true"] {
+  background: transparent;
+  color: var(--success);
+}
+.mx .quiet {
+  min-width: 0;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: transparent;
+  color: var(--muted);
+}
+.d-send {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 5px 6px 6px;
+  border-radius: 5px;
+  background: var(--bg3);
+}
+.d-send .track-volume {
+  width: 100%;
+}
+.seg {
+  display: inline-flex;
+  gap: 2px;
+}
+.seg button {
+  min-width: 0;
+  height: 22px;
+  padding: 0 6px;
+  font-size: 11px;
+  background: var(--bg2);
+}
+.add-row {
+  justify-content: flex-start;
+  height: 26px;
+  padding: 0 6px;
+  background: transparent;
+  border: 1px dashed var(--border);
+  color: var(--faint);
+  font-size: 11.5px;
+}
+.route.wide {
+  width: 100%;
+  height: 28px;
+}
+/* A narrow panel: the detail column folds away; the channel's button opens it over the strips. */
+
+
+/* Mute, solo and phase on a block: one step lighter than the block, as everywhere else. */
+.blk .mix-toggle:not([aria-pressed="true"]) {
+  background: var(--bg3);
+}
+/* Blocks and their lines keep their height: a short panel scrolls instead of squeezing the
+   empty lines, which would put the next block out of line with its neighbours. */
+.blk,
+.slot,
+.d-row,
+.d-send {
+  flex: none;
+}
+
+/* The signal flow in the detail column (drawn by drawFlow): quiet lines in the left margin. */
+.flow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+.flow path {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.flow path.main {
+  opacity: 0.75;
+}
+.flow path.branch {
+  stroke-dasharray: 2 3;
+  opacity: 0.9;
+}
+.flow path.head {
+  stroke-width: 1.25;
+}
+.flow circle.node {
+  fill: var(--panel);
+  stroke: var(--border-strong);
+  stroke-width: 1.25;
+}
+.flow circle.tap {
+  fill: var(--border-strong);
+  r: 2px;
+}
+.d-vol {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.d-vol .db {
+  margin-left: auto;
+  min-width: 64px;
+  padding: 0 6px;
+}
+.d-vol .mix-toggle:not([aria-pressed="true"]) {
+  background: var(--bg3);
+}
+
+/* The mixer's buttons in the panel header, right of the tabs: as quiet as the tabs, the size
+   of a tab's text, so the header keeps its height. */
+.mx-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 100%;
+  padding: 0 6px;
+  font-size: 12px;
+}
+.mx-head button {
+  height: 24px;
+  min-width: 0;
+  padding: 0 8px;
+  gap: 5px;
+  background: transparent;
+  color: var(--muted);
+}
+.mx-head button:hover {
+  background: var(--bg3);
+  color: var(--text);
+}
+.mx-head button[aria-pressed="true"] {
+  background: var(--primary-soft);
+  border-color: transparent;
+  color: var(--primary-text);
+}
+.mx-head .icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* A narrow panel: the buttons keep their icons and lose their words (the tooltip names them);
+   the compact view's channel button appears, since its detail column folds away. */
+.mx-head.narrow span {
+  display: none;
+}
+.mx-head.narrow button {
+  width: 28px;
+  padding: 0;
+}
+
+
+/* The header's buttons never wrap: when the tabs need the room, they drop their words (see
+   .narrow) and dockview's own overflow menu lists the tabs that don't fit. */
+.mx-head button {
+  white-space: nowrap;
+  flex: none;
+}
+/* Full strips switched off automatically: the panel is too small for them. The button stays
+   in place, dimmed, and says why; the user's choice comes back when the panel is big enough. */
+.mx-head .view-toggle[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+.mx-tip {
+  position: fixed;
+  z-index: 50;
+  max-width: 260px;
+  padding: 6px 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg3);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.35;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
+}
+/* The compact view's channel column: closed, the strips take the whole width. */
+.mB.column-closed .mB-body {
+  grid-template-columns: minmax(0, 1fr);
+}
+.mB.column-closed .dB {
+  display: none;
+}
+/* A narrow panel: the column opens as a sheet over the strips, from the left. */
+.mB.column-sheet .mB-body {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr);
+}
+.mB.column-sheet .dB {
+  position: absolute;
+  z-index: 5;
+  inset: 0 auto 0 0;
+  width: min(270px, 88%);
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  box-shadow: 6px 0 18px rgb(0 0 0 / 0.35);
+}
+/* dockview's menu of the tabs that don't fit (the "⌄ 2" in a crowded header): #680 never
+   styled it, so it opens see-through. Like the app's other menus (in the app this belongs in
+   shell/dock.css, for every panel group). */
+.dv-tabs-overflow-container {
+  padding: 4px;
+  border: 1px solid var(--border) !important;
+  border-radius: 6px;
+  background: var(--bg2) !important;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
+}
+.dv-tabs-overflow-container .dv-tab {
+  border-radius: 4px;
+  background: transparent !important;
+}
+.dv-tabs-overflow-container .dv-tab:not(:last-child) {
+  border-bottom: none !important;
+}
+.dv-tabs-overflow-container .dv-tab:hover {
+  background: var(--bg3) !important;
+}

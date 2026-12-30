@@ -19,8 +19,9 @@ import { MAX_DB, MIN_DB } from "../widgets/fader";
 /** The automated values of the controls, or null where a control has no lane. */
 export interface Followed {
   /** The shown level in dB of a track (null: the master): the fader's trim plus the lane's dB. */
-  volume(track: number | null, base: number): number | null;
+  volume(track: number | null, base: number, drum?: number): number | null;
   /** The lane's pan of a track. */
+  busPan(track: number): number | null;
   pan(track: number): number | null;
 }
 
@@ -66,7 +67,9 @@ export function createFollowed(app: AppStore): Followed {
     });
   });
 
-  createEffect(on(() => [app.state.song.title, app.state.song.fileName, app.state.song.tracks.length], later, { defer: true }));
+  createEffect(
+    on(() => [app.state.song.title, app.state.song.fileName, app.state.song.tracks.length], later, { defer: true }),
+  );
 
   const timeline = createMemo(() => {
     const d = data();
@@ -93,9 +96,9 @@ export function createFollowed(app: AppStore): Followed {
     const tl = timeline();
     if (!tl) return null;
     const status = app.state.playback.status;
-    if (status.state === "playing" && status.bar < tl.bars) return tl.starts[status.bar] + status.offset;
+    if (status.state === "playing" && status.bar < tl.bars) return (tl.starts[status.bar] ?? 0) + status.offset;
     const bar = cursor();
-    return bar !== null && bar < tl.bars ? tl.starts[bar] : tl.starts[0] ?? 0;
+    return bar !== null && bar < tl.bars ? (tl.starts[bar] ?? 0) : (tl.starts[0] ?? 0);
   });
 
   function at(target: LaneTarget, track: number | null): number | null {
@@ -105,9 +108,25 @@ export function createFollowed(app: AppStore): Followed {
     return valueAt(knots, t);
   }
 
+  const busLanes = createMemo(
+    () =>
+      (JSON.parse(app.inserts.state().routing || "{}").parameters ?? []) as {
+        plugin: string;
+        track: number;
+        points: Knot[];
+      }[],
+  );
   return {
-    volume(track, base) {
-      const lane = at(track === null ? "masterVolume" : "trackVolume", track);
+    busPan(track) {
+      const p = busLanes().find((p) => p.track === track && p.plugin === "builtin:pan");
+      const v = p ? valueAt(p.points, time() ?? 0) : null;
+      return v === null ? null : 2 * v - 1;
+    },
+    volume(track, base, drum) {
+      const lane = at(
+        drum !== undefined ? `drumVolume${drum}` : track === null ? "masterVolume" : "trackVolume",
+        track,
+      );
       return lane === null ? null : Math.round(withLane(base, lane) * 10) / 10;
     },
     pan(track) {

@@ -24,6 +24,10 @@
 //! format:** never reorder or remove entries; add new variants at the end, in the same order
 //! as in `model` (the tests check that the two agree).
 
+/// What a volume at the bottom of its fader was before format level 5 (now
+/// [`model::VOLUME_MIN_DB`]).
+pub(crate) const OLD_SILENCE_DB: f32 = -60.0;
+
 mod beat;
 mod chord;
 mod later_marks;

@@ -11,11 +11,13 @@ use std::any::Any;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use audio::{BEND_RANGE, Event, EventKind, Processor};
+use audio::{BEND_RANGE, DrumLanes, Event, EventKind, Processor};
 use rustysynth::{Synthesizer, SynthesizerSettings};
 
 pub mod sf3;
 
+#[cfg(test)]
+mod drum_tests;
 #[cfg(test)]
 mod modulator_tests;
 
@@ -80,6 +82,15 @@ pub struct SoundFontInstrument {
     synth: Synthesizer,
     /// The channels it was given a program for, which [`EventKind::Preset`] switches.
     channels: [bool; 16],
+    /// Of a drum kit: each drum's own sound, gain and level (#695).
+    drums: Option<Box<Drums>>,
+}
+
+/// The drums of a kit, mixed one by one.
+struct Drums {
+    lanes: DrumLanes,
+    /// How loud each drum's own strip is, for the reverb they share.
+    room: [f32; 128],
 }
 
 /// The MIDI channel (index) General MIDI plays drum kits on.
@@ -114,10 +125,18 @@ impl SoundFontInstrument {
                 *used = true;
             }
         }
+        let drums = channels[DRUM_CHANNEL as usize].then(|| {
+            synth.split_lanes();
+            Box::new(Drums {
+                lanes: DrumLanes::new(),
+                room: [1.0; 128],
+            })
+        });
         Ok(SoundFontInstrument {
             name: name.to_string(),
             synth,
             channels,
+            drums,
         })
     }
 
@@ -145,11 +164,17 @@ impl SoundFontInstrument {
                 velocity,
             } => {
                 let velocity = (velocity * 127.0).round().clamp(1.0, 127.0) as i32;
-                self.synth
-                    .note_on(i32::from(channel), i32::from(key), velocity);
+                let sound = self.drums.as_ref().map_or(key, |d| d.lanes.key(key));
+                self.synth.note_on_lane(
+                    i32::from(channel),
+                    i32::from(sound),
+                    velocity,
+                    usize::from(key),
+                );
             }
             EventKind::NoteOff { channel, key } => {
-                self.synth.note_off(i32::from(channel), i32::from(key));
+                self.synth
+                    .note_off_lane(i32::from(channel), usize::from(key));
             }
             EventKind::AllNotesOff => {
                 // Notes stopped while bent, faded or on the pedal must not leave the channel
@@ -181,6 +206,29 @@ impl SoundFontInstrument {
             EventKind::Action { .. } => {}
         }
     }
+
+    /// The next `left.len()` frames, from frame `pos` of a block of `frames`.
+    fn render(&mut self, left: &mut [f32], right: &mut [f32], pos: usize, frames: usize) {
+        let Some(drums) = &mut self.drums else {
+            self.synth.render(left, right);
+            return;
+        };
+        drums.lanes.seek(pos, frames);
+        for (left, right) in left
+            .chunks_mut(audio::MAX_BLOCK)
+            .zip(right.chunks_mut(audio::MAX_BLOCK))
+        {
+            let n = left.len();
+            let lanes = &mut drums.lanes;
+            let mut active = 0;
+            self.synth.render_lanes(left, right, |lane, at, l, r| {
+                let (left, right) = lanes.buffers(lane, n, &mut active);
+                left[at..at + l.len()].copy_from_slice(l);
+                right[at..at + r.len()].copy_from_slice(r);
+            });
+            lanes.mix(active, left, right);
+        }
+    }
 }
 
 /// Selects `bank` and `program` on `channel`: bank select (CC 0), then program change. On the
@@ -205,19 +253,66 @@ impl Processor for SoundFontInstrument {
     /// Renders between events, so each event takes effect at its frame. (rustysynth renders
     /// in internal blocks of 64 frames, so an event can sound up to 64 frames late.)
     fn process(&mut self, events: &[Event], left: &mut [f32], right: &mut [f32]) {
+        let frames = left.len();
+        if let Some(drums) = &mut self.drums {
+            drums.lanes.begin(frames);
+            for (lane, room) in drums.room.iter().enumerate() {
+                self.synth
+                    .set_lane_send(lane, room * drums.lanes.target(lane));
+            }
+        }
         let mut pos = 0;
         for event in events {
-            let frame = (event.frame as usize).min(left.len());
+            let frame = (event.frame as usize).min(frames);
             if frame > pos {
-                self.synth
-                    .render(&mut left[pos..frame], &mut right[pos..frame]);
+                self.render(&mut left[pos..frame], &mut right[pos..frame], pos, frames);
                 pos = frame;
             }
             self.apply(event.kind);
         }
-        if pos < left.len() {
-            self.synth.render(&mut left[pos..], &mut right[pos..]);
+        if pos < frames {
+            self.render(&mut left[pos..], &mut right[pos..], pos, frames);
         }
+    }
+
+    fn split_drums(&mut self, mask: u128) {
+        if let Some(d) = &mut self.drums {
+            d.lanes.set_split(mask);
+        }
+    }
+
+    fn output(&self, pair: usize) -> Option<(&[f32], &[f32])> {
+        self.drums.as_ref()?.lanes.output(pair)
+    }
+
+    fn drum_image(&mut self, image: &[Option<bool>; 128]) {
+        if let Some(d) = &mut self.drums {
+            d.lanes.set_image(image);
+        }
+    }
+
+    fn drum_keys(&mut self, keys: Option<&[u8; 128]>) {
+        if let Some(d) = &mut self.drums {
+            d.lanes.set_keys(keys);
+        }
+    }
+
+    fn drum_gains(&mut self, gains: Option<&[f32; 128]>) -> bool {
+        let Some(d) = &mut self.drums else {
+            return false;
+        };
+        d.lanes.set_gains(gains, self.synth.sounding_lanes());
+        true
+    }
+
+    fn drum_room(&mut self, gains: &[f32; 128]) {
+        if let Some(d) = &mut self.drums {
+            d.room = *gains;
+        }
+    }
+
+    fn drum_levels(&self) -> Option<&audio::DrumLevels> {
+        self.drums.as_ref().map(|d| d.lanes.levels())
     }
 
     fn into_any(self: Box<Self>) -> Box<dyn Any + Send> {

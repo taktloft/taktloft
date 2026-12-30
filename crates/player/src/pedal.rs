@@ -125,6 +125,7 @@ mod tests {
             string: None,
             articulation: None,
             curve: None,
+            drum_lane: None,
         }
     }
 

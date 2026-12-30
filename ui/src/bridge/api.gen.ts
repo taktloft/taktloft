@@ -940,6 +940,7 @@ export type LaneJson = { piece: number, } | { midi: number, };
 
 /** A piece of the track's kit in the drum grid. */
 export type GridPiece = {
+  key: number;
   index: number;
   name: string;
   midi: number;

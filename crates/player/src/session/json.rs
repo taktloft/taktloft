@@ -13,7 +13,7 @@ use crate::{Practice, Settings, Status, Trainer};
 /// `{"state":"playing","bar":3,"offset":0.25,"seconds":7.5,"x":123.5,"beat":2,"beats":4,"speed":1.0}`
 /// (`practice`, with `"trainer":{"step":1,"steps":9,"pass":1,"passes":2}` if there is one), with `x` from `playhead_x`
 /// (staff spaces from the system start). While playing or counting in, `meters` (if any) adds
-/// `,"meters":{"tracks":[0.1234,...],"master":[0.5,0.4]}`: the peak levels since the last poll. While playing, `output` says that the
+/// `,"meters":{"tracks":[[0.1234,0.25],...],"master":[0.5,0.4]}`: the peak levels since the last poll. While playing, `output` says that the
 /// output isn't the one chosen.
 pub fn status_json(
     status: Status,
@@ -23,8 +23,23 @@ pub fn status_json(
     output: Option<OutputProblem>,
 ) -> String {
     let meters = meters.map(|m| MeterFrame {
-        tracks: m.tracks.iter().map(|v| rounded(*v, 4)).collect(),
-        master: [rounded(m.master[0], 4), rounded(m.master[1], 4)],
+        drums: (!m.drums.is_empty()).then(|| m.drums.clone()),
+        rms: (!m.rms.is_empty()).then(|| m.rms.iter().map(|v| v.map(|x| rounded(x, 7))).collect()),
+        bus_rms: (!m.bus_rms.is_empty())
+            .then(|| m.bus_rms.iter().map(|v| v.map(|x| rounded(x, 7))).collect()),
+        master_rms: (m.master_rms != [0.; 2]).then(|| m.master_rms.map(|x| rounded(x, 7))),
+        buses: (!m.buses.is_empty()).then(|| {
+            m.buses
+                .iter()
+                .map(|v| v.map(|sample| rounded(sample, 7)))
+                .collect()
+        }),
+        tracks: m
+            .tracks
+            .iter()
+            .map(|v| v.map(|sample| rounded(sample, 7)))
+            .collect(),
+        master: m.master.map(|sample| rounded(sample, 7)),
     });
     let Practice {
         speed,
@@ -111,7 +126,12 @@ mod tests {
 
     fn meters() -> Meters {
         Meters {
-            tracks: vec![0.1, 0.5],
+            drums: vec![],
+            buses: vec![],
+            rms: vec![],
+            bus_rms: vec![],
+            master_rms: [0.; 2],
+            tracks: vec![[0.1, 0.2], [0.5, 0.0]],
             master: [0.25, 1.0],
         }
     }
@@ -137,7 +157,7 @@ mod tests {
                 None
             )),
             serde_json::json!({"state": "countIn", "beat": 1, "beats": 4, "bar": 2, "bars": 2, "speed": 1.0,
-                "meters": {"tracks": [0.1, 0.5], "master": [0.25, 1.0]}})
+                "meters": {"tracks": [[0.1, 0.2], [0.5, 0.0]], "master": [0.25, 1.0]}})
         );
         assert_eq!(
             status_json(status, None, |_, _| None, None, None),
@@ -188,7 +208,7 @@ mod tests {
                 Some(&meters()),
                 None
             ),
-            r#"{"state":"playing","bar":3,"offset":0.25,"seconds":7.5,"x":null,"beat":3,"beats":4,"speed":0.7,"trainer":{"step":3,"steps":9,"pass":2,"passes":2},"meters":{"tracks":[0.1,0.5],"master":[0.25,1.0]}}"#
+            r#"{"state":"playing","bar":3,"offset":0.25,"seconds":7.5,"x":null,"beat":3,"beats":4,"speed":0.7,"trainer":{"step":3,"steps":9,"pass":2,"passes":2},"meters":{"tracks":[[0.1,0.2],[0.5,0.0]],"master":[0.25,1.0]}}"#
         );
         // Not on the output the user chose (#203).
         let problem = OutputProblem {

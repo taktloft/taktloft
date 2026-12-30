@@ -59,10 +59,8 @@ export function createPointer(ctx: StatePart & TilesPart & CursorPart & LoadingP
    * a quick series on it leave it as it is. */
   let toggledBy: string | null = null;
 
-  /** A click on a tile. The first click focuses it (and puts the score's cursor there); a click
-   * on the focused tile sets or clears its hit (with Shift: a loud hit with an accent). Shift+click
-   * on another tile selects from the focused tile (or where the selection started) to it.
-   * Enter on the focused tile is a click on it. */
+  /** Click or Enter edits immediately. Shift+click extends a selection to a different
+   * tile, or accents a hit on the focused tile. */
   function press(event: MouseEvent, lane: Lane, bar: number, stepIndex: number): void {
     // The click that ends a drag selects, it doesn't set a hit.
     if (dragged) {
@@ -74,14 +72,11 @@ export function createPointer(ctx: StatePart & TilesPart & CursorPart & LoadingP
     const fromKeys = event.detail === 0;
     const info = !fromKeys && pressed?.cell === cell ? pressed : null;
     pressed = null;
-    // A quick double-click sets or clears the hit once (issue #338, point 5): its second click
-    // counts as a click on the focused tile, unless its first click already did that.
+    // A rapid double-click still produces a single undoable edit.
     const spot = `${lane.key}:${bar}:${stepIndex}`;
-    const second = event.detail >= 2 && !event.shiftKey;
-    if (second && toggledBy === spot) return;
+    if (event.detail >= 2 && !event.shiftKey && toggledBy === spot) return;
     toggledBy = null;
-    const focused = fromKeys || second || (info?.focused ?? false);
-    if (!focused && event.shiftKey) {
+    if (event.shiftKey && !fromKeys && !info?.focused) {
       const list = lanes();
       const from = info?.before ?? active();
       const row = list.findIndex((l) => l.key === from?.lane);
@@ -95,10 +90,6 @@ export function createPointer(ctx: StatePart & TilesPart & CursorPart & LoadingP
     }
     setSelection(null);
     setActive({ lane: lane.key, bar, step: stepIndex });
-    if (!focused) {
-      cursorTo(bar, layouts()[bar]?.cells[stepIndex]?.start ?? 0);
-      return;
-    }
     // A tile with notes under it is cleared, all of them (issue #338).
     const existing = tileAt(lane, bar, stepIndex);
     // Further clicks of the same quick series leave it as it is now.

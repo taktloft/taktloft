@@ -13,6 +13,32 @@
 
 use model::DrumPiece;
 
+/// Stable mixer keys for kit pieces. A second piece playing the same sound
+/// still gets a distinct fader. Reserve GM kit keys for "Add lane".
+pub fn mixer_keys(pieces: &[DrumPiece]) -> Vec<u8> {
+    let mut reserved = [false; 128];
+    let mut used = [false; 128];
+    for p in pieces.iter().chain(model::drums::gm_kit().iter()) {
+        reserved[usize::from(drum_key(p) & 127)] = true;
+    }
+    pieces
+        .iter()
+        .map(|p| {
+            let natural = usize::from(drum_key(p) & 127);
+            let lane = if !used[natural] {
+                natural
+            } else {
+                (0..128)
+                    .find(|i| !reserved[*i] && !used[*i])
+                    .or_else(|| used.iter().position(|v| !*v))
+                    .unwrap_or(natural)
+            };
+            used[lane] = true;
+            lane as u8
+        })
+        .collect()
+}
+
 /// The kit key of `piece`: Guitar Pro 7's articulation number (a superset of General MIDI),
 /// derived from the piece's General MIDI note and the technique in its name ("Hi-Hat
 /// (half)"): the text inside the last parentheses, in lower case. Pieces without a known
@@ -60,6 +86,35 @@ mod tests {
             staff_line: 0,
             midi_note,
         }
+    }
+
+    #[test]
+    fn identical_midi_hits_have_independent_faders() {
+        let keys = mixer_keys(&[piece("Kick L", 36), piece("Kick R", 36), piece("Snare", 38)]);
+        assert_eq!(keys[0], 36);
+        assert_ne!(keys[1], 36);
+        assert_ne!(keys[1], 38);
+        assert_eq!(keys[2], 38);
+    }
+
+    /// A doubled drum takes the first key that no piece and no General MIDI drum has.
+    #[test]
+    fn a_doubled_drum_leaves_the_other_drums_their_keys() {
+        let keys = mixer_keys(&[
+            piece("Kick L", 36),
+            piece("Kick R", 36),
+            piece("Kick C", 36),
+            piece("Lowest", 0),
+        ]);
+        assert_eq!(keys, [36, 1, 2, 0]);
+    }
+
+    #[test]
+    fn every_key_is_used_before_two_drums_share_one() {
+        let mut keys = mixer_keys(&vec![piece("Kick", 36); 129]);
+        assert_eq!(keys.pop(), Some(36));
+        keys.sort_unstable();
+        assert_eq!(keys, (0..128).collect::<Vec<u8>>());
     }
 
     #[test]

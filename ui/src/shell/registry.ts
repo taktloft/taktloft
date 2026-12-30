@@ -25,6 +25,9 @@ export interface PanelHandle {
   close(): void;
   /** Another title on its tab, while it is open (the instrument panel says which view shows). */
   setTitle(title: string): void;
+  /** Where the panel can put buttons of its own in the header, right of the tabs (a Solid
+   *  signal; mount a Portal there), or null while the panel isn't the one in front. */
+  header(): HTMLElement | null;
 }
 
 export interface PanelProps {

@@ -91,7 +91,7 @@ check("undo removes the extra track and the drop-down goes", left.length === 1 &
     if (kick) add(kick, { midi: kick.midi === 35 ? 36 : 35 }, 2);
     await route.fulfill({ response, json: g });
   });
-  const steps = page.locator(".drumgrid-toolbar select:not(.drumgrid-track), .drumgrid select:not(.drumgrid-track)").first();
+  const steps = page.locator(".drumgrid-field select");
   await steps.selectOption("8");
   await steps.selectOption("16");
   await scroller.evaluate((e) => (e.scrollLeft = 0));

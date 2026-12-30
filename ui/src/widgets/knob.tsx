@@ -20,12 +20,16 @@ export interface KnobProps {
   /** What an automation lane makes the knob show now; `value` is what the user sets. While
    *  the knob is held or being keyed, it shows `value`. */
   display?: number | null;
+  /** For a knob in decibels: how many the full turn to either side is. It then moves in tenths
+   *  of a decibel, with the arrow keys by a half (Shift: a tenth) like a fader. */
+  decibels?: number;
 }
 
 const SWEEP = 135; // degrees either side of the top
 
 export function Knob(props: KnobProps) {
-  const clamp = (v: number) => Math.max(-1, Math.min(1, Math.round(v * 100) / 100));
+  const grid = () => (props.decibels ? props.decibels * 10 : 100);
+  const clamp = (v: number) => Math.max(-1, Math.min(1, Math.round(v * grid()) / grid()));
   const [held, setHeld] = createSignal(false);
   let release: ReturnType<typeof setTimeout> | undefined;
   onCleanup(() => clearTimeout(release));
@@ -53,7 +57,7 @@ export function Knob(props: KnobProps) {
 
   function keydown(event: KeyboardEvent): void {
     if (event.key.startsWith("Arrow") || event.key === "Home" || event.key === "End" || event.key === "Delete") hold(1500);
-    const step = event.shiftKey ? 0.01 : 0.05;
+    const step = (event.shiftKey ? 1 : 5) / grid();
     switch (event.key) {
       case "ArrowUp":
       case "ArrowRight":

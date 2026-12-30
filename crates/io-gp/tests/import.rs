@@ -755,9 +755,9 @@ fn later_volume_and_pan_automations_become_lanes_relative_to_the_start() {
         [
             (0, Rational::ZERO, 0, CurveShape::Step),
             (1, Rational::new(3, 8), 0, CurveShape::Linear),
-            (2, Rational::ZERO, 6, CurveShape::Step),
+            (2, Rational::ZERO, 10, CurveShape::Step),
         ],
-        "a +12 dB step is held to the 6 dB top; the point in bar 99 is dropped"
+        "a +12 dB step is held to the 10 dB top; the point in bar 99 is dropped"
     );
     let pan = &score.automation[1];
     assert_eq!(pan.target, AutomationTarget::TrackPan(guitar));

@@ -23,21 +23,23 @@ pub enum AutomationTarget {
     TrackVolume(Id),
     /// A track's pan, -1.0 (left) to 1.0 (right), replacing the fader's while it plays.
     TrackPan(Id),
+    /// Per-articulation drum fader trim in dB, before the kit sum.
+    DrumVolume(Id, u8),
 }
 
 /// Lowest volume a lane can hold; at this value (and below) the channel is silent.
-pub const VOLUME_MIN_DB: f32 = -60.0;
+pub const VOLUME_MIN_DB: f32 = -100.0;
 /// Highest volume a lane can hold.
-pub const VOLUME_MAX_DB: f32 = 6.0;
+pub const VOLUME_MAX_DB: f32 = 10.0;
 
 impl AutomationTarget {
     /// The track a lane belongs to; `None` for the master.
     pub fn track(&self) -> Option<Id> {
         match self {
             AutomationTarget::MasterVolume => None,
-            AutomationTarget::TrackVolume(track) | AutomationTarget::TrackPan(track) => {
-                Some(*track)
-            }
+            AutomationTarget::TrackVolume(track)
+            | AutomationTarget::TrackPan(track)
+            | AutomationTarget::DrumVolume(track, _) => Some(*track),
         }
     }
 
@@ -215,7 +217,7 @@ mod tests {
         assert_eq!(gp_fader_from_db(-10.0), 0.449_873);
         assert_eq!(gp_fader_from_db(6.0), 1.0);
         assert_eq!(gp_fader_from_db(-59.9), 0.025_444);
-        for silent in [VOLUME_MIN_DB, -90.0, f32::NAN] {
+        for silent in [VOLUME_MIN_DB, VOLUME_MIN_DB - 1.0, f32::NAN] {
             assert_eq!(gp_fader_from_db(silent), 0.0);
         }
         for hundredth in 10u8..=100 {
@@ -262,8 +264,8 @@ mod tests {
             origin: 1,
             counter: 2,
         };
-        assert!(AutomationTarget::MasterVolume.accepts(6.0));
-        assert!(!AutomationTarget::MasterVolume.accepts(6.1));
+        assert!(AutomationTarget::MasterVolume.accepts(10.0));
+        assert!(!AutomationTarget::MasterVolume.accepts(10.1));
         assert!(AutomationTarget::TrackVolume(track).accepts(-60.0));
         assert!(!AutomationTarget::TrackVolume(track).accepts(f32::NAN));
         assert!(AutomationTarget::TrackPan(track).accepts(-1.0));

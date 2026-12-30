@@ -51,6 +51,21 @@ await page.locator("#metronome-volume").dblclick();
 check((await page.locator("#metronome-volume").inputValue()) === "0", "a double-click resets it to 0 dB");
 await sleep(300);
 check(Math.abs((await api("api/mixer")).metronome) < 0.01, "the engine is back at 0 dB too");
+// Its bottom is silence, also for a level stored when that was -60 dB.
+await page.locator("#metronome-volume").press("Home");
+await sleep(300);
+check((await api("api/mixer")).metronome === -100, "the bottom of the slider is silence");
+check((await page.locator("#metronome-volume").getAttribute("aria-valuetext")).includes("∞"), "and says so");
+await page.evaluate(() => {
+  const key = Object.keys(localStorage).find((k) => /metronomeVolume$/.test(k));
+  localStorage.setItem(key, "-60");
+});
+await page.reload();
+await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
+await page.click("#speed");
+check((await page.locator("#metronome-volume").inputValue()) === "-100", "an old level at the bottom stays silent");
+await page.locator("#metronome-volume").dblclick();
+await sleep(300);
 await page.keyboard.press("Escape");
 
 // ---- An edit while the song plays ----------------------------------------------------------
@@ -100,7 +115,7 @@ await poll(async () => (await api("api/playback")).state === "playing", { timeou
 await sleep(600);
 // The engine reports peak levels while playing; the UI keeps the latest in its store.
 const sawLevel = await page
-  .waitForFunction(() => window.taktloft.app.state.meters?.tracks.some((v) => v > 0.001), null, { timeout: 5000 })
+  .waitForFunction(() => window.taktloft.app.state.meters?.tracks.some((v) => Math.max(...v) > 0.001), null, { timeout: 5000 })
   .then(() => true)
   .catch(() => false);
 check(sawLevel, "while playing, the UI receives peak levels above silence");

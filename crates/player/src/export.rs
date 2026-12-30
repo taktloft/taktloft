@@ -139,6 +139,7 @@ impl Player {
         }
         self.inserts.drop_beyond(plan.instruments.len());
         let mixer = mixer_for(&self.mix, plan.instruments.len());
+        crate::mix::apply_drums(&mixer, &self.drums);
         let inserts = &mut self.inserts;
         let (mut graph_tracks, latencies) = tracks(
             &self.font,
@@ -156,6 +157,8 @@ impl Player {
         }
         let master = self.inserts.take_parked(MASTER);
         let mut graph = Graph::new_mixed(graph_tracks, master, mixer.clone());
+        self.wire_buses(&mut graph, plan.instruments.len() + 1);
+        graph.set_offline(true);
         let leads: Vec<usize> = latencies
             .iter()
             .enumerate()
@@ -202,6 +205,7 @@ impl Player {
 
         // Everything back where a play finds it, whatever happened.
         graph.stop();
+        graph.set_offline(false);
         for (_, insert) in graph.take_inserts() {
             self.inserts.park(insert);
         }
@@ -221,7 +225,8 @@ impl Player {
 }
 
 /// Renders `graph` block by block into `sink`: `total` frames, then on while the mix sounds,
-/// up to `limit`. Returns the frames rendered.
+/// up to `limit`. What the effects delay the music by is left out at the start, so the file
+/// begins where the song does. Returns the frames written.
 fn render(
     graph: &mut Graph,
     wanted: &[Part],
@@ -234,6 +239,8 @@ fn render(
     let (mut left, mut right) = (vec![0.0f32; BLOCK], vec![0.0f32; BLOCK]);
     graph.start();
     let mut done = 0u64;
+    // Frames still to leave out, known once the first block has run through the effects.
+    let mut early: Option<usize> = None;
     while done < limit {
         if progress.cancel.load(Relaxed) {
             return Err(Error::Cancelled);
@@ -245,6 +252,15 @@ fn render(
         };
         let (l, r) = (&mut left[..n], &mut right[..n]);
         graph.render(l, r);
+        let early = early.get_or_insert_with(|| match wanted {
+            [Part::Mix] => graph.delay() as usize,
+            _ => graph.stem_delay() as usize,
+        });
+        let from = n.min(*early);
+        *early -= from;
+        if from == n {
+            continue;
+        }
         let blocks: Vec<(Part, &[f32], &[f32])> = wanted
             .iter()
             .map(|&part| {
@@ -254,11 +270,11 @@ fn render(
                     Part::Metronome => graph.stem(metronome),
                 };
                 let (a, b) = stem.unwrap_or((&l[..], &r[..]));
-                (part, a, b)
+                (part, &a[from..n], &b[from..n])
             })
             .collect();
         sink.write(&blocks).map_err(Error::Export)?;
-        done += n as u64;
+        done += (n - from) as u64;
         progress.done.store(done.min(total), Relaxed);
         // The tail: on while the mix still sounds.
         if done >= total {

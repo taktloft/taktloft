@@ -336,6 +336,8 @@ static FAKE_UPDATES: std::sync::OnceLock<updates::FakeUpdates> = std::sync::Once
 static FAKE_AUDIO: std::sync::OnceLock<fakeaudio::FakeAudio> = std::sync::OnceLock::new();
 
 fn main() -> Result<()> {
+    // Match the desktop's plugin isolation, also for the browser integration tests.
+    workspace::app::desktop_host();
     let args = Args::parse();
     let fake_audio = args
         .fake_audio

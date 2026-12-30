@@ -14,6 +14,8 @@ import { clampShare, SHEET_DEFAULT, sheetShare } from "./room";
 const SHARE_KEY = "sheetShare";
 
 export interface PanelSheet {
+  /** Where the panel puts buttons of its own (`PanelHandle.header`). */
+  actions: HTMLElement;
   /** Shows `content` (a panel's element) in the sheet, named `title`. */
   show(content: HTMLElement, title: string): void;
   hide(): void;
@@ -47,7 +49,9 @@ export function createSheet(host: HTMLElement, close: () => void): PanelSheet {
   closeButton.className = "sheet-close";
   closeButton.innerHTML = iconSvg("x");
   closeButton.addEventListener("click", close);
-  head.append(edge, closeButton);
+  const actions = document.createElement("div");
+  actions.className = "sheet-actions";
+  head.append(edge, actions, closeButton);
   const body = document.createElement("div");
   body.className = "sheet-body";
   sheet.append(head, body);
@@ -93,6 +97,7 @@ export function createSheet(host: HTMLElement, close: () => void): PanelSheet {
   });
 
   return {
+    actions,
     show(content, title) {
       body.replaceChildren(content);
       sheet.setAttribute("aria-label", title);

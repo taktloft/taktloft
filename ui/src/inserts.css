@@ -30,28 +30,10 @@
   border-color: var(--pressed-border);
 }
 
-.insert-list,
 .picker-list {
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.insert {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 3px 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.insert.bypassed .insert-name {
-  color: var(--muted);
-  text-decoration: line-through;
-}
-
-.insert-name {
-  overflow-wrap: anywhere;
 }
 
 .strip {
@@ -71,23 +53,11 @@
   color: var(--muted);
 }
 
-.insert-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
-}
-
 .inserts button {
   white-space: nowrap;
 }
 
-.insert-buttons button:nth-child(n + 3) {
-  width: 24px;
-}
-
-.inserts-empty,
-.inserts-status,
-.inserts-hint {
+.inserts-status {
   margin: 0;
   font-size: 11px;
   color: var(--muted);
@@ -184,4 +154,47 @@
 
 .master-block .inserts {
   margin: 0 10px 8px;
+}
+
+.suite-sections {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 6px;
+  background: var(--bg2);
+}
+.suite-sections button {
+  flex: auto;
+  font-size: 11px;
+  padding: 3px 6px;
+  color: var(--muted);
+  border: 1px solid transparent;
+  background: transparent;
+}
+.suite-sections button[aria-pressed="true"] {
+  background: var(--button);
+  border-color: var(--primary);
+  color: var(--text);
+}
+.suite-sections button:hover {
+  color: var(--primary-text);
+}
+.suite-sections b {
+  margin-left: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chain-actions {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 102px), 1fr));
+}
+.chain-actions button {
+  height: 28px;
+  font-weight: 500;
+}
+.insert-popover .inserts {
+  margin: 0;
+  padding: 8px;
+  border: none;
 }

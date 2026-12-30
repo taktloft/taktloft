@@ -19,7 +19,8 @@
 //                                               # the quarantine didn't grow since REF
 //
 // Environment: CHROMIUM (the browser), DEVSERVER (default: target/debug/devserver; CI uses a
-// release build, which keeps up with playback on a slow runner), TESTPLUGIN (for mixer.mjs),
+// release build, which keeps up with playback on a slow runner), TESTPLUGIN (for mixer.mjs
+// and pluginoutputs.mjs),
 // TAKTLOFT_SOUNDFONT and TAKTLOFT_KIT (default: apps/desktop/sounds/, when there), PORT (the
 // first port, default 8340), UITEST_TIMING=lenient (CI: a test's wall-clock limit that measures
 // the machine prints a skip line instead of failing, #651).
@@ -42,6 +43,8 @@ const TESTS = {
   "audioexport.mjs": { args: ["--demo"], seconds: 10 },
   "audiooutput.mjs": { args: ["--demo", "--fake-audio"], seconds: 15 },
   "automation.mjs": { args: ["--demo"], seconds: 25 },
+  "bussolo.mjs": { args: ["--demo"], seconds: 35 },
+  "scoreautomation.mjs": { args: ["--demo"], seconds: 35 },
   "bend.mjs": { args: ["--demo"], seconds: 15 },
   "blankscore.mjs": { args: [], seconds: 30 },
   "changeinstrument.mjs": { args: ["--demo"], seconds: 20 },
@@ -59,6 +62,7 @@ const TESTS = {
   "editing.mjs": { args: ["--demo"], seconds: 30 },
   "editpanel.mjs": { args: ["--demo"], seconds: 25 },
   "editshape.mjs": { args: ["--demo"], seconds: 30 },
+  "editpanel-strip.mjs": { args: ["--demo"], seconds: 30 },
   "help.mjs": { args: ["--demo"], seconds: 10 },
   "imports.mjs": { args: ["--demo"], seconds: 15 },
   "inserts.mjs": { args: ["--demo"], seconds: 15 },
@@ -70,6 +74,7 @@ const TESTS = {
   "layouts.mjs": { args: ["--demo"], seconds: 25 },
   "messages.mjs": { args: ["--demo"], seconds: 40 },
   "mixer.mjs": { own: true, seconds: 30 },
+  "mixerlook.mjs": { args: ["--demo"], seconds: 40 },
   "mixerplay.mjs": { args: ["--demo"], seconds: 20 },
   "nowebgl.mjs": { args: [], seconds: 5 },
   "notation.mjs": { args: ["--demo"], seconds: 20 },
@@ -81,6 +86,7 @@ const TESTS = {
   "ringbreak.mjs": { args: ["--demo"], seconds: 20 },
   "practice.mjs": { args: ["--demo", "--fake-audio"], seconds: 30 },
   "playback.mjs": { args: ["--demo"], seconds: 20 },
+  "pluginoutputs.mjs": { own: true, seconds: 40 },
   "pluginwindows.mjs": { args: ["--demo"], seconds: 10 },
   "printexport.mjs": { args: ["--demo"], seconds: 15 },
   "scroll.mjs": { args: ["--demo"], seconds: 25 },

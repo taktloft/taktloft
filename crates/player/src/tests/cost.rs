@@ -82,7 +82,7 @@ fn play_work() -> (Duration, Duration, Duration) {
         std::hint::black_box(guitar::GuitarInstrument::new(setup, rate));
         if i % 2 == 0 {
             let amp = crate::AmpSettings::preset(amp::Preset::HighGain);
-            std::hint::black_box(crate::ampinsert::AmpHandle::new(amp, rate).unwrap());
+            std::hint::black_box(crate::ampinsert::AmpHandle::new(amp, rate, false).unwrap());
         }
     }
     let instruments = started.elapsed();

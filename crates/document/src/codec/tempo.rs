@@ -4,9 +4,9 @@
 //! Tempo changes and automation lanes.
 
 use super::tables::CURVE_SHAPES;
-use super::{Reader, Result, Writer};
-use model::CurveShape;
+use super::{OLD_SILENCE_DB, Reader, Result, Writer};
 use model::{AutomationTarget, Id, TempoChange};
+use model::{CurveShape, VOLUME_MIN_DB};
 use timing::Rational;
 
 /// Format version of tempo changes: version 2 added the tempo text. Only a change with text is
@@ -94,16 +94,26 @@ pub struct StoredLane {
     pub points: Vec<StoredPoint>,
 }
 
-/// The target is a tag byte (0 master volume, 1 track volume, 2 track pan; new targets are
-/// added at the end) followed by the track's ID for the track targets.
+/// Format version of automation lanes: version 2 added the volume of a drum and volumes down to
+/// -100 dB; in version 1 -60 dB was silence (see [`silence_held`]).
+const LANE_VERSION: u8 = 2;
+
+/// The target is a tag byte (0 master volume, 1 track volume, 2 track pan, 3 a drum's volume;
+/// new targets are added at the end) followed by the track's ID for the track targets, and for
+/// a drum its MIDI key.
 pub fn encode_automation(lane: &StoredLane) -> Vec<u8> {
-    let mut w = Writer::new(32 + lane.points.len() * 45);
+    let mut w = Writer::with_version(256, LANE_VERSION);
     w.id(lane.id);
     match lane.target {
         AutomationTarget::MasterVolume => w.u8(0),
         AutomationTarget::TrackVolume(track) => {
             w.u8(1);
             w.id(track);
+        }
+        AutomationTarget::DrumVolume(track, key) => {
+            w.u8(3);
+            w.id(track);
+            w.u8(key);
         }
         AutomationTarget::TrackPan(track) => {
             w.u8(2);
@@ -122,12 +132,20 @@ pub fn encode_automation(lane: &StoredLane) -> Vec<u8> {
 }
 
 pub fn decode_automation(bytes: &[u8]) -> Result<StoredLane> {
-    let mut r = Reader::new(bytes, "automation lane")?;
+    let (mut r, version) = Reader::with_versions(bytes, "automation lane", LANE_VERSION)?;
     let id = r.id()?;
     let target = match r.u8()? {
         0 => AutomationTarget::MasterVolume,
         1 => AutomationTarget::TrackVolume(r.id()?),
         2 => AutomationTarget::TrackPan(r.id()?),
+        3 => {
+            let track = r.id()?;
+            let key = r.u8()?;
+            if key >= 128 {
+                return Err(r.damaged());
+            }
+            AutomationTarget::DrumVolume(track, key)
+        }
         _ => return Err(r.damaged()),
     };
     let count = r.u32()? as usize;
@@ -155,7 +173,27 @@ pub fn decode_automation(bytes: &[u8]) -> Result<StoredLane> {
         });
     }
     r.finish()?;
+    if version == 1 && !matches!(target, AutomationTarget::TrackPan(_)) {
+        silence_held(&mut points);
+    }
     Ok(StoredLane { id, target, points })
+}
+
+/// Where a version 1 lane holds its bottom, it was silent, and is again. Where a curve leads
+/// down to it or up from it the point stays at -60 dB, a thousandth of the full level: moving
+/// it would change how fast the whole fade goes.
+fn silence_held(points: &mut [StoredPoint]) {
+    let silent: Vec<bool> = (points.iter()).map(|p| p.value <= OLD_SILENCE_DB).collect();
+    // Whether the value holds from point `i` to the next.
+    let holds = |i: usize, points: &[StoredPoint]| {
+        points[i].shape == CurveShape::Step || silent.get(i + 1).is_none_or(|next| *next)
+    };
+    for i in 0..points.len() {
+        let before = i == 0 || silent[i - 1] || points[i - 1].shape == CurveShape::Step;
+        if silent[i] && before && holds(i, points) {
+            points[i].value = VOLUME_MIN_DB;
+        }
+    }
 }
 
 #[cfg(test)]
@@ -190,6 +228,7 @@ mod tests {
         for target in [
             AutomationTarget::MasterVolume,
             AutomationTarget::TrackVolume(id(7)),
+            AutomationTarget::DrumVolume(id(7), 42),
         ] {
             let lane = StoredLane {
                 id: id(8),
@@ -198,6 +237,46 @@ mod tests {
             };
             assert_eq!(decode_automation(&encode_automation(&lane)), Ok(lane));
         }
+    }
+
+    #[test]
+    fn an_old_lane_is_silent_where_it_held_the_bottom() {
+        use CurveShape::{Linear, Step};
+        let read = |target, version, points: &[(f32, CurveShape)]| -> Vec<f32> {
+            let lane = StoredLane {
+                id: id(1),
+                target,
+                points: (points.iter().zip(2..))
+                    .map(|(&(value, shape), n)| StoredPoint {
+                        id: id(n),
+                        bar: id(n + 100),
+                        offset: Rational::ZERO,
+                        value,
+                        shape,
+                    })
+                    .collect(),
+            };
+            let mut bytes = encode_automation(&lane);
+            bytes[0] = version;
+            let lane = decode_automation(&bytes).unwrap();
+            lane.points.iter().map(|p| p.value).collect()
+        };
+        let volume = AutomationTarget::TrackVolume(id(7));
+        let gap = [(0.0, Step), (-60.0, Step), (-3.0, Step)];
+        assert_eq!(read(volume, 1, &gap), [0.0, -100.0, -3.0]);
+        assert_eq!(read(volume, 2, &gap), [0.0, -60.0, -3.0]);
+        assert_eq!(read(AutomationTarget::MasterVolume, 1, &gap)[1], -100.0);
+        // Silent throughout, whatever the shape between.
+        let flat = [(-60.0, Linear), (-60.0, Linear)];
+        assert_eq!(read(volume, 1, &flat), [-100.0, -100.0]);
+        // A fade keeps its shape at both ends.
+        let out = [(0.0, Linear), (-60.0, Step)];
+        assert_eq!(read(volume, 1, &out), [0.0, -60.0]);
+        let into = [(-60.0, Linear), (0.0, Step)];
+        assert_eq!(read(volume, 1, &into), [-60.0, 0.0]);
+        // A pan has no silence.
+        let pan = AutomationTarget::TrackPan(id(7));
+        assert_eq!(read(pan, 1, &gap), [0.0, -60.0, -3.0]);
     }
 
     #[test]
@@ -219,7 +298,7 @@ mod tests {
         more.push(0);
         assert!(decode_automation(&more).is_err());
         let mut newer = bytes.clone();
-        newer[0] = 2;
+        newer[0] = LANE_VERSION + 1;
         assert!(matches!(
             decode_automation(&newer),
             Err(DecodeError::NewerVersion { .. })

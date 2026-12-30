@@ -150,3 +150,76 @@ fn the_inserts_go_with_their_tracks_when_tracks_change_places() {
     );
     assert_eq!(inserts.export().len(), 3);
 }
+
+/// The amp delays its sound: on a track the sequence starts early for it, on a bus or
+/// the master nothing can, so there the graph has to know.
+#[test]
+fn an_amp_on_a_bus_or_the_master_tells_the_graph_its_delay() {
+    use crate::AmpSettings;
+    use crate::inserts::Inserts;
+
+    let mut inserts = Inserts::new();
+    let mut reported = |channel| {
+        let amp = AmpSettings::preset(amp::Preset::Crunch);
+        let insert = inserts.load_amp(channel, 0, amp, 48_000).unwrap();
+        let frames = insert.processor.latency_frames();
+        (frames, insert.latency, inserts.latency(channel))
+    };
+    let (_, latency, _) = reported(audio::BUS_BASE);
+    assert!(latency > 0);
+    for channel in [audio::BUS_BASE + 1, audio::MASTER] {
+        assert_eq!(reported(channel).0, Some(latency));
+    }
+    let (frames, _, lead) = reported(0);
+    assert_eq!((frames, lead), (Some(0), latency as usize));
+}
+
+/// Effects on an instrument's separate output that is switched on while the music plays: they
+/// were parked when the engine started without that strip, and go in with it.
+#[test]
+fn effects_on_a_strip_switched_on_while_playing_go_in_with_it() {
+    use crate::AmpSettings;
+    use audio::{FakeDevice, FakeOutputs};
+
+    let score = engine::demo::score();
+    let device = FakeDevice::new("speakers", "The speakers", 48_000);
+    let request = OutputRequest {
+        fake: Some(FakeOutputs::new(vec![device])),
+        ..OutputRequest::default()
+    };
+    let mut player = Player::new(super::swells::sine_font(), request);
+    let tracks = score.tracks.len();
+    let strip = audio::BUS_BASE + 16;
+    let ids = [amp::Preset::Clean, amp::Preset::Crunch].map(|preset| {
+        player
+            .add_amp(tracks, strip, usize::MAX, AmpSettings::preset(preset))
+            .unwrap()
+    });
+    player.play(&score, 0, &soundfont()).unwrap();
+    let parked = |player: &mut Player| {
+        let parked = player.inserts.take_parked(strip);
+        let ids: Vec<u64> = parked.iter().map(|i| i.id).collect();
+        parked.into_iter().for_each(|i| player.inserts.park(i));
+        ids
+    };
+    assert_eq!(parked(&mut player), ids);
+    let routes = audio::Routing {
+        buses: vec![(strip, 1.0, 1.0)],
+        returns: vec![(strip, 0, 0, false)],
+        ..Default::default()
+    };
+    let plan = routes.compile(tracks + 1).unwrap();
+    assert!(player.change_routing(plan, routes));
+    assert!(parked(&mut player).is_empty(), "in the engine now");
+    // The playhead counts what they delay the music by.
+    let late: u64 = player.inserts.latency(strip) as u64;
+    assert!(late > 0);
+    let started = std::time::Instant::now();
+    while player.engine.as_ref().unwrap().delay() != late {
+        assert!(started.elapsed().as_secs() < 10, "the engine never said");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    // And back here with the others when the engine goes.
+    player.release_engine();
+    assert_eq!(parked(&mut player), ids);
+}

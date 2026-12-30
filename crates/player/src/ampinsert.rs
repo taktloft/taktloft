@@ -220,9 +220,14 @@ const RING: usize = 4;
 
 impl AmpHandle {
     /// A new amp insert at `rate`: the handle, and the processor for the graph.
+    ///
+    /// `reports`: whether the graph is told the amp's latency, to line the other channels up
+    /// with it. Not on a track: there the sequence starts early instead
+    /// ([`crate::inserts::Inserts::latency`]).
     pub(crate) fn new(
         settings: AmpSettings,
         rate: u32,
+        reports: bool,
     ) -> Result<(AmpHandle, AmpProcessor), String> {
         let unit = Unit::new(&settings, rate)?;
         let latency = unit.amp.latency();
@@ -230,6 +235,7 @@ impl AmpHandle {
         let (to_audio, incoming) = rtrb::RingBuffer::new(RING);
         let (outgoing, from_audio) = rtrb::RingBuffer::new(RING);
         let processor = AmpProcessor {
+            reports,
             unit,
             fading: None,
             faded: 0,
@@ -289,6 +295,8 @@ impl AmpHandle {
 
 /// The amp insert on the audio thread.
 pub(crate) struct AmpProcessor {
+    /// Whether the graph is told the latency (see [`AmpHandle::new`]).
+    reports: bool,
     unit: Box<Unit>,
     /// The amp of the preset before, while the crossfade runs.
     fading: Option<Box<Unit>>,
@@ -305,6 +313,15 @@ pub(crate) struct AmpProcessor {
 }
 
 impl Processor for AmpProcessor {
+    // On a track the guitar sequence already starts early by the cabinet delay.
+    fn latency_frames(&self) -> Option<u32> {
+        Some(if self.reports {
+            self.unit.amp.latency() as u32
+        } else {
+            0
+        })
+    }
+
     fn name(&self) -> &str {
         AMP_NAME
     }
@@ -405,7 +422,7 @@ mod tests {
     #[test]
     fn the_insert_is_the_amp_and_changes_without_allocating() {
         let settings = AmpSettings::preset(Preset::Crunch);
-        let (mut handle, mut processor) = AmpHandle::new(settings, 48_000).unwrap();
+        let (mut handle, mut processor) = AmpHandle::new(settings, 48_000, false).unwrap();
         let input = tone(24_000);
         let out = render(&mut processor, &input);
         let mut amp = BuiltinAmp::new(Preset::Crunch, 48_000).unwrap();

@@ -9,6 +9,8 @@
 #   synth with the vendored RustySynth) under AddressSanitizer, on nightly Rust with the
 #   standard library rebuilt instrumented. The plugins tests host the test plugin
 #   (tools/testplugin) for real. Leaks count as failures (LeakSanitizer).
+# - asan-windows: the shared memory between the app and its plugin processes, which only
+#   exists there (crates/plugins/src/isolated), under AddressSanitizer.
 # - miri: the modules whose `unsafe` is pure Rust (no foreign calls): the audio worker pool
 #   and the host's VST3 COM objects. Miri also finds data races and aliasing errors.
 # - kani: the proof harnesses (`#[cfg(kani)] mod proofs`) of the pure functions behind the
@@ -122,6 +124,34 @@ jobs:
           TAKTLOFT_TEST_CLAP="$RUNNER_TEMP/clap/Taktloft Test Gain.clap"
           cargo test -Zbuild-std --target x86_64-unknown-linux-gnu
           -p plugins -p audio -p amp -p synth
+
+  asan-windows:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.unsafe != 'false' }}
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      RUSTFLAGS: -Zsanitizer=address
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: asan-windows
+          save-if: ${{ github.event_name != 'pull_request' }}
+      # The sanitizer's runtime is Visual Studio's; its DLL lies beside the compiler.
+      - name: Tests under AddressSanitizer
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $dll = Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\clang_rt.asan_dynamic-x86_64.dll" | Select-Object -Last 1
+          if (-not $dll) { throw "no AddressSanitizer runtime in $vs" }
+          $env:PATH = "$($dll.DirectoryName);$env:PATH"
+          # Every isolated:: test; none found must not pass for tested.
+          cargo test --target x86_64-pc-windows-msvc -p plugins --lib isolated 2>&1 | Tee-Object -Variable log
+          $code = $LASTEXITCODE
+          if ($code -ne 0) { exit $code }
+          if (-not ($log -match 'test result: ok\. [1-9]')) { throw "no test ran" }
 
   miri:
     needs: changes
