@@ -164,3 +164,16 @@ fn fingers_are_read_and_written() {
         assert_eq!((issues, finger(&score)), (1, None), "{text}");
     }
 }
+
+#[test]
+fn a_pedal_too_short_for_a_mark_is_reported() {
+    // One whole note in both hands, so there is no beat where the pedal comes up again.
+    let whole = piano(0, &(pedal("start", 0) + &pedal("stop", 1)), "", "");
+    let quarters = "<note><pitch><step>C</step><octave>3</octave></pitch>\
+                    <duration>1</duration><voice>5</voice><type>quarter</type>\
+                    <staff>2</staff></note>";
+    let whole = whole.replacen(&quarters.repeat(4), "", 1);
+    let import = io_musicxml::import_text(&whole).unwrap();
+    assert_eq!(marks(&import.score), []);
+    assert_eq!(import.report.count(ImportIssue::Pedal), 1);
+}

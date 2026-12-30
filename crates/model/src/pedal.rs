@@ -7,8 +7,8 @@
 //! track: it can be on any beat of any of its staves. Marks of beats that start together are
 //! one ([`Pedal::with`]), and what a mark means depends on whether the pedal is down where it
 //! stands ([`Pedal::from`]): marks that make no sense there (a lift while it is up) do nothing.
-//! The score, playback and the exports all read the marks through [`Score::pedals_in`]
-//! and [`Pedal::from`], so they can't disagree.
+//! The score, playback and the exports all read the marks with these rules. A bar with a simile
+//! sign has no marks itself: it is played with those of the bar it repeats, as with its notes.
 
 use timing::Rational;
 
@@ -142,11 +142,14 @@ impl Score {
 /// is down from then on), as marks on the beats of a track: each on the beat that starts
 /// nearest, for files that have the pedal beside the notes; what is nearest to the end of the
 /// song needs no mark, since the pedal comes up there. `lengths` are those of the bars.
+///
+/// Returns how many times the pedal was pressed without a trace in the marks, because it came up
+/// again before another beat was nearer (or was pressed at the end of the song).
 pub fn write_pedal(
     staves: &mut [Staff],
     lengths: &[Rational],
     moves: impl IntoIterator<Item = (usize, Rational, bool)>,
-) {
+) -> usize {
     let mut starts = vec![Rational::ZERO];
     for &length in lengths {
         starts.push(starts.last().copied().unwrap_or(Rational::ZERO) + length);
@@ -180,6 +183,9 @@ pub fn write_pedal(
     let mut down = false;
     // The beat of the last move, and whether the pedal was down before the moves there.
     let mut last: Option<(usize, bool)> = None;
+    // The beat where the pedal that is down was pressed, and the pedals that came up there.
+    let mut pressed: Option<usize> = None;
+    let mut lost = 0;
     for (bar, offset, to) in moves {
         let Some(at) = start_of(bar).map(|start| start + offset) else {
             continue;
@@ -194,6 +200,11 @@ pub fn write_pedal(
             _ => down,
         };
         last = Some((place, was_down));
+        if to {
+            pressed = pressed.or(Some(place));
+        } else if pressed.take() == Some(place) {
+            lost += 1;
+        }
         down = to;
         if let Some(mark) = marks.get_mut(place) {
             *mark = match (was_down, down) {
@@ -209,6 +220,7 @@ pub fn write_pedal(
             beat.marks.pedal = mark;
         }
     }
+    lost + usize::from(pressed == Some(times.len() - 1))
 }
 
 fn distance(a: Rational, b: Rational) -> Rational {
@@ -451,6 +463,32 @@ mod tests {
             [N; 8]
         );
         assert_eq!(written(&[(0, at(1), false), (7, at(0), true)]), [N; 8]);
+    }
+
+    #[test]
+    fn pedals_that_leave_no_mark_are_counted() {
+        let late = Rational::new(1, 32);
+        let lost = |moves: &[(usize, Rational, bool)]| {
+            let mut staves = [staff(&[&[N; 4], &[N; 4]])];
+            write_pedal(&mut staves, &[at(4), at(4)], moves.iter().copied())
+        };
+        let short = [(0, at(1), true), (0, at(1) + late, false)];
+        assert_eq!(lost(&short), 1);
+        // Two of them, and one that is held.
+        let more = [(0, at(2), true), (0, at(2) + late, false)];
+        let held = [(1, at(0), true), (1, at(1), false)];
+        assert_eq!(lost(&[short, more, held].concat()), 2);
+        assert_eq!(lost(&held), 0);
+        // A change isn't one, and neither is a second press or a lift while it is up.
+        let change = [(0, at(0), true), (0, at(1), false), (0, at(1) + late, true)];
+        assert_eq!(lost(&change), 0);
+        let again = [(0, at(0), true), (0, at(1), true), (0, at(1) + late, false)];
+        assert_eq!(lost(&again), 0);
+        assert_eq!(lost(&[(0, at(1), false)]), 0);
+        // Pressed at the end of the song, with and without a lift.
+        let end = [(1, at(4) - late, true), (1, at(4), false)];
+        assert_eq!((lost(&end), lost(&end[..1])), (1, 1));
+        assert_eq!(lost(&[(1, at(3), true)]), 0);
     }
 
     #[test]

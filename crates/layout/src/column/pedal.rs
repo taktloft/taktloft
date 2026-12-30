@@ -136,7 +136,8 @@ impl Builder<'_, '_> {
                 self.display.glyph(glyph, left, y, SIZE, color::INK);
                 taken = x + glyph.width() * SIZE + SIGN_GAP;
             };
-            let start = at - EDGE;
+            // Marks closer together than the signs are wide move to the right.
+            let start = (at - EDGE).max(room);
             match mark {
                 Pedal::Down => put(sign, start),
                 Pedal::Up => put(star, start),

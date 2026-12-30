@@ -293,7 +293,8 @@ impl Importer<'_> {
         }
         if of.has_pedal() {
             let lengths: Vec<Rational> = self.song.bars.iter().map(|bar| bar.length).collect();
-            model::write_pedal(staves, &lengths, moves);
+            let lost = model::write_pedal(staves, &lengths, moves);
+            self.report.add_many(ImportIssue::Pedal, lost);
         } else if !moves.is_empty() {
             self.report.add(ImportIssue::Pedal);
         }

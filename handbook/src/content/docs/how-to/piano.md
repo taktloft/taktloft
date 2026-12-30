@@ -27,7 +27,7 @@ presses it; where it is down, it renews it, then lifts it. Once more takes the m
 
 **For several bars at once**, select them and press <kbd>Shift</kbd>+<kbd>P</kbd>: the pedal is held
 from the first beat to the end of the selection and renewed at every bar. Press it again to take
-all of that away. Where the harmony changes inside a bar, add **Renew the pedal** there.
+all of that away. Inside a longer pedal, what follows the selection stays held. Where the harmony changes inside a bar, add **Renew the pedal** there.
 
 What you play while the pedal is down rings on until it is renewed or lifted. You hear it with
 every sound of the track, plugins too: they get it as MIDI controller 64. The pedal also stays down
@@ -58,5 +58,5 @@ voices in a staff have theirs on the outside. Fingering changes nothing you hear
 | MuseScore | Opened | Opened |
 | Guitar Pro | Left out when you save | Left out when you save |
 
-Taktloft puts the marks of a file on the nearest beat. A message tells you when something had to be
-left out.
+Taktloft puts the marks of a file on the nearest beat. A pedal that comes up again before another
+beat is nearer leaves no mark. A message tells you when something had to be left out.

@@ -104,7 +104,8 @@ impl<'a> Beats<'a> {
     }
 
     /// Holds the pedal from `start` to `end`, renewed where a bar starts; or, if it is pressed
-    /// at `start` already, takes the marks in between away.
+    /// at `start` already, takes the marks in between away. What follows stays as it was: a pedal
+    /// that was down at `end` isn't lifted there.
     fn toggle_range(&self, start: Rational, end: Rational, prefer: &[BeatRef]) -> Vec<Op> {
         let held = self.down_before(start);
         let on = !self.at(start).is_some_and(Pedal::is_down);
@@ -136,7 +137,9 @@ impl<'a> Beats<'a> {
         };
         let written = self.marks.iter().find(|mark| mark.0 == next);
         match written.map(|mark| mark.1) {
-            None if on => ops.extend(self.set(next, Some(Pedal::Up), &[])),
+            None if on && !self.down_before(next) => {
+                ops.extend(self.set(next, Some(Pedal::Up), &[]))
+            }
             Some(Pedal::Up) if !on && !held => ops.extend(self.set(next, None, &[])),
             _ => {}
         }

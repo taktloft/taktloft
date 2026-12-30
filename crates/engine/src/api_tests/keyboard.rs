@@ -156,6 +156,25 @@ fn a_selection_is_held_and_renewed_at_every_bar() {
 }
 
 #[test]
+fn a_selection_inside_a_longer_pedal_leaves_what_follows_down() {
+    let (mut engine, piano) = piano();
+    let code = EditCode::ToggleBeatEffect;
+    let long = range(&engine, piano, &[1], (0, 0), (2, 1));
+    press_on(&mut engine, code, PEDAL, &long);
+    let before = marks(&engine, piano);
+    let inside = range(&engine, piano, &[1], (1, 1), (1, 2));
+    press_on(&mut engine, code, PEDAL, &inside);
+    let mut expected = before.clone();
+    expected.push((1, 1, 1, Change));
+    expected.sort_by_key(|mark| (mark.1, mark.2));
+    let mut now = marks(&engine, piano);
+    now.sort_by_key(|mark| (mark.1, mark.2));
+    assert_eq!(now, expected);
+    press_on(&mut engine, code, PEDAL, &inside);
+    assert_eq!(marks(&engine, piano), before);
+}
+
+#[test]
 fn a_pedal_to_the_end_of_the_song_has_no_lift() {
     let (mut engine, piano) = piano();
     let last = engine.document().score().master_bars.len() - 1;

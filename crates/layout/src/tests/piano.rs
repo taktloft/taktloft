@@ -260,3 +260,30 @@ fn a_grace_notes_finger_is_small() {
     };
     assert!(size(Smufl::Fingering2) < size(Smufl::Fingering3));
 }
+
+#[test]
+fn classic_signs_on_quick_notes_stand_side_by_side() {
+    let mut score = piano(1);
+    let mut ids = IdGen::new(77);
+    let quick = |ids: &mut IdGen| {
+        let note = NotePitch::Pitched { midi: 76 };
+        beat(ids, NoteValue::ThirtySecond, &[note])
+    };
+    let beats = (0..32).map(|_| quick(&mut ids)).collect();
+    score.tracks[0].staves[1].bars[0].voices[0].beats = beats;
+    for (beat, pedal) in [Down, Up, Down, Change, Up].into_iter().enumerate() {
+        mark(&mut score, (1, 0, beat), Some(pedal));
+    }
+    let choice = model::Choice::PedalMarks;
+    score.stylesheet.set_choice(choice, "classic");
+    let layout = all_columns(&score);
+    let y = layout.lanes()[1].pedal.unwrap();
+    let glyphs = layout.column(0).unwrap().display.glyphs.iter();
+    let signs: Vec<_> = glyphs.filter(|g| g.y == y).collect();
+    assert_eq!(signs.len(), 5);
+    for pair in signs.windows(2) {
+        let right = pair[0].x + pair[0].glyph.metrics().bbox[2] * pair[0].size;
+        let left = pair[1].x + pair[1].glyph.metrics().bbox[0] * pair[1].size;
+        assert!(right < left, "{right} {left}");
+    }
+}

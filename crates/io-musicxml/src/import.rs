@@ -410,7 +410,8 @@ fn track(
         moves.extend(measure.pedal.iter().map(|&(at, down)| (index, at, down)));
     }
     if instrument.has_pedal() {
-        model::write_pedal(&mut staves, &bars.lengths, moves);
+        let lost = model::write_pedal(&mut staves, &bars.lengths, moves);
+        report.add_many(ImportIssue::Pedal, lost);
     } else {
         report.add_many(ImportIssue::Pedal, moves.len());
         // Those of a guitarist's left hand mean something else.

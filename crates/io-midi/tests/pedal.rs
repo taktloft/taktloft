@@ -66,6 +66,13 @@ fn a_foot_that_comes_down_late_renews_the_pedal() {
 }
 
 #[test]
+fn a_pedal_too_short_for_a_mark_is_reported() {
+    let values = [(0, 127), (20, 0), (96, 127), (192, 0)];
+    let marks = vec![(1, Pedal::Down), (2, Pedal::Up)];
+    assert_eq!(read(0, &values), (marks, 1));
+}
+
+#[test]
 fn a_guitar_has_no_pedal() {
     assert_eq!(read(25, &[(0, 127), (192, 0)]), (vec![], 1));
     assert_eq!(read(25, &[(0, 0), (192, 0)]), (vec![], 0));
