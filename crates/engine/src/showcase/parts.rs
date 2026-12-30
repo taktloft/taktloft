@@ -60,12 +60,13 @@ pub fn voice() -> String {
 }
 
 const CHORUS_WORDS: &str = "Burn, burn the qui-et, light up the dead of the night _ _ \
-    Call it a ri-ot, we'll be the ones set a-light _ _ ";
+    Call it a ri-ot, we'll be the ones set a-light _ _";
 
 /// The words: the bar they start at, the lyric line (the pass of the repeat) and the text.
+/// One word or syllable per sung note; `_` holds the one before it for another note.
 pub fn lyrics() -> Vec<(usize, usize, String)> {
     let line = |bar, line, text: &str| (bar, line, text.to_string());
-    let pre = "You say keep it down, keep it down But my heart's too loud for this town ";
+    let pre = "You say keep it down, keep it down But my heart's too loud for this town";
     let from_verse = |verse: &str| format!("{verse} {pre} {CHORUS_WORDS}");
     vec![
         line(
@@ -83,7 +84,7 @@ pub fn lyrics() -> Vec<(usize, usize, String)> {
             0,
             &from_verse(
                 "Lip-stick on the mir-ror, rust on the strings \
-                 Cheap gui-tar and heav-en knows what it brings \
+                 Bro-ken amp and heav-en knows what it brings \
                  Spend it like the mon-ey nev-er runs dry \
                  Kiss me like a cho-rus, nev-er ask why",
             ),
