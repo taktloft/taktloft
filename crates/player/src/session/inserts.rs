@@ -362,12 +362,12 @@ impl Session {
         self.player.as_ref()?.inserts().amp(id)
     }
 
-    /// Brings the built-in amps to what the song's mixer (after an undo or redo) has: the
+    /// Brings the built-in amps of `chains` (`None`: the master) to what the song's mixer (after an undo or redo) has: the
     /// n-th amp of a chain gets the n-th amp's settings there, and amps that the song has
     /// more or fewer of than the player are added (at their place in the chain) or removed
     /// (from the end), as when a change of instrument took the amp away or gave it (#523).
     /// Plugin inserts stay as they are. Returns whether anything changed.
-    pub fn sync_amps(&mut self, score: &Score) -> bool {
+    pub fn sync_amps(&mut self, score: &Score, chains: &[Option<model::Id>]) -> bool {
         let Some(player) = &mut self.player else {
             return false;
         };
@@ -376,7 +376,7 @@ impl Session {
         let channels = (0..tracks)
             .map(|t| (t, Some(score.tracks[t].id)))
             .chain([(MASTER, None)]);
-        for (track, id) in channels {
+        for (track, id) in channels.filter(|(_, id)| chains.contains(id)) {
             // The wanted amps with their place in the chain.
             let wanted: Vec<(usize, AmpSettings)> = score
                 .mixer

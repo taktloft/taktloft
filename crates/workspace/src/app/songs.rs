@@ -364,7 +364,9 @@ fn suggested_name(song: &Workspace) -> String {
 /// (the save dialog). A Guitar Pro song is saved as a Taktloft file; the original is never
 /// written to. Answers `{"status": "saved" | "cancelled", "name", "path"}`.
 pub fn save(app: &Arc<App>, request: &Request) -> Answer {
-    // The plugins' state is part of the file.
+    // The plugins' state is part of the file. (The song first: `App::start` loads it with the
+    // player held.)
+    drop(app.front());
     app.save_player(&mut lock(&app.player));
     let chosen = request.text("name");
     let as_new = request.flag("asNew").unwrap_or(false) || chosen.is_some();

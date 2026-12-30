@@ -215,6 +215,10 @@ fn in_step(app: &App) -> bool {
 
 /// The demo song with a SoundFont, which the effects and the routing need.
 fn app_with_sounds(name: &str) -> Arc<App> {
+    app_with_sounds_and(name, Box::new(Quiet))
+}
+
+fn app_with_sounds_and(name: &str, host: Box<dyn Host>) -> Arc<App> {
     let file = format!("taktloft-{name}-{}.sf2", std::process::id());
     let font = std::env::temp_dir().join(file);
     std::fs::write(&font, testgen::sine_soundfont()).unwrap();
@@ -227,7 +231,7 @@ fn app_with_sounds(name: &str) -> Arc<App> {
         test_song: true,
         ..Options::default()
     };
-    let app = Arc::new(App::new(options, Box::new(Quiet)));
+    let app = Arc::new(App::new(options, host));
     assert_eq!(app.start(None, true), None);
     lock(&app.player).wait_for_font().unwrap();
     std::fs::remove_file(font).unwrap();
@@ -629,23 +633,165 @@ fn what_comes_right_after_an_undo_of_an_amp_keeps_it_undone() {
         edit(&app, engine::edit::EditCode::Redo);
         assert_eq!(gain(ask("inserts", json!({}))), first);
     }
-    // Without following: what the player still has to tell isn't written over the undo.
-    let held = |app: &App| {
+}
+
+/// The amps' settings in the song's chain of `track`, and the track's sound.
+fn held_sound(app: &App, track: usize) -> (Vec<Option<model::AmpSpec>>, Option<String>) {
+    let score = app.score().unwrap();
+    let id = score.tracks[track].id;
+    let amps = score.mixer.chain(Some(id)).iter().map(|i| i.amp.clone());
+    (
+        amps.collect(),
+        score.mixer.sound(id).map(|s| s.kind.clone()),
+    )
+}
+
+/// An undo of an amp on one track while a command changes another: neither is lost, whether
+/// the command has told the song yet or another song comes to the front.
+#[test]
+fn an_undo_and_a_change_of_another_track_at_once_both_stay() {
+    for leave in [false, true] {
+        let app = app_with_sounds("both");
+        let ask = |name: &str, args: Value| value(run(&app, name, args).unwrap());
+        let amp =
+            |track: usize| json!({"track": track, "plugin": "builtin:amp", "preset": "clean"});
+        ask("set_sound", json!({"track": 1, "kind": "guitar"}));
+        let inserts = ask("insert_add", amp(0));
+        let id = inserts["tracks"][0].as_array().unwrap().last().unwrap()["id"].clone();
+        let before = held_sound(&app, 0);
+        ask(
+            "insert_change",
+            json!({"id": id, "action": "amp", "gain": 9.5}),
+        );
+        assert_ne!(held_sound(&app, 0), before);
+        let amps = held_sound(&app, 1).0.len();
+
+        // What a command does while it holds the player, and an undo in the middle of it.
+        let mut player = lock(&app.player);
         let score = app.score().unwrap();
-        let chain = score.mixer.chain(Some(score.tracks[0].id)).to_vec();
-        chain.last().unwrap().amp.clone()
+        let soundfont = player::SoundChoice::parse("soundfont", None).unwrap();
+        player.set_track_sound(&score, 1, soundfont).unwrap();
+        player
+            .add_insert(&score, Some(1), None, "builtin:amp", Some("clean"))
+            .unwrap();
+        edit(&app, engine::edit::EditCode::Undo);
+        assert!(!app.tell_song(&mut player), "not written over the undo");
+        assert_eq!(held_sound(&app, 0), before);
+        if leave {
+            app.save_player(&mut player);
+            drop(player);
+        } else {
+            drop(player);
+            app.follow();
+        }
+        assert_eq!(held_sound(&app, 0), before, "undone");
+        let (now, sound) = held_sound(&app, 1);
+        assert_eq!((now.len(), sound.as_deref()), (amps + 1, Some("soundfont")));
+    }
+}
+
+/// Closing the window or saving before the song has loaded waits for it, without the player,
+/// which loading needs.
+#[test]
+fn closing_or_saving_before_the_song_has_loaded_doesnt_hang() {
+    let early: [fn(&Arc<App>); 2] = [
+        |app| {
+            app.closing();
+        },
+        |app| {
+            run(app, "save", json!({})).unwrap();
+        },
+    ];
+    for early in early {
+        let options = Options {
+            soundfont: Some("no-soundfont.sf2".into()),
+            kit: Some("no-kit.zip".into()),
+            test_song: true,
+            ..Options::default()
+        };
+        let app = Arc::new(App::new(options, Box::new(Quiet)));
+        let (done, finished) = std::sync::mpsc::channel();
+        for start in [false, true] {
+            let (app, done) = (Arc::clone(&app), done.clone());
+            std::thread::spawn(move || {
+                if start {
+                    app.start(None, true);
+                } else {
+                    early(&app);
+                }
+                done.send(()).unwrap();
+            });
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        for _ in 0..2 {
+            let waited = finished.recv_timeout(Duration::from_secs(20));
+            assert_eq!(waited, Ok(()), "hangs");
+        }
+    }
+}
+
+/// Everything else that uses the song and the player together lets it follow first.
+#[test]
+fn the_mixer_the_output_and_preparing_follow_the_tracks_first() {
+    let app = app_with_sounds("first");
+    let after_a_move = |what: &str, run: &dyn Fn()| {
+        move_second_track_up(&app);
+        assert!(!in_step(&app));
+        run();
+        assert!(in_step(&app), "{what}");
     };
-    app.with_engine(|e| e.take_mixer_changed()).unwrap();
-    let mut player = lock(&app.player);
-    let louder = player::MixUpdate {
-        volume_db: Some(-20.0),
-        ..Default::default()
-    };
-    player.set_mixer(&app.score().unwrap(), Some(0), &louder);
+    after_a_move("mixer", &|| {
+        run(&app, "mixer", json!({})).unwrap();
+    });
+    after_a_move("set_audio_output", &|| {
+        run(&app, "set_audio_output", json!({})).unwrap();
+    });
+    after_a_move("prepare_playback", &|| {
+        app.prepare_now(app.latest_open.load(Ordering::SeqCst));
+    });
+    // The device is gone while the music plays.
+    run(&app, "play", json!({"bar": 0})).unwrap();
+    let outputs = app.options.fake_outputs.as_ref().unwrap();
+    outputs.plug(FakeDevice::new("b", "Headphones", 48_000));
+    assert!(outputs.unplug("a"));
+    after_a_move("the lost output", &|| {
+        let start = Instant::now();
+        while !in_step(&app) && start.elapsed() < Duration::from_secs(10) {
+            let _ = run(&app, "playback", json!({}));
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    });
+}
+
+/// An edit while music plays is cued into it.
+#[test]
+fn an_edit_is_cued_into_the_music() {
+    static CUED: AtomicBool = AtomicBool::new(false);
+    struct Listens;
+    impl Host for Listens {
+        fn print(&self, line: &str) {
+            if line.starts_with("edit cued into the music") {
+                CUED.store(true, Ordering::SeqCst);
+            }
+        }
+        fn save_path(&self, _: &SaveAsk<'_>) -> Result<Option<PathBuf>, Failure> {
+            Ok(None)
+        }
+        fn export_folder(&self, _: Option<&Path>) -> Result<Option<PathBuf>, Failure> {
+            Ok(None)
+        }
+        fn open_export(&self, _: &Path, _: OpenExport) -> Result<(), Failure> {
+            Ok(())
+        }
+    }
+    let app = app_with_sounds_and("cue", Box::new(Listens));
     edit(&app, engine::edit::EditCode::Undo);
-    let undone = held(&app);
-    app.tell_song(&mut player);
-    assert_eq!(held(&app), undone);
-    drop(player);
-    assert_eq!(gain(ask("inserts", json!({}))), before);
+    run(&app, "play", json!({"bar": 0})).unwrap();
+    CUED.store(false, Ordering::SeqCst);
+    edit(&app, engine::edit::EditCode::Undo);
+    let start = Instant::now();
+    while !CUED.load(Ordering::SeqCst) {
+        assert!(start.elapsed() < Duration::from_secs(20), "not cued");
+        std::thread::sleep(Duration::from_millis(5));
+    }
 }

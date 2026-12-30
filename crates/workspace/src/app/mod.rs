@@ -120,7 +120,10 @@ enum Step {
     /// The tracks changed places ([`Workspace::for_player`]).
     Tracks(Box<(model::Score, Option<player::SavedSong>)>),
     /// An undo changed the mixer ([`Workspace::mixer_for_player`]).
-    Mixer(Box<(model::Score, HashMap<model::BlobHash, Vec<u8>>)>),
+    Mixer(
+        engine::MixerChanges,
+        Box<(model::Score, HashMap<model::BlobHash, Vec<u8>>)>,
+    ),
     Done,
 }
 
@@ -431,26 +434,36 @@ impl App {
     }
 
     /// [`App::sync_song`] for who holds the player: nothing can come between a change of the
-    /// player and its way into the song.
-    fn tell_song(&self, player: &mut player::Session) {
-        if let Some(changed) = player.take_changed() {
-            self.write_settings(player, &changed);
+    /// player and its way into the song. False if the song has moved on: the player is to
+    /// follow it and tell again.
+    fn tell_song(&self, player: &mut player::Session) -> bool {
+        match player.take_changed() {
+            Some(changed) => self.write_settings(player, &changed),
+            None => true,
         }
     }
 
     /// The plugins' state and all other settings of the player go into the song. Also with the
     /// tabs held.
     fn save_player(&self, player: &mut player::Session) {
-        // An edit just before can have changed the tracks.
-        let _ = self.follow_song(player, &mut |_| ());
-        player.save_settings();
-        self.tell_song(player);
+        // An edit just before can have changed the tracks or the mixer, and so can one while
+        // the plugins say their state: then it is told again. (Not without end, if edits come
+        // faster than that.)
+        for _ in 0..5 {
+            if !matches!(self.follow_song(player, &mut |_| ()), Ok(true)) {
+                break;
+            }
+            player.save_settings();
+            if self.tell_song(player) {
+                break;
+            }
+        }
     }
 
     /// Writes the player's settings `changed` into the song if it is the player's and has the
     /// tracks the player knows, and no undo has just changed its mixer (this would undo the
     /// undo); otherwise the player tells them again after it has followed.
-    fn write_settings(&self, session: &mut player::Session, changed: &player::SavedSong) {
+    fn write_settings(&self, session: &mut player::Session, changed: &player::SavedSong) -> bool {
         let written = self.with_song(|song| {
             let tracks = &song.engine.document().score().tracks;
             let same = lock(&self.in_player).as_deref() == Some(song.id())
@@ -464,6 +477,7 @@ impl App {
         if written == Ok(false) {
             session.untold();
         }
+        written == Ok(true)
     }
 
     /// After an edit, an undo or a redo: the player follows the song ([`App::follow_song`]),
@@ -550,7 +564,8 @@ impl App {
     /// - The tracks changed places (one was added above others, moved or removed, #579): the
     ///   settings follow their tracks, and the music stops (its graph is for the old order).
     /// - An undo or redo changed the song's mixer (an amp's settings, #382; the sound and amp
-    ///   of a track whose instrument changed, #523): the player takes them from the song.
+    ///   of a track whose instrument changed, #523): the player takes these from the song and
+    ///   keeps the rest, which may be newer than the song's.
     fn follow_song(
         &self,
         player: &mut player::Session,
@@ -566,8 +581,8 @@ impl App {
                 if player.tracks_changed(&ids) {
                     return Step::Tracks(Box::new(song.for_player()));
                 }
-                if song.engine.take_mixer_changed() {
-                    return Step::Mixer(Box::new(song.mixer_for_player()));
+                if let Some(changes) = song.engine.take_mixer_changed() {
+                    return Step::Mixer(changes, Box::new(song.mixer_for_player()));
                 }
                 read(song);
                 Step::Done
@@ -580,10 +595,10 @@ impl App {
                     let (score, saved) = *song;
                     player.follow_tracks(&score, saved);
                 }
-                Step::Mixer(song) => {
+                Step::Mixer(changes, song) => {
                     let (score, blobs) = *song;
-                    player.sync_sounds(&score, &|hash| blobs.get(hash).cloned());
-                    player.sync_amps(&score);
+                    player.sync_sounds(&score, &|hash| blobs.get(hash).cloned(), &changes.sounds);
+                    player.sync_amps(&score, &changes.chains);
                 }
             }
         }
@@ -644,6 +659,8 @@ impl App {
     /// When the window is to close: the plugins' state is saved into the songs. Whether any
     /// song of the window has unsaved changes (then the UI asks first).
     pub fn closing(&self) -> bool {
+        // Waited for before the player is taken: [`App::start`] needs it to load the song.
+        drop(self.front());
         self.save_player(&mut lock(&self.player));
         self.any_dirty()
     }

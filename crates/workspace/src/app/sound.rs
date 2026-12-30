@@ -49,51 +49,52 @@ impl App {
             return;
         }
         let app = Arc::clone(self);
-        std::thread::spawn(move || {
-            loop {
-                let other = || app.latest_open.load(Ordering::SeqCst) != number;
-                if other() {
-                    return;
-                }
-                if lock(&app.player).font_loading() {
-                    std::thread::sleep(Duration::from_millis(10));
-                    continue;
-                }
-                let Ok((score, mut session)) = app.player_and_score() else {
-                    return;
-                };
-                if other() {
-                    return;
-                }
-                let tests = &app.options.test_inserts;
-                if number == 1 && !tests.is_empty() {
-                    let started = Instant::now();
-                    match session.add_test_inserts(&score, tests) {
-                        Ok(0) => {
-                            app.print("test inserts: none added, the song already has inserts")
-                        }
-                        Ok(added) => app.print(&format!(
-                            "test inserts: {added} added ({} on each of {} tracks) in {:.0} ms",
-                            tests.join(" → "),
-                            score.tracks.len(),
-                            ms(started.elapsed())
-                        )),
-                        Err(error) => app.print(&format!("test inserts: {error}")),
-                    }
-                }
-                let started = Instant::now();
-                match session.prepare(&score) {
-                    Ok(()) => app.print(&format!(
-                        "playback prepared in {:.1} ms, process start + {:.0} ms: {}",
-                        ms(started.elapsed()),
-                        ms(app.started.elapsed()),
-                        session.instruments_summary()
-                    )),
-                    Err(error) => app.print(&format!("preparing playback: {error}")),
-                }
+        std::thread::spawn(move || app.prepare_now(number));
+    }
+
+    /// What [`App::prepare_playback`] does.
+    pub(super) fn prepare_now(&self, number: u64) {
+        loop {
+            let other = || self.latest_open.load(Ordering::SeqCst) != number;
+            if other() {
                 return;
             }
-        });
+            if lock(&self.player).font_loading() {
+                std::thread::sleep(Duration::from_millis(10));
+                continue;
+            }
+            let Ok((score, mut session)) = self.player_and_score() else {
+                return;
+            };
+            if other() {
+                return;
+            }
+            let tests = &self.options.test_inserts;
+            if number == 1 && !tests.is_empty() {
+                let started = Instant::now();
+                match session.add_test_inserts(&score, tests) {
+                    Ok(0) => self.print("test inserts: none added, the song already has inserts"),
+                    Ok(added) => self.print(&format!(
+                        "test inserts: {added} added ({} on each of {} tracks) in {:.0} ms",
+                        tests.join(" → "),
+                        score.tracks.len(),
+                        ms(started.elapsed())
+                    )),
+                    Err(error) => self.print(&format!("test inserts: {error}")),
+                }
+            }
+            let started = Instant::now();
+            match session.prepare(&score) {
+                Ok(()) => self.print(&format!(
+                    "playback prepared in {:.1} ms, process start + {:.0} ms: {}",
+                    ms(started.elapsed()),
+                    ms(self.started.elapsed()),
+                    session.instruments_summary()
+                )),
+                Err(error) => self.print(&format!("preparing playback: {error}")),
+            }
+            return;
+        }
     }
 
     /// Prints when the SoundFont has finished loading and how long it took, to tell from the

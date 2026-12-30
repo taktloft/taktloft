@@ -371,7 +371,7 @@ fn an_amp_setting_is_one_undo_step() {
     };
     engine.set_song_state(&mixer, Vec::new(), false).unwrap();
     assert!(
-        !engine.take_mixer_changed(),
+        engine.take_mixer_changed().is_none(),
         "the player wrote it, nothing to hand back"
     );
     assert!(engine.set_amp(Some(track), 0, amp(8.0)).unwrap());
@@ -391,7 +391,9 @@ fn an_amp_setting_is_one_undo_step() {
     };
     engine.edit(&encode_command(&undo)).unwrap();
     assert_eq!(chain(&engine), Some(amp(6.0)));
-    assert!(engine.take_mixer_changed());
+    let changes = engine.take_mixer_changed().unwrap();
+    assert!(changes.sounds.is_empty());
+    assert!(changes.chains.iter().all(|c| *c == Some(track)) && !changes.chains.is_empty());
     let redo = Command {
         kind: CommandKind::Redo,
         ..undo

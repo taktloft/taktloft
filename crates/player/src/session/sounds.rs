@@ -239,7 +239,7 @@ impl Session {
         Ok(())
     }
 
-    /// Gives the tracks the sounds the song's mixer has (after an undo or redo; a change of
+    /// Gives `tracks` the sounds the song's mixer has (after an undo or redo; a change of
     /// instrument takes the sound with it, #523): a track the song has no choice for plays
     /// its default. An instrument plugin the song chose comes back with its state; one
     /// that is loaded and no longer chosen is unloaded. Returns whether any track changed.
@@ -247,12 +247,16 @@ impl Session {
         &mut self,
         score: &Score,
         blob: &dyn Fn(&model::BlobHash) -> Option<Vec<u8>>,
+        tracks: &[model::Id],
     ) -> bool {
         let wanted = crate::saved::from_mixer(score, blob)
             .map(|saved| saved.sounds)
             .unwrap_or_default();
         let mut changed = false;
         for track in 0..score.tracks.len() {
+            if !tracks.contains(&score.tracks[track].id) {
+                continue;
+            }
             let want = wanted.iter().find(|s| s.track == track);
             let now = self.sounds.get(track).cloned().unwrap_or_default();
             let now = if now == SoundChoice::GuitarClean {
