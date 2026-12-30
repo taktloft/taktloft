@@ -30,7 +30,7 @@ process.on("exit", () => {
 async function start() {
   const soundfont = process.env.TAKTLOFT_SOUNDFONT ?? join(root, "apps/desktop/sounds/MuseScore_General.sf3");
   const folders = [...(existsSync(soundfont) ? ["--soundfont", soundfont] : []), "--session-dir", join(work, "session"), "--save-dir", join(work, "saved")];
-  server = spawn(devserver, ["--port", String(port), "--ui", join(root, "ui/dist"), ...folders], { cwd: root, stdio: "ignore" });
+  server = spawn(devserver, ["--port", String(port), "--ui", join(root, "ui/dist"), "--test-song", ...folders], { cwd: root, stdio: "ignore" });
   const up = await poll(async () => (await fetch(`${url}api/songs`).catch(() => null))?.ok, { timeout: 15000 });
   if (!up) throw new Error("the devserver didn't start");
 }

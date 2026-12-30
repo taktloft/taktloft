@@ -104,6 +104,7 @@ note; the issues say what is still to do.
 | [dco-app](dco-app.md) | tooling | The PR "DCO" check (`dcoapp/app`): matches `Signed-off-by` to the commit author; remediation commits work only if `.github/dco.yml` on the default branch enables them (ours doesn't), so an unsigned pushed commit needs an amend and force-push by the owner | 2026-12-14 |
 | [ai-code-trust](ai-code-trust.md) | tooling | Oct–Dec 2026 evidence: agent tests rarely verify (mutation over coverage), AI reviewers miss and can be steered, stale instruction files override code (one precedence sentence fixes it), approval-gate holes; older sources as background | 2026-12-19 |
 | [rust-verification-tools](rust-verification-tools.md) | tooling | cargo-mutants 27.1.0 via prebuilt binary, `--in-diff` and shards (#630); Kani 0.68.0 with kani-github-action v1.1 pinned by commit, Miri only for pure-Rust `unsafe`, ASan on nightly with build-std and clang for the C++ (#631); `MaybeUninit` for foreign buffers | 2026-12-19 |
+| [rock-songwriting](rock-songwriting.md) | users | Rock harmony in numbers, syncopation and earworm studies, chart lengths in 2026, Måneskin's sound (#849) | 2026-12-30 |
 
 Areas: competitors, users, formats, audio, plugins, sounds, notation, collaboration, legal,
 platforms, rust, tooling.

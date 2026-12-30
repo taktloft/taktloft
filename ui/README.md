@@ -82,7 +82,8 @@ catalog does.
 
 ## Scripts (Chromium via Playwright)
 
-Run `tools/devserver` first (the demo song unless a file is given). They use the Chromium at
+Run `tools/devserver` first (the demo song unless a file is given; with
+`--test-song` "the demo song" is the small song the browser tests know). They use the Chromium at
 `CHROMIUM` (default `/usr/bin/chromium`), drawing with SwiftShader unless `--gpu` is given.
 
 | Command | What |

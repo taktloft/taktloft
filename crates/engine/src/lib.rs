@@ -42,6 +42,7 @@ mod positions;
 pub mod printout;
 pub mod protocol;
 mod session;
+pub mod showcase;
 mod status;
 pub mod stylesheet;
 mod techniques;

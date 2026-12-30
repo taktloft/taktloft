@@ -34,6 +34,7 @@ const here = import.meta.dirname;
 
 // The tests: the devserver's arguments (`own`: the script starts its own devserver and takes a
 // port) and about how many seconds a run takes on a CI runner (to balance the shards).
+// Every devserver gets `--test-song`: "the demo song" is the small song the tests know (#849).
 // `--demo` opens the demo song; tests without it open it themselves (`?demo`) or need none.
 const TESTS = {
   "addtrack.mjs": { args: ["--demo"], seconds: 20 },
@@ -235,7 +236,7 @@ async function runOne(name, port, timeoutSeconds) {
   const url = `http://127.0.0.1:${port}/`;
   try {
     if (!spec.own) {
-      server = spawn(devserverPath(), ["--port", String(port), "--ui", join(root, "ui/dist"), ...sounds(), ...spec.args], {
+      server = spawn(devserverPath(), ["--port", String(port), "--ui", join(root, "ui/dist"), "--test-song", ...sounds(), ...spec.args], {
         cwd: root,
         stdio: ["ignore", "pipe", "pipe"],
       });

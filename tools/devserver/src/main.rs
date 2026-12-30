@@ -208,6 +208,9 @@ struct Args {
     /// screenshots). The UI does the same for `?demo` in the page's address.
     #[arg(long)]
     demo: bool,
+    /// The demo song is the small song of the tests, whose bars and notes they know (#849)
+    #[arg(long)]
+    test_song: bool,
     #[arg(long, default_value_t = 8317)]
     port: u16,
     /// The built UI.
@@ -353,6 +356,7 @@ fn main() -> Result<()> {
         kit: args.kit.clone(),
         fake_outputs: fake_audio.map(|a| a.outputs.clone()),
         fake_inputs: fake_audio.map(|a| a.inputs.clone()),
+        test_song: args.test_song,
         ..Options::default()
     };
     let app = Arc::new(App::new(

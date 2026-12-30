@@ -31,7 +31,7 @@ const url = `http://127.0.0.1:${port}/`;
 // The player needs a SoundFont: the one
 // `build.sh` uses, if the sounds were fetched (else TAKTLOFT_SOUNDFONT or the devserver's own search).
 const soundfont = join(root, "apps/desktop/sounds/MuseScore_General.sf3");
-const server = spawn(devserver, ["--port", String(port), "--ui", join(root, "ui/dist"), ...(existsSync(soundfont) ? ["--soundfont", soundfont] : [])], {
+const server = spawn(devserver, ["--port", String(port), "--ui", join(root, "ui/dist"), "--test-song", ...(existsSync(soundfont) ? ["--soundfont", soundfont] : [])], {
   cwd: root,
   stdio: "ignore",
   env: { ...process.env, TAKTLOFT_PLUGIN_PATH_ONLY: clap },

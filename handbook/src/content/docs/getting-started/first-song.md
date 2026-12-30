@@ -72,7 +72,7 @@ the logo at the top left (your open songs stay in their tabs):
 - **New song** (<kbd>Ctrl</kbd>+<kbd>N</kbd>): an empty song with one guitar track
   ([Start a new song](/how-to/several-songs/#start-a-new-song)).
 - **Open file…** (<kbd>Ctrl</kbd>+<kbd>O</kbd>).
-- **Demo song:** a short example song to look around in.
+- **Demo song:** [a finished rock song](#the-demo-song) to listen to, look around in and change.
 - **Restore last session:** the songs that were open when Taktloft last closed, each with its
   unsaved changes ([After a crash or a restart](/how-to/save-and-restore/#after-a-crash-or-a-restart)).
   It is there when there is something to restore.
@@ -88,6 +88,24 @@ taktloft-desktop "My song.gp"
 ```
 
 Next: [play the song](/getting-started/play/).
+
+## The demo song
+
+"Burn the Quiet" is a rock song of about three minutes, written for Taktloft, with everything on
+the built-in sounds. Press <kbd>Space</kbd> to hear it, then look at how it is made:
+
+| Where | What to look at |
+|---|---|
+| Bar 1, bass | A riff in tab with accents, dead notes, a pull-off and a small bend |
+| Bar 9, vocals | [Lyrics](/how-to/lyrics/) under a melody; a guitar plays what a singer would sing |
+| Bar 21, guitars | [Chord diagrams](/how-to/chord-diagrams/) and strums |
+| Bar 53, guitar 2 | [Polymeter](/how-to/polymeter/): eight bars of 7/8 against the band's seven of 4/4 |
+| Bar 61, lead guitar | A solo with [bends](/how-to/edit-bends/), tremolo picking, a pinch harmonic and the whammy bar |
+| Bar 77 | [A repeat with two endings](/how-to/repeats-and-jumps/), each pass with its own words |
+| The whole song | [Grooves](/how-to/swing-and-grooves/) per section, tempo changes, amps and a mix, and [automation](/how-to/automation/) of volume and pan |
+
+Change what you like: the demo song is a new copy each time you open it, and saving asks for a
+file name.
 
 ## Messages
 

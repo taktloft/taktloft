@@ -773,7 +773,7 @@
   "landingOpen": "Datei öffnen …",
   "landingOpenHint": "Einen Taktloft-Song (.tlft), eine Guitar-Pro-Datei (.gp, .gpx, .gp5, .gp4, .gp3), eine TuxGuitar- (.tg), MIDI- (.mid), MuseScore- (.mscz) oder MusicXML-Datei (.musicxml, .mxl)",
   "landingDemo": "Demo-Song",
-  "landingDemoHint": "Ein kurzer Beispielsong zum Umsehen",
+  "landingDemoHint": "Ein Rocksong, der zeigt, was Taktloft kann",
   "landingRestore": "Letzte Sitzung wiederherstellen",
   "landingRestoreOne": "1 Song: {names}",
   "landingRestoreMany": "{count} Songs: {names}",

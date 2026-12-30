@@ -499,6 +499,7 @@ fn main() -> ExitCode {
             test_inserts: options.test_inserts.clone(),
             fake_outputs: None,
             fake_inputs: None,
+            test_song: false,
         },
         Box::new(host),
     ));
