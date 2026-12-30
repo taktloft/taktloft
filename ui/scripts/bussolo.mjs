@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Taktloft contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import { launchBrowser } from "./browser.mjs";
+import { launchBrowser, poll } from "./browser.mjs";
 import assert from "node:assert/strict";
 const browser = await launchBrowser({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 try {
@@ -21,9 +21,22 @@ try {
     timeout: 25000,
   });
   await pg.evaluate(() => window.taktloft.dock.show("mixer"));
-  await wait(300);
-  await pg.evaluate(() => window.taktloft.dock.api.getPanel("mixer").group.api.setSize({ height: 1000 }));
-  await wait(300);
+  // Until the height holds and the strips have followed it: a resized window lays the dock out
+  // again a moment later.
+  const layout = () =>
+    pg.evaluate(() => {
+      const { group } = window.taktloft.dock.api.getPanel("mixer");
+      const console = document.querySelector(".console.mixer");
+      return { height: group.height, view: console?.dataset.view, inside: console?.clientHeight, rows: console?.style.getPropertyValue("--rack-rows") };
+    });
+  let held = 0;
+  const ready = await poll(async () => {
+    const now = await layout();
+    if (now.height < 990) await pg.evaluate(() => window.taktloft.dock.api.getPanel("mixer").group.api.setSize({ height: 1000 }));
+    held = now.height >= 990 && now.view === "full" ? held + 1 : 0;
+    return held >= 3 ? true : null;
+  });
+  assert.ok(ready, `a mixer 1000 px high shows full strips: ${JSON.stringify(await layout())}`);
 
   const strip = (i) => loc(".track-strip").nth(i);
   // Full strips show every part of a channel; compact ones only the fader's (#695).
