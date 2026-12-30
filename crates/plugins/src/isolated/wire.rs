@@ -45,6 +45,7 @@ fn encode(e: &Event) -> [u32; 5] {
         K::Expression { channel, value } => [4, channel.into(), 0, value.to_bits()],
         K::Action { index } => [5, index, 0, 0],
         K::Preset { bank, program } => [6, bank.into(), program.into(), 0],
+        K::Sustain { channel, on } => [7, channel.into(), 0, on.into()],
         K::AllNotesOff => [0; 4],
     };
     [e.frame, kind, a, b, c]
@@ -74,6 +75,10 @@ fn decode(row: &[Word; 5]) -> Event {
             6 => K::Preset {
                 bank: a as u8,
                 program: key,
+            },
+            7 => K::Sustain {
+                channel,
+                on: c != 0,
             },
             _ => K::AllNotesOff,
         },
@@ -478,6 +483,38 @@ mod tests {
             self
         }
     }
+    #[test]
+    fn every_event_reaches_the_other_process_as_it_was() {
+        let channel = 9;
+        for kind in [
+            K::NoteOn {
+                channel,
+                key: 60,
+                velocity: 0.7,
+            },
+            K::NoteOff { channel, key: 60 },
+            K::PitchBend {
+                channel,
+                semitones: -1.5,
+            },
+            K::Expression {
+                channel,
+                value: 0.25,
+            },
+            K::Action { index: 300 },
+            K::Preset {
+                bank: 128,
+                program: 7,
+            },
+            K::Sustain { channel, on: true },
+            K::Sustain { channel, on: false },
+            K::AllNotesOff,
+        ] {
+            let event = Event { frame: 77, kind };
+            assert_eq!(decode(&encode(&event).map(Word::new)), event);
+        }
+    }
+
     #[test]
     fn separate_pairs_survive_packet_wrap_and_variable_blocks() {
         let id = format!("Taktloft-{}-pair-test", std::process::id());
