@@ -178,6 +178,15 @@ const SIGNS = {
       <path d="M17 4v10" />
     </>
   )),
+  pedal: path("M2 4v9h20V4"),
+  pedalDown: path("M4 4v9h18"),
+  pedalChange: path("M2 13h6l4-8 4 8h6"),
+  pedalUp: path("M2 13h18V4"),
+  finger1: glyph("\uED11", 42),
+  finger2: glyph("\uED12", 42),
+  finger3: glyph("\uED13", 42),
+  finger4: glyph("\uED14", 42),
+  finger5: glyph("\uED15", 42),
   whammyDip: path("M3 4h6l3 8 3-8h6"),
   whammyQuarter: lines(() => (
     <>

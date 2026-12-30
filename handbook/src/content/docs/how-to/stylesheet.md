@@ -93,6 +93,7 @@ a **list on page 1** under the title, or **both**.
 | **Tempo**, **Dynamics**, **Hairpins**, **Free text**, **Lyrics**, **Pick strokes** | shown | What is hidden still plays. Without dynamics there are no hairpins either. |
 | **H and P over legato** | shown | The letters over hammer-ons and pull-offs; the slurs stay |
 | **Lines after P.M. and let ring** | shown | The dashed line to the last note |
+| **Piano pedal** | Lines | The [sustain pedal](/how-to/piano/#the-sustain-pedal) as a line under the staves, or as *Ped.* and ✱ |
 | **Clef changes** | Before the bar line | Where the small [clef](/how-to/clefs-and-octave-signs/#clefs) stands when it changes: before or after the bar line |
 | **8 at the clef of guitars and basses** | off | An 8 below their clef says that they sound an octave lower than written |
 | **TAB clef** | shown | |
@@ -137,7 +138,8 @@ one of the two, or doesn't have what they are about:
 - **Beams over rests**, and which rests a beam includes.
 - **"sl." over slides:** a slide is its line.
 - **Real pitch of bends and harmonics:** the staff shows the fretted note.
-- **Kinds of fingering letters** (T 1 2 3 4, p i m a c): fingers are numbers in chord diagrams.
+- **Kinds of fingering letters** (T 1 2 3 4, p i m a c): fingers are numbers, in chord diagrams and on
+  a [piano](/how-to/piano/#fingering).
 - **Notes held over a bar in brackets**, and ghost notes without them.
 - **The tuning before the first line:** it is in the title block.
 - **Leaving out staves that are empty** in a line.

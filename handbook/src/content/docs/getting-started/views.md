@@ -123,7 +123,7 @@ Every track shows tab, standard notation, [slashes](/how-to/slash-notation/) or 
 - **Techniques:** tuplet brackets (also one inside another), grace notes, ties and slurs, hammer-ons and pull-offs ("H", "P"), slides, bends ("full",
   "½") and whammy bar dips, vibrato, palm mute (P.M.), let ring, harmonics, dead notes (x), ghost
   notes in brackets, accents, tremolo picking, trills ("tr"), slap, pop and tap ("S", "P", "T"),
-  strokes and arpeggios, and the rarer [guitar techniques](/how-to/guitar-techniques/).
+  strokes and arpeggios, the [pedal and fingering](/how-to/piano/) of a piano, and the rarer [guitar techniques](/how-to/guitar-techniques/).
 - **Dynamics:** *ppp* to *fff*, crescendo and decrescendo hairpins, [fades](/how-to/enter-tab/#fades) as filled
   wedges.
 - **Text:** [text above a beat](/how-to/text-and-free-time/), chord names and diagrams
@@ -133,4 +133,4 @@ Marks keep clear of the notes and of each other: labels in one row move apart, v
 notes push what is above and below them away, and a section name is shortened when the next
 section starts soon. In the horizontal line each mark stands as close to its staff as the notes
 of its bar allow, while the staves keep one distance through the whole song, as its fullest bar
-needs; they move apart when you write something that needs more room. The Guitar Pro marks still to come (fingering, wah and others) are on the roadmap: [Guitar Pro parity](/coming-from-guitar-pro/parity/).
+needs; they move apart when you write something that needs more room. The Guitar Pro marks still to come (a guitarist's fingering, wah and others) are on the roadmap: [Guitar Pro parity](/coming-from-guitar-pro/parity/).

@@ -707,6 +707,9 @@ fn notations(xml: &mut Xml, event: &Event, note: &Note, first: bool) {
         xml.text("string", string);
         xml.text("fret", fret);
     }
+    if let Some(finger) = &note.finger {
+        xml.text("fingering", finger);
+    }
     if note.hammer {
         xml.empty("hammer-on", &[("type", "start")]);
     }
@@ -822,6 +825,10 @@ fn mark(xml: &mut Xml, placed: &Placed, staff: usize) {
             kind(xml, &|xml| {
                 xml.empty("wedge", &[("type", name), ("number", &number)]);
             });
+        }
+        Mark::Pedal(down) => {
+            let name = if *down { "start" } else { "stop" };
+            kind(xml, &|xml| xml.empty("pedal", &[("type", name)]));
         }
         Mark::Octave(octaves, number) => {
             let sign = OctaveSign::from_octaves(*octaves);

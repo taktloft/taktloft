@@ -477,6 +477,7 @@ impl ClapPlugin {
             midi: notes.is_some_and(|(_, _, midi)| midi),
             ranged: 0,
             bent: 0,
+            pedal: 0,
             rest: midi::Rest::default(),
             held: [0; 16],
             steady_time: 0,
@@ -747,12 +748,14 @@ struct ClapProcessor {
     main_out: Option<usize>,
     events: EventBuffer,
     notes: Option<(u16, bool)>,
-    /// The note port takes MIDI, which pitch bend and expression are sent as.
+    /// The note port takes MIDI, which pitch bend, expression and the pedal are sent as.
     midi: bool,
     /// Channels whose pitch-bend range was set (RPN 0) already.
     ranged: u16,
     /// Channels with a bend or expression other than the rest value.
     bent: u16,
+    /// Channels whose sustain pedal is down.
+    pedal: u16,
     rest: midi::Rest,
     /// Held keys per channel, for all-notes-off.
     held: [u128; 16],
@@ -803,6 +806,11 @@ impl ClapProcessor {
                 }
                 // Notes stopped while bent or faded must not leave the channel that way.
                 if self.midi {
+                    let pedal = std::mem::take(&mut self.pedal);
+                    for channel in (0..16u8).filter(|c| pedal & (1 << c) != 0) {
+                        let m = midi::sustain_message(channel, false);
+                        self.events.push(&MidiEvent::new(time, port, m));
+                    }
                     let bent = std::mem::take(&mut self.bent);
                     for channel in (0..16u8).filter(|c| bent & (1 << c) != 0) {
                         for m in [
@@ -841,6 +849,18 @@ impl ClapProcessor {
                         port,
                         midi::expression_message(channel, value),
                     ));
+                }
+            }
+            EventKind::Sustain { channel, on } => {
+                if self.midi {
+                    let bit = 1 << (channel & 15);
+                    self.pedal = if on {
+                        self.pedal | bit
+                    } else {
+                        self.pedal & !bit
+                    };
+                    let m = midi::sustain_message(channel, on);
+                    self.events.push(&MidiEvent::new(time, port, m));
                 }
             }
             // Built-in instruments' own events.

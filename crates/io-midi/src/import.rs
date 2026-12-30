@@ -214,9 +214,6 @@ impl Importer<'_> {
             self.report
                 .add_many(ImportIssue::SoundChanges, first.program_changes);
         }
-        if sources.iter().any(|s| s.pedal) {
-            self.report.add(ImportIssue::Pedal);
-        }
         let id = self.ids.next_id();
         let (mixer_volume, mixer_pan) = self.mixer(first, id)?;
         let instrument = Instrument {
@@ -259,6 +256,9 @@ impl Importer<'_> {
                 chords: Vec::new(),
             });
         }
+        // The staves share their channel, so one says what the pedal does.
+        let pedal = sources.iter().map(|s| &s.pedal[..]);
+        self.pedal(pedal.max_by_key(|p| p.len()), &instrument, &mut staves);
         let colors = model::instruments::TRACK_COLORS;
         Ok(Track {
             id,
@@ -274,6 +274,30 @@ impl Importer<'_> {
             notation: Notation::default(),
             humanize: Default::default(),
         })
+    }
+
+    fn pedal(&mut self, values: Option<&[(u64, u8)]>, of: &Instrument, staves: &mut [Staff]) {
+        let mut down = false;
+        let mut moves = Vec::new();
+        let mut lifted: Option<u64> = None;
+        for &(at, value) in values.unwrap_or_default() {
+            if (value >= 64) != down {
+                down = !down;
+                // A foot is a moment late when it goes down again: that is one change.
+                let soon = |lift: &u64| fine(at - lift) < self.song.ruler.whole / 16;
+                let at = lifted.filter(|lift| down && soon(lift)).unwrap_or(at);
+                lifted = (!down).then_some(at);
+                let place = self.song.place(fine(at));
+                moves.extend(place.map(|(bar, offset)| (bar, offset, down)));
+            }
+        }
+        if of.has_pedal() {
+            let lengths: Vec<Rational> = self.song.bars.iter().map(|bar| bar.length).collect();
+            let lost = model::write_pedal(staves, &lengths, moves);
+            self.report.add_many(ImportIssue::Pedal, lost);
+        } else if !moves.is_empty() {
+            self.report.add(ImportIssue::Pedal);
+        }
     }
 
     // ---- Volume and pan ---------------------------------------------------------------------

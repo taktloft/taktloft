@@ -286,6 +286,15 @@ impl Exporter<'_> {
             }
             staves.push(out);
         }
+        // The staves share the channels, so one of them has the pedal.
+        if let Some(out) = staves.first_mut() {
+            for pedal in &part.pedal {
+                let (at, value) = (self.at_seconds(pedal.seconds), u8::from(pedal.down) * 127);
+                for &channel in &used {
+                    out.control(at, Rank::Control, channel, control::PEDAL, value);
+                }
+            }
+        }
         let mut wheels: HashMap<u8, Wheel> = HashMap::new();
         let mut keys: Vec<(usize, Sounding, u8)> = Vec::new();
         // Notes on one key of one channel can't overlap: the later one ends the earlier one.

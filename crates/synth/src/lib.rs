@@ -152,12 +152,14 @@ impl SoundFontInstrument {
                 self.synth.note_off(i32::from(channel), i32::from(key));
             }
             EventKind::AllNotesOff => {
-                self.synth.note_off_all(false);
-                // Notes stopped while bent or faded must not leave the channel that way.
+                // Notes stopped while bent, faded or on the pedal must not leave the channel
+                // that way. The pedal comes up first: it would hold them.
                 for channel in 0..16 {
+                    self.synth.process_midi_message(channel, 0xB0, 0x40, 0);
                     self.bend(channel, 0.0);
                     self.synth.process_midi_message(channel, 0xB0, 0x0B, 127);
                 }
+                self.synth.note_off_all(false);
             }
             EventKind::PitchBend { channel, semitones } => {
                 self.bend(i32::from(channel), semitones);
@@ -168,6 +170,11 @@ impl SoundFontInstrument {
                 let cc = (value.clamp(0.0, 1.0).sqrt() * 127.0).round() as i32;
                 self.synth
                     .process_midi_message(i32::from(channel), 0xB0, 0x0B, cc);
+            }
+            EventKind::Sustain { channel, on } => {
+                let value = if on { 127 } else { 0 };
+                self.synth
+                    .process_midi_message(i32::from(channel), 0xB0, 0x40, value);
             }
             EventKind::Preset { bank, program } => self.switch(bank, program),
             // Another instrument's own events.
@@ -340,6 +347,47 @@ mod tests {
         );
         let ratio = energy(&reset) / energy(&plain);
         assert!((ratio - 1.0).abs() < 0.05, "{ratio}");
+    }
+
+    #[test]
+    fn the_pedal_holds_a_note_until_it_comes_up_or_all_notes_stop() {
+        let Some(font) = font() else {
+            eprintln!("no SoundFont here; skipped");
+            return;
+        };
+        let sustain = |on| EventKind::Sustain { channel: 0, on };
+        // What sounds in the second half second after a note of a tenth of a second.
+        let after = |at_start: Option<EventKind>, later: Option<EventKind>| -> f64 {
+            let programs = [ChannelProgram {
+                channel: 0,
+                bank: 0,
+                program: 0,
+            }];
+            let mut synth = SoundFontInstrument::new("test", &font, 44100, &programs).unwrap();
+            let on = EventKind::NoteOn {
+                channel: 0,
+                key: 60,
+                velocity: 0.8,
+            };
+            let off = EventKind::NoteOff {
+                channel: 0,
+                key: 60,
+            };
+            let at = |frame, kind| Event { frame, kind };
+            let mut events: Vec<Event> = at_start.map(|kind| at(0, kind)).into_iter().collect();
+            events.extend([at(0, on), at(4410, off)]);
+            events.extend(later.map(|kind| at(8820, kind)));
+            let (mut left, mut right) = (vec![0.0; 44100], vec![0.0; 44100]);
+            synth.process(&events, &mut left, &mut right);
+            left[22050..].iter().map(|s| f64::from(s * s)).sum()
+        };
+        let held = after(Some(sustain(true)), None);
+        let plain = after(None, None);
+        assert!(held > 100.0 * plain, "{held} {plain}");
+        for stop in [sustain(false), EventKind::AllNotesOff] {
+            let stopped = after(Some(sustain(true)), Some(stop));
+            assert!(stopped < held / 10.0, "{stop:?}: {stopped} {held}");
+        }
     }
 
     /// Half a second of drum key 38 (snare) on the drum channel of kit `kit`, switched to

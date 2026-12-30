@@ -5,6 +5,7 @@
 //! tremolo picking, harmonics, bends, the whammy bar, slides, vibrato, fades and hairpins.
 
 mod common;
+mod pedal;
 
 use common::{beat, bend, compile, compile_bars, compile_on, full_bend, fx, note};
 use model::slide::{IN_FROM_BELOW, LEGATO, OUT_DOWN, SCRAPE_DOWN, SCRAPE_UP, SHIFT};

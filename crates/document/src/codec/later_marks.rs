@@ -6,7 +6,7 @@
 
 use super::tables::OCTAVE_SIGNS;
 use super::{DecodeError, Reader, Result, Writer};
-use model::{Beat, BeatMarks, Golpe, Rasgueado, Vibrato};
+use model::{Beat, BeatMarks, Golpe, Pedal, Rasgueado, Vibrato};
 
 // The later marks of a beat (version 11): a bit for each; what belongs to them follows in the
 // order of the bits. A new mark takes the next bit: what doesn't know it says that the file
@@ -20,12 +20,16 @@ const LEGATO: u16 = 1 << 5;
 /// A note of the beat has the flag for a wide vibrato, which is new with these marks.
 const WIDE_NOTES: u16 = 1 << 6;
 const GRACE_BY_VALUE: u16 = 1 << 7;
-const ALL: u16 = (1 << 8) - 1;
+const PEDAL: u16 = 1 << 8;
+/// A note of the beat has the flag for a finger, which is new with these marks.
+const FINGERS: u16 = 1 << 9;
+const ALL: u16 = (1 << 10) - 1;
 
 /// Which marks a beat has that came after version 10.
 pub(super) fn later_marks(beat: &Beat) -> u16 {
     let marks = &beat.marks;
     let wide = |note: &model::Note| note.effects.vibrato == Some(Vibrato::Wide);
+    let fingered = |note: &model::Note| note.effects.finger.is_some();
     [
         (OCTAVE, marks.octave.is_some()),
         (SLASHED, marks.slashed),
@@ -35,6 +39,8 @@ pub(super) fn later_marks(beat: &Beat) -> u16 {
         (LEGATO, marks.legato),
         (GRACE_BY_VALUE, marks.grace_by_value),
         (WIDE_NOTES, beat.notes.iter().any(wide)),
+        (PEDAL, marks.pedal.is_some()),
+        (FINGERS, beat.notes.iter().any(fingered)),
     ]
     .into_iter()
     .filter(|&(_, has)| has)
@@ -50,6 +56,7 @@ pub(super) fn encode_later_marks(w: &mut Writer, beat: &Beat) {
         marks.bar_vibrato.map(|vibrato| vibrato as u8),
         marks.rasgueado.map(|rasgueado| rasgueado as u8),
         marks.golpe.map(|golpe| golpe as u8),
+        marks.pedal.map(|pedal| pedal as u8),
     ];
     for byte in data.into_iter().flatten() {
         w.u8(byte);
@@ -76,6 +83,9 @@ pub(super) fn decode_later_marks(r: &mut Reader, marks: &mut BeatMarks) -> Resul
     }
     if later & GOLPE != 0 {
         marks.golpe = Some(r.lookup(&GOLPES)?);
+    }
+    if later & PEDAL != 0 {
+        marks.pedal = Some(r.lookup(&Pedal::ALL)?);
     }
     marks.legato = later & LEGATO != 0;
     marks.grace_by_value = later & GRACE_BY_VALUE != 0;
@@ -159,6 +169,10 @@ mod tests {
             rasgueado: Some(rasgueado),
             ..BeatMarks::default()
         }));
+        cases.extend(Pedal::ALL.map(|pedal| BeatMarks {
+            pedal: Some(pedal),
+            ..BeatMarks::default()
+        }));
         cases.push(BeatMarks {
             octave: Some(OctaveSign::Down15),
             slashed: true,
@@ -166,6 +180,7 @@ mod tests {
             rasgueado: Some(Rasgueado::Peami),
             golpe: Some(Golpe::Thumb),
             legato: true,
+            pedal: Some(Pedal::Change),
             ..BeatMarks::default()
         });
         for marks in cases {
@@ -196,6 +211,33 @@ mod tests {
         }
     }
 
+    /// The finger of a note is written with the note; what isn't a finger is damage.
+    #[test]
+    fn a_finger_needs_the_newest_version() {
+        let mut played = beat(BeatMarks::default());
+        played.notes = vec![Note {
+            id: id(2),
+            pitch: NotePitch::Pitched { midi: 60 },
+            tied: false,
+            effects: NoteEffects::default(),
+        }];
+        assert_eq!(encode_beat(&played)[0], 4);
+        for finger in 1..=5 {
+            played.notes[0].effects.finger = Some(finger);
+            let mut bytes = encode_beat(&played);
+            assert_eq!(bytes[0], BEAT_VERSION);
+            assert_eq!(decode_beat(&bytes).as_ref(), Ok(&played));
+            // The finger is the last byte of the note.
+            let last = bytes.len() - 1;
+            assert_eq!(bytes[last], finger);
+            for wrong in [0, 6] {
+                bytes[last] = wrong;
+                let error = decode_beat(&bytes).unwrap_err();
+                assert_eq!(error, DecodeError::Damaged { what: "beat" });
+            }
+        }
+    }
+
     #[test]
     fn a_mark_from_a_later_version_says_so() {
         let mut bytes = encode_beat(&beat(BeatMarks {
@@ -205,7 +247,7 @@ mod tests {
         // The marks are the last thing before the number of notes: u16, then the sign.
         let at = bytes.len() - 4;
         assert_eq!(bytes[at..], [1, 0, 0, 0]);
-        for bit in 8..16 {
+        for bit in 10..16 {
             let mark = 1u16 << bit;
             bytes[at..at + 2].copy_from_slice(&(mark | OCTAVE).to_le_bytes());
             let error = decode_beat(&bytes).unwrap_err();

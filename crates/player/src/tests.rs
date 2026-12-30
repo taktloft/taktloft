@@ -28,6 +28,7 @@ mod inserts;
 mod kit;
 mod mixer;
 mod output;
+mod pedal;
 mod presets;
 mod recue;
 mod session;

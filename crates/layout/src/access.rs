@@ -66,12 +66,15 @@ impl Layout {
         let Some(content) = content else {
             return false;
         };
+        let uses = Uses::of_bars(std::iter::once(content), &self.style);
+        if uses.pedal && self.lacks_pedal(entry.track) {
+            return true;
+        }
         // The techniques have their lanes on the tab when there is one (the standard staff
         // above it has none), else on the staff itself.
         let Some(lanes) = entry.technique_staff().and_then(|i| self.lanes.get(i)) else {
             return false;
         };
-        let uses = Uses::of_bars(std::iter::once(content), &self.style);
         let sung_lanes = entry.sung_staff().and_then(|i| self.lanes.get(i));
         let top_lanes = entry.top_staff().and_then(|i| self.lanes.get(i));
         let notes = entry
@@ -82,6 +85,32 @@ impl Layout {
             || uses.lacks_lane_in(lanes)
             || sung_lanes.is_some_and(|lanes| uses.lacks_room_in(lanes))
             || top_lanes.is_some_and(|lanes| uses.lacks_text_in(lanes))
+    }
+
+    /// Whether a track could show a sustain pedal and has no room for one.
+    fn lacks_pedal(&self, track: usize) -> bool {
+        let of_track = |s: &&ModelStaff| s.track == track;
+        let staves = self.model_staves.iter().filter(of_track);
+        staves.clone().any(|s| s.has_pedal)
+            && !self
+                .pedal_lanes()
+                .any(|(_, with_pedal, _)| with_pedal == track)
+    }
+
+    /// The staves with a sustain pedal below them: the drawn staff, its track, and where the
+    /// marks are ([`Lanes::pedal`]).
+    pub(crate) fn pedal_lanes(&self) -> impl Iterator<Item = (usize, usize, f32)> {
+        let lanes = self.lanes.iter().zip(&self.staves).enumerate();
+        lanes.filter_map(|(k, (lanes, staff))| {
+            let model = &self.model_staves[usize::from(staff.model)];
+            Some((k, model.track, lanes.pedal?))
+        })
+    }
+
+    /// Whether the pedal of a track is down where master bar `index` begins.
+    pub(crate) fn pedal_before(&self, score: &Score, track: usize, index: usize) -> bool {
+        let track = score.tracks.get(track);
+        track.is_some_and(|track| score.pedal_before(track, index))
     }
 
     pub fn model_staves(&self) -> &[ModelStaff] {

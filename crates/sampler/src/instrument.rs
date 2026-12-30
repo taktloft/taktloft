@@ -70,6 +70,8 @@ impl KitInstrument {
             EventKind::Action { .. }
             | EventKind::PitchBend { .. }
             | EventKind::Expression { .. }
+            // The kit's sounds end by themselves; pianos come with the sampler (#210).
+            | EventKind::Sustain { .. }
             | EventKind::Preset { .. } => {}
         }
     }

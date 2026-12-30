@@ -35,6 +35,9 @@ export type SimileName = "single" | "double";
 /** A fermata: the triangle, the round sign, the square one. */
 export type FermataName = "short" | "medium" | "long";
 
+/** The sustain pedal: pressed, renewed, lifted. */
+export type PedalName = "down" | "change" | "up";
+
 /** A navigation mark on a bar. */
 export type TargetName = "coda" | "doubleCoda" | "segno" | "segnoSegno" | "fine";
 

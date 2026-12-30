@@ -34,6 +34,10 @@ pub enum ExportIssue {
     /// The note a trill goes to, if it is more than a whole tone away.
     Trills,
     RingBreaks,
+    /// Marks of the sustain pedal.
+    Pedal,
+    /// The fingers of a keyboard's notes.
+    Fingering,
     /// Fermatas where no beat starts.
     Fermatas,
     /// 8va and its like.

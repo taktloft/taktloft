@@ -98,6 +98,12 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>P</kbd> | Palm Mute ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>I</kbd> | Ausklingen lassen ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Umschalt</kbd>+<kbd>I</kbd> | Ausklingen beenden ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>Umschalt</kbd>+<kbd>P</kbd> | Haltepedal ([Mehr](/how-to/piano/#the-sustain-pedal)) |
+| <kbd>Alt</kbd>+<kbd>1</kbd> | Finger 1 (Daumen) ([Mehr](/how-to/piano/#fingering)) |
+| <kbd>Alt</kbd>+<kbd>2</kbd> | Finger 2 ([Mehr](/how-to/piano/#fingering)) |
+| <kbd>Alt</kbd>+<kbd>3</kbd> | Finger 3 ([Mehr](/how-to/piano/#fingering)) |
+| <kbd>Alt</kbd>+<kbd>4</kbd> | Finger 4 ([Mehr](/how-to/piano/#fingering)) |
+| <kbd>Alt</kbd>+<kbd>5</kbd> | Finger 5 ([Mehr](/how-to/piano/#fingering)) |
 | <kbd>Umschalt</kbd>+<kbd>H</kbd> | Fermate: alle Spuren halten hier ([Mehr](/how-to/fermatas/)) |
 | <kbd>X</kbd> | Dead Note (gedämpfte Note) ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>G</kbd> | Ghost Note ([Mehr](/de/how-to/enter-tab/)) |

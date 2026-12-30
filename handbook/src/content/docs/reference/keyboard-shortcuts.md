@@ -98,6 +98,12 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>P</kbd> | Palm mute ([More](/how-to/enter-tab/#effects)) |
 | <kbd>I</kbd> | Let ring ([More](/how-to/enter-tab/#effects)) |
 | <kbd>Shift</kbd>+<kbd>I</kbd> | Ring break ([More](/how-to/enter-tab/#effects)) |
+| <kbd>Shift</kbd>+<kbd>P</kbd> | Sustain pedal ([More](/how-to/piano/#the-sustain-pedal)) |
+| <kbd>Alt</kbd>+<kbd>1</kbd> | Finger 1 (thumb) ([More](/how-to/piano/#fingering)) |
+| <kbd>Alt</kbd>+<kbd>2</kbd> | Finger 2 ([More](/how-to/piano/#fingering)) |
+| <kbd>Alt</kbd>+<kbd>3</kbd> | Finger 3 ([More](/how-to/piano/#fingering)) |
+| <kbd>Alt</kbd>+<kbd>4</kbd> | Finger 4 ([More](/how-to/piano/#fingering)) |
+| <kbd>Alt</kbd>+<kbd>5</kbd> | Finger 5 ([More](/how-to/piano/#fingering)) |
 | <kbd>Shift</kbd>+<kbd>H</kbd> | Fermata: all tracks hold here ([More](/how-to/fermatas/)) |
 | <kbd>X</kbd> | Dead (muted) note ([More](/how-to/enter-tab/#effects)) |
 | <kbd>G</kbd> | Ghost note ([More](/how-to/enter-tab/#effects)) |

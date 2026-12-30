@@ -361,7 +361,7 @@ fn staves_that_dont_fit_into_four_voices_are_not_merged() {
 
 /// A piano (two staves) added to the demo song; bar 1 of the right hand plays C5 D5 rest E5
 /// with a C chord (C5 E5 G5) on the last beat. Returns the engine and the piano's index.
-fn grand_staff() -> (Engine, usize) {
+pub(super) fn grand_staff() -> (Engine, usize) {
     let mut engine = Engine::demo();
     let target = cursor_on(&engine, 0);
     set(

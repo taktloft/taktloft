@@ -13,7 +13,7 @@
 // (inspector/note-tab.tsx) and the focus layout's edit bar (focus.tsx) show them.
 
 import { For, type JSX } from "solid-js";
-import type { BendKind, Changes, CurvePreset, DurationJson, FermataName, Inspection, Tri, WhammyKind } from "../bridge/api";
+import type { BendKind, Changes, CurvePreset, DurationJson, FermataName, Inspection, PedalName, Tri, WhammyKind } from "../bridge/api";
 import type { EditorHandle } from "../editor";
 import { editorApi } from "../editor-api";
 import type { IconName } from "../icon";
@@ -291,6 +291,36 @@ const moreEffects: Item[] = [
   sign("golpeThumb", () => m.paletteGolpeThumb(), beatKind("golpe", "thumb"), { name: () => m.signGolpeThumb() }),
 ];
 
+/** What the sustain pedal does where the beat starts (#238). */
+const pedalMark = (name: PedalName): Mark => ({
+  state: (d) => (beats(d) ? beats(d)?.pedal === name : undefined),
+  set: (on) => ({ beatEffects: { pedal: on ? name : null } }),
+});
+
+/** The first one is the key: on a selection it holds the pedal down, renewed at every bar. */
+const pedal: Item[] = [
+  { label: () => m.cmdPedal(), sign: "pedal", run: "pedal" },
+  sign("pedalDown", () => m.palettePedalDown(), pedalMark("down")),
+  sign("pedalChange", () => m.palettePedalChange(), pedalMark("change")),
+  sign("pedalUp", () => m.palettePedalUp(), pedalMark("up")),
+];
+
+/** The fingers of a keyboard, from the thumb. In a chord the tiles go from the lowest note up. */
+const FINGERS = [
+  [1, "finger1", () => m.cmdFinger1()],
+  [2, "finger2", () => m.cmdFinger2()],
+  [3, "finger3", () => m.cmdFinger3()],
+  [4, "finger4", () => m.cmdFinger4()],
+  [5, "finger5", () => m.cmdFinger5()],
+] as const;
+
+const fingers: Item[] = FINGERS.map(([finger, id, label]) => ({
+  label,
+  sign: id,
+  run: id,
+  state: (d) => tri(notes(d)?.finger, (v) => v === finger),
+}));
+
 /** Pick strokes (down-bow and up-bow signs), brushes (strums) and arpeggios, down and up. */
 const strums: Item[] = [
   sign("strokeDown", () => m.cmdStrokeDown(), beatKind("stroke", "down"), { run: "strokeDown" }),
@@ -394,6 +424,8 @@ export const TILES = {
   moreDurations,
   effects,
   moreEffects,
+  pedal,
+  fingers,
   strums,
   moreStrums,
   marks,
