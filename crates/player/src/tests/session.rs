@@ -461,8 +461,20 @@ fn a_mixer_change_before_the_tracks_are_followed_reaches_its_track() {
     new.id.counter += 7000;
     edited.tracks.insert(0, new);
     // Now: new, 4th, 2nd, 3rd, 1st.
-    session.set_mixer(&edited, Some(0), &volume(-20.0));
+    let with_master = |db| MixUpdate {
+        master_db: Some(db),
+        ..volume(-20.0)
+    };
+    session.set_mixer(&edited, Some(0), &with_master(-1.0));
     session.set_mixer(&edited, Some(1), &volume(-21.0));
+    session.set_mixer(
+        &edited,
+        None,
+        &MixUpdate {
+            volume_db: None,
+            ..with_master(-2.0)
+        },
+    );
     session.set_mixer(&edited, Some(9), &volume(-22.0));
     let want = [-20.0, -21.0, -6.0, -9.0, -3.0];
     assert_eq!(volumes(&mut session, &edited), want);
@@ -473,6 +485,7 @@ fn a_mixer_change_before_the_tracks_are_followed_reaches_its_track() {
     );
     assert!(session.follow_tracks(&edited, None));
     assert_eq!(volumes(&mut session, &edited), want);
+    assert_eq!(session.mixer(&edited).master_db, -2.0, "the later one");
     let changed = session.take_changed().expect("the song is told");
     assert_eq!(changed.mix.unwrap().tracks[1].volume_db, -21.0);
 }

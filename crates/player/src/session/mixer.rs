@@ -102,7 +102,13 @@ impl Session {
             let known = id.and_then(|id| self.track_ids.iter().position(|k| k == id));
             mix.update(known, update);
             if let (Some(id), None) = (id, known) {
-                self.early.push((*id, *update));
+                // Only what is the track's: the master and the metronome have theirs above.
+                let update = MixUpdate {
+                    master_db: None,
+                    metronome_db: None,
+                    ..*update
+                };
+                self.early.push((*id, update));
             }
             mix
         } else {

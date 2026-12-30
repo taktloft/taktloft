@@ -687,8 +687,12 @@ pub fn join_mixer(app: &Arc<App>, request: &Request) -> Answer {
     if on {
         // The song learns everything the player has (also the amps a track got when the song
         // opened), so the step has the old sound and amp to go back to.
-        let state = lock(&app.player).full_state();
-        app.with_song(|song| song.take_player_changes(&state))?;
+        app.follow_tracks();
+        let (state, ids) = {
+            let mut session = lock(&app.player);
+            (session.full_state(), session.known_tracks().to_vec())
+        };
+        app.write_settings(&state, &ids);
     } else {
         app.sync_song();
     }

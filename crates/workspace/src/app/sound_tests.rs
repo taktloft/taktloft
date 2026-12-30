@@ -173,6 +173,11 @@ fn the_mixer_between_an_edit_and_the_player_following_it_stays_with_its_tracks()
     set(0, -20.0);
     assert_eq!(volumes()[..3], [-20.0, -2.0, -6.0]);
     assert_eq!(held()[..3], [-4.0, -2.0, -6.0], "not written by position");
+    // A step that is to hold the sound too writes everything: also by track.
+    run(&app, "join_mixer", json!({"on": true})).unwrap();
+    assert_eq!(volumes()[..3], [-20.0, -2.0, -6.0]);
+    assert_eq!(held()[..3], [-20.0, -2.0, -6.0]);
+    run(&app, "join_mixer", json!({"on": false})).unwrap();
     app.follow_tracks();
     assert_eq!(volumes()[..3], [-20.0, -2.0, -6.0]);
     assert_eq!(held()[..3], [-20.0, -2.0, -6.0]);
