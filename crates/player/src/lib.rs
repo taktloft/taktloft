@@ -51,6 +51,7 @@ pub mod instruments;
 mod mix;
 mod offline;
 mod output;
+mod pedal;
 mod plan;
 mod player;
 pub mod presets;

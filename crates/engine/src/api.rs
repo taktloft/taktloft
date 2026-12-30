@@ -298,6 +298,10 @@ pub struct PartialNoteFx {
     #[serde(default, deserialize_with = "double_option")]
     #[ts(optional, type = "DynamicName | null")]
     pub dynamic: Option<Option<String>>,
+    /// The finger, 1 (thumb) to 5, `null` for none (#238). Notes of guitars, basses and
+    /// drums stay as they are.
+    #[serde(default, deserialize_with = "double_option")]
+    pub finger: Option<Option<u8>>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, TS)]
@@ -312,6 +316,11 @@ pub struct PartialBeatFx {
     #[serde(default, deserialize_with = "double_option")]
     #[ts(optional, type = "FermataName | null")]
     pub fermata: Option<Option<String>>,
+    /// What the sustain pedal does where the beat starts, `null` for nothing (#238); at the first
+    /// beat of a selection. Not on guitars, basses and drums.
+    #[serde(default, deserialize_with = "double_option")]
+    #[ts(optional, type = "PedalName | null")]
+    pub pedal: Option<Option<String>>,
     #[serde(default, deserialize_with = "double_option")]
     pub stroke: Option<Option<String>>,
     /// How long the strum takes from its first string to its last, in ticks of 960 a quarter
@@ -789,6 +798,8 @@ pub const GOLPE_NAMES: [&str; 2] = ["finger", "thumb"];
 pub const SIMILE_NAMES: [&str; 2] = ["single", "double"];
 /// The fermatas, in the order of [`model::FermataKind`].
 pub const FERMATA_NAMES: [&str; 3] = ["short", "medium", "long"];
+/// What a pedal mark does, in the order of [`model::Pedal`] (#238).
+pub const PEDAL_NAMES: [&str; 3] = ["down", "change", "up"];
 pub const TARGET_NAMES: [&str; 5] = ["coda", "doubleCoda", "segno", "segnoSegno", "fine"];
 
 /// The names of [`model::DirectionJump`] in the inspector's JSON, in the enum's order.

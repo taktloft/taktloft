@@ -290,9 +290,17 @@ impl Instrument {
     /// Every other instrument with strings (a piano or a violin with tab, #553) is written as
     /// it sounds.
     pub fn written_octave_up(&self) -> bool {
-        if self.kind != InstrumentKind::Fretted {
-            return false;
-        }
+        self.kind == InstrumentKind::Fretted && self.is_guitar_or_bass()
+    }
+
+    /// Whether it can have a sustain pedal and fingers 1 to 5 (#238): pianos, and every other
+    /// instrument that is neither a guitar, a bass nor drums. Its notes may be frets of a tab
+    /// (#553).
+    pub fn has_pedal(&self) -> bool {
+        self.kind != InstrumentKind::Drums && !self.is_guitar_or_bass()
+    }
+
+    fn is_guitar_or_bass(&self) -> bool {
         let gp_type = self.gp_type.to_ascii_lowercase();
         (24..=39).contains(&self.midi_program)
             || gp_type.contains("guitar")
@@ -426,6 +434,32 @@ mod tests {
             };
             assert_eq!(chosen.shown(false), without.shown(true));
         }
+    }
+
+    #[test]
+    fn everything_but_guitars_basses_and_drums_has_a_pedal() {
+        let has = |kind, midi_program, gp_type: &str| {
+            let instrument = Instrument {
+                kind,
+                gp_type: gp_type.to_string(),
+                midi_program,
+                midi_bank: 0,
+                drum_pieces: Vec::new(),
+                pickup: None,
+                gp_sound: GpSound::default(),
+            };
+            instrument.has_pedal()
+        };
+        // A piano has one with and without a tab; the program or the type tells a guitar.
+        for kind in [InstrumentKind::Pitched, InstrumentKind::Fretted] {
+            assert!(has(kind, 0, "acousticPiano"));
+            assert_eq!(
+                [23, 24, 39, 40].map(|p| has(kind, p, "")),
+                [true, false, false, true]
+            );
+            assert!(!has(kind, 0, "electricGuitar") && !has(kind, 0, "acousticBass"));
+        }
+        assert!(!has(InstrumentKind::Drums, 0, ""));
     }
 
     #[test]

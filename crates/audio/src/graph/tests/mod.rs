@@ -35,6 +35,7 @@ impl Processor for Gate {
                     EventKind::Action { .. }
                     | EventKind::PitchBend { .. }
                     | EventKind::Expression { .. }
+                    | EventKind::Sustain { .. }
                     | EventKind::Preset { .. } => {}
                 }
                 next += 1;

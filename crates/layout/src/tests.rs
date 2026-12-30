@@ -29,6 +29,7 @@ mod line;
 mod lyrics;
 mod notation;
 mod page;
+mod piano;
 mod pickup;
 mod placement;
 mod regions;

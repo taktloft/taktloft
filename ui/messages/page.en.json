@@ -191,6 +191,9 @@
   "styleClefChanges": "Clef changes",
   "styleClefChangesBefore": "Before the bar line",
   "styleClefChangesAfter": "After the bar line",
+  "stylePedalMarks": "Piano pedal",
+  "stylePedalMarksLines": "Lines",
+  "stylePedalMarksClassic": "Ped. and ✱",
   "styleGuitarClefEight": "8 at the clef of guitars and basses",
   "styleTabClef": "TAB clef",
   "searchSynonymsStyle": "stylesheet, style, layout, print, hide, show"

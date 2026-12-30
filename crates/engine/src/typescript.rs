@@ -285,6 +285,12 @@ fn names() -> String {
     );
     union(
         &mut out,
+        "The sustain pedal: pressed, renewed, lifted.",
+        "PedalName",
+        PEDAL_NAMES,
+    );
+    union(
+        &mut out,
         "A navigation mark on a bar.",
         "TargetName",
         TARGET_NAMES,

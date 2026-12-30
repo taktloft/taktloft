@@ -63,6 +63,8 @@ pub(crate) enum Row {
     Dynamics,
     /// All lines of the lyrics.
     Lyrics,
+    /// The sustain pedal of a track, under its lowest staff.
+    Pedal,
     /// Bar lines that go on to the next staff: from this staff's top line to that one's.
     JoinedBarLine,
     /// The brace of the grand staff that begins with this staff.
@@ -92,7 +94,7 @@ pub(crate) const ABOVE: [Row; 18] = [
 ];
 
 /// The rows below a staff, from the staff outwards.
-pub(crate) const BELOW: [Row; 3] = [Row::OctaveBelow, Row::Dynamics, Row::Lyrics];
+pub(crate) const BELOW: [Row; 4] = [Row::OctaveBelow, Row::Dynamics, Row::Lyrics, Row::Pedal];
 
 /// How many rows a staff has.
 pub(crate) const ROWS: usize = Row::Brace as usize + 1;
@@ -102,7 +104,7 @@ impl Row {
     pub(crate) fn gap(self) -> f32 {
         match self {
             Row::BarNumber => 0.35,
-            Row::Dynamics | Row::Lyrics => 0.6,
+            Row::Dynamics | Row::Lyrics | Row::Pedal => 0.6,
             Row::Tempo | Row::Section => 0.8,
             _ => 0.5,
         }
@@ -114,7 +116,7 @@ impl Row {
             Row::BarNumber => 0.5,
             Row::Text => 1.2,
             Row::Dynamics => 1.2,
-            Row::Lyrics => 1.6,
+            Row::Lyrics | Row::Pedal => 1.6,
             Row::Direction | Row::Tempo | Row::Section => 1.5,
             _ => 1.0,
         }

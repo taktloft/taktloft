@@ -89,6 +89,8 @@ pub(crate) struct StaffContext<'a> {
     pub links: &'a Links,
     /// Whether notes name their string and fret.
     pub strings: bool,
+    /// Whether its notes have the fingers of a keyboard.
+    pub fingers: bool,
     /// The number of the staff in the part, if there are several.
     pub staff: Option<usize>,
     /// The part's number in the file, for the IDs of drum sounds.
@@ -449,6 +451,9 @@ fn write_technical(
                 },
                 &[],
             );
+        }
+        if let Some(finger) = effects.finger.filter(|_| staff.fingers) {
+            xml_out.text("fingering", finger);
         }
         if let Some(harmonic) = &effects.harmonic {
             let kind = if harmonic.kind == "Natural" {

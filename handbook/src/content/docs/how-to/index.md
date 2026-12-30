@@ -26,6 +26,7 @@ Each guide here explains one task from start to finish.
 - [Clefs and octave signs](/how-to/clefs-and-octave-signs/)
 - [Slash notation](/how-to/slash-notation/)
 - [Rasgueado, golpe, pick scrape and other guitar techniques](/how-to/guitar-techniques/)
+- [Piano pedal and fingering](/how-to/piano/)
 - [Repeats, endings and jumps](/how-to/repeats-and-jumps/)
 - [Add a track](/how-to/add-a-track/)
 - [Change the strings and the tuning](/how-to/change-the-tuning/)

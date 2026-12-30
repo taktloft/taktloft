@@ -87,6 +87,7 @@ impl Layout {
                     slash: None,
                     has_regions: !staff.regions.is_empty(),
                     octave_up: track.instrument.written_octave_up(),
+                    has_pedal: track.instrument.has_pedal(),
                 };
                 let fretted = kind == InstrumentKind::Fretted && !staff.tuning.is_empty();
                 // The track's choice of notation (issue #141); only fretted staves have tab.
@@ -274,6 +275,15 @@ impl Layout {
                     lanes.push(staff_lanes);
                 }
                 model_staves.push(entry);
+            }
+            let pedal = track.instrument.has_pedal()
+                && track
+                    .staves
+                    .iter()
+                    .any(|staff| Uses::of(staff, style).pedal);
+            if pedal && let Some(lowest) = lanes.last_mut() {
+                lowest.pedal = Some(y + PEDAL_BASELINE);
+                y += PEDAL_LANE;
             }
             y += BETWEEN_TRACKS;
             // Room for the controls beside the track's name (#571).

@@ -17,7 +17,7 @@ use timing::Rational;
 
 use crate::trainer::Training;
 use crate::{CONTROL_STEP, DRUM_CHANNEL, EFFECT_CHANNELS, EFFECT_RELEASE, Status};
-use crate::{guitar, guitar_score};
+use crate::{guitar, guitar_score, pedal};
 
 /// Lets a note end before the next one on its key starts (a player who is late with one note
 /// and early with the next would otherwise play the second into the first's release, which a
@@ -70,6 +70,8 @@ pub(crate) struct Curves<'a> {
     pub(crate) velocity_power: f64,
     /// [`playback::Part::knocks`], for an instrument with a drum kit on [`DRUM_CHANNEL`].
     pub(crate) knocks: &'a [playback::PlayedNote],
+    /// [`playback::Part::pedal`].
+    pub(crate) pedal: &'a [playback::PedalMove],
 }
 
 impl Curves<'_> {
@@ -77,6 +79,7 @@ impl Curves<'_> {
         curves: &[],
         velocity_power: 1.0,
         knocks: &[],
+        pedal: &[],
     };
 }
 
@@ -262,6 +265,7 @@ impl Timeline {
         channel: u8,
         clicks: bool,
         vary: Option<&[playback::Variation]>,
+        moves: &[playback::PedalMove],
     ) -> (Vec<Placed>, Option<(f64, f64)>, Option<(f64, f64)>) {
         let lower = self.from
             - if clicks {
@@ -273,6 +277,10 @@ impl Timeline {
         let (upto, section) = match self.looping {
             Some((start, end)) => (end, Some((start, end))),
             None => (self.stop.unwrap_or(f64::INFINITY), None),
+        };
+        let lifts = |at: f64| {
+            let near = |m: &&playback::PedalMove| (m.seconds - at).abs() < 1e-6;
+            moves.iter().find(near).is_some_and(|m| !m.down)
         };
         // A note placed where performance second `lo` is at clock second `base`, cut at `hi`.
         let place = |(i, n): (usize, &playback::PlayedNote), lo: f64, hi: f64, base: f64| {
@@ -296,6 +304,9 @@ impl Timeline {
                 // Ends stay where the player lets go of the note: the start moves, not the end
                 // (apart from the player's own scatter of the length).
                 end = (end + written * (v.length - 1.0)).min(last);
+                if lifts(end_p) {
+                    end = end.min(base + (end_p - lo) / self.speed + pedal::HELD_AFTER_LIFT);
+                }
                 start = (start + v.shift).clamp(base, latest);
                 velocity = (velocity * v.velocity).clamp(0.01, 1.0);
             }
@@ -320,10 +331,13 @@ impl Timeline {
         };
         // A strum that begins before its beat belongs to where the beat is.
         let inside = |n: &playback::PlayedNote, end: f64| n.start < end && n.beat() < end - 1e-9;
+        let held = pedal::held(notes, moves, self.from);
         let mut mapped: Vec<Placed> = notes
             .iter()
             .enumerate()
-            .filter(|(_, n)| inside(n, upto) && (early(n) || (!clicks && chased(n, self.from))))
+            .filter(|&(i, n)| {
+                inside(n, upto) && (early(n) || (!clicks && chased(n, self.from)) || held[i])
+            })
             .map(|n| place(n, self.from, upto, base))
             .collect();
         let mut section_end = None;
@@ -331,14 +345,17 @@ impl Timeline {
             && self.starts_inside_loop()
         {
             let base_b = self.at(end);
+            let held = pedal::held(notes, moves, start);
             // Count-in clicks can't be in the section here: a loop starts at its first bar.
             mapped.extend(
                 notes
                     .iter()
                     .enumerate()
-                    .filter(|(_, n)| {
+                    .filter(|&(i, n)| {
                         inside(n, end)
-                            && (n.beat() >= start - 1e-9 || (!clicks && chased(n, start)))
+                            && (n.beat() >= start - 1e-9
+                                || (!clicks && chased(n, start))
+                                || held[i])
                     })
                     .map(|n| place(n, start, end, base_b)),
             );
@@ -368,12 +385,17 @@ impl Timeline {
         vary: Option<&[playback::Variation]>,
         sample_rate: f64,
     ) -> Sequence {
-        let (mut mapped, section, section_end) = self.place_notes(notes, channel, clicks, vary);
-        let mut controls = Vec::new();
+        let (mut mapped, section, section_end) =
+            self.place_notes(notes, channel, clicks, vary, curves.pedal);
+        let moves = self.pedal_moves(curves.pedal);
+        let mut controls = pedal::controls(&moves, channel, !curves.curves.is_empty());
         if !curves.curves.is_empty() {
-            self.control_curves(&mut mapped, curves, &mut controls);
+            self.control_curves(&mut mapped, curves, &moves, &mut controls);
         }
-        mapped.extend(self.place_notes(curves.knocks, DRUM_CHANNEL, false, None).0);
+        mapped.extend(
+            self.place_notes(curves.knocks, DRUM_CHANNEL, false, None, &[])
+                .0,
+        );
         let mut keys = None;
         let notes: Vec<Note> = mapped
             .iter()
@@ -401,6 +423,21 @@ impl Timeline {
         sequence
     }
 
+    /// The moves of the sustain pedal on the clock: from where playback starts, and the loop's
+    /// section again when it starts inside the loop.
+    fn pedal_moves(&self, moves: &[playback::PedalMove]) -> Vec<playback::PedalMove> {
+        let upto = match self.looping {
+            Some((_, end)) => end,
+            None => self.stop.unwrap_or(f64::INFINITY),
+        };
+        let window = (self.from, upto);
+        let mut placed = pedal::place(moves, window, self.at(self.from), self.speed);
+        if let Some(section) = self.looping.filter(|_| self.starts_inside_loop()) {
+            placed.extend(pedal::place(moves, section, self.at(section.1), self.speed));
+        }
+        placed
+    }
+
     /// Gives the notes with a pitch or volume curve an effect channel and samples their
     /// curves into `controls`: a value every [`CONTROL_STEP`] seconds while it changes. The
     /// notes of a chord whose curves are the same share a channel.
@@ -409,7 +446,13 @@ impl Timeline {
     /// as hard as it gets and starts held back: its loudness starts at its written velocity's
     /// and ends at the next attack's (#390). Without a free channel it keeps its attack's
     /// loudness instead of moving the other notes of the track.
-    fn control_curves(&self, mapped: &mut [Placed], with: Curves, controls: &mut Vec<Control>) {
+    fn control_curves(
+        &self,
+        mapped: &mut [Placed],
+        with: Curves,
+        moves: &[playback::PedalMove],
+        controls: &mut Vec<Control>,
+    ) {
         let curves = with.curves;
         let mut order: Vec<usize> = (0..mapped.len())
             .filter(|&i| {
@@ -434,7 +477,7 @@ impl Timeline {
             };
             let note = &mut placed.note;
             let (from, to) = placed.window;
-            let ends = note.start + note.length + EFFECT_RELEASE;
+            let ends = pedal::rings_until(moves, note.start + note.length) + EFFECT_RELEASE;
             let peak = curve.swell_peak(from, to).max(f64::MIN_POSITIVE);
             let struck = (f64::from(note.velocity) * peak).min(1.0) as f32;
             // In the steps of CC 11, whose square is the gain.
@@ -535,7 +578,7 @@ impl Timeline {
         if !curves.iter().any(playback::NoteCurve::fades) {
             return Vec::new();
         }
-        let (mapped, _, _) = self.place_notes(notes, 0, false, None);
+        let (mapped, _, _) = self.place_notes(notes, 0, false, None, &[]);
         let mut levels: Vec<(f64, f32)> = Vec::new();
         for placed in &mapped {
             let Some(curve) = placed

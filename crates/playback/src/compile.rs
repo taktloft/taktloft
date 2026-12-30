@@ -14,6 +14,7 @@ use crate::curve::NoteCurve;
 use crate::drums::drum_key;
 use crate::groove::BarFeel;
 use crate::hairpin::{self, Ramp};
+use crate::pedal::{Foot, PedalMove};
 use crate::spans::{Seg, Span, let_ring, link_slides, note_curve};
 use crate::staff::StaffBars;
 use crate::tempo::{Held, TempoMap, TempoPoint};
@@ -69,6 +70,8 @@ pub struct Part {
     /// Knocks on the guitar's top (golpe), sorted by start, as notes of a General MIDI drum kit
     /// ([`GOLPE_FINGER`], [`GOLPE_THUMB`]): for instruments that can't knock on themselves.
     pub knocks: Vec<PlayedNote>,
+    /// The moves of the sustain pedal (#238), in order of time.
+    pub pedal: Vec<PedalMove>,
 }
 
 /// A metronome click.
@@ -392,6 +395,8 @@ fn compile_track(
     // Where the staves have a ring break (#697): (staff, start), whatever the beat holds.
     let mut ring_breaks: Vec<(usize, Rational)> = Vec::new();
     let mut knocks: Vec<PlayedNote> = Vec::new();
+    let mut foot = Foot::default();
+    let has_pedal = track.instrument.has_pedal();
     // The voices (staff, slot) whose last beat has a slur to the next one.
     let mut slurs: HashSet<(usize, u8)> = HashSet::new();
     let mut times = Vec::new();
@@ -407,6 +412,11 @@ fn compile_track(
         .collect();
     for (index, occurrence) in bars.iter().enumerate() {
         let feel = BarFeel::of(score, occurrence.bar, occurrence.length);
+        let before = index.checked_sub(1).and_then(|i| bars.get(i));
+        if has_pedal && before.is_some_and(|b| b.bar + 1 != occurrence.bar) {
+            let down = score.pedal_before(track, occurrence.bar);
+            foot.jump(occurrence.start, down);
+        }
         for (s, (staff, placed)) in track.staves.iter().zip(&staves).enumerate() {
             for (placed, voice, around) in placed.voices(score, bars, index) {
                 beat_times(
@@ -430,6 +440,9 @@ fn compile_track(
                     let swell = ramp.map_or(1.0, |r| r.end / r.start);
                     if beat.marks.ring_break {
                         ring_breaks.push((s, start));
+                    }
+                    if let Some(mark) = beat.marks.pedal.filter(|_| has_pedal) {
+                        foot.mark(start, mark);
                     }
                     let line = (s, voice.slot);
                     // Grace notes have no part in it.
@@ -714,5 +727,6 @@ fn compile_track(
         notes,
         curves,
         knocks,
+        pedal: foot.moves(bars.last().map_or(Rational::ZERO, Occurrence::end), tempo),
     }
 }

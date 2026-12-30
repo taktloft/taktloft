@@ -57,9 +57,11 @@ mod clipboard;
 mod cursor;
 mod entry;
 pub(crate) mod fermata;
+mod finger;
 pub(crate) mod grace;
 mod lyrics;
 mod paste;
+pub(crate) mod pedal;
 mod selection;
 pub(crate) mod simile;
 mod staves;
@@ -374,6 +376,9 @@ pub enum Problem {
     SimileLast = 36,
     /// Where a track has its own meter there are no simile signs.
     SimileRegion = 37,
+    /// The pedal and fingers (#238) are for pianos and the like, not for guitars, basses
+    /// and drums.
+    KeyboardOnly = 38,
 }
 
 /// What a command did.

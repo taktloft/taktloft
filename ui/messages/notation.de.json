@@ -31,6 +31,7 @@
   "problemSimileFirst": "Vor diesem Takt gibt es keine Takte zum Wiederholen.",
   "problemSimileLast": "Ein doppelter Faulenzer braucht diesen Takt und den danach.",
   "problemSimileRegion": "Die Spur hat hier eine eigene Taktart, deshalb kann in diesem Takt kein Faulenzer stehen.",
+  "problemKeyboardOnly": "Gitarren, Bässe und Schlagzeug haben kein Haltepedal und keinen Klavierfingersatz.",
   "tupletSextuplet": "Sextole (6 in der Zeit von 4)",
   "tupletOther": "Beliebige N-tole, auch in einer anderen",
   "tupletActual": "Noten in der N-tole",

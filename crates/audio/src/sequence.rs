@@ -23,8 +23,9 @@ pub struct Note {
     pub velocity: f32,
 }
 
-/// A change of a channel's pitch bend or expression at a time on the timeline: the
-/// continuous curves of bends, slides, vibrato and fades, sampled by the player.
+/// A change of a channel's pitch bend, expression or sustain pedal at a time on the timeline:
+/// the continuous curves of bends, slides, vibrato and fades, sampled by the player, and the
+/// moves of a pianist's foot.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Control {
     pub time: f64,
@@ -38,6 +39,8 @@ pub enum ControlKind {
     PitchBend(f32),
     /// 0.0–1.0, see [`EventKind::Expression`].
     Expression(f32),
+    /// See [`EventKind::Sustain`].
+    Sustain(bool),
 }
 
 /// Note events at absolute frame positions.
@@ -139,8 +142,11 @@ impl Sequence {
             ));
         }
         for control in controls {
-            let at = to_frame(control.time);
-            if at + 1 >= limit {
+            let mut at = to_frame(control.time);
+            if control.kind == ControlKind::Sustain(false) {
+                // At the end of a loop the pedal comes up with the notes' ends.
+                at = at.min(limit - 1);
+            } else if at + 1 >= limit {
                 continue;
             }
             events.push((
@@ -154,18 +160,25 @@ impl Sequence {
                         channel: control.channel,
                         value,
                     },
+                    ControlKind::Sustain(on) => EventKind::Sustain {
+                        channel: control.channel,
+                        on,
+                    },
                 },
             ));
         }
         let rank = |kind: &EventKind| match kind {
             EventKind::NoteOff { .. } | EventKind::AllNotesOff => 0,
             // Before the note-ons of the same frame: a bent note starts bent.
-            EventKind::PitchBend { .. } | EventKind::Expression { .. } => 1,
+            EventKind::PitchBend { .. }
+            | EventKind::Expression { .. }
+            | EventKind::Sustain { .. } => 1,
             EventKind::NoteOn { .. } | EventKind::Action { .. } => 2,
             EventKind::Preset { .. } => 1,
         };
         events.sort_by_key(|(frame, kind)| (*frame, rank(kind)));
-        if !controls.is_empty() {
+        let shapes = |c: &Control| !matches!(c.kind, ControlKind::Sustain(_));
+        if controls.iter().any(shapes) {
             events = rest_before_notes(events);
         }
         let length = length.unwrap_or_else(|| events.last().map_or(0, |e| e.0 + 1));
@@ -425,6 +438,50 @@ mod tests {
         seq.collect(12, 4, &mut out);
         assert_eq!(frames(&out), vec![0, 3]);
         assert!(matches!(out[0].kind, EventKind::NoteOn { key: 60, .. }));
+    }
+
+    #[test]
+    fn a_pedal_comes_up_after_the_notes_and_before_a_loop_ends() {
+        let pedal = |time: f64, on: bool| Control {
+            time,
+            channel: 0,
+            kind: ControlKind::Sustain(on),
+        };
+        // 100 frames a second. At 0.5 s one note ends, the pedal is renewed and another starts;
+        // it is lifted at the very end, and pressed again there for nothing.
+        let notes = [note(0.0, 0.5, 60), note(0.5, 0.2, 62)];
+        let moves = [
+            pedal(0.0, true),
+            pedal(0.5, false),
+            pedal(0.55, true),
+            pedal(1.0, false),
+            pedal(1.0, true),
+        ];
+        let sustain = |on| EventKind::Sustain { channel: 0, on };
+        let off = |key| EventKind::NoteOff { channel: 0, key };
+        let on = |key| EventKind::NoteOn {
+            channel: 0,
+            key,
+            velocity: 1.0,
+        };
+        let mut expected = vec![
+            (0, sustain(true)),
+            (0, on(60)),
+            (50, off(60)),
+            (50, sustain(false)),
+            (50, on(62)),
+            (55, sustain(true)),
+            (70, off(62)),
+            (99, sustain(false)),
+        ];
+        let events = |sequence: &Sequence| sequence.events.clone();
+        let looped = Sequence::build(&notes, &moves, 100.0, Some(100));
+        assert_eq!(events(&looped), expected);
+        // Without a loop everything has its time, and no bend is put back.
+        let once = Sequence::build(&notes, &moves, 100.0, None);
+        expected.pop();
+        expected.extend([(100, sustain(false)), (100, sustain(true))]);
+        assert_eq!(events(&once), expected);
     }
 
     #[test]

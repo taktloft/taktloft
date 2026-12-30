@@ -20,8 +20,8 @@ use super::pickup;
 use super::read::{parse_groove, track_of};
 use super::strings;
 use super::{
-    parse_clef, parse_color, parse_feel, parse_fermata, parse_jump, parse_list, parse_simile,
-    parse_target, rejected,
+    parse_clef, parse_color, parse_feel, parse_fermata, parse_jump, parse_list, parse_pedal,
+    parse_simile, parse_target, rejected,
 };
 
 /// The master bars a signature change reaches: the target's, and with `UntilNextChange` the
@@ -111,6 +111,25 @@ fn tempo_op(
     })
 }
 
+/// Adds a change of a beat's pedal mark to `ops`, which may change something else of that beat.
+fn merge_pedal(ops: &mut Vec<Op>, op: Op) {
+    if let Op::SetBeatProperties { beat, properties } = &op {
+        for planned in ops.iter_mut() {
+            match planned {
+                Op::SetBeatProperties {
+                    beat: same,
+                    properties: other,
+                } if same == beat => {
+                    other.marks.pedal = properties.marks.pedal;
+                    return;
+                }
+                _ => {}
+            }
+        }
+    }
+    ops.push(op);
+}
+
 pub(super) fn plan(
     score: &Score,
     entry: &edit::EntryState,
@@ -162,6 +181,14 @@ pub(super) fn plan(
             .ok_or_else(|| rejected(Problem::NoBeat, ""))?;
         ops.push(edit::fermata::set(score, place, kind));
     }
+    if let Some(mark) = ch.beat_effects.as_ref().and_then(|fx| fx.pedal.as_ref()) {
+        let mark = mark.as_deref().map(parse_pedal).transpose()?;
+        let marks = edit::pedal::set(score, cursor, selection, mark)
+            .ok_or_else(|| rejected(Problem::KeyboardOnly, ""))?;
+        for op in marks {
+            merge_pedal(&mut ops, op);
+        }
+    }
     if let Some(fx) = &ch.note_effects {
         let notes = edit::target_notes(score, cursor, selection);
         if notes.is_empty() {
@@ -170,6 +197,9 @@ pub(super) fn plan(
         for (target, note) in notes {
             let mut changed = note.clone();
             apply_note_fx(&mut changed, fx)?;
+            if !edit::pedal::on_staff(score, target.beat.voice.staff) {
+                changed.effects.finger = note.effects.finger;
+            }
             if changed.tied != note.tied {
                 ops.push(Op::SetTie {
                     note: target,

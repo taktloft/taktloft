@@ -492,6 +492,7 @@ impl Plan {
                                 curves: &p.curves,
                                 velocity_power,
                                 knocks,
+                                pedal: &p.pedal,
                             };
                             let vary = humanizer.map(|h| h.variations(&p.notes));
                             t.sequence(

@@ -49,6 +49,8 @@ From top to bottom:
   ghost note **(g)**, harmonic, pinch harmonic, tapping, tremolo picking,
   [fade in, fade out and volume swell](/how-to/enter-tab/#fades). **▾** has
   the whammy bar and the [rarer techniques](/how-to/guitar-techniques/).
+- **Pedal** and **Fingering**, for instruments with a sustain pedal such as the piano
+  ([Piano pedal and fingering](/how-to/piano/)).
 - **Strum:** pick strokes, strums and arpeggios ([Strokes](/how-to/enter-tab/#strokes)).
 - **Marks:** accent, staccato, crescendo, decrescendo
   ([Dynamics](/how-to/enter-tab/#crescendo-and-decrescendo)), [fermata](/how-to/fermatas/),

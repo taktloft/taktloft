@@ -432,6 +432,20 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
           await checkPart(page, `${label} edit ${place} ${tab}`, ".inspector", true);
           if (shots) await page.screenshot({ path: `${shots}/${label}-edit-${place}-${tab}.png` });
         }
+        // The Note tab of a piano has more: its pedal and fingers (#238).
+        const piano = await page.evaluate(async () => {
+          const { app, editorApi } = window.taktloft;
+          const has = () => app.state.song.tracks.findIndex((track) => track.name === "Keys");
+          if (has() < 0) await editorApi.set({ addTrack: { preset: "piano", name: "Keys" } });
+          editorApi.goTo(has(), 0);
+          return has();
+        });
+        await page.getByRole("tab", { name: "Note", exact: true }).first().evaluate((el) => el.click());
+        await settle(page);
+        check(piano > 0 && (await page.locator('[data-group="fingering"]').count()) > 0, `${label} edit ${place} piano`, "the fingers are there");
+        await checkPart(page, `${label} edit ${place} piano`, ".inspector", true);
+        if (shots) await page.screenshot({ path: `${shots}/${label}-edit-${place}-piano.png` });
+        await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
         await page.getByRole("tab", { name: "Note", exact: true }).first().evaluate((el) => el.click());
       }
       await page.evaluate(() => {

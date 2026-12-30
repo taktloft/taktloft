@@ -25,6 +25,7 @@ impl Processor for Tone {
                     EventKind::Action { .. }
                     | EventKind::PitchBend { .. }
                     | EventKind::Expression { .. }
+                    | EventKind::Sustain { .. }
                     | EventKind::Preset { .. } => {}
                 }
                 next += 1;

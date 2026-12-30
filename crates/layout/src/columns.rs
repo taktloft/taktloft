@@ -130,6 +130,7 @@ impl Layout {
         }
         let mut later = self.later_dynamics(score, range.clone(), &dynamics_before);
         later.extend(self.later_chords(score, range.end));
+        later.extend(self.later_pedals(score, last + 1));
         later.sort_unstable();
         later.dedup();
         for index in later {
@@ -195,6 +196,27 @@ impl Layout {
             }
         }
         out
+    }
+
+    /// The columns from `next` on that were drawn with a pedal down that is up now, or the other
+    /// way round: at most up to the next bar with a mark of the pedal.
+    fn later_pedals(&self, score: &Score, next: usize) -> Vec<usize> {
+        let mut stale = Vec::new();
+        for (_, track, _) in self.pedal_lanes() {
+            let state = (track, self.pedal_before(score, track, next));
+            for (index, column) in self.columns.iter().enumerate().skip(next) {
+                if let Some(column) = column {
+                    if column.pedals.contains(&state) {
+                        break;
+                    }
+                    stale.push(index);
+                }
+                if !score.pedals_in(&score.tracks[track], index).is_empty() {
+                    break;
+                }
+            }
+        }
+        stale
     }
 
     /// The next column from `end` on where a staff writes a chord, per staff with chords, if

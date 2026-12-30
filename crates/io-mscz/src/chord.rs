@@ -105,6 +105,8 @@ pub(crate) struct Note {
     pub lines: Vec<&'static str>,
     pub harmonic: Option<Harmonic>,
     pub hammer: bool,
+    /// What a finger's sign says: 1 to 5 are a keyboard's, the MusicXML import decides.
+    pub finger: Option<String>,
 }
 
 /// How a harmonic is played: Taktloft's name of its kind, and the frets between the fretting
@@ -408,6 +410,7 @@ fn note(node: Node, pitch: i32, player: &Player, old: bool, report: &mut ImportR
                 brackets += usize::from(text(element, "name").starts_with("noteheadParenthesis"));
             }
             "HeadParentheses" | "Parenthesis" => brackets += 1,
+            "Fingering" if note.finger.is_none() => note.finger = Some(text::of(element)),
             "Fingering" => report.add(ImportIssue::Fingering),
             "tuning" => {
                 let cents: f32 = content(element).parse().unwrap_or(0.0);

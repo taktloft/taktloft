@@ -8,7 +8,7 @@ mod common;
 use common::{PIANO, beats, chord, end, file, first, guitar, issues, note, start};
 use io_mscz::{Error, import};
 use model::{
-    Bend, DirectionJump, Fade, FermataKind, Grace, Hairpin, ImportIssue, NotePitch, Slap,
+    Bend, DirectionJump, Fade, FermataKind, Grace, Hairpin, ImportIssue, NotePitch, Pedal, Slap,
     StrokeDirection, StrokeKind, slide,
 };
 
@@ -497,6 +497,46 @@ fn songs_with_jumps_tempo_and_texts() {
     let odd = bar("<Jump><jumpTo>nowhere</jumpTo></Jump>", "");
     let odd = import(file("3.01", common::GUITAR, &odd).as_bytes()).unwrap();
     assert_eq!(issues(&odd), [(ImportIssue::NavigationMarks, 1)]);
+}
+
+/// The pedal lines of a piano (#238): one that begins where another ends is a change.
+#[test]
+fn a_pianos_pedal_and_fingers() {
+    let key = |more: &str| chord("quarter", &format!("<Note>{more}<pitch>60</pitch></Note>"));
+    let pedal = |measures, fraction| start("Pedal", "", measures, fraction);
+    let first = [
+        pedal(0, "1/2"),
+        key("<Fingering><text>4</text></Fingering>"),
+        key("<Fingering><text>x</text></Fingering>"),
+        end("Pedal"),
+        pedal(1, "-1/2"),
+        key("").repeat(2),
+    ];
+    let second = [
+        end("Pedal"),
+        pedal(0, "1/4"),
+        key(""),
+        end("Pedal"),
+        key("").repeat(3),
+    ];
+    let voice = |content: String| format!("<Measure><voice>{content}</voice></Measure>");
+    let staff = voice(first.concat()) + &voice(second.concat());
+    let song = import(file("4.40", PIANO, &staff).as_bytes()).unwrap();
+    let pedals = |bar| -> Vec<_> {
+        beats(&song.score, bar)
+            .iter()
+            .map(|b| b.marks.pedal)
+            .collect()
+    };
+    let (down, change, up) = (Some(Pedal::Down), Some(Pedal::Change), Some(Pedal::Up));
+    assert_eq!(pedals(0), [down, None, change, None]);
+    assert_eq!(pedals(1), [change, up, None, None]);
+    let fingers = beats(&song.score, 0)
+        .iter()
+        .map(|b| b.notes[0].effects.finger);
+    assert_eq!(fingers.collect::<Vec<_>>(), [Some(4), None, None, None]);
+    // Letters are for the right hand of a guitarist.
+    assert_eq!(issues(&song), [(ImportIssue::Fingering, 1)]);
 }
 
 #[test]

@@ -34,10 +34,12 @@ pub enum Choice {
     Font,
     /// Where the small clef of a clef change stands: `before` or `after` the bar line (#823).
     ClefChanges,
+    /// How the marks of the sustain pedal look: `lines`, or the `classic` signs (#238).
+    PedalMarks,
 }
 
 impl Choice {
-    pub const ALL: [Choice; 9] = [
+    pub const ALL: [Choice; 10] = [
         Choice::TrackNames,
         Choice::BarNumbering,
         Choice::ChordPlace,
@@ -47,6 +49,7 @@ impl Choice {
         Choice::ChordRepeat,
         Choice::Font,
         Choice::ClefChanges,
+        Choice::PedalMarks,
     ];
 
     /// Its key in the store and the JSON.
@@ -61,6 +64,7 @@ impl Choice {
             Choice::ChordRepeat => "chordRepeat",
             Choice::Font => "font",
             Choice::ClefChanges => "clefChanges",
+            Choice::PedalMarks => "pedalMarks",
         }
     }
 
@@ -75,6 +79,7 @@ impl Choice {
             Choice::ChordRepeat => &["diagram", "name", "nothing"],
             Choice::Font => &["sans", "serif"],
             Choice::ClefChanges => &["before", "after"],
+            Choice::PedalMarks => &["lines", "classic"],
         }
     }
 
@@ -89,6 +94,7 @@ impl Choice {
             Choice::ChordRepeat => "diagram",
             Choice::Font => "sans",
             Choice::ClefChanges => "before",
+            Choice::PedalMarks => "lines",
         }
     }
 }

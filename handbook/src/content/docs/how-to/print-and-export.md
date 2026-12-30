@@ -108,7 +108,7 @@ you save:
 | Curved volume and pan changes | Straight lines |
 | Volumes above Guitar Pro's highest | Guitar Pro's highest |
 | Some chord diagrams | Another first fret or fingering |
-| The master volume, plugins and sounds you chose, the grooves of sections, ring breaks, notes behind the end of their bar or without a string or drum | Left out |
+| The master volume, plugins and sounds you chose, the grooves of sections, ring breaks, the [pedal and fingering](/how-to/piano/) of a piano, notes behind the end of their bar or without a string or drum | Left out |
 
 What only Taktloft has is never in it: the page style, humanizing and how the drum lanes are set
 up. A track without strings, such as a piano, gets a tuning in the file, because Guitar Pro needs
@@ -124,9 +124,10 @@ A MIDI file holds what is played, not what is written:
 - Repeats and jumps are written out, so the file is as long as the song sounds.
 - Strums, grace notes, trills and tremolo picking are single notes; bends, slides, vibrato and the
   whammy bar are pitch bends; palm mutes are short, ghost notes and dead notes soft.
+- The sustain pedal is controller 64.
 - Every staff is a track with its instrument, volume and pan. Drums are on channel 10.
 - Tempo, time and key signatures, section names and lyrics are in it. Strings and frets, chord
-  names, dynamics as marks, golpes, effects and plugins are not. Muted tracks are.
+  names, dynamics as marks, fingering, golpes, effects and plugins are not. Muted tracks are.
 
 When you open a MIDI file, Taktloft works out note values, voices, strings and frets. On guitars and
 basses, notes that ring into each other become one voice with *let ring*. There is a second voice only

@@ -8,6 +8,7 @@ description: Type notes, note values, rests, ties, voices, effects and dynamics,
 Put the cursor where the note goes and type the fret. Every instrument but the drums has strings
 and tab, so a piano or a violin is written the same way
 ([Strings and tab for every instrument](/how-to/add-a-track/#strings-and-tab-for-every-instrument)).
+A piano also has a [pedal and fingering](/how-to/piano/).
 The [Edit panel's Note tab](/getting-started/inspector/#the-note-tab) has a tile for every
 command, and every key is in the [shortcut reference](/reference/keyboard-shortcuts/).
 

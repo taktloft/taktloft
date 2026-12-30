@@ -121,6 +121,9 @@ pub struct InstrumentJson {
     /// The SoundFont bank of `program`; on a drum track the kit (the program in bank 128).
     pub bank: u8,
     pub pickup: Option<&'static str>,
+    /// Whether the track has a sustain pedal and fingers 1 to 5: not guitars, basses and drums
+    /// (#238).
+    pub pedal: bool,
 }
 
 #[derive(Clone, Debug, Serialize, TS)]
@@ -236,6 +239,10 @@ pub struct BeatsJson {
     /// The fermata where the beat starts, where the last one starts for a selection (#175).
     #[ts(type = "FermataName | null")]
     pub fermata: Option<&'static str>,
+    /// What the sustain pedal does where the first of the beats starts, whichever staff of the
+    /// track has the mark (#238).
+    #[ts(type = "PedalName | null")]
+    pub pedal: Option<&'static str>,
     pub stroke: Tri<Option<&'static str>>,
     /// The strums among the beats; null when there is none (#367).
     pub strum: Option<StrumJson>,
@@ -300,6 +307,8 @@ pub struct NotesJson {
     pub trill: Tri<Option<u8>>,
     #[ts(type = "Tri<DynamicName | null>")]
     pub dynamic: Tri<Option<&'static str>>,
+    /// The finger on a keyboard, 1 to 5 (#238).
+    pub finger: Tri<Option<u8>>,
 }
 
 /// A chord of the staff under the cursor. Strings are lowest first.

@@ -93,6 +93,37 @@ s = await until((x) => !x.hideDynamics);
 await settle();
 check("and shows them again", (await glyphCount()) > plain, await glyphCount());
 
+// An answer about the time before a change must not put the switch back (#474): the panel's
+// inspection takes a while here, so the one after an edit is still on its way when the switch is
+// clicked, and comes before the next one is asked for (INSPECT_DELAY_MS). The switch's state is
+// read in every frame until the answers have come.
+await page.waitForTimeout(500);
+await page.route("**/api/inspect", async (route) => {
+  const response = await route.fetch();
+  await new Promise((done) => setTimeout(done, 70));
+  await route.fulfill({ response }).catch(() => {});
+});
+const asked = page.waitForRequest("**/api/inspect");
+await page.evaluate(() => document.getElementById("score").focus());
+await page.keyboard.press("Alt+PageUp");
+await asked;
+const wentBack = await setting("hideDynamics").getByRole("switch").evaluate(async (box) => {
+  box.click();
+  const end = performance.now() + 1200;
+  while (performance.now() < end) {
+    if (box.checked) return true;
+    await new Promise((done) => requestAnimationFrame(done));
+  }
+  return false;
+});
+await page.unroute("**/api/inspect");
+check("a switch never shows its old state after a change", !wentBack);
+await setOption("hideDynamics", true);
+await until((x) => !x.hideDynamics);
+await page.evaluate(() => document.getElementById("score").focus());
+await page.keyboard.press("Alt+PageDown");
+await settle();
+
 // Tempo marks: the demo song's tempo is drawn above bar 1; its text comes from the Bar tab.
 const withTempo = await glyphCount();
 await setOption("hideTempo", false);
@@ -165,7 +196,7 @@ check("a margin", s.marginTop === 22, s);
 await margin.fill("900");
 await margin.blur();
 s = await until((x) => x.marginTop === 100);
-check("a margin out of range is the largest one", s.marginTop === 100 && (await margin.inputValue()) === "100", s.marginTop);
+check("a margin out of range is the largest one", s.marginTop === 100 && (await poll(async () => (await margin.inputValue()) === "100", { timeout: 5000 })), s.marginTop);
 await panel.locator('[data-control="margins"] .style-dot').click({ timeout: 5000 });
 s = await until((x) => x.marginTop === 15);
 check("the dot of the margins puts them back", s.marginTop === 15, s.marginTop);

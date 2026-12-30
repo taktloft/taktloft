@@ -78,6 +78,7 @@ fn fit_beat(beat: &mut Beat, issues: &mut Issues) {
     marks.tremolo_picking = marks.tremolo_picking.min(3);
     issues.add(ExportIssue::RingBreaks, marks.ring_break);
     marks.ring_break = false;
+    issues.add(ExportIssue::Pedal, marks.pedal.take().is_some());
     // How long a grace note is heard is up to the program that plays the file.
     marks.grace_by_value = false;
     if marks.slap == Some(Slap::Tap) {
@@ -97,6 +98,7 @@ fn fit_beat(beat: &mut Beat, issues: &mut Issues) {
     for note in &mut beat.notes {
         let effects = &mut note.effects;
         effects.dynamic = None;
+        issues.add(ExportIssue::Fingering, effects.finger.take().is_some());
         if let Some(harmonic) = &mut effects.harmonic {
             harmonic.kind = clean(&harmonic.kind).trim().to_string();
         }

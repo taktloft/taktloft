@@ -37,6 +37,8 @@ mod graces;
 mod guitar_marks;
 #[path = "fixtures/notation.rs"]
 mod notation;
+#[path = "fixtures/piano.rs"]
+mod piano;
 #[path = "fixtures/tuplets.rs"]
 mod tuplets;
 
@@ -70,6 +72,9 @@ enum Song {
     GuitarMarks,
     /// `fixtures/notation.rs`.
     Notation,
+    /// `fixtures/piano.rs`.
+    Piano,
+    PianoClassic,
     /// [`fades`].
     Fades,
     /// `fixtures/tuplets.rs`.
@@ -174,6 +179,19 @@ const CASES: &[Case] = &[
         song: Song::GuitarMarks,
         part: Part::Systems(110.0, 0..4),
     },
+    // The pedal of both hands under the lowest staff, over bar lines and into the next system,
+    // and the fingers of chords, two voices and grace notes (#238).
+    Case {
+        name: "piano",
+        song: Song::Piano,
+        part: Part::Systems(80.0, 0..2),
+    },
+    // The same with *Ped.* and its star.
+    Case {
+        name: "piano-classic",
+        song: Song::PianoClassic,
+        part: Part::Systems(80.0, 0..2),
+    },
     file("harmonics", "gp/harmonics.gp"),
     file("key-signatures", "gp/key-signatures.gp"),
     file("lyrics", "gp/beat-lyrics.gp"),
@@ -211,6 +229,12 @@ fn score(case: &Case) -> Score {
         Song::Graces => return graces::score(),
         Song::GuitarMarks => return guitar_marks::score(),
         Song::Notation => return notation::score(),
+        Song::Piano => return piano::score(),
+        Song::PianoClassic => {
+            let mut score = piano::score();
+            score.stylesheet.set_choice(Choice::PedalMarks, "classic");
+            return score;
+        }
         Song::Fades => return fades(),
         Song::Tuplets => return tuplets::score(),
         Song::Styled => return styled(),

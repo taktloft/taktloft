@@ -61,6 +61,8 @@ pub(super) struct Vst3Processor {
     midi_map: MidiMap,
     /// Channels with a bend or expression other than the rest value.
     bent: u16,
+    /// Channels whose sustain pedal is down.
+    pedal: u16,
     rest: Rest,
     processing: bool,
 }
@@ -142,6 +144,7 @@ impl Vst3Processor {
             held: [0; 16],
             midi_map,
             bent: 0,
+            pedal: 0,
             rest: Rest::default(),
             processing: false,
         }
@@ -192,7 +195,7 @@ impl Vst3Processor {
         }
     }
 
-    /// Pitch bend and expression as parameter points, where the plugin maps them to a
+    /// Pitch bend, expression and the pedal as parameter points, where the plugin maps them to a
     /// parameter (its `IMidiMapping`); otherwise they are dropped.
     fn push_controls(&mut self, e: &AudioEvent) {
         let frame = e.frame as i32;
@@ -214,7 +217,24 @@ impl Vst3Processor {
                     self.param_in.add_point(id, frame, v);
                 }
             }
+            EventKind::Sustain { channel, on } => {
+                if let Some((id, v)) = self.midi_map.sustain(channel, on) {
+                    let bit = 1 << (channel & 15);
+                    self.pedal = if on {
+                        self.pedal | bit
+                    } else {
+                        self.pedal & !bit
+                    };
+                    self.param_in.add_point(id, frame, v);
+                }
+            }
             EventKind::AllNotesOff => {
+                let pedal = std::mem::take(&mut self.pedal);
+                for channel in (0..16u8).filter(|c| pedal & (1 << c) != 0) {
+                    if let Some((id, v)) = self.midi_map.sustain(channel, false) {
+                        self.param_in.add_point(id, frame, v);
+                    }
+                }
                 // Notes stopped while bent or faded must not leave the channel that way.
                 let bent = std::mem::take(&mut self.bent);
                 for channel in (0..16u8).filter(|c| bent & (1 << c) != 0) {
@@ -277,6 +297,7 @@ impl Vst3Processor {
                 EventKind::Action { .. }
                 | EventKind::PitchBend { .. }
                 | EventKind::Expression { .. }
+                | EventKind::Sustain { .. }
                 | EventKind::Preset { .. } => {}
             }
         }

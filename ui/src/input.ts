@@ -27,7 +27,7 @@
 // the bindings here are rebuilt whenever they change. Reading and matching key specs: keys.ts.
 
 import keymap from "./keymap.json";
-import { altGrText, keyProblem, parseKey, shiftMatters, shortcutKey } from "./keys";
+import { altGrText, digitKey, keyProblem, parseKey, shiftMatters, shortcutKey } from "./keys";
 import { isRecording, keysOf, onShortcutsChanged } from "./shortcuts";
 
 export { shortcutKey };
@@ -94,7 +94,7 @@ const entries = (keymap as { commands: KeymapEntry[] }).commands;
 // The defaults obey the rules (the user's keys are checked when they are set).
 for (const entry of entries) {
   for (const spec of entry.keys) {
-    if (keyProblem(spec)) throw new Error(`keymap: Alt only goes with named keys, without Ctrl (${spec})`);
+    if (keyProblem(spec)) throw new Error(`keymap: Alt only goes with named keys and digits, without Ctrl (${spec})`);
   }
   if (entry.context === "score" && entry.action) commands.set(entry.id, { ...entry.action, id: entry.id } as Resolved);
 }
@@ -132,8 +132,8 @@ export function resolve(event: KeyboardEvent): Resolved | null {
   // Ctrl+Alt is AltGr on Windows: with a character or digit always text (keys.ts).
   if (altGrText(event)) return null;
   const key = shortcutKey(event);
-  const digit = /^(?:Digit|Numpad)([0-9])$/.exec(event.code);
-  const candidates = [...(bindings.get(key) ?? []), ...(digit ? (bindings.get(`Digit${digit[1]}`) ?? []) : [])];
+  const digit = digitKey(event);
+  const candidates = [...(bindings.get(key) ?? []), ...(digit ? (bindings.get(digit) ?? []) : [])];
   for (const binding of candidates) {
     if (binding.ctrl !== command || binding.alt !== event.altKey) continue;
     if (binding.shiftMatters && binding.shift !== event.shiftKey) continue;
