@@ -66,23 +66,44 @@ export function useInspection(cursorOnly = false): () => Inspection | null {
       const [data, setData] = createSignal<Inspection | null>(null);
       let cancel: (() => void) | undefined;
       let generation = 0;
+      // The answer on its way is one to show at once.
+      let urgent = false;
       const reload = async (now = false) => {
         const mine = ++generation;
+        urgent = now;
         try {
           const found = await editorApi().inspect(cursorOnly);
           // Re-rendering the sections is work on the UI thread: also only when idle, unless it
           // was a single step (see below).
-          const apply = () => mine === generation && setData(found);
+          const apply = () => {
+            if (mine !== generation) return;
+            urgent = false;
+            setData(found);
+          };
           if (!now && typeof requestIdleCallback === "function") requestIdleCallback(apply, { timeout: IDLE_LIMIT_MS });
           else apply();
         } catch {
-          if (mine === generation) setData(null);
+          if (mine !== generation) return;
+          urgent = false;
+          setData(null);
         }
       };
       const single = singleSteps();
       const later = () => {
         cancel?.();
         cancel = whenIdle(() => void reload());
+      };
+      // What was asked before a change is old: shown after it, it put controls back to their
+      // old state until the next answer (#474). Where one was to be shown at once (a cursor that
+      // went to another track), it is asked for again at once.
+      const changed = () => {
+        single(performance.now());
+        if (urgent) {
+          cancel?.();
+          return void reload(true);
+        }
+        generation++;
+        later();
       };
       const api = editorApi();
       // A cursor that goes to another track (a click on a track) is no typing: the sections show
@@ -99,10 +120,7 @@ export function useInspection(cursorOnly = false): () => Inspection | null {
         void reload(true);
       };
       const offTarget = api.onTargetChange(onTarget);
-      const offChange = api.onChange(() => {
-        single(performance.now());
-        later();
-      });
+      const offChange = api.onChange(changed);
       void reload();
       return {
         data,
