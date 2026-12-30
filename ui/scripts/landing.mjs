@@ -29,7 +29,7 @@ let server;
 // However the script ends, the devserver it started doesn't stay behind on its port.
 process.on("exit", () => server?.kill("SIGKILL"));
 function start() {
-  server = spawn(devserver, ["--port", String(port), "--ui", join(root, "ui/dist"), "--session-dir", sessionDir, "--save-dir", saveDir], {
+  server = spawn(devserver, ["--port", String(port), "--ui", join(root, "ui/dist"), "--test-song", "--session-dir", sessionDir, "--save-dir", saveDir], {
     cwd: root,
     stdio: "ignore",
   });
@@ -258,7 +258,7 @@ check("once restored, there is nothing left to restore", (await page.locator("#l
 
 // ---- A file given at start opens directly ------------------------------------------------------------
 await kill();
-server = spawn(devserver, ["--port", String(port), "--ui", join(root, "ui/dist"), "--session-dir", sessionDir, fixture], { cwd: root, stdio: "ignore" });
+server = spawn(devserver, ["--port", String(port), "--ui", join(root, "ui/dist"), "--test-song", "--session-dir", sessionDir, fixture], { cwd: root, stdio: "ignore" });
 await waitForServer();
 await load();
 await waitSong();

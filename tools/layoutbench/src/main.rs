@@ -3,7 +3,7 @@
 
 //! Times what spike S2 adds between the document and the screen (ADR 0004): laying out the
 //! first screen and the whole song, and the engine's share of a keystroke (operation,
-//! layout, encoding), with message sizes. Without a file it uses the demo song.
+//! layout, encoding), with message sizes. Without a file it uses the small test song.
 
 use std::path::PathBuf;
 use std::time::Instant;
@@ -18,7 +18,7 @@ use model::NotePitch;
 #[derive(Parser)]
 #[command(about = "Times layout and the engine's share of a keystroke")]
 struct Args {
-    /// A Guitar Pro 7/8 file; without one, the demo song.
+    /// A Guitar Pro 7/8 file; without one, the small test song (`engine::demo`).
     file: Option<PathBuf>,
     /// How often to repeat the layout measurements.
     #[arg(long, default_value_t = 10)]

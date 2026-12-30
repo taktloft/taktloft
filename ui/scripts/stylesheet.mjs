@@ -141,7 +141,7 @@ await setting("paper").locator("select").selectOption("letter");
 s = await until((x) => x.paper === "letter");
 await settle();
 check("the paper", s.paper === "letter" && near((await paper()).width, 215.9), await paper());
-check("a dot marks what isn't my default", (await setting("paper").locator(".style-dot").count()) === 1 && (await setting("landscape").locator(".style-dot").count()) === 0);
+check("a dot marks what isn't my default", await poll(async () => (await setting("paper").locator(".style-dot").count()) === 1 && (await setting("landscape").locator(".style-dot").count()) === 0, { timeout: 5000 }));
 await setting("landscape").getByRole("radio", { name: "Landscape" }).click();
 s = await until((x) => x.landscape);
 await settle();
@@ -193,7 +193,7 @@ await setting("chordPlace").locator('[data-value="above"]').focus();
 await page.keyboard.press("ArrowRight");
 s = await until((x) => x.chordPlace === "list");
 check("chord diagrams in a list on page 1", s.chordPlace === "list" && (await glyphsOfPage()) > 0, s.chordPlace);
-check("the size above the score has nothing to change now", (await setting("chordSize").getAttribute("data-idle")) === "true");
+check("the size above the score has nothing to change now", await poll(async () => (await setting("chordSize").getAttribute("data-idle")) === "true", { timeout: 5000 }));
 await setting("chordListSize").getByRole("radio", { name: "Large" }).click();
 s = await until((x) => x.chordListSize === "large");
 check("large diagrams in the list", s.chordListSize === "large", s.chordListSize);
@@ -203,7 +203,7 @@ await subject("text");
 await setting("sizeTitle").locator("input").focus();
 await page.keyboard.press("ArrowRight");
 s = await until((x) => x.sizeTitle === 105);
-check("a slider by the keyboard", s.sizeTitle === 105 && (await setting("sizeTitle").locator("output").textContent()) === "105 %", s.sizeTitle);
+check("a slider by the keyboard", s.sizeTitle === 105 && (await poll(async () => (await setting("sizeTitle").locator("output").textContent()) === "105 %", { timeout: 5000 })), s.sizeTitle);
 
 // The search finds settings of every subject; so does Ctrl+K.
 await panel.getByRole("searchbox").fill("bar numb");

@@ -31,7 +31,7 @@ let server;
 // However the script ends, the devserver it started doesn't stay behind on its port.
 process.on("exit", () => server?.kill("SIGKILL"));
 function start(extra = []) {
-  server = spawn(devserver, ["--port", String(port), "--ui", join(root, "ui/dist"), "--session-dir", sessionDir, "--save-dir", saveDir, ...extra], {
+  server = spawn(devserver, ["--port", String(port), "--ui", join(root, "ui/dist"), "--test-song", "--session-dir", sessionDir, "--save-dir", saveDir, ...extra], {
     cwd: root,
     stdio: "ignore",
   });

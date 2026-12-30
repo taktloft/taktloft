@@ -20,7 +20,7 @@ pub(crate) struct TransportArgs {
     /// Guitar Pro file
     #[arg(required_unless_present = "demo")]
     song: Option<PathBuf>,
-    /// Play the demo song (the one the app shows without a file) instead of a file
+    /// Play the small test song (`engine::demo`) instead of a file
     #[arg(long)]
     demo: bool,
     /// Drum kit (a .zip, .sfz or folder) for the drum tracks (default: $TAKTLOFT_KIT or the

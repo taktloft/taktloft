@@ -151,9 +151,18 @@ impl Engine {
         }
     }
 
-    /// The demo song ([`demo`]).
+    /// The small song of the tests ([`demo`]).
     pub fn demo() -> Engine {
         Engine::from_score(demo::score()).expect("the demo song is valid")
+    }
+
+    /// The demo song ([`crate::showcase`]).
+    #[expect(
+        clippy::expect_used,
+        reason = "the song is part of the program, and a test opens it"
+    )]
+    pub fn showcase() -> Engine {
+        Engine::from_score(crate::showcase::score()).expect("the demo song is valid")
     }
 
     /// A new, empty song ([`demo::blank`]): one guitar track named `track`.

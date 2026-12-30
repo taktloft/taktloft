@@ -97,7 +97,7 @@ when the tests still pass. `node scripts/mutants.mjs` runs it locally (it needs
 
 ## Golden drawings
 
-A test draws the demo song and some small Guitar Pro files as SVG and compares them with the
+A test draws the small test song and some small Guitar Pro files as SVG and compares them with the
 files in `crates/engine/tests/golden/`. When a change moves something in the score, the test
 fails and puts the new drawings into `target/golden/`: open both in a browser to compare. If
 the new ones are right, update the files and commit them with the change, so the review shows

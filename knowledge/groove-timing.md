@@ -14,7 +14,7 @@ Those template values stay chosen by ear.
 **Used by:** `docs/PLAN.md` §12.2 (grooves); `crates/model/src/groove.rs`
 
 **Related:** [playback-order](playback-order.md) (alphaTab plays swing only on exact eighth
-pairs)
+pairs), [rock-songwriting](rock-songwriting.md) (syncopation and wanting to move)
 
 ## Findings
 
