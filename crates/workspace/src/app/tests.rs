@@ -199,10 +199,14 @@ fn a_refusal_of_the_panels_api_keeps_its_problem_code() {
 /// An app on a session folder that stays (the others start from an empty one), like the
 /// next start of the desktop app.
 fn app_on(dir: &std::path::Path) -> Arc<App> {
+    app_with(dir, true)
+}
+
+fn app_with(dir: &std::path::Path, test_song: bool) -> Arc<App> {
     let options = Options {
         soundfont: Some(dir.join("no-soundfont.sf2")),
         kit: Some(dir.join("no-kit.zip")),
-        test_song: true,
+        test_song,
         ..Options::default()
     };
     let app = Arc::new(App::new(
@@ -214,6 +218,34 @@ fn app_on(dir: &std::path::Path) -> Arc<App> {
     app.set_session_dir(SessionDir::new(dir.join("session")));
     assert_eq!(app.start(None, false), None);
     app
+}
+
+/// Without the tests' option, "the demo song" is the finished song, also after a restart that
+/// restores it without changes; the test song comes back as itself (#849).
+#[test]
+fn the_demo_song_is_the_showcase_and_comes_back_as_it_was() {
+    for (test_song, title) in [(false, "Burn the Quiet"), (true, engine::demo::TITLE)] {
+        let dir = std::env::temp_dir().join(format!("taktloft-app-{title}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let shown = |app: &Arc<App>| {
+            let score = app.score().unwrap();
+            (score.meta.title.clone(), score.tracks.len())
+        };
+
+        let app = app_with(&dir, test_song);
+        run(&app, "demo_song", json!({})).unwrap();
+        let before = shown(&app);
+        assert_eq!(before.0, title);
+        app.close_all();
+        drop(app);
+
+        // Restored by what the session says, not by the option.
+        let app = app_with(&dir, false);
+        run(&app, "restore_session", json!({})).unwrap();
+        assert_eq!(shown(&app), before);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
 
 /// An update restarts the app while songs have unsaved changes (#661): nothing is asked, the

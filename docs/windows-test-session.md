@@ -138,7 +138,7 @@ note and type fret numbers. It measures how long a keystroke takes to reach the 
 .\taktloft-desktop.exe
 ```
 
-The demo song opens (4 tracks, 32 bars). Check and note anything that looks wrong:
+The demo song opens (4 tracks, 32 bars; since #849 a longer one, with the 7/8 at bar 53). Check and note anything that looks wrong:
 
 - The music looks sharp and complete: tab numbers, notes, beams, rests, the drum staff. In
   bars 17–23 the second guitar plays 7/8 against everyone else's 4/4; its purple bar lines
