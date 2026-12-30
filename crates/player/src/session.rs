@@ -144,6 +144,8 @@ pub struct Session {
     tracks: usize,
     /// The IDs of those tracks in order: what tells that they changed places (#579).
     track_ids: Vec<model::Id>,
+    /// Mixer changes to tracks the player doesn't know yet, until it follows them (#848).
+    early: Vec<(model::Id, crate::MixUpdate)>,
     /// Amps being previewed (a knob being dragged), with their settings from before.
     previews: Vec<(u64, AmpSettings)>,
 }
@@ -192,6 +194,7 @@ impl Session {
             saved_sounds: Vec::new(),
             tracks: 0,
             track_ids: Vec::new(),
+            early: Vec::new(),
             previews: Vec::new(),
         }
     }
@@ -339,7 +342,7 @@ impl Session {
     /// doesn't build the instruments and open the device. Waits for the SoundFont.
     pub fn prepare(&mut self, score: &Score) -> Result<(), String> {
         let settings = Settings {
-            mix: Some(self.mixer(score).clone()),
+            mix: Some(self.mixer(score)),
             sounds: self.sounds.clone(),
             ..Settings::default()
         };
@@ -356,7 +359,7 @@ impl Session {
         settings: &Settings,
     ) -> Result<(), String> {
         let settings = Settings {
-            mix: Some(self.mixer(score).clone()),
+            mix: Some(self.mixer(score)),
             sounds: self.sounds.clone(),
             ..settings.clone()
         };
@@ -386,7 +389,7 @@ impl Session {
         progress: &crate::export::Progress,
     ) -> Result<Vec<PathBuf>, crate::Error> {
         let settings = Settings {
-            mix: Some(self.mixer(score).clone()),
+            mix: Some(self.mixer(score)),
             sounds: self.sounds.clone(),
             ..Settings::default()
         };
