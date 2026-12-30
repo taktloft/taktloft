@@ -82,6 +82,8 @@ They all work alike:
   <kbd>Home</kbd> to +10 dB and <kbd>End</kbd> to −∞. The arrows move
   the trim by half a decibel too (<kbd>Shift</kbd>: a tenth), and a pan knob by 5 %
   (<kbd>Shift</kbd>: 1 %).
+- **Undo:** <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes back a change of a track's or the master's volume
+  or a track's pan, a whole drag at once ([Undo and redo](/how-to/undo-and-redo/)).
 
 **Automated controls** show an **A**: the track has an [automation](/how-to/automation/) lane for
 them. While the song plays they follow the lane; stopped, they show its value at the cursor's

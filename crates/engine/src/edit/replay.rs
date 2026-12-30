@@ -24,6 +24,9 @@ pub struct Place {
     pub selection: Option<Selection>,
     /// The beat of each selected note, in the order of `selection.notes`.
     pub note_beats: Vec<BeatRef>,
+    /// Whether the change can be seen in the score (else it is a setting of a track or of the
+    /// song, and the cursor is on that track).
+    pub in_score: bool,
     /// The track it is about, by its position in the song.
     pub track: Option<usize>,
 }
@@ -84,21 +87,46 @@ fn about_bars(kind: StepKind) -> bool {
     )
 }
 
+/// Whether a change of this kind selects the bars it changed on every staff: they came, moved or
+/// were divided anew. For what only stands at a bar (a tempo, a section's name) the bar is
+/// selected on the cursor's staff.
+fn on_all_staves(kind: StepKind) -> bool {
+    matches!(
+        kind,
+        StepKind::TimeSignature | StepKind::Meter | StepKind::MoveBars | StepKind::InsertBars
+    )
+}
+
 /// The place of `replay` in `score`; `cursor` is where the cursor was.
 pub(crate) fn place(score: &Score, replay: &Replay, cursor: &CursorRef) -> Place {
     let touched = &replay.touched;
-    let place = if about_bars(replay.kind) {
-        bars(score, touched, cursor).or_else(|| beats(score, touched, cursor))
+    let kind = replay.kind;
+    let mut place = if (StepKind::Pan..=StepKind::Amp).contains(&kind) {
+        // The mixer's: the score has nothing to show.
+        Place::default()
+    } else if kind >= StepKind::Instrument {
+        // A step about a whole track (adding one brings its notes along).
+        staff(score, touched, cursor).unwrap_or_default()
     } else {
-        beats(score, touched, cursor).or_else(|| bars(score, touched, cursor))
+        let found = if about_bars(kind) {
+            bars(score, touched, cursor).or_else(|| beats(score, touched, cursor))
+        } else {
+            beats(score, touched, cursor).or_else(|| bars(score, touched, cursor))
+        };
+        match found {
+            Some(mut place) => {
+                if let (Some(selection), Some(at)) = (&mut place.selection, &place.cursor)
+                    && selection.whole_bars
+                    && !on_all_staves(kind)
+                {
+                    selection.staves = vec![at.staff];
+                }
+                place.in_score = true;
+                place
+            }
+            None => staff(score, touched, cursor).unwrap_or_default(),
+        }
     };
-    let mut place = place
-        .or_else(|| staff(score, touched, cursor))
-        .unwrap_or_default();
-    // A step about a whole track (adding one brings its notes along) selects nothing in it.
-    if replay.kind >= StepKind::Instrument {
-        place = staff(score, touched, cursor).unwrap_or_default();
-    }
     let about = touched.tracks.iter().find_map(|&id| track_at(score, id));
     place.track = about.or_else(|| {
         let staff = place.cursor.as_ref()?.staff;
@@ -212,7 +240,7 @@ fn beats(score: &Score, touched: &Touched, cursor: &CursorRef) -> Option<Place> 
             whole_tracks: false,
         }),
         note_beats,
-        track: None,
+        ..Place::default()
     })
 }
 
@@ -269,9 +297,25 @@ fn bars(score: &Score, touched: &Touched, cursor: &CursorRef) -> Option<Place> {
                 .collect();
         }
         staves.dedup();
+        // Where the staff has bars of its own, the cursor is in one of them, and stays in the one
+        // it is in.
+        let local = cursor.staff == staff
+            && score.master_bar_index(cursor.bar).is_none()
+            && super::cursor::locate(score, staff, cursor.bar).is_some()
+            && master_of(score, cursor.bar).is_some_and(|m| (first.0..=last.0).contains(&m));
+        let there = if local {
+            CursorRef {
+                beat: cursor.beat.filter(|&beat| has_beat(score, cursor, beat)),
+                ..*cursor
+            }
+        } else {
+            at(staff, own_bar(score, staff, first.2))
+        };
+        // A selection of whole bars is one of the song's bars: a staff's own have the cursor alone.
+        let shared = score.master_bar_index(there.bar).is_some();
         return Some(Place {
-            cursor: Some(at(staff, first.2)),
-            selection: Some(Selection {
+            cursor: Some(there),
+            selection: shared.then(|| Selection {
                 start_bar: first.2,
                 start_beat: None,
                 end_bar: last.2,
@@ -298,6 +342,29 @@ fn bars(score: &Score, touched: &Touched, cursor: &CursorRef) -> Option<Place> {
         cursor: Some(at(old, bar)),
         ..Place::default()
     })
+}
+
+/// The bar of the staff at the master bar `bar`: its own, where it has a meter of its own there.
+fn own_bar(score: &Score, staff: Id, bar: Id) -> Id {
+    let own = || {
+        let (_, staff) = staff_of(score, staff)?;
+        let at = score.master_bar_index(bar)?;
+        let covers = |r: &&model::MeterRegion| {
+            let ends = (
+                score.master_bar_index(r.first_bar),
+                score.master_bar_index(r.last_bar),
+            );
+            matches!(ends, (Some(a), Some(b)) if (a..=b).contains(&at))
+        };
+        Some(staff.regions.iter().find(covers)?.bars.first()?.id)
+    };
+    own().unwrap_or(bar)
+}
+
+/// Whether the cursor's voice still has the beat it is on.
+fn has_beat(score: &Score, cursor: &CursorRef, beat: Id) -> bool {
+    super::cursor::locate(score, cursor.staff, cursor.bar)
+        .is_some_and(|found| found.beats(cursor.voice).iter().any(|b| b.id == beat))
 }
 
 fn first_beat(score: &Score, staff: Id, bar: Id) -> Option<Id> {

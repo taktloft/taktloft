@@ -102,6 +102,7 @@ import { installPlayback } from "./main/playback";
 import { BeatLights, Countdown, PracticeButton } from "./main/practicemenu";
 import { songPlace } from "./main/songdata";
 import { installSongs } from "./main/songs";
+import { installReplays } from "./main/replay";
 import { installStatusBar } from "./main/statusbar";
 import { installViewControls } from "./main/viewcontrols";
 import { installTheme, loadTheme } from "./main/theme";
@@ -169,9 +170,18 @@ const app = createAppStore(transport, actions, inserts, {
   viewMode: "horizontal",
   staffMm: null,
 });
-const { changeMix, refreshMixer, refreshInserts } = installMixing(transport, app, inserts, (text, options) =>
-  showMessage(text, options),
-);
+const mixing = installMixing(transport, app, inserts, (text, options) => showMessage(text, options), {
+  inHand: () => replays.inHand(),
+  // Through the queue of the edits, which records it first.
+  settle: () => void view.queued(() => Promise.resolve()),
+  made: (step, origin) => {
+    replays.made(step, origin);
+    view.canUndo = true;
+    view.canRedo = false;
+    view.onStatus();
+  },
+});
+const { changeMix, refreshMixer, refreshInserts } = mixing;
 
 registerPanel(inspectorPanel);
 registerPanel(mixerPanel);
@@ -463,6 +473,10 @@ installCompactLayout(dock, {
 render(() => createComponent(FocusTools, { app, layout }), document.getElementById("focus-holder")!);
 
 installCursorFollow(view, app, actions, dock);
+// Undo and redo go to what they changed (#863).
+const replays = installReplays({ view, app, dock, refreshMixer });
+view.beforeEdit = mixing.commitLevels;
+dock.api.onDidAddPopoutGroup(({ window: popup }) => mixing.watchPointer(popup));
 
 undoButton.addEventListener("click", () => void view.history(EditCode.Undo, performance.now()));
 redoButton.addEventListener("click", () => void view.history(EditCode.Redo, performance.now()));

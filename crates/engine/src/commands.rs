@@ -85,9 +85,7 @@ impl Engine {
             undone: replay.undone,
             kind: replay.kind.name(),
             values: replay.values.map(|(from, to)| [from, to]),
-            in_score: place.cursor.is_some() && selection.is_some()
-                || !replay.touched.voices.is_empty()
-                || !replay.touched.next_bars.is_empty(),
+            in_score: place.in_score,
             bar: place.cursor.map(|c| self.column_of(c.bar)),
             track: place.track,
             master: replay.touched.master,

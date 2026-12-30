@@ -113,6 +113,7 @@ const TESTS = {
   "uisize.mjs": { args: ["--demo"], seconds: 30 },
   "views.mjs": { own: true, seconds: 30 },
   "voices.mjs": { args: ["--demo"], seconds: 10 },
+  "undoplace.mjs": { args: ["--demo"], seconds: 25 },
   "updates.mjs": { args: ["--demo", "--fake-updates"], seconds: 15 },
 };
 

@@ -87,7 +87,7 @@ async function open(width, height, size) {
   const address = new URL(url);
   address.searchParams.set("demo", "");
   await page.goto(address.href);
-  await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
+  await page.waitForFunction(() => window.taktloft?.ready && window.taktloft.view.columns.get(0), null, { timeout: 30000 });
   await page.waitForTimeout(300);
   return { page, errors };
 }
@@ -317,7 +317,8 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
     const { page, errors } = await open(width, height, size);
     // A strum and a text at the cursor: the Note tab shows its strum sliders (#367) and the field
     // for texts has one to offer (#138).
-    await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
+    // On a beat: the first bars can be on their way again just after the start.
+    await page.waitForFunction(() => window.taktloft.editorApi.goTo(0, 0) && window.taktloft.view.cursor?.beat, null, { timeout: 30000 });
     await page.evaluate(() => window.taktloft.editorApi.set({ beatEffects: { stroke: "brushDown", text: "with distortion" } }, true));
     await checkPart(page, `${label} default layout`, null, stress);
     if (shots) await page.screenshot({ path: `${shots}/${label}.png` });
@@ -442,6 +443,8 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
         });
         await page.getByRole("tab", { name: "Note", exact: true }).first().evaluate((el) => el.click());
         await settle(page);
+        // Once the panel has read the new track.
+        await page.locator('[data-group="fingering"]').first().waitFor({ state: "attached", timeout: 5000 }).catch(() => undefined);
         check(piano > 0 && (await page.locator('[data-group="fingering"]').count()) > 0, `${label} edit ${place} piano`, "the fingers are there");
         await checkPart(page, `${label} edit ${place} piano`, ".inspector", true);
         if (shots) await page.screenshot({ path: `${shots}/${label}-edit-${place}-piano.png` });
@@ -489,6 +492,56 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
       await page.keyboard.press("Shift+X");
       await page.locator('.text-entry [role="option"]').first().waitFor({ timeout: 3000 });
     });
+    // The tag at the place of an undone change (#863): a note, and a fader of the closed mixer.
+    for (const what of ["note", "fader"]) {
+      const where = `${label} undo tag ${what}`;
+      try {
+        await page.evaluate(async (what) => {
+          const { view, editorApi, app, dock } = window.taktloft;
+          if (what === "note") {
+            editorApi.goTo(0, 1);
+            const column = view.columns.get(1);
+            const beat = column.beats.find((b) => b.staff === 0 && b.noteCount > 0);
+            view.setCursor(view.cursorOn(column, beat, column.notes[beat.firstNote].string));
+            await view.type((column.notes[beat.firstNote].fret + 1) % 9, performance.now());
+          } else {
+            dock.hide("mixer");
+            app.actions.setMix(1, { volume: app.state.mixer.tracks[1].volume === -7 ? -8 : -7 });
+          }
+          editorApi.goTo(0, 30);
+          view.canvas.focus();
+        }, what);
+        await page.keyboard.press("Control+z");
+        await page.locator(".replay-tag").waitFor({ timeout: 5000 });
+        const box = await page.evaluate((what) => {
+          const rect = (r) => [r.left, r.top, r.right, r.bottom];
+          const tag = rect(document.querySelector(".replay-tag").getBoundingClientRect());
+          const place = rect(what === "note" ? window.taktloft.view.placeBox() : document.activeElement.getBoundingClientRect());
+          if (what === "fader") {
+            // The part of it that shows in the mixer.
+            const room = rect(document.activeElement.closest("[data-panel]").getBoundingClientRect());
+            for (const k of [0, 1]) place[k] = Math.max(place[k], room[k]);
+            for (const k of [2, 3]) place[k] = Math.min(place[k], room[k]);
+          }
+          return { tag, place, control: document.activeElement.getAttribute("role") };
+        }, what);
+        const [a, b] = [box.tag, box.place];
+        if (what === "note") {
+          const over = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.id, [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]);
+          check(over === "score", where, `nothing lies over the note (${over})`);
+        }
+        check(a[0] >= -1 && a[1] >= -1 && a[2] <= width + 1 && a[3] <= height + 1, where, `the tag is inside the window (${JSON.stringify(a.map(Math.round))})`);
+        check(a[0] >= b[2] || a[2] <= b[0] || a[1] >= b[3] || a[3] <= b[1], where, `it doesn't cover the place (${JSON.stringify(b.map(Math.round))})`);
+        if (what === "fader") check(box.control === "slider", where, "the fader has the focus");
+        if (shots) await page.screenshot({ path: `${shots}/${label}-undo-${what}.png` });
+        await page.locator(".replay-back").click({ timeout: 3000, trial: true });
+      } catch (e) {
+        check(false, where, `the tag shows: ${String(e).split("\n")[0]}`);
+      }
+      await page.evaluate(() => window.taktloft.dock.hide("mixer"));
+      await page.evaluate(() => document.getElementById("score").focus());
+      await page.keyboard.press("ArrowRight");
+    }
     // The status bar's list of all fields (#723), there where a long message leaves them no
     // room. The compact layout has no status bar.
     if (await page.isVisible("#statusbar")) {

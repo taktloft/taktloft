@@ -297,6 +297,7 @@ impl Touched {
             Action::PutRegion { staff, region } => {
                 self.staves.push(*staff);
                 self.bars.push((Some(*staff), region.first_bar));
+                self.bars.push((Some(*staff), region.last_bar));
             }
             Action::PutTempo { stored, .. } => {
                 if let Ok(tempo) = codec::decode_tempo(stored) {
@@ -364,10 +365,14 @@ impl Touched {
             | Op::AddTempoChange { bar, .. }
             | Op::SetTempoChange { bar, .. } => self.bars.push((None, *bar)),
             Op::AddMeterRegion {
-                staff, first_bar, ..
+                staff,
+                first_bar,
+                last_bar,
+                ..
             } => {
                 self.staves.push(*staff);
                 self.bars.push((Some(*staff), *first_bar));
+                self.bars.push((Some(*staff), *last_bar));
             }
             Op::SetBarClef { staff, bar, .. } | Op::SetSimile { staff, bar, .. } => {
                 self.bars.push((Some(*staff), *bar));

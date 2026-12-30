@@ -519,8 +519,8 @@ pub struct ReplayInfo {
     /// The value before and after, where the step is one value: a volume in dB, a pan (-1 to
     /// 1), a fret, a capo.
     pub values: Option<[f64; 2]>,
-    /// Whether it changed something in the score (the cursor and the selection show it);
-    /// else it is a setting of a track or the song.
+    /// Whether it changed something in the score, where the cursor is now; else it is a
+    /// setting of a track (the cursor is on it), of the mixer or of the song.
     pub in_score: bool,
     /// The master bar of the cursor (0-based).
     pub bar: Option<u32>,

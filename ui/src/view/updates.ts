@@ -13,13 +13,15 @@ import {
   FLAG_RESET,
   type Id,
   PAGE,
+  parseIdText,
   sameId,
   type SelectionRef,
   START,
   type System,
   type Update,
 } from "../bridge/protocol";
-import type { Pos } from "./types";
+import type { ReplayNote } from "../bridge/api";
+import type { Pos, SelectedNote } from "./types";
 import { ViewTexts } from "./texts";
 import { movedStaves } from "./systems";
 import { setPickup } from "../barnumbers";
@@ -93,9 +95,10 @@ export abstract class ViewUpdates extends ViewTexts {
     this.dirty = (update.flags & FLAG_DIRTY) !== 0;
     setPickup((update.flags & FLAG_PICKUP) !== 0);
     if (update.timings.total > 0) this.lastTimings = update.timings;
-    if (update.cursor) this.takeCursor(update.cursor);
+    if (update.replay && update.cursor && !update.selection) this.selection = null;
+    if (update.cursor) this.takeCursor(update.cursor, update.replay !== null);
     else if (this.cursor) this.cursor = this.refind(this.cursor);
-    if (update.selection) this.takeSelection(update.selection);
+    if (update.selection) this.takeSelection(update.selection, update.replay?.notes);
     if (update.offsets) this.followOffsets(offsetsBefore);
     if (update.problem) this.onProblem(update.problem.code, update.problem.detail);
     this.onStatus();
@@ -247,21 +250,23 @@ export abstract class ViewUpdates extends ViewTexts {
     this.drawNow();
   }
 
-  /** The engine says where the cursor is after an editing command (update version 4). */
-  private takeCursor(c: CursorUpdate): void {
+  /** The engine says where the cursor is after an editing command (update version 4).
+   * `replayed`: by an undo or redo, which scrolls there itself (`showPlace`). */
+  takeCursor(c: CursorUpdate, replayed = false): void {
     const staff = this.system?.modelStaves.findIndex((s) => sameId(s.id, c.staff)) ?? -1;
     if (staff < 0) return;
     const string = c.string === 255 ? (this.cursor?.string ?? 0) : c.string;
     const before = this.cursor;
     this.cursor = { staff, column: c.column, bar: c.bar, voice: c.voice, beat: c.beat, string };
+    if (replayed) return;
     // An edit inside a line of the page view leaves the scroll alone while the staff is in view,
     // also when the line isn't wholly: it would jump with every note that makes it higher.
     const sameLine = this.isPage && before && this.systemOf(before.column) === this.systemOf(c.column);
     if (!sameLine || !this.staffInView(c.column, staff)) this.scrollToCursor();
   }
 
-  /** The selection a paste left (update version 4). */
-  private takeSelection(ref: SelectionRef): void {
+  /** The selection a paste, an undo or a redo left. `notes`: only these. */
+  takeSelection(ref: SelectionRef, notes: ReplayNote[] = []): void {
     const system = this.system;
     if (!system) return;
     const indices = ref.staves
@@ -269,6 +274,11 @@ export abstract class ViewUpdates extends ViewTexts {
       .filter((k) => k >= 0);
     if (indices.length === 0) return;
     const column = (bar: Id) => Math.max(0, system.masterBars.findIndex((b) => sameId(b, bar)));
+    const selected = notes.flatMap((n): SelectedNote[] => {
+      const [id, staff, bar, beat] = [n.id, n.staff, n.bar, n.beat].map(parseIdText);
+      const index = staff ? system.modelStaves.findIndex((s) => sameId(s.id, staff)) : -1;
+      return id && bar && beat && index >= 0 ? [{ id, staff: index, pos: { column: n.column, bar, beat } }] : [];
+    });
     this.selection = {
       anchor: { column: column(ref.startBar), bar: ref.startBar, beat: ref.startBeat },
       focus: { column: column(ref.endBar), bar: ref.endBar, beat: ref.endBeat },
@@ -276,7 +286,7 @@ export abstract class ViewUpdates extends ViewTexts {
       staves: [Math.min(...indices), Math.max(...indices)],
       voices: ref.voices,
       pieces: ref.pieces,
-      notes: null,
+      notes: selected.length > 0 ? selected : null,
       wholeBars: ref.wholeBars,
       trackStaves: ref.wholeTracks ? ref.staves : undefined,
     };

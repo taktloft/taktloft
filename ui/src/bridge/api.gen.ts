@@ -641,8 +641,8 @@ export type ReplayInfo = {
    */
   values: [number, number] | null;
   /**
-   * Whether it changed something in the score (the cursor and the selection show it);
-   * else it is a setting of a track or the song.
+   * Whether it changed something in the score, where the cursor is now; else it is a
+   * setting of a track (the cursor is on it), of the mixer or of the song.
    */
   inScore: boolean;
   /** The master bar of the cursor (0-based). */

@@ -203,6 +203,32 @@ fn bars_that_come_and_go_and_a_track_are_found() {
     let selection = back.selection.unwrap();
     assert!(selection.whole_bars);
     assert_eq!((selection.start_bar, selection.end_bar), (added, added));
+    let staves = score(&engine)
+        .tracks
+        .iter()
+        .map(|t| t.staves.len())
+        .sum::<usize>();
+    assert_eq!(selection.staves.len(), staves);
+
+    // What only stands at a bar: that bar, on the cursor's staff alone.
+    engine
+        .document
+        .apply(Op::SetSection {
+            bar: bar(&engine, 3),
+            section: Some(document::SectionText {
+                letter: "X".into(),
+                name: String::new(),
+            }),
+        })
+        .unwrap();
+    let (update, outcome) = far(&mut engine, EditCode::Undo);
+    let at = outcome.cursor.unwrap();
+    assert_eq!(at.bar, bar(&engine, 3));
+    let selection = outcome.selection.unwrap();
+    assert!(selection.whole_bars);
+    assert_eq!((selection.start_bar, selection.end_bar), (at.bar, at.bar));
+    assert_eq!(selection.staves, vec![at.staff]);
+    assert_eq!(info(&update)["inScore"], true);
 
     // A setting of a track: its staff, in the bar the cursor was in, nothing selected.
     let staff = staff(&engine, 0);
@@ -246,7 +272,7 @@ fn a_fader_leaves_the_cursor_and_names_its_track() {
         .edit_v2_outcome(&EditCommand::new(EditCode::Undo, at))
         .unwrap();
     assert!(engine.take_mixer_changed(), "the player follows");
-    assert_eq!(outcome.selection, None);
+    assert_eq!((outcome.cursor, outcome.selection), (Some(at), None));
     let info = info(&update);
     assert_eq!(
         (&info["step"], &info["kind"]),
@@ -260,4 +286,41 @@ fn a_fader_leaves_the_cursor_and_names_its_track() {
     // Nothing left to undo: nothing to go to.
     let outcome = run(&mut engine, &EditCommand::new(EditCode::Undo, at));
     assert_eq!((outcome.replay, outcome.cursor), (None, Some(at)));
+}
+
+#[test]
+fn a_change_of_a_staffs_own_bars_has_the_cursor_in_them() {
+    let mut engine = engine();
+    let staff = &score(&engine).tracks[1].staves[0];
+    let (id, region) = (staff.id, staff.regions[0].clone());
+    let (local, last) = (region.bars[0].id, region.bars[1].id);
+    let remove = Op::RemoveMeterRegion {
+        staff: id,
+        region: region.id,
+    };
+    engine.document.apply(remove).unwrap();
+    // From elsewhere: the first of the bars that came back, and no selection.
+    let (_, outcome) = far(&mut engine, EditCode::Undo);
+    let at = outcome.cursor.unwrap();
+    assert_eq!((at.staff, at.bar), (id, local));
+    assert_eq!(outcome.selection, None);
+    // Away again: the shared bars are selected.
+    let (_, outcome) = far(&mut engine, EditCode::Redo);
+    assert_eq!(outcome.cursor.unwrap().bar, region.first_bar);
+    let selection = outcome.selection.unwrap();
+    assert_eq!(selection.start_bar, region.first_bar);
+    assert_eq!(selection.end_bar, region.last_bar);
+    far(&mut engine, EditCode::Undo);
+    // From one of them: the cursor stays in it.
+    let second = CursorRef {
+        staff: id,
+        bar: last,
+        voice: 0,
+        beat: None,
+        string: 1,
+    };
+    far(&mut engine, EditCode::Redo);
+    let undo = EditCommand::new(EditCode::Undo, second);
+    let (_, outcome) = engine.edit_v2_outcome(&undo).unwrap();
+    assert_eq!(outcome.cursor, Some(second));
 }

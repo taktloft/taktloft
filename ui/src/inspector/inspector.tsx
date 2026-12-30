@@ -18,7 +18,7 @@ import "./inspector.css";
 import "./shapes.css";
 import { createComponent, createSignal, For, type JSX, onCleanup, onMount, Show } from "solid-js";
 import type { AppStore } from "../app/store";
-import { EDIT_TABS, type EditTab, editTab as tab, showEditTab } from "../app/edit-tab";
+import { EDIT_TABS, type EditTab, cursorLevelShown, editTab as tab, levelShown, showEditTab } from "../app/edit-tab";
 import { editorApi } from "../editor-api";
 import { m } from "../i18n";
 import { type PanelDefinition, type PanelProps, type SectionDefinition, sections } from "../shell/registry";
@@ -141,17 +141,17 @@ let following = false;
 function followCursorLevel(): void {
   if (following) return;
   following = true;
-  let level: EditTab | null = null;
   try {
-    level = cursorLevel();
+    levelShown(cursorLevel());
     // Once typing pauses, as the inspection does: never in a keystroke's way (plan §5.1).
     let cancel: (() => void) | undefined;
     editorApi().onTargetChange(() => {
       cancel?.();
       cancel = whenIdle(() => {
         const now = cursorLevel();
-        if (now !== null && level !== null && now !== level) showEditTab(now);
-        if (now !== null) level = now;
+        const before = cursorLevelShown();
+        if (now !== null && before !== null && now !== before) showEditTab(now);
+        levelShown(now);
       });
     });
   } catch {

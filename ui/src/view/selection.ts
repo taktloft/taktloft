@@ -18,6 +18,9 @@ import { ViewPlayhead } from "./playhead";
 
 const noteKey = (id: Id): string => id.join(",");
 
+/** x0, y0, x1, y1 in the world. */
+type WorldBox = [number, number, number, number];
+
 export abstract class ViewSelection extends ViewPlayhead {
   /** The x ranges of the selection: per system in view (the horizontal view has one), from
    * the first selected beat's left edge to the last one's right edge. */
@@ -54,8 +57,20 @@ export abstract class ViewSelection extends ViewPlayhead {
 
   /** A selection of single notes: a box on each selected note (fret number and note head). */
   private drawSelectedNotes(notes: SelectedNote[]): void {
-    const wanted = new Set(notes.map((n) => noteKey(n.id)));
     const role = this.looping ? ROLE_LOOP : ROLE_SELECTION;
+    for (const [x0, y0, x1, y1] of this.noteBoxes(notes)) {
+      this.overlay.push(x0, y0, x1, y1, 0, role, 2);
+      this.overlay.push(x0, y0, x1, y0, 0.1, ROLE_CURSOR_EDGE);
+      this.overlay.push(x0, y1, x1, y1, 0.1, ROLE_CURSOR_EDGE);
+      this.overlay.push(x0, y0, x0, y1, 0.1, ROLE_CURSOR_EDGE);
+      this.overlay.push(x1, y0, x1, y1, 0.1, ROLE_CURSOR_EDGE);
+    }
+  }
+
+  /** The boxes (world) of these notes in the columns in view. */
+  private noteBoxes(notes: SelectedNote[]): WorldBox[] {
+    const wanted = new Set(notes.map((n) => noteKey(n.id)));
+    const boxes: WorldBox[] = [];
     const [from, to] = this.visibleColumns();
     for (let c = from; c <= to; c++) {
       const column = this.columns.get(c);
@@ -64,27 +79,29 @@ export abstract class ViewSelection extends ViewPlayhead {
         for (const note of column.notes.slice(beat.firstNote, beat.firstNote + beat.noteCount)) {
           if (!wanted.has(noteKey(note.id))) continue;
           for (const [x, y] of this.notePlaces(column, beat, note)) {
-            const [x0, y0, x1, y1] = [x - 0.85, y - 0.8, x + 0.85, y + 0.8];
-            this.overlay.push(x0, y0, x1, y1, 0, role, 2);
-            this.overlay.push(x0, y0, x1, y0, 0.1, ROLE_CURSOR_EDGE);
-            this.overlay.push(x0, y1, x1, y1, 0.1, ROLE_CURSOR_EDGE);
-            this.overlay.push(x0, y0, x0, y1, 0.1, ROLE_CURSOR_EDGE);
-            this.overlay.push(x1, y0, x1, y1, 0.1, ROLE_CURSOR_EDGE);
+            boxes.push([x - 0.85, y - 0.8, x + 0.85, y + 0.8]);
           }
         }
       }
     }
+    return boxes;
   }
 
   protected drawSelection(): void {
-    const system = this.system;
     const selection = this.selection;
-    if (!selection || !system || system.staves.length === 0) return;
+    if (!selection || !this.system) return;
     if (selection.notes) {
       this.drawSelectedNotes(selection.notes);
       return;
     }
-    if (this.offsets[Math.min(selection.anchor.column, selection.focus.column)] === undefined) return;
+    const role = this.looping ? ROLE_LOOP : ROLE_SELECTION;
+    for (const [x0, y0, x1, y1] of this.rangeBoxes(selection)) this.overlay.push(x0, y0, x1, y1, 0, role, 2);
+  }
+
+  /** The boxes (world) of a selection of beats or bars: one per system in view. */
+  private rangeBoxes(selection: SelectionState): WorldBox[] {
+    const system = this.system;
+    if (!system || this.offsets[Math.min(selection.anchor.column, selection.focus.column)] === undefined) return [];
     // The drawn staves of the selected model staves, from the first to the last.
     let first = Infinity;
     let last = -1;
@@ -94,8 +111,8 @@ export abstract class ViewSelection extends ViewPlayhead {
         last = Math.max(last, index);
       }
     }
-    if (last < 0) return;
-    const role = this.looping ? ROLE_LOOP : ROLE_SELECTION;
+    if (last < 0) return [];
+    const boxes: WorldBox[] = [];
     for (const segment of this.selectionSegments(selection)) {
       const y = this.systemTop(segment.system);
       const staves = this.stavesOf(segment.system);
@@ -103,8 +120,62 @@ export abstract class ViewSelection extends ViewPlayhead {
       if (!topStaff || !bottomStaff) continue;
       const top = topStaff.top - 2;
       const bottom = bottomStaff.top + (bottomStaff.lines - 1) * bottomStaff.lineSpacing + 2;
-      this.overlay.push(segment.x0, y + top, segment.x1, y + bottom, 0, role, 2);
+      boxes.push([segment.x0, y + top, segment.x1, y + bottom]);
     }
+    return boxes;
+  }
+
+  /** The part of the window the selection's boxes in view are in, else the cursor's (CSS px);
+   * null without either. It may reach out of the canvas. `cursorOnly`: the cursor's in any case. */
+  placeBox(cursorOnly = false): { left: number; top: number; right: number; bottom: number } | null {
+    const selection = cursorOnly ? null : this.selection;
+    let boxes = selection ? (selection.notes ? this.noteBoxes(selection.notes) : this.rangeBoxes(selection)) : [];
+    if (boxes.length === 0) {
+      const cursor = this.cursorBox();
+      boxes = cursor ? [cursor] : [];
+    }
+    if (boxes.length === 0) return null;
+    const canvas = this.canvas.getBoundingClientRect();
+    const x = (world: number) => canvas.left + (world - this.x) * this.scale;
+    const y = (world: number) => canvas.top + (world - this.y) * this.scale;
+    return {
+      left: x(Math.min(...boxes.map((b) => b[0]))),
+      top: y(Math.min(...boxes.map((b) => b[1]))),
+      right: x(Math.max(...boxes.map((b) => b[2]))),
+      bottom: y(Math.max(...boxes.map((b) => b[3]))),
+    };
+  }
+
+  /** The place with all of the cursor's staff above and below it (CSS px): what a tag beside the
+   * place stays off, so it lies on none of the strings. */
+  placeOnStaff(): { left: number; top: number; right: number; bottom: number } | null {
+    const place = this.placeBox();
+    const cursor = this.cursor;
+    const model = cursor && this.system?.modelStaves[cursor.staff];
+    if (!place || !cursor || !model) return place;
+    const canvas = this.canvas.getBoundingClientRect();
+    const staves = this.columnStaves(cursor.column);
+    const y = (world: number) => canvas.top + (this.columnY(cursor.column) + world - this.y) * this.scale;
+    for (const staff of [staves[model.standard], staves[model.tab]]) {
+      if (!staff) continue;
+      place.top = Math.min(place.top, y(staff.top));
+      place.bottom = Math.max(place.bottom, y(staff.top + (staff.lines - 1) * staff.lineSpacing));
+    }
+    return place;
+  }
+
+  /** The cursor's box (world), or null while its bar isn't here. */
+  private cursorBox(): WorldBox | null {
+    const cursor = this.cursor;
+    const column = cursor && this.columns.get(cursor.column);
+    const model = cursor && this.system?.modelStaves[cursor.staff];
+    if (!cursor || !column || !model) return null;
+    const x = this.columnX(column.index) + this.cursorX(column, cursor);
+    const drawn = this.columnStaves(column.index)[model.tab >= 0 ? model.tab : model.standard];
+    if (!drawn) return null;
+    const string = model.tab >= 0 ? drawn.lines - 1 - Math.min(cursor.string === 255 ? 0 : cursor.string, drawn.lines - 1) : 0;
+    const y = this.columnY(column.index) + drawn.top + string * drawn.lineSpacing;
+    return model.tab >= 0 ? [x - 1, y - 0.75, x + 1, y + 0.75] : [x - 1, y - 1, x + 1, y + 5];
   }
 
   /** The anchor and the focus, the earlier one first. */
