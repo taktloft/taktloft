@@ -334,7 +334,7 @@ says `Closes #n`. Label rules, earlier milestone names, the board:
 
 **Windows** first (manual sessions on the test machine; signing #250), **Linux** the dev machine,
 **macOS** later (#291). **CI runs on every pull request** (Linux checks, Windows tests; exe and
-AppImage to try), nightly on `main` (#536; slow checks
+AppImage to try) and merge (#893), nightly on `main` (#536; slow checks
 only there, #869).
 
 ### 18.1 Documentation (decided 2026-11-09)
