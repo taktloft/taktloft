@@ -59,7 +59,8 @@ export interface AppActions {
   /** Clamps, updates the store and sends the change to the engine. Track null: the master. */
   setMix(track: number | null, change: MixChange): void;
   showTracks(shown: number[] | null): Promise<void>;
-  selectTrack(track: number | null): void;
+  /** Selects a track by putting the cursor on it: the selected track is always the cursor's. */
+  selectTrack(track: number): void;
   togglePlay(): Promise<void>;
   /** The user put the cursor somewhere with a click (a note in the score, a bar in the track
    * overview): while playing, the music goes on from there, and Stop comes back there. */
@@ -71,7 +72,7 @@ export interface AppActions {
   showAutomation(): void;
   showMessage: ShowMessage;
   /** For the editor core. */
-  setSelection(selection: Partial<SelectionState>): void;
+  setSelection(selection: Partial<Omit<SelectionState, "track">>): void;
   /** For the editor core. */
   setInspector(data: Record<string, unknown> | null): void;
 }

@@ -90,8 +90,9 @@ At the end slot of a bar the tab shows the ghost rest there
 
 ## The Track tab
 
-The tab shows the chosen track: click it in the Song tab's list, its name beside the score, or
-its name in the mixer; otherwise the cursor's track.
+The tab shows the selected track, which is always the one the cursor is on. Put the cursor on
+its staff, or click the track in the Song tab's list, beside the score, in the mixer or in the
+track overview.
 
 - **Track:** name, short name, colour, **Change instrument…**
   ([Change the instrument](/how-to/add-a-track/#change-the-instrument-of-a-track)), remove the

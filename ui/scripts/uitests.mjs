@@ -103,6 +103,7 @@ const TESTS = {
   "scroll.mjs": { args: ["--demo"], seconds: 20 },
   "search.mjs": { args: ["--demo"], seconds: 14 },
   "trackswitchplay.mjs": { args: ["--demo"], seconds: 31 },
+  "trackselect.mjs": { args: ["--demo"], seconds: 15 },
   "selection-edges.mjs": { args: ["--demo"], seconds: 8 },
   "selection.mjs": { args: ["--demo"], seconds: 17 },
   "session.mjs": { own: true, seconds: 39 },

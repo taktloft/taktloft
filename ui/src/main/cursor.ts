@@ -58,18 +58,24 @@ export function installCursorFollow(
   actions: AppActions,
   dock: ReturnType<typeof createDock>,
 ): void {
-  // The inspector's selection group is there while the cursor is; the track follows the cursor.
-  // The drum grid comes up the first time the cursor goes onto a drum staff.
-  // The store follows the cursor only once typing pauses: updating it re-renders the
-  // inspector's track sections, which on every keystroke broke the 8 ms budget (plan §5.1).
+  // The inspector's selection group is there while the cursor is; the drum grid comes up the first time the cursor goes onto a drum staff.
+  // The inspector follows the cursor only once typing pauses (plan §5.1).
   let drumGridOffered = false;
   let cancelFollow: (() => void) | undefined;
   function followCursor(): void {
     const cursor = view.cursor;
-    const model = cursor && view.system?.modelStaves[cursor.staff];
     if ((app.state.inspector !== null) !== Boolean(cursor)) actions.setInspector(cursor ? { target: true } : null);
+  }
+  /** The selected track is the cursor's, at once: every track setting follows it, and a part of
+   * them that waited would show another track than the rest (#913). This is the only place that
+   * writes it. It writes only when the track changes, which typing doesn't do. */
+  function followTrack(): void {
+    const cursor = view.cursor;
+    const model = cursor && view.system?.modelStaves[cursor.staff];
     if (model && app.state.selection.track !== model.track) app.set("selection", "track", model.track);
   }
+  // An edit, an undo or showing other tracks can change which track the cursor's staff is.
+  view.onUpdate(followTrack);
   /** When the pointer last went down in the track overview (it moves the cursor from there). */
   let overviewTouched = Number.NEGATIVE_INFINITY;
   let mixerTouched = Number.NEGATIVE_INFINITY;
@@ -83,6 +89,7 @@ export function installCursorFollow(
   );
 
   view.onTarget(() => {
+    followTrack();
     cancelFollow?.();
     cancelFollow = whenIdle(followCursor);
     const cursor = view.cursor;

@@ -61,14 +61,14 @@ export function TrackFields(props: { app: AppStore }) {
     <Show when={track()} fallback={<p class="pending">{m.inspectorNoTarget()}</p>}>
       {(t) => (
         <div class="edit-fields">
-          <TextField label={m.inspectorTrackName()} value={t().name} onCommit={(name) => void change(props.app, { track: { name } }, true)} />
+          <TextField label={m.inspectorTrackName()} value={t().name} onCommit={(name) => void change(props.app, { track: { track: t().id, name } }, true)} />
           <TextField
             label={m.inspectorTrackShortName()}
             value={t().shortName}
-            onCommit={(shortName) => void change(props.app, { track: { shortName } }, true)}
+            onCommit={(shortName) => void change(props.app, { track: { track: t().id, shortName } }, true)}
           />
           <Row label={m.inspectorTrackColor()}>
-            <input type="color" value={t().color} onChange={(event) => void change(props.app, { track: { color: event.currentTarget.value } }, true)} />
+            <input type="color" value={t().color} onChange={(event) => void change(props.app, { track: { track: t().id, color: event.currentTarget.value } }, true)} />
           </Row>
           <SliderField
             field="humanize"

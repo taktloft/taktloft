@@ -39,14 +39,14 @@ export interface EditorApi {
   selectBars(first: number, last: number): void;
   /** Puts the cursor on track `track`'s first beat in bar `bar` (both 0-based) and scrolls
    * there. False if the track isn't shown. */
-  goTo(track: number, bar: number): boolean;
+  goTo(track: number, bar: number, scroll?: boolean): boolean;
   /** Puts the cursor on track `track` at the beat that plays `offset` whole notes into master
    * bar `bar`, as the playhead is there (#716): for switching track while the music plays. The
    * view only scrolls up or down to show the track's staff (in the page view only if the
    * playhead is in view); nothing touches the playback. False if the track isn't shown (nothing changed). A later `goTo`,
    * `goToBeat` or `goToPlayhead` that comes in before the beat is found wins: this one then
    * does nothing and answers true (it isn't a failure to fall back from). */
-  goToPlayhead(track: number, bar: number, offset: number): Promise<boolean>;
+  goToPlayhead(track: number, bar: number, offset: number, scroll?: boolean): Promise<boolean>;
   /** Selects whole bars `firstBar`..`lastBar` of tracks `firstTrack`..`lastTrack` (all 0-based,
    * inclusive), the same selection a drag in the score makes. False if no such track is shown. */
   selectTrackBars(firstBar: number, lastBar: number, firstTrack: number, lastTrack: number): boolean;
@@ -149,7 +149,7 @@ export function createEditorApi(view: ScoreView, transport: Transport, editor: E
     },
     run: (id) => editor.run(id),
     selectBars: (first, last) => editor.selectBars(first - 1, last - 1),
-    goTo(track, bar) {
+    goTo(track, bar, scroll = true) {
       placed++;
       const system = view.system;
       if (!system || bar < 0 || bar >= system.masterBars.length) return false;
@@ -167,13 +167,15 @@ export function createEditorApi(view: ScoreView, transport: Transport, editor: E
       if (!cursor) return false;
       view.clearSelection();
       view.setCursor(cursor);
-      view.scrollToCursor();
-      view.scrollToStaff(staff);
+      if (scroll) {
+        view.scrollToCursor();
+        view.scrollToStaff(staff);
+      }
       view.fetchMissing();
       view.requestDraw();
       return true;
     },
-    async goToPlayhead(track, bar, offset) {
+    async goToPlayhead(track, bar, offset, scroll = true) {
       const system = view.system;
       const staff = system ? system.modelStaves.findIndex((s) => s.track === track) : -1;
       const model = system?.modelStaves[staff];
@@ -186,7 +188,7 @@ export function createEditorApi(view: ScoreView, transport: Transport, editor: E
       if (!view.placeCursorOnStaff(staff, bar, beat)) return false;
       // Up or down to the staff (in the horizontal view that never leaves the playhead's place);
       // in the page view the playing system, only if it is in view.
-      if (!view.isPage || view.playheadInView()) view.scrollToStaff(staff);
+      if (scroll && (!view.isPage || view.playheadInView())) view.scrollToStaff(staff);
       view.fetchMissing();
       return true;
     },
@@ -292,8 +294,8 @@ export function editorApi(): EditorApi {
     },
     run: (id) => current?.run(id),
     selectBars: (first, last) => current?.selectBars(first, last),
-    goTo: (track, bar) => current?.goTo(track, bar) ?? false,
-    goToPlayhead: async (track, bar, offset) => (await current?.goToPlayhead(track, bar, offset)) ?? false,
+    goTo: (track, bar, scroll) => current?.goTo(track, bar, scroll) ?? false,
+    goToPlayhead: async (track, bar, offset, scroll) => (await current?.goToPlayhead(track, bar, offset, scroll)) ?? false,
     selectTrackBars: (firstBar, lastBar, firstTrack, lastTrack) =>
       current?.selectTrackBars(firstBar, lastBar, firstTrack, lastTrack) ?? false,
     selectedTrackBars: () => current?.selectedTrackBars() ?? null,

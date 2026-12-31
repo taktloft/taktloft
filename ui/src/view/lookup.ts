@@ -110,6 +110,19 @@ export abstract class ViewLookup extends ViewGeometry {
     return bar ? { staff, column: column.index, bar: bar.id, voice, beat: null, string } : null;
   }
 
+  /** A place on `staff` for a cursor whose own staff is gone (its track hidden or removed), in
+   * the same bar: that bar's first beat, else its end slot; while the column isn't here, the bar
+   * itself. The cursor is not dropped: the selected track is the one it is on (#913). */
+  protected placeInstead(staff: number, gone: Cursor): Cursor | null {
+    const model = this.system?.modelStaves[staff];
+    if (!model) return null;
+    const string = Math.max(model.strings - 1, 0);
+    const column = this.columns.get(gone.column);
+    if (!column) return { staff, column: gone.column, bar: gone.bar, voice: 0, beat: null, string };
+    const beat = this.voiceBeats(column, staff, 0)[0]?.beat;
+    return beat ? this.cursorOn(column, beat, string) : this.endSlot(column, staff, 0, string);
+  }
+
   /** The cursor in the form commands carry. */
   cursorRef(): CursorRef | null {
     const c = this.cursor;
