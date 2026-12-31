@@ -10,7 +10,7 @@
 use std::collections::HashSet;
 
 use model::{
-    AutomationTarget, Bar, Beat, Id, Instrument, MetaField, MeterRegion, NotePitch, Staff,
+    AutomationTarget, Bar, Beat, Id, Instrument, MetaField, MeterRegion, Note, NotePitch, Staff,
     StyleField,
 };
 
@@ -122,11 +122,18 @@ impl Footprint {
                     self.change(Key::Strings(*staff));
                 }
             }
-            Op::RemoveNote { note } => self.gone(note.beat.voice.staff),
-            Op::ClearNotes { beat } | Op::DeleteBeat { beat } => self.gone(beat.voice.staff),
+            Op::RemoveNote { note } => {
+                self.gone(note.beat.voice.staff);
+                self.lost_ties(document, note.beat, |n| n.id == note.note);
+            }
+            Op::ClearNotes { beat } | Op::DeleteBeat { beat } => {
+                self.gone(beat.voice.staff);
+                self.lost_ties(document, *beat, |_| true);
+            }
             Op::SetVoice { voice, beats } => {
                 self.gone(voice.staff);
                 self.ties(document, *voice, Some(0), beats);
+                self.ties(document, *voice, Some(0), document.voice_beats(*voice));
             }
             Op::RemoveMeterRegion { staff, region } => {
                 let regions = document.staff(*staff).map(|s| &s.regions);
@@ -140,13 +147,8 @@ impl Footprint {
                 }
             }
             Op::SetTie { note, tied: true } => {
-                let voice = note.beat.voice;
-                let beats = document.voice_beats(voice);
-                let index = beats.iter().position(|b| b.id == note.beat.beat);
-                let notes = index.map_or(&[][..], |index| &beats[index].notes);
-                if let Some(note) = notes.iter().find(|n| n.id == note.note) {
-                    self.tie(document, voice, index, note.pitch);
-                }
+                let of = |n: &Note| n.id == note.note;
+                self.note_ties(document, note.beat, of);
             }
             Op::InsertBeats {
                 voice,
@@ -167,6 +169,7 @@ impl Footprint {
                 if let Some(&index) = document.bar_index.get(bar) {
                     for staff in document.score.tracks.iter().flat_map(|t| &t.staves) {
                         self.bar_content(document, staff.id, staff.bars.get(index));
+                        self.bar_ties(document, staff.id, *bar, staff.bars.get(index));
                     }
                 }
             }
@@ -274,6 +277,7 @@ impl Footprint {
     fn region_content(&mut self, document: &Document, staff: Id, region: &MeterRegion) {
         for local in &region.bars {
             self.bar_content(document, staff, Some(&local.bar));
+            self.bar_ties(document, staff, local.id, Some(&local.bar));
         }
     }
 
@@ -285,13 +289,42 @@ impl Footprint {
     /// The step is complete: notes it fingered anew for another tuning leave those behind that
     /// were not there.
     pub fn complete(&mut self) {
-        if self.changes.iter().any(|key| matches!(key, Key::Pitch(_))) {
+        let fingered = |key: &Key| matches!(key, Key::Pitch(_) | Key::Voice(_));
+        if self.changes.iter().any(fingered) {
             let tuned = self.changes.iter().filter_map(|key| match key {
                 Key::Tuning(staff) | Key::Capo(staff) => Some(Key::Fingering(*staff)),
                 _ => None,
             });
             let tuned: Vec<Key> = tuned.collect();
             self.changes.extend(tuned);
+        }
+    }
+
+    /// The notes that some notes of a beat continue.
+    fn note_ties(&mut self, document: &Document, at: BeatRef, which: impl Fn(&Note) -> bool) {
+        let beats = document.voice_beats(at.voice);
+        let Some(index) = beats.iter().position(|beat| beat.id == at.beat) else {
+            return;
+        };
+        let notes = beats.get(index).map_or(&[][..], |beat| &beat.notes);
+        for note in notes.iter().filter(|note| which(note)) {
+            self.tie(document, at.voice, Some(index), note.pitch);
+        }
+    }
+
+    /// Tied notes that go would come back to the notes they continued.
+    fn lost_ties(&mut self, document: &Document, at: BeatRef, which: impl Fn(&Note) -> bool) {
+        self.note_ties(document, at, |note| note.tied && which(note));
+    }
+
+    fn bar_ties(&mut self, document: &Document, staff: Id, id: Id, bar: Option<&Bar>) {
+        for voice in bar.iter().flat_map(|bar| &bar.voices) {
+            let at = VoiceRef {
+                staff,
+                bar: id,
+                voice: voice.slot,
+            };
+            self.ties(document, at, Some(0), &voice.beats);
         }
     }
 
@@ -323,7 +356,7 @@ impl Footprint {
                 .and_then(|voice| Some((voice, document.voice_beats(voice).last()?))),
         };
         let Some((voice, beat)) = found else { return };
-        let same = |n: &&model::Note| place(n.pitch) == place(pitch);
+        let same = |n: &&Note| place(n.pitch) == place(pitch);
         if let Some(note) = beat.notes.iter().find(same) {
             let beat = BeatRef {
                 voice,

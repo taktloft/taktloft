@@ -168,3 +168,42 @@ fn a_shift_that_cannot_finger_a_note_changes_nothing_and_a_wild_shift_is_a_bad_r
     assert!(matches!(result, Err(Error::Request(_))));
     assert_eq!(score(&engine), before);
 }
+
+/// Notes deleted before a tuning or capo that kept the pitches would come back with their old
+/// frets: the undo menu takes the two together (#865).
+#[test]
+fn a_deleted_bar_goes_with_a_tuning_or_capo_that_keeps_the_pitches() {
+    for keep in ["pitches", "frets"] {
+        for capo in [false, true] {
+            let mut engine = Engine::demo();
+            let staff = engine.document().score().tracks[0].staves[0].id;
+            let fret = 2;
+            let with_capo = document::Op::SetCapo { staff, fret };
+            engine.document.apply(with_capo).unwrap();
+            let before = pitches(&score(&engine));
+            let staff = score(&engine).tracks[0].staves[0].clone();
+            let bar = score(&engine).master_bars[1].id;
+            engine
+                .document
+                .apply(document::Op::DeleteMasterBar { bar })
+                .unwrap();
+            let deleted = engine.document().latest_step();
+            let id = staff.id.to_string();
+            let changes = if capo {
+                json!({"capo": {"staff": id, "fret": 0, "keep": keep}})
+            } else {
+                let lower: Vec<u8> = staff.tuning.iter().map(|p| p - 2).collect();
+                json!({"tuning": {"staff": id, "strings": lower, "keep": keep}})
+            };
+            let target = cursor_on(&engine, 0);
+            set(&mut engine, target, changes).unwrap();
+            let kept = keep == "pitches";
+            let steps = engine.document().steps(true, 2);
+            assert_eq!(steps[1].also, usize::from(kept), "{keep}, capo: {capo}");
+            engine.document.undo_step(deleted).unwrap();
+            if kept {
+                assert_eq!(pitches(&score(&engine)), before);
+            }
+        }
+    }
+}
