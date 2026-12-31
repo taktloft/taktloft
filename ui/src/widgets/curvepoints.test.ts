@@ -3,7 +3,7 @@
 
 import { expect, test } from "vitest";
 import type { AutomationData } from "../bridge/automation";
-import { changeOf } from "./writing";
+import { changeOf } from "./curvepoints";
 
 const song = {
   revision: 7,
@@ -27,14 +27,14 @@ const volume = { kind: "lane", target: "trackVolume", trackId: "t1" } as const;
 const tempo = { kind: "tempo", trackId: null } as const;
 
 test("a lane is written with all its points, in order, at the song's revision", () => {
-  expect(changeOf(song, volume, (points) => points.map((p) => (p.id === "p" ? { ...p, time: 3, value: -1.23456 } : p)))).toEqual({
+  expect(changeOf(song, volume, (points) => points.map((p) => (p.id === "p" ? { ...p, time: 3, value: -1.2345678 } : p)))).toEqual({
     revision: 7,
     automation: {
       op: "put", target: "trackVolume", track: "t1",
       points: [
         { id: "q", bar: 2, offset: [1, 2], value: -6, shape: "step" },
         // Past the end: the end.
-        { id: "p", bar: 2, offset: [1, 1], value: -1.235, shape: "linear" },
+        { id: "p", bar: 2, offset: [1, 1], value: -1.23457, shape: "linear" },
       ],
     },
   });

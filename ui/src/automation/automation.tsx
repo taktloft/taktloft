@@ -26,7 +26,7 @@ import { wheelScrollPanel } from "../wheel";
 import { asError, asWarning } from "../messagestack";
 import { barIndex, barNumber, firstBarNumber } from "../barnumbers";
 import { gridName, laneKey, rgb, shapeName, type Preview, type Row, type UiPoint } from "./rows";
-import { changeOf, lanePoints, type Plan, tempoPoints } from "./writing";
+import { changeOf, lanePoints, type Plan, tempoPoints } from "../widgets/curvepoints";
 
 const ROW_H = 76;
 const PAD = 9;

@@ -4,17 +4,22 @@
 import { createSignal, createMemo, createEffect, on, onCleanup, onMount, For, Show } from "solid-js";
 import { createStore } from "solid-js/store";
 import type { AppStore } from "../app/store";
+import { ProblemError } from "../bridge/api";
+import { idText } from "../bridge/protocol";
+import { problemText } from "../editor";
 import type { ScoreView } from "../view";
-import { editorApi } from "../editor-api";
+import { changeSong, editorApi } from "../editor-api";
+import { changeOf, lanePoints, type UiPoint } from "./curvepoints";
+import { drawn, type Gesture, type Scale, same, tidy } from "./curvedraw";
 import { m } from "../i18n";
 import { channelColor } from "../channelcolors";
 import { dbText, panText } from "../tracks";
-import { Timeline, toPlace, valueAt, type Knot } from "./curve";
+import { Timeline, valueAt, type Knot } from "./curve";
 import { ValueEditor } from "./valueeditor";
 import { volumeText, panValueText, parseVolume, parsePan } from "./valueparse";
 import { dbToPos, posToDb } from "./fader";
 import { controllerFor } from "./sound";
-import type { AutomationData, LaneTarget, Shape } from "../bridge/automation";
+import type { AutomationData, LaneTarget } from "../bridge/automation";
 
 type PluginLane = {
   track: number;
@@ -25,6 +30,8 @@ type PluginLane = {
   binary?: boolean;
   points: Knot[];
 };
+/** A place of a gesture: with its bar in the score and how far into it that is. */
+type Placed = Knot & { bar: string; offset: number };
 type Plugin = { track: number; id: number | null; key: string; label: string };
 type Cell = { key: string; track: number; top: number; height: number };
 /** The system a cell belongs to: its key is "system:track". */
@@ -32,6 +39,8 @@ const systemOf = (cell: Cell) => Number(cell.key.split(":")[0]);
 type Params = [number, string, number, boolean][];
 const switchLabel = (v: number) => (v >= 0.5 ? "1 · " + m.auOn() : "0 · " + m.auOff());
 const key = (p: PluginLane) => "v:" + p.insert + ":" + p.param;
+/** A plugin's points: their time is their ID. */
+const named = (points: readonly Knot[]): UiPoint[] => points.map((p) => ({ ...p, id: String(p.time) }));
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 
 export function createScoreAutomation(app: AppStore, view: ScoreView) {
@@ -597,15 +606,13 @@ export function createScoreAutomation(app: AppStore, view: ScoreView) {
     const cell = props.cell,
       i = () => cell.track;
     const lane = () => data()?.lanes.find((l) => l.trackIndex === i() && l.target === target(i()));
-    const base = createMemo<Knot[]>(
-      () =>
-        plugin(i())?.points ??
-        lane()?.points.map((p) => ({ time: timeline()!.time(p.bar, p.offset), value: p.value, shape: p.shape })) ??
-        [],
-    );
-    const [draft, set] = createSignal<Knot[]>();
+    const base = createMemo<UiPoint[]>(() => {
+      const p = plugin(i());
+      return p ? named(p.points) : lanePoints(lane(), timeline()!);
+    });
+    const [draft, set] = createSignal<UiPoint[]>();
     const points = () => draft() ?? base();
-    const [editing, openPoint] = createSignal<{ el: Element; idx: number; value: number }>();
+    const [editing, openPoint] = createSignal<{ el: Element; point: UiPoint; value: number }>();
     const pan = () => isPan(i()) || target(i()) === "trackPan";
     const binary = () => !!plugin(i())?.binary;
     const percent = () => !!plugin(i()) && !isPan(i());
@@ -637,7 +644,7 @@ export function createScoreAutomation(app: AppStore, view: ScoreView) {
       app.actions.selectTrack(i());
       const idx = Number(el.getAttribute("data-idx"));
       const point = points()[idx];
-      if (point) openPoint({ el, idx, value: point.value });
+      if (point) openPoint({ el, point, value: point.value });
     }
     const visibleTop = () => Math.max(0, cell.top);
     const visibleHeight = () => {
@@ -649,9 +656,18 @@ export function createScoreAutomation(app: AppStore, view: ScoreView) {
     };
     const inset = () => (binary() ? Math.min(20, visibleHeight() * 0.24) : 6);
     const h = () => visibleHeight() - 2 * inset();
-    const pos = (v: number) => (plugin(i()) ? v : target(i()) === "trackPan" ? (v + 1) / 2 : dbToPos(v));
-    const from = (v: number) =>
-      binary() ? Math.round(v) : plugin(i()) ? v : target(i()) === "trackPan" ? 2 * v - 1 : posToDb(v);
+    /** Kept as it is for a gesture, whatever lane is chosen meanwhile. */
+    const scale = createMemo<Scale>(() => {
+      const percent = !!plugin(i()),
+        steps = binary(),
+        pan = target(i()) === "trackPan";
+      return {
+        pos: (v) => (percent ? v : pan ? (v + 1) / 2 : dbToPos(v)),
+        from: (v) => (steps ? Math.round(v) : percent ? v : pan ? 2 * v - 1 : posToDb(v)),
+      };
+    });
+    const pos = (v: number) => scale().pos(v);
+    const from = (v: number) => scale().from(v);
     const y = (v: number) => inset() + (1 - pos(v)) * h();
     let svg!: SVGSVGElement;
     const geometry = createMemo(() => mapping(systemOf(cell)));
@@ -687,43 +703,48 @@ export function createScoreAutomation(app: AppStore, view: ScoreView) {
       }
       return path.join("");
     });
-    async function save(pts: Knot[]) {
+    /** Counts the edits: one that is written takes only its own preview away. */
+    let edits = 0;
+    /** Changes the curve: `plan` works its points out from those it has when it is written; null:
+     * nothing to do. `at` says when a place of the gesture is in the song; null: its bar is gone. */
+    async function save(plan: (points: UiPoint[], at: (place: Placed) => Knot | null) => UiPoint[] | null) {
       const g = geometry(),
         p = plugin(i()),
-        current = lane(),
-        d = data();
+        d = data(),
+        mine = ++edits;
       if (!g || !d) return;
       try {
-        const unique = new Map<number, Knot>();
-        for (const pt of pts) unique.set(Math.round(pt.time * 1920), pt);
-        const sorted = [...unique.values()].sort((a, b) => a.time - b.time);
         if (p) {
           await modify((list) => {
             const dest = list.find((v) => v.track === p.track && key(v) === key(p));
-            if (dest) dest.points = sorted;
-            else if (p.plugin === "builtin:pan") list.push({ ...p, points: sorted });
+            const next = plan(named(dest?.points ?? []), (place) => place);
+            if (!next) return;
+            const points = tidy(next).map(({ time, value, shape }) => ({ time, value, shape }));
+            if (dest) dest.points = points;
+            else if (p.plugin === "builtin:pan") list.push({ ...p, points });
           });
         } else {
-          if (sorted.length)
-            await editorApi().setAutomation({
-              op: "put",
-              target: target(i()) as LaneTarget,
-              track: d.tracks[i()],
-              points: sorted.map((v) => ({ ...toPlace(g.tl, v.time), value: +v.value.toFixed(5), shape: v.shape })),
-            });
-          else if (current) await editorApi().setAutomation({ op: "remove", lane: current.id });
+          const row = { kind: "lane", target: target(i()) as LaneTarget, trackId: d.tracks[i()] ?? null } as const;
+          await changeSong(editorApi(), () => app.transport.automation(), (song) =>
+            changeOf(song, row, (points, tl) => {
+              const next = plan(points, (place) => {
+                const start = tl.starts[song.barIds.findIndex((id) => id === place.bar)];
+                return start === undefined ? null : { ...place, time: start + place.offset };
+              });
+              return next && tidy(next);
+            }),
+          );
           await reload();
         }
       } catch (e) {
-        app.actions.showMessage(String(e));
+        app.actions.showMessage(e instanceof ProblemError ? problemText(e.problem, e.detail) : String(e));
       } finally {
-        set(undefined);
+        if (mine === edits) set(undefined);
       }
     }
-    let anchor: Knot | undefined,
-      original: Knot[] = [],
-      idx = -1;
-    function sample(e: PointerEvent): Knot {
+    let gesture: (Gesture & { start: Placed; end: Placed }) | undefined,
+      original: UiPoint[] = [];
+    function sample(e: PointerEvent): Placed {
       const rect = svg.getBoundingClientRect(),
         g = geometry()!;
       const unit = clamp(1 - (((e.clientY - rect.top) * visibleHeight()) / rect.height - inset()) / h());
@@ -754,59 +775,16 @@ export function createScoreAutomation(app: AppStore, view: ScoreView) {
                   ? panText(v)
                   : dbText(v)),
       );
-      return { time, value: v, shape: binary() ? "step" : "linear" };
+      // The score's own bars: after an undo it has redrawn before the automation is read again.
+      const bar = view.system?.masterBars[p.bar];
+      return { time, value: v, shape: binary() ? "step" : "linear", bar: bar ? idText(bar) : "", offset: p.offset };
     }
     function draw(e: PointerEvent) {
       if (!geometry()) return;
-      if (!anchor) {
-        sample(e);
-        return;
-      }
-      const end = sample(e),
-        mode = modeFor(binary());
-      if (idx !== -1 || mode === "pen") {
-        const next = original.filter((p, j) => j !== idx && Math.abs(p.time - end.time) > 1 / 1920);
-        next.push({ ...end, shape: original[idx]?.shape ?? end.shape });
-        set(next.sort((a, b) => a.time - b.time));
-        return;
-      }
-      const [a, b] = anchor.time <= end.time ? [anchor, end] : [end, anchor];
-      const next = original.filter((p) => p.time < a.time || p.time > b.time);
-      if (mode !== "erase") {
-        if (binary() && mode === "square") {
-          const n = cycles() * 2;
-          for (let j = 0; j <= n; ++j) {
-            next.push({ time: a.time + (j / n) * (b.time - a.time), value: j % 2 ? b.value : a.value, shape: "step" });
-          }
-        } else if (["step", "linear", "exponential", "sCurve"].includes(mode))
-          next.push({ ...a, shape: mode as Shape }, b);
-        else {
-          const n = mode === "log" ? 32 : cycles() * 32;
-          for (let j = 0; j <= n; j++) {
-            const u = j / n,
-              z = u * cycles(),
-              f = z % 1;
-            const factor =
-              mode === "log"
-                ? Math.log1p(u * Math.expm1(4)) / 4
-                : mode === "sin"
-                  ? (1 - Math.cos(z * 2 * Math.PI)) / 2
-                  : mode === "triangle"
-                    ? 1 - Math.abs(2 * f - 1)
-                    : mode === "square"
-                      ? f < 0.5
-                        ? 0
-                        : 1
-                      : f;
-            next.push({
-              time: a.time + u * (b.time - a.time),
-              value: from(clamp(pos(a.value) + (pos(b.value) - pos(a.value)) * factor)),
-              shape: mode === "square" || (mode === "saw" && j % 32 === 31) ? "step" : "linear",
-            });
-          }
-        }
-      }
-      set(next.sort((a, b) => a.time - b.time));
+      const end = sample(e);
+      if (!gesture) return;
+      gesture = { ...gesture, end };
+      set(drawn(original, gesture, scale()) ?? original);
     }
     function down(e: PointerEvent) {
       if (!geometry() || e.button !== 0) return;
@@ -814,14 +792,26 @@ export function createScoreAutomation(app: AppStore, view: ScoreView) {
       app.actions.selectTrack(i());
       svg.setPointerCapture(e.pointerId);
       original = points();
-      idx = Number((e.target as SVGElement).dataset.idx ?? -1);
-      if (idx >= 0 && tool() === "erase") {
-        void save(original.filter((_, j) => j !== idx));
+      const hit = original[Number((e.target as SVGElement).dataset.idx ?? -1)];
+      if (hit && tool() === "erase") {
+        void save((now) => now.filter((p) => p !== same(now, hit)));
         return;
       }
-      if (modeFor(binary()) !== "pen") idx = -1;
-      anchor = sample(e);
+      const mode = modeFor(binary());
+      const start = sample(e);
+      edits++;
+      gesture = { mode, binary: binary(), cycles: cycles(), point: mode === "pen" ? hit : undefined, start, end: start };
       draw(e);
+    }
+    function up() {
+      const g = gesture;
+      if (!g) return;
+      gesture = undefined;
+      const by = scale();
+      void save((now, at) => {
+        const [start, end] = [at(g.start), at(g.end)];
+        return start && end && drawn(now, { ...g, start, end }, by);
+      });
     }
     const visible = createMemo(() => {
       const g = geometry();
@@ -842,14 +832,9 @@ export function createScoreAutomation(app: AppStore, view: ScoreView) {
           style={{ top: visibleTop() + "px", height: visibleHeight() + "px", color: channelColor(app, i()) }}
           onPointerDown={down}
           onPointerMove={draw}
-          onPointerUp={() => {
-            if (anchor) {
-              anchor = undefined;
-              void save(points());
-            }
-          }}
+          onPointerUp={up}
           onPointerCancel={() => {
-            anchor = undefined;
+            gesture = undefined;
             set(undefined);
           }}
           onContextMenu={context}
@@ -905,7 +890,7 @@ export function createScoreAutomation(app: AppStore, view: ScoreView) {
               text={format(point.value)}
               hint={pan() ? m.overviewEditPanHint() : percent() ? m.auPercent() : m.overviewEditVolumeHint()}
               parse={parse}
-              onCommit={(value) => void save(points().map((p, j) => (j === point.idx ? { ...p, value } : p)))}
+              onCommit={(value) => void save((now) => now.map((p) => (p === same(now, point.point) ? { ...p, value } : p)))}
               onClose={(keyed) => {
                 openPoint(undefined);
                 if (keyed) app.actions.focusScore();
