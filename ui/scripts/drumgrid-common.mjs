@@ -80,6 +80,19 @@ export async function startDrumGrid() {
   /** Waits (at most 5 s) until `condition` (async) holds; whether it did. For what the grid shows
    * after an edit: it re-renders when edits pause, later on a slow machine (#651, #652). */
   const until = async (condition) => (await poll(async () => (await condition().catch(() => false)) === true, { timeout: 5000 })) !== null;
+  /** Scrolls the grid to `x` and waits until it stays there; returns where it is. Choosing a tile or
+   * an undo brings the score's cursor into view once the engine has answered, on a slow machine
+   * after a scroll that follows at once. */
+  const scrollTo = async (x) => {
+    let at = 0;
+    await until(async () => {
+      await scroller.evaluate((e, left) => { e.scrollLeft = left; }, x);
+      await page.waitForTimeout(500);
+      at = await scroller.evaluate((e) => e.scrollLeft);
+      return Math.abs(at - x) < 1;
+    });
+    return at;
+  };
   /** The bounding box of `locator`, waiting for it: the grid makes its cells anew when it
    * re-renders, and a box read in between is null (#651). */
   const box = async (locator) => {
@@ -97,7 +110,7 @@ export async function startDrumGrid() {
     process.exit(failed ? 1 : 0);
   }
 
-  return { page, check, settle, drumTracks, goTo, picker, drums, drum, laneNames, standard, scroller, kitSize, savedLanes, picker2, laneLabels, laneRules, openPicker, head, cellOf, undoInScore, until, box, finish };
+  return { page, check, settle, drumTracks, goTo, picker, drums, drum, laneNames, standard, scroller, kitSize, savedLanes, picker2, laneLabels, laneRules, openPicker, head, cellOf, undoInScore, until, scrollTo, box, finish };
 }
 
 /** The demo song opens at start (`?demo`) instead of the start page. */

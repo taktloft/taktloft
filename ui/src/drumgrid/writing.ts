@@ -50,7 +50,7 @@ export function createWriting(ctx: StatePart & CursorPart & LoadingPart) {
     if (triplets.length > 0) setSession(triplets);
     try {
       const hits = list.map(({ lane, bar, step, index, hit, span, voice, from }) => ({
-        bar: g.bars[bar]!.id, step, index, hit, piece: lane.piece ?? 0, ...(span ? { span } : {}), ...(voice === undefined ? {} : { voice }), ...(lane.add !== null ? { addPiece: lane.add } : {}),
+        bar: g.bars[bar]!.id, step, index, hit, piece: lane.piece ?? 0, midi: g.pieces[lane.piece ?? -1]?.midi ?? null, ...(span ? { span } : {}), ...(voice === undefined ? {} : { voice }), ...(lane.add !== null ? { addPiece: lane.add } : {}),
         ...(from ? { from: { ...from, bar: g.bars[from.bar]!.id } } : {}),
       }));
       // A single hit that can't be written says why; of several, the others are written.

@@ -6,7 +6,7 @@
 
 import { startDrumGrid } from "./drumgrid-common.mjs";
 
-const { page, check, drum, head, cellOf, undoInScore, until, box, scroller, finish } = await startDrumGrid();
+const { page, check, drum, head, cellOf, undoInScore, until, scrollTo, box, scroller, finish } = await startDrumGrid();
 const height = (px) => page.evaluate((h) => window.taktloft.dock.api.getPanel("drumgrid").group.api.setSize({ height: h }), px);
 await height(560);
 await page.locator(".drumgrid-field select").selectOption("16");
@@ -62,8 +62,21 @@ await undoInScore();
 await is("one undo takes the fill back", steps(8, 4, "mp"));
 for (let k = 0; k < 4; k++) await undoInScore();
 await is("all undone", "");
-// The sound left the kit with its first hit: the grid shows that once edits pause (#890).
+// The sound left the kit with its first hit, which the grid shows once edits pause: a hit entered
+// on its lane before that still goes to the sound (#890).
+// Where the tile is, read at once: the lane gets its other key at any moment, in the same place.
+const spot = await page.evaluate(() => {
+  const own = [...document.querySelectorAll(".drumgrid-head")].find((h) => h.querySelector(".drumgrid-lane-name").textContent === "Ride");
+  const r = document.querySelector(`.drumgrid-cell[data-lane="${own.dataset.lane}"][data-bar="0"][data-step="5"]`).getBoundingClientRect();
+  return [r.x + r.width / 2, r.y + r.height / 2];
+});
+await page.mouse.click(...spot);
+await is("a hit right after the undo goes to its sound", "5 mf");
+await undoInScore();
+await is("and is undone", "");
 await until(async () => (await head("Ride").getAttribute("data-lane")).startsWith("m"));
+await (await tile(0)).focus();
+for (let k = 0; k < 7; k++) await page.keyboard.press("Shift+ArrowRight");
 await (await tile(7)).focus();
 await page.keyboard.press("f");
 await page.locator(".drumgrid-menu").waitFor({ state: "visible" });
@@ -116,11 +129,11 @@ await page.keyboard.press("f");
 await page.keyboard.press("Tab");
 check("so does Tab", (await menu.count()) === 0 && (await inGrid()));
 await page.keyboard.press("f");
-await scroller.evaluate((e) => { e.scrollLeft = 1500; });
-await page.waitForTimeout(200);
+const away = await scrollTo(1500);
 await page.keyboard.press("Escape");
 await page.waitForTimeout(200);
-check("closing a menu doesn't scroll the grid", (await scroller.evaluate((e) => e.scrollLeft)) === 1500 && (await inGrid()));
+const after = { away, at: await scroller.evaluate((e) => e.scrollLeft), focus: await page.evaluate(() => document.activeElement?.className) };
+check("closing a menu doesn't scroll the grid", away === 1500 && after.at === 1500 && (await inGrid()), after);
 await scroller.evaluate((e) => { e.scrollLeft = 0; });
 await page.keyboard.press("f");
 await page.locator(".drumgrid-field select").evaluate((e) => { e.value = "8"; e.dispatchEvent(new Event("change", { bubbles: true })); });

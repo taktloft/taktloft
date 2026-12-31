@@ -711,6 +711,11 @@ pub struct DrumGridSet {
     pub step: [u32; 2],
     pub index: u32,
     pub piece: u16,
+    /// The sound's MIDI note as the client knows it: where the kit has another sound at `piece`
+    /// by now (an undo took one out), the hit goes to the kit's piece on this note, else as
+    /// `addPiece`.
+    #[serde(default)]
+    pub midi: Option<u8>,
     /// `null` clears the hit.
     #[serde(default)]
     pub hit: Option<HitSet>,
@@ -782,6 +787,8 @@ pub struct HitWrite {
     pub bar: IdText,
     pub index: u32,
     pub piece: u16,
+    #[serde(default)]
+    pub midi: Option<u8>,
     #[serde(default)]
     pub hit: Option<HitSet>,
     #[serde(default)]

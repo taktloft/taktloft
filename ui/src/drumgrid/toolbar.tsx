@@ -160,6 +160,18 @@ export function Toolbar(args: { ctx: Ctx }) {
           <kbd>T</kbd>
         </button>
       </Show>
+      <Show when={grid()}>
+        <button
+          type="button"
+          class="grid-control"
+          data-velocity-lane
+          title={m.drumGridVelocityLaneTooltip()}
+          aria-pressed={args.ctx.velocityLane()}
+          onClick={() => args.ctx.toggleVelocityLane()}
+        >
+          {m.drumGridVelocityLane()}
+        </button>
+      </Show>
       <Show when={menuAt()}>
         {(at) => (
           <TripletMenu

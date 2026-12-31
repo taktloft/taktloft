@@ -1306,3 +1306,83 @@
 .drumgrid-ramp.down {
   clip-path: polygon(0 0, 100% 100%, 0 100%);
 }
+
+/* ---- The velocity lane (issue #889) ---------------------------------------------------------- */
+
+.drumgrid-velocity {
+  display: flex;
+  flex: none;
+  border-top: 1px solid var(--line);
+}
+
+/* Too low for the grid and the lane: the panel scrolls. */
+.drumgrid:has(.drumgrid-velocity) {
+  overflow-y: auto;
+}
+
+.drumgrid:has(.drumgrid-velocity) .drumgrid-scroll {
+  min-height: 72px;
+}
+
+.drumgrid-velocity-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 8px;
+  overflow: hidden;
+  border-right: 1px solid var(--line);
+  background: var(--bg1);
+  box-sizing: border-box;
+}
+
+.drumgrid-velocity-head span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drumgrid-velocity-head b {
+  font-style: italic;
+}
+
+/* A line between the levels. */
+.drumgrid-velocity-area {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  background: repeating-linear-gradient(to top, transparent 0 calc(12.5% - 1px), color-mix(in oklab, var(--line) 45%, transparent) calc(12.5% - 1px) 12.5%);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.drumgrid-velocity-area > div {
+  height: 100%;
+}
+
+.drumgrid-velocity-bar {
+  position: absolute;
+  bottom: 0;
+  width: 3px;
+  margin-left: -1.5px;
+  background: var(--gc);
+  pointer-events: none;
+}
+
+.drumgrid-velocity-bar::before {
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: -3px;
+  width: 9px;
+  height: 4px;
+  border-radius: 2px;
+  background: inherit;
+}
+
+.drumgrid-velocity-bar[data-dim="true"] {
+  opacity: 0.3;
+}

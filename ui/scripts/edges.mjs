@@ -366,6 +366,22 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
           for (const key of ["f", "d"]) await checkDialog(page, `${where} menu ${key}`, ".drumgrid-menu", () => page.keyboard.press(key));
           await page.keyboard.press("Escape");
           check((await bar.count()) === 0, `${where} selection`, "Esc ends the selection and its bar");
+          // The velocity lane (#889): there, and the grid still has room.
+          const lane = page.locator("[data-velocity-lane]");
+          await lane.click({ timeout: 3000 });
+          await page.locator(".drumgrid-scroll").evaluate((e) => e.scrollTo(0, 0));
+          await settle(page);
+          await checkPart(page, `${where} velocity lane`, ".drumgrid", stress);
+          const [area, grid] = [await page.locator(".drumgrid-velocity-area").boundingBox(), await page.locator(".drumgrid-scroll").boundingBox()];
+          await page.mouse.move(grid.x + grid.width - 20, grid.y + 5);
+          await page.mouse.wheel(0, 400);
+          await settle(page);
+          const [low, panel] = [await page.locator(".drumgrid-velocity-area").boundingBox(), await page.locator(".drumgrid").boundingBox()];
+          check(low.y + low.height <= panel.y + panel.height + 1, `${where} velocity lane`, "the wheel reaches the whole lane");
+          await page.locator(".drumgrid").evaluate((e) => { e.scrollTop = 0; });
+          check(area?.height >= 20 && grid?.height >= 50, `${where} velocity lane`, `room for both: ${area?.height} and ${grid?.height} px`);
+          if (shots) await page.screenshot({ path: `${shots}/${label}-${id}-velocity.png` });
+          await lane.click({ timeout: 3000 });
         }
       }
       if (!was) await page.evaluate((p) => window.taktloft.dock.hide(p), id);

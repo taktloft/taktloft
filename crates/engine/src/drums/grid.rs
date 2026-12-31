@@ -29,6 +29,25 @@ fn piece_of(kit: &[model::DrumPiece], midi: u8) -> Option<u16> {
     u16::try_from(k).ok()
 }
 
+/// The kit piece a hit is for and the sound to add, from the piece's number and the note `midi`
+/// the client knows: the kit may have changed since it read the grid (issue #890).
+fn settled(
+    kit: &[model::DrumPiece],
+    piece: u16,
+    midi: Option<u8>,
+    add_piece: Option<u8>,
+) -> (u16, Option<u8>) {
+    match midi {
+        Some(midi)
+            if add_piece.is_none()
+                && kit.get(usize::from(piece)).map(|p| p.midi_note) != Some(midi) =>
+        {
+            piece_of(kit, midi).map_or((piece, Some(midi)), |k| (k, None))
+        }
+        _ => (piece, add_piece),
+    }
+}
+
 impl Engine {
     /// The hits of a drum track on a grid, for the bars `first_bar` to `first_bar + bars`:
     /// `{"pieces": […], "more": […], "lanes": […] | null, "bars": [{"id", "index", "steps",
@@ -211,10 +230,15 @@ impl Engine {
             .ok_or(crate::not_found("track", track_id))?
             .instrument
             .drum_pieces;
+        (request.piece, request.add_piece) =
+            settled(kit, request.piece, request.midi, request.add_piece);
         // A sound that joined the kit since the grid was read (quick clicks on its lane).
         if let Some(k) = request.add_piece.and_then(|midi| piece_of(kit, midi)) {
             request.piece = k;
             request.add_piece = None;
+        }
+        if request.add_piece.is_none() && usize::from(request.piece) >= kit.len() {
+            return Err(Error::Request("the kit has no such sound".into()));
         }
         // The voice that has the hit, else the one new hits of the sound go into (#312).
         let slot = match request.add_piece {
@@ -234,9 +258,12 @@ impl Engine {
             bar: bar_id,
             voice: slot,
         };
+        // A hit to clear whose sound has left the kit since the grid was read went with it.
+        let gone = hit.is_none() && request.midi.is_some() && request.add_piece.is_some();
         // A sound the kit lacks joins it, in the same undo step as the hit.
         let added = match request.add_piece {
             None => None,
+            Some(_) if gone => None,
             Some(midi) => {
                 let gm = model::drums::gm_piece_for(midi)
                     .map(|k| model::drums::gm_kit().swap_remove(k))
@@ -274,6 +301,7 @@ impl Engine {
         let result = self.document.group(|doc| {
             // The hit first: a refusal comes before any write, so the kit stays as it was.
             let written = match span {
+                _ if gone => Ok(()),
                 Some(span) if hit.is_none() => {
                     clear_span(doc, track_id, bar_id, (at, span), step, request.piece)
                 }
@@ -350,7 +378,7 @@ impl Engine {
             writes.push((
                 item.bar.id()?,
                 item.index,
-                item.piece,
+                (item.piece, item.midi),
                 hit,
                 item.add_piece,
                 own,
@@ -406,7 +434,7 @@ impl Engine {
             }
             // The kit piece each new sound got in this write.
             let mut added: Vec<(u8, u16)> = Vec::new();
-            for (&(bar_id, index, piece, hit, add_piece, step, span, wanted), carried) in
+            for (&(bar_id, index, (piece, midi), hit, add_piece, step, span, wanted), carried) in
                 writes.iter().zip(&carried)
             {
                 let score = doc.score();
@@ -434,6 +462,13 @@ impl Engine {
                     continue;
                 };
                 let kit = &track.instrument.drum_pieces;
+                let (piece, add_piece) = settled(kit, piece, midi, add_piece);
+                if add_piece.is_none() && usize::from(piece) >= kit.len() {
+                    if request.whole {
+                        return Err(Error::Request("the kit has no such sound".into()));
+                    }
+                    continue;
+                }
                 // A sound that joined the kit since the grid was read counts as added.
                 if let Some(midi) = add_piece
                     && let Some(k) = piece_of(kit, midi)

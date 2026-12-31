@@ -504,6 +504,12 @@ export type DrumGridSet = {
   step: [number, number];
   index: number;
   piece: number;
+  /**
+   * The sound's MIDI note as the client knows it: where the kit has another sound at `piece`
+   * by now (an undo took one out), the hit goes to the kit's piece on this note, else as
+   * `addPiece`.
+   */
+  midi?: number | null;
   /** `null` clears the hit. */
   hit?: HitSet | null;
   /**
@@ -528,6 +534,7 @@ export type HitWrite = {
   bar: IdText;
   index: number;
   piece: number;
+  midi?: number | null;
   hit?: HitSet | null;
   addPiece?: number | null;
   /** This hit's own step (a cell of a triplet beat), else the write's. */
