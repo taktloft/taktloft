@@ -15,7 +15,7 @@ export const COMPACT_BELOW = { width: 720, height: 540 } as const;
 export const NARROW_BELOW = 900;
 export const MEDIUM_BELOW = 1500;
 /** Tight: the count-in's button is only its icon, so the transport row stays one row for longer. */
-export const TIGHT_BELOW = 1240;
+export const TIGHT_BELOW = 1340;
 
 /** An area beside the score asks for at most this share of the dock across (a side area) or
  *  down (a top or bottom area), whatever its panel's minimum: two areas and the score fit. */
