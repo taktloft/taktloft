@@ -284,6 +284,7 @@ function Window(props: { deps: ExportDeps; start: Choices; closed(focus: boolean
         setWork({ kind: "done", files: status.files });
         await transport.deliverExport(status.files);
       } else if (status.state === "failed") fail(status.error);
+      else if (status.state === "songChanged") fail(m.exportAudioSongChanged());
       else setWork({ kind: "choose" });
       return;
     }

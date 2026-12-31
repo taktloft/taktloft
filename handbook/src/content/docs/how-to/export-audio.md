@@ -54,6 +54,9 @@ on the master the track files don't add up to the mix exactly.
   plugin keeps its settings; MP3 goes up to 48 kHz. Choosing the rate is on the roadmap
   ([#396](https://github.com/taktloft/taktloft/issues/396)).
 - A 16-bit file gets a little dither, the usual noise that keeps quiet passages clean.
+- The file holds the song as it is when the export begins, after you have chosen where to save it.
+  If another song is in front by then, or the first or last bar you chose is gone, nothing is
+  exported and the window says so.
 - The playback speed of the transport is not used: the export plays at the written tempo.
 - MP3 files are made with LAME and Ogg Vorbis files with libvorbis (aoTuV); WAV and FLAC with
   Taktloft's own Rust libraries ([credits](/reference/credits/)).

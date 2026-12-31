@@ -132,6 +132,9 @@ pub enum Error {
     /// Writing an export failed.
     #[error("{0}")]
     Export(String),
+    /// What was to be exported is no longer there: another song is open, or the bars are gone.
+    #[error("the song has changed")]
+    SongChanged,
     /// The export was cancelled.
     #[error("cancelled")]
     Cancelled,

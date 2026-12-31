@@ -447,8 +447,8 @@ pub fn request_from(
     Ok((request, options, name))
 }
 
-/// How a finished export ended: the files written, or why not.
-type Outcome = Option<Result<Vec<PathBuf>, String>>;
+/// How a finished export ended: the files written, or how the UI is told why not.
+type Outcome = Option<Result<Vec<PathBuf>, AudioExportStatus>>;
 
 /// An export that runs on a thread of its own, for the host's status and cancel commands.
 #[derive(Clone, Default)]
@@ -466,8 +466,11 @@ impl Job {
     /// The export is over: these files were written, or why not.
     pub fn finish(&self, outcome: Result<Vec<PathBuf>, Error>) {
         let outcome = outcome.map_err(|e| match e {
-            Error::Cancelled => String::new(),
-            other => other.to_string(),
+            Error::Cancelled => AudioExportStatus::Cancelled,
+            Error::SongChanged => AudioExportStatus::SongChanged,
+            other => AudioExportStatus::Failed {
+                error: other.to_string(),
+            },
         });
         if let Ok(mut slot) = self.outcome.lock() {
             *slot = Some(outcome);
@@ -491,8 +494,8 @@ impl Job {
     }
 
     /// How it goes, as JSON for the UI (an [`AudioExportStatus`]): `{"state":"running","progress":0.42}`,
-    /// `{"state":"done","files":["/music/Song.wav"]}`, `{"state":"failed","error":"…"}` or
-    /// `{"state":"cancelled"}`.
+    /// `{"state":"done","files":["/music/Song.wav"]}`, `{"state":"failed","error":"…"}`,
+    /// `{"state":"songChanged"}` or `{"state":"cancelled"}`.
     pub fn status_json(&self) -> String {
         let outcome = self.outcome.lock().ok().and_then(|o| o.clone());
         to_json(&match outcome {
@@ -502,8 +505,7 @@ impl Job {
             Some(Ok(files)) => AudioExportStatus::Done {
                 files: files.iter().map(|f| f.display().to_string()).collect(),
             },
-            Some(Err(error)) if error.is_empty() => AudioExportStatus::Cancelled,
-            Some(Err(error)) => AudioExportStatus::Failed { error },
+            Some(Err(why)) => why,
         })
     }
 }
