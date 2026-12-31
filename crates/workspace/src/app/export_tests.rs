@@ -313,9 +313,16 @@ impl Host for Dialog {
     }
 }
 
-/// The demo song with its first track muted: a file for every other track. `edit` comes while
-/// the save dialog is open, and the player follows it. The status and the tracks' names.
-fn export_with(name: &str, bars: Value, edit: fn(&Arc<App>)) -> (Value, Vec<String>) {
+/// The first bar (`whole`: all) of the demo song as a file per track, with its first track
+/// muted and its second on the guitar engine. `edit` comes while the save dialog is open;
+/// `followed`: the player has followed it before the file is rendered. The status, and the
+/// files by their tracks' names.
+fn export_with(
+    name: &str,
+    whole: bool,
+    followed: bool,
+    edit: fn(&Arc<App>),
+) -> (Value, Vec<(String, Vec<u8>)>) {
     let dir = std::env::temp_dir().join(format!("taktloft-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -326,69 +333,107 @@ fn export_with(name: &str, bars: Value, edit: fn(&Arc<App>)) -> (Value, Vec<Stri
     };
     let app = app_with_sounds_and(name, Box::new(host));
     run(&app, "set_mixer", json!({ "track": 0, "mute": true })).unwrap();
+    for (track, kind) in ["soundfont", "guitar", "soundfont"].iter().enumerate() {
+        run(&app, "set_sound", json!({ "track": track, "kind": kind })).unwrap();
+    }
     let in_dialog = Arc::clone(&app);
     *lock(&meanwhile) = Some(Box::new(move || {
         edit(&in_dialog);
-        in_dialog.follow();
+        if followed {
+            in_dialog.follow();
+        }
     }));
     let mut args = json!({ "format": "wav", "perTrack": "1" });
-    for (key, value) in bars.as_object().unwrap() {
-        args[key] = value.clone();
+    if !whole {
+        args["from"] = json!("0");
+        args["until"] = json!("1");
     }
     let started = run(&app, "export_audio", args).unwrap();
     assert_eq!(started, Reply::Value(json!("started")));
     let status = wait(&app);
     let files = app.export_files();
-    let names = files.iter().map(|f| {
-        let name = crate::app::file_name(f);
+    let read = |file: &PathBuf| {
+        let name = crate::app::file_name(file);
         let name = name.trim_start_matches("Song - ").trim_end_matches(".wav");
-        name.split_once(' ').unwrap().1.to_string()
-    });
-    let names = names.collect();
+        let name = name.split_once(' ').unwrap().1.to_string();
+        (name, std::fs::read(file).unwrap())
+    };
+    let read = files.iter().map(read).collect();
     let written = std::fs::read_dir(&dir).unwrap().count();
     assert_eq!(written, files.len(), "nothing else is left");
     let _ = std::fs::remove_dir_all(&dir);
-    (status, names)
+    (status, read)
 }
 
 /// #858: the player's settings are by the tracks' positions, and the file is rendered later
 /// than it is asked for.
 #[test]
-fn an_audio_export_has_each_tracks_own_mixer_whatever_is_edited_meanwhile() {
-    let export = |name: &'static str, edit: fn(&Arc<App>)| {
-        let one_bar = json!({ "from": "0", "until": "1" });
-        std::thread::spawn(move || export_with(name, one_bar, edit))
+fn an_audio_export_has_each_tracks_own_sound_whatever_is_edited_meanwhile() {
+    let export = |name: &'static str, followed: bool, edit: fn(&Arc<App>)| {
+        std::thread::spawn(move || export_with(name, false, followed, edit))
     };
-    let plain = export("export-plain", |_| ());
-    let moved = export("export-moved", |app| move_second_track_up(app));
-    let added = export("export-added", |app| {
+    let plain = export("export-plain", true, |_| ());
+    let moved = [("export-moved", true), ("export-behind", false)]
+        .map(|(name, followed)| export(name, followed, |app| move_second_track_up(app)));
+    let added = export("export-added", true, |app| {
         write_only(app, |score| {
             let first = score.tracks[0].id.to_string();
             json!({"addTrack": {"preset": "piano", "name": "Keys", "before": first}})
         });
     });
-    let removed = export("export-removed", |app| {
+    let removed = export("export-removed", false, |app| {
         write_only(
             app,
             |score| json!({"removeTrack": score.tracks[1].id.to_string()}),
         );
     });
     let (_, plain) = plain.join().unwrap();
-    assert_eq!(plain[..2], ["Guitar 2", "Bass"]);
-    let (status, moved) = moved.join().unwrap();
-    assert_eq!(status["state"], "done", "{status}");
-    assert_eq!(moved, plain, "the muted track is the same one");
-    assert_eq!(added.join().unwrap().1[1..], plain);
-    assert_eq!(removed.join().unwrap().1, plain[1..]);
+    assert_eq!(
+        (plain[0].0.as_str(), plain[1].0.as_str()),
+        ("Guitar 2", "Bass")
+    );
+    // The same files: the same track is muted, and every other one sounds as before.
+    let same = |files: &[(String, Vec<u8>)], want: &[(String, Vec<u8>)]| {
+        let names = |f: &[(String, Vec<u8>)]| f.iter().map(|f| f.0.clone()).collect::<Vec<_>>();
+        assert_eq!(names(files), names(want));
+        for (file, want) in files.iter().zip(want) {
+            assert!(file.1 == want.1, "{} sounds different", file.0);
+        }
+    };
+    for moved in moved {
+        let (status, moved) = moved.join().unwrap();
+        assert_eq!(status["state"], "done", "{status}");
+        same(&moved, &plain);
+    }
+    same(&added.join().unwrap().1[1..], &plain);
+    same(&removed.join().unwrap().1, &plain[1..]);
 }
 
 #[test]
 fn an_audio_export_of_a_song_that_is_no_longer_in_front_writes_nothing() {
-    let (status, files) = export_with("export-other", json!({}), |app| {
+    let (status, files) = export_with("export-other", true, true, |app| {
         run(app, "new_song", json!({})).unwrap();
     });
     assert_eq!(status, json!({ "state": "songChanged" }));
     assert!(files.is_empty());
+    // Cancelled as well: then that is what the user is told.
+    let (status, _) = export_with("export-other-cancelled", true, false, |app| {
+        run(app, "new_song", json!({})).unwrap();
+        let app = Arc::clone(app);
+        // The export has begun once its job is there; it waits for the player until then.
+        let (held, holds) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let player = lock(&app.player);
+            held.send(()).unwrap();
+            while lock(&app.export).is_none() {
+                std::thread::yield_now();
+            }
+            run(&app, "export_cancel", json!({})).unwrap();
+            drop(player);
+        });
+        holds.recv().unwrap();
+    });
+    assert_eq!(status, json!({ "state": "cancelled" }));
 }
 
 /// The bars of an export are the ones that were chosen, wherever they are by now.
@@ -430,6 +475,10 @@ fn the_bars_of_an_audio_export_stay_the_chosen_ones() {
     edit(&mut song, EditCode::DeleteBars, 3);
     assert_eq!(two.now(&song), None);
     assert_eq!(first.now(&song), Some(request(1, Some(2))));
+    // Past the end is the end as it was.
+    let bars = song.engine.document().score().master_bars.len();
+    let past = Wanted::new(&song, request(1, Some(bars + 9)));
+    assert_eq!(past.now(&song), Some(request(1, Some(bars))));
     // Another song, even one with the same bars.
     assert_eq!(whole.now(&Workspace::demo(None)), None);
 }

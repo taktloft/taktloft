@@ -476,7 +476,7 @@ impl Wanted {
             first: (request.from > 0 || request.until.is_some())
                 .then(|| id(request.from))
                 .flatten(),
-            last: request.until.and_then(|until| id(until.checked_sub(1)?)),
+            last: (request.until).and_then(|until| id(until.min(bars.len()).checked_sub(1)?)),
             request,
         }
     }
@@ -515,10 +515,11 @@ impl App {
                 Some((request, song.engine.document().score().clone()))
             })
             .map_err(|_| player::Error::SongChanged)?;
-        let Some((request, score)) = song else {
-            return Err(player::Error::SongChanged);
+        let files = match song {
+            Some((request, score)) => player.export_audio(&score, &request, target, progress),
+            None if progress.cancel.load(Ordering::Relaxed) => Err(player::Error::Cancelled),
+            None => Err(player::Error::SongChanged),
         };
-        let files = player.export_audio(&score, &request, target, progress);
         self.tell_song(&mut player);
         files
     }

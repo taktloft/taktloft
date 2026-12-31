@@ -77,7 +77,7 @@
   "exportAudioRunning": "Exporting… {percent} %",
   "exportAudioDone": "Done. Files written: {count}",
   "exportAudioFailed": "The export failed: {message}",
-  "exportAudioSongChanged": "the song changed before it could begin. Please export it again.",
+  "exportAudioSongChanged": "the song changed before the export could begin. Please export it again.",
   "exportAudioMetronomeFile": "Metronome",
   "exportAudioDefaultName": "Song",
   "cmdExportAudio": "Export the song as audio: WAV, FLAC, MP3 or Ogg Vorbis, the whole song or some bars, the mix or one file per track",
