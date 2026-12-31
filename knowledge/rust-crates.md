@@ -30,7 +30,8 @@ compiler and a WebAssembly-only build would export WAV and FLAC only.
 [open-source-licences](open-source-licences.md) (which licences are compatible),
 [rust-typescript-types](rust-typescript-types.md) (ts-rs vs specta for the UI's types),
 [tauri-webview](tauri-webview.md) (Tauri and its crates), [msdf-glyph-atlas](msdf-glyph-atlas.md)
-(fdsm and the atlas build), [nam-inference](nam-inference.md) (nam-rs and alternatives)
+(fdsm and the atlas build), [nam-inference](nam-inference.md) (nam-rs and alternatives),
+[save-dialogs](save-dialogs.md) (rfd: who adds a file's ending)
 
 ## Findings
 
@@ -269,6 +270,7 @@ versions in `Cargo.lock` (`aotuv_lancer_vorbis_sys` 0.1.6, `ogg_next_sys` 0.1.5)
 
 ## Changelog
 
+- 2026-12-31: linked [save-dialogs](save-dialogs.md) (`rfd`); the note itself was not changed.
 - 2026-11-09: created during spike S0 (crate choices for the Guitar Pro importer)
 - 2026-11-10: audio and plugin crates of spike S3
 - 2026-11-10: Loro for spike S1, its dependency footprint and advisories; dev-profile

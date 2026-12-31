@@ -547,18 +547,24 @@ fn sniff_native(path: &Path) -> bool {
     }
 }
 
-/// The path a save goes to: with the Taktloft extension (a name without it gets it; a Guitar
-/// Pro name gets it instead of its own), so a save can never overwrite a Guitar Pro file.
+/// The path a save goes to: with the Taktloft extension (a name without it gets it; the name
+/// of a file Taktloft imports, like Guitar Pro's, gets it instead of its own), so a save can
+/// never overwrite a Guitar Pro file. Anything else after a dot belongs to the name: the ".2"
+/// of "Song v1.2" (#877).
 pub fn native_path(path: &Path) -> PathBuf {
-    let has = path
-        .extension()
-        .and_then(|e| e.to_str())
-        .is_some_and(|e| e.eq_ignore_ascii_case(native::EXTENSION));
-    if has {
-        path.to_path_buf()
-    } else {
-        path.with_extension(native::EXTENSION)
+    let extension = path.extension().and_then(|e| e.to_str());
+    let is = |other: &str| extension.is_some_and(|e| e.eq_ignore_ascii_case(other));
+    if is(native::EXTENSION) {
+        return path.to_path_buf();
     }
+    // Empty: "Song." ends in a dot.
+    if is("") || engine::IMPORT_EXTENSIONS.into_iter().any(is) {
+        return path.with_extension(native::EXTENSION);
+    }
+    let mut name = path.as_os_str().to_owned();
+    name.push(".");
+    name.push(native::EXTENSION);
+    name.into()
 }
 
 impl Workspace {
