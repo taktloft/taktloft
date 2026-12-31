@@ -3,14 +3,13 @@
 
 import { describe, expect, it, vi } from "vitest";
 import { type EditorApi, setEditorApi } from "../editor-api";
-import { goToTrack, playingAt } from "./go-to-track";
+import { goToTrack, playingAt, selectTrack } from "./go-to-track";
 import type { AppStore } from "./store";
 
 function fakeApp(playback: unknown, shown = true): AppStore {
-  const selectTrack = vi.fn();
   return {
     state: { song: { tracks: [{ shown }, { shown }] }, playback },
-    actions: { selectTrack, showTracks: vi.fn(async () => undefined) },
+    actions: { showTracks: vi.fn(async () => undefined) },
   } as unknown as AppStore;
 }
 
@@ -58,5 +57,37 @@ describe("goToTrack", () => {
     const calls = fakeEditor();
     await goToTrack(fakeApp(playing), 1, 4);
     expect(calls).toEqual(["goTo 1 4"]);
+  });
+});
+
+describe("selectTrack", () => {
+  const stopped = { playing: false, status: { state: "stopped" } };
+
+  it("puts the cursor on the track, in its bar", async () => {
+    const calls = fakeEditor();
+    await selectTrack(fakeApp(stopped), 1);
+    expect(calls).toEqual(["goTo 1 2"]);
+  });
+
+  it("leaves a cursor that is on the track already", async () => {
+    const calls = fakeEditor();
+    await selectTrack(fakeApp(stopped), 0);
+    expect(calls).toEqual([]);
+  });
+});
+
+// A second writer of the selected track could select it without the cursor: a half switch (#913).
+describe("the selected track", () => {
+  it("is written only where it follows the cursor", () => {
+    const sources = import.meta.glob(["../**/*.{ts,tsx}", "!../**/*.test.ts", "!../paraglide/**"], {
+      query: "?raw",
+      import: "default",
+      eager: true,
+    }) as Record<string, string>;
+    const writers = Object.entries(sources)
+      // As a path (`"selection", "track"`) or in an object (`"selection", { track }`).
+      .filter(([, text]) => /\bset\(\s*"selection",\s*(?:"track"|\{[^}]*\btrack\b)/.test(text))
+      .map(([path]) => path);
+    expect(writers).toEqual(["../main/cursor.ts"]);
   });
 });

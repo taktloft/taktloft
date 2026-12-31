@@ -125,7 +125,7 @@ export function Icon(props: { type: InstrumentType }) {
 export interface TrackListProps {
   tracks: () => TrackInfo[];
   /** Show only these tracks (sorted), or every track (null). */
-  onShow: (tracks: number[] | null) => void;
+  onShow: (tracks: number[] | null) => void | Promise<void>;
   /** A track was clicked or chosen with the keyboard (the inspector follows it). */
   onSelect?: (track: number) => void;
   /** Escape: back to the score. */
@@ -159,9 +159,10 @@ export function TrackList(props: TrackListProps) {
     }
     if (choice !== "range") anchor = index;
     setActive(index);
-    props.onSelect?.(index);
     const list = [...next].sort((a, b) => a - b);
-    props.onShow(list.length === tracks.length ? null : list);
+    const shownThen = Promise.resolve(props.onShow(list.length === tracks.length ? null : list));
+    // Once shown. A track the click hid isn't chosen: choosing it would show it again.
+    if (next.has(index)) void shownThen.then(() => props.onSelect?.(index));
   }
 
   const choiceOf = (event: MouseEvent | KeyboardEvent): Choice =>
@@ -213,7 +214,7 @@ export function TrackList(props: TrackListProps) {
     <>
       <div class="panel-header">
         <h2 id="tracks-heading">{m.tracks()}</h2>
-        <button type="button" disabled={allShown()} onClick={() => props.onShow(null)}>
+        <button type="button" disabled={allShown()} onClick={() => void props.onShow(null)}>
           {m.showAll()}
         </button>
       </div>

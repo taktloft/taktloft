@@ -12,6 +12,7 @@
 import { For, onMount, Show } from "solid-js";
 import type { AppStore } from "../app/store";
 import { InsertPanel } from "../inserts";
+import { goToTrack } from "../app/go-to-track";
 import { m } from "../i18n";
 import { instrumentText, TrackList } from "../tracks";
 import { registerSection } from "../shell/registry";
@@ -87,8 +88,8 @@ export function registerBuiltinSections(): void {
     component: (props) => (
       <TrackList
         tracks={() => props.app.state.song.tracks}
-        onShow={(shown) => void props.app.actions.showTracks(shown)}
-        onSelect={props.app.actions.selectTrack}
+        onShow={(shown) => props.app.actions.showTracks(shown)}
+        onSelect={(track) => void goToTrack(props.app, track)}
         onLeave={props.app.actions.focusScore}
       />
     ),

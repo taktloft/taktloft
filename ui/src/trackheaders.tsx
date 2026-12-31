@@ -110,8 +110,9 @@ function cellsInView(view: ScoreView): Cell[] {
 }
 
 export interface TrackHeaderOptions {
-  /** A click on a track's name: chooses that track. */
-  onSelect: (track: number) => void;
+  /** A click on a track's cell, or beside the music in its row: chooses that track. With
+   * `scroll` false the view stays where it is. */
+  onSelect: (track: number, options?: { scroll?: boolean }) => void;
 }
 
 function TrackHeaders(props: {
@@ -179,9 +180,22 @@ function TrackHeaders(props: {
     const y = ((e.clientY - rect.top) * view.canvas.clientHeight) / rect.height;
     const cell = state.cells.find((c) => y >= c.top && y < c.top + c.height);
     const cursor = view.cursor && view.system?.modelStaves[view.cursor.staff]?.track;
-    if (cell && cursor !== cell.track) app.actions.selectTrack(cell.track);
+    // The view stays: the click was in the score.
+    if (cell && cursor !== cell.track) props.options.onSelect(cell.track, { scroll: false });
   }
   view.canvas.addEventListener("click", pickRow);
+  /** Where the pointer went down in a cell: a slider dragged and let go beside it is no click
+   * on the cell. */
+  let pressed: EventTarget | null = null;
+  /** A click anywhere in a cell chooses its track, but for the mixer (mute, solo, volume, pan
+   * and what they open), which only does its own job. */
+  function pickCell(e: MouseEvent & { currentTarget: HTMLElement }, track: number) {
+    const inMixer = (target: EventTarget | null) =>
+      target instanceof Element && (!e.currentTarget.contains(target) || target.closest(".track-header-mix") !== null);
+    const from = pressed;
+    pressed = null;
+    if (!inMixer(from) && !inMixer(e.target)) props.options.onSelect(track);
+  }
   onCleanup(() => view.canvas.removeEventListener("click", pickRow));
   const stop = view.onCamera(update);
   onCleanup(stop);
@@ -223,9 +237,8 @@ function TrackHeaders(props: {
                 role="listitem"
                 class="track-header"
                 classList={{ chosen: app.state.selection.track === cell.track }}
-                onPointerDown={(e) => {
-                  if (e.button === 0) app.actions.selectTrack(cell.track);
-                }}
+                onPointerDown={(e) => (pressed = e.target)}
+                onClick={(e) => pickCell(e, cell.track)}
                 onDragOver={(e) => overMove(e, cell.track, true)}
                 onDrop={(e) => void dropMove(e, app)}
                 data-place={marker()?.at === cell.track ? (marker()?.after ? "after" : "before") : undefined}
@@ -251,9 +264,6 @@ function TrackHeaders(props: {
                     tabindex="-1"
                     title={m.trackHeaderTooltip({ track: name(cell.track) })}
                     aria-label={m.trackHeaderTooltip({ track: name(cell.track) })}
-                    // The score keeps the focus (and the keys).
-
-                    onClick={() => props.options.onSelect(cell.track)}
                   >
                     <Icon name={track(cell.track) ? iconOf(track(cell.track)!) : "music"} />
                     <span class="track-header-text">
