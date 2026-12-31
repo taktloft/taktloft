@@ -8,13 +8,13 @@
 //! up to the next hit in the group (point 7), so the group fills its beat exactly.
 
 use document::{BeatRef, NoteRef, Op, VoiceRef};
-use model::{Beat, Duration, Dynamic, Id, NotePitch, Tuplet};
+use model::{Beat, Duration, Id, NotePitch, Tuplet};
 use timing::Rational;
 
 use super::fill::{
     Part, apply_plan, fill_between_hits, floor_div, hit_values, hits_of, is_plain, rests_between,
 };
-use super::{hit_beat, hit_effects, quotient, rest_beat, voice_beats, voice_slots};
+use super::{Hit, hit_beat, quotient, rest_beat, voice_beats, voice_slots};
 use crate::Error;
 use crate::edit::Problem;
 
@@ -308,7 +308,7 @@ pub(crate) fn write_triplet_hit(
     unit: Rational,
     (length, pulse): (Rational, Rational),
     piece: u16,
-    hit: Option<(Dynamic, bool)>,
+    hit: Option<Hit>,
 ) -> Result<(), Error> {
     let start = beat_start(at);
     let existing = hits_in(beats, start);
@@ -326,24 +326,17 @@ pub(crate) fn write_triplet_hit(
             beat: beat.id,
         };
         match (has_piece(beat), hit) {
-            (Some(note), Some((dynamic, accent))) => {
-                let effects = hit_effects(dynamic, accent);
+            (Some(note), Some(hit)) => {
                 doc.apply(Op::SetNoteEffects {
                     note: NoteRef {
                         beat: beat_ref,
                         note: note.id,
                     },
-                    effects: model::NoteEffects {
-                        dynamic: effects.dynamic,
-                        accent_flags: (note.effects.accent_flags
-                            & !(model::articulation::ACCENT | model::articulation::HEAVY_ACCENT))
-                            | effects.accent_flags,
-                        ..note.effects.clone()
-                    },
+                    effects: hit.onto(&note.effects),
                 })?;
                 return Ok(());
             }
-            (None, Some((dynamic, accent))) => {
+            (None, Some(hit)) => {
                 let id = doc
                     .apply(Op::AddNote {
                         beat: beat_ref,
@@ -355,7 +348,7 @@ pub(crate) fn write_triplet_hit(
                         beat: beat_ref,
                         note: id,
                     },
-                    effects: hit_effects(dynamic, accent),
+                    effects: hit.effects(),
                 })?;
                 return Ok(());
             }
@@ -382,7 +375,7 @@ pub(crate) fn write_triplet_hit(
         }
         hits.push((nearest(*o, start, unit), Src::Keep(b.id)));
     }
-    if let Some((dynamic, accent)) = hit {
+    if let Some(hit) = hit {
         let beat = hit_beat(
             Duration {
                 value: model::NoteValue::Eighth,
@@ -390,7 +383,7 @@ pub(crate) fn write_triplet_hit(
                 tuplet: Some(TRIPLET),
             },
             piece,
-            hit_effects(dynamic, accent),
+            hit.effects(),
         );
         hits.push((at, Src::New(beat)));
     }

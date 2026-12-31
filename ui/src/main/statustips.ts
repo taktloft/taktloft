@@ -33,6 +33,8 @@ export type TipContext =
   | "automationPoint"
   | "automationLane"
   | "drumTiles"
+  | "drumTilesSelect"
+  | "drumTilesPaint"
   | "songTab"
   | "panelTab"
   | "zoom"
@@ -61,6 +63,8 @@ export const HOVER: ReadonlyArray<readonly [string, TipContext]> = [
   [".ov-track .ov-cells", "overviewCells"],
   [".au-point", "automationPoint"],
   [".au-svg", "automationLane"],
+  ['.drumgrid[data-mode="select"] .drumgrid-canvas', "drumTilesSelect"],
+  ['.drumgrid[data-mode="paint"] .drumgrid-canvas', "drumTilesPaint"],
   [".drumgrid-canvas", "drumTiles"],
   [".instrument-main svg", "instrument"],
   [".song-tab", "songTab"],
@@ -93,10 +97,13 @@ export function scoreContext(info: StatusInfo | null): TipContext {
   return kind;
 }
 
-/** A command's key as a tip names it: all its arrows ("← →"), else its first key. */
+/** A command's key as a tip names it: all its arrows ("← →"), both page keys, else its first key. */
 export function tipKey(labels: readonly string[]): string {
   const arrows = labels.filter((label) => /^[←↑→↓]$/.test(label));
-  return arrows.length > 1 ? arrows.join(" ") : (labels[0] ?? "");
+  if (arrows.length > 1) return arrows.join(" ");
+  // "Page up", "Page down"; "Bild ↑", "Bild ↓".
+  const pages = labels.filter((label) => /^(Page|Bild) /.test(label));
+  return pages.length > 1 ? pages.join(" / ") : (labels[0] ?? "");
 }
 
 // A key's name is marked in the text, so the bar can draw it as a key.
@@ -116,6 +123,7 @@ export function tipText(context: TipContext, key: (id: string) => string): strin
     keyed(["durationShorter", "durationLonger"], (keys) => m.tipNoteValue({ keys })),
     keyed(["graceNote"], (keys) => m.tipNormalNote({ keys })),
   ];
+  const velocity = () => keyed(["gridVelocity"], (keys) => m.tipVelocity({ keys }));
   const back = () => keyed(["paletteLeave"], (keys) => m.tipBackToScore({ keys }));
   const clauses: Array<string | null> = (() => {
     switch (context) {
@@ -186,7 +194,11 @@ export function tipText(context: TipContext, key: (id: string) => string): strin
       case "automationLane":
         return [m.tipAddPoint(), m.tipFreePoint({ keys: shift })];
       case "drumTiles":
-        return [m.tipHit(), m.tipAccent({ keys: shift }), m.tipDragTiles()];
+        return [m.tipAccent({ keys: shift }), m.tipGhost({ keys: mark("Alt") }), velocity(), m.tipDragTiles()];
+      case "drumTilesSelect":
+        return [m.tipDragTiles(), m.tipSelectTo({ keys: shift }), velocity(), keyed(["gridSingleMode"], (keys) => m.tipEnterHits({ keys }))];
+      case "drumTilesPaint":
+        return [m.tipPaint(), m.tipAccent({ keys: shift }), m.tipGhost({ keys: mark("Alt") }), velocity()];
       case "songTab":
         return [m.tipCloseTab(), m.tipReorderTabs()];
       case "panelTab":
@@ -213,6 +225,7 @@ export function tipText(context: TipContext, key: (id: string) => string): strin
         return [
           keyed(["gridMove"], (keys) => m.tipMove({ keys })),
           keyed(["gridToggle"], (keys) => m.tipSetHit({ keys })),
+          velocity(),
           keyed(["gridTriplet"], (keys) => m.tipTriplets({ keys })),
         ];
       case "paletteKeys":

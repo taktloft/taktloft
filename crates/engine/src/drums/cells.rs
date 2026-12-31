@@ -5,16 +5,12 @@
 //! beats, and keeping the rests around it.
 
 use document::{BeatRef, NoteRef, Op, TrackProperty, VoiceRef};
-use model::{
-    Beat, DrumLane, DrumLanes, Duration, Dynamic, Id, Note, NoteEffects, NotePitch, Tuplet,
-    articulation,
-};
+use model::{Beat, DrumLane, DrumLanes, Duration, Id, Note, NotePitch, Tuplet};
 use timing::Rational;
 
 use super::fill::{fill_between_hits, hits_of, pulse_of};
 use super::{
-    decompose, drum_staff, hit_beat, hit_effects, quotient, rest_beat, triplets, voice_beats,
-    voice_slots,
+    Hit, decompose, drum_staff, hit_beat, quotient, rest_beat, triplets, voice_beats, voice_slots,
 };
 use crate::Error;
 use crate::edit::Problem;
@@ -31,7 +27,7 @@ pub(super) fn write_cell(
     step: Rational,
     bar: (Rational, Rational),
     piece: u16,
-    hit: Option<(Dynamic, bool)>,
+    hit: Option<Hit>,
     triplet_beats: bool,
 ) -> Result<(), Error> {
     // In a pickup bar a voice may rest for the whole bar, which is longer than the pickup: a
@@ -243,7 +239,7 @@ fn write_hit(
     step: Rational,
     (length, pulse): (Rational, Rational),
     piece: u16,
-    hit: Option<(Dynamic, bool)>,
+    hit: Option<Hit>,
 ) -> Result<(), Error> {
     let cannot = || Error::Rejected(Problem::CannotSplit, String::new());
     let ref_of = |beat: Id| BeatRef { voice, beat };
@@ -255,7 +251,7 @@ fn write_hit(
             .iter()
             .find(|n| matches!(n.pitch, NotePitch::Drum { piece: p } if p == piece))
     }
-    let Some((dynamic, accent)) = hit else {
+    let Some(hit) = hit else {
         // Clear the hit, then close up the rests it leaves.
         let Some((_, beat)) = exact else {
             return Ok(());
@@ -296,7 +292,7 @@ fn write_hit(
         merge_rests(doc, voice, &mut list)?;
         return Ok(());
     };
-    let effects = hit_effects(dynamic, accent);
+    let effects = hit.effects();
     if let Some((_, beat)) = exact {
         let was_rest = beat.notes.is_empty();
         match has_piece_in(beat, piece) {
@@ -306,13 +302,7 @@ fn write_hit(
                         beat: ref_of(beat.id),
                         note: note.id,
                     },
-                    effects: NoteEffects {
-                        dynamic: effects.dynamic,
-                        accent_flags: (note.effects.accent_flags
-                            & !(articulation::ACCENT | articulation::HEAVY_ACCENT))
-                            | effects.accent_flags,
-                        ..note.effects.clone()
-                    },
+                    effects: hit.onto(&note.effects),
                 })?;
             }
             None => {
