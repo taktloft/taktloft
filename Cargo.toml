@@ -201,6 +201,11 @@ todo = "warn"
 [profile.release]
 debug = "line-tables-only"
 
+# Build scripts and what they use: layout's generates the font atlas, which takes over six
+# minutes on CI unoptimized and seconds this way (#884).
+[profile.release.build-override]
+opt-level = 2
+
 # Dependencies are optimized in debug and test builds too. Unoptimized, the CRDT store makes
 # the document tests on the corpus about ten times slower; our own crates stay unoptimized
 # and quick to rebuild.
