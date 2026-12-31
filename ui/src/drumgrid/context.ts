@@ -13,6 +13,7 @@ import type { ArrangePart } from "./arrange";
 import type { DragPart } from "./drag";
 import type { WritingPart } from "./writing";
 import type { SelectionPart } from "./selection";
+import type { MovingPart } from "./moving";
 import type { PointerPart } from "./pointer";
 import type { TripletsPart } from "./triplets";
 import type { KeysPart } from "./keys";
@@ -29,6 +30,7 @@ export type Ctx =
   DragPart &
   WritingPart &
   SelectionPart &
+  MovingPart &
   PointerPart &
   TripletsPart &
   KeysPart &

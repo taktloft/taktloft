@@ -57,6 +57,7 @@ const TESTS = {
   "drumgrid-addlane.mjs": { args: ["--demo"], seconds: 8 },
   "drumgrid-groups.mjs": { args: ["--demo"], seconds: 17 },
   "drumgrid-modes.mjs": { args: ["--demo"], seconds: 20 },
+  "drumgrid-moving.mjs": { args: ["--demo"], seconds: 25 },
   "drumgrid-selection.mjs": { args: ["--demo"], seconds: 14 },
   "drumgrid-song.mjs": { args: ["--demo"], seconds: 9 },
   "drumgrid-tracks.mjs": { args: ["--demo"], seconds: 9 },

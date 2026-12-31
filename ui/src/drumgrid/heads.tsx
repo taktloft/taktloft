@@ -12,7 +12,7 @@ import { groupClass, groupLabel } from "./model";
 export function Heads(args: { ctx: Ctx }) {
   const {
     groups, allLanes, removeLane, toggleGroup, drag, startDrag, onGroupKey, onLaneNameKey, pinned,
-    hoverGroup, setHoverGroup, setFocusGroup, headerDragged,
+    hoverGroup, letters, setHoverGroup, setFocusGroup, headerDragged,
   } = args.ctx;
   return (
     <div class="drumgrid-heads">
@@ -81,6 +81,13 @@ export function Heads(args: { ctx: Ctx }) {
                     >
                       {lane().label}
                     </button>
+                    <Show when={letters().get(key)}>
+                      {(letter) => (
+                        <kbd class="drumgrid-letter" title={m.drumGridLetter({ letter: letter() })}>
+                          {letter()}
+                        </kbd>
+                      )}
+                    </Show>
                     <span class="drumgrid-lane-midi" title={m.drumGridMidiNumbers()}>
                       {lane().midi}
                     </span>

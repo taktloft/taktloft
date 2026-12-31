@@ -94,6 +94,8 @@ export function installCursorFollow(
       // Keep that mixer mounted, including its selection anchor and scroll position.
       if (dock.api.getPanel("mixer")?.api.isVisible && performance.now() - mixerTouched < 1500) return;
       drumGridOffered = true;
+      // The first hit entered in the grid itself brings the cursor here: the focus stays there.
+      if (document.activeElement?.closest(".drumgrid")) return;
       // Not over the track overview when the click that brought the cursor here was in it (a drum
       // track's bar there): the overview stays where the user is working.
       const overview = dock.api.getPanel("overview");
