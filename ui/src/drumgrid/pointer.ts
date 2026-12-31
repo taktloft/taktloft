@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The mouse on the tiles, by mode (issue #866): clicks that set or clear a hit, the drag that
-// selects, the stroke that paints, and Alt+drag up or down for the velocity.
+// selects or moves the selection, the stroke that paints, and Alt+drag up or down for the velocity.
 
+import { createSignal } from "solid-js";
 import { type Change, type Mode, kindOf, louder, onHit, opFor, tileChanges } from "./hits";
 import { HEAD, type Lane, QUARTER, ROW, RULER, type Spot, cellAt } from "./model";
 import type { StatePart } from "./state";
@@ -13,14 +14,16 @@ import type { LoadingPart } from "./loading";
 import type { LanesPart } from "./lanes";
 import type { WritingPart } from "./writing";
 import { type SelectionPart, boxOf } from "./selection";
+import type { MovingPart } from "./moving";
 
 /** How far the pointer goes for one level of velocity (px). */
 const LEVEL_PX = 12;
 
-export function createPointer(ctx: StatePart & TilesPart & CursorPart & LoadingPart & LanesPart & WritingPart & SelectionPart) {
+export function createPointer(ctx: StatePart & TilesPart & CursorPart & LoadingPart & LanesPart & WritingPart & SelectionPart & MovingPart) {
   const {
     dom, active, setActive, mode, level, layouts, quarterW, geometry, tileAt, lanes, laneTops, cursorTo, toAt,
     fromAt, selection, setSelection, selected, inSelection, spotOf, hitsIn, send, written, isHeld, preview,
+    tileTicks, atOf, take, moveNear,
   } = ctx;
 
   /** The press that a click may end: its tile, the tile focused before (where a Shift+click
@@ -155,7 +158,90 @@ export function createPointer(ctx: StatePart & TilesPart & CursorPart & LoadingP
     const how: Mode = mode();
     if (how === "paint") startStroke(event, from, cell, info);
     else if (event.altKey && startVelocity(event, from, info)) return;
+    else if (inSelection(from) && !event.shiftKey && startMove(event, from, info)) return;
     else startSelect(from, info);
+  }
+
+  /** Whether the pointer is over the selection, where a drag moves it ("move"), or a drag moves
+   * or copies it now. */
+  const [grab, setGrab] = createSignal<"move" | "moving" | "copying" | undefined>();
+  function onOver(event: PointerEvent): void {
+    if (gesture) return;
+    const cell = event.type === "pointerleave" ? null : (event.target as Element | null)?.closest?.<HTMLElement>(".drumgrid-cell");
+    const spot = cell && mode() !== "paint" ? spotOf(cell) : null;
+    setGrab(spot && inSelection(spot) ? "move" : undefined);
+  }
+
+  /** A drag that starts in the selection moves its hits, with Ctrl (pressed at any time) a copy
+   * of them. Answers false if it holds none. */
+  function startMove(event: PointerEvent, from: Spot, info: { done: boolean }): boolean {
+    const box = selected()!;
+    if (hitsIn(box).length === 0) return false;
+    const doc = dom.root.ownerDocument;
+    let taken: ReturnType<typeof take> = null;
+    let to = from;
+    let copy = event.ctrlKey || event.metaKey;
+    let shown = "";
+    const update = () => {
+      const next = `${to.row}:${to.at}:${copy}`;
+      if (next === shown) return;
+      shown = next;
+      taken ??= take();
+      setGrab(copy ? "copying" : "moving");
+      const by = tileTicks(to.at).start - tileTicks(from.at).start;
+      if (taken) moveNear(taken, to.row - from.row, atOf(Math.max(0, taken.start + by)), copy);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Control" && e.key !== "Meta") return;
+      copy = e.type === "keydown";
+      if (info.done) update();
+    };
+    doc.addEventListener("keydown", onKey, true);
+    doc.addEventListener("keyup", onKey, true);
+    const stop = () => {
+      doc.removeEventListener("keydown", onKey, true);
+      doc.removeEventListener("keyup", onKey, true);
+      setGrab(undefined);
+    };
+    follow({
+      move(e) {
+        const at = spotAt(scrollAlong(e));
+        if (!at || (!info.done && at.row === from.row && at.at === from.at)) return;
+        info.done = true;
+        to = at;
+        copy = e.ctrlKey || e.metaKey;
+        update();
+      },
+      end() {
+        stop();
+        taken?.focusAlong();
+        void taken?.commit();
+      },
+      cancel() {
+        stop();
+        info.done = true;
+        taken?.cancel();
+      },
+    });
+    return true;
+  }
+
+  /** A drag of the selection's right edge repeats it up to the pointer. */
+  function startRepeat(event: PointerEvent): void {
+    if (event.button !== 0 || gesture) return;
+    event.preventDefault();
+    presses++;
+    const taken = take();
+    if (!taken) return;
+    follow({
+      move(e) {
+        const x = scrollAlong(e).x;
+        const at = spotAt({ x, y: RULER + laneTops()[taken.box.r0]! + 1 });
+        if (at) taken.repeatTo(Math.max(taken.end, tileTicks(at.at).end));
+      },
+      end: () => void taken.commit(),
+      cancel: taken.cancel,
+    });
   }
 
   /** A drag to another tile selects from here to there. */
@@ -213,7 +299,7 @@ export function createPointer(ctx: StatePart & TilesPart & CursorPart & LoadingP
         last = to;
         if (changes.length > count) view.show(changes);
       },
-      end: () => view.commit({ bar: start.bar, ticks: layouts()[start.bar]?.cells[start.step]?.start ?? 0 }),
+      end: () => void view.commit({ bar: start.bar, ticks: layouts()[start.bar]?.cells[start.step]?.start ?? 0 }),
       cancel: view.cancel,
     });
   }
@@ -232,7 +318,7 @@ export function createPointer(ctx: StatePart & TilesPart & CursorPart & LoadingP
         view ??= preview();
         view.show(hits.map((h) => onHit(h, { dynamic: louder(h.dynamic, by) })).filter((c, k) => c.hit!.dynamic !== hits[k]!.dynamic));
       },
-      end: () => view?.commit(),
+      end: () => void view?.commit(),
       cancel() {
         info.done = true;
         view?.cancel();
@@ -248,7 +334,7 @@ export function createPointer(ctx: StatePart & TilesPart & CursorPart & LoadingP
     return true;
   }
 
-  return { press, toggle, onPress, cancelGesture, dragging: () => gesture !== null, presses: () => presses };
+  return { press, toggle, onPress, onOver, grab, startRepeat, cancelGesture, dragging: () => gesture !== null, presses: () => presses };
 }
 
 export type PointerPart = ReturnType<typeof createPointer>;

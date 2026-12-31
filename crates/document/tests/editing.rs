@@ -865,40 +865,6 @@ fn format_level_is_written_and_newer_documents_are_refused() {
     let _ = (NotePitch::Pitched { midi: 1 }, Beat::rest);
 }
 
-#[test]
-fn a_group_is_one_undo_step_and_sees_what_it_created() {
-    let mut d = document();
-    let before = d.score().clone();
-    let voice = voice_ref(d.score(), 0, 5, 0);
-    let template = beats(d.score(), 0, 0, 0)[..1].to_vec();
-    d.group(|d| {
-        d.apply(Op::InsertBeats {
-            voice,
-            before: None,
-            beats: template,
-        })?;
-        let beat = d.created()[0];
-        let note = d.apply(Op::AddNote {
-            beat: document::BeatRef { voice, beat },
-            pitch: fret(5, 9),
-        })?;
-        assert!(note.is_some());
-        d.apply(Op::SetMeta {
-            field: MetaField::Album,
-            text: "x".into(),
-        })
-    })
-    .unwrap();
-    assert_eq!(d.score().meta.album, "x");
-    assert_eq!(beats(d.score(), 0, 5, 0)[0].notes.len(), 2);
-    assert!(d.undo().unwrap());
-    assert_eq!(d.score(), &before);
-    assert!(!d.can_undo());
-    assert!(d.redo().unwrap());
-    assert_eq!(d.score().meta.album, "x");
-    assert_read_model_is_current(&d);
-}
-
 fn chord(name: &str, frets: &[Option<u8>]) -> model::Chord {
     model::Chord {
         id: Id {

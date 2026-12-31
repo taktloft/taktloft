@@ -7,7 +7,7 @@
 import { createEffect, createMemo, createSignal, on } from "solid-js";
 import type { DynamicName } from "../bridge/api";
 import { m } from "../i18n";
-import { type Change, type Hit, clearTile, kindOf, onHit, onTile, opFor, tileChanges } from "./hits";
+import { type Change, type Hit, clearTile, kindOf, onHit, onTile, opFor, pieceOf, tileChanges } from "./hits";
 import { HEAD, type Lane, ROW, RULER, STEP_W, type Spot, cellAt, isPlain, tickOf } from "./model";
 import type { StatePart } from "./state";
 import type { TilesPart } from "./tiles";
@@ -28,7 +28,7 @@ interface Clip {
 let clip: Clip | null = null;
 
 /** A rectangle of tiles: lane rows and tiles through the song, both ends included. */
-interface Box {
+export interface Box {
   r0: number;
   r1: number;
   a0: number;
@@ -65,6 +65,14 @@ export function createSelection(ctx: StatePart & TilesPart & CursorPart & LanesP
     const start = (stepStarts().ticks[where.bar] ?? 0) + (cell?.start ?? 0);
     return { start, end: start + (cell?.length ?? 0) };
   };
+  /** The tile through the song that a time through the song (ticks) falls in. */
+  function atOf(ticks: number): number {
+    const starts = stepStarts().ticks;
+    let bar = starts.length - 1;
+    while (bar > 0 && starts[bar]! > ticks + 1e-6) bar--;
+    const layout = layouts()[bar];
+    return toAt(bar, layout ? Math.max(0, cellAt(layout, ticks - starts[bar]!)) : 0);
+  }
   const toAt = (bar: number, stepIndex: number) => (stepStarts().starts[bar] ?? 0) + stepIndex;
   /** The bar and step of a step through the song. */
   function fromAt(at: number): { bar: number; step: number } {
@@ -122,7 +130,7 @@ export function createSelection(ctx: StatePart & TilesPart & CursorPart & LanesP
   /** The hits in the selection (or the focused cell): their lane row, tile through the song
    * and time through the song (ticks). */
   function hitsIn(box: Box) {
-    const rowOf = new Map(lanes().map((l, row) => [l.piece, row] as const));
+    const rowOf = new Map(lanes().map((l, row) => [pieceOf(l), row] as const));
     return (grid()?.hits ?? []).flatMap((h) => {
       const row = rowOf.get(h.piece);
       const layout = layouts()[h.bar];
@@ -299,7 +307,7 @@ export function createSelection(ctx: StatePart & TilesPart & CursorPart & LanesP
   }
 
   return {
-    stepStarts, toAt, fromAt, selection, setSelection, selected, inSelection, selectionBox, spotOf, hitsIn, currentBox, copy,
+    stepStarts, tileTicks, atOf, toAt, fromAt, selection, setSelection, selected, inSelection, selectionBox, spotOf, hitsIn, currentBox, copy,
     fillSelected, chooseLevel, clearSelected, paste, tabStop, isTabStop, focusCell,
   };
 }

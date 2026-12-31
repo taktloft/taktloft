@@ -5,6 +5,7 @@
 //! cleared (write, with the velocity). The grid writes fine-grained operations, not whole
 //! voices, so a bandmate's edits elsewhere in the same bar survive a merge.
 
+mod carry;
 mod cells;
 pub(crate) mod fill;
 mod grid;

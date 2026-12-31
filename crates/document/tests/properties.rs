@@ -485,4 +485,26 @@ proptest! {
         prop_assert_eq!(document.score(), &edited);
         assert_valid(&document, &"redo");
     }
+
+    #[test]
+    fn a_group_or_nothing_that_fails_takes_its_edits_back(
+        score in testgen::score(),
+        steps in vec(step(), 1..=8),
+    ) {
+        let mut document = Document::from_score(score).unwrap();
+        let original = document.score().clone();
+        let failed: Result<(), Error> = document.group_or_nothing(|document| {
+            for step in &steps {
+                if let Some(op) = operation(document.score(), step) {
+                    // An operation that fails changes nothing (above).
+                    let _ = document.apply(op);
+                }
+            }
+            Err(Error::Occupied)
+        });
+        prop_assert!(failed.is_err());
+        prop_assert_eq!(document.score(), &original);
+        prop_assert!(!document.can_undo());
+        assert_valid(&document, &"a group that failed");
+    }
 }
