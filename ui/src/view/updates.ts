@@ -34,8 +34,9 @@ export abstract class ViewUpdates extends ViewTexts {
     const titleBefore = this.system?.title;
     const offsetsBefore = this.offsets;
     const anchor = this.anchorStaff();
+    let orphan: Cursor | null = null;
     if (update.flags & FLAG_RESET && update.system) {
-      this.keepTargetAcross(update.system);
+      orphan = this.keepTargetAcross(update.system);
       this.system = update.system;
       this.generation = update.generation;
       this.columns.clear();
@@ -95,6 +96,8 @@ export abstract class ViewUpdates extends ViewTexts {
     this.dirty = (update.flags & FLAG_DIRTY) !== 0;
     setPickup((update.flags & FLAG_PICKUP) !== 0);
     if (update.timings.total > 0) this.lastTimings = update.timings;
+    // Once the new columns are here. On the staff that took the removed one's place.
+    if (orphan) this.cursor = this.placeInstead(Math.min(orphan.staff, (this.system?.modelStaves.length ?? 1) - 1), orphan);
     const cursor = this.cursor;
     if (update.cursor) this.takeCursor(update.cursor, update.replay !== null);
     else if (this.cursor) this.cursor = this.refind(this.cursor);
@@ -209,10 +212,11 @@ export abstract class ViewUpdates extends ViewTexts {
   }
 
   /** A new view (bars or tracks were added, removed or moved): the cursor and the selection
-   * name their staves and bars by ID, so they follow them to their new indices. */
-  private keepTargetAcross(next: System): void {
+   * name their staves and bars by ID, so they follow them to their new indices. Returns the
+   * cursor whose staff is gone, with its bar's new index. */
+  private keepTargetAcross(next: System): Cursor | null {
     const old = this.system;
-    if (!old) return;
+    if (!old) return null;
     const staffIndex = (index: number): number => {
       const id = old.modelStaves[index]?.id;
       return id ? next.modelStaves.findIndex((s) => sameId(s.id, id)) : -1;
@@ -222,9 +226,12 @@ export abstract class ViewUpdates extends ViewTexts {
       return found >= 0 ? found : Math.min(fallback, next.masterBars.length - 1);
     };
     const cursor = this.cursor;
+    let orphan: Cursor | null = null;
     if (cursor) {
       const staff = staffIndex(cursor.staff);
-      this.cursor = staff < 0 ? null : { ...cursor, staff, column: barIndex(cursor.bar, cursor.column) };
+      const column = barIndex(cursor.bar, cursor.column);
+      this.cursor = staff < 0 ? null : { ...cursor, staff, column };
+      if (staff < 0) orphan = { ...cursor, column };
     }
     const selection = this.selection;
     if (selection) {
@@ -251,6 +258,7 @@ export abstract class ViewUpdates extends ViewTexts {
         };
       }
     }
+    return orphan;
   }
 
   /** Applies an update the engine sent for a request that wasn't an edit command (inspector

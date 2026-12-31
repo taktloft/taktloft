@@ -96,11 +96,14 @@ A column at the left edge of the score names the track of every staff: its icon,
 (for example "Guitar, 6 strings"), with a stripe in the track's colour. A thin line in that
 colour runs across the score where a track begins.
 
-- **Click a name** to go to that track: the cursor moves there, in the same bar (while the song
-  plays: where the [music is](/getting-started/play/#switch-track-while-it-plays)), and the Edit
-  panel's **Track** tab shows it.
+- **Click a track's name**, or anywhere in its part of the column, to go to that track: the
+  cursor moves there, in the same bar (while the song plays: where the
+  [music is](/getting-started/play/#switch-track-while-it-plays)), and the Edit panel's **Track**
+  tab shows it. A click beside the music, level with the track, does the same and leaves the
+  score where it is.
 - **Under each name** is the track's mixer: **M**, **S**, a volume slider, a pan knob and a
-  level meter ([Faders and pan knobs](/getting-started/mixer/#faders-and-pan-knobs)).
+  level meter ([Faders and pan knobs](/getting-started/mixer/#faders-and-pan-knobs)). Using the
+  mixer leaves the cursor where it is.
 - The names stay when you scroll sideways. Scrolling down, a track's name stays at the top of
   the part of the track still in view. In the continuous scroll every line has its own names.
 - On pages the names stand on the paper instead, before the first line

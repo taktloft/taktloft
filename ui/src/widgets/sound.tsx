@@ -285,7 +285,7 @@ export function SoundSection(props: { app: AppStore }) {
   const presetValue = () => info()?.bank ?? sound()?.bank ?? 0;
   async function choosePreset(value: number): Promise<void> {
     const index = track();
-    // The track by its ID: the selected track needn't be the cursor's.
+    // The change names its track by ID, as the other track settings do.
     const found = await editorApi().inspectTrackBar(index, 0);
     const id = found?.track?.id;
     await change(props.app, { track: { ...(id === undefined ? {} : { track: id }), bank: value } }, true);

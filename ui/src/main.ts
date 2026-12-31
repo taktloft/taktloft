@@ -38,7 +38,7 @@ import { scoreRenderer } from "./nowebgl";
 import { benchIpc, benchKeys, startKeyboardTest } from "./bench";
 import { createInsertsController } from "./inserts";
 import { showEditTab } from "./app/edit-tab";
-import { goToTrack } from "./app/go-to-track";
+import { goToTrack, selectTrack } from "./app/go-to-track";
 import {
   applyUiSize,
   focusSetting,
@@ -150,7 +150,7 @@ const inserts = createInsertsController(transport);
 const actions: AppActions = {
   setMix: (track, change) => changeMix(track, change),
   showTracks: (shown) => view.showTracks(shown),
-  selectTrack: (track) => app.set("selection", "track", track),
+  selectTrack: (track) => void selectTrack(app, track),
   togglePlay: () => togglePlay(),
   playFromCursor: () => playFromCursor(),
   setViewMode: (mode) => viewControls.choose(mode),
@@ -239,11 +239,10 @@ installScoreScrolling(view);
 const layout = installLayoutMode(dock, () => view.resize());
 // The track names beside the score (issue #95).
 installTrackHeaders(view, app, {
-  onSelect: (track) => {
+  onSelect: (track, options) => {
     // The cursor moves to that track, in the bar it is in now (while playing: where the music
-    // is), as in the track overview; the Track tab and edits follow the cursor, not only the
-    // selected track (#511, #716).
-    void goToTrack(app, track);
+    // is), as in the track overview, and the selected track with it (#511, #716, #913).
+    void goToTrack(app, track, undefined, options);
     showEditTab("track");
     canvas.focus();
   },

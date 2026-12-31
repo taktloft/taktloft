@@ -27,8 +27,8 @@ export interface PlaybackState {
   looping: boolean;
 }
 export interface SelectionState {
-  /** The track the inspector and the mixer highlight: set by clicking a strip or the
-   *  inspector's track list now, and by the cursor once the editor core sets it. */
+  /** The cursor's track, which every track setting follows. Written only where it follows the
+   *  cursor (main/cursor.ts); `actions.selectTrack` changes it by moving the cursor (#913). */
   track: number | null;
   /** The editor core fills these. */
   cursor: { staff: number; column: number; beat: number; string: number } | null;
@@ -59,7 +59,8 @@ export interface AppActions {
   /** Clamps, updates the store and sends the change to the engine. Track null: the master. */
   setMix(track: number | null, change: MixChange): void;
   showTracks(shown: number[] | null): Promise<void>;
-  selectTrack(track: number | null): void;
+  /** Selects a track by putting the cursor on it: the selected track is always the cursor's. */
+  selectTrack(track: number): void;
   togglePlay(): Promise<void>;
   /** The user put the cursor somewhere with a click (a note in the score, a bar in the track
    * overview): while playing, the music goes on from there, and Stop comes back there. */
@@ -71,7 +72,7 @@ export interface AppActions {
   showAutomation(): void;
   showMessage: ShowMessage;
   /** For the editor core. */
-  setSelection(selection: Partial<SelectionState>): void;
+  setSelection(selection: Partial<Omit<SelectionState, "track">>): void;
   /** For the editor core. */
   setInspector(data: Record<string, unknown> | null): void;
 }

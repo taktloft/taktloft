@@ -204,11 +204,7 @@ export abstract class ViewTabs extends ViewLoading {
     if (cursor && this.system) {
       const staff = staffId ? this.system.modelStaves.findIndex((s) => sameId(s.id, staffId)) : -1;
       this.cursor = staff >= 0 ? { ...cursor, staff } : null;
-      if (!this.cursor) {
-        const column = this.columns.get(cursor.column);
-        const beat = column?.beats.find((b) => b.voice === 0);
-        if (column && beat) this.cursor = this.cursorOn(column, beat, 0);
-      }
+      this.cursor ??= this.placeInstead(0, cursor);
     }
     // The selection's staves are model staves: they keep their meaning.
     this.notifyTarget();

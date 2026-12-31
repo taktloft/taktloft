@@ -281,8 +281,7 @@ function AddTrackDialog(props: { app: AppStore; close: () => void; change?: Chan
     if (placed) addTrack[placed.place === "above" ? "before" : "after"] = placed.id;
     if (!(await edit({ addTrack }))) return;
     // The new track is the last one, or where `place` put it. The cursor goes onto it, and the
-    // track the Edit panel shows follows the cursor; a track that isn't shown can't hold it, so
-    // it is selected alone.
+    // selected track follows; a track that isn't shown can't hold it, so selecting shows it.
     const index = placed ? placed.index + (placed.place === "above" ? 0 : 1) : count;
     const bar = editorApi().cursorAt()?.bar ?? 0;
     if (!editorApi().goTo(index, bar)) app.actions.selectTrack(index);
