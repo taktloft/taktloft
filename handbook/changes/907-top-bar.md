@@ -7,5 +7,5 @@ area: playback
 ---
 
 **A tidier transport:** Metronome, Count-in, Speed and Hear edits look like the display beside
-them and show what they are set to. The **▾** of each opens its own settings
+them and show what they are set to. Metronome, Count-in and Speed each open their own settings
 ([Practise a passage](/how-to/practise/)).

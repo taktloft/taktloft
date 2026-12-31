@@ -18,7 +18,8 @@
   overflow: hidden;
 }
 
-/* A cell's main part spans it, and ▾ lies over its lower right corner, on the value's line. */
+/* A cell's main part spans it, and ▾ lies over its lower right corner, on the value's line
+   only: its hover must not cover the name above. */
 #toolbar .practice-cells > .cell {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -64,10 +65,11 @@ body:is([data-width="narrow"], [data-width="medium"]) #toolbar .practice-cells .
   grid-row: 1;
   grid-column: 2;
   z-index: 1;
+  align-self: end;
   align-items: flex-end;
   width: 18px;
   min-width: 0;
-  height: auto;
+  height: 18px;
   padding: 0 0 4px;
   border: 0;
   border-radius: 0;
@@ -105,22 +107,24 @@ body:is([data-width="narrow"], [data-width="medium"]) #toolbar .practice-cells .
   outline-offset: -2px;
 }
 
-/* A light per beat, on the lower edge of the metronome's cell: beside the cells they would
-   make the transport row wrap. */
+/* A light per beat, as a strip along the lower edge of the metronome's cell, below its value:
+   beside the cells the lights would make the transport row wrap. */
 #practice-holder .beat-lights {
   position: absolute;
-  left: 0;
+  left: 6px;
   bottom: 1px;
-  width: 25%;
-  justify-content: center;
-  gap: 3px;
+  width: calc(25% - 12px);
+  gap: 2px;
   padding: 0;
   pointer-events: none;
 }
 
 #practice-holder .beat-lights i {
-  width: 4px;
-  height: 4px;
+  flex: 1;
+  width: auto;
+  height: 3px;
+  border-radius: 2px;
+  box-shadow: none;
 }
 
 #practice-holder .beat-lights small {
@@ -159,7 +163,7 @@ body:is([data-width="narrow"], [data-width="medium"]) #toolbar .practice-cells .
 /* Two rows of cells: the metronome's lower edge is the middle. */
 #more-menu #practice-holder .beat-lights {
   bottom: calc(50% + 1px);
-  width: 145px;
+  width: 133px;
 }
 
 /* ---- The menu ----------------------------------------------------------------------------- */

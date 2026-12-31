@@ -55,6 +55,15 @@ const stop = async () => {
 
 // ---- The menu and the speed ------------------------------------------------------------------
 
+const covered = await page.evaluate(() =>
+  [...document.querySelectorAll(".practice-cells .cell")]
+    .filter((cell) => {
+      const more = cell.querySelector(".cell-more")?.getBoundingClientRect();
+      return more && more.top < cell.querySelector("small").getBoundingClientRect().bottom - 1;
+    })
+    .map((cell) => cell.querySelector("small").textContent),
+);
+check(covered.length === 0, "▾ leaves the name above it free", covered);
 check((await shown()) === "100 %", "a song starts at 100 %", await shown());
 const tempo = Number(await page.locator(".lcd-tempo b").textContent());
 await page.click("#speed");

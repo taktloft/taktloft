@@ -191,7 +191,6 @@ export function installPlayback(transport: Transport, view: ScoreView, app: AppS
     if (playing || starting) changeSoon();
   });
 
-
   /** Space and the play button: plays from the cursor (see `playStart`); while playing,
    * pauses with the cursor on the beat that was playing. */
   async function togglePlay(): Promise<void> {
