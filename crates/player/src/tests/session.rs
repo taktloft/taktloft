@@ -263,8 +263,8 @@ fn the_player_follows_the_song_when_an_undo_brings_back_the_sound_and_the_amp() 
 
     // The change of instrument took both away; the player followed (redo).
     score.mixer = without;
-    assert!(session.sync_sounds(&score, &|_| None));
-    assert!(session.sync_amps(&score));
+    assert!(session.sync_sounds(&score, &|_| None, &[score.tracks[0].id]));
+    assert!(session.sync_amps(&score, &[Some(score.tracks[0].id)]));
     assert!(amps(&mut session, &score).is_empty());
     assert_eq!(
         session.sound_choices().first().cloned().unwrap_or_default(),
@@ -273,16 +273,16 @@ fn the_player_follows_the_song_when_an_undo_brings_back_the_sound_and_the_amp() 
 
     // Undo: both are back, the amp with its knobs.
     score.mixer = with_amp;
-    assert!(session.sync_sounds(&score, &|_| None));
-    assert!(session.sync_amps(&score));
+    assert!(session.sync_sounds(&score, &|_| None, &[score.tracks[0].id]));
+    assert!(session.sync_amps(&score, &[Some(score.tracks[0].id)]));
     let back = amps(&mut session, &score);
     assert_eq!(back.len(), 1);
     assert_eq!(session.sound_choices()[0], SoundChoice::SoundFont);
     assert_eq!(back[0]["preset"], "crunch");
     assert_eq!(back[0]["gain"].as_f64().unwrap(), 7.0);
     // Nothing differs now: nothing to do.
-    assert!(!session.sync_sounds(&score, &|_| None));
-    assert!(!session.sync_amps(&score));
+    assert!(!session.sync_sounds(&score, &|_| None, &[score.tracks[0].id]));
+    assert!(!session.sync_amps(&score, &[Some(score.tracks[0].id)]));
 }
 
 // ---- Tracks that change places keep their settings (#579) ------------------------------------

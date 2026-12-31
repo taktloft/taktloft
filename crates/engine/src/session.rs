@@ -6,6 +6,16 @@
 
 use crate::{Engine, Error, JournalEvent, NativeExtras};
 
+/// Which sounds and chains of the mixer changed ([`Engine::take_mixer_changed`]); a track can
+/// be named twice.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MixerChanges {
+    /// The tracks with another sound.
+    pub sounds: Vec<model::Id>,
+    /// The tracks (`None`: the master) with another chain.
+    pub chains: Vec<Option<model::Id>>,
+}
+
 impl Engine {
     /// Whether the song has changes that no file has (the title shows a mark).
     pub fn is_dirty(&self) -> bool {
@@ -186,6 +196,7 @@ impl Engine {
             }
         }
         self.document.take_changes();
+        self.player_knows_mixer();
         if quiet {
             self.flush_journal();
         } else {
@@ -204,10 +215,38 @@ impl Engine {
         self.join_after = on.then(|| self.document.steps_recorded());
     }
 
-    /// Whether an edit (an undo or a redo) changed the mixer since the last call: the host
-    /// then gives the player the song's amp settings (`player::Session::sync_amps`).
-    pub fn take_mixer_changed(&mut self) -> bool {
-        std::mem::take(&mut self.mixer_changed)
+    /// The sounds and chains that an edit (an undo or a redo) changed since the last call: the
+    /// host then gives the player the song's (`player::Session::sync_sounds`, `sync_amps`).
+    /// Only these, so what the player has just changed on other tracks stays (#859).
+    pub fn take_mixer_changed(&mut self) -> Option<MixerChanges> {
+        if !std::mem::take(&mut self.mixer_changed) {
+            return None;
+        }
+        let now = self.document.score().mixer.clone();
+        let before = std::mem::replace(&mut self.player_mixer, now);
+        let now = &self.player_mixer;
+        let sounds = before.sounds.iter().chain(&now.sounds).map(|(id, _)| *id);
+        let chains = before.chains.iter().chain(&now.chains).map(|(id, _)| *id);
+        Some(MixerChanges {
+            sounds: sounds
+                .filter(|id| before.sound(*id) != now.sound(*id))
+                .collect(),
+            chains: chains
+                .filter(|id| before.chain(*id) != now.chain(*id))
+                .collect(),
+        })
+    }
+
+    /// The song's mixer is what the player has, unless a change is still to be taken.
+    fn player_knows_mixer(&mut self) {
+        if !self.mixer_changed {
+            self.player_mixer = self.document.score().mixer.clone();
+        }
+    }
+
+    /// Whether [`Engine::take_mixer_changed`] has something: the player is still to get it.
+    pub fn mixer_changed(&self) -> bool {
+        self.mixer_changed
     }
 
     /// Turns the knobs of the `amp`-th built-in amp (counting only amps) on the chain of
@@ -237,6 +276,7 @@ impl Engine {
             settings,
         })?;
         self.document.take_changes();
+        self.player_knows_mixer();
         self.changed();
         Ok(true)
     }

@@ -187,7 +187,7 @@ fn try_score() -> Result<Score, String> {
         let mut track = fretted_or_keys(&mut ids, &player)?;
         if player.name == "Vocals" {
             for (bar, line, text) in parts::lyrics() {
-                model::apply_lyrics_text(&mut track.staves[0], line, bar, &text);
+                sing(&mut track.staves[0], line, bar, &text);
             }
         }
         if player.name == "Guitar 2" {
@@ -210,6 +210,19 @@ fn try_score() -> Result<Score, String> {
     score.tracks.push(drums);
     score.automation = automation(&mut ids, &score.tracks);
     Ok(score)
+}
+
+/// Puts one syllable on each sung beat from `start_bar` on. Unlike `model::apply_lyrics_text`
+/// it keeps a `_`, so a held syllable gets its line, and a second space skips no note.
+fn sing(staff: &mut Staff, line: usize, start_bar: usize, text: &str) {
+    let bars = staff.bars.iter_mut().skip(start_bar);
+    let beats = bars.flat_map(|bar| bar.voices.iter_mut().flat_map(|v| v.beats.iter_mut()));
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let syllables = model::split_lyrics(&words.join(" "));
+    for (beat, syllable) in beats.filter(|beat| beat.is_sung()).zip(syllables) {
+        let syllable = if syllable.is_empty() { "_" } else { &syllable };
+        model::set_lyric_line(&mut beat.lyrics, line, syllable);
+    }
 }
 
 fn master_bar(ids: &mut IdGen, bar: usize) -> MasterBar {

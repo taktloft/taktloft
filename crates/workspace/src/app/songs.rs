@@ -184,8 +184,7 @@ pub fn close_song(app: &Arc<App>, request: &Request) -> Answer {
         let in_front = app.with_song(|front| front.id() == id)?;
         if in_front {
             // The player's changes count as changes of the song.
-            lock(&app.player).save_settings();
-            app.sync_song();
+            app.save_player(&mut lock(&app.player));
         }
         let dirty = app
             .with_song(|front| tabs.song(front, &id).map(|s| s.engine.is_dirty()))?
@@ -250,9 +249,8 @@ fn add_opened(
     if let Some(old) = app.with_song(|front| tabs.add(front, song))? {
         old.discard();
     }
-    let score = app.score()?;
     let number = app.latest_open.fetch_add(1, Ordering::SeqCst) + 1;
-    app.prepare_playback(score, number);
+    app.prepare_playback(number);
     Ok(())
 }
 
@@ -366,9 +364,10 @@ fn suggested_name(song: &Workspace) -> String {
 /// (the save dialog). A Guitar Pro song is saved as a Taktloft file; the original is never
 /// written to. Answers `{"status": "saved" | "cancelled", "name", "path"}`.
 pub fn save(app: &Arc<App>, request: &Request) -> Answer {
-    // The plugins' state is part of the file.
-    lock(&app.player).save_settings();
-    app.sync_song();
+    // The plugins' state is part of the file. (The song first: `App::start` loads it with the
+    // player held.)
+    drop(app.front());
+    app.save_player(&mut lock(&app.player));
     let chosen = request.text("name");
     let as_new = request.flag("asNew").unwrap_or(false) || chosen.is_some();
     let (file, suggested) =

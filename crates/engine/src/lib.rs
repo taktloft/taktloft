@@ -52,6 +52,7 @@ mod view;
 
 pub use edit::MAX_FRET;
 pub use layout::Checks;
+pub use session::MixerChanges;
 /// The writers of other programs' formats, for the exports of the window "Print and export".
 pub use {io_gp, io_midi, io_musicxml};
 
@@ -189,6 +190,8 @@ pub struct Engine {
     /// An edit (an undo or redo of an amp's settings) changed the mixer since the last
     /// [`Engine::take_mixer_changed`]: the host hands it to the player.
     mixer_changed: bool,
+    /// The mixer as the player knew it before that: what differs from it is what changed.
+    player_mixer: model::Mixer,
     /// While set ([`Engine::join_mixer_to_next_step`]): the number of undo steps recorded when
     /// it was set. The sound and amp the player writes into the song then go into the one
     /// step made after that, so undo takes them back with the edit.
