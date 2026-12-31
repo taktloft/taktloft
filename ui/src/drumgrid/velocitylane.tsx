@@ -8,14 +8,15 @@ import { Index, createEffect, createMemo, createSignal, on, onCleanup, onMount }
 import type { DynamicName } from "../bridge/api";
 import { m } from "../i18n";
 import type { Ctx } from "./context";
-import { type Change, onHit } from "./hits";
+import type { DrumGrid as Grid } from "../bridge/api";
+import { type GridHit, onHit } from "./hits";
 import { HEAD, QUARTER, groupClass, tickOf } from "./model";
 import { hitId } from "./moves";
 import { type Point, heightOf, levelAt, passed, pressed } from "./velocity";
 
 export function VelocityLane(args: { ctx: Ctx }) {
   const {
-    dom, shown, panelHeight, scrollX, geometry, quarterW, visibleBars, lanes, stepStarts, selected, inSelection, hitsIn, tabStop,
+    dom, shown, panelHeight, scrollX, geometry, quarterW, visibleBars, lanes, stepStarts, selected, inSelection, hitsIn, areaOf, hitsOf, grid, tabStop,
     follow, dragging, preview, focusBack, onWheel,
   } = args.ctx;
   let area!: HTMLDivElement;
@@ -38,13 +39,14 @@ export function VelocityLane(args: { ctx: Ctx }) {
     if (!r) return "";
     return r[0] === r[1] ? (lanes()[r[0]]?.label ?? "") : m.drumGridVelocityLanes({ n: r[1] - r[0] + 1 });
   };
+  const wholeRows = (r: [number, number]) => ({ r0: r[0], r1: r[1], a0: 0, a1: stepStarts().total - 1 });
+  /** Where a hit is along the timeline. */
+  const xOf = (h: GridHit) => (geometry().left[h.bar] ?? 0) + (tickOf(h) / QUARTER) * quarterW();
   /** Their hits, with where they are along the timeline. */
   const hits = createMemo(() => {
     const r = rows();
     if (!r) return [];
-    return hitsIn({ r0: r[0], r1: r[1], a0: 0, a1: stepStarts().total - 1 }).map((h) => ({
-      ...h, x: (geometry().left[h.bar] ?? 0) + (tickOf(h) / QUARTER) * quarterW(),
-    }));
+    return hitsIn(wholeRows(r)).map((h) => ({ ...h, x: xOf(h) }));
   });
   const inView = createMemo(() => {
     const bars = new Set(visibleBars());
@@ -62,21 +64,36 @@ export function VelocityLane(args: { ctx: Ctx }) {
   /** A press sets the hit there, a drag every hit it passes, to the level under the pointer. */
   function draw(event: PointerEvent): void {
     if (event.button !== 0 || dragging()) return;
-    const all = selected() ? hits().filter(chosen) : hits();
-    let last = pointOf(event);
+    const r = rows();
+    if (!r) return;
+    const taken = areaOf(selected() ?? wholeRows(r));
+    const path = [pointOf(event)];
     let inside = true;
     const done = () => !inside && setUnder(null);
     const view = preview();
-    const changes = new Map<string, Change>();
-    const show = (set: Array<[(typeof all)[number], DynamicName]>) => {
-      for (const [h, level] of set) {
-        if (level === h.dynamic) changes.delete(hitId(h));
-        else changes.set(hitId(h), onHit(h, { dynamic: level }));
+    // What the stroke did so far to the hits of one grid: only its new part is worked out.
+    let on: Grid | null = null;
+    let all: Array<GridHit & { x: number }> = [];
+    let drawn = 0;
+    const levels = new Map<string, DynamicName>();
+    const plan = () => {
+      if (grid() !== on) {
+        on = grid();
+        all = hitsOf(taken).map((h) => ({ ...h, x: xOf(h) }));
+        drawn = 0;
+        levels.clear();
       }
-      if (set.length > 0) view.show([...changes.values()]);
+      for (; drawn < path.length; drawn++) {
+        const to = path[drawn]!;
+        for (const [h, level] of drawn === 0 ? pressed(all, to) : passed(all, path[drawn - 1]!, to)) levels.set(hitId(h), level);
+      }
+      return all.flatMap((h) => {
+        const level = levels.get(hitId(h));
+        return level && level !== h.dynamic ? [onHit(h, { dynamic: level })] : [];
+      });
     };
-    setUnder(levelAt(last.up));
-    show(pressed(all, last));
+    setUnder(levelAt(path[0]!.up));
+    view.show(plan);
     follow({
       move(e) {
         const box = area.getBoundingClientRect();
@@ -86,8 +103,8 @@ export function VelocityLane(args: { ctx: Ctx }) {
         inside = e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom;
         const to = pointOf(e);
         setUnder(levelAt(to.up));
-        show(passed(all, last, to));
-        last = to;
+        path.push(to);
+        view.show(plan);
       },
       end() {
         done();

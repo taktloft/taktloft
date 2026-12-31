@@ -61,6 +61,8 @@ const TESTS = {
   "drumgrid-selection.mjs": { args: ["--demo"], seconds: 14 },
   "drumgrid-shapes.mjs": { args: ["--demo"], seconds: 15 },
   "drumgrid-velocity.mjs": { args: ["--demo"], seconds: 15 },
+  "drumgrid-undone-keys.mjs": { args: ["--demo"], seconds: 78, parts: 2 },
+  "drumgrid-undone-mouse.mjs": { args: ["--demo"], seconds: 48 },
   "drumgrid-song.mjs": { args: ["--demo"], seconds: 9 },
   "drumgrid-tracks.mjs": { args: ["--demo"], seconds: 9 },
   "drumgrid-triplets.mjs": { args: ["--demo"], seconds: 15 },
@@ -126,6 +128,7 @@ const TESTS = {
 const NOT_TESTS = {
   "browser.mjs": "helper: starts Chromium for the tests",
   "drumgrid-common.mjs": "helper of the drumgrid-*.mjs tests",
+  "drumgrid-undone.mjs": "helper of the drumgrid-undone-*.mjs tests",
   "uitests.mjs": "this runner",
   "importrules.mjs": "the import rules, checked by `npm run build`",
   "import-layers.mjs": "helper of importrules.mjs",

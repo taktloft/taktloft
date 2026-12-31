@@ -5,6 +5,7 @@
 // current target (cursor or selection), the engine's inspector data, writes that come back as
 // updates, and a way to run keymap commands. The panels never touch the view directly.
 
+import { ProblemError, SONG_CHANGED } from "./bridge/api";
 import type { Changes, DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, Inspection, Target } from "./bridge/api";
 import type { EditorHandle } from "./editor";
 import { EditCode, idText, parseIdText } from "./bridge/protocol";
@@ -13,6 +14,8 @@ import type { ScoreView } from "./view";
 import type { NotePlace } from "./view/types";
 
 export type { NotePlace };
+
+export type DrumWrite = (change: DrumGridSet | DrumGridWrite) => Promise<boolean>;
 
 export interface EditorApi {
   /** The current cursor or selection, or null before there is a cursor. */
@@ -65,9 +68,10 @@ export interface EditorApi {
   /** Gives one note another fret, pitch or drum sound; the cursor stays. */
   changeNote(place: NotePlace, value: number): Promise<void>;
   drumGrid(request: DrumGridRequest): Promise<DrumGrid>;
-  setDrumHit(change: DrumGridSet): Promise<void>;
-  /** Several hits as one undo step. */
-  writeDrumHits(change: DrumGridWrite): Promise<void>;
+  /** Changes a drum track's hits, between the edits in flight and those that follow. `work` gets
+   * a function that writes a change (several hits are one undo step) and answers false if the song
+   * is no longer as it was when the change was worked out (#901). */
+  editDrumHits(work: (write: DrumWrite) => Promise<void>): Promise<void>;
   /** Writes one change to an automation lane as one undo step. Throws if the engine refuses. */
   setAutomation(request: AutomationSet): Promise<void>;
   /** Applies song-level changes (the tempo) at the bar with this ID, whatever the cursor is. */
@@ -231,11 +235,17 @@ export function createEditorApi(view: ScoreView, transport: Transport, editor: E
     removeNote: (place) => view.editNote(EditCode.RemoveNote, place),
     changeNote: (place, value) => view.editNote(EditCode.SetFret, place, value),
     drumGrid: (request) => transport.drumGrid(request),
-    async setDrumHit(change) {
-      await view.queued(async () => view.applyExternal(await transport.drumGridSet(change)));
-    },
-    async writeDrumHits(change) {
-      await view.queued(async () => view.applyExternal(await transport.drumGridWrite(change)));
+    async editDrumHits(work) {
+      const write: DrumWrite = async (change) => {
+        try {
+          view.applyExternal(await ("hits" in change ? transport.drumGridWrite(change) : transport.drumGridSet(change)));
+          return true;
+        } catch (error) {
+          if (error instanceof ProblemError && error.problem === SONG_CHANGED) return false;
+          throw error;
+        }
+      };
+      await view.queued(() => work(write));
     },
     async setAutomation(request) {
       await view.queued(async () => view.applyExternal(await transport.automationSet(request)));
@@ -305,11 +315,8 @@ export function editorApi(): EditorApi {
       if (!current) return Promise.reject(new Error("the editor is not installed yet"));
       return current.drumGrid(request);
     },
-    setDrumHit: async (change) => {
-      await current?.setDrumHit(change);
-    },
-    writeDrumHits: async (change) => {
-      await current?.writeDrumHits(change);
+    editDrumHits: async (work) => {
+      await current?.editDrumHits(work);
     },
     setAutomation: async (request) => {
       await current?.setAutomation(request);

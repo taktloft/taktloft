@@ -28,7 +28,7 @@ const HOLD_MS = 400;
 export function createKeys(ctx: StatePart & LanesPart & WritingPart & SelectionPart & MovingPart & PointerPart & ShapingPart & TripletsPart) {
   const {
     dom, props, grid, mode, setMode, layouts, lanes, nudge, toggle, cancelGesture, dragging, presses,
-    stepStarts, toAt, selection, setSelection, selected, hitsIn, currentBox, fillSelected, chooseLevel, copy, clearSelected,
+    stepStarts, toAt, selection, setSelection, selected, currentArea, fillSelected, chooseLevel, copy, clearSelected,
     paste, focusCell, slide, cancelSlide, repeatOnce, groups, laneOf, toggleTriplet, openMenu, tabStop,
   } = ctx;
 
@@ -99,8 +99,8 @@ export function createKeys(ctx: StatePart & LanesPart & WritingPart & SelectionP
     if ((command && !event.altKey && ["c", "x", "v", "a"].includes(letter)) || (!command && (event.key === "Delete" || event.key === "Backspace"))) {
       event.preventDefault();
       event.stopPropagation();
-      if (letter === "c") copy();
-      else if (letter === "x") copy(true);
+      if (letter === "c") void copy();
+      else if (letter === "x") void copy(true);
       else if (letter === "v") void paste();
       else if (letter === "a") {
         const rows = lanes().length - 1;
@@ -125,8 +125,8 @@ export function createKeys(ctx: StatePart & LanesPart & WritingPart & SelectionP
     if (velocity) {
       event.preventDefault();
       event.stopPropagation();
-      const box = currentBox();
-      if (box) nudge(hitsIn(box), event.key === "PageUp" ? 1 : -1);
+      const area = currentArea();
+      if (area) nudge(area, event.key === "PageUp" ? 1 : -1);
       return;
     }
     // Ctrl+D: the selection (or the focused hit) once more, right after itself.

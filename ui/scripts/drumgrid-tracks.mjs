@@ -37,7 +37,7 @@ await page.evaluate(async (t) => {
   const track = (await api.inspectTrackBar(t, 0)).track;
   const kick35 = track.drumPieces.findIndex((p) => p.midi === 35);
   const g = await api.drumGrid({ track: track.id, firstBar: 0, bars: 1, step: [1, 16] });
-  await api.setDrumHit({ track: track.id, bar: g.bars[0].id, step: [1, 16], index: 0, piece: kick35, hit: { dynamic: "mf", accent: false } });
+  await api.editDrumHits((write) => write({ track: track.id, bar: g.bars[0].id, step: [1, 16], index: 0, piece: kick35, hit: { dynamic: "mf", accent: false } }));
 }, both[1]);
 await settle();
 await scroller.evaluate((e) => (e.scrollLeft = 0));

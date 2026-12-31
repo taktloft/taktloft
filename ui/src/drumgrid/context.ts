@@ -11,6 +11,7 @@ import type { LoadingPart } from "./loading";
 import type { LanesPart } from "./lanes";
 import type { ArrangePart } from "./arrange";
 import type { DragPart } from "./drag";
+import type { AreaPart } from "./area";
 import type { WritingPart } from "./writing";
 import type { SelectionPart } from "./selection";
 import type { MovingPart } from "./moving";
@@ -29,6 +30,7 @@ export type Ctx =
   LanesPart &
   ArrangePart &
   DragPart &
+  AreaPart &
   WritingPart &
   SelectionPart &
   MovingPart &

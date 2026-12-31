@@ -25,7 +25,7 @@ const LOW = 240;
 type Place = { kind: "float"; top: number } | { kind: "row" } | { kind: "top" };
 
 export function createShaping(ctx: StatePart & WritingPart & SelectionPart & MovingPart & PointerPart) {
-  const { dom, say, grid, scrollY, viewWidth, viewHeight, panelHeight, selected, selectionBox, hitsIn, send, nudge, dragging } = ctx;
+  const { dom, say, grid, scrollY, viewWidth, viewHeight, panelHeight, selected, selectionBox, hitsIn, areaOf, hitsOf, send, nudge, dragging } = ctx;
 
   const place = createMemo((before: Place | null): Place | null => {
     // During a drag the grid doesn't move under the pointer.
@@ -64,12 +64,17 @@ export function createShaping(ctx: StatePart & WritingPart & SelectionPart & Mov
   };
 
   function shape(which: Shape): void {
-    const hits = selectedHits();
-    if ((which === "up" || which === "down") && hits.every((h) => h.ticks === hits[0]?.ticks)) {
-      say(m.drumGridRampNeeds());
-      return;
-    }
-    void send(shapeChanges(which, hits, (bar) => grid()!.bars[bar]!.timeSignature, Math.random));
+    const box = selected();
+    if (!box) return;
+    const area = areaOf(box);
+    let level = false;
+    const plan = () => {
+      const hits = hitsOf(area);
+      // A ramp needs hits at two times.
+      level = (which === "up" || which === "down") && hits.every((h) => h.ticks === hits[0]?.ticks);
+      return level ? [] : shapeChanges(which, hits, (bar) => grid()!.bars[bar]!.timeSignature, Math.random);
+    };
+    void send(plan).then(() => level && say(m.drumGridRampNeeds()));
   }
 
   /** The menu of the bar that is open; F and D open them too. */
@@ -81,7 +86,7 @@ export function createShaping(ctx: StatePart & WritingPart & SelectionPart & Mov
     if (!selected()) setBarMenu(null);
   });
 
-  return { place, selectedHits, commonLevel, shape, louderSelected: (by: number) => nudge(selectedHits(), by), barMenu, setBarMenu, openMenu };
+  return { place, selectedHits, commonLevel, shape, louderSelected: (by: number) => nudge(areaOf(selected()!), by), barMenu, setBarMenu, openMenu };
 }
 
 export type ShapingPart = ReturnType<typeof createShaping>;

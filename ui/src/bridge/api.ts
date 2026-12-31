@@ -46,6 +46,9 @@ export const JUMP_NAMES = [
 ] as const satisfies readonly JumpName[];
 
 /** A request the engine refused (HTTP 422, or the error of a Tauri command). */
+/** The code of the refusal of a drum grid change worked out from an older state of the song. */
+export const SONG_CHANGED = 39;
+
 export class ProblemError extends Error {
   constructor(
     readonly problem: number,

@@ -10,7 +10,8 @@ import type { TilesPart } from "./tiles";
 import type { StatePart } from "./state";
 import type { CursorPart } from "./cursor";
 import type { LanesPart } from "./lanes";
-import { type SelectionPart, boxOf } from "./selection";
+import { boxOf } from "./area";
+import type { SelectionPart } from "./selection";
 import type { WritingPart } from "./writing";
 import type { PointerPart } from "./pointer";
 import type { TripletsPart } from "./triplets";
@@ -32,7 +33,7 @@ export function createCanvas(
     placeCursor,
     cursorTo,
     nudge,
-    hitsIn,
+    areaOf,
     inSelection,
     toAt,
     selection,
@@ -117,7 +118,7 @@ export function createCanvas(
       const cell = (event.target as Element | null)?.closest?.<HTMLElement>(".drumgrid-cell");
       const spot = cell && spotOf(cell);
       // Over the selection: all of it. Not while a drag shows hits that aren't written yet.
-      if (spot && !ctx.dragging()) nudge(hitsIn(inSelection(spot) ? selected()! : boxOf(spot)), delta < 0 ? 1 : -1);
+      if (spot && !ctx.dragging()) nudge(areaOf(inSelection(spot) ? selected()! : boxOf(spot)), delta < 0 ? 1 : -1);
       return;
     }
     // A panel too low for the grid and the velocity lane scrolls first.
