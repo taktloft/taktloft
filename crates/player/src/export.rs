@@ -352,9 +352,9 @@ impl Sink for Files<'_> {
         };
         for &part in parts {
             let path = part_path(self.target, part, &self.names);
-            let temporary = self.replacing.add(path.clone());
-            let writer = io_audio::create(&temporary, &options)
-                .map_err(|e| format!("{}: {e}", path.display()))?;
+            let said = |e: &dyn std::fmt::Display| format!("{}: {e}", path.display());
+            let temporary = self.replacing.add(path.clone()).map_err(|e| said(&e))?;
+            let writer = io_audio::create(&temporary, &options).map_err(|e| said(&e))?;
             self.writers.push(writer);
         }
         Ok(())
@@ -389,10 +389,7 @@ pub fn export_files(
     for writer in files.writers {
         writer.finish().map_err(|e| Error::Export(e.to_string()))?;
     }
-    if progress.cancel.load(Relaxed) {
-        return Err(Error::Cancelled);
-    }
-    files.replacing.finish().map_err(Error::Export)
+    files.replacing.finish(&|| progress.cancel.load(Relaxed))
 }
 
 /// What the UI asks for, from its parameters (the desktop app's command and the devserver's
