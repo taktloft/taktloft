@@ -64,7 +64,13 @@ for (let k = 0; k < 4; k++) await undoInScore();
 await is("all undone", "");
 // The sound left the kit with its first hit, which the grid shows once edits pause: a hit entered
 // on its lane before that still goes to the sound (#890).
-await (await tile(5)).click();
+// Where the tile is, read at once: the lane gets its other key at any moment, in the same place.
+const spot = await page.evaluate(() => {
+  const own = [...document.querySelectorAll(".drumgrid-head")].find((h) => h.querySelector(".drumgrid-lane-name").textContent === "Ride");
+  const r = document.querySelector(`.drumgrid-cell[data-lane="${own.dataset.lane}"][data-bar="0"][data-step="5"]`).getBoundingClientRect();
+  return [r.x + r.width / 2, r.y + r.height / 2];
+});
+await page.mouse.click(...spot);
 await is("a hit right after the undo goes to its sound", "5 mf");
 await undoInScore();
 await is("and is undone", "");
