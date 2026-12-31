@@ -25,9 +25,16 @@ export function createStroke(ground: Ground, start: Spot, from: Point) {
   const { lines, tops, height } = ground;
   const key = (s: Spot) => `${s.row}:${s.at}`;
   const taken = new Map([[key(start), start]]);
-  let last = from;
   /** The line the pointer is right of. */
-  let col = lines.filter((l) => l.x <= from.x).length - 1;
+  let col = lines.findIndex((l) => l.at === start.at);
+  // Within the tile that was pressed: on its edge, the pointer can be a fraction of a pixel beside it.
+  // The whole stroke goes along by that.
+  const inside = (v: number, low: number, high: number) => Math.max(low, Math.min(v, high - 0.01));
+  let last: Point = {
+    x: inside(from.x, lines[col]?.x ?? from.x, lines[col + 1]?.x ?? Infinity),
+    y: inside(from.y, tops[start.row] ?? from.y, (tops[start.row] ?? from.y) + height),
+  };
+  const by = { x: last.x - from.x, y: last.y - from.y };
   let row = start.row;
   /** Which way the stroke came into the lane: 1 down, -1 up. */
   let came = 0;
@@ -55,8 +62,9 @@ export function createStroke(ground: Ground, start: Spot, from: Point) {
   }
 
   return {
-    /** Goes on straight to `to`, however far that is. */
-    move(to: Point): void {
+    /** Goes on straight to `point`, however far that is. */
+    move(point: Point): void {
+      const to = { x: point.x + by.x, y: point.y + by.y };
       const { x, y } = last;
       const steps: { t: number; run: () => void }[] = [];
       const between = (a: number, b: number, at: number) => (a < b ? a < at && at <= b : b < at && at <= a);

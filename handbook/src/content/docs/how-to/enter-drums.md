@@ -59,7 +59,8 @@ leaves the hits it passes as they are. <kbd>Esc</kbd> during a drag takes it bac
 A stroke in Paint starts with the tile you press. From there it sets a hit where you cross the
 vertical line a diamond sits on, so a diagonal across the lanes gives one hit per line. In a lane
 where you cross no line, the tile under the mouse gets the hit: a stroke straight down sets the
-same beat on every lane. Shift and Alt work for a stroke too. A ghost note is in parentheses in the score. Where
+same beat on every lane. A lane you only slip into and leave on the same side, without crossing a
+line, gets none. Shift and Alt work for a stroke too. A ghost note is in parentheses in the score. Where
 the desktop uses <kbd>Alt</kbd>+click itself (some Linux desktops), use
 <kbd>Alt</kbd>+<kbd>Enter</kbd>.
 

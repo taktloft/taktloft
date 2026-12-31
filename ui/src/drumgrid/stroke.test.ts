@@ -25,6 +25,21 @@ describe("a stroke in Paint", () => {
     expect(stroke([90, 2], [330, 59])).toBe("0:1 0:2 1:3 2:4");
     expect(stroke([90, 10], [170, 30], [250, 50])).toBe("0:1 1:2 2:3");
   });
+  it("does so in every direction", () => {
+    // The same path backwards, then both mirrored at the lane in the middle.
+    expect(stroke([330, 59], [90, 2])).toBe("0:2 1:3 2:4");
+    expect(stroke([90, 58], [330, 1])).toBe("0:4 1:3 2:1 2:2");
+    expect(stroke([330, 1], [90, 58])).toBe("0:4 1:3 2:2");
+  });
+  it("starts in the tile that was pressed, also right on its edge", () => {
+    // The press belongs to lane 1, tile 2; the pointer is a fraction above and left of it.
+    const s = createStroke(ground, { row: 1, at: 2 }, { x: 159.7, y: 19.6 });
+    s.move({ x: 159.7, y: 50 });
+    expect(s.tiles().map((t) => `${t.row}:${t.at}`)).toEqual(["1:2", "2:2"]);
+    const up = createStroke(ground, { row: 1, at: 1 }, { x: 160.3, y: 40.4 });
+    up.move({ x: 159.8, y: 5 });
+    expect(up.tiles().map((t) => `${t.row}:${t.at}`)).toEqual(["1:1", "0:1"]);
+  });
   it("takes the tiles whose line it crosses, to the right and to the left", () => {
     expect(stroke([10, 10], [170, 10])).toBe("0:0 0:1 0:2");
     // The line of tile 1 is not reached.
