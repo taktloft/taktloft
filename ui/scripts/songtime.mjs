@@ -184,6 +184,9 @@ for (const width of [1280, 1366, 1400]) {
       loop: document.querySelector("#loop, .loop")?.textContent,
       language: document.documentElement.lang,
       heights: [before, height()],
+      // What is left of the row (0 once it wraps), and how wide the groups are.
+      room: Math.round(transport.querySelector(".spacer").getBoundingClientRect().width),
+      groups: [...transport.children].map((e) => Math.round(e.getBoundingClientRect().width)),
       icons: shown.every((w, k) => Math.abs(w - icons()[k]) < 0.5) && shown.length > 8,
       sideways: document.documentElement.scrollWidth > window.innerWidth,
       zoom: Number(getComputedStyle(document.documentElement).getPropertyValue("--ui-zoom")),
@@ -191,7 +194,7 @@ for (const width of [1280, 1366, 1400]) {
   }, WIDE_FONT);
   const label = `${width} px wide in German`;
   check(found.language === "de", `${label}: the page is German`);
-  check(found.heights.every((h) => h <= 44 * found.zoom + 2), `${label}: the transport stays on one row, also with a wide font (${found.heights.map(Math.round).join(", ")} px high)`);
+  check(found.heights.every((h) => h <= 44 * found.zoom + 2), `${label}: the transport stays on one row, also with a wide font (${found.heights.map(Math.round).join(", ")} px high, ${found.room} px left; ${found.groups.join(" ")})`);
   check(found.icons && !found.sideways, `${label}: every icon stays, and nothing goes sideways`);
   await page.context().close();
 }

@@ -103,7 +103,9 @@ for (const topic of ["general", "appearance", "audio", "playback", "notation", "
   everything.push(...(await page.$$eval(".settings [data-setting]", (rows) => rows.map((row) => row.dataset.setting))));
 }
 const listed = await page.evaluate(() => window.taktloft.settings.SETTINGS.map((s) => s.id));
-check("every setting is in a topic (updates only in the installed app, the driver on Windows)", listed.filter((id) => !["checkUpdates", "prereleases", "outputDriver"].includes(id)).join() === everything.join(), everything);
+// The devserver runs on this machine, so its system is the page's.
+const hidden = ["checkUpdates", "prereleases", ...(process.platform === "win32" ? [] : ["outputDriver"])];
+check("every setting is in a topic (updates only in the installed app, the driver on Windows)", listed.filter((id) => !hidden.includes(id)).join() === everything.join(), everything);
 await page.focus('.settings .style-nav [data-subject="general"]');
 await page.keyboard.press("ArrowDown");
 await page.keyboard.press("Enter");

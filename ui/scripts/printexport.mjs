@@ -9,6 +9,7 @@
 //
 //   node scripts/printexport.mjs [URL]
 
+import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { fileChoosers, launchBrowser } from "./browser.mjs";
 
@@ -290,7 +291,7 @@ async function openFile(name, path) {
   await page.evaluate(() => window.taktloft.view.settled());
   await page.locator("#score").focus();
   await page.keyboard.press("Control+o");
-  await (await chooser).setFiles(new URL(`../../docs/testing/${path}`, import.meta.url).pathname);
+  await (await chooser).setFiles(fileURLToPath(new URL(`../../docs/testing/${path}`, import.meta.url)));
   await page.waitForFunction((name) => document.querySelector('#song-tabs [role=tab][aria-selected="true"]')?.textContent.includes(name), name, { timeout: 10000 });
   await page.evaluate(() => window.taktloft.view.settled());
   await open("Control+p");
