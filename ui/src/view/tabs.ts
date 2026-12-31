@@ -109,6 +109,7 @@ export abstract class ViewTabs extends ViewLoading {
     this.shown = null;
     this.x = -2;
     this.y = 0;
+    this.restored = null;
     this.cursorFollowed = false;
     const update = decodeUpdate(answer);
     this.pageWidth = this.requestWidth();
@@ -263,7 +264,23 @@ export abstract class ViewTabs extends ViewLoading {
       }
     }
     this.clampScroll();
+    this.restored = { x: state.x, y: state.y, at: [this.x, this.y], width: this.requestWidth() };
     this.requestDraw();
     this.fetchMissing();
+  }
+
+  /** The place `restoreView` brought back, for a layout of `width`: null once the view has
+   * moved, or for another width, where it would be another place. */
+  protected restoredPlace(width: number): [number, number] | null {
+    const place = this.restored;
+    if (place && (this.x !== place.at[0] || this.y !== place.at[1] || Math.abs(width - place.width) >= 0.5)) this.restored = null;
+    return this.restored && [this.restored.x, this.restored.y];
+  }
+
+  /** Puts the view at the place brought back, now that there is another layout. */
+  protected restorePlaceAgain([x, y]: [number, number]): void {
+    [this.x, this.y] = [x, y];
+    this.clampScroll();
+    if (this.restored) this.restored.at = [this.x, this.y];
   }
 }
