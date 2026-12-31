@@ -141,7 +141,7 @@ export type TunerStatus = {
 };
 
 /** How the audio export goes. */
-export type AudioExportStatus = { "state": "idle" } | { "state": "running", progress: number, } | { "state": "done", files: Array<string>, } | { "state": "failed", error: string, } | { "state": "cancelled" };
+export type AudioExportStatus = { "state": "idle" } | { "state": "running", progress: number, } | { "state": "done", files: Array<string>, } | { "state": "failed", error: string, } | { "state": "songChanged" } | { "state": "cancelled" };
 
 /** One track's mixer settings. */
 export type TrackMix = {

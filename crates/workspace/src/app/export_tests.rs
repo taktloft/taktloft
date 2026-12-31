@@ -4,6 +4,8 @@
 use serde_json::json;
 
 use super::*;
+use crate::app::Host;
+use crate::app::sound_tests::{app_with_sounds_and, move_second_track_up, write_only};
 use crate::app::tests::{app, json, run};
 
 fn names(parts: &[Part]) -> Vec<&str> {
@@ -284,4 +286,150 @@ fn what_a_format_cannot_hold_is_said_before() {
         json!({ "changed": ["meterRegions", "harmonics"], "left_out": ["automation"] })
     );
     assert!(run(&app, "export_issues", json!({ "format": "docx" })).is_err());
+}
+
+/// What happens while the save dialog of an audio export is open.
+type Meanwhile = Arc<Mutex<Option<Box<dyn FnOnce() + Send>>>>;
+
+struct Dialog {
+    dir: PathBuf,
+    meanwhile: Meanwhile,
+}
+
+impl Host for Dialog {
+    fn print(&self, _: &str) {}
+    fn save_path(&self, _: &SaveAsk<'_>) -> Result<Option<PathBuf>, Failure> {
+        let meanwhile = lock(&self.meanwhile).take();
+        if let Some(meanwhile) = meanwhile {
+            meanwhile();
+        }
+        Ok(Some(self.dir.join("Song.wav")))
+    }
+    fn export_folder(&self, _: Option<&Path>) -> Result<Option<PathBuf>, Failure> {
+        Ok(None)
+    }
+    fn open_export(&self, _: &Path, _: OpenExport) -> Result<(), Failure> {
+        Ok(())
+    }
+}
+
+/// The demo song with its first track muted: a file for every other track. `edit` comes while
+/// the save dialog is open, and the player follows it. The status and the tracks' names.
+fn export_with(name: &str, bars: Value, edit: fn(&Arc<App>)) -> (Value, Vec<String>) {
+    let dir = std::env::temp_dir().join(format!("taktloft-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let meanwhile = Meanwhile::default();
+    let host = Dialog {
+        dir: dir.clone(),
+        meanwhile: Arc::clone(&meanwhile),
+    };
+    let app = app_with_sounds_and(name, Box::new(host));
+    run(&app, "set_mixer", json!({ "track": 0, "mute": true })).unwrap();
+    let in_dialog = Arc::clone(&app);
+    *lock(&meanwhile) = Some(Box::new(move || {
+        edit(&in_dialog);
+        in_dialog.follow();
+    }));
+    let mut args = json!({ "format": "wav", "perTrack": "1" });
+    for (key, value) in bars.as_object().unwrap() {
+        args[key] = value.clone();
+    }
+    let started = run(&app, "export_audio", args).unwrap();
+    assert_eq!(started, Reply::Value(json!("started")));
+    let status = wait(&app);
+    let files = app.export_files();
+    let names = files.iter().map(|f| {
+        let name = crate::app::file_name(f);
+        let name = name.trim_start_matches("Song - ").trim_end_matches(".wav");
+        name.split_once(' ').unwrap().1.to_string()
+    });
+    let names = names.collect();
+    let written = std::fs::read_dir(&dir).unwrap().count();
+    assert_eq!(written, files.len(), "nothing else is left");
+    let _ = std::fs::remove_dir_all(&dir);
+    (status, names)
+}
+
+/// #858: the player's settings are by the tracks' positions, and the file is rendered later
+/// than it is asked for.
+#[test]
+fn an_audio_export_has_each_tracks_own_mixer_whatever_is_edited_meanwhile() {
+    let export = |name: &'static str, edit: fn(&Arc<App>)| {
+        let one_bar = json!({ "from": "0", "until": "1" });
+        std::thread::spawn(move || export_with(name, one_bar, edit))
+    };
+    let plain = export("export-plain", |_| ());
+    let moved = export("export-moved", |app| move_second_track_up(app));
+    let added = export("export-added", |app| {
+        write_only(app, |score| {
+            let first = score.tracks[0].id.to_string();
+            json!({"addTrack": {"preset": "piano", "name": "Keys", "before": first}})
+        });
+    });
+    let removed = export("export-removed", |app| {
+        write_only(
+            app,
+            |score| json!({"removeTrack": score.tracks[1].id.to_string()}),
+        );
+    });
+    let (_, plain) = plain.join().unwrap();
+    assert_eq!(plain[..2], ["Guitar 2", "Bass"]);
+    let (status, moved) = moved.join().unwrap();
+    assert_eq!(status["state"], "done", "{status}");
+    assert_eq!(moved, plain, "the muted track is the same one");
+    assert_eq!(added.join().unwrap().1[1..], plain);
+    assert_eq!(removed.join().unwrap().1, plain[1..]);
+}
+
+#[test]
+fn an_audio_export_of_a_song_that_is_no_longer_in_front_writes_nothing() {
+    let (status, files) = export_with("export-other", json!({}), |app| {
+        run(app, "new_song", json!({})).unwrap();
+    });
+    assert_eq!(status, json!({ "state": "songChanged" }));
+    assert!(files.is_empty());
+}
+
+/// The bars of an export are the ones that were chosen, wherever they are by now.
+#[test]
+fn the_bars_of_an_audio_export_stay_the_chosen_ones() {
+    use engine::edit::{CursorRef, EditCode, EditCommand, encode_edit};
+    let request = |from, until| player::export::Request {
+        from,
+        until,
+        metronome: false,
+        count_in: false,
+        per_track: false,
+    };
+    // Inserts or deletes a bar at `bar`.
+    let edit = |song: &mut Workspace, code: EditCode, bar: usize| {
+        let score = song.engine.document().score();
+        let cursor = CursorRef {
+            staff: score.tracks[0].staves[0].id,
+            bar: score.master_bars[bar].id,
+            beat: None,
+            voice: 0,
+            string: 1,
+        };
+        let before = score.master_bars.len();
+        let command = encode_edit(&EditCommand::new(code, cursor));
+        song.engine.edit(&command).unwrap();
+        assert_ne!(song.engine.document().score().master_bars.len(), before);
+    };
+    let mut song = Workspace::demo(None);
+    let whole = Wanted::new(&song, request(0, None));
+    let two = Wanted::new(&song, request(1, Some(3)));
+    let first = Wanted::new(&song, request(0, Some(1)));
+    assert_eq!(two.now(&song), Some(request(1, Some(3))));
+    edit(&mut song, EditCode::InsertBars, 0);
+    assert_eq!(two.now(&song), Some(request(2, Some(4))));
+    assert_eq!(first.now(&song), Some(request(1, Some(2))));
+    assert_eq!(whole.now(&song), Some(request(0, None)));
+    // One of its ends is gone.
+    edit(&mut song, EditCode::DeleteBars, 3);
+    assert_eq!(two.now(&song), None);
+    assert_eq!(first.now(&song), Some(request(1, Some(2))));
+    // Another song, even one with the same bars.
+    assert_eq!(whole.now(&Workspace::demo(None)), None);
 }

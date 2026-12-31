@@ -25,6 +25,7 @@ use player::export::{Job, Progress, file_safe};
 use serde_json::Value;
 
 use super::{App, Failure, OpenExport, Reply, Request, SaveAsk, SaveKind, lock};
+use crate::Workspace;
 use crate::answers::{ExportReport, ExportStart, PrintLayout};
 
 type Answer = Result<Reply, Failure>;
@@ -395,6 +396,11 @@ fn save_files(paths: Vec<PathBuf>, files: &[Vec<u8>]) -> Result<Vec<PathBuf>, pl
 /// save it first; answers `"cancelled"` if the user didn't say, else `"started"`. The export
 /// renders on a thread of its own, with the player: `export_status` says how it goes,
 /// `export_cancel` stops it. The music stops.
+///
+/// What is rendered is the song as it is when that begins, with the sounds and the mixer it has
+/// then: an edit can come while the save dialog is open or the player is busy, and the player's
+/// settings are by the tracks' positions (#858). If another song is in front by then, or a bar
+/// that `from` or `until` meant is gone, nothing is exported.
 pub fn export_audio(app: &Arc<App>, request: &Request) -> Answer {
     free(app)?;
     let option = |name: &str| match request.grouped("options", name)? {
@@ -402,14 +408,12 @@ pub fn export_audio(app: &Arc<App>, request: &Request) -> Answer {
         other => Some(other.to_string()),
     };
     let (export, file_options, metronome_name) = player::export::request_from(option)?;
-    // The player follows the song first, so every track has its own sound.
-    let ((score, file), player) = app.in_step(|song| {
+    let (wanted, file) = app.with_song(|song| {
         (
-            song.engine.document().score().clone(),
+            Wanted::new(song, export),
             song.file().map(Path::to_path_buf),
         )
     })?;
-    drop(player);
     let extension = file_options.format.extension();
     let name = option("name");
     let suggested = name
@@ -440,7 +444,7 @@ pub fn export_audio(app: &Arc<App>, request: &Request) -> Answer {
     let app = Arc::clone(app);
     std::thread::spawn(move || {
         let started = Instant::now();
-        let outcome = lock(&app.player).export_audio(&score, &export, &target, &job.progress);
+        let outcome = app.render_export(&wanted, &target, &job.progress);
         match &outcome {
             Ok(files) => app.print(&format!(
                 "export: {} file(s) in {:.2} s",
@@ -452,6 +456,72 @@ pub fn export_audio(app: &Arc<App>, request: &Request) -> Answer {
         job.finish(outcome);
     });
     Ok(Reply::Value(Value::String("started".into())))
+}
+
+/// What an audio export was asked for, however the song changes before it is rendered.
+struct Wanted {
+    song: String,
+    request: player::export::Request,
+    /// The first and the last bar, unless it is the whole song.
+    first: Option<model::Id>,
+    last: Option<model::Id>,
+}
+
+impl Wanted {
+    fn new(song: &Workspace, request: player::export::Request) -> Wanted {
+        let bars = &song.engine.document().score().master_bars;
+        let id = |bar: usize| bars.get(bar).map(|b| b.id);
+        Wanted {
+            song: song.id().to_string(),
+            first: (request.from > 0 || request.until.is_some())
+                .then(|| id(request.from))
+                .flatten(),
+            last: request.until.and_then(|until| id(until.checked_sub(1)?)),
+            request,
+        }
+    }
+
+    /// The request for `song` as it is now; `None` if it is another one or a bar is gone.
+    fn now(&self, song: &Workspace) -> Option<player::export::Request> {
+        if song.id() != self.song {
+            return None;
+        }
+        let bars = &song.engine.document().score().master_bars;
+        let at = |id: model::Id| bars.iter().position(|b| b.id == id);
+        let mut request = self.request.clone();
+        if let Some(first) = self.first {
+            request.from = at(first)?;
+        }
+        if let Some(last) = self.last {
+            request.until = Some(at(last)? + 1);
+        }
+        // The two can have changed places.
+        let ordered = request.until.is_none_or(|until| until > request.from);
+        ordered.then_some(request)
+    }
+}
+
+impl App {
+    /// Renders an audio export, with the song and the player at the same tracks.
+    fn render_export(
+        &self,
+        wanted: &Wanted,
+        target: &player::export::Target,
+        progress: &Progress,
+    ) -> Result<Vec<PathBuf>, player::Error> {
+        let (song, mut player) = self
+            .in_step(|song| {
+                let request = wanted.now(song)?;
+                Some((request, song.engine.document().score().clone()))
+            })
+            .map_err(|_| player::Error::SongChanged)?;
+        let Some((request, score)) = song else {
+            return Err(player::Error::SongChanged);
+        };
+        let files = player.export_audio(&score, &request, target, progress);
+        self.tell_song(&mut player);
+        files
+    }
 }
 
 /// How the export goes, as JSON (`Job::status_json`; `{"state":"idle"}`

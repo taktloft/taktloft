@@ -201,6 +201,8 @@ pub enum AudioExportStatus {
     Failed {
         error: String,
     },
+    /// Another song came to the front, or the bars went, before it could begin.
+    SongChanged,
     Cancelled,
 }
 
