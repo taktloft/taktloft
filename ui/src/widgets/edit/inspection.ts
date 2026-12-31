@@ -52,6 +52,10 @@ export function whenIdle(work: () => void): () => void {
 interface SharedInspection {
   data: () => Inspection | null;
   users: number;
+  /** A change is on its way to the engine: what was asked before it is old. */
+  writing: () => void;
+  /** It is done, or was refused. */
+  written: () => void;
   stop: () => void;
 }
 
@@ -89,7 +93,10 @@ export function useInspection(cursorOnly = false): () => Inspection | null {
         }
       };
       const single = singleSteps();
+      // A change was sent and nothing has asked again since.
+      let stale = false;
       const later = () => {
+        stale = false;
         cancel?.();
         cancel = whenIdle(() => void reload());
       };
@@ -98,6 +105,7 @@ export function useInspection(cursorOnly = false): () => Inspection | null {
       // went to another track), it is asked for again at once.
       const changed = () => {
         single(performance.now());
+        stale = false;
         if (urgent) {
           cancel?.();
           return void reload(true);
@@ -125,6 +133,17 @@ export function useInspection(cursorOnly = false): () => Inspection | null {
       return {
         data,
         users: 0,
+        // An answer from before the change must not put the control that made it back to its old
+        // state while the engine still works on it (#885).
+        writing: () => {
+          cancel?.();
+          generation++;
+          urgent = false;
+          stale = true;
+        },
+        written: () => {
+          if (stale) later();
+        },
         stop: () => {
           cancel?.();
           offTarget();
@@ -150,12 +169,16 @@ export function useInspection(cursorOnly = false): () => Inspection | null {
 
 /** Makes a change; a refusal is shown as a message. Whether it was made. */
 export async function change(app: AppStore, changes: Changes, cursorOnly = false): Promise<boolean> {
+  const inspections = [...shared.values()];
+  for (const inspection of inspections) inspection.writing();
   try {
     await editorApi().set(changes, cursorOnly);
     return true;
   } catch (error) {
     if (error instanceof ProblemError) app.actions.showMessage(problemText(error.problem, error.detail), asWarning);
     else app.actions.showMessage(m.error({ message: String(error) }), asError);
+  } finally {
+    for (const inspection of inspections) inspection.written();
   }
   return false;
 }

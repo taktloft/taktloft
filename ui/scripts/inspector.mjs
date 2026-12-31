@@ -301,7 +301,45 @@ await page.keyboard.press("Escape");
     page
       .waitForFunction(([s, v]) => document.querySelector(`.inspector-section[data-section="bar.groove"] ${s}`)?.value === v, [selector, value], { timeout: 4000 })
       .then(() => true, () => false);
-  await groove.getByLabel("Give the section a groove").check();
+  // An answer from before the change must not put the box back while the engine still works on
+  // the change (#885). So the box is ticked while an inspection is on its way, and the change
+  // waits until that answer has been shown. The first arrow key ends the selection, which
+  // shows the Note tab; Shift+F2 is the Bar tab.
+  await page.evaluate(() => document.getElementById("score").focus());
+  await key("ArrowRight");
+  await page.locator('[data-section="note.tiles"]').waitFor({ timeout: 3000 });
+  await key("Shift+F2");
+  await page.evaluate(() => document.getElementById("score").focus());
+  await openFold("bar.groove");
+  await groove.getByLabel("Give the section a groove").waitFor({ timeout: 3000 });
+  await page.waitForTimeout(500);
+  let answered;
+  const shown = new Promise((done) => (answered = done));
+  await page.route("**/api/inspect", async (route) => {
+    const response = await route.fetch();
+    await new Promise((done) => setTimeout(done, 200));
+    await route.fulfill({ response }).catch(() => {});
+    setTimeout(answered, 300);
+  });
+  await page.route("**/api/inspect/set", async (route) => {
+    await shown;
+    await route.continue().catch(() => {});
+  });
+  const asked = page.waitForRequest("**/api/inspect");
+  await page.keyboard.press("ArrowRight");
+  await asked;
+  const wentBack = await groove.getByLabel("Give the section a groove").evaluate(async (box) => {
+    box.click();
+    const end = performance.now() + 1500;
+    while (performance.now() < end) {
+      if (!box.checked || !box.isConnected) return true;
+      await new Promise((done) => requestAnimationFrame(done));
+    }
+    return false;
+  });
+  await page.unroute("**/api/inspect");
+  await page.unroute("**/api/inspect/set");
+  check("a ticked box stays ticked while the change is made", !wentBack);
   await settle();
   check("switching it on gives the triplet swing", (await barInfo()).groove?.swingPermille === 667 && (await barInfo()).groove.grid === "eighth", (await barInfo()).groove);
   check("the controls appear", await shows("select", "eighth"));
