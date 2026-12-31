@@ -8,7 +8,7 @@
 import { createMemo, createSignal } from "solid-js";
 import type { DrumGroupId } from "../bridge/api";
 import { drumRows } from "../widgets/drumrows";
-import { GROUP_ROW, type Group, type Lane, ROW, STRENGTH, cellAt, isPlain, tickOf } from "./model";
+import { GROUP_ROW, type Group, LETTERS, type Lane, ROW, STRENGTH, cellAt, isPlain, tickOf } from "./model";
 import type { StatePart } from "./state";
 import type { TilesPart } from "./tiles";
 
@@ -41,6 +41,25 @@ export function createLanes(ctx: StatePart & TilesPart) {
   const rowsHeight = () => groups().reduce((sum, g) => sum + g.height, 0);
   /** The rows of a bar's cells: a group's band row, then its lanes. */
   const rows = createMemo(() => groups().flatMap((g) => [{ group: g, lane: null as Lane | null }, ...(g.collapsed ? [] : g.lanes.map((lane) => ({ group: g, lane })))]));
+  /** The lane a drum letter enters its hit on: one that is shown, else the kit's piece, else the
+   * General MIDI sound the kit lacks. */
+  function laneOf(letter: string): Lane | null {
+    const g = grid();
+    const midis = LETTERS[letter];
+    if (!g || !midis) return null;
+    const first = <T extends { midi: number }>(list: readonly T[]) => midis.map((midi) => list.find((x) => x.midi === midi)).find((x) => x);
+    const lane = first(allLanes());
+    if (lane) return lane;
+    const piece = first(g.pieces);
+    if (piece) return { key: `p${piece.index}`, label: piece.name, title: piece.name, piece: piece.index, midi: piece.midi, group: piece.group, add: null, removable: false };
+    const sound = first(g.more);
+    return sound ? { key: `m${sound.midi}`, label: sound.name, title: sound.name, piece: null, midi: sound.midi, group: sound.group, add: sound.midi, removable: false } : null;
+  }
+  /** The letter of each lane that has one, by the lane's key. */
+  const letters = createMemo(() => new Map(Object.keys(LETTERS).flatMap((x) => {
+    const lane = laneOf(x);
+    return lane ? [[lane.key, x.toUpperCase()] as const] : [];
+  })));
   /** What "Add lane" offers: the kit's other pieces, and the General MIDI sounds it lacks; never
    * a note that has a lane already, and each note once, since the player plays a note the same
    * whichever piece it is written with (issue #338, point 2). */
@@ -96,7 +115,7 @@ export function createLanes(ctx: StatePart & TilesPart) {
 
   return {
     groupOf, midiOf, setPendingCollapsed, collapsedIds, groups, allLanes, lanes, laneTops, rowsHeight,
-    rows, offers, marks, pinned, hoverGroup, setHoverGroup, setFocusGroup, focusGroup,
+    rows, laneOf, letters, offers, marks, pinned, hoverGroup, setHoverGroup, setFocusGroup, focusGroup,
   };
 }
 

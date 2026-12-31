@@ -71,6 +71,25 @@ are a drop-down. To change hits that are there:
 With a [selection](#select-copy-and-paste) these change all its hits. Every click, stroke and
 turn of the velocity is one undo step.
 
+### Fast with the keyboard
+
+The arrow keys move between the tiles, also across bar lines. <kbd>Ctrl</kbd>+<kbd>↑</kbd> and
+<kbd>↓</kbd> go by category (crashes, toms, snare …), <kbd>Ctrl</kbd>+<kbd>←</kbd> and
+<kbd>→</kbd> by bar.
+
+A **letter** sets or clears a hit of its drum at the focused tile's time, whatever lane you are on:
+
+| Key | Drum | Key | Drum |
+| --- | --- | --- | --- |
+| <kbd>K</kbd> | kick | <kbd>U</kbd> | high tom |
+| <kbd>S</kbd> | snare | <kbd>I</kbd> | mid tom |
+| <kbd>H</kbd> | closed hi-hat | <kbd>O</kbd> | floor tom |
+| <kbd>J</kbd> | open hi-hat | <kbd>C</kbd> | crash |
+| <kbd>R</kbd> | ride | | |
+
+With <kbd>Shift</kbd> it is an accent, with <kbd>Alt</kbd> a ghost note. The lane names show the
+letters. A drum without a lane gets one with its first hit.
+
 ### Lanes, cursor and resolution
 
 **The grid and the score share the cursor.** A blue line in the grid shows where the score's
@@ -166,8 +185,7 @@ choose *Drums* ([Add a track](/how-to/add-a-track/)).
 - The menu beside the track's name chooses what plays the drums: the SoundFont, the Taktloft Rock
   Kit or a drum plugin (it gets General MIDI drum notes).
   [Mix single drums](/how-to/buses-and-sends/#mix-single-drums) in the mixer.
-- The arrow keys move between the tiles, also across bar lines, <kbd>Esc</kbd> goes back to the
-  score.
+- <kbd>Esc</kbd> goes back to the score.
 - **Resolution** follows zoom in Auto mode. Pick a straight grid from 1/1 to 1/64 or
   triplets from 1/2t to 1/64t. Turning **Snap** off uses the finest writable subdivision.
   Changing the step keeps the notes. Each hit appears as a diamond at its original time.
@@ -234,6 +252,7 @@ straight notes keeps its straight tiles. Switch it with <kbd>T</kbd> if you want
   there stay. <kbd>Shift</kbd>+<kbd>Enter</kbd> and <kbd>Alt</kbd>+<kbd>Enter</kbd> make its hits
   accents or ghost notes, or normal again if they all are; a selection without hits is filled with
   them.
+- To move or repeat the selected hits, see [below](#move-copy-and-repeat).
 - <kbd>Ctrl</kbd>+<kbd>C</kbd> copies the selected hits, <kbd>Ctrl</kbd>+<kbd>X</kbd> cuts them,
   <kbd>Delete</kbd> or <kbd>Backspace</kbd> clears them. Without a selection they work on the
   focused tile.
@@ -244,3 +263,22 @@ straight notes keeps its straight tiles. Switch it with <kbd>T</kbd> if you want
   selected afterwards, ready to paste again further on.
 - A paste, a cut or a clear is one undo step. What you copied stays until you copy again, also
   when you switch to another drum track or song.
+
+### Move, copy and repeat
+
+| To | Mouse (Select and Single) | Keyboard |
+| --- | --- | --- |
+| Move the selection | drag it to another lane or beat | <kbd>Alt</kbd>+arrows |
+| Copy it there | <kbd>Ctrl</kbd>+drag | <kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>Ctrl</kbd>+<kbd>V</kbd> |
+| Repeat it right after itself | drag its right edge as far as you like | <kbd>Ctrl</kbd>+<kbd>D</kbd> |
+
+- Without a selection <kbd>Alt</kbd>+arrows move the focused hit. On a lane's name
+  <kbd>Alt</kbd>+<kbd>↑</kbd> and <kbd>↓</kbd> move the lane.
+- You see where the hits land before you let go of the mouse or <kbd>Alt</kbd>; <kbd>Esc</kbd>
+  takes the move back. Each move is one undo step.
+- The hits move by whole tiles of the chosen resolution and keep their exact place within the
+  tile, their velocity and everything else their notes have. A hit they land on is replaced, all
+  others stay.
+- A triplet moved onto a free beat stays a triplet. Onto a beat that has other hits, each hit goes
+  to the nearest place that beat has (straight or triplet). If two would come together there, they
+  don't move, and a message says so; <kbd>Alt</kbd>+arrows go on to the next place with room.

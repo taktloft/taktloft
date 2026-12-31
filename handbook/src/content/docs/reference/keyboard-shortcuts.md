@@ -202,6 +202,10 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>N</kbd> | Single mode: a click enters a hit, a drag selects ([More](/how-to/enter-drums/#the-drum-grid)) |
 | <kbd>P</kbd> | Paint mode: a drag enters hits on every tile it passes ([More](/how-to/enter-drums/#the-drum-grid)) |
 | <kbd>Alt</kbd>+<kbd>↑</kbd>, <kbd>Alt</kbd>+<kbd>↓</kbd> | Move the focused lane up or down within its group, or the focused group ([More](/how-to/enter-drums/#the-drum-grid)) |
+| <kbd>Alt</kbd>+<kbd>←</kbd>, <kbd>Alt</kbd>+<kbd>→</kbd>, <kbd>Alt</kbd>+<kbd>↑</kbd>, <kbd>Alt</kbd>+<kbd>↓</kbd> | Move the selected hits, or the focused one, by a lane or a tile ([More](/how-to/enter-drums/#move-copy-and-repeat)) |
+| <kbd>Ctrl</kbd>+<kbd>D</kbd> | Repeat the selection right after itself ([More](/how-to/enter-drums/#move-copy-and-repeat)) |
+| <kbd>Ctrl</kbd>+<kbd>←</kbd>, <kbd>Ctrl</kbd>+<kbd>→</kbd>, <kbd>Ctrl</kbd>+<kbd>↑</kbd>, <kbd>Ctrl</kbd>+<kbd>↓</kbd> | Go to the next category or bar ([More](/how-to/enter-drums/#fast-with-the-keyboard)) |
+| <kbd>C</kbd>, <kbd>R</kbd>, <kbd>H</kbd>, <kbd>J</kbd>, <kbd>U</kbd>, <kbd>I</kbd>, <kbd>O</kbd>, <kbd>S</kbd>, <kbd>K</kbd> | Enter a hit of a drum at the focused tile's time: crash, ride, hi-hat, open hi-hat, toms, snare, kick ([More](/how-to/enter-drums/#fast-with-the-keyboard)) |
 | <kbd>Shift</kbd>+<kbd>←</kbd>, <kbd>Shift</kbd>+<kbd>→</kbd>, <kbd>Shift</kbd>+<kbd>↑</kbd>, <kbd>Shift</kbd>+<kbd>↓</kbd> | Select cells ([More](/how-to/enter-drums/#select-copy-and-paste)) |
 | <kbd>Ctrl</kbd>+<kbd>A</kbd> | Select the whole grid ([More](/how-to/enter-drums/#select-copy-and-paste)) |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> | Copy the selected hits ([More](/how-to/enter-drums/#select-copy-and-paste)) |

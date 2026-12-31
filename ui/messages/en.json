@@ -29,6 +29,10 @@
   "cmdGridSelectMode": "Select mode: the mouse only selects (hold: for as long as it is held)",
   "cmdGridSingleMode": "Single mode: a click enters a hit, a drag selects",
   "cmdGridPaintMode": "Paint mode: a drag enters hits on every tile it passes",
+  "cmdGridMoveHits": "Move the selected hits, or the focused one, by a lane or a tile",
+  "cmdGridRepeat": "Repeat the selection right after itself",
+  "cmdGridJump": "Go to the next category or bar",
+  "cmdGridSound": "Enter a hit of a drum at the focused tile's time: crash, ride, hi-hat, open hi-hat, toms, snare, kick",
   "tipGhost": "{keys}+click ghost note",
   "tipVelocity": "{keys} velocity",
   "tipSelectTo": "{keys}+click select up to a tile",
@@ -1577,6 +1581,10 @@
   "tipFineDrag": "{keys}+drag for fine steps",
   "tipRemovePoint": "{keys} remove it",
   "tipDragTiles": "drag to select",
-  "tipTriplets": "{keys} triplets",
+  "tipMoveSelection": "drag to move it",
+  "tipCopySelection": "{keys}+drag to copy",
+  "tipRepeatSelection": "drag its right edge to repeat",
+  "tipDrumLetters": "{keys} drums",
+  "tipMoveHits": "{keys}+arrows move hits",
   "statusGroupSelection": "Selection"
 }
