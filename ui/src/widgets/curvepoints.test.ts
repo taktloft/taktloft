@@ -3,7 +3,7 @@
 
 import { expect, test } from "vitest";
 import type { AutomationData } from "../bridge/automation";
-import { changeOf } from "./writing";
+import { changeOf } from "./curvepoints";
 
 const song = {
   revision: 7,

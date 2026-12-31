@@ -1,22 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Taktloft contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import type { LaneTarget, Rat, Shape } from "../bridge/automation";
+import type { LaneTarget, Shape } from "../bridge/automation";
 import { m } from "../i18n";
-import type { Grid, Knot } from "../widgets/curve";
+import type { Grid } from "../widgets/curve";
+import type { Curve, UiPoint } from "../widgets/curvepoints";
 
-export interface UiPoint extends Knot {
-  /** "" for a point that doesn't exist yet. */
-  id: string;
-  /** Tempo points: the beat's length in whole notes. */
-  unit?: Rat;
-}
+export type { UiPoint };
 
-export interface Row {
+export interface Row extends Curve {
   key: string;
-  kind: "tempo" | "lane";
-  target?: LaneTarget;
-  trackId: string | null;
   laneId: string | null;
   label: string;
   color: string;
