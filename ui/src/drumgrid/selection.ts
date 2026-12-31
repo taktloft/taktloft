@@ -7,13 +7,14 @@
 import { createEffect, createMemo, createSignal, on } from "solid-js";
 import type { DynamicName } from "../bridge/api";
 import { m } from "../i18n";
-import { type Change, type Hit, clearTile, ifEmpty, kindOf, onHit, onTile, opFor, pieceOf, tileChanges } from "./hits";
+import { type Change, type Hit, clearTile, kindOf, onHit, onTile, opFor, pieceOf, tileChanges } from "./hits";
 import { type Selection, type Shown, followed } from "./follow";
 import { HEAD, type Lane, ROW, RULER, STEP_W, type Spot, cellAt, isPlain, tickOf } from "./model";
 import type { StatePart } from "./state";
 import type { TilesPart } from "./tiles";
 import type { CursorPart } from "./cursor";
 import type { LanesPart } from "./lanes";
+import type { LoadingPart } from "./loading";
 import type { WritingPart } from "./writing";
 import { asDone } from "../messagestack";
 
@@ -38,10 +39,10 @@ export interface Box {
 /** One tile as a box. */
 export const boxOf = (s: Spot): Box => ({ r0: s.row, r1: s.row, a0: s.at, a1: s.at });
 
-export function createSelection(ctx: StatePart & TilesPart & CursorPart & LanesPart & WritingPart) {
+export function createSelection(ctx: StatePart & TilesPart & CursorPart & LanesPart & LoadingPart & WritingPart) {
   const {
     dom, props, stepId, grid, active, setActive, shown, track, layouts, level,
-    setLevel, visibleBars, tileAt, midiOf, lanes, laneTops, cellX, reveal, send,
+    setLevel, visibleBars, tileAt, midiOf, lanes, laneTops, cellX, reveal, send, written, isStale, cancelLater, reload,
   } = ctx;
 
   /** Where each bar of the grid starts, in tiles through the whole song and in ticks, and the
@@ -173,11 +174,31 @@ export function createSelection(ctx: StatePart & TilesPart & CursorPart & LanesP
     return row < 0 ? null : boxOf({ row, at });
   }
 
-  function copy(): number {
+  /** The latest copy: a paste waits for it. */
+  let copying: Promise<void> | null = null;
+  /** Copies the selection (or the focused tile); `cut` clears it then. Right after an undo the
+   * grid still shows hits that are gone: it is read again first (#900). */
+  function copy(cut = false): void {
     const box = currentBox();
+    if (!box) return;
+    const take = () => {
+      store(box);
+      if (cut) clearSelected(box);
+    };
+    if (!isStale()) return take();
+    const mine = (copying = (async () => {
+      await written();
+      cancelLater();
+      await reload();
+      take();
+    })().finally(() => {
+      if (copying === mine) copying = null;
+    }));
+  }
+  function store(box: Box): void {
     const t = track();
     const g = grid();
-    if (!box || !t || !g) return 0;
+    if (!t || !g) return;
     const list = lanes().slice(box.r0, box.r1 + 1);
     const hits = hitsIn(box);
     const base = tileTicks(box.a0).start;
@@ -190,7 +211,6 @@ export function createSelection(ctx: StatePart & TilesPart & CursorPart & LanesP
     // The kit's own name for the sound (a new sound's title is a sentence).
     clip.rows = clip.rows.map((r, k) => ({ ...r, name: list[k].piece !== null ? g.pieces[list[k].piece!].name : r.name }));
     props.app.actions.showMessage(m.drumGridCopied({ n: hits.length }), asDone);
-    return hits.length;
   }
 
   /** The change that sets a tile through the song to `hit`, or clears it. */
@@ -202,8 +222,7 @@ export function createSelection(ctx: StatePart & TilesPart & CursorPart & LanesP
   }
 
   /** Clears the hits of the selection (or the focused cell): every note under its tiles. */
-  function clearSelected(): void {
-    const box = currentBox();
+  function clearSelected(box = currentBox()): void {
     if (!box) return;
     const list = lanes();
     const seen = new Set<string>();
@@ -235,9 +254,7 @@ export function createSelection(ctx: StatePart & TilesPart & CursorPart & LanesP
         const where = fromAt(at);
         const cell = layouts()[where.bar]?.cells[where.step];
         if (!cell) continue;
-        // Right after an undo the grid still shows hits that are gone: the engine knows which.
-        if (op === "add") changes.push(ifEmpty(lane, where.bar, cell, { dynamic: level(), accent: false, ghost: false }));
-        else if (hits.length > 0 || all.length === 0) changes.push(...tileChanges(op, lane, where.bar, cell, hits, level(), true));
+        if (op === "add" || hits.length > 0 || all.length === 0) changes.push(...tileChanges(op, lane, where.bar, cell, hits, level(), true));
       }
     });
     void send(changes);
@@ -256,6 +273,7 @@ export function createSelection(ctx: StatePart & TilesPart & CursorPart & LanesP
    * replaced. Each hit goes onto the tile its time falls in (on the tile's start), so another
    * step size or a triplet beat takes it as its grid has it. */
   async function paste(): Promise<void> {
+    if (copying) await copying;
     const box = currentBox();
     const g = grid();
     const t = track();

@@ -62,6 +62,9 @@ describe("the changes to a tile", () => {
       expect(tileChanges(op, lane, 0, cell, [hit()], "mp")).toMatchObject([{ existing: false }]);
       expect(tileChanges(op, lane, 0, cell, [], "mp", true)[0]?.existing).toBeUndefined();
     }
+    for (const [op, there] of [["noAccent", hit({ accent: true })], ["noGhost", hit({ ghost: true })]] as const) {
+      expect(tileChanges(op, lane, 0, cell, [there], "mp")).toMatchObject([{ existing: true }]);
+    }
   });
   it("takes accents and ghost notes back, and only those", () => {
     expect(change("noAccent", [hit({ accent: true, dynamic: "f" }), hit({ at: [5, 16], dynamic: "p" })])).toEqual([hit({ dynamic: "mp" }), hit({ at: [5, 16], dynamic: "p" })]);

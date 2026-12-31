@@ -77,7 +77,7 @@ export function opFor(kind: Kind, hits: readonly GridHit[]): Op {
 }
 
 /** The changes `op` makes to one tile. Adding never touches a hit that is there. A click on a tile
- * asks for its hit also when an undo has just taken it out; with `existing` it stays out. */
+ * asks for an accent or ghost note also when an undo has just taken it out; with `existing` it stays out. */
 export function tileChanges(
   op: Op, lane: Change["lane"], bar: number, cell: BarLayout["cells"][number], hits: readonly GridHit[], level: DynamicName, existing = false,
 ): Change[] {
@@ -86,7 +86,8 @@ export function tileChanges(
   const normal: Hit = { dynamic: level, accent: false, ghost: false };
   switch (op) {
     case "add":
-      return hits.length > 0 ? [] : [onTile(lane, bar, cell, normal)];
+      // Also where the grid shows a hit: right after an undo it may be gone (#897).
+      return [ifEmpty(lane, bar, cell, normal)];
     case "clear":
       return hits.length > 0 ? [clearTile(lane, bar, cell)] : [];
     case "accent":
@@ -94,9 +95,9 @@ export function tileChanges(
     case "ghost":
       return set({ dynamic: "p", accent: false, ghost: true });
     case "noAccent":
-      return hits.filter((h) => h.accent).map((h) => change(h, normal));
+      return hits.filter((h) => h.accent).map((h) => onHit(h, normal));
     case "noGhost":
-      return hits.filter((h) => h.ghost).map((h) => change(h, normal));
+      return hits.filter((h) => h.ghost).map((h) => onHit(h, normal));
   }
 }
 

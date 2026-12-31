@@ -100,10 +100,8 @@ export function createKeys(ctx: StatePart & LanesPart & WritingPart & SelectionP
       event.preventDefault();
       event.stopPropagation();
       if (letter === "c") copy();
-      else if (letter === "x") {
-        copy();
-        clearSelected();
-      } else if (letter === "v") void paste();
+      else if (letter === "x") copy(true);
+      else if (letter === "v") void paste();
       else if (letter === "a") {
         const rows = lanes().length - 1;
         if (rows >= 0) setSelection({ anchor: { row: 0, at: 0 }, head: { row: rows, at: stepStarts().total - 1 } });

@@ -89,6 +89,48 @@ for (const [key, want] of [["Shift+Enter", "0 f>, 4 f>"], ["Alt+Enter", "0 p, 4 
     for (let k = 0; k < 7; k++) await page.keyboard.press("Shift+ArrowRight");
   }
 }
+/** Fills the selection and takes it back; the tile has the focus then, and the grid is behind. */
+async function fillAndUndo() {
+  await bar.locator('[data-fill="1"]').click();
+  await is("filled again", "0 mp, 1 mf, 2 mf, 3 mf, 4 mp, 5 mf, 6 mf, 7 mf");
+  await undoInScore();
+  await (await tile(0)).evaluate((e) => e.focus({ preventScroll: true }));
+}
+await fillAndUndo();
+await bar.locator('[data-shape="beats"]').click();
+await is("a shape right after an undo changes only the hits there are", "0 f>, 4 f>");
+await undoInScore();
+await is("shape: one undo", still);
+await fillAndUndo();
+await page.keyboard.press("Control+x");
+await page.keyboard.press("Control+v");
+await is("cut and paste right after an undo have only the hits there are", still);
+await undoInScore();
+await is("the paste is one undo", "");
+await undoInScore();
+await is("and the cut", still);
+await fillAndUndo();
+await page.keyboard.press("p");
+{
+  const [a, b] = await page.evaluate(() => {
+    const lane = [...document.querySelectorAll(".drumgrid-head")].find((h) => h.querySelector(".drumgrid-lane-name").textContent === "Ride").dataset.lane;
+    return [8, 0].map((step) => {
+      const r = document.querySelector(`.drumgrid-cell[data-lane="${lane}"][data-bar="0"][data-step="${step}"]`).getBoundingClientRect();
+      return [r.x + r.width / 2, r.y + r.height / 2];
+    });
+  });
+  await page.mouse.move(...a);
+  await page.mouse.down();
+  await page.mouse.move(...b);
+  await page.mouse.up();
+}
+await is("a painted stroke right after an undo misses no tile", "0 mp, 1 mf, 2 mf, 3 mf, 4 mp, 5 mf, 6 mf, 7 mf, 8 mf");
+await undoInScore();
+await is("stroke: one undo", still);
+// The grid has caught up: the click on this tile below is on an empty one.
+await until(async () => (await (await tile(5)).getAttribute("aria-pressed")) === "false");
+await (await tile(0)).focus();
+await page.keyboard.press("n");
 for (let k = 0; k < 4; k++) await undoInScore();
 await is("all undone", "");
 // The sound left the kit with its first hit, which the grid shows once edits pause: a hit entered
