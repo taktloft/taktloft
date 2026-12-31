@@ -60,6 +60,7 @@ import { createLoading } from "./loading";
 import { createLanes } from "./lanes";
 import { createArrange } from "./arrange";
 import { createDrag } from "./drag";
+import { createArea } from "./area";
 import { createWriting } from "./writing";
 import { createSelection } from "./selection";
 import { createMoving } from "./moving";
@@ -80,7 +81,7 @@ function DrumGridPanel(props: PanelProps) {
   const c4 = add(c3, createLanes);
   const c5 = add(c4, createArrange);
   const c6 = add(c5, createDrag);
-  const c7 = add(c6, createWriting);
+  const c7 = add(add(c6, createArea), createWriting);
   const c8 = add(c7, createSelection);
   const c9 = add(c8, createMoving);
   const c10 = add(c9, createPointer);

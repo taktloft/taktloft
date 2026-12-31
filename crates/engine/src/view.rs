@@ -395,6 +395,7 @@ impl Engine {
         let mut message = encode_update(&Update {
             flags,
             generation: self.generation,
+            step: self.document.latest_step() as u32,
             timings: Timings {
                 operation,
                 layout,

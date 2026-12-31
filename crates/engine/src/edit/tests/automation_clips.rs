@@ -274,7 +274,13 @@ fn paste_special_leaves_the_automation_alone() {
     let mut engine = automated();
     let wanted = selection(&engine, &[0], 8, 9, 15);
     copy(&mut engine, &wanted);
-    let before = engine.automation();
+    // Its lanes and points; the revision counts the paste.
+    let read = |engine: &Engine| {
+        let mut read: serde_json::Value = serde_json::from_str(&engine.automation()).unwrap();
+        read["revision"].take();
+        read
+    };
+    let before = read(&engine);
     let at = cursor(&engine, 0, 4, 0, Some(0), 0);
     paste_with(
         &mut engine,
@@ -285,7 +291,7 @@ fn paste_special_leaves_the_automation_alone() {
             ..options()
         },
     );
-    assert_eq!(engine.automation(), before);
+    assert_eq!(read(&engine), before);
 }
 
 #[test]

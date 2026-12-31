@@ -44,6 +44,7 @@ const TESTS = {
   "adrian.mjs": { args: ["--demo"], seconds: 19 },
   "audioexport.mjs": { args: ["--demo"], seconds: 15 },
   "audiooutput.mjs": { args: ["--demo", "--fake-audio"], seconds: 10 },
+  "automation-undone.mjs": { args: ["--demo"], seconds: 68 },
   "automation.mjs": { args: ["--demo"], seconds: 32 },
   "bussolo.mjs": { args: ["--demo"], seconds: 31 },
   "scoreautomation.mjs": { args: ["--demo"], seconds: 9 },
@@ -61,6 +62,10 @@ const TESTS = {
   "drumgrid-selection.mjs": { args: ["--demo"], seconds: 14 },
   "drumgrid-shapes.mjs": { args: ["--demo"], seconds: 15 },
   "drumgrid-velocity.mjs": { args: ["--demo"], seconds: 15 },
+  "drumgrid-quick.mjs": { args: ["--demo"], seconds: 20 },
+  "drumgrid-undone-keys.mjs": { args: ["--demo"], seconds: 78, parts: 2 },
+  "drumgrid-undone-lanes.mjs": { args: ["--demo"], seconds: 60 },
+  "drumgrid-undone-mouse.mjs": { args: ["--demo"], seconds: 48 },
   "drumgrid-song.mjs": { args: ["--demo"], seconds: 9 },
   "drumgrid-tracks.mjs": { args: ["--demo"], seconds: 9 },
   "drumgrid-triplets.mjs": { args: ["--demo"], seconds: 15 },
@@ -120,13 +125,16 @@ const TESTS = {
   "uisize.mjs": { args: ["--demo"], seconds: 22 },
   "views.mjs": { own: true, seconds: 38 },
   "voices.mjs": { args: ["--demo"], seconds: 8 },
+  "undoplace.mjs": { args: ["--demo"], seconds: 20 },
   "updates.mjs": { args: ["--demo", "--fake-updates"], seconds: 19 },
 };
 
 // The scripts that aren't tests, and why.
 const NOT_TESTS = {
   "browser.mjs": "helper: starts Chromium for the tests",
+  "edges-inspect.mjs": "helper of edges.mjs",
   "drumgrid-common.mjs": "helper of the drumgrid-*.mjs tests",
+  "drumgrid-undone.mjs": "helper of the drumgrid-undone-*.mjs tests",
   "uitests.mjs": "this runner",
   "importrules.mjs": "the import rules, checked by `npm run build`",
   "import-layers.mjs": "helper of importrules.mjs",

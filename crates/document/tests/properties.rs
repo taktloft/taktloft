@@ -486,6 +486,61 @@ proptest! {
         assert_valid(&document, &"redo");
     }
 
+    /// Faders let go among the edits (#863) are steps like the others: undo and redo go
+    /// through them in order, each step keeps its number and kind, and a fader's step gives
+    /// the values back and never the mute.
+    #[test]
+    fn fader_steps_undo_and_redo_among_the_edits(
+        score in testgen::score(),
+        steps in vec((step(), proptest::option::of((-60.0f32..10.0, -1.0f32..1.0))), 1..=12),
+    ) {
+        let mut document = Document::from_score(score).unwrap();
+        // Mute isn't undone; the scores are compared without it.
+        let state = |document: &Document| {
+            let mut score = document.score().clone();
+            for (_, channel) in &mut score.mixer.channels {
+                channel.mute = false;
+            }
+            score
+        };
+        let master = model::ChannelMix { volume_db: 0.0, pan: 0.0, mute: false, solo: false };
+        document.apply_untracked(Op::SetChannel { track: None, mix: master }).unwrap();
+        let mut states = vec![(state(&document), 0)];
+        for (step, fader) in &steps {
+            let made = if let Some((volume_db, pan)) = *fader {
+                let before = *document.score().mixer.channel(None).unwrap();
+                let mix = model::ChannelMix { volume_db, pan, mute: !before.mute, solo: false };
+                document.apply_untracked(Op::SetChannel { track: None, mix }).unwrap();
+                document.record_levels(None, Some(before.volume_db), Some(before.pan))
+            } else {
+                let op = operation(document.score(), step);
+                op.is_some_and(|op| document.apply(op).is_ok())
+            };
+            if made {
+                prop_assert!(document.latest_step() > states.last().unwrap().1);
+                states.push((state(&document), document.latest_step()));
+            }
+        }
+        let mute = document.score().mixer.channel(None).unwrap().mute;
+        let mut kinds = Vec::new();
+        for pair in states.windows(2).rev() {
+            prop_assert!(document.undo().unwrap());
+            let replay = document.take_replay().unwrap();
+            prop_assert_eq!((replay.step, replay.undone), (pair[1].1, true));
+            prop_assert_eq!(&state(&document), &pair[0].0);
+            prop_assert_eq!(document.latest_step(), pair[0].1);
+            kinds.push(replay.kind);
+        }
+        for pair in states.windows(2) {
+            prop_assert!(document.redo().unwrap());
+            let replay = document.take_replay().unwrap();
+            prop_assert_eq!((replay.step, replay.undone), (pair[1].1, false));
+            prop_assert_eq!(Some(replay.kind), kinds.pop());
+            prop_assert_eq!(&state(&document), &pair[1].0);
+        }
+        prop_assert_eq!(document.score().mixer.channel(None).unwrap().mute, mute);
+    }
+
     #[test]
     fn a_group_or_nothing_that_fails_takes_its_edits_back(
         score in testgen::score(),

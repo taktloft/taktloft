@@ -473,6 +473,7 @@ const ROUTES: &[(&str, &str, &str)] = &[
     ("POST", "/api/tuner/stop", "tuner_stop"),
     ("GET", "/api/mixer", "mixer"),
     ("POST", "/api/mixer", "set_mixer"),
+    ("POST", "/api/mixer/step", "mixer_step"),
     ("GET", "/api/plugins", "plugins"),
     ("POST", "/api/plugins/scan", "rescan_plugins"),
     ("GET", "/api/inserts", "inserts"),

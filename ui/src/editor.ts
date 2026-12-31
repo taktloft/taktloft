@@ -6,6 +6,7 @@
 // Guitar Pro rules (crates/engine/src/edit); this file only says what was asked, at the cursor
 // or on the selection.
 
+import { SONG_CHANGED } from "./bridge/api";
 import { type Action, commandById, digitOf, type Resolved, resolve } from "./input";
 import { m } from "./i18n";
 import { installPasteSpecial } from "./pastespecial";
@@ -210,6 +211,8 @@ export function problemText(code: number, detail: string): string {
       return m.problemSimileRegion();
     case 38:
       return m.problemKeyboardOnly();
+    case SONG_CHANGED:
+      return m.problemSongChanged();
     default:
       return m.problemUnknown({ code: String(code) });
   }
@@ -864,7 +867,7 @@ export function edgeSpeed(at: number, size: number): number {
 /** Whether keys typed at `target` are text: a text field (not a button, checkbox, radio or
  * slider), a text area or editable content. `tagName`, not instanceof: the target may belong
  * to a pop-out window (another realm). */
-function typesText(target: HTMLElement | null): boolean {
+export function typesText(target: HTMLElement | null): boolean {
   if (!target?.tagName) return false;
   if (target.isContentEditable || target.tagName === "TEXTAREA") return true;
   if (target.tagName !== "INPUT") return false;

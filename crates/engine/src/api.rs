@@ -666,6 +666,11 @@ pub struct Changes {
 pub struct InspectorSet {
     pub target: Target,
     pub set: Changes,
+    /// The song's revision the changes were worked out from, if they were: if the song has changed
+    /// since, they are refused (issue #904).
+    #[serde(default)]
+    #[ts(as = "Option<f64>", optional)]
+    pub revision: Option<u64>,
 }
 
 /// A field that can be absent (leave it), `null` (clear it) or a value.
@@ -703,6 +708,11 @@ pub struct HitSet {
 #[serde(rename_all = "camelCase")]
 #[ts(optional_fields = nullable)]
 pub struct DrumGridSet {
+    /// The song's revision the change was worked out from ([`DrumGrid::revision`]): if the song has
+    /// changed since, the write is refused (issue #901).
+    #[serde(default)]
+    #[ts(as = "f64")]
+    pub revision: Option<u64>,
     /// The voice whose hit this changes, if it has one there.
     #[serde(default)]
     pub voice: Option<u8>,
@@ -716,11 +726,6 @@ pub struct DrumGridSet {
     /// `addPiece`.
     #[serde(default)]
     pub midi: Option<u8>,
-    /// Changes a hit the client knows: if the song has none there by now (an undo took it out),
-    /// nothing is written (issue #900).
-    #[serde(default)]
-    #[ts(as = "Option<bool>", optional)]
-    pub existing: bool,
     /// `null` clears the hit.
     #[serde(default)]
     pub hit: Option<HitSet>,
@@ -729,8 +734,7 @@ pub struct DrumGridSet {
     #[serde(default)]
     pub add_piece: Option<u8>,
     /// With `hit: null`: clears every hit of the sound from the step for this long, in whole
-    /// notes (a tile over several notes, issue #338). With a `hit`: sets it only if the sound
-    /// has none there (issue #897).
+    /// notes (a tile over several notes, issue #338).
     #[serde(default)]
     pub span: Option<[u32; 2]>,
 }
@@ -739,6 +743,11 @@ pub struct DrumGridSet {
 #[derive(Clone, Debug, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct DrumGridWrite {
+    /// The song's revision the change was worked out from ([`DrumGrid::revision`]): if the song has
+    /// changed since, the write is refused (issue #901).
+    #[serde(default)]
+    #[ts(as = "f64")]
+    pub revision: Option<u64>,
     pub track: IdText,
     pub step: [u32; 2],
     pub hits: Vec<HitWrite>,
@@ -802,16 +811,10 @@ pub struct HitWrite {
     /// This hit's own step (a cell of a triplet beat), else the write's.
     #[serde(default)]
     pub step: Option<[u32; 2]>,
-    /// As in [`DrumGridSet`].
     #[serde(default)]
     pub span: Option<[u32; 2]>,
-    /// As in [`DrumGridSet`].
-    #[serde(default)]
-    #[ts(as = "Option<bool>", optional)]
-    pub existing: bool,
     /// The hit this one is moved or copied from: it has everything that one's note has (a heavy
-    /// accent, let ring …), with the dynamic, accent and ghost of `hit`. Nothing is written if it is
-    /// gone by then (issue #900).
+    /// accent, let ring …), with the dynamic, accent and ghost of `hit`.
     #[serde(default)]
     pub from: Option<HitFrom>,
 }

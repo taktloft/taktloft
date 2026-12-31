@@ -59,7 +59,8 @@ const NONE_ID: Id = Id {
     counter: 0,
 };
 
-/// Undo or redo; the cursor stays where it was, unless its beat is gone.
+/// Undo or redo; the cursor goes to what changed, which is selected (#863). A change that isn't
+/// in the score leaves the cursor where it was, unless its beat is gone.
 pub(super) fn undo_redo(doc: &mut Document, command: &EditCommand) -> Result<Outcome, Error> {
     // The master bar the cursor is at, to find the bar again if a meter region appears or
     // goes away under it.
@@ -95,7 +96,14 @@ pub(super) fn undo_redo(doc: &mut Document, command: &EditCommand) -> Result<Out
     {
         cursor.beat = None;
     }
-    Ok(Outcome::at(cursor))
+    let mut outcome = Outcome::at(cursor);
+    if let Some(replay) = doc.take_replay() {
+        let place = super::replay::place(doc.score(), &replay, &cursor);
+        outcome.cursor = Some(place.cursor.unwrap_or(cursor));
+        outcome.selection = place.selection.clone();
+        outcome.replay = Some((replay, place));
+    }
+    Ok(outcome)
 }
 
 pub(super) fn perform(

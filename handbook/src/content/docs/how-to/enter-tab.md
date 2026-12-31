@@ -23,7 +23,7 @@ command, and every key is in the [shortcut reference](/reference/keyboard-shortc
 | <kbd>R</kbd> | Rest |
 | <kbd>T</kbd> | Tie to the note before; a new tied note takes its pitch and effects |
 | <kbd>Delete</kbd> | Remove the note (on a rest: the beat) |
-| <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> | Undo / redo; every command is one step |
+| <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> | [Undo / redo](/how-to/undo-and-redo/); every command is one step |
 
 ## Type frets
 

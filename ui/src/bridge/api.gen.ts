@@ -5,7 +5,7 @@
 // Don't edit: change the Rust side and write it again. `./build.sh check` fails when this file
 // is out of date.
 
-import type { NoteValueName, DynamicName, OctaveName, VibratoName, GolpeName, RasgueadoName, ClefName, SimileName, FermataName, PedalName, TargetName, JumpName, TripletFeel, SwingGridName, GrooveTemplateName, DrumGroupId, InstrumentId, CurveShapeName, AutomationTargetName, BendKind, WhammyKind } from "./names.gen";
+import type { NoteValueName, DynamicName, OctaveName, VibratoName, GolpeName, RasgueadoName, StepKind, ClefName, SimileName, FermataName, PedalName, TargetName, JumpName, TripletFeel, SwingGridName, GrooveTemplateName, DrumGroupId, InstrumentId, CurveShapeName, AutomationTargetName, BendKind, WhammyKind } from "./names.gen";
 import type { StylesheetChange, StylesheetJson } from "./stylesheet.gen";
 
 export * from "./names.gen";
@@ -480,6 +480,11 @@ export type Changes = {
 export type InspectorSet = {
   target: Target;
   set: Changes;
+  /**
+   * The song's revision the changes were worked out from, if they were: if the song has changed
+   * since, they are refused (issue #904).
+   */
+  revision?: number;
 };
 
 export type DrumGridRequest = {
@@ -497,6 +502,11 @@ export type HitSet = {
 };
 
 export type DrumGridSet = {
+  /**
+   * The song's revision the change was worked out from (`DrumGrid::revision`): if the song has
+   * changed since, the write is refused (issue #901).
+   */
+  revision: number;
   /** The voice whose hit this changes, if it has one there. */
   voice?: number | null;
   track: IdText;
@@ -510,11 +520,6 @@ export type DrumGridSet = {
    * `addPiece`.
    */
   midi?: number | null;
-  /**
-   * Changes a hit the client knows: if the song has none there by now (an undo took it out),
-   * nothing is written (issue #900).
-   */
-  existing?: boolean;
   /** `null` clears the hit. */
   hit?: HitSet | null;
   /**
@@ -524,8 +529,7 @@ export type DrumGridSet = {
   addPiece?: number | null;
   /**
    * With `hit: null`: clears every hit of the sound from the step for this long, in whole
-   * notes (a tile over several notes, issue #338). With a `hit`: sets it only if the sound
-   * has none there (issue #897).
+   * notes (a tile over several notes, issue #338).
    */
   span?: [number, number] | null;
 };
@@ -545,14 +549,10 @@ export type HitWrite = {
   addPiece?: number | null;
   /** This hit's own step (a cell of a triplet beat), else the write's. */
   step?: [number, number] | null;
-  /** As in `DrumGridSet`. */
   span?: [number, number] | null;
-  /** As in `DrumGridSet`. */
-  existing?: boolean;
   /**
    * The hit this one is moved or copied from: it has everything that one's note has (a heavy
-   * accent, let ring …), with the dynamic, accent and ghost of `hit`. Nothing is written if it is
-   * gone by then (issue #900).
+   * accent, let ring …), with the dynamic, accent and ghost of `hit`.
    */
   from?: HitFrom | null;
 };
@@ -582,6 +582,11 @@ export type HitFrom = {
 
 /** Several hits of the drum grid set or cleared as one undo step (a paste, a cut, Delete). */
 export type DrumGridWrite = {
+  /**
+   * The song's revision the change was worked out from (`DrumGrid::revision`): if the song has
+   * changed since, the write is refused (issue #901).
+   */
+  revision: number;
   track: IdText;
   step: [number, number];
   hits: Array<HitWrite>;
@@ -663,6 +668,42 @@ export type StatusCursor = {
   filled: [number, number];
   /** The bar's time signature on this staff. */
   signature: [number, number];
+};
+
+export type ReplayNote = {
+  id: string;
+  staff: string;
+  bar: string;
+  beat: string;
+  /** The bar's master bar (0-based). */
+  column: number;
+};
+
+/** What an undo or redo did and where (#863); it comes with the update. */
+export type ReplayInfo = {
+  /** The number of the undo step: the one the update of the edit that made it had. */
+  step: number;
+  /** Taken back (undo) or made again (redo). */
+  undone: boolean;
+  kind: StepKind;
+  /**
+   * The value before and after, where the step is one value: a volume in dB, a pan (-1 to
+   * 1), a fret, a capo.
+   */
+  values: [number, number] | null;
+  /**
+   * Whether it changed something in the score, where the cursor is now; else it is a
+   * setting of a track (the cursor is on it), of the mixer or of the song.
+   */
+  inScore: boolean;
+  /** The master bar of the cursor (0-based). */
+  bar: number | null;
+  /** The track it is about (0-based). */
+  track: number | null;
+  /** It is about the master's channel. */
+  master: boolean;
+  /** The notes it selects one by one; empty: the selection's beats or bars. */
+  notes: Array<ReplayNote>;
 };
 
 export type StatusNote = {
@@ -1047,6 +1088,8 @@ export type GridHit = {
 
 /** A drum track's hits on a grid. */
 export type DrumGrid = {
+  /** Counts the song's changes: a write names the revision it was worked out from (issue #901). */
+  revision: number;
   pieces: Array<GridPiece>;
   more: Array<GridSound>;
   /** The lanes saved with the track, in order; null: not set (the standard kit). */
@@ -1064,6 +1107,8 @@ export type DrumGrid = {
 
 /** All automation lanes and what the lane panel draws them on (`Engine::automation`). */
 export type AutomationData = {
+  /** Counts the song's changes: a write names the revision it was worked out from (issue #904). */
+  revision: number;
   /** The length of each master bar in whole notes. */
   bars: Array<[number, number]>;
   barIds: Array<string>;

@@ -35,3 +35,14 @@ export function showEditTab(next: EditTab): void {
     // Only a preference.
   }
 }
+
+let level: EditTab | null = null;
+
+/** The level the cursor is at (a note, or whole bars): the panel changes its tab when it changes.
+ * Null while there is no cursor. */
+export const cursorLevelShown = (): EditTab | null => level;
+
+/** Notes the cursor's level. Alone, without `showEditTab`, the tab shown stays. */
+export function levelShown(now: EditTab | null): void {
+  if (now !== null) level = now;
+}

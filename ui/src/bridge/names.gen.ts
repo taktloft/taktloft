@@ -26,6 +26,10 @@ export type GolpeName = "finger" | "thumb";
 export const RASGUEADO_NAMES = ["ii_1", "mi_1", "mii_1", "mii_2", "pmp_1", "pmp_2", "pei_1", "pei_2", "pai_1", "pai_2", "ami_1", "ami_2", "ppp_1", "amii_1", "amip_1", "eami_1", "eamii_1", "peami_1"] as const;
 export type RasgueadoName = (typeof RASGUEADO_NAMES)[number];
 
+/** What an undo step changed, for its name (#863). */
+export const STEP_KINDS = ["beatProperties", "duration", "insertBeats", "noteEffects", "tie", "pitch", "moveNote", "removeNotes", "deleteBeats", "addNotes", "chord", "simile", "clef", "tempo", "automation", "pan", "volume", "sound", "inserts", "amp", "songInfo", "style", "groove", "section", "barProperties", "timeSignature", "meter", "moveBars", "insertBars", "deleteBars", "capo", "tuning", "drumLanes", "trackProperty", "staves", "instrument", "moveTrack", "addTrack", "removeTrack"] as const;
+export type StepKind = (typeof STEP_KINDS)[number];
+
 /** A clef. */
 export type ClefName = "treble" | "bass" | "alto" | "tenor" | "neutral";
 

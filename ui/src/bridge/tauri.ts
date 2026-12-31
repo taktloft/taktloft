@@ -272,6 +272,10 @@ export class TauriTransport implements Transport {
       metronome: change.metronome ?? null,
     });
   }
+  async mixerStep(track: number | null, before: MixChange): Promise<number | null> {
+    const args = { track, volume: before.volume ?? null, pan: before.pan ?? null, master: before.master ?? null };
+    return ((await this.tauri.core.invoke("mixer_step", args)) as { step: number | null }).step;
+  }
   async plugins(): Promise<PluginList> {
     return JSON.parse((await this.tauri.core.invoke("plugins")) as string) as PluginList;
   }

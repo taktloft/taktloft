@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { DrumGrid as Grid } from "../bridge/api";
-import { type GridHit, applied, clearTile, ifEmpty, kindOf, louder, onHit, onTile, opFor, pieceOf, tileChanges } from "./hits";
+import { type GridHit, applied, clearTile, kindOf, louder, onHit, onTile, opFor, pieceOf, tileChanges } from "./hits";
 
 const hit = (over: Partial<GridHit> = {}): GridHit => ({
   bar: 0, at: [1, 4], piece: 1, voice: 0, dynamic: "mf", accent: false, ghost: false, note: "n", ...over,
@@ -39,12 +39,6 @@ describe("the changes to a tile", () => {
     expect(change("add", [])).toMatchObject([{ at: [2, 8], dynamic: "mp", accent: false, ghost: false }]);
     expect(change("add", [hit()])).toEqual([hit()]);
   });
-  it("fills a tile only if it has no hit, wherever in the tile that is", () => {
-    const fill = (...hits: GridHit[]) => applied(grid(...hits), [ifEmpty(lane, 0, cell, { dynamic: "mp", accent: false, ghost: false })]).hits;
-    expect(fill()).toMatchObject([{ at: [2, 8], dynamic: "mp" }]);
-    for (const there of [hit(), hit({ at: [5, 16] }), hit({ voice: 1 })]) expect(fill(there)).toEqual([there]);
-    for (const beside of [hit({ at: [3, 8] }), hit({ at: [3, 16] }), hit({ piece: 2 }), hit({ bar: 1 })]) expect(fill(beside)).toHaveLength(2);
-  });
   it("clears every hit under the tile and none beside it", () => {
     const beside = [hit({ at: [3, 8] }), hit({ bar: 1 }), hit({ piece: 2 }), hit({ at: [3, 16] })];
     expect(change("clear", [hit(), hit({ at: [5, 16] })])).toEqual([]);
@@ -54,17 +48,6 @@ describe("the changes to a tile", () => {
     const off = hit({ at: [5, 16] });
     expect(change("accent", [off])).toEqual([{ ...off, dynamic: "f", accent: true }]);
     expect(change("ghost", [hit({ accent: true })])).toEqual([hit({ dynamic: "p", ghost: true })]);
-  });
-  it("changes a hit only if the song still has it, but a click asks for it anew", () => {
-    expect(onHit(hit(), { dynamic: "ff" }).existing).toBe(true);
-    for (const op of ["accent", "ghost"] as const) {
-      expect(tileChanges(op, lane, 0, cell, [hit()], "mp", true)).toMatchObject([{ existing: true }]);
-      expect(tileChanges(op, lane, 0, cell, [hit()], "mp")).toMatchObject([{ existing: false }]);
-      expect(tileChanges(op, lane, 0, cell, [], "mp", true)[0]?.existing).toBeUndefined();
-    }
-    for (const [op, there] of [["noAccent", hit({ accent: true })], ["noGhost", hit({ ghost: true })]] as const) {
-      expect(tileChanges(op, lane, 0, cell, [there], "mp")).toMatchObject([{ existing: true }]);
-    }
   });
   it("takes accents and ghost notes back, and only those", () => {
     expect(change("noAccent", [hit({ accent: true, dynamic: "f" }), hit({ at: [5, 16], dynamic: "p" })])).toEqual([hit({ dynamic: "mp" }), hit({ at: [5, 16], dynamic: "p" })]);

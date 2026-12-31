@@ -10,7 +10,7 @@ use model::{DrumGroup, NotePitch, articulation};
 use timing::Rational;
 
 use super::carry::{carry, effects_of};
-use super::cells::{add_sound, clear_span, divide_beat, has_hit, sound_becomes_piece, write_cell};
+use super::cells::{add_sound, clear_span, divide_beat, sound_becomes_piece, write_cell};
 use super::fill::pulse_of;
 use super::{
     Hit, VoiceChoice, drum_staff, lane_json, quotient, step_of, triplets, velocity, voice_beats,
@@ -189,6 +189,7 @@ impl Engine {
             .map(|lanes| lanes.collapsed.iter().map(|g| g.name()).collect())
             .unwrap_or_default();
         Ok(to_json(&DrumGrid {
+            revision: self.revision(),
             pieces,
             more,
             lanes,
@@ -204,6 +205,7 @@ impl Engine {
     pub fn drum_grid_set(&mut self, request: &str) -> Result<Vec<u8>, Error> {
         let started = Instant::now();
         let mut request: DrumGridSet = parse(request)?;
+        self.unchanged_since(request.revision)?;
         let step = step_of(request.step)?;
         let hit = request.hit.as_ref().map(Hit::of).transpose()?;
         let track_id = request.track.id()?;
@@ -240,15 +242,6 @@ impl Engine {
         if request.add_piece.is_none() && usize::from(request.piece) >= kit.len() {
             return Err(Error::Request("the kit has no such sound".into()));
         }
-        let span = request.span.map(step_of).transpose()?;
-        // A hit only for an empty tile, and the tile has one by now (#897).
-        let taken = hit.is_some()
-            && request.add_piece.is_none()
-            && span.is_some_and(|span| has_hit(entry.bar, request.piece, (at, span)));
-        // A hit to change that an undo has taken out since (#900).
-        let undone = request.existing
-            && (request.add_piece.is_some()
-                || voice_with_hit(entry.bar, request.piece, at, request.voice).is_none());
         // The voice that has the hit, else the one new hits of the sound go into (#312).
         let slot = match request.add_piece {
             Some(midi) => VoiceChoice::of(score, staff, kit).voice_for(None, midi),
@@ -268,7 +261,7 @@ impl Engine {
             voice: slot,
         };
         // A hit to clear whose sound has left the kit since the grid was read went with it.
-        let gone = undone || hit.is_none() && request.midi.is_some() && request.add_piece.is_some();
+        let gone = hit.is_none() && request.midi.is_some() && request.add_piece.is_some();
         // A sound the kit lacks joins it, in the same undo step as the hit.
         let added = match request.add_piece {
             None => None,
@@ -304,12 +297,13 @@ impl Engine {
         };
         let piece = added.as_ref().map_or(request.piece, |(_, k, _)| *k as u16);
         let triplet_beats = triplets::has_beats(&entry.time_signature);
+        let span = request.span.map(step_of).transpose()?;
         // A refusal comes before any write: the group stays empty.
         let mut refused = None;
         let result = self.document.group(|doc| {
             // The hit first: a refusal comes before any write, so the kit stays as it was.
             let written = match span {
-                _ if gone || taken => Ok(()),
+                _ if gone => Ok(()),
                 Some(span) if hit.is_none() => {
                     clear_span(doc, track_id, bar_id, (at, span), step, request.piece)
                 }
@@ -375,6 +369,7 @@ impl Engine {
     pub fn drum_grid_write(&mut self, request: &str) -> Result<Vec<u8>, Error> {
         let started = Instant::now();
         let request: DrumGridWrite = parse(request)?;
+        self.unchanged_since(request.revision)?;
         let step = step_of(request.step)?;
         let track_id = request.track.id()?;
         drum_staff(self.document.score(), track_id)?;
@@ -442,15 +437,9 @@ impl Engine {
             }
             // The kit piece each new sound got in this write.
             let mut added: Vec<(u8, u16)> = Vec::new();
-            for (
-                (&(bar_id, index, (piece, midi), hit, add_piece, step, span, wanted), carried),
-                item,
-            ) in writes.iter().zip(&carried).zip(&request.hits)
+            for (&(bar_id, index, (piece, midi), hit, add_piece, step, span, wanted), carried) in
+                writes.iter().zip(&carried)
             {
-                // A hit to move or copy that an undo has taken out since (#900).
-                if item.from.is_some() && carried.is_none() {
-                    continue;
-                }
                 let score = doc.score();
                 let Ok(staff) = drum_staff(score, track_id) else {
                     continue;
@@ -497,10 +486,7 @@ impl Engine {
                     Some(midi) => match added.iter().find(|(m, _)| *m == midi) {
                         Some(&(_, k)) => k,
                         None => {
-                            if hit.is_none()
-                                || item.existing
-                                || model::drums::gm_piece_for(midi).is_none()
-                            {
+                            if hit.is_none() || model::drums::gm_piece_for(midi).is_none() {
                                 continue;
                             }
                             let k = kit.len() as u16;
@@ -509,17 +495,6 @@ impl Engine {
                         }
                     },
                 };
-                // A hit to change that an undo has taken out since (#900).
-                if item.existing && voice_with_hit(entry.bar, piece, at, wanted).is_none() {
-                    continue;
-                }
-                // A hit only for an empty tile, and the tile has one by now (#897).
-                if hit.is_some()
-                    && new_sound.is_none()
-                    && span.is_some_and(|span| has_hit(entry.bar, piece, (at, span)))
-                {
-                    continue;
-                }
                 let slot = match (new_sound, add_piece) {
                     _ if wanted.is_some() && carried.is_some() => wanted.unwrap_or_default(),
                     (Some((midi, _)), _) => choice.voice_for(None, midi),

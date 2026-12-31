@@ -5,21 +5,18 @@
 // after every keystroke).
 
 import { batch, createEffect, on, onCleanup } from "solid-js";
+import type { DrumGrid as Grid } from "../bridge/api";
 import { whenIdle } from "../widgets/edit-sections";
 import { api } from "./api";
 import type { StatePart } from "./state";
 import type { CursorPart } from "./cursor";
 
 export function createLoading(ctx: StatePart & CursorPart) {
-  const { dom, setInspection, stepId, setGrid, shown, followCursor, step, placeCursor } = ctx;
+  const { dom, setInspection, stepId, grid, setGrid, shown, followCursor, step, placeCursor } = ctx;
 
   // Asked again when edits pause, not after every keystroke (see INSPECT_DELAY_MS).
   let cancel: (() => void) | undefined;
-  /** Whether the song has changed (an undo, an edit elsewhere) since the grid was read. */
-  let stale = false;
-  const isStale = () => stale;
   const later = () => {
-    stale = true;
     cancel?.();
     cancel = whenIdle(() => void reload());
   };
@@ -37,7 +34,6 @@ export function createLoading(ctx: StatePart & CursorPart) {
   async function reload(): Promise<void> {
     if (!api || held > 0) return;
     const mine = ++generation;
-    stale = false;
     try {
       const index = shown();
       const found = index === null ? null : await api.inspectTrackBar(index, 0);
@@ -83,10 +79,25 @@ export function createLoading(ctx: StatePart & CursorPart) {
     });
   }
 
+  /** What `work` answers with `on` as the grid, whatever is shown. */
+  function workedOut<T>(on: Grid, work: () => T): T {
+    return batch(() => {
+      const was = grid();
+      setGrid(on);
+      try {
+        return work();
+      } finally {
+        setGrid(was);
+      }
+    });
+  }
+  /** The whole grid of a track, as the song is now. */
+  const read = (id: string) => api!.drumGrid({ track: id, firstBar: 0, bars: 1_000_000, step: step() });
+
   /** Cancels a reload that is waiting for the edits to pause (a reload follows at once). */
   const cancelLater = () => cancel?.();
 
-  return { reload, cancelLater, isStale, hold, release, isHeld };
+  return { reload, read, workedOut, cancelLater, hold, release, isHeld };
 }
 
 export type LoadingPart = ReturnType<typeof createLoading>;

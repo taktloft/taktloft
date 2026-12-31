@@ -5,11 +5,13 @@
 // are views into the received buffer, not copies: they go to the GPU as they are.
 
 // The format's version, flags and item sizes come from the engine's own constants (#376).
+import type { ReplayInfo } from "./api.gen";
 import {
   EDIT_MARKER,
   FLAG_CURSOR,
   FLAG_OFFSETS,
   FLAG_PROBLEM,
+  FLAG_REPLAY,
   FLAG_RESET,
   FLAG_SELECTION,
   FLAG_TITLE,
@@ -29,6 +31,7 @@ export {
   FLAG_PICKUP,
   FLAG_OFFSETS,
   FLAG_PROBLEM,
+  FLAG_REPLAY,
   FLAG_RESET,
   FLAG_SELECTION,
   FLAG_TITLE,
@@ -242,6 +245,10 @@ export interface CursorUpdate {
 export interface Update {
   flags: number;
   generation: number;
+  /** The number of the latest undo step: higher than any before after an edit that made one. */
+  step: number;
+  /** What an undo or redo did, and where (#863). */
+  replay: ReplayInfo | null;
   timings: Timings;
   system: System | null;
   offsets: Float32Array | null;
@@ -324,6 +331,7 @@ export function decodeUpdate(buffer: ArrayBuffer): Update {
   const flags = r.u32();
   const generation = r.u32();
   const timings = { operation: r.f32(), layout: r.f32(), encoding: r.f32(), total: r.f32() };
+  const step = r.u32();
 
   let system: System | null = null;
   if (flags & FLAG_RESET) {
@@ -485,7 +493,8 @@ export function decodeUpdate(buffer: ArrayBuffer): Update {
     problem = { code, detail: r.string() };
   }
   const title = flags & FLAG_TITLE ? r.string() : null;
-  return { flags, generation, timings, system, offsets, systems, systemGap, paper, line, dropped, columns, cursor, selection, problem, title };
+  const replay = flags & FLAG_REPLAY ? (JSON.parse(r.string()) as ReplayInfo) : null;
+  return { flags, generation, step, replay, timings, system, offsets, systems, systemGap, paper, line, dropped, columns, cursor, selection, problem, title };
 }
 
 function decodeSelection(r: Reader): SelectionRef {

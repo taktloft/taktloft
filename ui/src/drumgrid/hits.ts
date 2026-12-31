@@ -15,7 +15,7 @@ export type GridHit = Grid["hits"][number];
 export type Hit = NonNullable<DrumGridSet["hit"]>;
 
 /** One hit set or cleared: `step` and `index` say where in the bar (the engine's), `span` how
- * much a tile covers that is cleared, or that gets a hit only if it has none. */
+ * much a cleared tile covers. */
 export interface Change {
   lane: Pick<Lane, "piece" | "add">;
   bar: number;
@@ -26,8 +26,6 @@ export interface Change {
   /** The voice of the hit that is changed (with `from`: that it is written in): two voices can
    * have the sound at one time. */
   voice?: number | undefined;
-  /** Only if the song still has the hit: right after an undo the grid shows hits that are gone (#900). */
-  existing?: boolean;
   /** The hit this one is moved or copied from: what else its note has goes along. */
   from?: Pick<GridHit, "bar" | "at" | "piece" | "voice">;
 }
@@ -40,10 +38,6 @@ export const pieceOf = (lane: Pick<Lane, "piece" | "add">) => lane.piece ?? (lan
 export const onTile = (lane: Change["lane"], bar: number, cell: BarLayout["cells"][number], hit: Hit): Change => ({
   lane, bar, step: cell.step, index: cell.index, hit,
 });
-/** Sets a hit on a tile's start if the tile has none in the song, whatever the grid shows (#897). */
-export const ifEmpty = (lane: Change["lane"], bar: number, cell: BarLayout["cells"][number], hit: Hit): Change => ({
-  ...onTile(lane, bar, cell, hit), span: [cell.length, TICKS],
-});
 /** Clears every hit under a tile. */
 export const clearTile = (lane: Change["lane"], bar: number, cell: BarLayout["cells"][number]): Change => ({
   lane, bar, step: cell.step, index: cell.index, hit: null, span: [cell.length, TICKS],
@@ -55,7 +49,6 @@ export const onHit = (h: GridHit, change: Partial<Hit>): Change => ({
   step: [1, h.at[1]],
   index: h.at[0],
   voice: h.voice,
-  existing: true,
   hit: { dynamic: h.dynamic, accent: h.accent, ghost: h.ghost, ...change },
 });
 
@@ -76,18 +69,15 @@ export function opFor(kind: Kind, hits: readonly GridHit[]): Op {
   return already ? "noGhost" : "ghost";
 }
 
-/** The changes `op` makes to one tile. Adding never touches a hit that is there. A click on a tile
- * asks for an accent or ghost note also when an undo has just taken it out; with `existing` it stays out. */
+/** The changes `op` makes to one tile. Adding never touches a hit that is there. */
 export function tileChanges(
-  op: Op, lane: Change["lane"], bar: number, cell: BarLayout["cells"][number], hits: readonly GridHit[], level: DynamicName, existing = false,
+  op: Op, lane: Change["lane"], bar: number, cell: BarLayout["cells"][number], hits: readonly GridHit[], level: DynamicName,
 ): Change[] {
-  const change = (h: GridHit, hit: Hit): Change => ({ ...onHit(h, hit), existing });
-  const set = (hit: Hit) => (hits.length > 0 ? hits.map((h) => change(h, hit)) : [onTile(lane, bar, cell, hit)]);
+  const set = (hit: Hit) => (hits.length > 0 ? hits.map((h) => onHit(h, hit)) : [onTile(lane, bar, cell, hit)]);
   const normal: Hit = { dynamic: level, accent: false, ghost: false };
   switch (op) {
     case "add":
-      // Also where the grid shows a hit: right after an undo it may be gone (#897).
-      return [ifEmpty(lane, bar, cell, normal)];
+      return hits.length > 0 ? [] : [onTile(lane, bar, cell, normal)];
     case "clear":
       return hits.length > 0 ? [clearTile(lane, bar, cell)] : [];
     case "accent":
@@ -104,6 +94,10 @@ export function tileChanges(
 /** A dynamic `by` levels louder or softer, within ppp to fff. */
 export const louder = (d: DynamicName, by: number): DynamicName =>
   DYNAMIC_NAMES[Math.max(0, Math.min(DYNAMIC_NAMES.length - 1, DYNAMIC_NAMES.indexOf(d) + by))] ?? d;
+
+/** The revision of a grid that shows changes the engine has not answered yet: nothing is written by
+ * it before the song is read again. */
+export const GUESS = -1;
 
 /** The grid as it will be once `changes` are written, to show them at once. */
 export function applied(grid: Grid, changes: readonly Change[]): Grid {
@@ -132,12 +126,11 @@ export function applied(grid: Grid, changes: readonly Change[]): Grid {
       return Math.abs(t - start) < 1e-9 || (t > start && t < end - 1e-9);
     });
     if (!hit) for (const k of there) hits[k] = null;
-    else if (there.length > 0 && span) continue;
     else if (there.length > 0) hits[there[0]!] = { ...hits[there[0]!]!, ...hit };
     else {
       places.set(key, [...list, hits.length]);
       hits.push({ bar, at, piece, voice: voice ?? from?.voice ?? 0, note: "", ...hit });
     }
   }
-  return { ...grid, hits: hits.filter((h) => h !== null) };
+  return { ...grid, revision: GUESS, hits: hits.filter((h) => h !== null) };
 }

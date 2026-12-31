@@ -3,11 +3,17 @@
 
 //! Operations on a track's channel, effect chain, sound and amp.
 
-use model::Id;
+use model::{ChannelMix, Id};
 
 use super::{Action, Op};
 use crate::mixer;
 use crate::{Document, Error};
+
+/// Names the master's channel in an error.
+const NO_TRACK: Id = Id {
+    origin: 0,
+    counter: 0,
+};
 
 impl Document {
     pub(super) fn perform_sound(&mut self, op: Op) -> Result<(Option<Id>, Action), Error> {
@@ -20,6 +26,29 @@ impl Document {
                 let before = self.score.mixer.channel(track).copied().unwrap_or(mix);
                 mixer::write_channel(&self.store, track, &mix)?;
                 Ok((None, Action::Op(Op::SetChannel { track, mix: before })))
+            }
+            Op::SetLevels {
+                track,
+                volume_db,
+                pan,
+            } => {
+                let Some(before) = self.score.mixer.channel(track).copied() else {
+                    return Err(Error::NotFound("channel", track.unwrap_or(NO_TRACK)));
+                };
+                let mix = ChannelMix {
+                    volume_db: volume_db.unwrap_or(before.volume_db),
+                    pan: pan.unwrap_or(before.pan),
+                    ..before
+                };
+                mixer::write_channel(&self.store, track, &mix)?;
+                Ok((
+                    None,
+                    Action::Op(Op::SetLevels {
+                        track,
+                        volume_db: volume_db.map(|_| before.volume_db),
+                        pan: pan.map(|_| before.pan),
+                    }),
+                ))
             }
             Op::SetChain { track, inserts } => {
                 let before = self.score.mixer.chain(track).to_vec();

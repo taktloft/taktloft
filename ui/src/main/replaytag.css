@@ -1,0 +1,92 @@
+/* SPDX-FileCopyrightText: 2026 Taktloft contributors
+   SPDX-License-Identifier: GPL-3.0-or-later */
+
+/* The place an undo or redo went to (#863): replaytag.ts sets left, top and the ring's size. */
+
+.replay-ring {
+  position: fixed;
+  z-index: 2900;
+  box-sizing: border-box;
+  border: 2px solid var(--primary-text);
+  border-radius: 8px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary-text) 28%, transparent);
+  pointer-events: none;
+  animation: replay-ring 2s ease-in forwards;
+}
+
+@keyframes replay-ring {
+  0%,
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.replay-tag {
+  position: fixed;
+  z-index: 2901;
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 9px;
+  width: max-content;
+  max-width: calc(100vw / var(--ui-zoom, 1) - 8px);
+  max-height: calc(100vh / var(--ui-zoom, 1) - 8px);
+  /* What lies under it can still be clicked; only the button takes the pointer. */
+  pointer-events: none;
+  padding: 5px 6px 5px 10px;
+  overflow: hidden;
+  color: var(--text);
+  background: var(--bg2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 28%);
+  font-size: 12px;
+  zoom: var(--ui-zoom);
+}
+
+.replay-icon {
+  line-height: 0;
+}
+
+.replay-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.replay-text {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.replay-values {
+  font-variant-numeric: tabular-nums;
+}
+
+.replay-values s {
+  color: var(--muted);
+}
+
+.replay-back {
+  padding: 3px 8px;
+  color: var(--primary-text);
+  background: var(--primary-soft);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.replay-back kbd {
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: inherit;
+  font-size: 10px;
+}

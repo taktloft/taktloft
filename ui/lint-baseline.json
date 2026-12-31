@@ -1,9 +1,8 @@
 {
   "src/automation/automation.tsx": {
-    "TS18048": 10,
-    "TS2322": 1,
-    "TS2345": 7,
-    "TS2532": 13,
+    "TS18048": 2,
+    "TS2345": 3,
+    "TS2532": 9,
     "TS2769": 1
   },
   "src/bench.ts": {
@@ -18,10 +17,6 @@
   },
   "src/bridge/tauri.ts": {
     "TS2322": 1
-  },
-  "src/drumgrid/arrange.ts": {
-    "TS2345": 2,
-    "TS2532": 1
   },
   "src/drumgrid/bars.tsx": {
     "TS2532": 5
@@ -50,8 +45,7 @@
     "TS2532": 1
   },
   "src/drumgrid/selection.ts": {
-    "TS18048": 11,
-    "TS2532": 7
+    "TS2532": 3
   },
   "src/drumgrid/tiles.ts": {
     "TS2532": 3
@@ -61,8 +55,7 @@
     "TS2532": 1
   },
   "src/drumgrid/triplets.ts": {
-    "TS18048": 6,
-    "TS2532": 2
+    "TS18048": 6
   },
   "src/editor-api.ts": {
     "TS2345": 1,

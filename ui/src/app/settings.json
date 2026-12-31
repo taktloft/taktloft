@@ -12,6 +12,7 @@
   "groups": [
     {"id": "language", "topic": "general", "title": "settingsLanguage", "docs": "/getting-started/settings/#language"},
     {"id": "updates", "topic": "general", "title": "settingsUpdates", "docs": "/getting-started/settings/#updates", "only": "installed"},
+    {"id": "undo", "topic": "general", "title": "settingsGroupUndo", "docs": "/how-to/undo-and-redo/"},
     {"id": "interface", "topic": "appearance", "title": "settingsGroupInterface", "docs": "/getting-started/settings/#theme"},
     {"id": "score", "topic": "appearance", "title": "settingsGroupScore", "docs": "/getting-started/settings/#score-size-when-a-song-opens"},
     {"id": "output", "topic": "audio", "title": "settingsGroupOutput", "docs": "/getting-started/settings/#audio"},
@@ -33,6 +34,7 @@
     {"id": "language", "group": "language", "label": "settingsLanguage", "hint": "settingsLanguageHint", "default": "system", "shown": "languageSystem"},
     {"id": "checkUpdates", "group": "updates", "label": "settingsCheckUpdates", "hint": "settingsCheckUpdatesHint", "default": true},
     {"id": "prereleases", "group": "updates", "label": "settingsPrereleases", "hint": "settingsPrereleasesHint", "default": false},
+    {"id": "undoMessage", "group": "undo", "label": "settingsUndoMessage", "hint": "settingsUndoMessageHint", "default": true},
     {"id": "theme", "group": "interface", "label": "settingsTheme", "default": "system", "shown": "themeSystem"},
     {"id": "accent", "group": "interface", "label": "settingsAccent", "hint": "settingsAccentHint", "default": "red", "shown": "accentRed"},
     {"id": "uiSize", "group": "interface", "label": "settingsUiSize", "hint": "settingsUiSizeHint", "default": 100, "unit": "%"},

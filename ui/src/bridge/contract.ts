@@ -50,9 +50,13 @@ export interface Config {
 }
 
 /** A write to a lane (`engine::automation::AutomationSet`). A point with an `id` keeps it. */
-export type AutomationSet =
+export type AutomationSet = (
   | { op: "put"; target: LaneTarget; track?: string; points: AutomationPointSet[] }
-  | { op: "remove"; lane: string };
+  | { op: "remove"; lane: string }
+) & {
+  /** The song's revision it was worked out from: refused if the song has changed since (#904). */
+  revision?: number;
+};
 
 export interface AutomationPointSet {
   id?: string;
@@ -159,6 +163,9 @@ export interface Transport {
   mixer(): Promise<MixState>;
   /** Changes the mixer; heard at once while playing. `track` is null for the master. */
   setMixer(track: number | null, change: MixChange): Promise<void>;
+  /** A volume or pan was let go: its change since `before` (one value) becomes an undo step.
+   * The answer is the step's number, null if nothing changed (#863). */
+  mixerStep(track: number | null, before: MixChange): Promise<number | null>;
   /** The installed plugins; the first call starts a scan if there is no list yet. */
   plugins(): Promise<PluginList>;
   /** Scans for plugins again, in the background. */

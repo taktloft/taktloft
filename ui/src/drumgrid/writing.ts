@@ -1,16 +1,20 @@
 // SPDX-FileCopyrightText: 2026 Taktloft contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Writing hits: shown at once, sent to the engine, then read back. A gesture that goes on for a
-// while (a stroke, turning the wheel) shows its changes as it goes and writes them once, as one
+// Writing hits. A gesture says what it does as a plan: a function that works the changes out from
+// the grid. It is worked out on the grid shown, to show the changes at once, and sent with that
+// grid's revision; if the song has changed since (an undo the grid doesn't show yet), the engine
+// refuses it, and the plan is worked out again on the song as it is (issue #901). Then the grid is
+// read back. A gesture that goes on for a while (a stroke, turning the wheel) shows its changes as it goes and writes them once, as one
 // undo step.
 
 import { onCleanup, onMount } from "solid-js";
-import { ProblemError } from "../bridge/api";
+import { type DrumGridSet, type DrumGridWrite, type DrumGrid as Grid, type DynamicName, ProblemError, SONG_CHANGED } from "../bridge/api";
 import { problemText } from "../editor";
 import { asWarning } from "../messagestack";
 import { api } from "./api";
-import { type Change, type GridHit, applied, louder, onHit } from "./hits";
+import { type Change, GUESS, applied, louder, onHit } from "./hits";
+import type { Area, AreaPart } from "./area";
 import { hitId } from "./moves";
 import { TICKS, cellAt } from "./model";
 import type { StatePart } from "./state";
@@ -19,43 +23,90 @@ import type { LoadingPart } from "./loading";
 
 /** How long the velocity keys and the wheel may pause and still make one undo step. */
 const NUDGE_MS = 350;
+/** How often a change is worked out before it is given up: the song changes under it only when
+ * something else than this window edits it. */
+const TRIES = 5;
 
-export function createWriting(ctx: StatePart & CursorPart & LoadingPart) {
-  const { dom, grid, setGrid, track, step, layouts, beatKey, setSession, say, reload, hold, release, isHeld, cancelLater, cursorTo } = ctx;
+/** What a gesture changes, worked out from the grid as it is when it is asked; null: not possible
+ * there. It may be asked more than once. */
+export type Plan = () => Change[] | null;
 
-  /** Writes the changes as one undo step; then the score's cursor goes to `cursor`. `whole`:
-   * if one can't be written, none is. Answers whether they were written. */
-  function send(changes: Change[], cursor?: { bar: number; ticks: number }, whole = false): Promise<boolean> {
-    return (last = write(changes, cursor, whole));
+export function createWriting(ctx: StatePart & CursorPart & LoadingPart & AreaPart) {
+  const { dom, grid, setGrid, track, step, layouts, beatKey, setSession, say, reload, read, workedOut, hold, release, isHeld, cancelLater, cursorTo, hitsOf } = ctx;
+
+  /** Counts the gestures: only the newest shows its changes. */
+  let newest = 0;
+  /** The one way a change gets into the song. `make` works it out on a grid: on `from`, and again
+   * on the song's own as long as the song has changed since. `done` runs before the next edit. */
+  async function change(from: Grid, make: (now: Grid) => DrumGridSet | DrumGridWrite, done: () => void): Promise<void> {
+    const id = track()?.id;
+    if (!api || !id) return;
+    await api.editSong(async (write) => {
+      let now = from;
+      for (let k = 0; k < TRIES; k++) {
+        if (now.revision === GUESS) now = await read(id);
+        if (await write(make(now))) return done();
+        now = { ...now, revision: GUESS };
+      }
+      throw new ProblemError(SONG_CHANGED, "");
+    });
   }
-  let last: Promise<unknown> = Promise.resolve();
-  /** Resolves once the latest write is read back. */
-  const written = () => last;
-  async function write(changes: Change[], cursor: { bar: number; ticks: number } | undefined, whole: boolean): Promise<boolean> {
-    let ok = true;
+
+  /** Resolves once the grid shows the song after the edits under way. */
+  async function caughtUp(): Promise<void> {
+    const id = track()?.id;
+    if (!api || !id) return;
+    await api.editSong(async () => {
+      const now = await read(id);
+      if (!isHeld()) setGrid(now);
+    }).catch(() => undefined);
+  }
+
+  /** Writes what `plan` changes as one undo step; then the score's cursor goes to `cursor`.
+   * `whole`: if one hit can't be written, none is. Answers whether something was written. */
+  async function send(plan: Plan, cursor?: { bar: number; ticks: number }, whole = false): Promise<boolean> {
     flush();
     const g = grid();
     const t = track();
-    const list = changes.filter((c) => c.hit || c.lane.piece !== null);
-    if (!api || !g || !t || list.length === 0) return false;
+    if (!api || !g || !t) return false;
+    const mine = ++newest;
+    const cursorBar = cursor && g.bars[cursor.bar]?.id;
+    let list: Change[] = [];
+    let triplets: Array<[string, number]> = [];
+    let seen = layouts();
+    const work = (now: Grid) => {
+      seen = layouts();
+      const after = workedOut(now, () => {
+        list = (plan() ?? []).filter((c) => c.hit || c.lane.piece !== null);
+        // A hit in a triplet beat keeps the beat a triplet for the session, also once cleared.
+        triplets = list.flatMap((c): Array<[string, number]> => {
+          const layout = layouts()[c.bar];
+          const cell = layout?.cells[cellAt(layout, (c.index * c.step[0] * TICKS) / c.step[1])];
+          const id = now.bars[c.bar]?.id;
+          return id && cell && cell.division > 0 ? [[beatKey(id, cell.beat), cell.division]] : [];
+        });
+        return applied(now, list);
+      });
+      // Not over what a later gesture shows by now.
+      if (mine === newest) setGrid(after);
+    };
     hold();
-    // A hit in a triplet beat keeps the beat a triplet for the session, also once cleared.
-    const triplets = list.flatMap((c): Array<[string, number]> => {
-      const layout = layouts()[c.bar];
-      const cell = layout?.cells[cellAt(layout, (c.index * c.step[0] * TICKS) / c.step[1])];
-      const id = g.bars[c.bar]?.id;
-      return id && cell && cell.division > 0 ? [[beatKey(id, cell.beat), cell.division]] : [];
-    });
-    setGrid(applied(g, list));
-    if (triplets.length > 0) setSession(triplets);
+    work(g);
+    let ok = true;
     try {
-      const hits = list.map(({ lane, bar, step, index, hit, span, voice, existing, from }) => ({
-        bar: g.bars[bar]!.id, step, index, hit, piece: lane.piece ?? 0, midi: g.pieces[lane.piece ?? -1]?.midi ?? null, ...(span ? { span } : {}), ...(voice === undefined ? {} : { voice }), ...(lane.add !== null ? { addPiece: lane.add } : {}), ...(existing && hit ? { existing } : {}),
-        ...(from ? { from: { ...from, bar: g.bars[from.bar]!.id } } : {}),
-      }));
-      // A single hit that can't be written says why; of several, the others are written.
-      if (hits.length === 1 && !whole) await api.setDrumHit({ track: t.id, ...hits[0]! });
-      else await api.writeDrumHits({ track: t.id, step: step(), hits, whole });
+      await change(g, (now) => {
+        // Also when a beat was switched to a triplet for the session meanwhile.
+        if (now !== g || layouts() !== seen) work(now);
+        const hits = list.map(({ lane, bar, step, index, hit, span, voice, from }) => ({
+          bar: now.bars[bar]!.id, step, index, hit, piece: lane.piece ?? 0, midi: now.pieces[lane.piece ?? -1]?.midi ?? null, ...(span ? { span } : {}), ...(voice === undefined ? {} : { voice }), ...(lane.add !== null ? { addPiece: lane.add } : {}),
+          ...(from ? { from: { ...from, bar: now.bars[from.bar]!.id } } : {}),
+        }));
+        const to = { track: t.id, revision: now.revision };
+        // A single hit that can't be written says why; of several, the others are written.
+        return hits.length === 1 && !whole ? { ...to, ...hits[0]! } : { ...to, step: step(), hits, whole };
+      }, () => {
+        if (triplets.length > 0) setSession(triplets);
+      });
     } catch (error) {
       ok = false;
       if (error instanceof ProblemError) say(problemText(error.problem, error.detail), asWarning);
@@ -65,8 +116,9 @@ export function createWriting(ctx: StatePart & CursorPart & LoadingPart) {
     // The grid's own edit is read back at once; edits elsewhere wait for typing to pause.
     cancelLater();
     await reload();
-    if (cursor && !isHeld()) cursorTo(cursor.bar, cursor.ticks);
-    return ok;
+    const bar = grid()?.bars.findIndex((b) => b.id === cursorBar) ?? -1;
+    if (cursor && bar >= 0 && list.length > 0 && !isHeld()) cursorTo(bar, cursor.ticks);
+    return ok && list.length > 0;
   }
 
   /** A gesture that goes on: `show` shows its changes so far, `commit` writes them, `cancel`
@@ -74,18 +126,23 @@ export function createWriting(ctx: StatePart & CursorPart & LoadingPart) {
   function preview() {
     flush();
     const before = grid();
-    let changes: Change[] = [];
+    newest++;
+    let plan: Plan | null = null;
     hold();
     return {
-      show(next: Change[]): void {
-        changes = next;
-        if (before) setGrid(applied(before, changes));
+      /** Answers the changes shown; null if there is no room for them. */
+      show(next: Plan): Change[] | null {
+        if (!before) return null;
+        plan = next;
+        const changes = workedOut(before, next);
+        setGrid(applied(before, changes ?? []));
+        return changes;
       },
       async commit(cursor?: { bar: number; ticks: number }, whole = false): Promise<boolean> {
         release();
         // Written over what was there before: the preview's own hits aren't there twice.
         setGrid(before);
-        if (changes.length > 0) return send(changes, cursor, whole);
+        if (plan) return send(plan, cursor, whole);
         await reload();
         return false;
       },
@@ -98,15 +155,23 @@ export function createWriting(ctx: StatePart & CursorPart & LoadingPart) {
   }
 
   /** Louder and softer, turn by turn: written once they pause. */
-  let burst: { view: ReturnType<typeof preview>; changes: Map<string, Change>; timer: ReturnType<typeof setTimeout> } | null = null;
-  function nudge(hits: readonly GridHit[], by: number): void {
-    const next = hits.filter((h) => louder(h.dynamic, by) !== h.dynamic);
-    if (next.length === 0) return;
-    if (!burst) burst = { view: preview(), changes: new Map(), timer: setTimeout(flush, NUDGE_MS) };
+  let burst: { view: ReturnType<typeof preview>; turns: Array<{ area: Area; by: number }>; timer: ReturnType<typeof setTimeout> } | null = null;
+  function nudge(area: Area, by: number): void {
+    if (!burst) burst = { view: preview(), turns: [], timer: setTimeout(flush, NUDGE_MS) };
     clearTimeout(burst.timer);
     burst.timer = setTimeout(flush, NUDGE_MS);
-    for (const h of next) burst.changes.set(hitId(h), onHit(h, { dynamic: louder(h.dynamic, by) }));
-    burst.view.show([...burst.changes.values()]);
+    const { turns, view } = burst;
+    turns.push({ area, by });
+    view.show(() => {
+      // One turn after the other: a hit at the loudest level goes down with the next turn back.
+      const levels = new Map<string, DynamicName>();
+      const hits = turns.flatMap((t) => hitsOf(t.area).map((h) => {
+        levels.set(hitId(h), louder(levels.get(hitId(h)) ?? h.dynamic, t.by));
+        return h;
+      }));
+      const each = new Map(hits.map((h) => [hitId(h), h] as const));
+      return [...each].flatMap(([id, h]) => (levels.get(id) === h.dynamic ? [] : [onHit(h, { dynamic: levels.get(id)! })]));
+    });
   }
   /** Writes the velocity changes that are still waiting. */
   function flush(): void {
@@ -134,7 +199,7 @@ export function createWriting(ctx: StatePart & CursorPart & LoadingPart) {
     });
   });
 
-  return { send, written, preview, nudge, flush };
+  return { send, change, caughtUp, preview, nudge, flush };
 }
 
 export type WritingPart = ReturnType<typeof createWriting>;

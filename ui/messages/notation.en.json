@@ -32,6 +32,7 @@
   "problemSimileLast": "A double simile sign needs this bar and the one after it.",
   "problemSimileRegion": "The track has a time signature of its own here, so a simile sign can't stand in this bar.",
   "problemKeyboardOnly": "Guitars, basses and drums have no sustain pedal and no piano fingering.",
+  "problemSongChanged": "The song kept changing meanwhile: the hits stay as they are. Please try again.",
   "tupletSextuplet": "Sextuplet (6 in the time of 4)",
   "tupletOther": "Any tuplet, also inside another one",
   "tupletActual": "Notes in the tuplet",

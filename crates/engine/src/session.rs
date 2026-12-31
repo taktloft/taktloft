@@ -4,9 +4,10 @@
 //! The state of the song as a file and a session: unsaved changes, the journal, blobs, native
 //! extras, and the mixer settings the engine keeps for the player.
 
+use crate::edit::Problem;
 use crate::{Engine, Error, JournalEvent, NativeExtras};
 
-/// Which sounds and chains of the mixer changed ([`Engine::take_mixer_changed`]); a track can
+/// Which sounds, chains and levels of the mixer changed ([`Engine::take_mixer_changed`]); a track can
 /// be named twice.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct MixerChanges {
@@ -14,6 +15,13 @@ pub struct MixerChanges {
     pub sounds: Vec<model::Id>,
     /// The tracks (`None`: the master) with another chain.
     pub chains: Vec<Option<model::Id>>,
+    /// The tracks (`None`: the master) with another volume or pan (#863).
+    pub levels: Vec<Option<model::Id>>,
+}
+
+/// A channel's volume and pan.
+fn levels(mixer: &model::Mixer, track: Option<model::Id>) -> Option<(f32, f32)> {
+    mixer.channel(track).map(|c| (c.volume_db, c.pan))
 }
 
 impl Engine {
@@ -25,6 +33,16 @@ impl Engine {
     /// Counts the changes made since the song was opened ([`Engine::mark_saved`]).
     pub fn revision(&self) -> u64 {
         self.revision
+    }
+
+    /// Refuses a change worked out from an older state of the song (issues #901, #904).
+    pub(crate) fn unchanged_since(&self, revision: Option<u64>) -> Result<(), Error> {
+        match revision {
+            Some(known) if known != self.revision() => {
+                Err(Error::Rejected(Problem::SongChanged, String::new()))
+            }
+            _ => Ok(()),
+        }
     }
 
     /// The song was saved as of `revision` (from [`Engine::revision`], taken when the save
@@ -215,8 +233,23 @@ impl Engine {
         self.join_after = on.then(|| self.document.steps_recorded());
     }
 
-    /// The sounds and chains that an edit (an undo or a redo) changed since the last call: the
-    /// host then gives the player the song's (`player::Session::sync_sounds`, `sync_amps`).
+    /// Notes a change of a channel's volume or pan as an undo step, after it was made (a fader
+    /// was let go, #863): `volume_db` and `pan` are the values before it. Answers with the
+    /// step's number, or `None` if nothing changed.
+    pub fn record_levels(
+        &mut self,
+        track: Option<model::Id>,
+        volume_db: Option<f32>,
+        pan: Option<f32>,
+    ) -> Option<u64> {
+        self.document
+            .record_levels(track, volume_db, pan)
+            .then(|| self.document.latest_step())
+    }
+
+    /// The sounds, chains and levels that an edit (an undo or a redo) changed since the last
+    /// call: the host then gives the player the song's (`player::Session::sync_sounds`,
+    /// `sync_amps`, `sync_levels`).
     /// Only these, so what the player has just changed on other tracks stays (#859).
     pub fn take_mixer_changed(&mut self) -> Option<MixerChanges> {
         if !std::mem::take(&mut self.mixer_changed) {
@@ -233,6 +266,12 @@ impl Engine {
                 .collect(),
             chains: chains
                 .filter(|id| before.chain(*id) != now.chain(*id))
+                .collect(),
+            levels: now
+                .channels
+                .iter()
+                .map(|(id, _)| *id)
+                .filter(|id| levels(&before, *id) != levels(now, *id))
                 .collect(),
         })
     }

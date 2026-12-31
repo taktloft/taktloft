@@ -13,6 +13,7 @@ mod paste_convert;
 mod paste_drums;
 mod paste_fill;
 mod paste_special;
+mod replays;
 mod sections;
 mod shifting;
 mod single_notes;

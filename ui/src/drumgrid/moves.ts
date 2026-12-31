@@ -112,7 +112,7 @@ export function landingChanges(grid: Grid, line: Line, list: readonly Landing[],
         const lies = (h: GridHit) => h.piece === pieceOf(l.lane) && h.voice !== voice && Math.abs(tickOf(h) - index * size) < EPS;
         clears.push(...there.filter(lies).map((h) => ({ ...onHit(h, {}), hit: null })));
       }
-      sets.push({ ...onHit(l.hit, {}), lane: l.lane, bar: k, step: [1, d], index, voice: own ? voice : undefined, existing: false, from: { bar: from, at, piece, voice } });
+      sets.push({ ...onHit(l.hit, {}), lane: l.lane, bar: k, step: [1, d], index, voice: own ? voice : undefined, from: { bar: from, at, piece, voice } });
     }
   }
   return [...clears, ...sets];

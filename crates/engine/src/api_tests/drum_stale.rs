@@ -1,131 +1,102 @@
 // SPDX-FileCopyrightText: 2026 Taktloft contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Writes of a drum grid that was read before the last undo: what the song has decides.
+//! Writes worked out from a drum grid that was read before the song changed (issue #901).
 
-use super::drum_grid::{drum_track, engine_kit, grid};
+use super::drum_grid::{drum_track, grid};
 use super::*;
+use crate::edit::Problem;
 
-/// A hit with a span is for an empty tile (issue #897): what the song has decides, not what the
-/// grid still shows.
+/// A change names the revision it was worked out from: after any edit, undo or redo since, it is
+/// refused and nothing changes; with the song's own revision (or none) it is written.
 #[test]
-fn a_fill_leaves_the_hits_that_are_there() {
+fn a_write_from_an_older_state_is_refused() {
     let mut engine = Engine::demo();
     let (track, _) = drum_track(&engine);
     let bar = engine.document().score().master_bars[0].id.to_string();
-    // A sound the kit lacks, so the bar has none of it; it joins with the first hit.
-    let item = |step: [u32; 2], index: u32, level: &str, span: Option<[u32; 2]>| {
-        json!({"track": track, "bar": bar, "step": step, "index": index, "piece": 0, "midi": 51,
-            "hit": {"dynamic": level}, "span": span})
+    let read = |engine: &Engine| grid(engine, &track, [1, 16]);
+    let hit = |level: &str| json!({"bar": bar, "step": [1, 16], "index": 3, "piece": 0, "midi": 51, "hit": {"dynamic": level}});
+    let one = |revision: &Value, level: &str| {
+        let mut item = hit(level);
+        item["track"] = json!(track);
+        item["revision"] = revision.clone();
+        item.to_string()
     };
-    let rides = |engine: &Engine| -> Vec<(u64, String)> {
-        let g = grid(engine, &track, [1, 16]);
-        let mut found: Vec<(u64, String)> = g["hits"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|h| {
-                let piece = usize::try_from(h["piece"].as_u64().unwrap()).unwrap();
-                h["bar"] == 0 && g["pieces"][piece]["midi"] == 51
-            })
-            .map(|h| {
-                let at = h["step"].as_u64().unwrap();
-                (at, h["dynamic"].as_str().unwrap().to_owned())
-            })
-            .collect();
-        found.sort();
-        found
+    let several = |revision: &Value, hits: Vec<Value>| {
+        json!({"track": track, "revision": revision, "step": [1, 16], "hits": hits}).to_string()
     };
-    let want = |list: &[(u64, &str)]| -> Vec<(u64, String)> {
-        list.iter().map(|&(at, l)| (at, l.to_owned())).collect()
+    let refused = |result: Result<Vec<u8>, Error>| {
+        matches!(result, Err(Error::Rejected(Problem::SongChanged, _)))
     };
-    let first = item([1, 16], 3, "p", None);
-    engine.drum_grid_set(&first.to_string()).unwrap();
-    assert_eq!(rides(&engine), want(&[(3, "p")]));
 
-    // Eighth tiles: the second has the hit, off its start.
-    let tile = |index| item([1, 8], index, "f", Some([1, 8]));
-    let fill = json!({"track": track, "step": [1, 8], "hits": [tile(0), tile(1), tile(2)]});
-    engine.drum_grid_write(&fill.to_string()).unwrap();
-    assert_eq!(rides(&engine), want(&[(0, "f"), (3, "p"), (4, "f")]));
-    undo(&mut engine);
-    assert_eq!(rides(&engine), want(&[(3, "p")]));
+    let first = read(&engine)["revision"].clone();
+    // Reading changes nothing, nor does a write of nothing: no undo step, the same revision.
+    engine.drum_grid_write(&several(&first, vec![])).unwrap();
+    assert_eq!(read(&engine)["revision"], first);
+    assert!(!engine.document().can_undo());
 
-    // The same for a single one; without a span the hit is set as ever.
-    engine.drum_grid_set(&tile(1).to_string()).unwrap();
-    assert_eq!(rides(&engine), want(&[(3, "p")]));
-    engine.drum_grid_set(&tile(2).to_string()).unwrap();
-    assert_eq!(rides(&engine), want(&[(3, "p"), (4, "f")]));
-    let louder = item([1, 16], 3, "ff", None);
-    engine.drum_grid_set(&louder.to_string()).unwrap();
-    assert_eq!(rides(&engine), want(&[(3, "ff"), (4, "f")]));
-}
-
-/// Changing, moving or copying a hit that an undo has taken out does not bring it back (issue #900).
-#[test]
-fn an_edit_of_a_hit_that_is_gone_writes_nothing() {
-    let mut engine = Engine::demo();
-    let (track, track_index) = drum_track(&engine);
-    let kit = engine_kit(&engine, track_index);
-    let bar = engine.document().score().master_bars[0].id.to_string();
-    let before = grid(&engine, &track, [1, 16]);
-    // A sound the kit lacks (its number is gone too) and one it has, on a step without it.
-    let known = &before["pieces"][0];
-    let free = (0..16u64)
-        .find(|k| {
-            let hits = before["hits"].as_array().unwrap();
-            !hits
-                .iter()
-                .any(|h| h["bar"] == 0 && h["piece"] == 0 && h["step"] == *k)
-        })
-        .unwrap();
-    for (piece, midi) in [
-        (json!(kit.len()), json!(51)),
-        (json!(0), known["midi"].clone()),
-    ] {
-        let hit = |index: u64, more: Value| {
-            let mut item = json!({"track": track, "bar": bar, "step": [1, 16], "index": index,
-                "piece": piece, "midi": midi, "voice": 0, "hit": {"dynamic": "ff"}});
-            for (key, value) in more.as_object().unwrap() {
-                item[key] = value.clone();
-            }
-            item
-        };
-        let several =
-            |item: &Value| json!({"track": track, "step": [1, 16], "hits": [item]}).to_string();
-        let change = hit(free, json!({"existing": true}));
-        let from = json!({"bar": bar, "at": [free, 16], "piece": piece, "voice": 0});
-        let moved = hit(free, json!({"from": from}));
-        engine.drum_grid_set(&change.to_string()).unwrap();
-        engine.drum_grid_write(&several(&change)).unwrap();
-        engine.drum_grid_write(&several(&moved)).unwrap();
-        assert_eq!(grid(&engine, &track, [1, 16]), before);
-        assert_eq!(engine_kit(&engine, track_index), kit);
-
-        // Once it is there, both reach it, whatever voice they name.
-        for voice in [0, 1] {
-            let set = hit(free, json!({"hit": {"dynamic": "p"}}));
-            let there = hit(free, json!({"existing": true, "voice": voice}));
-            for write in [false, true] {
-                engine.drum_grid_set(&set.to_string()).unwrap();
-                if write {
-                    engine.drum_grid_write(&several(&there)).unwrap();
-                } else {
-                    engine.drum_grid_set(&there.to_string()).unwrap();
-                }
-                let now = grid(&engine, &track, [1, 16]);
-                let own: Vec<&Value> = now["hits"]
-                    .as_array()
-                    .unwrap()
-                    .iter()
-                    .filter(|h| h["bar"] == 0 && h["piece"] == piece && h["step"] == free)
-                    .collect();
-                assert_eq!(own.len(), 1);
-                assert_eq!(own[0]["dynamic"], "ff");
-                undo(&mut engine);
-                undo(&mut engine);
-                assert_eq!(grid(&engine, &track, [1, 16]), before);
-            }
+    engine.drum_grid_set(&one(&first, "p")).unwrap();
+    let mut known = vec![first];
+    for step in 0..3 {
+        let now = read(&engine);
+        for old in &known {
+            assert_ne!(&now["revision"], old);
+            assert!(refused(engine.drum_grid_set(&one(old, "ff"))));
+            assert!(refused(
+                engine.drum_grid_write(&several(old, vec![hit("ff")]))
+            ));
+            assert!(refused(engine.drum_grid_write(&several(old, vec![]))));
+        }
+        assert_eq!(read(&engine), now);
+        known.push(now["revision"].clone());
+        match step {
+            0 => undo(&mut engine),
+            1 => redo(&mut engine),
+            _ => {}
         }
     }
+    let now = read(&engine)["revision"].clone();
+    engine
+        .drum_grid_write(&several(&now, vec![hit("ff")]))
+        .unwrap();
+    engine.drum_grid_set(&one(&Value::Null, "f")).unwrap();
+}
+
+/// So are a change of an automation lane and one of a track's lanes or the tempo that name an
+/// older revision (issue #904).
+#[test]
+fn an_automation_or_inspector_write_from_an_older_state_is_refused() {
+    let mut engine = Engine::demo();
+    let (track, _) = drum_track(&engine);
+    let score = engine.document().score();
+    let bar = score.master_bars[0].id.to_string();
+    let staff = score.tracks[0].staves[0].id.to_string();
+    let read = |engine: &Engine| -> Value { serde_json::from_str(&engine.automation()).unwrap() };
+    let put = |revision: &Value, value: f64| {
+        json!({"op": "put", "revision": revision, "target": "masterVolume",
+            "points": [{"bar": 0, "offset": [0, 1], "value": value}]})
+        .to_string()
+    };
+    let lanes = |revision: &Value| {
+        json!({"target": {"cursor": {"staff": staff, "bar": bar, "voice": 0, "beat": null, "string": 255}},
+            "revision": revision, "set": {"track": {"track": track, "drumLanes": [{"midi": 36}]}}})
+        .to_string()
+    };
+    let refused = |result: Result<Vec<u8>, Error>| {
+        matches!(result, Err(Error::Rejected(Problem::SongChanged, _)))
+    };
+
+    let first = read(&engine)["revision"].clone();
+    engine.automation_set(&put(&first, -3.0)).unwrap();
+    undo(&mut engine);
+    let now = read(&engine);
+    assert_ne!(now["revision"], first);
+    assert!(refused(engine.automation_set(&put(&first, -6.0))));
+    assert!(refused(engine.inspect_set(&lanes(&first))));
+    assert_eq!(read(&engine), now);
+    engine.inspect_set(&lanes(&now["revision"])).unwrap();
+    assert!(refused(engine.automation_set(&put(&now["revision"], -6.0))));
+    // Without a revision nothing is checked.
+    engine.automation_set(&put(&Value::Null, -6.0)).unwrap();
+    engine.inspect_set(&lanes(&Value::Null)).unwrap();
 }

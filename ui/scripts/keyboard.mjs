@@ -170,7 +170,7 @@ await check("Delete frees the A string", () => press("Delete", "Delete", 0, 46),
 await check("↓ back to the low E", withKeys(ARROW_DOWN, 0), { fret: 5, string: 0 });
 await check("Alt+↑ moves it to the open A string, the cursor along", withKeys(ARROW_UP, ALT), { fret: 0, string: 1 });
 await check("Alt+↓ moves it back to fret 5", withKeys(ARROW_DOWN, ALT), { fret: 5, string: 0 });
-await check("Ctrl+Z undoes the move", () => press("z", "KeyZ", CTRL, 90), { fret: null, string: 0 });
+await check("Ctrl+Z undoes the move, the cursor on the note", () => press("z", "KeyZ", CTRL, 90), { fret: 0, string: 1 });
 await check("Ctrl+Z undoes the other move", () => press("z", "KeyZ", CTRL, 90), { fret: 5, string: 0 });
 
 // #101: the browser keys and the page's context menu are blocked (preventDefault in a capture

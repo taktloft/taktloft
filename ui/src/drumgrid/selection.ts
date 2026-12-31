@@ -14,7 +14,7 @@ import type { StatePart } from "./state";
 import type { TilesPart } from "./tiles";
 import type { CursorPart } from "./cursor";
 import type { LanesPart } from "./lanes";
-import type { LoadingPart } from "./loading";
+import { type Area, type AreaPart, type Box, boxOf } from "./area";
 import type { WritingPart } from "./writing";
 import { asDone } from "../messagestack";
 
@@ -27,67 +27,16 @@ interface Clip {
   width: number;
   hits: Array<{ row: number; offset: number; hit: Hit }>;
 }
-let clip: Clip | null = null;
+/** The latest copy. A paste takes the one there is when it is asked for; what a copy holds is known
+ * for sure once the song has answered, and a later copy is another one. */
+let copied: { clip: Clip | null } = { clip: null };
 
-/** A rectangle of tiles: lane rows and tiles through the song, both ends included. */
-export interface Box {
-  r0: number;
-  r1: number;
-  a0: number;
-  a1: number;
-}
-/** One tile as a box. */
-export const boxOf = (s: Spot): Box => ({ r0: s.row, r1: s.row, a0: s.at, a1: s.at });
-
-export function createSelection(ctx: StatePart & TilesPart & CursorPart & LanesPart & LoadingPart & WritingPart) {
+export function createSelection(ctx: StatePart & TilesPart & CursorPart & LanesPart & AreaPart & WritingPart) {
   const {
     dom, props, stepId, grid, active, setActive, shown, track, layouts, level,
-    setLevel, visibleBars, tileAt, midiOf, lanes, laneTops, cellX, reveal, send, written, isStale, cancelLater, reload,
+    setLevel, visibleBars, tileAt, hitAt, lanes, laneTops, cellX, reveal, send,
+    stepStarts, tileTicks, atOf, toAt, fromAt, areaOf, spanOf, tilesOf, hitsOf, live,
   } = ctx;
-
-  /** Where each bar of the grid starts, in tiles through the whole song and in ticks, and the
-   * song's tiles. */
-  const stepStarts = createMemo(() => {
-    const starts: number[] = [];
-    const ticks: number[] = [];
-    let n = 0;
-    let t = 0;
-    for (const layout of layouts()) {
-      starts.push(n);
-      ticks.push(t);
-      n += layout.cells.length;
-      t += layout.ticks;
-    }
-    return { starts, ticks, total: n };
-  });
-  /** Where a tile through the song starts and ends, in ticks through the song. */
-  const tileTicks = (at: number) => {
-    const where = fromAt(at);
-    const cell = layouts()[where.bar]?.cells[where.step];
-    const start = (stepStarts().ticks[where.bar] ?? 0) + (cell?.start ?? 0);
-    return { start, end: start + (cell?.length ?? 0) };
-  };
-  /** The tile through the song that a time through the song (ticks) falls in. */
-  function atOf(ticks: number): number {
-    const starts = stepStarts().ticks;
-    let bar = starts.length - 1;
-    while (bar > 0 && starts[bar]! > ticks + 1e-6) bar--;
-    const layout = layouts()[bar];
-    return toAt(bar, layout ? Math.max(0, cellAt(layout, ticks - starts[bar]!)) : 0);
-  }
-  const toAt = (bar: number, stepIndex: number) => (stepStarts().starts[bar] ?? 0) + stepIndex;
-  /** The bar and step of a step through the song. */
-  function fromAt(at: number): { bar: number; step: number } {
-    const starts = stepStarts().starts;
-    let lo = 0;
-    let hi = starts.length - 1;
-    while (lo < hi) {
-      const mid = (lo + hi + 1) >> 1;
-      if (starts[mid] <= at) lo = mid;
-      else hi = mid - 1;
-    }
-    return { bar: lo, step: at - (starts[lo] ?? 0) };
-  }
 
   /** The selection: from where it started (anchor) to where it ends (head), both included. */
   const [selection, setSelected] = createSignal<Selection | null>(null);
@@ -174,43 +123,39 @@ export function createSelection(ctx: StatePart & TilesPart & CursorPart & LanesP
     return row < 0 ? null : boxOf({ row, at });
   }
 
-  /** The latest copy: a paste waits for it. */
-  let copying: Promise<void> | null = null;
-  /** Copies the selection (or the focused tile); `cut` clears it then. Right after an undo the
-   * grid still shows hits that are gone: it is read again first (#900). */
-  function copy(cut = false): void {
+  /** The selection, else the focused cell, as an area. */
+  function currentArea(): Area | null {
     const box = currentBox();
-    if (!box) return;
-    const take = () => {
-      store(box);
-      if (cut) clearSelected(box);
-    };
-    if (!isStale()) return take();
-    const mine = (copying = (async () => {
-      await written();
-      cancelLater();
-      await reload();
-      take();
-    })().finally(() => {
-      if (copying === mine) copying = null;
-    }));
+    return box && areaOf(box);
   }
-  function store(box: Box): void {
+
+  /** Copies the selection (or the focused tile); `cut` clears it then. Copying changes nothing, but
+   * goes the way of the edits: what is copied is what the song has (#901). */
+  async function copy(cut = false): Promise<void> {
+    const area = currentArea();
+    if (!area) return;
+    const mine: typeof copied = { clip: null };
+    copied = mine;
+    await send(() => {
+      mine.clip = taken(area) ?? mine.clip;
+      return cut ? cleared(area) : [];
+    });
+    if (mine.clip) props.app.actions.showMessage(m.drumGridCopied({ n: mine.clip.hits.length }), asDone);
+  }
+  /** What an area holds, to copy it. */
+  function taken(area: Area): Clip | null {
     const t = track();
     const g = grid();
-    if (!t || !g) return;
-    const list = lanes().slice(box.r0, box.r1 + 1);
-    const hits = hitsIn(box);
-    const base = tileTicks(box.a0).start;
-    clip = {
+    const span = spanOf(area);
+    if (!t || !g || !span) return null;
+    const list = area.lanes.map(live);
+    return {
       track: t.id,
-      width: tileTicks(box.a1).end - base,
-      rows: list.map((l) => ({ key: l.key, name: l.title.replace(/^.*: /, ""), midi: midiOf(l.key) })),
-      hits: hits.map((h) => ({ row: h.row - box.r0, offset: h.ticks - base, hit: { dynamic: h.dynamic, accent: h.accent, ghost: h.ghost } })),
+      width: area.to - area.from,
+      // The kit's own name for the sound (a new sound's title is a sentence).
+      rows: list.map((l) => ({ key: l.key, name: l.piece === null ? l.title.replace(/^.*: /, "") : g.pieces[l.piece]!.name, midi: l.midi })),
+      hits: hitsOf(area).map((h) => ({ row: h.row, offset: h.ticks - span.from, hit: { dynamic: h.dynamic, accent: h.accent, ghost: h.ghost } })),
     };
-    // The kit's own name for the sound (a new sound's title is a sentence).
-    clip.rows = clip.rows.map((r, k) => ({ ...r, name: list[k].piece !== null ? g.pieces[list[k].piece!].name : r.name }));
-    props.app.actions.showMessage(m.drumGridCopied({ n: hits.length }), asDone);
   }
 
   /** The change that sets a tile through the song to `hit`, or clears it. */
@@ -221,19 +166,12 @@ export function createSelection(ctx: StatePart & TilesPart & CursorPart & LanesP
     return [hit ? onTile(lane, where.bar, cell, hit) : clearTile(lane, where.bar, cell)];
   }
 
-  /** Clears the hits of the selection (or the focused cell): every note under its tiles. */
-  function clearSelected(box = currentBox()): void {
-    if (!box) return;
-    const list = lanes();
-    const seen = new Set<string>();
-    void send(
-      hitsIn(box).flatMap((h) => {
-        const key = `${h.row}:${h.tile}`;
-        if (seen.has(key)) return [];
-        seen.add(key);
-        return tileChange(list[h.row]!, h.tile, null);
-      }),
-    );
+  /** The changes that clear an area: every note under its tiles. */
+  const cleared = (area: Area): Change[] => tilesOf(area).flatMap((t) => (t.hits.length > 0 ? [clearTile(t.lane, t.bar, t.cell)] : []));
+  /** Clears the hits of the selection (or the focused cell). */
+  function clearSelected(): void {
+    const area = currentArea();
+    if (area) void send(() => cleared(area));
   }
 
   /** Enter on a selection: fills its empty tiles. With Shift or Alt its hits become accents or
@@ -242,22 +180,17 @@ export function createSelection(ctx: StatePart & TilesPart & CursorPart & LanesP
   function fillSelected(keys: { shiftKey: boolean; altKey: boolean }, every = 1): void {
     const box = selected();
     if (!box) return;
+    const area = areaOf(box);
     const kind = kindOf(keys);
-    const all = hitsIn(box);
-    const op = kind === "plain" ? "add" : opFor(kind, all);
-    const byTile = new Map<string, typeof all>();
-    for (const h of all) byTile.set(`${h.row}:${h.tile}`, [...(byTile.get(`${h.row}:${h.tile}`) ?? []), h]);
-    const changes: Change[] = [];
-    lanes().slice(box.r0, box.r1 + 1).forEach((lane, k) => {
-      for (let at = box.a0; at <= box.a1; at += every) {
-        const hits = byTile.get(`${box.r0 + k}:${at}`) ?? [];
-        const where = fromAt(at);
-        const cell = layouts()[where.bar]?.cells[where.step];
-        if (!cell) continue;
-        if (op === "add" || hits.length > 0 || all.length === 0) changes.push(...tileChanges(op, lane, where.bar, cell, hits, level(), true));
-      }
+    const loud = level();
+    void send(() => {
+      const tiles = tilesOf(area);
+      const all = tiles.flatMap((t) => t.hits);
+      const op = kind === "plain" ? "add" : opFor(kind, all);
+      return tiles
+        .filter((t) => (t.at - tiles[0]!.at) % every === 0 && (op === "add" || t.hits.length > 0 || all.length === 0))
+        .flatMap((t) => tileChanges(op, t.lane, t.bar, t.cell, t.hits, loud));
     });
-    void send(changes);
   }
 
   /** The level of new hits; the selection's hits (else the focused tile's, with `focused`) get
@@ -265,7 +198,9 @@ export function createSelection(ctx: StatePart & TilesPart & CursorPart & LanesP
   function chooseLevel(next: DynamicName, focused = false): void {
     setLevel(next);
     const box = focused ? currentBox() : selected();
-    if (box) void send(hitsIn(box).filter((h) => h.dynamic !== next).map((h) => onHit(h, { dynamic: next })));
+    if (!box) return;
+    const area = areaOf(box);
+    void send(() => hitsOf(area).filter((h) => h.dynamic !== next).map((h) => onHit(h, { dynamic: next })));
   }
 
   /** Pastes what was copied at the selection's top left (or the focused cell): over the same
@@ -273,55 +208,69 @@ export function createSelection(ctx: StatePart & TilesPart & CursorPart & LanesP
    * replaced. Each hit goes onto the tile its time falls in (on the tile's start), so another
    * step size or a triplet beat takes it as its grid has it. */
   async function paste(): Promise<void> {
-    if (copying) await copying;
-    const box = currentBox();
-    const g = grid();
+    const area = currentArea();
     const t = track();
-    if (!box || !g || !t) return;
-    if (!clip) {
+    if (!area || !t) return;
+    const from = copied;
+    if (!from.clip) {
       props.app.actions.showMessage(m.drumGridNothingCopied());
       return;
     }
-    const c = clip;
-    const list = lanes();
-    const base = tileTicks(box.a0).start;
-    /** The lane each copied row goes to. */
-    const target = (row: number): Lane | null => {
-      if (c.rows.length === 1) return list[box.r0] ?? null;
-      const r = c.rows[row];
-      if (c.track === t.id) {
-        const same = list.find((l) => l.key === r.key);
-        if (same) return same;
+    /** The rows and the last tile pasted over. */
+    let rowsHit: number[] = [];
+    let first = 0;
+    let last = 0;
+    const plan = () => {
+      const g = grid()!;
+      const c = from.clip!;
+      const span = spanOf(area);
+      rowsHit = [];
+      if (!span) return [];
+      first = atOf(span.from);
+      const list = lanes();
+      const base = tileTicks(first).start;
+      /** The lane each copied row goes to. */
+      const target = (row: number): Lane | null => {
+        if (c.rows.length === 1) return live(area.lanes[0]!);
+        const r = c.rows[row]!;
+        if (c.track === t.id) {
+          const same = list.find((l) => l.key === r.key && l.midi === r.midi);
+          if (same) return same;
+        }
+        const byName = list.find((l) => l.piece !== null && g.pieces[l.piece].name === r.name && g.pieces[l.piece].midi === r.midi);
+        if (byName) return byName;
+        const piece = g.pieces.find((p) => p.name === r.name && p.midi === r.midi) ?? g.pieces.find((p) => p.midi === r.midi && isPlain(p.name));
+        if (piece) return { key: `p${piece.index}`, label: piece.name, title: piece.name, piece: piece.index, midi: piece.midi, group: piece.group, add: null, removable: false };
+        const sound = g.more.find((p) => p.midi === r.midi);
+        return list.find((l) => l.add === r.midi) ?? (sound ? { key: `m${r.midi}`, label: "", title: "", piece: null, midi: r.midi, group: sound.group, add: r.midi, removable: false } : null);
+      };
+      const writes: Change[] = [];
+      last = first;
+      for (let row = 0; row < c.rows.length; row++) {
+        const lane = target(row);
+        if (!lane) continue;
+        const laneRow = list.findIndex((l) => l.key === lane.key);
+        if (laneRow >= 0) rowsHit.push(laneRow);
+        const hits = c.hits.filter((h) => h.row === row);
+        for (let at = first; at < stepStarts().total; at++) {
+          const tile = tileTicks(at);
+          if (tile.start - base >= c.width - 1e-9) break;
+          last = Math.max(last, at);
+          const want = hits.find((h) => h.offset >= tile.start - base - 1e-9 && h.offset < tile.end - base - 1e-9) ?? null;
+          const where = fromAt(at);
+          const there = tileAt(lane, where.bar, where.step);
+          // What is there already stays: pasting a selection over itself changes nothing.
+          const same = want && there?.length === 1 && hitAt(lane, where.bar, where.step);
+          if (same && same.dynamic === want.hit.dynamic && same.accent === want.hit.accent && same.ghost === want.hit.ghost) continue;
+          if (there) writes.push(...tileChange(lane, at, null));
+          if (want) writes.push(...tileChange(lane, at, want.hit));
+        }
       }
-      const byName = list.find((l) => l.piece !== null && g.pieces[l.piece].name === r.name && g.pieces[l.piece].midi === r.midi);
-      if (byName) return byName;
-      const piece = g.pieces.find((p) => p.name === r.name && p.midi === r.midi) ?? g.pieces.find((p) => p.midi === r.midi && isPlain(p.name));
-      if (piece) return { key: `p${piece.index}`, label: piece.name, title: piece.name, piece: piece.index, midi: piece.midi, group: piece.group, add: null, removable: false };
-      const sound = g.more.find((p) => p.midi === r.midi);
-      return list.find((l) => l.add === r.midi) ?? (sound ? { key: `m${r.midi}`, label: "", title: "", piece: null, midi: r.midi, group: sound.group, add: r.midi, removable: false } : null);
+      return writes;
     };
-    const writes: Change[] = [];
-    const rowsHit: number[] = [];
-    let last = box.a0;
-    for (let row = 0; row < c.rows.length; row++) {
-      const lane = target(row);
-      if (!lane) continue;
-      const laneRow = list.findIndex((l) => l.key === lane.key);
-      if (laneRow >= 0) rowsHit.push(laneRow);
-      const hits = c.hits.filter((h) => h.row === row);
-      for (let at = box.a0; at < stepStarts().total; at++) {
-        const tile = tileTicks(at);
-        if (tile.start - base >= c.width - 1e-9) break;
-        last = Math.max(last, at);
-        const want = hits.find((h) => h.offset >= tile.start - base - 1e-9 && h.offset < tile.end - base - 1e-9) ?? null;
-        const where = fromAt(at);
-        if (tileAt(lane, where.bar, where.step)) writes.push(...tileChange(lane, at, null));
-        if (want) writes.push(...tileChange(lane, at, want.hit));
-      }
-    }
-    await send(writes);
+    await send(plan);
     // The pasted area is selected.
-    if (rowsHit.length > 0) setSelection({ anchor: { row: Math.min(...rowsHit), at: box.a0 }, head: { row: Math.max(...rowsHit), at: last } });
+    if (rowsHit.length > 0) setSelection({ anchor: { row: Math.min(...rowsHit), at: first }, head: { row: Math.max(...rowsHit), at: last } });
   }
 
   /** The cell with the tab stop: the active one if it still exists, else the first in view. */
@@ -357,9 +306,9 @@ export function createSelection(ctx: StatePart & TilesPart & CursorPart & LanesP
   }
 
   return {
-    stepStarts, tileTicks, atOf, toAt, fromAt, selection, setSelection, selected, inSelection, selectionBox, spotOf, hitsIn, currentBox, copy,
+    stepStarts, tileTicks, atOf, toAt, fromAt, selection, setSelection, selected, inSelection, selectionBox, spotOf, hitsIn, currentBox, currentArea, copy,
     fillSelected, chooseLevel, clearSelected, paste, tabStop, isTabStop, focusCell, focusBack, selectionsMade: () => made,
   };
 }
 
-export type SelectionPart = ReturnType<typeof createSelection>;
+export type SelectionPart = ReturnType<typeof createSelection> & AreaPart;
