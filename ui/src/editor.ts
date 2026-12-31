@@ -867,7 +867,7 @@ export function edgeSpeed(at: number, size: number): number {
 /** Whether keys typed at `target` are text: a text field (not a button, checkbox, radio or
  * slider), a text area or editable content. `tagName`, not instanceof: the target may belong
  * to a pop-out window (another realm). */
-function typesText(target: HTMLElement | null): boolean {
+export function typesText(target: HTMLElement | null): boolean {
   if (!target?.tagName) return false;
   if (target.isContentEditable || target.tagName === "TEXTAREA") return true;
   if (target.tagName !== "INPUT") return false;

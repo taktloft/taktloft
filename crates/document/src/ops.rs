@@ -385,6 +385,14 @@ pub enum Op {
         track: Option<Id>,
         mix: ChannelMix,
     },
+    /// Sets a channel's volume, pan or both and leaves its mute and solo alone: what undo and
+    /// redo of a fader do (#863, [`Document::record_levels`]). A channel that isn't in the
+    /// mixer is left alone.
+    SetLevels {
+        track: Option<Id>,
+        volume_db: Option<f32>,
+        pan: Option<f32>,
+    },
     /// Sets the plugin inserts of a channel, in processing order. Written with
     /// [`Document::apply_untracked`].
     SetChain {
@@ -816,6 +824,7 @@ impl Document {
             | Op::RemoveAutomationLane { .. }
             | Op::SetAutomationPoints { .. }) => self.perform_tempo(op),
             op @ (Op::SetChannel { .. }
+            | Op::SetLevels { .. }
             | Op::SetChain { .. }
             | Op::SetSound { .. }
             | Op::SetAmp { .. }) => self.perform_sound(op),

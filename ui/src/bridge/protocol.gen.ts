@@ -6,7 +6,7 @@
 // is out of date.
 
 /** The version of the update the engine sends (crates/engine/src/protocol.rs); the decoder refuses any other. */
-export const UPDATE_VERSION = 9;
+export const UPDATE_VERSION = 10;
 
 /** The first byte of an editor command (crates/engine/src/edit/mod.rs). */
 export const EDIT_MARKER = 0xe0;
@@ -40,6 +40,9 @@ export const FLAG_DIRTY = 256;
 
 /** The first bar is a pickup bar: bar numbers start at 0. */
 export const FLAG_PICKUP = 512;
+
+/** What an undo or redo did follows (JSON, `ReplayInfo`). */
+export const FLAG_REPLAY = 1024;
 
 /** Added to a column index: the start of the system that begins with that column (clefs and key signature in the page view). */
 export const START = 0x80000000;

@@ -1,0 +1,23 @@
+/* SPDX-FileCopyrightText: 2026 Taktloft contributors
+   SPDX-License-Identifier: GPL-3.0-or-later */
+
+.m863 { position: fixed; inset: 0; z-index: 4000; pointer-events: none; }
+.m863-ring { position: fixed; border: 2px solid var(--primary-text); border-radius: 8px; box-shadow: 0 0 0 5px color-mix(in srgb, var(--primary-text) 28%, transparent); }
+.m863-tag, .m863-steps { position: fixed; box-sizing: border-box; pointer-events: auto; color: var(--text); background: var(--bg2); border: 1px solid var(--border-strong); border-radius: var(--radius); box-shadow: 0 4px 14px rgb(0 0 0 / 28%); font-size: 12px; max-width: calc(100vw / var(--ui-zoom) - 8px); }
+.m863 .icon, .m863 svg { width: 15px; height: 15px; flex: none; }
+.m863 kbd { font: inherit; font-size: 10px; padding: 0 4px; border: 1px solid var(--border); border-radius: 4px; }
+.m863-tag { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; padding: 5px 6px 5px 10px; }
+.m863-values { font-variant-numeric: tabular-nums; }
+.m863-values s { color: var(--muted); }
+.m863-tag button { padding: 3px 8px; border: 1px solid var(--border); border-radius: 5px; background: var(--primary-soft); color: var(--primary-text); font: inherit; }
+.m863-steps { width: 292px; max-height: calc(100vh / var(--ui-zoom) - 8px); overflow: auto; }
+.m863-steps header { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; padding: 7px 10px; border-bottom: 1px solid var(--border); }
+.m863-steps header span { color: var(--muted); font-size: 11px; }
+.m863-steps ol { list-style: none; margin: 0; padding: 4px; }
+.m863-steps li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 7px; border-radius: 5px; }
+.m863-steps small { color: var(--muted); text-align: right; font-size: 11px; }
+.m863-steps .redo { opacity: 0.6; }
+.m863-steps .now { background: var(--primary-soft); color: var(--primary-text); font-weight: 600; }
+/* Little height: only the step it is at and its neighbours. */
+@media (max-height: 430px) { .m863-steps li:first-child, .m863-steps li:nth-child(n + 5) { display: none; } }
+@media (max-height: 300px) { .m863-steps header span { display: none; } }

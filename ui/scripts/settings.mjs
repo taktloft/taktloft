@@ -69,7 +69,7 @@ const headings = () => page.$$eval(".settings .settings-section h3", (hs) => hs.
 // The panel is narrow for its first frames, and then its topics are a list at the top.
 await page.waitForSelector(".settings .style-nav");
 check("the topics", (await topicNames()).join("|") === "General|Appearance|Audio|Playback|Notation|Status bar|Instruments|Shortcuts", await topicNames());
-check("General first", (await headings()).join("|") === "Language", await headings());
+check("General first", (await headings()).join("|") === "Language|Undo and redo", await headings());
 check("the focus is in the settings", await page.evaluate(() => document.activeElement?.closest(".settings") !== null));
 await page.click("#settings");
 check("the gear closes them", !(await visible()));
@@ -383,7 +383,7 @@ check("in its topic", (await headings()).join("|") === "Interface|Score", await 
 await page.evaluate(() => window.taktloft.settings.focusSetting("shortcuts"));
 await page.waitForFunction(() => document.activeElement?.id === "shortcut-search", null, { timeout: 3000 }).catch(() => undefined);
 check("or at the shortcuts", (await page.evaluate(() => document.activeElement?.id)) === "shortcut-search");
-check("every setting is listed for the search", (await page.evaluate(() => window.taktloft.settings.SETTINGS.map((s) => s.id).join(","))) === "language,checkUpdates,prereleases,theme,accent,uiSize,scoreSize,trackHeaders,outputDevice,outputDriver,outputBuffer,inputDevice,tunerReference,tunerOneString,metronome,metronomeVolume,beatLights,countIn,silentCountIn,countdown,speed,checkBars,checkNotes,statusTips,statusTrack,statusBar,statusBeat,statusNote,statusValue,statusVoice,statusFill,statusBars,statusBeats,statusNotes,statusTracks,statusRange,statusLength,leftHanded,fretNumbers");
+check("every setting is listed for the search", (await page.evaluate(() => window.taktloft.settings.SETTINGS.map((s) => s.id).join(","))) === "language,checkUpdates,prereleases,undoMessage,theme,accent,uiSize,scoreSize,trackHeaders,outputDevice,outputDriver,outputBuffer,inputDevice,tunerReference,tunerOneString,metronome,metronomeVolume,beatLights,countIn,silentCountIn,countdown,speed,checkBars,checkNotes,statusTips,statusTrack,statusBar,statusBeat,statusNote,statusValue,statusVoice,statusFill,statusBars,statusBeats,statusNotes,statusTracks,statusRange,statusLength,leftHanded,fretNumbers");
 
 // ---- Language (#93) -------------------------------------------------------------------------
 

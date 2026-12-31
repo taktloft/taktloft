@@ -43,8 +43,8 @@ tremolo; the message names them if the song uses them.
    <kbd>↓</kbd> by a string, with <kbd>Ctrl</kbd>+<kbd>←</kbd> <kbd>→</kbd> by a bar.
 4. A number on an empty string adds a note; <kbd>Delete</kbd> removes the note under the cursor.
 
-<kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes, <kbd>Ctrl</kbd>+<kbd>Y</kbd> redoes, <kbd>Ctrl</kbd>+<kbd>S</kbd>
-saves. Everything about typing notes, note values, rests and effects is in
+<kbd>Ctrl</kbd>+<kbd>Z</kbd> [undoes](/how-to/undo-and-redo/), <kbd>Ctrl</kbd>+<kbd>Y</kbd>
+redoes, <kbd>Ctrl</kbd>+<kbd>S</kbd> saves. Everything about typing notes, note values, rests and effects is in
 [Enter tab with the keyboard](/how-to/enter-tab/); every key is in the
 [shortcut reference](/reference/keyboard-shortcuts/).
 

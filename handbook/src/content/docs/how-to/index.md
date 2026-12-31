@@ -10,6 +10,7 @@ Each guide here explains one task from start to finish.
 - [Enter tab with the keyboard](/how-to/enter-tab/)
 - [Edit with the mouse](/how-to/edit-with-the-mouse/)
 - [Copy and paste](/how-to/copy-and-paste/)
+- [Undo and redo](/how-to/undo-and-redo/)
 - [Enter drums](/how-to/enter-drums/)
 - [Edit bends](/how-to/edit-bends/)
 - [Chord diagrams](/how-to/chord-diagrams/)

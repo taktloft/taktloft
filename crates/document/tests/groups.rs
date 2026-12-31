@@ -6,7 +6,7 @@
 mod common;
 
 use common::*;
-use document::{Document, Error, Op};
+use document::{Document, Error, Op, StepKind};
 use model::MetaField;
 
 fn document() -> Document {
@@ -76,4 +76,28 @@ fn a_group_or_nothing_that_fails_leaves_no_trace() {
     assert!(d.undo().unwrap());
     assert_eq!(d.score().meta.album, "two");
     assert_read_model_is_current(&d);
+}
+
+/// An undo goes to what it changed (#863): not to what a failed group did.
+#[test]
+fn a_group_or_nothing_that_fails_is_no_undo() {
+    let mut d = document();
+    let failed: Result<(), Error> = d.group_or_nothing(|d| {
+        d.apply(Op::SetMeta {
+            field: MetaField::Album,
+            text: "x".into(),
+        })?;
+        Err(Error::Occupied)
+    });
+    assert!(failed.is_err());
+    assert_eq!((d.latest_step(), d.take_replay()), (0, None));
+    let note = note_ref(d.score(), 0, 0, 0, 0);
+    d.apply(Op::RemoveNote { note }).unwrap();
+    // One that wasn't asked for yet stays.
+    assert!(d.undo().unwrap());
+    let failed: Result<(), Error> = d.group_or_nothing(|_| Err(Error::Occupied));
+    assert!(failed.is_err());
+    let replay = d.take_replay().unwrap();
+    assert_eq!(replay.kind, StepKind::RemoveNotes);
+    assert!(d.redo().unwrap());
 }

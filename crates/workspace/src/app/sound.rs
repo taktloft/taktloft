@@ -555,6 +555,35 @@ pub fn set_mixer(app: &Arc<App>, request: &Request) -> Answer {
     )
 }
 
+/// A fader or pan knob was let go (#863): the change since `volume`, `pan` or (without a
+/// `track`) `master`, the values before it, becomes one undo step. Answers with the step's
+/// number, or null if nothing changed: `{"step": 12}`.
+pub fn mixer_step(app: &Arc<App>, request: &Request) -> Answer {
+    let (track, before) = player::update_from(|name| request.number(name));
+    let (channel, mut player) = app.in_step(|song| match track {
+        None => Some(None),
+        Some(track) => {
+            let tracks = &song.engine.document().score().tracks;
+            tracks.get(track).map(|t| Some(t.id))
+        }
+    })?;
+    // What the player still has to tell the song goes into it first.
+    app.tell_song(&mut player);
+    let step = match channel {
+        None => None,
+        Some(id) => app.with_song(|song| {
+            let volume = if id.is_some() {
+                before.volume_db
+            } else {
+                before.master_db
+            };
+            song.engine.record_levels(id, volume, before.pan)
+        })?,
+    };
+    drop(player);
+    Ok(Reply::Value(serde_json::json!({ "step": step })))
+}
+
 /// The installed plugins that can be inserts as JSON (`player::Catalog::to_json`); the first
 /// call starts scanning in the background if there is no cache.
 pub fn plugins(app: &Arc<App>, _: &Request) -> Answer {

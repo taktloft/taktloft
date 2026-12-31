@@ -98,6 +98,7 @@ pub const COMMANDS: &[Command] = &[
     worker("tuner_stop", sound::tuner_stop),
     worker("mixer", sound::mixer),
     worker("set_mixer", sound::set_mixer),
+    worker("mixer_step", sound::mixer_step),
     worker("plugins", sound::plugins),
     worker("rescan_plugins", sound::rescan_plugins),
     worker("inserts", sound::inserts),

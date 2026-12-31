@@ -22,6 +22,18 @@ import { ViewDraw } from "./draw";
 export const DIGIT_WINDOW_MS = 600;
 
 export abstract class ViewEdits extends ViewDraw {
+  /** Runs before each write in the queue: what the user did before it comes first in the undo
+   * history (a fader's movement, #863). */
+  beforeEdit: () => Promise<void> = () => Promise.resolve();
+
+  /** The cursor and the selection the last edit left: other ones are where the user went. */
+  private left = "";
+
+  /** The cursor and the selection as text, to tell whether they are still the same. */
+  private whereabouts(): string {
+    return JSON.stringify([this.cursor, this.selection]);
+  }
+
   /** Resolves when the edits queued so far are applied. */
   settled(): Promise<void> {
     return this.edits;
@@ -34,7 +46,7 @@ export abstract class ViewEdits extends ViewDraw {
    * caller's.
    */
   queued<T>(work: () => Promise<T>): Promise<T> {
-    const result = this.edits.then(work);
+    const result = this.edits.then(() => this.beforeEdit()).then(work);
     this.edits = result.then(
       () => undefined,
       () => undefined,
@@ -52,14 +64,23 @@ export abstract class ViewEdits extends ViewDraw {
     eventTime: number,
     after?: () => void,
   ): Promise<void> {
+    const asked = this.whereabouts();
     this.edits = this.edits.then(async () => {
+      await this.beforeEdit();
       const command = make();
       if (!command) return;
       const buffer = await this.transport.edit(command instanceof Uint8Array ? command : encodeEdit(command));
       const response = performance.now();
       const update = decodeUpdate(buffer);
+      const now = this.whereabouts();
+      if (update.replay && now !== asked && now !== this.left) {
+        // The user went on (a click) before the undo's answer came: they stay where they went.
+        update.cursor = null;
+        update.selection = null;
+      }
       this.applyEdit(update);
       after?.();
+      this.left = this.whereabouts();
       this.drawNow();
       const drawn = performance.now();
       const frame = await nextFrame();
@@ -182,12 +203,36 @@ export abstract class ViewEdits extends ViewDraw {
     }, performance.now());
   }
 
-  /** Undo or redo (the toolbar buttons and keys). The cursor stays where it is. */
+  /** Undo or redo (the toolbar buttons and keys). The cursor and the selection go to what changed;
+   * `main/replay.ts` shows it. */
   history(code: EditCode.Undo | EditCode.Redo, eventTime: number): Promise<void> {
     return this.enqueue(() => {
       const none: Id = [0, 0, 0];
       const cursor = this.cursorRef() ?? { staff: none, bar: none, voice: 0, beat: null, string: 255 };
       return { code, cursor };
     }, eventTime);
+  }
+
+  /** Brings the cursor and the selection into view after an undo or redo, if they aren't: a
+   * place that can be seen already doesn't move. */
+  async showPlace(): Promise<void> {
+    const cursor = this.cursor;
+    if (!cursor) return;
+    // Its bar, and the one the selection ends in.
+    const ends = this.selection ? [this.selection.anchor.column, this.selection.focus.column] : [];
+    for (const column of new Set([cursor.column, ...ends])) await this.ensureColumn(column);
+    const canvas = this.canvas.getBoundingClientRect();
+    const seen = (whole: boolean) => {
+      const [all, at] = [this.placeBox(), this.placeBox(!whole)];
+      return !!all && !!at && all.left >= canvas.left && all.right <= canvas.right && at.top >= canvas.top && at.bottom <= canvas.bottom;
+    };
+    // Up and down the cursor is enough not to move, which is on the tab where there is one: the
+    // notation above it may be cut off. Once it moves, all of it comes into view.
+    if (!seen(false)) {
+      this.scrollToCursor();
+      if (!seen(true)) this.scrollToStaff(cursor.staff);
+    }
+    this.fetchMissing();
+    this.drawNow();
   }
 }

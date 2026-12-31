@@ -526,6 +526,60 @@ fn everything_at_once_neither_hangs_nor_mixes_the_songs() {
     }
 }
 
+/// A fader let go is an undo step, and undoing it moves the player's fader too, but not its
+/// mute (#863).
+#[test]
+fn a_fader_step_is_undone_in_the_song_and_the_player() {
+    let app = app(true);
+    let mixer = |app: &Arc<App>| value(run(app, "mixer", json!({})).unwrap());
+    let step = |args: Value| value(run(&app, "mixer_step", args).unwrap())["step"].clone();
+    let before = mixer(&app);
+    let (volume, master) = (&before["tracks"][1]["volume"], &before["master"]);
+    assert_eq!(step(json!({"track": 1, "volume": volume})), Value::Null);
+    run(&app, "set_mixer", json!({"track": 1, "volume": -20.0})).unwrap();
+    run(&app, "set_mixer", json!({"track": 1, "volume": -21.0})).unwrap();
+    assert!(step(json!({"track": 1, "volume": volume})).is_u64());
+    run(&app, "set_mixer", json!({"track": 1, "mute": true})).unwrap();
+    run(&app, "set_mixer", json!({"master": -5.0})).unwrap();
+    assert!(step(json!({"master": master})).is_u64());
+    assert_eq!(step(json!({"track": 99, "volume": 1.0})), Value::Null);
+
+    let replay = |undo: bool| {
+        app.with_song(|song| {
+            let document = song.engine.document();
+            let score = document.score();
+            let cursor = engine::edit::CursorRef {
+                staff: score.tracks[0].staves[0].id,
+                bar: score.master_bars[0].id,
+                voice: 0,
+                beat: None,
+                string: 0,
+            };
+            let code = match undo {
+                true => engine::edit::EditCode::Undo,
+                false => engine::edit::EditCode::Redo,
+            };
+            song.engine
+                .edit_v2(&engine::edit::EditCommand::new(code, cursor))
+                .unwrap();
+        })
+        .unwrap();
+        app.follow();
+    };
+    replay(true);
+    assert_eq!(mixer(&app)["master"], *master);
+    assert_eq!(mixer(&app)["tracks"][1]["volume"], -21.0);
+    replay(true);
+    let after = mixer(&app);
+    assert_eq!(after["tracks"][1]["volume"], *volume);
+    assert_eq!(after["tracks"][1]["mute"], true);
+    replay(false);
+    assert_eq!(mixer(&app)["tracks"][1]["volume"], -21.0);
+    let song = app.score().unwrap();
+    let channel = song.mixer.channel(Some(song.tracks[1].id)).unwrap();
+    assert_eq!((channel.volume_db, channel.mute), (-21.0, true));
+}
+
 /// Edits the song with a command of the UI's binary form.
 fn edit(app: &Arc<App>, code: engine::edit::EditCode) {
     let cursor = app

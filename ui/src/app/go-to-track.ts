@@ -14,6 +14,18 @@ export function playingAt(app: AppStore): { bar: number; offset: number } | null
   return playing && status.state === "playing" ? { bar: status.bar, offset: status.offset } : null;
 }
 
+/** Shows a track that is hidden in the score (the others stay as they are). False if there is no
+ * such track. */
+export async function showTrack(app: AppStore, track: number): Promise<boolean> {
+  const tracks = app.state.song.tracks;
+  if (!tracks[track]) return false;
+  if (!tracks[track].shown) {
+    const shown = tracks.flatMap((t, i) => (t.shown || i === track ? [i] : []));
+    await app.actions.showTracks(shown.length === tracks.length ? null : shown);
+  }
+  return true;
+}
+
 /** Puts the cursor on a track and scrolls the score there. A track that is hidden in the
  * score is shown first (the others stay as they are).
  *
@@ -21,11 +33,7 @@ export function playingAt(app: AppStore): { bar: number; offset: number } | null
  * while it plays, so that switching track doesn't throw the user back behind the playhead; the
  * playback isn't touched (#716). When it isn't playing, the cursor stays in the bar it is in. */
 export async function goToTrack(app: AppStore, track: number, bar?: number): Promise<boolean> {
-  const tracks = app.state.song.tracks;
-  if (tracks[track] && !tracks[track].shown) {
-    const shown = tracks.flatMap((t, i) => (t.shown || i === track ? [i] : []));
-    await app.actions.showTracks(shown.length === tracks.length ? null : shown);
-  }
+  await showTrack(app, track);
   app.actions.selectTrack(track);
   const at = bar === undefined ? playingAt(app) : null;
   if (at && (await editorApi().goToPlayhead(track, at.bar, at.offset))) return true;

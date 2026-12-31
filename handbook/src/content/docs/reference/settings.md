@@ -24,6 +24,12 @@ Every setting, by its topic in the [settings](/getting-started/settings/)
 | Check for updates automatically | On | Taktloft looks for a new version when it starts and every few hours, and only tells you. Nothing is installed until you say so. |
 | Also offer pre-releases | Off | Get new features early. Pre-releases are versions like 1.2.0-rc.1 and may still have rough edges. When the official release follows, you get that one. |
 
+**[Undo and redo](/how-to/undo-and-redo/)**
+
+| Setting | Default | What it does |
+|---|---|---|
+| Say what was undone | On | A small message at the place of the change, with the values before and after. Off: the place is only highlighted. |
+
 ## Appearance
 
 **[Interface](/getting-started/settings/#theme)**

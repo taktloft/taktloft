@@ -594,7 +594,7 @@ impl App {
     /// - The tracks changed places (one was added above others, moved or removed, #579): the
     ///   settings follow their tracks, and the music stops (its graph is for the old order).
     /// - An undo or redo changed the song's mixer (an amp's settings, #382; the sound and amp
-    ///   of a track whose instrument changed, #523): the player takes these from the song and
+    ///   of a track whose instrument changed, #523; a fader, #863): the player takes these from the song and
     ///   keeps the rest, which may be newer than the song's.
     fn follow_song(
         &self,
@@ -629,6 +629,7 @@ impl App {
                     let (score, blobs) = *song;
                     player.sync_sounds(&score, &|hash| blobs.get(hash).cloned(), &changes.sounds);
                     player.sync_amps(&score, &changes.chains);
+                    player.sync_levels(&score, &changes.levels);
                 }
             }
         }

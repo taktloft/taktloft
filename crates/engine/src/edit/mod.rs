@@ -62,6 +62,7 @@ pub(crate) mod grace;
 mod lyrics;
 mod paste;
 pub(crate) mod pedal;
+mod replay;
 mod selection;
 pub(crate) mod simile;
 mod staves;
@@ -76,6 +77,7 @@ pub(crate) use clipboard::{copy, musicxml::write as clip_musicxml};
 pub(crate) use cursor::{locate, staff_of};
 pub(crate) use entry::{DYNAMICS, NOTE_VALUES, new_beat, note_at};
 pub use paste::{PasteOptions, PasteWhat};
+pub use replay::Place;
 pub(crate) use selection::{beats_in, master_range, resolve as resolve_selection};
 pub(crate) use targets::{
     beats as target_beats, entry_duration as entry_duration_at, master_index, notes as target_notes,
@@ -389,8 +391,10 @@ pub enum Problem {
 pub struct Outcome {
     /// Where the cursor goes (`None`: the command doesn't say; the UI keeps its own).
     pub cursor: Option<CursorRef>,
-    /// The selection after a paste.
+    /// The selection after a paste, an undo or a redo.
     pub selection: Option<Selection>,
+    /// What an undo or redo did, and where that is.
+    pub replay: Option<(document::Replay, Place)>,
     /// A problem that stopped the command (nothing changed), or informational ones. The
     /// first is sent to the UI, with a detail for the message (a number or a name).
     pub problems: Vec<(Problem, String)>,

@@ -6,7 +6,7 @@
 mod common;
 
 use common::*;
-use document::{Change, Document, Op, Store};
+use document::{Change, Document, Op, StepKind, Store};
 use model::{AmpSpec, ChannelMix, InsertSpec, Mixer, SoundSpec};
 
 fn channel(volume_db: f32) -> ChannelMix {
@@ -249,4 +249,104 @@ fn amp_settings_are_undo_steps_of_their_own() {
     .unwrap();
     assert!(doc.score().mixer.chain(track).is_empty());
     assert_read_model_is_current(&doc);
+}
+
+/// Moving a fader isn't a step; letting it go makes one, which takes the volume or pan back
+/// and leaves mute and solo alone (#863).
+#[test]
+fn a_fader_let_go_is_an_undo_step() {
+    let mut doc = Document::from_score(fixture()).unwrap();
+    let track = Some(doc.score().tracks[0].id);
+    let set = |doc: &mut Document, mix: ChannelMix| {
+        doc.apply_untracked(Op::SetChannel { track, mix }).unwrap();
+    };
+    let now = |doc: &Document| *doc.score().mixer.channel(track).unwrap();
+    // Not in the mixer yet.
+    assert!(!doc.record_levels(track, Some(0.0), None));
+    set(&mut doc, channel(-6.0));
+    set(&mut doc, channel(-9.0));
+    assert_eq!((doc.can_undo(), doc.latest_step()), (false, 0));
+    assert!(
+        !doc.record_levels(track, Some(-9.0), Some(0.25)),
+        "as it is"
+    );
+    assert!(!doc.record_levels(track, Some(f32::NAN), None));
+    assert!(!doc.record_levels(track, None, None));
+    assert!(!doc.can_undo());
+
+    assert!(doc.record_levels(track, Some(0.0), None));
+    let volume = doc.latest_step();
+    assert!(volume > 0 && doc.can_undo());
+    set(
+        &mut doc,
+        ChannelMix {
+            pan: -0.5,
+            mute: true,
+            ..channel(-9.0)
+        },
+    );
+    assert!(doc.record_levels(track, Some(-9.0), Some(0.25)));
+    let pan = doc.latest_step();
+    assert!(pan > volume);
+    set(
+        &mut doc,
+        ChannelMix {
+            pan: -0.5,
+            mute: true,
+            solo: false,
+            ..channel(-9.0)
+        },
+    );
+
+    assert!(doc.undo().unwrap());
+    assert_eq!(doc.latest_step(), volume);
+    let replay = doc.take_replay().unwrap();
+    assert_eq!(
+        (replay.step, replay.undone, replay.kind),
+        (pan, true, StepKind::Pan)
+    );
+    assert_eq!(replay.values, Some((-0.5, 0.25)));
+    assert_eq!(replay.touched.tracks.first().copied(), track);
+    assert!(!replay.touched.master);
+    assert_eq!(doc.take_replay(), None, "once");
+    let left = ChannelMix {
+        mute: true,
+        solo: false,
+        ..channel(-9.0)
+    };
+    assert_eq!(now(&doc), left);
+    assert!(doc.undo().unwrap());
+    assert_eq!(
+        now(&doc),
+        ChannelMix {
+            volume_db: 0.0,
+            ..left
+        }
+    );
+    let replay = doc.take_replay().unwrap();
+    assert_eq!((replay.step, replay.kind), (volume, StepKind::Volume));
+    assert_eq!(replay.values, Some((-9.0, 0.0)));
+    assert!(doc.redo().unwrap());
+    let replay = doc.take_replay().unwrap();
+    assert_eq!((replay.step, replay.undone), (volume, false));
+    assert_eq!(replay.values, Some((0.0, -9.0)));
+    assert!(doc.redo().unwrap());
+    assert_eq!(now(&doc), ChannelMix { pan: -0.5, ..left });
+    assert_read_model_is_current(&doc);
+
+    // The master, both at once, and a new step clears what could be redone.
+    assert!(doc.undo().unwrap());
+    doc.apply_untracked(Op::SetChannel {
+        track: None,
+        mix: channel(-3.0),
+    })
+    .unwrap();
+    assert!(doc.record_levels(None, Some(0.0), Some(0.0)));
+    assert!(!doc.can_redo());
+    assert!(doc.undo().unwrap());
+    let replay = doc.take_replay().unwrap();
+    assert!(replay.touched.master && replay.touched.tracks.is_empty());
+    assert_eq!((replay.kind, replay.values), (StepKind::Volume, None));
+    let master = *doc.score().mixer.channel(None).unwrap();
+    assert_eq!((master.volume_db, master.pan), (0.0, 0.0));
 }

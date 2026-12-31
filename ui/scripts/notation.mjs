@@ -282,6 +282,7 @@ check("a click sets the value of the strums that were selected", once > 100 && o
 
 // ---- The Bar tab ---------------------------------------------------------------------------------------
 // The Note tab comes by itself when the cursor leaves the selected bars.
+await page.waitForSelector('.edit-tabs [data-tab="bar"][aria-selected="true"]');
 await page.click('.edit-tabs [data-tab="song"]');
 await page.evaluate(() => window.taktloft.editorApi.goTo(0, 1));
 await page.waitForSelector('.edit-tabs [data-tab="note"][aria-selected="true"]');

@@ -64,6 +64,19 @@ const queryText = (params: Record<string, string>): string => String(new URLSear
 /** A choice of tracks as a parameter; none stands for all. */
 const trackParams = (tracks: number[] | null): string => (tracks ? `tracks=${tracks.join(",")}` : "");
 
+/** A change of the mixer as the query of its request. */
+function mixParams(track: number | null, change: MixChange): URLSearchParams {
+  const params = new URLSearchParams();
+  if (track !== null) params.set("track", String(track));
+  if (change.volume !== undefined) params.set("volume", String(change.volume));
+  if (change.pan !== undefined) params.set("pan", String(change.pan));
+  if (change.mute !== undefined) params.set("mute", change.mute ? "1" : "0");
+  if (change.solo !== undefined) params.set("solo", change.solo ? "1" : "0");
+  if (change.master !== undefined) params.set("master", String(change.master));
+  if (change.metronome !== undefined) params.set("metronome", String(change.metronome));
+  return params;
+}
+
 export class HttpTransport implements Transport {
   readonly name = "http";
   /** From the engine once `editorInfo` has been asked (the editor does at start). */
@@ -339,15 +352,12 @@ export class HttpTransport implements Transport {
     return (await response.json()) as MixState;
   }
   async setMixer(track: number | null, change: MixChange) {
-    const params = new URLSearchParams();
-    if (track !== null) params.set("track", String(track));
-    if (change.volume !== undefined) params.set("volume", String(change.volume));
-    if (change.pan !== undefined) params.set("pan", String(change.pan));
-    if (change.mute !== undefined) params.set("mute", change.mute ? "1" : "0");
-    if (change.solo !== undefined) params.set("solo", change.solo ? "1" : "0");
-    if (change.master !== undefined) params.set("master", String(change.master));
-    if (change.metronome !== undefined) params.set("metronome", String(change.metronome));
-    await fetch(`api/mixer?${params}`, { method: "POST" });
+    await fetch(`api/mixer?${mixParams(track, change)}`, { method: "POST" });
+  }
+  async mixerStep(track: number | null, before: MixChange): Promise<number | null> {
+    const response = await fetch(`api/mixer/step?${mixParams(track, before)}`, { method: "POST" });
+    if (!response.ok) throw new Error(await response.text());
+    return ((await response.json()) as { step: number | null }).step;
   }
   async plugins(): Promise<PluginList> {
     const response = await fetch("api/plugins");

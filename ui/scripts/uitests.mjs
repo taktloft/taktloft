@@ -124,12 +124,14 @@ const TESTS = {
   "uisize.mjs": { args: ["--demo"], seconds: 22 },
   "views.mjs": { own: true, seconds: 38 },
   "voices.mjs": { args: ["--demo"], seconds: 8 },
+  "undoplace.mjs": { args: ["--demo"], seconds: 20 },
   "updates.mjs": { args: ["--demo", "--fake-updates"], seconds: 19 },
 };
 
 // The scripts that aren't tests, and why.
 const NOT_TESTS = {
   "browser.mjs": "helper: starts Chromium for the tests",
+  "edges-inspect.mjs": "helper of edges.mjs",
   "drumgrid-common.mjs": "helper of the drumgrid-*.mjs tests",
   "drumgrid-undone.mjs": "helper of the drumgrid-undone-*.mjs tests",
   "uitests.mjs": "this runner",

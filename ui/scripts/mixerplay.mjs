@@ -144,6 +144,8 @@ const faderValue = (track) => page.locator(`.track-strip[data-track="${track}"] 
 
 const mix = async () => (await api("api/mixer")).tracks;
 
+const mixBefore = await mix();
+
 async function dragFader(track, from, to) {
   const box = await page.locator(`.track-strip[data-track="${track}"] .fader-input`).boundingBox();
   const x = box.x + box.width / 2;
@@ -202,11 +204,14 @@ check(removed.removed === 0 && removed.same, "the strips, faders and knobs stay 
 
 await page.locator("#play").click();
 await page.waitForFunction(() => window.taktloft.app.state.playback.status.state === "stopped", null, { timeout: 5000 });
-await page.evaluate(() => {
-  const set = window.taktloft.app.actions.setMix;
-  set(0, { volume: 0, pan: 0 });
-  set(1, { volume: 0 });
-});
+// The three drags (a step each, #863), then the lanes and the track.
+for (let i = 0; i < 3; i++) {
+  await page.evaluate(() => window.taktloft.editorApi.run("undo"));
+  await settle();
+}
+await sleep(500);
+const levels = (tracks) => tracks.map((t) => [t.volume, t.pan]);
+check(JSON.stringify(levels((await mix()).slice(0, 2))) === JSON.stringify(levels(mixBefore.slice(0, 2))), "three undos take the drags back", levels(await mix()));
 for (let i = 0; i < 3; i++) {
   await page.evaluate(() => window.taktloft.editorApi.run("undo"));
   await settle();

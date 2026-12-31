@@ -223,6 +223,8 @@ export function installSongs(deps: SongDeps) {
     // The layout the song in front has now is written before another one takes its place.
     memory.flush(true);
     switching = true;
+    // What is under way in the song in front ends there (a fader's undo step, #863).
+    await view.queued(() => Promise.resolve());
     // The view of the song that goes to the back stays with it.
     await session.leave();
     session.hold(true);

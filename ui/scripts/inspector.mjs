@@ -305,14 +305,17 @@ await page.keyboard.press("Escape");
   // the change (#885). So the box is ticked while an inspection is on its way, and the change
   // waits until that answer has been shown. The first arrow key ends the selection, which
   // shows the Note tab; Shift+F2 is the Bar tab.
-  await page.evaluate(() => document.getElementById("score").focus());
-  await key("ArrowRight");
-  await page.locator('[data-section="note.tiles"]').waitFor({ timeout: 3000 });
-  await key("Shift+F2");
-  await page.evaluate(() => document.getElementById("score").focus());
-  await openFold("bar.groove");
-  await groove.getByLabel("Give the section a groove").waitFor({ timeout: 3000 });
-  await page.waitForTimeout(500);
+  const barTab = async () => {
+    await page.evaluate(() => document.getElementById("score").focus());
+    await key("ArrowRight");
+    await page.locator('[data-section="note.tiles"]').waitFor({ timeout: 3000 });
+    await key("Shift+F2");
+    await page.evaluate(() => document.getElementById("score").focus());
+    await openFold("bar.groove");
+    await groove.getByLabel("Give the section a groove").waitFor({ timeout: 3000 });
+    await page.waitForTimeout(500);
+  };
+  await barTab();
   // Nor may an answer from between two changes, or for a cursor that moves meanwhile: the
   // changes take long here, so the groove's is made while the one before it isn't done (it is
   // sent after that one).
@@ -344,7 +347,8 @@ await page.keyboard.press("Escape");
     check(`a ticked box stays ticked, with ${meanwhile} meanwhile`, !back && sent === (two ? 2 : 1) && (await barInfo()).groove !== null, { back, sent });
     for (let k = 0; k < (two ? 2 : 1); k++) await key("Control+z");
     await groove.locator("select").first().waitFor({ state: "detached", timeout: 3000 }).catch(() => {});
-    await page.waitForTimeout(500);
+    // The undo selected the bar (#863).
+    await barTab();
   }
   let answered;
   const shown = new Promise((done) => (answered = done));
@@ -479,6 +483,8 @@ check("clicking a set cell clears it", true);
   await settle();
   const trackIndex = (await page.evaluate(() => window.taktloft.app.state.song.tracks.length)) - 1;
   await page.evaluate((t) => window.taktloft.editorApi.goTo(t, 0), trackIndex);
+  // From the Note tab: that the Bar tab comes shows that the panel has seen the selection.
+  await page.click('.edit-tabs [data-tab="note"]');
   await page.evaluate(() => window.taktloft.view.selectBars(0, 1));
   await settle();
   await openFold("bar.meter");
