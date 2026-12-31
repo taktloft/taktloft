@@ -372,6 +372,16 @@ fn part_names_are_safe_file_names() {
         part_path(&target, Part::Metronome, &names),
         Path::new("out").join("My Song - Click.mp3")
     );
+    // The mix is written where the user said, to the letter.
+    let typed = Target {
+        path: Path::new("out").join("My Song v1.2.MP3"),
+        ..target
+    };
+    assert_eq!(part_path(&typed, Part::Mix, &names), typed.path);
+    assert_eq!(
+        part_path(&typed, Part::Track(2), &names),
+        Path::new("out").join("My Song v1.2 - 03 B.mp3")
+    );
 }
 
 #[test]
