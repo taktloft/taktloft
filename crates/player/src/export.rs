@@ -28,6 +28,7 @@ use model::Score;
 
 use crate::api::{AudioExportStatus, rounded, to_json};
 use crate::plan::{Origin, Plan, mixer_for, tracks};
+use crate::replace::Replacing;
 use crate::{Error, PlayFrom, Player, Settings, Sound};
 
 /// Seconds an export goes on after the music's tail while something still sounds.
@@ -339,7 +340,8 @@ struct Files<'a> {
     target: &'a Target,
     names: Vec<String>,
     writers: Vec<io_audio::Writer<std::io::BufWriter<std::fs::File>>>,
-    paths: Vec<PathBuf>,
+    /// After the writers: they are closed before the files of a failed export are removed.
+    replacing: Replacing,
 }
 
 impl Sink for Files<'_> {
@@ -350,9 +352,9 @@ impl Sink for Files<'_> {
         };
         for &part in parts {
             let path = part_path(self.target, part, &self.names);
-            self.paths.push(path.clone());
-            let writer = io_audio::create(&path, &options)
-                .map_err(|e| format!("{}: {e}", path.display()))?;
+            let said = |e: &dyn std::fmt::Display| format!("{}: {e}", path.display());
+            let temporary = self.replacing.add(path.clone()).map_err(|e| said(&e))?;
+            let writer = io_audio::create(&temporary, &options).map_err(|e| said(&e))?;
             self.writers.push(writer);
         }
         Ok(())
@@ -367,7 +369,8 @@ impl Sink for Files<'_> {
 }
 
 /// Exports `request` of `score` into files at `target` (see [`Player::export`]); returns the
-/// files written. Files of an export that failed or was cancelled are removed.
+/// files written. They replace files of their names only when all are complete: an export that
+/// failed or was cancelled leaves everything as it was.
 pub fn export_files(
     player: &mut Player,
     score: &Score,
@@ -380,26 +383,13 @@ pub fn export_files(
         target,
         names: score.tracks.iter().map(|t| t.name.clone()).collect(),
         writers: Vec::new(),
-        paths: Vec::new(),
+        replacing: Replacing::default(),
     };
-    let result = player
-        .export(score, request, settings, progress, &mut files)
-        .and_then(|_| {
-            for writer in std::mem::take(&mut files.writers) {
-                writer.finish().map_err(|e| Error::Export(e.to_string()))?;
-            }
-            Ok(())
-        });
-    match result {
-        Ok(()) => Ok(files.paths),
-        Err(error) => {
-            drop(std::mem::take(&mut files.writers));
-            for path in &files.paths {
-                let _ = std::fs::remove_file(path);
-            }
-            Err(error)
-        }
+    player.export(score, request, settings, progress, &mut files)?;
+    for writer in files.writers {
+        writer.finish().map_err(|e| Error::Export(e.to_string()))?;
     }
+    files.replacing.finish(&|| progress.cancel.load(Relaxed))
 }
 
 /// What the UI asks for, from its parameters (the desktop app's command and the devserver's
