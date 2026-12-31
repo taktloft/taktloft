@@ -20,7 +20,6 @@ use crate::api::{
     DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, GridBar, GridBeat, GridHit, GridPiece,
     GridSound, dynamic_name, parse,
 };
-use crate::edit::Problem;
 use crate::protocol::Extras;
 use crate::{Engine, Error, micros, to_json};
 
@@ -50,16 +49,6 @@ fn settled(
 }
 
 impl Engine {
-    /// Refuses a change worked out from an older state of the song (issue #901).
-    fn unchanged_since(&self, revision: Option<u64>) -> Result<(), Error> {
-        match revision {
-            Some(known) if known != self.revision() => {
-                Err(Error::Rejected(Problem::SongChanged, String::new()))
-            }
-            _ => Ok(()),
-        }
-    }
-
     /// The hits of a drum track on a grid, for the bars `first_bar` to `first_bar + bars`:
     /// `{"pieces": […], "more": […], "lanes": […] | null, "bars": [{"id", "index", "steps",
     /// "timeSignature", "division"}], "beats": [{"bar", "id", "start", "end"}], "hits": [{"bar",

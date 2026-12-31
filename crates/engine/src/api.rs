@@ -666,6 +666,11 @@ pub struct Changes {
 pub struct InspectorSet {
     pub target: Target,
     pub set: Changes,
+    /// The song's revision the changes were worked out from, if they were: if the song has changed
+    /// since, they are refused (issue #904).
+    #[serde(default)]
+    #[ts(as = "Option<f64>", optional)]
+    pub revision: Option<u64>,
 }
 
 /// A field that can be absent (leave it), `null` (clear it) or a value.

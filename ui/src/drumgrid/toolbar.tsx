@@ -29,7 +29,7 @@ export function Toolbar(args: { ctx: Ctx }) {
     groups,
     offers,
     addLane,
-    setCollapsed,
+    collapseAll,
     tabStop,
     focusCell,
     targetDivision,
@@ -120,7 +120,7 @@ export function Toolbar(args: { ctx: Ctx }) {
           title={m.drumGridCollapseAll()}
           aria-label={m.drumGridCollapseAll()}
           disabled={groups().every((g) => g.collapsed)}
-          onClick={() => setCollapsed(groups().map((g) => g.id))}
+          onClick={() => collapseAll(true)}
         >
           <Icon name="chevrons-down-up" />
         </button>
@@ -130,7 +130,7 @@ export function Toolbar(args: { ctx: Ctx }) {
           title={m.drumGridExpandAll()}
           aria-label={m.drumGridExpandAll()}
           disabled={groups().every((g) => !g.collapsed)}
-          onClick={() => setCollapsed([])}
+          onClick={() => collapseAll(false)}
         >
           <Icon name="chevrons-up-down" />
         </button>
