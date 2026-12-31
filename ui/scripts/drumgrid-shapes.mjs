@@ -6,7 +6,7 @@
 
 import { startDrumGrid } from "./drumgrid-common.mjs";
 
-const { page, check, drum, head, cellOf, undoInScore, until, box, scroller, finish } = await startDrumGrid();
+const { page, check, drum, head, cellOf, undoInScore, until, scrollTo, box, scroller, finish } = await startDrumGrid();
 const height = (px) => page.evaluate((h) => window.taktloft.dock.api.getPanel("drumgrid").group.api.setSize({ height: h }), px);
 await height(560);
 await page.locator(".drumgrid-field select").selectOption("16");
@@ -123,11 +123,11 @@ await page.keyboard.press("f");
 await page.keyboard.press("Tab");
 check("so does Tab", (await menu.count()) === 0 && (await inGrid()));
 await page.keyboard.press("f");
-await scroller.evaluate((e) => { e.scrollLeft = 1500; });
-await page.waitForTimeout(200);
+const away = await scrollTo(1500);
 await page.keyboard.press("Escape");
 await page.waitForTimeout(200);
-check("closing a menu doesn't scroll the grid", (await scroller.evaluate((e) => e.scrollLeft)) === 1500 && (await inGrid()));
+const after = { away, at: await scroller.evaluate((e) => e.scrollLeft), focus: await page.evaluate(() => document.activeElement?.className) };
+check("closing a menu doesn't scroll the grid", away === 1500 && after.at === 1500 && (await inGrid()), after);
 await scroller.evaluate((e) => { e.scrollLeft = 0; });
 await page.keyboard.press("f");
 await page.locator(".drumgrid-field select").evaluate((e) => { e.value = "8"; e.dispatchEvent(new Event("change", { bubbles: true })); });
