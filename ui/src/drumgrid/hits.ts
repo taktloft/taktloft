@@ -26,6 +26,8 @@ export interface Change {
   /** The voice of the hit that is changed (with `from`: that it is written in): two voices can
    * have the sound at one time. */
   voice?: number | undefined;
+  /** Only if the song still has the hit: right after an undo the grid shows hits that are gone (#900). */
+  existing?: boolean;
   /** The hit this one is moved or copied from: what else its note has goes along. */
   from?: Pick<GridHit, "bar" | "at" | "piece" | "voice">;
 }
@@ -53,6 +55,7 @@ export const onHit = (h: GridHit, change: Partial<Hit>): Change => ({
   step: [1, h.at[1]],
   index: h.at[0],
   voice: h.voice,
+  existing: true,
   hit: { dynamic: h.dynamic, accent: h.accent, ghost: h.ghost, ...change },
 });
 
@@ -73,11 +76,13 @@ export function opFor(kind: Kind, hits: readonly GridHit[]): Op {
   return already ? "noGhost" : "ghost";
 }
 
-/** The changes `op` makes to one tile. Adding never touches a hit that is there. */
+/** The changes `op` makes to one tile. Adding never touches a hit that is there. A click on a tile
+ * asks for its hit also when an undo has just taken it out; with `existing` it stays out. */
 export function tileChanges(
-  op: Op, lane: Change["lane"], bar: number, cell: BarLayout["cells"][number], hits: readonly GridHit[], level: DynamicName,
+  op: Op, lane: Change["lane"], bar: number, cell: BarLayout["cells"][number], hits: readonly GridHit[], level: DynamicName, existing = false,
 ): Change[] {
-  const set = (hit: Hit) => (hits.length > 0 ? hits.map((h) => onHit(h, hit)) : [onTile(lane, bar, cell, hit)]);
+  const change = (h: GridHit, hit: Hit): Change => ({ ...onHit(h, hit), existing });
+  const set = (hit: Hit) => (hits.length > 0 ? hits.map((h) => change(h, hit)) : [onTile(lane, bar, cell, hit)]);
   const normal: Hit = { dynamic: level, accent: false, ghost: false };
   switch (op) {
     case "add":
@@ -89,9 +94,9 @@ export function tileChanges(
     case "ghost":
       return set({ dynamic: "p", accent: false, ghost: true });
     case "noAccent":
-      return hits.filter((h) => h.accent).map((h) => onHit(h, normal));
+      return hits.filter((h) => h.accent).map((h) => change(h, normal));
     case "noGhost":
-      return hits.filter((h) => h.ghost).map((h) => onHit(h, normal));
+      return hits.filter((h) => h.ghost).map((h) => change(h, normal));
   }
 }
 

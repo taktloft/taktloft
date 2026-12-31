@@ -245,6 +245,10 @@ impl Engine {
         let taken = hit.is_some()
             && request.add_piece.is_none()
             && span.is_some_and(|span| has_hit(entry.bar, request.piece, (at, span)));
+        // A hit to change that an undo has taken out since (#900).
+        let undone = request.existing
+            && (request.add_piece.is_some()
+                || voice_with_hit(entry.bar, request.piece, at, request.voice).is_none());
         // The voice that has the hit, else the one new hits of the sound go into (#312).
         let slot = match request.add_piece {
             Some(midi) => VoiceChoice::of(score, staff, kit).voice_for(None, midi),
@@ -264,7 +268,7 @@ impl Engine {
             voice: slot,
         };
         // A hit to clear whose sound has left the kit since the grid was read went with it.
-        let gone = hit.is_none() && request.midi.is_some() && request.add_piece.is_some();
+        let gone = undone || hit.is_none() && request.midi.is_some() && request.add_piece.is_some();
         // A sound the kit lacks joins it, in the same undo step as the hit.
         let added = match request.add_piece {
             None => None,
@@ -438,9 +442,15 @@ impl Engine {
             }
             // The kit piece each new sound got in this write.
             let mut added: Vec<(u8, u16)> = Vec::new();
-            for (&(bar_id, index, (piece, midi), hit, add_piece, step, span, wanted), carried) in
-                writes.iter().zip(&carried)
+            for (
+                (&(bar_id, index, (piece, midi), hit, add_piece, step, span, wanted), carried),
+                item,
+            ) in writes.iter().zip(&carried).zip(&request.hits)
             {
+                // A hit to move or copy that an undo has taken out since (#900).
+                if item.from.is_some() && carried.is_none() {
+                    continue;
+                }
                 let score = doc.score();
                 let Ok(staff) = drum_staff(score, track_id) else {
                     continue;
@@ -487,7 +497,10 @@ impl Engine {
                     Some(midi) => match added.iter().find(|(m, _)| *m == midi) {
                         Some(&(_, k)) => k,
                         None => {
-                            if hit.is_none() || model::drums::gm_piece_for(midi).is_none() {
+                            if hit.is_none()
+                                || item.existing
+                                || model::drums::gm_piece_for(midi).is_none()
+                            {
                                 continue;
                             }
                             let k = kit.len() as u16;
@@ -496,6 +509,10 @@ impl Engine {
                         }
                     },
                 };
+                // A hit to change that an undo has taken out since (#900).
+                if item.existing && voice_with_hit(entry.bar, piece, at, wanted).is_none() {
+                    continue;
+                }
                 // A hit only for an empty tile, and the tile has one by now (#897).
                 if hit.is_some()
                     && new_sound.is_none()

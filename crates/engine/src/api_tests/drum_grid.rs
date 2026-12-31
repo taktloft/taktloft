@@ -7,7 +7,7 @@ use super::*;
 
 use super::bars::set_bar;
 
-fn drum_track(engine: &Engine) -> (String, usize) {
+pub(super) fn drum_track(engine: &Engine) -> (String, usize) {
     let score = engine.document().score();
     let (index, track) = score
         .tracks
@@ -32,7 +32,7 @@ fn fill(engine: &Engine, track: usize, bar: usize) -> Rational {
 const KICK: u16 = 0;
 const SNARE: u16 = 1;
 
-fn grid(engine: &Engine, track: &str, step: [u32; 2]) -> Value {
+pub(super) fn grid(engine: &Engine, track: &str, step: [u32; 2]) -> Value {
     let request = json!({"track": track, "firstBar": 0, "bars": 1, "step": step});
     serde_json::from_str(&engine.drum_grid(&request.to_string()).unwrap()).unwrap()
 }
@@ -394,61 +394,6 @@ fn a_hit_on_a_sound_the_kit_lacks_adds_it_to_the_kit_in_one_undo_step() {
     assert_eq!(engine_kit(&engine, track_index), before);
 }
 
-/// A hit with a span is for an empty tile (issue #897): what the song has decides, not what the
-/// grid still shows.
-#[test]
-fn a_fill_leaves_the_hits_that_are_there() {
-    let mut engine = Engine::demo();
-    let (track, _) = drum_track(&engine);
-    let bar = engine.document().score().master_bars[0].id.to_string();
-    // A sound the kit lacks, so the bar has none of it; it joins with the first hit.
-    let item = |step: [u32; 2], index: u32, level: &str, span: Option<[u32; 2]>| {
-        json!({"track": track, "bar": bar, "step": step, "index": index, "piece": 0, "midi": 51,
-            "hit": {"dynamic": level}, "span": span})
-    };
-    let rides = |engine: &Engine| -> Vec<(u64, String)> {
-        let g = grid(engine, &track, [1, 16]);
-        let mut found: Vec<(u64, String)> = g["hits"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|h| {
-                let piece = usize::try_from(h["piece"].as_u64().unwrap()).unwrap();
-                h["bar"] == 0 && g["pieces"][piece]["midi"] == 51
-            })
-            .map(|h| {
-                let at = h["step"].as_u64().unwrap();
-                (at, h["dynamic"].as_str().unwrap().to_owned())
-            })
-            .collect();
-        found.sort();
-        found
-    };
-    let want = |list: &[(u64, &str)]| -> Vec<(u64, String)> {
-        list.iter().map(|&(at, l)| (at, l.to_owned())).collect()
-    };
-    let first = item([1, 16], 3, "p", None);
-    engine.drum_grid_set(&first.to_string()).unwrap();
-    assert_eq!(rides(&engine), want(&[(3, "p")]));
-
-    // Eighth tiles: the second has the hit, off its start.
-    let tile = |index| item([1, 8], index, "f", Some([1, 8]));
-    let fill = json!({"track": track, "step": [1, 8], "hits": [tile(0), tile(1), tile(2)]});
-    engine.drum_grid_write(&fill.to_string()).unwrap();
-    assert_eq!(rides(&engine), want(&[(0, "f"), (3, "p"), (4, "f")]));
-    undo(&mut engine);
-    assert_eq!(rides(&engine), want(&[(3, "p")]));
-
-    // The same for a single one; without a span the hit is set as ever.
-    engine.drum_grid_set(&tile(1).to_string()).unwrap();
-    assert_eq!(rides(&engine), want(&[(3, "p")]));
-    engine.drum_grid_set(&tile(2).to_string()).unwrap();
-    assert_eq!(rides(&engine), want(&[(3, "p"), (4, "f")]));
-    let louder = item([1, 16], 3, "ff", None);
-    engine.drum_grid_set(&louder.to_string()).unwrap();
-    assert_eq!(rides(&engine), want(&[(3, "ff"), (4, "f")]));
-}
-
 /// The grid may have been read before the kit changed (issue #890).
 #[test]
 fn a_hit_goes_to_its_sound_whatever_number_the_kit_gives_it_by_now() {
@@ -804,7 +749,7 @@ fn a_sound_new_to_the_track_goes_where_its_kind_is() {
     }
 }
 
-fn engine_kit(engine: &Engine, track: usize) -> Vec<u8> {
+pub(super) fn engine_kit(engine: &Engine, track: usize) -> Vec<u8> {
     engine.document().score().tracks[track]
         .instrument
         .drum_pieces

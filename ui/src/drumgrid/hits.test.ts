@@ -55,6 +55,14 @@ describe("the changes to a tile", () => {
     expect(change("accent", [off])).toEqual([{ ...off, dynamic: "f", accent: true }]);
     expect(change("ghost", [hit({ accent: true })])).toEqual([hit({ dynamic: "p", ghost: true })]);
   });
+  it("changes a hit only if the song still has it, but a click asks for it anew", () => {
+    expect(onHit(hit(), { dynamic: "ff" }).existing).toBe(true);
+    for (const op of ["accent", "ghost"] as const) {
+      expect(tileChanges(op, lane, 0, cell, [hit()], "mp", true)).toMatchObject([{ existing: true }]);
+      expect(tileChanges(op, lane, 0, cell, [hit()], "mp")).toMatchObject([{ existing: false }]);
+      expect(tileChanges(op, lane, 0, cell, [], "mp", true)[0]?.existing).toBeUndefined();
+    }
+  });
   it("takes accents and ghost notes back, and only those", () => {
     expect(change("noAccent", [hit({ accent: true, dynamic: "f" }), hit({ at: [5, 16], dynamic: "p" })])).toEqual([hit({ dynamic: "mp" }), hit({ at: [5, 16], dynamic: "p" })]);
     expect(change("noGhost", [hit({ ghost: true, dynamic: "p" })])).toEqual([hit({ dynamic: "mp" })]);

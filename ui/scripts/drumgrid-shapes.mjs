@@ -68,6 +68,27 @@ await bar.locator('[data-fill="2"]').click();
 await is("a fill right after an undo fills every tile it should", "0 mp, 2 mf, 4 mp, 6 mf");
 await undoInScore();
 await is("and is one undo", steps(8, 4, "mp"));
+// Nor does a change of the hits bring those back that an undo has just taken out (#900).
+const still = "0 mp, 4 mp";
+for (const [key, want] of [["Shift+Enter", "0 f>, 4 f>"], ["Alt+Enter", "0 p, 4 p"], ["PageUp", "0 mf, 4 mf"], ["7", "0 ff, 4 ff"], ["Alt+ArrowRight", "1 mp, 5 mp"]]) {
+  await bar.locator('[data-fill="1"]').click();
+  await is(`filled before ${key}`, "0 mp, 1 mf, 2 mf, 3 mf, 4 mp, 5 mf, 6 mf, 7 mf");
+  await undoInScore();
+  await (await tile(0)).evaluate((e) => e.focus({ preventScroll: true }));
+  await page.keyboard.press(key);
+  await is(`${key} right after an undo changes only the hits there are`, want);
+  await undoInScore();
+  await is(`${key}: one undo`, still);
+  if (key === "7" || key === "Alt+ArrowRight") {
+    // The key set the level of new hits, the move the selection: both as before, on an empty tile
+    // without a selection, and by keys (the grid may still be scrolling to the cursor).
+    await (await tile(1)).focus();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("5");
+    await (await tile(0)).focus();
+    for (let k = 0; k < 7; k++) await page.keyboard.press("Shift+ArrowRight");
+  }
+}
 for (let k = 0; k < 4; k++) await undoInScore();
 await is("all undone", "");
 // The sound left the kit with its first hit, which the grid shows once edits pause: a hit entered

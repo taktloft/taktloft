@@ -716,6 +716,11 @@ pub struct DrumGridSet {
     /// `addPiece`.
     #[serde(default)]
     pub midi: Option<u8>,
+    /// Changes a hit the client knows: if the song has none there by now (an undo took it out),
+    /// nothing is written (issue #900).
+    #[serde(default)]
+    #[ts(as = "Option<bool>", optional)]
+    pub existing: bool,
     /// `null` clears the hit.
     #[serde(default)]
     pub hit: Option<HitSet>,
@@ -800,8 +805,13 @@ pub struct HitWrite {
     /// As in [`DrumGridSet`].
     #[serde(default)]
     pub span: Option<[u32; 2]>,
+    /// As in [`DrumGridSet`].
+    #[serde(default)]
+    #[ts(as = "Option<bool>", optional)]
+    pub existing: bool,
     /// The hit this one is moved or copied from: it has everything that one's note has (a heavy
-    /// accent, let ring …), with the dynamic, accent and ghost of `hit`.
+    /// accent, let ring …), with the dynamic, accent and ghost of `hit`. Nothing is written if it is
+    /// gone by then (issue #900).
     #[serde(default)]
     pub from: Option<HitFrom>,
 }

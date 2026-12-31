@@ -510,6 +510,11 @@ export type DrumGridSet = {
    * `addPiece`.
    */
   midi?: number | null;
+  /**
+   * Changes a hit the client knows: if the song has none there by now (an undo took it out),
+   * nothing is written (issue #900).
+   */
+  existing?: boolean;
   /** `null` clears the hit. */
   hit?: HitSet | null;
   /**
@@ -542,9 +547,12 @@ export type HitWrite = {
   step?: [number, number] | null;
   /** As in `DrumGridSet`. */
   span?: [number, number] | null;
+  /** As in `DrumGridSet`. */
+  existing?: boolean;
   /**
    * The hit this one is moved or copied from: it has everything that one's note has (a heavy
-   * accent, let ring …), with the dynamic, accent and ghost of `hit`.
+   * accent, let ring …), with the dynamic, accent and ghost of `hit`. Nothing is written if it is
+   * gone by then (issue #900).
    */
   from?: HitFrom | null;
 };

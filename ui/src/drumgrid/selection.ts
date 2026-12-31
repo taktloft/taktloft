@@ -237,7 +237,7 @@ export function createSelection(ctx: StatePart & TilesPart & CursorPart & LanesP
         if (!cell) continue;
         // Right after an undo the grid still shows hits that are gone: the engine knows which.
         if (op === "add") changes.push(ifEmpty(lane, where.bar, cell, { dynamic: level(), accent: false, ghost: false }));
-        else if (hits.length > 0 || all.length === 0) changes.push(...tileChanges(op, lane, where.bar, cell, hits, level()));
+        else if (hits.length > 0 || all.length === 0) changes.push(...tileChanges(op, lane, where.bar, cell, hits, level(), true));
       }
     });
     void send(changes);
