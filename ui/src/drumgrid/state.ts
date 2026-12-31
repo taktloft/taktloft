@@ -12,6 +12,22 @@ import { api } from "./api";
 import type { Mode } from "./hits";
 import { type BarLayout, STEPS, STEP_W, TICKS, layoutBar } from "./model";
 
+const VELOCITY_LANE = "drumGridVelocityLane";
+function loadVelocityLane(): boolean {
+  try {
+    return localStorage.getItem(VELOCITY_LANE) === "true";
+  } catch {
+    return false;
+  }
+}
+function saveVelocityLane(on: boolean): void {
+  try {
+    localStorage.setItem(VELOCITY_LANE, String(on));
+  } catch {
+    // Only a preference: it still applies until the window closes.
+  }
+}
+
 export function createState(props: PanelProps) {
   /** The DOM elements the panel's JSX hands back (set by `ref`), for the code that works on them. */
   const dom = { tripletButton: undefined } as {
@@ -44,6 +60,10 @@ export function createState(props: PanelProps) {
   /** What the mouse does on the tiles, and the velocity of new hits. */
   const [mode, setMode] = createSignal<Mode>("single");
   const [level, setLevel] = createSignal<DynamicName>("mf");
+
+  /** Whether the velocity lane is shown (kept). */
+  const [velocityLane, setLaneShown] = createSignal(loadVelocityLane());
+  const toggleVelocityLane = () => saveVelocityLane(setLaneShown((on) => !on));
 
   const [picking, setPicking] = createSignal(false);
 
@@ -126,6 +146,8 @@ export function createState(props: PanelProps) {
     setMode,
     level,
     setLevel,
+    velocityLane,
+    toggleVelocityLane,
     picking,
     setPicking,
     drumTracks,

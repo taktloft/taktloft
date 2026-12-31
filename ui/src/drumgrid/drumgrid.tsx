@@ -52,6 +52,7 @@ import { Heads } from "./heads";
 import { Bars } from "./bars";
 import { Bands, Overlays } from "./bands";
 import { SelectionBar } from "./selectionbar";
+import { VelocityLane } from "./velocitylane";
 import { createState } from "./state";
 import { createTiles } from "./tiles";
 import { createCursor } from "./cursor";
@@ -128,6 +129,9 @@ function DrumGridPanel(props: PanelProps) {
           )}
         </Show>
       </div>
+      <Show when={ctx.velocityLane() && track() && grid()}>
+        <VelocityLane ctx={ctx} />
+      </Show>
       <SelectionBar ctx={ctx} />
     </div>
   );

@@ -337,7 +337,7 @@ export function createPointer(ctx: StatePart & TilesPart & CursorPart & LoadingP
     return true;
   }
 
-  return { press, toggle, onPress, onOver, grab, startRepeat, cancelGesture, dragging, presses: () => presses };
+  return { press, toggle, onPress, onOver, grab, startRepeat, follow, cancelGesture, dragging, presses: () => presses };
 }
 
 export type PointerPart = ReturnType<typeof createPointer>;

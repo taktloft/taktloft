@@ -394,6 +394,81 @@ fn a_hit_on_a_sound_the_kit_lacks_adds_it_to_the_kit_in_one_undo_step() {
     assert_eq!(engine_kit(&engine, track_index), before);
 }
 
+/// The grid may have been read before the kit changed (issue #890).
+#[test]
+fn a_hit_goes_to_its_sound_whatever_number_the_kit_gives_it_by_now() {
+    let mut engine = Engine::demo();
+    let (track, track_index) = drum_track(&engine);
+    let kit = engine_kit(&engine, track_index);
+    let bar = engine.document().score().master_bars[0].id.to_string();
+    let gone = kit.len();
+    let one = |index: u32, piece: usize, midi: Option<u8>, hit: Value| {
+        json!({"track": track, "bar": bar, "step": [1, 16], "index": index, "piece": piece,
+            "midi": midi, "hit": hit})
+    };
+    let several = |item: &Value, whole: bool| {
+        json!({"track": track, "step": [1, 16], "hits": [item], "whole": whole}).to_string()
+    };
+    let mf = json!({"dynamic": "mf"});
+    let sounds = |engine: &Engine, index: u64| -> Vec<u64> {
+        let g = grid(engine, &track, [1, 16]);
+        let hits = g["hits"].as_array().unwrap();
+        let mut midis: Vec<u64> = hits
+            .iter()
+            .filter(|h| h["bar"] == 0 && h["step"] == index)
+            .map(|h| {
+                let piece = usize::try_from(h["piece"].as_u64().unwrap()).unwrap();
+                g["pieces"][piece]["midi"].as_u64().unwrap()
+            })
+            .collect();
+        midis.sort_unstable();
+        midis
+    };
+    let before = sounds(&engine, 1);
+    let with = |midi: u64| {
+        let mut all = before.clone();
+        all.push(midi);
+        all.sort_unstable();
+        all
+    };
+
+    // A number the kit doesn't have: refused, or left out of several.
+    let bad = one(1, gone, None, mf.clone());
+    assert!(engine.drum_grid_set(&bad.to_string()).is_err());
+    assert!(engine.drum_grid_write(&several(&bad, true)).is_err());
+    engine.drum_grid_write(&several(&bad, false)).unwrap();
+    assert_eq!(sounds(&engine, 1), before);
+
+    // The sound left the kit: it joins it again. Another one has its number: it isn't hit.
+    for (piece, midi) in [(gone, 47), (0, 47), (0, 38)] {
+        let item = one(1, piece, Some(midi), mf.clone());
+        engine.drum_grid_set(&item.to_string()).unwrap();
+        assert_eq!(sounds(&engine, 1), with(u64::from(midi)));
+        undo(&mut engine);
+        assert_eq!(engine_kit(&engine, track_index), kit);
+        engine.drum_grid_write(&several(&item, true)).unwrap();
+        assert_eq!(sounds(&engine, 1), with(u64::from(midi)));
+        undo(&mut engine);
+        assert_eq!(engine_kit(&engine, track_index), kit);
+    }
+    // Several hits of a sound that has gone: all are written, and it joins the kit once.
+    let hits: Vec<Value> = [1, 3, 5, 7]
+        .map(|k| one(k, gone, Some(51), mf.clone()))
+        .to_vec();
+    let write = json!({"track": track, "step": [1, 16], "hits": hits});
+    engine.drum_grid_write(&write.to_string()).unwrap();
+    assert_eq!(engine_kit(&engine, track_index).len(), kit.len() + 1);
+    for index in [1, 3, 5, 7] {
+        assert!(sounds(&engine, index).contains(&51), "{index}");
+    }
+    undo(&mut engine);
+    // Clearing a hit of a sound that has gone changes nothing.
+    let clear = one(1, gone, Some(47), Value::Null);
+    assert!(engine.drum_grid_set(&clear.to_string()).is_err());
+    engine.drum_grid_write(&several(&clear, false)).unwrap();
+    assert_eq!(sounds(&engine, 1), before);
+}
+
 #[test]
 fn the_drum_lanes_are_saved_with_the_track_and_a_new_sound_keeps_its_lane() {
     let mut engine = Engine::demo();

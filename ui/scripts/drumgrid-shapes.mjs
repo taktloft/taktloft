@@ -62,8 +62,15 @@ await undoInScore();
 await is("one undo takes the fill back", steps(8, 4, "mp"));
 for (let k = 0; k < 4; k++) await undoInScore();
 await is("all undone", "");
-// The sound left the kit with its first hit: the grid shows that once edits pause (#890).
+// The sound left the kit with its first hit, which the grid shows once edits pause: a hit entered
+// on its lane before that still goes to the sound (#890).
+await (await tile(5)).click();
+await is("a hit right after the undo goes to its sound", "5 mf");
+await undoInScore();
+await is("and is undone", "");
 await until(async () => (await head("Ride").getAttribute("data-lane")).startsWith("m"));
+await (await tile(0)).focus();
+for (let k = 0; k < 7; k++) await page.keyboard.press("Shift+ArrowRight");
 await (await tile(7)).focus();
 await page.keyboard.press("f");
 await page.locator(".drumgrid-menu").waitFor({ state: "visible" });

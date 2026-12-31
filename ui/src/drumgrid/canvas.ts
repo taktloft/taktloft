@@ -188,7 +188,7 @@ export function createCanvas(
 
   const color = () => track()?.color ?? "var(--primary)";
 
-  return { menuAt, setMenuAt, selectBeat, onContextMenu, rulerBeats, color };
+  return { onWheel, menuAt, setMenuAt, selectBeat, onContextMenu, rulerBeats, color };
 }
 
 export type CanvasPart = ReturnType<typeof createCanvas>;

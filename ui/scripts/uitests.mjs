@@ -60,6 +60,7 @@ const TESTS = {
   "drumgrid-moving.mjs": { args: ["--demo"], seconds: 25 },
   "drumgrid-selection.mjs": { args: ["--demo"], seconds: 14 },
   "drumgrid-shapes.mjs": { args: ["--demo"], seconds: 15 },
+  "drumgrid-velocity.mjs": { args: ["--demo"], seconds: 15 },
   "drumgrid-song.mjs": { args: ["--demo"], seconds: 9 },
   "drumgrid-tracks.mjs": { args: ["--demo"], seconds: 9 },
   "drumgrid-triplets.mjs": { args: ["--demo"], seconds: 15 },
