@@ -522,21 +522,14 @@ function AutomationPanel(props: PanelProps) {
       return;
     }
     if (inField) return;
-    const mod = event.ctrlKey || event.metaKey;
-    // These keys are the panel's: the score's own don't run as well (its Delete removes notes).
-    if (mod && event.key.toLowerCase() === "z" && !event.shiftKey) {
-      event.preventDefault();
-      event.stopPropagation();
-      editorApi().run("undo");
-    } else if (mod && (event.key.toLowerCase() === "y" || (event.key.toLowerCase() === "z" && event.shiftKey))) {
-      event.preventDefault();
-      event.stopPropagation();
-      editorApi().run("redo");
-    } else if (event.key === "Delete" || event.key === "Backspace") {
-      event.preventDefault();
-      event.stopPropagation();
-      void removeSelected();
-    }
+    const key = event.key.toLowerCase();
+    const history = !(event.ctrlKey || event.metaKey) ? null : key === "y" || (key === "z" && event.shiftKey) ? "redo" : key === "z" ? "undo" : null;
+    if (!history && key !== "delete" && key !== "backspace") return;
+    // The panel's alone: the score's Delete would remove notes too (#868).
+    event.preventDefault();
+    event.stopPropagation();
+    if (history) editorApi().run(history);
+    else void removeSelected();
   }
 
   // After a write the points are new elements: give the focus back to the one that was in use.

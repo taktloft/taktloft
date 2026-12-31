@@ -323,14 +323,8 @@ impl Touched {
 
     /// Notes what the voices had that the inverse of an action would put back.
     pub(crate) fn add_replaced(&mut self, inverse: &Action) {
-        match inverse {
-            Action::PutVoice { voice, beats } => self.replaced.push((*voice, beats.clone())),
-            Action::Several(actions) => {
-                for action in actions {
-                    self.add_replaced(action);
-                }
-            }
-            _ => {}
+        if let Action::PutVoice { voice, beats } = inverse {
+            self.replaced.push((*voice, beats.clone()));
         }
     }
 
