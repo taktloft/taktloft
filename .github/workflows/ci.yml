@@ -14,10 +14,11 @@
 #
 # Build caches: pull requests restore those of main and save none (they would push main's out
 # of the 10 GB). A cache fits one Rust version (rust-toolchain.toml), one set of dependencies
-# and the variables below, so a push to main that changes one of these builds everything once
-# and saves new ones (`push`). A failed job saves none, because a cache is never replaced: a
-# half-empty one would stay. Where a check can fail that has nothing to do with the build (linux,
-# windows), the job then finishes the build and saves it.
+# and profiles (Cargo.toml, .github/actions/rust) and the variables below, so a push to main that
+# changes one of these builds everything once and saves new ones (`push`). A failed job saves
+# none, because a cache is never replaced: a half-empty one would stay. Where a check can fail
+# that has nothing to do with the build (linux, windows), the job then finishes the build and
+# saves it.
 #
 # `pull_request`, never `pull_request_target`: a run for a fork's pull request has a read-only
 # token and no secrets, and the repository's setting "Approval for running fork pull request
