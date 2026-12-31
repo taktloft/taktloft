@@ -359,6 +359,44 @@ check(left.y > 10 && left.mode === "page", "the continuous scroll, further down"
 back = await closeAndOpen(true);
 check(same(left, back), "opens there again", { left, back });
 
+// A relayout asks the engine for the whole view, which takes a while. What moves the view
+// meanwhile wins: a song's place that comes back, or the wheel (#895). The answer waits here.
+const during = async (move, asked = "during") => {
+  await page.route("**/api/view*", async (route) => {
+    const response = await route.fetch();
+    await new Promise((done) => setTimeout(done, 400));
+    await route.fulfill({ response }).catch(() => {});
+  });
+  const places = await page.evaluate(
+    async ([move, asked, state]) => {
+      const v = window.taktloft.view;
+      const act = async () => (move === "wheel" ? v.scrollBy(0, 30) : await v.restoreView(state));
+      v.scrollTo(0, 0);
+      if (asked === "after") await act();
+      const relayout = v.refresh();
+      await new Promise((done) => setTimeout(done, 200));
+      if (asked === "during") await act();
+      const moved = v.y;
+      await relayout;
+      return { moved, after: v.y };
+    },
+    [move, asked, await page.evaluate(() => window.taktloft.view.viewState())],
+  );
+  await page.unroute("**/api/view*");
+  await settle();
+  return places;
+};
+for (const [move, asked, what] of [
+  ["restore", "during", "a place that comes back while the systems are cut again stays"],
+  ["restore", "after", "and one that came back just before"],
+  ["wheel", "during", "scrolling while the systems are cut again isn't undone"],
+]) {
+  // In the middle of a system: a relayout alone would go to the top of one.
+  await page.evaluate((y) => window.taktloft.view.scrollTo(0, y), left.y - 6);
+  const places = await during(move, asked);
+  check(places.moved > 10 && Math.abs(places.after - places.moved) < 0.02, what, places);
+}
+
 console.log(failed ? `${failed} failed` : "all passed");
 await browser.close();
 process.exit(failed ? 1 : 0);
