@@ -184,6 +184,8 @@ export class HttpTransport implements Transport {
         const need = (await response.json()) as { suggest: string } | SaveResult;
         if ("status" in need) return need;
         // The song has no file yet: the browser has no save dialog, so it asks for a name.
+        // Also when it has forgotten the question that `replace` answers.
+        replace = false;
         name = window.prompt(m.saveAsPrompt(), need.suggest);
         if (name === null) return { status: "cancelled", name: "" };
         continue;

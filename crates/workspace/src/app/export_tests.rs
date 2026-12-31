@@ -644,3 +644,17 @@ fn a_song_asks_before_it_replaces_another_one() {
     std::fs::write(dir.join("Song.tlft"), "not a song").unwrap();
     assert!(run(&app, "save", json!({ "replace": true })).is_err());
 }
+
+/// A song is opened by its real path; the save dialog answers with the one the user went.
+#[cfg(unix)]
+#[test]
+fn a_songs_own_file_in_a_linked_folder_is_not_another_song() {
+    let save = |app: &Arc<App>| json(run(app, "save", json!({ "asNew": true })).unwrap());
+    let (app, dir) = app_that_saves("song-linked", "linked/Song");
+    std::fs::create_dir(dir.join("real")).unwrap();
+    std::os::unix::fs::symlink(dir.join("real"), dir.join("linked")).unwrap();
+    assert_eq!(save(&app)["status"], "saved");
+    let own = dir.join("real/Song.tlft").canonicalize().unwrap();
+    app.start(Some(&own), false);
+    assert_eq!(save(&app)["status"], "saved");
+}

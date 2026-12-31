@@ -360,6 +360,11 @@ fn suggested_name(song: &Workspace) -> String {
         .unwrap_or_else(|| "song".into())
 }
 
+/// Whether both paths lead to one file, also through a linked folder or in another spelling.
+fn same_file(a: &Path, b: &Path) -> bool {
+    a == b || matches!((a.canonicalize(), b.canonicalize()), (Ok(a), Ok(b)) if a == b)
+}
+
 /// Saves the song: to its file, else (or with `asNew`, or a `name`) where the host says
 /// (the save dialog). A Guitar Pro song is saved as a Taktloft file; the original is never
 /// written to. Answers `{"status": "saved" | "cancelled" | "exists", "name", "path"}`.
@@ -407,8 +412,8 @@ pub fn save(app: &Arc<App>, request: &Request) -> Answer {
     };
     if let Some(path) = target.as_deref().map(crate::native_path)
         && !asked
-        && file.as_ref() != Some(&path)
         && path.exists()
+        && !file.is_some_and(|own| same_file(&own, &path))
         // Another program's file is refused below, whatever the user says.
         && crate::sniff_native(&path)
     {
