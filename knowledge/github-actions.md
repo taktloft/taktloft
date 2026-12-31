@@ -242,12 +242,12 @@ to `main`). We use `actions/upload-artifact` v7.
   which clippy 5, the tests' build 7 to 10, docgen's build 2. `windows`: 4 to 6 against 19. The
   tests themselves run 1 to 2.5 min on Linux, 1.5 to 3 on Windows, so running fewer of them saves
   next to nothing. **verified**: job logs.
-- `Swatinem/rust-cache`'s key holds the Rust version, environment variables and all
-  `Cargo.toml`/`Cargo.lock`; a job that failed or was cancelled saves nothing (its default), and
+- `Swatinem/rust-cache`'s key holds the Rust version, environment variables, `Cargo.lock` and
+  the members' `Cargo.toml`, **not the workspace's own** (profiles; `.github/actions/rust` adds it); a job that failed or was cancelled saves nothing (its default), and
   only `main`'s caches reach pull requests. Rust 1.101 (which `@stable` took from 2026-12-24 on)
   made every cache useless; the nightly run was the only one to save new ones and was skipped,
   failed or timed out for a week. Hence the pinned version and the run on a push that
-  changes the key. Two traps: the key holds **every installed** toolchain, also the runner image's,
+  changes the key. Two more traps: the key holds **every installed** toolchain, also the runner image's,
   and an existing key is never saved again, so `cache-on-failure` can keep a half-empty cache for
   good (`config.ts`, `save.ts`, read 2026-12-31). **verified**: job logs ("No cache found"), the runs of 2026-12-24
   to 2026-12-30.

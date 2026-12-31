@@ -17,3 +17,9 @@ runs:
           if [ "$toolchain" != "$pinned" ]; then rustup toolchain uninstall "$toolchain"; fi
         done
         rustup toolchain list
+        # rust-cache's key leaves the workspace's own Cargo.toml out, with the profiles in it, but
+        # holds the variables that start with RUST: without this, a changed profile would restore
+        # a cache that no longer fits, and never save a new one (#884).
+        if [ -f Cargo.toml ]; then
+          echo "RUST_WORKSPACE_MANIFEST=$(sha256sum < Cargo.toml | cut -d ' ' -f 1)" >> "$GITHUB_ENV"
+        fi
