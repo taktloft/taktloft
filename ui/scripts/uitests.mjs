@@ -44,7 +44,7 @@ const TESTS = {
   "adrian.mjs": { args: ["--demo"], seconds: 19 },
   "audioexport.mjs": { args: ["--demo"], seconds: 15 },
   "audiooutput.mjs": { args: ["--demo", "--fake-audio"], seconds: 10 },
-  "automation-undone.mjs": { args: ["--demo"], seconds: 60 },
+  "automation-undone.mjs": { args: ["--demo"], seconds: 68 },
   "automation.mjs": { args: ["--demo"], seconds: 32 },
   "bussolo.mjs": { args: ["--demo"], seconds: 31 },
   "scoreautomation.mjs": { args: ["--demo"], seconds: 9 },

@@ -132,6 +132,7 @@ const EDITS = {
   "the bar's field": { run: field(".au-bar-field", "5") },
   "the beat's field": { run: field(".au-beat-field", "3") },
   "a new point": { run: click(VOLUME, 12, 0.5) },
+  "a second point at the same place": { run: click(VOLUME, 2, 0.95) },
   "dragging louder": { run: () => dragBy(c.id, 0, -10) },
   "dragging later": { run: () => dragBy(c.id, perBar, 0) },
   "removing the lane": { run: () => page.locator(`.au-lane[data-lane="${VOLUME}"] .au-remove`).click() },
@@ -182,6 +183,30 @@ for (const [name, edit] of Object.entries(EDITS)) {
   const is = await run(edit, true);
   check(`${name} right after an undo`, is === want, { want, is });
   if (process.env.SHOW) console.log(want);
+}
+
+// ---- What an edit does to the points there: a click on a point's place adds a second one (a jump);
+// Delete of all tempos keeps the one selected last ----
+if (!only) {
+  await click(VOLUME, 2, 0.95)();
+  const jump = pointsOf((await settle(), await data()), VOLUME).filter((p) => p.bar === 2);
+  check("a click where a point is keeps it and adds one", jump.length === 2 && jump.some((p) => p.id === b.id && p.value === b.value), jump);
+  await undo();
+  await until(async () => (await shown()) === baseShown);
+  await quiet();
+  await point("tempo", t.id).click();
+  // The lane's name covers the left half of a point at the song's start.
+  const first = await point("tempo", start.tempo[0].id).boundingBox();
+  await page.keyboard.down("Shift");
+  await page.mouse.click(first.x + first.width * 0.7, first.y + first.height / 2);
+  await page.keyboard.up("Shift");
+  await page.keyboard.press("Delete");
+  await settle();
+  const left = (await data()).tempo.map((x) => x.id);
+  check("Delete of all tempos keeps the one selected last", left.join() === start.tempo[0].id, left);
+  await undo();
+  await until(async () => (await shown()) === baseShown);
+  await quiet();
 }
 
 // ---- A point the undo has just removed: nothing is written for it ----

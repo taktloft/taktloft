@@ -253,9 +253,6 @@ function AutomationPanel(props: PanelProps) {
       const index = song.barIds.findIndex((id) => id === bar);
       if (index < 0) return null;
       at = (now.starts[index] ?? 0) + Math.min(place.offset, now.lengths[index] ?? 0);
-      // One the panel doesn't show yet takes the value.
-      const there = points.find((p) => Math.abs(p.time - at) < 1e-6);
-      if (there) return points.map((p) => (p === there ? { ...p, value: clamp(row, value) } : p));
       const tempo = row.kind === "tempo";
       const unit = tempo ? (points.filter((p) => p.time <= at).pop()?.unit ?? [1, 4]) : undefined;
       return [...points, { id: "", time: at, value: clamp(row, value), shape: tempo ? "step" : "linear", ...(unit ? { unit } : {}) }];
@@ -268,7 +265,7 @@ function AutomationPanel(props: PanelProps) {
     if (!row || sel.ids.length === 0) return;
     select("", []);
     await commit(row, (points) => {
-      const ids = points.map((p) => p.id).filter((id) => sel.ids.includes(id));
+      const ids = sel.ids.filter((id) => points.some((p) => p.id === id));
       // The song keeps at least one tempo.
       const gone = row.kind === "tempo" ? ids.slice(0, points.length - 1) : ids;
       return points.filter((p) => !gone.includes(p.id));
