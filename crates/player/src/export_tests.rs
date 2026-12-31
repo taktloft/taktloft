@@ -362,6 +362,9 @@ fn a_job_reports_how_it_goes() {
     let cancelled = Job::new();
     cancelled.finish(Err(Error::Cancelled));
     assert_eq!(cancelled.status_json(), r#"{"state":"cancelled"}"#);
+    let changed = Job::new();
+    changed.finish(Err(Error::SongChanged));
+    assert_eq!(changed.status_json(), r#"{"state":"songChanged"}"#);
     let failed = Job::new();
     failed.finish(Err(Error::Export("disk full".into())));
     assert_eq!(
