@@ -23,7 +23,8 @@ export interface Change {
   index: number;
   hit: Hit | null;
   span?: [number, number];
-  /** The voice of the hit that is changed: two voices can have the sound at one time. */
+  /** The voice of the hit that is changed (with `from`: that it is written in): two voices can
+   * have the sound at one time. */
   voice?: number | undefined;
   /** The hit this one is moved or copied from: what else its note has goes along. */
   from?: Pick<GridHit, "bar" | "at" | "piece" | "voice">;
@@ -106,7 +107,7 @@ export function applied(grid: Grid, changes: readonly Change[]): Grid {
     if (list) list.push(k);
     else places.set(key, [k]);
   });
-  for (const { lane, bar, step, index, hit, span, voice } of changes) {
+  for (const { lane, bar, step, index, hit, span, voice, from } of changes) {
     const piece = pieceOf(lane);
     if (piece === null) continue;
     const at: [number, number] = [index * step[0], step[1]];
@@ -124,7 +125,7 @@ export function applied(grid: Grid, changes: readonly Change[]): Grid {
     else if (there.length > 0) hits[there[0]!] = { ...hits[there[0]!]!, ...hit };
     else {
       places.set(key, [...list, hits.length]);
-      hits.push({ bar, at, piece, voice: 0, note: "", ...hit });
+      hits.push({ bar, at, piece, voice: voice ?? from?.voice ?? 0, note: "", ...hit });
     }
   }
   return { ...grid, hits: hits.filter((h) => h !== null) };

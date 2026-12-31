@@ -43,24 +43,30 @@ export function createMoving(ctx: StatePart & TilesPart & LoadingPart & LanesPar
     const view = preview();
     keepLanes(true);
     let now: Box = box;
+    /** Where the selection and the focus are then, in ticks: a triplet that lands gives its beat
+     * other tiles. */
+    let span = { from: start, to: end };
+    let focused: { lane: string; bar: number; step: number; ticks: number } | null = null;
     let changes: Change[] = [];
     /** Whether the last place asked for had no room for the hits. */
     let refused = false;
 
     /** Shows the hits where they land, with the selection around `area`. */
-    function show(landing: Landing[], copy: boolean, area: Box): boolean {
+    function show(landing: Landing[], copy: boolean, area: Box, from: number, to: number): boolean {
       const next = landingChanges(g!, line, landing, copy);
       refused = next === null;
       if (!next) {
         // No room there: let go here, they stay where they were.
         changes = [];
         now = box!;
+        span = { from: start, to: end };
         view.show(changes);
         setSelection(before);
         return false;
       }
       changes = next;
       now = area;
+      span = { from, to };
       view.show(changes);
       if (before) setSelection({ anchor: { row: area.r0, at: area.a0 }, head: { row: area.r1, at: area.a1 } });
       return true;
@@ -76,16 +82,17 @@ export function createMoving(ctx: StatePart & TilesPart & LoadingPart & LanesPar
       const by = tileTicks(a0).start - start;
       if (end + by > songEnd + 1e-6) return false;
       const area = { r0: box!.r0 + rows, r1: box!.r1 + rows, ...tiles(start + by, end + by) };
-      if (rows === 0 && by === 0) return show([], true, box!);
-      return show(hits.map((h) => ({ hit: h, lane: list[h.row + rows]!, ticks: h.ticks + by })), copy, area);
+      if (rows === 0 && by === 0) return show([], true, box!, start, end);
+      return show(hits.map((h) => ({ hit: h, lane: list[h.row + rows]!, ticks: h.ticks + by })), copy, area, start + by, end + by);
     }
     /** Repeats the hits after themselves up to `until` (ticks through the song). */
-    function repeatTo(until: number, area?: Box): boolean {
+    function repeatTo(until: number, onlyLast = false): boolean {
       const landing: Landing[] = [];
       for (let by = end - start; start + by < until - 1e-6; by += end - start) {
         for (const h of hits) if (h.ticks + by < until - 1e-6) landing.push({ hit: h, lane: list[h.row]!, ticks: h.ticks + by });
       }
-      return show(landing, true, area ?? { ...box!, a1: Math.max(box!.a1, atOf(until - 1e-3)) });
+      const from = onlyLast ? end : start;
+      return show(landing, true, { ...box!, ...tiles(from, until) }, from, until);
     }
     /** The focus goes along with the hits, to the same place among them. */
     function focusAlong(): void {
@@ -95,7 +102,9 @@ export function createMoving(ctx: StatePart & TilesPart & LoadingPart & LanesPar
       const at = toAt(focus.bar, focus.step);
       const where = fromAt(at >= box!.a0 && at <= box!.a1 ? atOf(tileTicks(at).start + by) : now.a0);
       const lane = list[row + now.r0 - box!.r0];
-      if (lane) focusCell(lane.key, where.bar, where.step);
+      if (!lane) return;
+      focusCell(lane.key, where.bar, where.step);
+      focused = { lane: lane.key, ...where, ticks: tileTicks(toAt(where.bar, where.step)).start };
     }
     function letGo(): void {
       if (mine === latest) keepLanes(false);
@@ -103,17 +112,25 @@ export function createMoving(ctx: StatePart & TilesPart & LoadingPart & LanesPar
     /** Writes the hits where they are shown; if the engine refuses, all is as before. */
     async function commit(): Promise<void> {
       if (refused) say(m.drumGridNoRoom(), asWarning);
+      const shownThen = selection();
+      const kept = selected();
       const written = await view.commit(undefined, true);
       if (!written && mine === latest && changes.length > 0) setSelection(before);
-      // A lane that was there for its hits alone is gone now: the selection stays on its sounds.
-      const kept = selected();
+      // The selection stays on its sounds and its time: a lane that was there for its hits alone
+      // is gone now, and a beat can have other tiles.
       const midis = kept && list.slice(kept.r0, kept.r1 + 1).map((l) => l.midi);
       letGo();
-      if (mine !== latest || !kept || !midis) return;
-      const rows = lanes().flatMap((l, row) => (midis.includes(l.midi) ? [row] : []));
-      if (rows.length > 0 && (rows[0] !== kept.r0 || rows.at(-1) !== kept.r1)) {
-        setSelection({ anchor: { row: rows[0]!, at: kept.a0 }, head: { row: rows.at(-1)!, at: kept.a1 } });
+      if (mine !== latest || !written) return;
+      const f = focused;
+      const a = active();
+      if (f && a?.bar === f.bar && a.step === f.step && dom.root.contains(dom.root.ownerDocument.activeElement)) {
+        const where = fromAt(atOf(f.ticks));
+        if (where.step !== f.step) focusCell(a.lane, where.bar, where.step);
       }
+      if (!kept || !midis || selection() !== shownThen) return;
+      const rows = lanes().flatMap((l, row) => (midis.includes(l.midi) ? [row] : []));
+      const { a0, a1 } = tiles(span.from, span.to);
+      if (rows.length > 0) setSelection({ anchor: { row: rows[0]!, at: a0 }, head: { row: rows.at(-1)!, at: a1 } });
     }
     function cancel(): void {
       view.cancel();
@@ -180,11 +197,14 @@ export function createMoving(ctx: StatePart & TilesPart & LoadingPart & LanesPar
     doc.addEventListener("keydown", onKey, true);
     doc.addEventListener("keyup", onKeyUp, true);
     doc.addEventListener("pointerdown", endSlide, true);
+    // Alt+wheel changes the velocity of the hits where they are now.
+    doc.addEventListener("wheel", endSlide, { capture: true, passive: true });
     win?.addEventListener("blur", endSlide);
     onCleanup(() => {
       doc.removeEventListener("keydown", onKey, true);
       doc.removeEventListener("keyup", onKeyUp, true);
       doc.removeEventListener("pointerdown", endSlide, true);
+      doc.removeEventListener("wheel", endSlide, true);
       win?.removeEventListener("blur", endSlide);
       endSlide();
     });
@@ -196,7 +216,7 @@ export function createMoving(ctx: StatePart & TilesPart & LoadingPart & LanesPar
     if (!s) return;
     const until = Math.min(2 * s.end - s.start, s.songEnd);
     if (until > s.end + 1e-6) {
-      if (s.repeatTo(until, { ...s.box, a0: atOf(s.end), a1: atOf(until - 1e-3) })) s.focusAlong();
+      if (s.repeatTo(until, true)) s.focusAlong();
     }
     void s.commit();
   }

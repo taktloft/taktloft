@@ -51,8 +51,13 @@ pub(super) fn effects_of(
     }
     let at = Rational::new(i64::from(from.at[0]), i64::from(from.at[1]));
     let hit = (from.piece, at);
-    let note = note_at(score, track, from.bar.id()?, from.voice, hit)?;
-    Ok(note.map(|(_, note)| note.effects))
+    // Its voice first; quick edits name the voice before the grid has read it back.
+    for voice in std::iter::once(from.voice).chain(0..4) {
+        if let Some((_, note)) = note_at(score, track, from.bar.id()?, voice, hit)? {
+            return Ok(Some(note.effects));
+        }
+    }
+    Ok(None)
 }
 
 /// Gives the note of a hit that was just written `effects`.

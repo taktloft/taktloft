@@ -69,7 +69,7 @@ function beatStep(grid: Grid, line: Line, bar: number, q: number, landing: reado
  * is replaced. */
 export function landingChanges(grid: Grid, line: Line, list: readonly Landing[], copy: boolean): Change[] | null {
   const leaving = new Set(copy ? [] : list.map((l) => hitId(l.hit)));
-  const beats = new Map<string, { bar: number; q: number; landing: Array<Landing & { offset: number }>; others: number[] }>();
+  const beats = new Map<string, { bar: number; q: number; landing: Array<Landing & { offset: number }>; others: number[]; there: GridHit[] }>();
   let bar = 0;
   for (const l of [...list].sort((a, b) => a.ticks - b.ticks)) {
     if (l.ticks < -EPS) return null;
@@ -79,19 +79,21 @@ export function landingChanges(grid: Grid, line: Line, list: readonly Landing[],
     const q = Math.floor((at + EPS) / QUARTER);
     const key = `${bar}:${q}`;
     let beat = beats.get(key);
-    if (!beat) beats.set(key, (beat = { bar, q, landing: [], others: [] }));
+    if (!beat) beats.set(key, (beat = { bar, q, landing: [], others: [], there: [] }));
     beat.landing.push({ ...l, offset: at - q * QUARTER });
   }
   for (const h of grid.hits) {
     if (leaving.has(hitId(h))) continue;
     const t = tickOf(h);
     const q = Math.floor((t + EPS) / QUARTER);
-    beats.get(`${h.bar}:${q}`)?.others.push(t - q * QUARTER);
+    const beat = beats.get(`${h.bar}:${q}`);
+    beat?.others.push(t - q * QUARTER);
+    beat?.there.push(h);
   }
   const clears: Change[] = copy ? [] : list.map((l) => ({ ...onHit(l.hit, {}), hit: null }));
   const sets: Change[] = [];
-  const taken = new Map<string, number>();
-  for (const { bar: k, q, landing, others } of beats.values()) {
+  const taken = new Map<string, Landing[]>();
+  for (const { bar: k, q, landing, others, there } of beats.values()) {
     const d = beatStep(grid, line, k, q, landing, others);
     const size = TICKS / d;
     const last = Math.ceil((Math.min((q + 1) * QUARTER, line.layouts[k]!.ticks) - q * QUARTER) / size) - 1;
@@ -99,15 +101,18 @@ export function landingChanges(grid: Grid, line: Line, list: readonly Landing[],
       const cell = Math.max(0, Math.min(last, Math.floor(l.offset / size + 0.5 + EPS)));
       const index = (q * QUARTER) / size + cell;
       const place = `${k}:${index}:${d}:${pieceOf(l.lane)}`;
-      const before = taken.get(place);
-      if (before !== undefined) {
-        // The same sound at the same time in two voices is one hit where it lands.
-        if (Math.abs(before - l.ticks) < EPS) continue;
-        return null;
-      }
-      taken.set(place, l.ticks);
+      const before = taken.get(place) ?? [];
+      // The same sound at the same time in two voices stays two hits; others don't fit.
+      if (before.some((b) => Math.abs(b.ticks - l.ticks) > EPS || b.hit.voice === l.hit.voice)) return null;
+      taken.set(place, [...before, l]);
       const { bar: from, at, piece, voice } = l.hit;
-      sets.push({ ...onHit(l.hit, {}), lane: l.lane, bar: k, step: [1, d], index, voice: undefined, from: { bar: from, at, piece, voice } });
+      const own = pieceOf(l.lane) === piece || landing.some((o) => o !== l && pieceOf(o.lane) === pieceOf(l.lane) && Math.abs(o.ticks - l.ticks) < EPS);
+      // On its own lane a hit keeps its voice; on another it goes where the track has that sound.
+      if (own) {
+        const lies = (h: GridHit) => h.piece === pieceOf(l.lane) && h.voice !== voice && Math.abs(tickOf(h) - index * size) < EPS;
+        clears.push(...there.filter(lies).map((h) => ({ ...onHit(h, {}), hit: null })));
+      }
+      sets.push({ ...onHit(l.hit, {}), lane: l.lane, bar: k, step: [1, d], index, voice: own ? voice : undefined, from: { bar: from, at, piece, voice } });
     }
   }
   return [...clears, ...sets];

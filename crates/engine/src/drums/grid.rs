@@ -458,6 +458,7 @@ impl Engine {
                     },
                 };
                 let slot = match (new_sound, add_piece) {
+                    _ if wanted.is_some() && carried.is_some() => wanted.unwrap_or_default(),
                     (Some((midi, _)), _) => choice.voice_for(None, midi),
                     (None, Some(midi)) => voice_with_hit(entry.bar, piece, at, wanted)
                         .unwrap_or_else(|| choice.voice_for(None, midi)),

@@ -98,7 +98,7 @@ export function Overlays(args: { ctx: Ctx }) {
                 class="drumgrid-selection-edge"
                 aria-hidden="true"
                 title={m.drumGridRepeatEdge()}
-                style={{ left: `${box().left + box().width - 4}px`, top: `${box().top}px`, height: `${box().height}px` }}
+                style={{ left: `${box().left + box().width - Math.min(8, box().width / 3)}px`, width: `${Math.min(8, box().width / 3)}px`, top: `${box().top}px`, height: `${box().height}px` }}
                 onPointerDown={startRepeat}
               />
             </Show>

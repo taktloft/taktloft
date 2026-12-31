@@ -281,4 +281,4 @@ straight notes keeps its straight tiles. Switch it with <kbd>T</kbd> if you want
   others stay.
 - A triplet moved onto a free beat stays a triplet. Onto a beat that has other hits, each hit goes
   to the nearest place that beat has (straight or triplet). If two would come together there, they
-  don't move, and a message says so.
+  don't move, and a message says so; <kbd>Alt</kbd>+arrows go on to the next place with room.

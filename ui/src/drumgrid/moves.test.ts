@@ -97,9 +97,15 @@ describe("straight and triplet beats", () => {
     const list = [hit(0, 1, 12)];
     expect(times(song(list, { times: [[4, 4], [6, 8]] }).move(list, 192)!.hits)).toEqual(["1@1:12"]);
   });
-  it("the same sound at one time in two voices lands as one", () => {
+  it("the same sound at one time in two voices stays two hits, also on another lane", () => {
     const list = [hit(0, 0, 1), hit(0, 0, 1, { voice: 1 })];
-    expect(times(song(list).move(list, 48)!.hits)).toEqual(["1@0:48"]);
+    expect(song(list).move(list, 48)!.hits.map((h) => [tickOf(h), h.voice])).toEqual([[48, 0], [48, 1]]);
+    expect(song(list).move(list, 48, { piece: 2 })!.hits.map((h) => [h.piece, h.voice])).toEqual([[2, 0], [2, 1]]);
+  });
+  it("a hit keeps its voice on its own lane and replaces one there in another", () => {
+    const [a, b] = [hit(0, 0, 1, { voice: 1, dynamic: "ff" }), hit(0, 1, 4)];
+    expect(song([a, b]).move([a], 48)!.hits).toMatchObject([{ voice: 1, dynamic: "ff", at: [1, 4] }]);
+    expect(song([a]).move([a], 48, { piece: 2 })!.changes.at(-1)!.voice).toBeUndefined();
   });
 });
 

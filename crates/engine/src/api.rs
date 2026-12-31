@@ -775,7 +775,8 @@ fn sixteenth() -> [u32; 2] {
 #[serde(rename_all = "camelCase")]
 #[ts(optional_fields = nullable)]
 pub struct HitWrite {
-    /// The voice whose hit this changes, if it has one there.
+    /// The voice whose hit this changes, if it has one there; with `from`, the voice it is
+    /// written in.
     #[serde(default)]
     pub voice: Option<u8>,
     pub bar: IdText,

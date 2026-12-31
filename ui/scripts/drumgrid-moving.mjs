@@ -120,6 +120,17 @@ await page.keyboard.press("Escape");
 await page.keyboard.up("Alt");
 await is("not past the song's start, and Esc takes it back", "38@0");
 
+await page.keyboard.down("Alt");
+for (let k = 0; k < 4; k++) await page.keyboard.press("ArrowRight");
+await tile(38, 4).hover();
+await page.mouse.wheel(0, -100);
+await page.keyboard.up("Alt");
+await is("the wheel during Alt+arrows ends the move and changes the moved hit", "38@4 f");
+await page.waitForTimeout(500);
+await undoInScore();
+await undoInScore();
+await is("two steps: the move and the velocity", "38@0");
+
 // ---- Dragging a selection ----
 await tile(38, 2).click();
 await tile(35, 1).click();
@@ -173,6 +184,10 @@ await undoInScore();
 await undoInScore();
 await is("each one undo", "35@1, 38@0, 38@2");
 await drag(tile(38, 0), tile(35, 3));
+await tile(38, 4).click({ position: { x: 2, y: 8 } });
+await is("a click on the tile right after the selection counts", "35@1, 38@0, 38@2, 38@4");
+await undoInScore();
+await drag(tile(38, 0), tile(35, 3));
 const edge = await box(page.locator(".drumgrid-selection-edge"));
 await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2);
 await page.mouse.down();
@@ -206,6 +221,19 @@ await drag(tile(42, 4), tile(42, 7));
 await is("moved by a beat it stays a triplet", "35@1, 38@0, 38@2, 42@10.66, 42@8, 42@9.33");
 await undoInScore();
 await is("one undo brings it back", "35@1, 38@0, 38@2, 42@4, 42@5.33, 42@6.66");
+await page.keyboard.press("Escape");
+// The bar has 15 tiles: beat 4 starts at the twelfth.
+await tile(42, 11).click();
+await is("a hit after it", "35@1, 38@0, 38@2, 42@12, 42@4, 42@5.33, 42@6.66");
+await drag(tile(42, 4), tile(42, 6));
+await drag(tile(42, 4), tile(42, 7));
+await is("the triplet moves next to it", "35@1, 38@0, 38@2, 42@10.66, 42@12, 42@8, 42@9.33");
+await page.keyboard.press("Delete");
+await is("and only the triplet is selected then", "35@1, 38@0, 38@2, 42@12");
+await undoInScore();
+await undoInScore();
+await undoInScore();
+await is("back again", "35@1, 38@0, 38@2, 42@4, 42@5.33, 42@6.66");
 await page.locator(".drumgrid-field select").selectOption("16");
 const other = 35; // it has the second one already
 for (const s of [0, 2, 3]) await tile(other, s).click();

@@ -901,3 +901,30 @@ fn a_whole_write_that_is_refused_changes_nothing() {
     assert!(write_whole(&mut engine, &track, &moved).is_err());
     assert_eq!(engine.document().score(), &before);
 }
+
+#[test]
+fn a_moved_hit_can_keep_its_voice() {
+    let (mut engine, track, _) = empty_hands();
+    // The snare goes into the hands' voice by itself; here it is written in the feet's.
+    set_hit(&mut engine, &track, [1, 4], 0, json!({"dynamic": "mf"}));
+    let g = grid(&engine, &track, [1, 16]);
+    let hit = g["hits"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|h| h["bar"] == 0 && h["voice"] == 0)
+        .unwrap()
+        .clone();
+    let bar = g["bars"][0]["id"].clone();
+    let from = json!({"bar": bar, "at": hit["at"], "piece": hit["piece"], "voice": 0});
+    let copied = json!([{"bar": bar, "step": [1, 16], "index": 6, "piece": hit["piece"], "voice": 1,
+        "from": from, "hit": {"dynamic": "mf"}}]);
+    write_whole(&mut engine, &track, &copied).unwrap();
+    let g = grid(&engine, &track, [1, 16]);
+    assert!(
+        g["hits"].as_array().unwrap().iter().any(|h| h["bar"] == 0
+            && h["step"] == 6
+            && h["piece"] == hit["piece"]
+            && h["voice"] == 1)
+    );
+}
