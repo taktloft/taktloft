@@ -54,7 +54,7 @@ interface SharedInspection {
   users: number;
   /** A change is on its way to the engine: what was asked before it is old. */
   writing: () => void;
-  /** It is done, or was refused. */
+  /** It is done, or was refused: the last one that is asks again. */
   written: () => void;
   stop: () => void;
 }
@@ -93,10 +93,12 @@ export function useInspection(cursorOnly = false): () => Inspection | null {
         }
       };
       const single = singleSteps();
-      // A change was sent and nothing has asked again since.
-      let stale = false;
+      // Changes the engine still works on. An answer from before one of them would put its
+      // control back to its old state, so nothing is asked until all are done (#885).
+      let writes = 0;
+      // What is asked then is to be shown at once.
+      let atOnce = false;
       const later = () => {
-        stale = false;
         cancel?.();
         cancel = whenIdle(() => void reload());
       };
@@ -105,7 +107,7 @@ export function useInspection(cursorOnly = false): () => Inspection | null {
       // went to another track), it is asked for again at once.
       const changed = () => {
         single(performance.now());
-        stale = false;
+        if (writes > 0) return;
         if (urgent) {
           cancel?.();
           return void reload(true);
@@ -122,8 +124,13 @@ export function useInspection(cursorOnly = false): () => Inspection | null {
       const onTarget = () => {
         const now = api.cursorAt()?.track ?? null;
         const alone = single(performance.now());
-        if (now === null || (now === track && !alone)) return later();
-        track = now;
+        const wait = now === null || (now === track && !alone);
+        if (now !== null) track = now;
+        if (writes > 0) {
+          atOnce ||= !wait;
+          return;
+        }
+        if (wait) return later();
         cancel?.();
         void reload(true);
       };
@@ -133,16 +140,19 @@ export function useInspection(cursorOnly = false): () => Inspection | null {
       return {
         data,
         users: 0,
-        // An answer from before the change must not put the control that made it back to its old
-        // state while the engine still works on it (#885).
         writing: () => {
+          writes++;
           cancel?.();
           generation++;
+          atOnce ||= urgent;
           urgent = false;
-          stale = true;
         },
         written: () => {
-          if (stale) later();
+          if (--writes > 0) return;
+          const now = atOnce;
+          atOnce = false;
+          if (now) void reload(true);
+          else later();
         },
         stop: () => {
           cancel?.();

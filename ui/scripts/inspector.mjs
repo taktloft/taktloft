@@ -313,6 +313,37 @@ await page.keyboard.press("Escape");
   await openFold("bar.groove");
   await groove.getByLabel("Give the section a groove").waitFor({ timeout: 3000 });
   await page.waitForTimeout(500);
+  // Nor may an answer from between two changes, or for a cursor that moves meanwhile: the
+  // groove's change takes long here, the one before it doesn't.
+  const pickup = page.getByLabel("Pickup bar", { exact: true });
+  for (const meanwhile of ["another change", "a cursor move"]) {
+    const two = meanwhile === "another change";
+    let sent = 0;
+    await page.route("**/api/inspect/set", async (route) => {
+      if (++sent === (two ? 2 : 1)) await new Promise((done) => setTimeout(done, 1200));
+      await route.continue().catch(() => {});
+    });
+    if (two) await pickup.click();
+    await groove.getByLabel("Give the section a groove").evaluate((box) => {
+      box.click();
+      window.wentBack = false;
+      const watch = () => {
+        window.wentBack ||= !box.checked || !box.isConnected;
+        window.watching = requestAnimationFrame(watch);
+      };
+      watch();
+      document.getElementById("score").focus();
+    });
+    await page.waitForTimeout(200);
+    if (!two) await page.keyboard.press("ArrowRight");
+    await page.waitForTimeout(2000);
+    const back = await page.evaluate(() => (cancelAnimationFrame(window.watching), window.wentBack));
+    await page.unroute("**/api/inspect/set");
+    check(`a ticked box stays ticked, with ${meanwhile} meanwhile`, !back && sent === (two ? 2 : 1) && (await barInfo()).groove !== null, { back, sent });
+    for (let k = 0; k < (two ? 2 : 1); k++) await key("Control+z");
+    await groove.locator("select").first().waitFor({ state: "detached", timeout: 3000 }).catch(() => {});
+    await page.waitForTimeout(500);
+  }
   let answered;
   const shown = new Promise((done) => (answered = done));
   await page.route("**/api/inspect", async (route) => {
