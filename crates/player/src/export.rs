@@ -291,7 +291,8 @@ fn render(
 /// The files of an export: where they go and how they are written.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Target {
-    /// The mix's file; the files of the parts are named after it (`Song - 01 Guitar.wav`).
+    /// The mix's file, with its extension: it is written at exactly this path. The files of the
+    /// parts are named after it (`Song - 01 Guitar.wav`).
     pub path: PathBuf,
     pub options: io_audio::Options,
     /// The name of the metronome's file part (from the UI's message catalog).
@@ -307,7 +308,7 @@ pub fn part_path(target: &Target, part: Part, names: &[String]) -> PathBuf {
         .map_or_else(|| "song".to_string(), |s| s.to_string_lossy().into_owned());
     let dir = target.path.parent().unwrap_or(Path::new(""));
     let name = match part {
-        Part::Mix => return target.path.with_extension(extension),
+        Part::Mix => return target.path.clone(),
         Part::Track(t) => {
             let width = names.len().to_string().len().max(2);
             let name = names.get(t).map(|n| n.trim()).unwrap_or_default();
