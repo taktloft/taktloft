@@ -131,6 +131,8 @@ export function createCanvas(
       setScrollX(dom.scroller.scrollLeft);
       setScrollY(dom.scroller.scrollTop);
       setViewWidth(dom.scroller.clientWidth);
+      ctx.setViewHeight(dom.scroller.clientHeight);
+      ctx.setPanelHeight(dom.root.clientHeight);
     };
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(measure);
@@ -139,6 +141,7 @@ export function createCanvas(
     dom.scroller.addEventListener("wheel", onWheel, { passive: false });
     const resize = new ResizeObserver(onScroll);
     resize.observe(dom.scroller);
+    resize.observe(dom.root);
     measure();
     onCleanup(() => {
       dom.scroller.removeEventListener("scroll", onScroll);

@@ -12,21 +12,24 @@ import type { WritingPart } from "./writing";
 import type { SelectionPart } from "./selection";
 import type { MovingPart } from "./moving";
 import type { PointerPart } from "./pointer";
+import type { ShapingPart } from "./shaping";
 import type { TripletsPart } from "./triplets";
 
 /** The arrow keys as steps: lanes, tiles. */
 const ARROWS: Record<string, [number, number] | undefined> = {
   ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1],
 };
+/** The menus of the selection's bar. */
+const BAR_KEYS: Record<string, "fill" | "shape" | undefined> = { f: "fill", d: "shape" };
 const MODE_KEYS: Record<string, Mode | undefined> = { v: "select", n: "single", p: "paint" };
 /** A mode's key held longer than this is held, not tapped. */
 const HOLD_MS = 400;
 
-export function createKeys(ctx: StatePart & LanesPart & WritingPart & SelectionPart & MovingPart & PointerPart & TripletsPart) {
+export function createKeys(ctx: StatePart & LanesPart & WritingPart & SelectionPart & MovingPart & PointerPart & ShapingPart & TripletsPart) {
   const {
     dom, props, grid, mode, setMode, layouts, lanes, nudge, toggle, cancelGesture, dragging, presses,
     stepStarts, toAt, selection, setSelection, selected, hitsIn, currentBox, fillSelected, chooseLevel, copy, clearSelected,
-    paste, focusCell, slide, cancelSlide, repeatOnce, groups, laneOf, toggleTriplet,
+    paste, focusCell, slide, cancelSlide, repeatOnce, groups, laneOf, toggleTriplet, openMenu, tabStop,
   } = ctx;
 
   /** A mode's key: a tap switches, holding it switches for as long as it is held. */
@@ -54,8 +57,13 @@ export function createKeys(ctx: StatePart & LanesPart & WritingPart & SelectionP
       event.stopPropagation();
       if (cancelGesture() || cancelSlide()) return;
       // The first Escape drops the selection, the next one goes back to the score.
-      if (selection()) setSelection(null);
-      else props.app.actions.focusScore();
+      if (selection()) {
+        // From the selection's bar, which goes with it, back to the tile.
+        const inBar = (event.target as Element | null)?.closest?.(".drumgrid-selection-bar");
+        const t = tabStop();
+        setSelection(null);
+        if (inBar && t) focusCell(t.lane, t.bar, t.step);
+      } else props.app.actions.focusScore();
       return;
     }
     // T: triplet beats (issue #338); not while typing in a field.
@@ -71,11 +79,13 @@ export function createKeys(ctx: StatePart & LanesPart & WritingPart & SelectionP
       const key = event.key.toLowerCase();
       const next = MODE_KEYS[key];
       const level = DYNAMIC_NAMES[Number(key) - 1];
-      if (key === "t" || next || level) {
+      const menu = selected() ? BAR_KEYS[key] : undefined;
+      if (key === "t" || next || level || menu) {
         event.preventDefault();
         event.stopPropagation();
         if (event.repeat) return;
         if (next) modeKey(event, next);
+        else if (menu) openMenu(menu);
         else if (level) chooseLevel(level, (event.target as Element | null)?.closest?.(".drumgrid-cell") != null);
         else toggleTriplet();
         return;

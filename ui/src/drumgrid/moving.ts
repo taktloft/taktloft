@@ -20,7 +20,7 @@ import type { Box, SelectionPart } from "./selection";
 export function createMoving(ctx: StatePart & TilesPart & LoadingPart & LanesPart & WritingPart & SelectionPart) {
   const {
     dom, active, step, grid, layouts, say, keepLanes, lanes, preview, stepStarts, tileTicks, atOf, toAt, fromAt, selection,
-    setSelection, selected, hitsIn, currentBox, focusCell,
+    setSelection, selected, selectionsMade, hitsIn, currentBox, focusCell,
   } = ctx;
 
   /** Counts the gestures: an older one's end leaves a newer one's lanes alone. */
@@ -112,7 +112,7 @@ export function createMoving(ctx: StatePart & TilesPart & LoadingPart & LanesPar
     /** Writes the hits where they are shown; if the engine refuses, all is as before. */
     async function commit(): Promise<void> {
       if (refused) say(m.drumGridNoRoom(), asWarning);
-      const shownThen = selection();
+      const made = selectionsMade();
       const kept = selected();
       const written = await view.commit(undefined, true);
       if (!written && mine === latest && changes.length > 0) setSelection(before);
@@ -127,7 +127,7 @@ export function createMoving(ctx: StatePart & TilesPart & LoadingPart & LanesPar
         const where = fromAt(atOf(f.ticks));
         if (where.step !== f.step) focusCell(a.lane, where.bar, where.step);
       }
-      if (!kept || !midis || selection() !== shownThen) return;
+      if (!kept || !midis || selectionsMade() !== made) return;
       const rows = lanes().flatMap((l, row) => (midis.includes(l.midi) ? [row] : []));
       const { a0, a1 } = tiles(span.from, span.to);
       if (rows.length > 0) setSelection({ anchor: { row: rows[0]!, at: a0 }, head: { row: rows.at(-1)!, at: a1 } });

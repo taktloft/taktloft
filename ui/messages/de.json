@@ -32,6 +32,8 @@
   "cmdGridMoveHits": "Die ausgewählten Schläge oder den fokussierten um eine Spur oder ein Feld verschieben",
   "cmdGridRepeat": "Die Auswahl direkt danach wiederholen",
   "cmdGridJump": "Zur nächsten Kategorie oder zum nächsten Takt",
+  "cmdGridFill": "Die Auswahl füllen: jedes Feld oder jedes 2., 3. oder 4.",
+  "cmdGridShape": "Den Lautstärkeverlauf der Auswahl formen",
   "cmdGridSound": "Einen Schlag einer Trommel zur Zeit des fokussierten Felds setzen: Crash, Ride, Hi-Hat, offene Hi-Hat, Toms, Snare, Kick",
   "tipGhost": "{keys}+Klick Ghost Note",
   "tipVelocity": "{keys} Lautstärke",
