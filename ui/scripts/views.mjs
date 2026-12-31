@@ -405,6 +405,28 @@ for (const mode of ["page", "pages", "spread", "grid"]) {
   }
 }
 
+// Systems that get lower keep the bar in view, also with the view far down in one.
+await choose("page");
+const rooms = await page.evaluate(async () => {
+  const v = window.taktloft.view;
+  const room = v.trackRoom;
+  const relayout = async (px) => {
+    v.setTrackRoom(px);
+    await new Promise((done) => setTimeout(done, 400));
+    await v.settled();
+  };
+  await relayout(400);
+  const k = v.systemOf(12);
+  const high = v.systemHeight(k);
+  v.scrollTo(0, v.systemTop(k) + 0.8 * high);
+  const [bar] = v.visibleColumns();
+  await relayout(0);
+  const after = { bar: v.visibleColumns()[0], high: v.systemHeight(v.systemOf(bar)) };
+  await relayout(room);
+  return { bar, high, after };
+});
+check(rooms.after.high < rooms.high / 2 && rooms.after.bar === rooms.bar, "lower systems keep the bar in view", rooms);
+
 console.log(failed ? `${failed} failed` : "all passed");
 await browser.close();
 process.exit(failed ? 1 : 0);
