@@ -101,6 +101,57 @@ check("Esc there ends the selection and goes back to the tile", (await bar.count
 await page.keyboard.press("f");
 check("F without a selection opens nothing", (await page.locator(".drumgrid-menu").count()) === 0);
 
+// ---- The menus of F and D ----
+const menu = page.locator(".drumgrid-menu");
+const inGrid = () => page.evaluate(() => document.querySelector(".drumgrid").contains(document.activeElement));
+await (await tile(0)).focus();
+for (let k = 0; k < 3; k++) await page.keyboard.press("Shift+ArrowRight");
+await page.keyboard.press("f");
+await bar.locator('[data-fill="2"]').click();
+check("a click in the bar closes the menu, the keys stay in the grid", (await menu.count()) === 0 && (await inGrid()));
+await undoInScore();
+await (await tile(0)).focus();
+await page.keyboard.press("Shift+ArrowRight");
+await page.keyboard.press("f");
+await page.keyboard.press("Tab");
+check("so does Tab", (await menu.count()) === 0 && (await inGrid()));
+await page.keyboard.press("f");
+await scroller.evaluate((e) => { e.scrollLeft = 1500; });
+await page.waitForTimeout(200);
+await page.keyboard.press("Escape");
+await page.waitForTimeout(200);
+check("closing a menu doesn't scroll the grid", (await scroller.evaluate((e) => e.scrollLeft)) === 1500 && (await inGrid()));
+await scroller.evaluate((e) => { e.scrollLeft = 0; });
+await page.keyboard.press("f");
+await page.locator(".drumgrid-field select").evaluate((e) => { e.value = "8"; e.dispatchEvent(new Event("change", { bubbles: true })); });
+check("a selection that goes takes its menu along", await until(async () => (await menu.count()) === 0 && (await bar.count()) === 0));
+await page.locator(".drumgrid-field select").selectOption("16");
+await page.waitForTimeout(300);
+await (await tile(0)).focus();
+await page.keyboard.press("Shift+ArrowRight");
+check("the next selection has no menu open", (await bar.isVisible()) && (await menu.count()) === 0);
+await page.keyboard.press("Escape");
+
+// ---- The selection stays on its lanes ----
+const covered = async () => {
+  const s = await box(page.locator(".drumgrid-selection"));
+  const heads = await page.locator(".drumgrid-head").evaluateAll((hs) => hs.map((h) => [h.querySelector(".drumgrid-lane-name").textContent, h.getBoundingClientRect().top + h.offsetHeight / 2]));
+  return heads.filter(([, y]) => y > s.y && y < s.y + s.height).map(([name]) => name).join();
+};
+await cellOf(await head("Snare").getAttribute("data-lane"), 0, 4).focus();
+await page.keyboard.press("Shift+ArrowRight");
+check("the snare is selected", (await covered()) === "Snare", await covered());
+const snareTop = (await box(head("Snare"))).y;
+await page.locator(".drumgrid-group-toggle", { hasText: "Snare" }).focus();
+await page.keyboard.press("Alt+ArrowUp");
+check("its group moves", await until(async () => (await box(head("Snare"))).y < snareTop - 20));
+check("the selection goes along", await until(async () => (await covered()) === "Snare"), await covered());
+await undoInScore();
+await until(async () => (await box(head("Snare"))).y === snareTop);
+check("and back with undo", await until(async () => (await covered()) === "Snare"), await covered());
+await page.locator(".drumgrid-cell").first().focus();
+await page.keyboard.press("Escape");
+
 // ---- Where the bar stands ----
 await height(330);
 await page.keyboard.press("Control+a");
@@ -122,6 +173,29 @@ for (const key of ["Enter", "Shift+ArrowRight", "Shift+ArrowRight"]) await page.
 await page.waitForTimeout(800);
 check("a selection right after an edit stays", await bar.isVisible());
 await page.keyboard.press("Escape");
+
+// A narrow panel: the row under the grid doesn't hide what was just selected.
+await page.setViewportSize({ width: 760, height: 600 });
+await page.evaluate(() => window.taktloft.dock.show("drumgrid", true));
+await page.waitForTimeout(700);
+{
+  await height(300);
+  await page.waitForTimeout(300);
+  await scroller.evaluate((e) => { e.scrollLeft = 0; e.scrollTop = 0; });
+  const view = await box(scroller);
+  const names = await page.locator(".drumgrid-head").evaluateAll((hs, bottom) => hs.filter((h) => h.getBoundingClientRect().bottom <= bottom).map((h) => h.dataset.lane), view.y + view.height - 12);
+  const [a, b] = [await box(cellOf(names.at(-1), 0, 1)), await box(cellOf(names.at(-1), 0, 4))];
+  await page.mouse.move(a.x + 8, a.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(b.x + 8, b.y + 8, { steps: 4 });
+  await page.mouse.up();
+  const inView = async () => {
+    const [s, v] = [await box(page.locator(".drumgrid-selection")), await box(scroller)];
+    return (await place()) === "row" && s.y + s.height <= v.y + v.height + 1;
+  };
+  check("a row leaves the selection in view", await until(inView), { place: await place(), selection: await box(page.locator(".drumgrid-selection")), view: await box(scroller) });
+  await page.keyboard.press("Escape");
+}
 
 for (let k = 0; k < 20 && (await hitsOf(RIDE)) !== ""; k++) await undoInScore();
 await is("undo brings the song back", "");

@@ -8,6 +8,7 @@ import { createEffect, createMemo, createSignal, on } from "solid-js";
 import type { DynamicName } from "../bridge/api";
 import { m } from "../i18n";
 import { type Change, type Hit, clearTile, kindOf, onHit, onTile, opFor, pieceOf, tileChanges } from "./hits";
+import { type Selection, type Shown, followed } from "./follow";
 import { HEAD, type Lane, ROW, RULER, STEP_W, type Spot, cellAt, isPlain, tickOf } from "./model";
 import type { StatePart } from "./state";
 import type { TilesPart } from "./tiles";
@@ -88,7 +89,13 @@ export function createSelection(ctx: StatePart & TilesPart & CursorPart & LanesP
   }
 
   /** The selection: from where it started (anchor) to where it ends (head), both included. */
-  const [selection, setSelection] = createSignal<{ anchor: Spot; head: Spot } | null>(null);
+  const [selection, setSelected] = createSignal<Selection | null>(null);
+  /** Counts the selections made (not those that follow their lanes). */
+  let made = 0;
+  function setSelection(next: Selection | null): void {
+    made++;
+    setSelected(next);
+  }
   const selected = () => {
     const sel = selection();
     if (!sel) return null;
@@ -104,6 +111,18 @@ export function createSelection(ctx: StatePart & TilesPart & CursorPart & LanesP
   // an edit names the same track again, and the selection stays.
   const showing = createMemo(() => `${shown()}|${stepId()}`);
   createEffect(on(showing, () => setSelection(null), { defer: true }));
+  // Lanes that move, bars that come or go: the selection stays on its sounds and its time.
+  createEffect(
+    on([lanes, layouts], ([list, now], _, old?: Shown): Shown => {
+      const next = { lanes: list, bars: grid()?.bars ?? [], layouts: now };
+      const sel = selection();
+      if (!sel || !old) return next;
+      const to = followed(sel, old, next);
+      const same = to && [[to.anchor, sel.anchor], [to.head, sel.head]].every(([a, b]) => a!.row === b!.row && a!.at === b!.at);
+      if (!same) setSelected(to);
+      return next;
+    }),
+  );
   /** The selection's rectangle over the grid, in px from the canvas. */
   const selectionBox = () => {
     const box = selected();
@@ -298,6 +317,13 @@ export function createSelection(ctx: StatePart & TilesPart & CursorPart & LanesP
     return t !== null && t.lane === lane && t.bar === bar && t.step === stepIndex;
   };
 
+  /** Gives the keys back to the grid (after a menu) without scrolling it: to the focused tile, or
+   * the grid itself if that is out of view. */
+  function focusBack(): void {
+    const t = tabStop();
+    const cell = t && dom.root.querySelector<HTMLElement>(`.drumgrid-cell[data-lane="${t.lane}"][data-bar="${t.bar}"][data-step="${t.step}"]`);
+    (cell ?? dom.scroller).focus({ preventScroll: true });
+  }
   /** Focuses a cell, scrolling it into view first (only the bars in view are made). */
   function focusCell(lane: string, bar: number, stepIndex: number): void {
     setActive({ lane, bar, step: stepIndex });
@@ -311,7 +337,7 @@ export function createSelection(ctx: StatePart & TilesPart & CursorPart & LanesP
 
   return {
     stepStarts, tileTicks, atOf, toAt, fromAt, selection, setSelection, selected, inSelection, selectionBox, spotOf, hitsIn, currentBox, copy,
-    fillSelected, chooseLevel, clearSelected, paste, tabStop, isTabStop, focusCell,
+    fillSelected, chooseLevel, clearSelected, paste, tabStop, isTabStop, focusCell, focusBack, selectionsMade: () => made,
   };
 }
 

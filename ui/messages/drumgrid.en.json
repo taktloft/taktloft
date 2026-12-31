@@ -32,6 +32,7 @@
   "drumGridShape": "Shape",
   "drumGridRampUp": "Ramp up: soft to loud",
   "drumGridRampDown": "Ramp down: loud to soft",
+  "drumGridRampNeeds": "A ramp needs hits at two or more times.",
   "drumGridAccentBeats": "Accent the hits on the beats",
   "drumGridAccentBeatsShort": "> beats",
   "drumGridVary": "Slight variation",

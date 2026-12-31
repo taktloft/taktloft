@@ -98,7 +98,7 @@ function DrumGridPanel(props: PanelProps) {
       <Show when={drumTracks().length === 0}>
         <p class="drumgrid-empty">{m.drumGridEmpty()}</p>
       </Show>
-      <div class="drumgrid-scroll" ref={(el) => (dom.scroller = el)} hidden={!(track() && grid())}>
+      <div class="drumgrid-scroll" tabIndex={-1} ref={(el) => (dom.scroller = el)} hidden={!(track() && grid())}>
         <Show when={track() && grid()}>
           {(_) => (
             <div

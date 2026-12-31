@@ -4,10 +4,11 @@
 // What the selection's bar does and where it stands (issue #888): below or above the selection
 // where there is room, else as a row under the grid, and in the lowest panel in place of the toolbar.
 
-import { createMemo, createSignal } from "solid-js";
+import { createEffect, createMemo, createSignal, on } from "solid-js";
 import type { DynamicName } from "../bridge/api";
+import { m } from "../i18n";
 import { type Shape, shapeChanges } from "./shapes";
-import { RULER } from "./model";
+import { GROUP_ROW, RULER } from "./model";
 import type { StatePart } from "./state";
 import type { WritingPart } from "./writing";
 import type { SelectionPart } from "./selection";
@@ -24,7 +25,7 @@ const LOW = 240;
 type Place = { kind: "float"; top: number } | { kind: "row" } | { kind: "top" };
 
 export function createShaping(ctx: StatePart & WritingPart & SelectionPart & MovingPart & PointerPart) {
-  const { grid, scrollY, viewWidth, viewHeight, panelHeight, selected, selectionBox, hitsIn, send, nudge, dragging } = ctx;
+  const { dom, say, grid, scrollY, viewWidth, viewHeight, panelHeight, selected, selectionBox, hitsIn, send, nudge, dragging } = ctx;
 
   const place = createMemo((before: Place | null): Place | null => {
     // During a drag the grid doesn't move under the pointer.
@@ -37,6 +38,20 @@ export function createShaping(ctx: StatePart & WritingPart & SelectionPart & Mov
     const top = [box.top + box.height + GAP, box.top - GAP - BAR].map((t) => t - scrollY()).find(fits);
     return top === undefined ? { kind: "row" } : { kind: "float", top };
   }, null);
+  // A row takes height from the grid: what was just selected comes back into view.
+  createEffect(
+    on(() => place()?.kind, (kind, before) => {
+      if (kind !== "row" || before === "row") return;
+      requestAnimationFrame(() => {
+        const box = selectionBox();
+        const view = dom.scroller;
+        if (!box) return;
+        const under = box.top + box.height - view.scrollTop - view.clientHeight;
+        const room = box.top - view.scrollTop - RULER - GROUP_ROW;
+        view.scrollTop += Math.max(0, Math.min(under, room));
+      });
+    }),
+  );
 
   const selectedHits = createMemo(() => {
     const box = selected();
@@ -49,13 +64,24 @@ export function createShaping(ctx: StatePart & WritingPart & SelectionPart & Mov
   };
 
   function shape(which: Shape): void {
-    void send(shapeChanges(which, selectedHits(), (bar) => grid()!.bars[bar]!.timeSignature, Math.random));
+    const hits = selectedHits();
+    if ((which === "up" || which === "down") && hits.every((h) => h.ticks === hits[0]?.ticks)) {
+      say(m.drumGridRampNeeds());
+      return;
+    }
+    void send(shapeChanges(which, hits, (bar) => grid()!.bars[bar]!.timeSignature, Math.random));
   }
 
   /** The menu of the bar that is open; F and D open them too. */
   const [barMenu, setBarMenu] = createSignal<"fill" | "shape" | null>(null);
+  const openMenu = (which: "fill" | "shape") => {
+    if (which === "fill" || selectedHits().length > 0) setBarMenu(which);
+  };
+  createEffect(() => {
+    if (!selected()) setBarMenu(null);
+  });
 
-  return { place, selectedHits, commonLevel, shape, louderSelected: (by: number) => nudge(selectedHits(), by), barMenu, setBarMenu };
+  return { place, selectedHits, commonLevel, shape, louderSelected: (by: number) => nudge(selectedHits(), by), barMenu, setBarMenu, openMenu };
 }
 
 export type ShapingPart = ReturnType<typeof createShaping>;

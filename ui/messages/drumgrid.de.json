@@ -32,6 +32,7 @@
   "drumGridShape": "Verlauf",
   "drumGridRampUp": "Ansteigend: leise bis laut",
   "drumGridRampDown": "Abfallend: laut bis leise",
+  "drumGridRampNeeds": "Ein Verlauf braucht Schläge zu mindestens zwei Zeiten.",
   "drumGridAccentBeats": "Schläge auf den Zählzeiten betonen",
   "drumGridAccentBeatsShort": "> Zählzeiten",
   "drumGridVary": "Leichte Variation",

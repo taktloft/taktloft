@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // A menu of the drum grid (the triplet choices, the selection's fills and shapes), at a point in
-// the window. The arrows choose, Enter picks, an item's key too; Escape or a click elsewhere closes.
+// the window. The arrows choose, Enter picks, an item's key too; Escape, Tab or a click elsewhere closes.
 
 import { For, Show, onCleanup, onMount } from "solid-js";
 import { Portal } from "solid-js/web";
@@ -26,7 +26,8 @@ export function PopMenu(props: {
   anchor?: Element | undefined;
   items: MenuItem[];
   onPick: (id: string) => void;
-  onClose: () => void;
+  /** `outside`: by a press elsewhere, which has the focus then. */
+  onClose: (outside?: boolean) => void;
 }) {
   let element!: HTMLDivElement;
   const zoom = () => Number(getComputedStyle(props.doc.documentElement).getPropertyValue("--ui-zoom")) || 1;
@@ -38,7 +39,7 @@ export function PopMenu(props: {
   });
   const outside = (event: MouseEvent) => {
     const target = event.target as Node;
-    if (!element.contains(target) && !props.anchor?.contains(target)) props.onClose();
+    if (!element.contains(target) && !props.anchor?.contains(target)) props.onClose(true);
   };
   onMount(() => {
     props.doc.addEventListener("mousedown", outside);
@@ -50,7 +51,7 @@ export function PopMenu(props: {
     const at = buttons.indexOf(props.doc.activeElement as HTMLElement);
     const plain = !event.ctrlKey && !event.metaKey && !event.altKey;
     const keyed = plain && props.items.find((item) => item.key?.toLowerCase() === event.key.toLowerCase());
-    if (event.key === "Escape") props.onClose();
+    if (event.key === "Escape" || event.key === "Tab") props.onClose();
     else if (event.key === "ArrowDown") buttons[Math.min(buttons.length - 1, at + 1)]?.focus();
     else if (event.key === "ArrowUp") buttons[Math.max(0, at - 1)]?.focus();
     else if (keyed) props.onPick(keyed.id);

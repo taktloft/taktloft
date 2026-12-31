@@ -29,17 +29,13 @@ const SHAPES: Array<{ id: Shape; label: () => string; sign: () => JSX.Element }>
 export function SelectionBar(args: { ctx: Ctx }) {
   const {
     dom, place, dragging, viewHeight, selectionBox, scrollX, setSelection, selectedHits, commonLevel, chooseLevel, louderSelected,
-    fillSelected, shape, repeatOnce, barMenu, setBarMenu, tabStop, focusCell,
+    fillSelected, shape, repeatOnce, barMenu, setBarMenu, focusBack,
   } = args.ctx;
   let bar!: HTMLDivElement;
   const kind = () => place()?.kind;
   const compact = () => kind() !== "float" && (kind() === "top" || args.ctx.viewWidth() < 1000);
   const none = () => selectedHits().length === 0;
   const fill = (every: number) => fillSelected({ shiftKey: false, altKey: false }, every);
-  const toTile = () => {
-    const t = tabStop();
-    if (t) focusCell(t.lane, t.bar, t.step);
-  };
   /** Over the grid: under the selection's left edge, as far left as it needs to be in view. */
   const style = () => {
     const p = place();
@@ -83,7 +79,10 @@ export function SelectionBar(args: { ctx: Ctx }) {
         hidden={kind() === "float" && dragging()}
         style={style()}
         // The focus stays on the tile, so the keys go on from there.
-        onMouseDown={(event) => event.preventDefault()}
+        onMouseDown={(event) => {
+          event.preventDefault();
+          if (!dom.root.contains(dom.root.ownerDocument.activeElement)) focusBack();
+        }}
       >
         <div class="drumgrid-selection-tools">
           <Show
@@ -130,7 +129,7 @@ export function SelectionBar(args: { ctx: Ctx }) {
               type="button" class="drumgrid-tool" aria-label={m.drumGridEndSelection()} title={`${m.drumGridEndSelection()} (Esc)`}
               onClick={() => {
                 setSelection(null);
-                toTile();
+                focusBack();
               }}
             >
               <Icon name="x" />
@@ -144,7 +143,7 @@ export function SelectionBar(args: { ctx: Ctx }) {
             doc={dom.root.ownerDocument}
             label={which === "fill" ? m.drumGridFill() : m.drumGridShape()}
             at={menuAt(which)}
-            anchor={opener(which)}
+            anchor={compact() ? opener(which) : undefined}
             items={
               which === "fill"
                 ? FILLS.map((f) => ({ id: String(f.every), label: f.label(), key: String(f.every) }))
@@ -152,13 +151,13 @@ export function SelectionBar(args: { ctx: Ctx }) {
             }
             onPick={(id) => {
               setBarMenu(null);
-              toTile();
+              focusBack();
               if (which === "fill") fill(Number(id));
               else shape(id as Shape);
             }}
-            onClose={() => {
+            onClose={(outside) => {
               setBarMenu(null);
-              toTile();
+              if (!outside) focusBack();
             }}
           />
         )}

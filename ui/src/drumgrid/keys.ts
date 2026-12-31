@@ -29,7 +29,7 @@ export function createKeys(ctx: StatePart & LanesPart & WritingPart & SelectionP
   const {
     dom, props, grid, mode, setMode, layouts, lanes, nudge, toggle, cancelGesture, dragging, presses,
     stepStarts, toAt, selection, setSelection, selected, hitsIn, currentBox, fillSelected, chooseLevel, copy, clearSelected,
-    paste, focusCell, slide, cancelSlide, repeatOnce, groups, laneOf, toggleTriplet, setBarMenu, tabStop,
+    paste, focusCell, slide, cancelSlide, repeatOnce, groups, laneOf, toggleTriplet, openMenu, tabStop,
   } = ctx;
 
   /** A mode's key: a tap switches, holding it switches for as long as it is held. */
@@ -85,7 +85,7 @@ export function createKeys(ctx: StatePart & LanesPart & WritingPart & SelectionP
         event.stopPropagation();
         if (event.repeat) return;
         if (next) modeKey(event, next);
-        else if (menu) setBarMenu(menu);
+        else if (menu) openMenu(menu);
         else if (level) chooseLevel(level, (event.target as Element | null)?.closest?.(".drumgrid-cell") != null);
         else toggleTriplet();
         return;
