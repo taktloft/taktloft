@@ -4,7 +4,7 @@
 // The drum grid's mouse edits right after an undo go by the hits the song has (#901).
 //   node scripts/drumgrid-undone-mouse.mjs [URL]
 
-import { at, compare, drag, g, tile } from "./drumgrid-undone.mjs";
+import { at, compare, drag, g, middle, tile } from "./drumgrid-undone.mjs";
 
 const { page, box } = g;
 const bar = (what) => page.locator(".drumgrid-selection-bar").locator(what);
@@ -14,6 +14,10 @@ await compare({
   "Fill every 2nd": { run: async () => bar('[data-fill="2"]').click() },
   "the shape ramp": { hit: true, run: async () => bar('[data-shape="up"]').click() },
   "the shape beats": { hit: true, run: async () => bar('[data-shape="beats"]').click() },
+  "repeating by the edge": { hit: true, run: async () => {
+    const edge = middle(await box(page.locator(".drumgrid-selection-edge")));
+    await drag(edge, [(await at(15))[0], edge[1]]);
+  } },
   "a click": { run: click(1) },
   "Shift+click": { run: click(1, ["Shift"]) },
   "Alt+click": { run: click(1, ["Alt"]) },

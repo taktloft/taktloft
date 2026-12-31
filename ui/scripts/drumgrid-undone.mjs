@@ -44,7 +44,7 @@ export const focus = async (step) => (await tile(step)).evaluate((e) => e.focus(
 /** The ride's first tiles that show a hit. */
 const shown = async () => page.evaluate((lane) => [...document.querySelectorAll(`.drumgrid-cell[data-lane="${lane}"][data-bar="0"]`)]
   .flatMap((c) => (c.getAttribute("aria-pressed") === "true" ? [c.dataset.step] : [])).join(" "), await ride());
-const middle = (r) => [r.x + r.width / 2, r.y + r.height / 2];
+export const middle = (r) => [r.x + r.width / 2, r.y + r.height / 2];
 export const at = async (step) => middle(await box(await tile(step)));
 export async function drag(from, to, keys = []) {
   for (const key of keys) await page.keyboard.down(key);

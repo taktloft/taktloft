@@ -62,10 +62,13 @@ export function createTriplets(ctx: StatePart & LoadingPart & SelectionPart & Wr
     const g = grid();
     const t = track();
     if (!api || !g || !t) return;
-    const all = targetBeats();
-    if (all.length === 0) return;
+    // By the bar's ID: bars can come or go before it (an undo).
+    const asked = targetBeats().map((b) => ({ id: g.bars[b.bar]?.id, beat: b.beat }));
+    if (asked.length === 0) return;
+    let all: ReturnType<typeof targetBeats> = [];
     const sel = selected();
     const focused = active();
+    const focusedBar = focused ? g.bars[focused.bar]?.id : undefined;
     const focusedBeat = focused ? layouts()[focused.bar]?.cells[focused.step]?.beat : undefined;
     const straight = straightOf(step()[1]);
     let list: typeof all = [];
@@ -74,6 +77,10 @@ export function createTriplets(ctx: StatePart & LoadingPart & SelectionPart & Wr
     let entries: Array<[string, number]> = [];
     // The song decides which beats are triplets now, and which hits move.
     const make = (now: Grid) => workedOut(now, () => {
+      all = asked.flatMap(({ id, beat }) => {
+        const bar = now.bars.findIndex((b) => b.id === id);
+        return bar < 0 ? [] : [{ bar, beat }];
+      });
       division = to === "other" ? (hasTriplet(all) ? 0 : 3) : to;
       list = all.filter((b) => beatView(b) && beatView(b)!.division !== division);
       entries = list.map((b) => [beatKey(now.bars[b.bar]!.id, b.beat), division]);
@@ -109,7 +116,7 @@ export function createTriplets(ctx: StatePart & LoadingPart & SelectionPart & Wr
       cancelLater();
       await reload();
       // Not if the focus has gone on meanwhile.
-      if (focused && active() === focused && focusedBeat !== undefined && list.some((b) => b.bar === focused.bar && b.beat === focusedBeat)) {
+      if (focused && active() === focused && focusedBeat !== undefined && grid()?.bars[focused.bar]?.id === focusedBar && list.some((b) => b.bar === focused.bar && b.beat === focusedBeat)) {
         focusCell(focused.lane, focused.bar, beatCells(focused.bar, focusedBeat)[0]);
       }
     } catch (error) {

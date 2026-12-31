@@ -27,12 +27,14 @@ interface Clip {
   width: number;
   hits: Array<{ row: number; offset: number; hit: Hit }>;
 }
-let clip: Clip | null = null;
+/** The latest copy. A paste takes the one there is when it is asked for; what a copy holds is known
+ * for sure once the song has answered, and a later copy is another one. */
+let copied: { clip: Clip | null } = { clip: null };
 
 export function createSelection(ctx: StatePart & TilesPart & CursorPart & LanesPart & AreaPart & WritingPart) {
   const {
     dom, props, stepId, grid, active, setActive, shown, track, layouts, level,
-    setLevel, visibleBars, tileAt, lanes, laneTops, cellX, reveal, send,
+    setLevel, visibleBars, tileAt, hitAt, lanes, laneTops, cellX, reveal, send,
     stepStarts, tileTicks, atOf, toAt, fromAt, areaOf, spanOf, tilesOf, hitsOf, live,
   } = ctx;
 
@@ -132,26 +134,28 @@ export function createSelection(ctx: StatePart & TilesPart & CursorPart & LanesP
   async function copy(cut = false): Promise<void> {
     const area = currentArea();
     if (!area) return;
+    const mine: typeof copied = { clip: null };
+    copied = mine;
     await send(() => {
-      store(area);
+      mine.clip = taken(area) ?? mine.clip;
       return cut ? cleared(area) : [];
     });
-    if (clip) props.app.actions.showMessage(m.drumGridCopied({ n: clip.hits.length }), asDone);
+    if (mine.clip) props.app.actions.showMessage(m.drumGridCopied({ n: mine.clip.hits.length }), asDone);
   }
-  function store(area: Area): void {
+  /** What an area holds, to copy it. */
+  function taken(area: Area): Clip | null {
     const t = track();
     const g = grid();
     const span = spanOf(area);
-    if (!t || !g || !span) return;
+    if (!t || !g || !span) return null;
     const list = area.lanes.map(live);
-    clip = {
+    return {
       track: t.id,
       width: area.to - area.from,
-      rows: list.map((l) => ({ key: l.key, name: l.title.replace(/^.*: /, ""), midi: l.midi })),
+      // The kit's own name for the sound (a new sound's title is a sentence).
+      rows: list.map((l) => ({ key: l.key, name: l.piece === null ? l.title.replace(/^.*: /, "") : g.pieces[l.piece]!.name, midi: l.midi })),
       hits: hitsOf(area).map((h) => ({ row: h.row, offset: h.ticks - span.from, hit: { dynamic: h.dynamic, accent: h.accent, ghost: h.ghost } })),
     };
-    // The kit's own name for the sound (a new sound's title is a sentence).
-    clip.rows = clip.rows.map((r, k) => ({ ...r, name: list[k].piece !== null ? g.pieces[list[k].piece!].name : r.name }));
   }
 
   /** The change that sets a tile through the song to `hit`, or clears it. */
@@ -207,21 +211,22 @@ export function createSelection(ctx: StatePart & TilesPart & CursorPart & LanesP
     const area = currentArea();
     const t = track();
     if (!area || !t) return;
-    if (!clip) {
+    const from = copied;
+    if (!from.clip) {
       props.app.actions.showMessage(m.drumGridNothingCopied());
       return;
     }
     /** The rows and the last tile pasted over. */
     let rowsHit: number[] = [];
-    let from = 0;
+    let first = 0;
     let last = 0;
     const plan = () => {
       const g = grid()!;
-      const c = clip!;
+      const c = from.clip!;
       const span = spanOf(area);
       rowsHit = [];
       if (!span) return [];
-      const first = atOf(span.from);
+      first = atOf(span.from);
       const list = lanes();
       const base = tileTicks(first).start;
       /** The lane each copied row goes to. */
@@ -240,7 +245,7 @@ export function createSelection(ctx: StatePart & TilesPart & CursorPart & LanesP
         return list.find((l) => l.add === r.midi) ?? (sound ? { key: `m${r.midi}`, label: "", title: "", piece: null, midi: r.midi, group: sound.group, add: r.midi, removable: false } : null);
       };
       const writes: Change[] = [];
-      from = last = first;
+      last = first;
       for (let row = 0; row < c.rows.length; row++) {
         const lane = target(row);
         if (!lane) continue;
@@ -253,7 +258,11 @@ export function createSelection(ctx: StatePart & TilesPart & CursorPart & LanesP
           last = Math.max(last, at);
           const want = hits.find((h) => h.offset >= tile.start - base - 1e-9 && h.offset < tile.end - base - 1e-9) ?? null;
           const where = fromAt(at);
-          if (tileAt(lane, where.bar, where.step)) writes.push(...tileChange(lane, at, null));
+          const there = tileAt(lane, where.bar, where.step);
+          // What is there already stays: pasting a selection over itself changes nothing.
+          const same = want && there?.length === 1 && hitAt(lane, where.bar, where.step);
+          if (same && same.dynamic === want.hit.dynamic && same.accent === want.hit.accent && same.ghost === want.hit.ghost) continue;
+          if (there) writes.push(...tileChange(lane, at, null));
           if (want) writes.push(...tileChange(lane, at, want.hit));
         }
       }
@@ -261,7 +270,7 @@ export function createSelection(ctx: StatePart & TilesPart & CursorPart & LanesP
     };
     await send(plan);
     // The pasted area is selected.
-    if (rowsHit.length > 0) setSelection({ anchor: { row: Math.min(...rowsHit), at: from }, head: { row: Math.max(...rowsHit), at: last } });
+    if (rowsHit.length > 0) setSelection({ anchor: { row: Math.min(...rowsHit), at: first }, head: { row: Math.max(...rowsHit), at: last } });
   }
 
   /** The cell with the tab stop: the active one if it still exists, else the first in view. */

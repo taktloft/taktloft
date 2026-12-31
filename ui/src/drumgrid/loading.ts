@@ -30,8 +30,6 @@ export function createLoading(ctx: StatePart & CursorPart) {
   };
   const release = () => held--;
   const isHeld = () => held > 0;
-  /** Whether only one edit is under way. */
-  const isAlone = () => held === 1;
   async function reload(): Promise<void> {
     if (!api || held > 0) return;
     const mine = ++generation;
@@ -83,7 +81,7 @@ export function createLoading(ctx: StatePart & CursorPart) {
   /** Cancels a reload that is waiting for the edits to pause (a reload follows at once). */
   const cancelLater = () => cancel?.();
 
-  return { reload, cancelLater, hold, release, isHeld, isAlone };
+  return { reload, cancelLater, hold, release, isHeld };
 }
 
 export type LoadingPart = ReturnType<typeof createLoading>;

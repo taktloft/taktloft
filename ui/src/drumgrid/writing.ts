@@ -32,7 +32,7 @@ const TRIES = 5;
 export type Plan = () => Change[] | null;
 
 export function createWriting(ctx: StatePart & CursorPart & LoadingPart & AreaPart) {
-  const { dom, grid, setGrid, track, step, layouts, beatKey, setSession, say, reload, hold, release, isHeld, isAlone, cancelLater, cursorTo, hitsOf } = ctx;
+  const { dom, grid, setGrid, track, step, layouts, beatKey, setSession, say, reload, hold, release, isHeld, cancelLater, cursorTo, hitsOf } = ctx;
 
   /** What `work` answers with `on` as the grid, whatever is shown. */
   function workedOut<T>(on: Grid, work: () => T): T {
@@ -47,6 +47,8 @@ export function createWriting(ctx: StatePart & CursorPart & LoadingPart & AreaPa
     });
   }
   const read = (id: string) => api!.drumGrid({ track: id, firstBar: 0, bars: 1_000_000, step: step() });
+  /** Counts the gestures: only the newest shows its changes. */
+  let newest = 0;
   /** The one way a change gets into the song. `make` works it out on a grid: on `from`, and again
    * on the song's own as long as the song has changed since. `done` runs before the next edit. */
   async function change(from: Grid, make: (now: Grid) => DrumGridSet | DrumGridWrite, done: () => void): Promise<void> {
@@ -80,6 +82,8 @@ export function createWriting(ctx: StatePart & CursorPart & LoadingPart & AreaPa
     const g = grid();
     const t = track();
     if (!api || !g || !t) return false;
+    const mine = ++newest;
+    const cursorBar = cursor && g.bars[cursor.bar]?.id;
     let list: Change[] = [];
     let triplets: Array<[string, number]> = [];
     let seen = layouts();
@@ -97,7 +101,7 @@ export function createWriting(ctx: StatePart & CursorPart & LoadingPart & AreaPa
         return applied(now, list);
       });
       // Not over what a later gesture shows by now.
-      if (isAlone()) setGrid(after);
+      if (mine === newest) setGrid(after);
     };
     hold();
     work(g);
@@ -125,7 +129,8 @@ export function createWriting(ctx: StatePart & CursorPart & LoadingPart & AreaPa
     // The grid's own edit is read back at once; edits elsewhere wait for typing to pause.
     cancelLater();
     await reload();
-    if (cursor && list.length > 0 && !isHeld()) cursorTo(cursor.bar, cursor.ticks);
+    const bar = grid()?.bars.findIndex((b) => b.id === cursorBar) ?? -1;
+    if (cursor && bar >= 0 && list.length > 0 && !isHeld()) cursorTo(bar, cursor.ticks);
     return ok && list.length > 0;
   }
 
@@ -134,6 +139,7 @@ export function createWriting(ctx: StatePart & CursorPart & LoadingPart & AreaPa
   function preview() {
     flush();
     const before = grid();
+    newest++;
     let plan: Plan | null = null;
     hold();
     return {
