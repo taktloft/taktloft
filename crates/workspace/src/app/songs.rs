@@ -9,7 +9,7 @@ use std::sync::atomic::Ordering;
 
 use serde_json::Value;
 
-use super::{App, Failure, OpenError, Reply, Request, SaveAsk, SaveKind, file_name, lock};
+use super::{App, Asked, Failure, OpenError, Reply, Request, SaveAsk, SaveKind, file_name, lock};
 use crate::{LastSessionSongs, SessionDir, Tabs, Workspace};
 
 type Answer = Result<Reply, Failure>;
@@ -362,7 +362,11 @@ fn suggested_name(song: &Workspace) -> String {
 
 /// Saves the song: to its file, else (or with `asNew`, or a `name`) where the host says
 /// (the save dialog). A Guitar Pro song is saved as a Taktloft file; the original is never
-/// written to. Answers `{"status": "saved" | "cancelled", "name", "path"}`.
+/// written to. Answers `{"status": "saved" | "cancelled" | "exists", "name", "path"}`.
+///
+/// `exists`: the file belongs to another song, and nobody has asked the user yet (the name got
+/// its extension after the save dialog, or there was no dialog); nothing is saved. The same
+/// request with `replace` then replaces it (#881).
 pub fn save(app: &Arc<App>, request: &Request) -> Answer {
     // The plugins' state is part of the file. (The song first: `App::start` loads it with the
     // player held.)
@@ -370,9 +374,14 @@ pub fn save(app: &Arc<App>, request: &Request) -> Answer {
     app.save_player(&mut lock(&app.player));
     let chosen = request.text("name");
     let as_new = request.flag("asNew").unwrap_or(false) || chosen.is_some();
-    let (file, suggested) =
-        app.with_song(|song| (song.file().map(Path::to_path_buf), suggested_name(song)))?;
+    let (file, suggested, id) = app.with_song(|song| {
+        let file = song.file().map(Path::to_path_buf);
+        (file, suggested_name(song), song.id().to_string())
+    })?;
+    let answered = Asked::answered(&app.save_asked, request, &id);
+    let mut asked = answered.is_some();
     let target = match (&file, as_new) {
+        _ if answered.is_some() => answered.map(|asked| asked.path),
         (Some(path), false) => Some(path.clone()),
         _ => {
             let ask = SaveAsk {
@@ -384,7 +393,10 @@ pub fn save(app: &Arc<App>, request: &Request) -> Answer {
                 folder: file.as_deref().and_then(Path::parent),
             };
             match app.host.save_path(&ask)? {
-                Some(path) => Some(path),
+                Some(path) => {
+                    asked = app.has_asked(SaveKind::Song, &path, &crate::native_path(&path));
+                    Some(path)
+                }
                 None => {
                     return Ok(Reply::Value(serde_json::json!({
                         "status": "cancelled", "name": "", "path": "",
@@ -393,6 +405,25 @@ pub fn save(app: &Arc<App>, request: &Request) -> Answer {
             }
         }
     };
+    if let Some(path) = target.as_deref().map(crate::native_path)
+        && !asked
+        && file.as_ref() != Some(&path)
+        && path.exists()
+        // Another program's file is refused below, whatever the user says.
+        && crate::sniff_native(&path)
+    {
+        let answer = serde_json::json!({
+            "status": "exists",
+            "name": file_name(&path),
+            "path": path.display().to_string(),
+        });
+        *lock(&app.save_asked) = Some(Asked {
+            song: id,
+            path,
+            files: Vec::new(),
+        });
+        return Ok(Reply::Value(answer));
+    }
     // The autosave thread writes the file; this thread waits for it without holding the song.
     let handle = app
         .with_song(|song| song.begin_save(target.as_deref()))?

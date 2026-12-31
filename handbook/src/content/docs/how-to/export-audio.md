@@ -34,8 +34,9 @@ A progress bar shows how far it is; **Cancel** (or <kbd>Esc</kbd>) stops the exp
 done, the window lists the files; **Close** goes back to the score. Music that was playing stops
 when the export starts. Your choices are remembered for the song.
 
-A file of the same name is replaced only when the new one is complete: after a cancelled or
-failed export it is still there. Until then the export writes to `taktloft-….tmp` in the same
+If files of the same names are there already, with **One file per track** too, the window names
+them and asks before it replaces them. Each is replaced only when the new one is complete: after a
+cancelled or failed export it is still there. Until then the export writes to `taktloft-….tmp` in the same
 folder; if Taktloft is closed in the middle, that file stays, and you can delete it.
 
 The file goes on for as long as the last notes ring: two seconds after the last bar, and longer

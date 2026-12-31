@@ -38,12 +38,39 @@ pub trait Host: Send + Sync {
     fn print(&self, line: &str);
     /// Where to save a song or an export: `Ok(None)` if the user cancelled.
     fn save_path(&self, ask: &SaveAsk<'_>) -> Result<Option<PathBuf>, Failure>;
+    /// Whether [`Host::save_path`] has asked before it answers with a file of this kind that
+    /// exists, as a system's save dialog does.
+    fn asks_to_replace(&self, kind: SaveKind) -> bool {
+        let _ = kind;
+        true
+    }
     /// The folder for an export of several files, starting in `start`: `Ok(None)` if the user
     /// cancelled.
     fn export_folder(&self, start: Option<&Path>) -> Result<Option<PathBuf>, Failure>;
     /// Opens a file an export has written with the program the system has for it, or shows it
     /// in its folder (#812).
     fn open_export(&self, file: &Path, how: OpenExport) -> Result<(), Failure>;
+}
+
+/// What was chosen before the question whether files may be replaced.
+#[derive(Clone, Debug)]
+struct Asked {
+    /// The song's ID: another one doesn't inherit the answer.
+    song: String,
+    /// The file or folder chosen.
+    path: PathBuf,
+    /// The files the question names, of an audio export.
+    files: Vec<PathBuf>,
+}
+
+impl Asked {
+    /// The question the user has just answered with yes: `request` has `replace`. Any other
+    /// request takes the question back.
+    fn answered(slot: &Mutex<Option<Asked>>, request: &Request, song: &str) -> Option<Asked> {
+        let asked = lock(slot).take();
+        let yes = request.grouped_flag("options", "replace") == Some(true);
+        asked.filter(|asked| yes && asked.song == song)
+    }
 }
 
 /// What [`Host::open_export`] opens.
@@ -166,8 +193,10 @@ pub struct App {
     /// The export running or done last (#152, #157). An audio export holds the player while it
     /// renders.
     export: Mutex<Option<player::export::Job>>,
-    /// The folder chosen for an export that has to ask before it replaces files there.
-    export_folder: Mutex<Option<PathBuf>>,
+    /// The export, and the save, that ask before they replace files (#881, #883): the same
+    /// request with `replace` goes on with what the user chose then.
+    export_asked: Mutex<Option<Asked>>,
+    save_asked: Mutex<Option<Asked>>,
     /// The pages of the print preview.
     printouts: Mutex<export::Printouts>,
     /// What every song's score marks as probably wrong (#203).
@@ -246,7 +275,8 @@ impl App {
             downloads: OnceLock::new(),
             last: Mutex::new(LastSession::default()),
             export: Mutex::new(None),
-            export_folder: Mutex::new(None),
+            export_asked: Mutex::new(None),
+            save_asked: Mutex::new(None),
             printouts: Mutex::new(export::Printouts::default()),
             checks: Mutex::default(),
             playing: AtomicBool::new(false),

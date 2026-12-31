@@ -967,8 +967,8 @@ input:focus-visible,
   display: none;
 }
 
-/* The prompt about unsaved changes. */
-#unsaved {
+/* A question: unsaved changes, a song that would be replaced. */
+.question {
   max-width: 28em;
   padding: 16px 20px;
   border: 1px solid var(--border);
@@ -977,12 +977,22 @@ input:focus-visible,
   color: var(--text);
 }
 
-#unsaved::backdrop {
+.question::backdrop {
   background: rgb(0 0 0 / 40%);
 }
 
-#unsaved .dialog-buttons {
+.question p {
+  margin: 0 0 6px;
+  overflow-wrap: anywhere;
+}
+
+.question p + p {
+  color: var(--muted);
+}
+
+.question .dialog-buttons {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
   margin-top: 12px;

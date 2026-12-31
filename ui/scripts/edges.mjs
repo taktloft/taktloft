@@ -580,6 +580,13 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
       await page.keyboard.press("Control+z");
       await page.waitForTimeout(300);
     }
+    // The question before another song is replaced (#881), with a long file name.
+    await page.route(/api\/save/, (route) => route.fulfill({ status: 409, json: { status: "exists", name: `${LONG_PRESET}.tlft` } }));
+    await checkDialog(page, `${label} replace a song`, "#replace-song", async () => {
+      await page.evaluate(() => document.getElementById("score").focus());
+      await page.keyboard.press("Control+s");
+    });
+    await page.unroute(/api\/save/);
     // The message pop-ups (#715): three messages (one long) in the score's corner must leave the
     // score where it is and fit the window with every control reachable; then over a modal
     // dialog, where they stay readable and closable.

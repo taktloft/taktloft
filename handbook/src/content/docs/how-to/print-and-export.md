@@ -57,7 +57,7 @@ leave it at the actual size (100 %) and no margins.
 2. Choose the tracks and the files.
 3. Click **Save PDF…** and choose the file. For several files you choose a folder: the score gets
    the song's name, the parts the track's name as well (`Song - Bass.pdf`). Taktloft asks before
-   it replaces files that are there.
+   it replaces files that are there, whatever the format.
 
 The notes stay sharp at every size, and title, lyrics and chord names can be searched and copied.
 **Cancel** or <kbd>Esc</kbd> stops a long export; then no file is written or changed.

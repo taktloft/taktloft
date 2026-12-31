@@ -520,3 +520,127 @@ fn an_audio_export_keeps_the_name_the_user_typed() {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+/// The app with the demo song, whose save dialog answers `typed` in an empty folder.
+fn app_that_saves(name: &str, typed: &'static str) -> (Arc<App>, PathBuf) {
+    let dir = std::env::temp_dir().join(format!("taktloft-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let host = Dialog {
+        dir: dir.clone(),
+        typed,
+        meanwhile: Meanwhile::default(),
+    };
+    (app_with_sounds_and(name, Box::new(host)), dir)
+}
+
+/// #881: "Song" becomes `Song.musicxml` after the save dialog, which asked about "Song".
+#[test]
+fn an_export_whose_name_changes_after_the_dialog_asks_before_it_replaces() {
+    let export = |app: &Arc<App>, replace: bool| {
+        let request =
+            json!({ "format": "musicxml", "files": "one", "name": "Song", "replace": replace });
+        json(run(app, "export_score", request).unwrap())
+    };
+    let (app, dir) = app_that_saves("export-asks", "Song");
+    let file = dir.join("Song.musicxml");
+    std::fs::write(&file, "mine").unwrap();
+    let asks = json!({ "state": "exist", "files": ["Song.musicxml"] });
+    assert_eq!(export(&app, false), asks);
+    assert_eq!(export(&app, false), asks, "no answer yet");
+    assert_eq!(std::fs::read(&file).unwrap(), b"mine");
+    assert_eq!(export(&app, true), json!({ "state": "started" }));
+    wait(&app);
+    assert_ne!(std::fs::read(&file).unwrap(), b"mine");
+    assert_eq!(
+        export(&app, true)["state"],
+        "exist",
+        "the answer was for once"
+    );
+
+    // The dialog itself has asked about the whole name.
+    let (app, dir) = app_that_saves("export-asked", "Song.musicxml");
+    std::fs::write(dir.join("Song.musicxml"), "mine").unwrap();
+    assert_eq!(export(&app, false), json!({ "state": "started" }));
+    wait(&app);
+}
+
+/// #881, #883: the mix whose name changed, and the files per track, which no dialog knows.
+#[test]
+fn an_audio_export_names_the_files_it_would_replace_and_asks() {
+    let export = |app: &Arc<App>, per_track: &str, replace: &str| {
+        let options = json!({
+            "format": "wav", "from": "0", "until": "1", "perTrack": per_track, "replace": replace,
+        });
+        run(app, "export_audio", json!({ "options": options })).unwrap();
+        wait(app)
+    };
+    let (app, dir) = app_that_saves("audio-asks", "Song");
+    let mix = dir.join("Song.wav");
+    std::fs::write(&mix, "mine").unwrap();
+    let asks = json!({ "state": "exist", "files": [mix.display().to_string()] });
+    assert_eq!(export(&app, "0", "0"), asks);
+    assert_eq!(std::fs::read(&mix).unwrap(), b"mine");
+    assert_eq!(export(&app, "0", "1")["state"], "done");
+    assert_ne!(std::fs::read(&mix).unwrap(), b"mine");
+
+    let (app, dir) = app_that_saves("audio-parts-ask", "Song.wav");
+    // Per track, `Song.wav` itself isn't written: it isn't asked about.
+    std::fs::write(dir.join("Song.wav"), "mine").unwrap();
+    assert_eq!(export(&app, "1", "0")["state"], "done");
+    let files = app.export_files();
+    std::fs::write(&files[1], "mine").unwrap();
+    std::fs::remove_file(&files[0]).unwrap();
+    let asks = json!({ "state": "exist", "files": files[1..].iter().map(|f| f.display().to_string()).collect::<Vec<_>>() });
+    assert_eq!(export(&app, "1", "0"), asks);
+    assert!(!files[0].exists(), "nothing was written");
+    assert_eq!(std::fs::read(&files[1]).unwrap(), b"mine");
+    // The answer isn't for another song.
+    run(&app, "new_song", json!({})).unwrap();
+    assert_ne!(export(&app, "1", "1")["state"], "exist", "other names");
+    assert_eq!(std::fs::read(&files[1]).unwrap(), b"mine");
+}
+
+/// #881: a song's name gets its extension after the dialog; its own file is never asked about.
+#[test]
+fn a_song_asks_before_it_replaces_another_one() {
+    let save = |app: &Arc<App>, args: Value| json(run(app, "save", args).unwrap());
+    let (app, dir) = app_that_saves("song-asks", "Song");
+    let file = dir.join("Song.tlft");
+    assert_eq!(save(&app, json!({}))["status"], "saved");
+    assert_eq!(save(&app, json!({}))["status"], "saved", "its own file");
+    assert_eq!(
+        save(&app, json!({ "asNew": true }))["status"],
+        "saved",
+        "also in the dialog"
+    );
+    let first = std::fs::read(&file).unwrap();
+
+    run(&app, "new_song", json!({})).unwrap();
+    let asks =
+        json!({ "status": "exists", "name": "Song.tlft", "path": file.display().to_string() });
+    assert_eq!(save(&app, json!({})), asks);
+    assert_eq!(save(&app, json!({})), asks);
+    assert_eq!(std::fs::read(&file).unwrap(), first);
+    assert_eq!(save(&app, json!({ "replace": true }))["status"], "saved");
+    assert_ne!(std::fs::read(&file).unwrap(), first);
+
+    // A song opened as `Mix.bak` is saved as `Mix.bak.tlft`, without a dialog.
+    std::fs::write(dir.join("Mix.bak"), &first).unwrap();
+    std::fs::write(dir.join("Mix.bak.tlft"), &first).unwrap();
+    let mix = dir.join("Mix.bak").display().to_string();
+    app.start(Some(Path::new(&mix)), false);
+    let status = save(&app, json!({}));
+    assert_eq!(
+        (&status["status"], &status["name"]),
+        (&json!("exists"), &json!("Mix.bak.tlft"))
+    );
+
+    // The dialog has asked about the whole name; another program's file stays, whatever is said.
+    let (app, dir) = app_that_saves("song-asked", "Song.tlft");
+    std::fs::write(dir.join("Song.tlft"), &first).unwrap();
+    assert_eq!(save(&app, json!({}))["status"], "saved");
+    let (app, dir) = app_that_saves("song-foreign", "Song");
+    std::fs::write(dir.join("Song.tlft"), "not a song").unwrap();
+    assert!(run(&app, "save", json!({ "replace": true })).is_err());
+}
