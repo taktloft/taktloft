@@ -47,8 +47,6 @@ enum Key {
     Simile(Id, Id),
     /// Which meter regions a staff has.
     Regions(Id),
-    /// Where staves that are gone have meter regions.
-    LostRegions,
     /// The frets of a staff, found anew for another tuning.
     Fingering(Id),
     Region(Id),
@@ -81,6 +79,10 @@ enum Key {
 pub(crate) struct Footprint {
     changes: HashSet<Key>,
     relies_on: HashSet<Key>,
+    /// Whether meter regions come or go, and whether bars of the song do: a region is as long
+    /// as the bars it covers, so the two build on each other, whichever staff it is.
+    regions: bool,
+    bars: bool,
 }
 
 impl Footprint {
@@ -89,11 +91,15 @@ impl Footprint {
         !(self.changes.is_disjoint(&other.changes)
             && self.changes.is_disjoint(&other.relies_on)
             && self.relies_on.is_disjoint(&other.changes))
+            || self.regions && other.bars
+            || self.bars && other.regions
     }
 
     pub fn append(&mut self, other: Footprint) {
         self.changes.extend(other.changes);
         self.relies_on.extend(other.relies_on);
+        self.regions |= other.regions;
+        self.bars |= other.bars;
     }
 
     /// Adds what `op` is about to do; `document` is as it is before it.
@@ -259,7 +265,7 @@ impl Footprint {
             self.bar_content(document, staff.id, Some(bar));
         }
         for region in &staff.regions {
-            self.change(Key::LostRegions);
+            self.regions = true;
             self.region_content(document, staff.id, region);
             self.covers(document, region.first_bar, region.last_bar);
         }
@@ -356,6 +362,7 @@ impl Footprint {
     fn region(&mut self, document: &Document, staff: Id, first_bar: Id, last_bar: Id) {
         self.staff(document, staff);
         self.change(Key::Regions(staff));
+        self.regions = true;
         self.covers(document, first_bar, last_bar);
     }
 
@@ -387,15 +394,11 @@ impl Footprint {
         }
     }
 
-    /// A bar comes or goes. A meter region that isn't there would come back around it, or it
-    /// into one.
-    fn master_bar(&mut self, document: &Document, bar: Id) {
+    /// A bar comes or goes.
+    fn master_bar(&mut self, bar: Id) {
         self.change(Key::Bar(bar));
         self.rely(Key::BarOrder);
-        self.rely(Key::LostRegions);
-        for staff in document.score.tracks.iter().flat_map(|t| &t.staves) {
-            self.rely(Key::Regions(staff.id));
-        }
+        self.bars = true;
     }
 
     fn track(&mut self, track: Id) {
@@ -460,7 +463,7 @@ impl Footprint {
                     self.content(document, voice.staff, beat);
                 }
             }
-            Action::PutMasterBar { bar, .. } => self.master_bar(document, *bar),
+            Action::PutMasterBar { bar, .. } => self.master_bar(*bar),
             Action::PutSection { bar, .. } => {
                 self.rely(Key::Bar(*bar));
                 self.change(Key::Section(*bar));
@@ -544,7 +547,7 @@ impl Footprint {
                     self.content(document, voice.staff, beat);
                 }
             }
-            Op::DeleteMasterBar { bar } => self.master_bar(document, *bar),
+            Op::DeleteMasterBar { bar } => self.master_bar(*bar),
             Op::MoveMasterBar { bar, .. } => {
                 self.rely(Key::Bar(*bar));
                 self.change(Key::BarOrder);
@@ -563,6 +566,7 @@ impl Footprint {
                 self.staff(document, *staff);
                 self.change(Key::Regions(*staff));
                 self.change(Key::Region(*region));
+                self.regions = true;
             }
             Op::SetTie { note, .. } => {
                 self.note(document, *note);

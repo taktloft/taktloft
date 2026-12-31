@@ -1134,6 +1134,8 @@ fn regions_go_with_the_bars_they_cover() {
     let track: Make = |s| Op::RemoveTrack { track: guitar(s) };
     assert_eq!(also(&[later, track, |s| insert_bar(s, 2)]), [2, 1, 0]);
     assert_eq!(also(&[track, |s| insert_bar(s, 2)]), [0, 0]);
+    let steps: [Make; 4] = [later, remove, track, |s| insert_bar(s, 2)];
+    assert_eq!(also(&steps), [3, 2, 0, 0], "a track that had one");
 }
 
 /// A beat with a note on string 0, tied.
