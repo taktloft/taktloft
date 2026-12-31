@@ -116,3 +116,6 @@ settings!(
 
 /// A setting that `SetDuration` and `SetTimeSignature` set alone.
 pub(crate) const FIRST: u8 = 0;
+/// The number of `MasterBarProperties::pickup`, which with the time signature makes the length
+/// of a bar.
+pub(crate) const PICKUP: u8 = 10;

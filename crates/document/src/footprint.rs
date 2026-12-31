@@ -9,10 +9,14 @@
 
 use std::collections::HashSet;
 
-use model::{AutomationTarget, Beat, Id, Instrument, MetaField, NotePitch, StyleField};
+use model::{
+    AutomationTarget, Bar, Beat, Id, Instrument, MetaField, MeterRegion, NotePitch, Staff,
+    StyleField,
+};
 
 use crate::codec::{self, StoredLane};
 use crate::ops::{Action, BeatRef, NoteRef, Op, TrackProperty, VoiceRef};
+use crate::order::List;
 use crate::{Document, patch};
 
 /// Something a step can change. An object's own key (`Track`, `Beat`, …) is for its coming and
@@ -43,6 +47,10 @@ enum Key {
     Simile(Id, Id),
     /// Which meter regions a staff has.
     Regions(Id),
+    /// Where staves that are gone have meter regions.
+    LostRegions,
+    /// The frets of a staff, found anew for another tuning.
+    Fingering(Id),
     Region(Id),
     Chord(Id),
     /// The content of a voice as a whole.
@@ -108,17 +116,62 @@ impl Footprint {
                     self.change(Key::Strings(*staff));
                 }
             }
+            Op::RemoveNote { note } => self.gone(note.beat.voice.staff),
+            Op::ClearNotes { beat } | Op::DeleteBeat { beat } => self.gone(beat.voice.staff),
+            Op::SetVoice { voice, beats } => {
+                self.gone(voice.staff);
+                self.ties(document, *voice, Some(0), beats);
+            }
+            Op::RemoveMeterRegion { staff, region } => {
+                let regions = document.staff(*staff).map(|s| &s.regions);
+                for region in regions.into_iter().flatten().filter(|r| r.id == *region) {
+                    self.region_content(document, *staff, region);
+                }
+            }
+            Op::RemoveStaff { staff, .. } => {
+                if let Some(staff) = document.staff(*staff) {
+                    self.staff_content(document, staff);
+                }
+            }
+            Op::SetTie { note, tied: true } => {
+                let voice = note.beat.voice;
+                let beats = document.voice_beats(voice);
+                let index = beats.iter().position(|b| b.id == note.beat.beat);
+                let notes = index.map_or(&[][..], |index| &beats[index].notes);
+                if let Some(note) = notes.iter().find(|n| n.id == note.note) {
+                    self.tie(document, voice, index, note.pitch);
+                }
+            }
+            Op::InsertBeats {
+                voice,
+                before,
+                beats,
+            } => {
+                let there = document.voice_beats(*voice);
+                let index = there.iter().position(|b| Some(b.id) == *before);
+                self.ties(document, *voice, index, beats);
+            }
             // A song keeps a bar and a track: what goes leans on one that stays.
             Op::DeleteMasterBar { bar } => {
                 let bars = document.score.master_bars.iter().map(|b| b.id);
                 if let Some(stays) = bars.filter(|b| b != bar).min() {
                     self.rely(Key::Bar(stays));
                 }
+                // Its notes come back with it.
+                if let Some(&index) = document.bar_index.get(bar) {
+                    for staff in document.score.tracks.iter().flat_map(|t| &t.staves) {
+                        self.bar_content(document, staff.id, staff.bars.get(index));
+                    }
+                }
             }
             Op::RemoveTrack { track } => {
                 let tracks = document.score.tracks.iter().map(|t| t.id);
                 if let Some(stays) = tracks.filter(|t| t != track).min() {
                     self.rely(Key::Track(stays));
+                }
+                let track = document.score.tracks.iter().find(|t| t.id == *track);
+                for staff in track.iter().flat_map(|t| &t.staves) {
+                    self.staff_content(document, staff);
                 }
             }
             _ => {}
@@ -183,12 +236,96 @@ impl Footprint {
     }
 
     /// What a beat's content needs to mean something.
-    fn content(&mut self, document: &Document, voice: VoiceRef, beat: &Beat) {
+    fn content(&mut self, document: &Document, staff: Id, beat: &Beat) {
         for note in &beat.notes {
-            self.pitch(document, voice.staff, note.pitch);
+            self.pitch(document, staff, note.pitch);
         }
         if let Some(chord) = beat.chord {
             self.rely(Key::Chord(chord));
+        }
+    }
+
+    /// A bar that goes, with its notes.
+    fn bar_content(&mut self, document: &Document, staff: Id, bar: Option<&Bar>) {
+        self.gone(staff);
+        for beat in bar.iter().flat_map(|b| &b.voices).flat_map(|v| &v.beats) {
+            self.content(document, staff, beat);
+        }
+    }
+
+    /// A staff that goes, with its notes and meter regions.
+    fn staff_content(&mut self, document: &Document, staff: &Staff) {
+        for bar in &staff.bars {
+            self.bar_content(document, staff.id, Some(bar));
+        }
+        for region in &staff.regions {
+            self.change(Key::LostRegions);
+            self.region_content(document, staff.id, region);
+            self.covers(document, region.first_bar, region.last_bar);
+        }
+    }
+
+    fn region_content(&mut self, document: &Document, staff: Id, region: &MeterRegion) {
+        for local in &region.bars {
+            self.bar_content(document, staff, Some(&local.bar));
+        }
+    }
+
+    /// Notes of the staff go: they would come back with the frets they had.
+    fn gone(&mut self, staff: Id) {
+        self.rely(Key::Fingering(staff));
+    }
+
+    /// The step is complete: notes it fingered anew for another tuning leave those behind that
+    /// were not there.
+    pub fn complete(&mut self) {
+        if self.changes.iter().any(|key| matches!(key, Key::Pitch(_))) {
+            let tuned = self.changes.iter().filter_map(|key| match key {
+                Key::Tuning(staff) | Key::Capo(staff) => Some(Key::Fingering(*staff)),
+                _ => None,
+            });
+            let tuned: Vec<Key> = tuned.collect();
+            self.changes.extend(tuned);
+        }
+    }
+
+    /// Beats that come into a voice, in front of its beat `index` (`None`: at the end): the
+    /// notes that the tied ones of the first continue.
+    fn ties(&mut self, document: &Document, voice: VoiceRef, index: Option<usize>, beats: &[Beat]) {
+        let notes = beats.first().map_or(&[][..], |beat| &beat.notes);
+        for note in notes.iter().filter(|note| note.tied) {
+            self.tie(document, voice, index, note.pitch);
+        }
+    }
+
+    /// A tie at beat `index` of a voice continues the note at the same place of the beat
+    /// before, which may be in the bar before.
+    fn tie(
+        &mut self,
+        document: &Document,
+        voice: VoiceRef,
+        index: Option<usize>,
+        pitch: NotePitch,
+    ) {
+        let beats = document.voice_beats(voice);
+        let index = index.unwrap_or(beats.len());
+        let found = match index.checked_sub(1) {
+            Some(before) => beats.get(before).map(|beat| (voice, beat)),
+            None => document
+                .bar_before(voice.staff, voice.bar)
+                .map(|bar| VoiceRef { bar, ..voice })
+                .and_then(|voice| Some((voice, document.voice_beats(voice).last()?))),
+        };
+        let Some((voice, beat)) = found else { return };
+        let same = |n: &&model::Note| place(n.pitch) == place(pitch);
+        if let Some(note) = beat.notes.iter().find(same) {
+            let beat = BeatRef {
+                voice,
+                beat: beat.id,
+            };
+            let note = note.id;
+            self.note(document, NoteRef { beat, note });
+            self.rely(Key::Pitch(note));
         }
     }
 
@@ -206,12 +343,7 @@ impl Footprint {
 
     /// A note comes to, or goes from, its place in a beat.
     fn place(&mut self, document: &Document, beat: BeatRef, pitch: NotePitch) {
-        let place = match pitch {
-            NotePitch::Fretted { string, .. } => u16::from(string),
-            NotePitch::Pitched { midi } => u16::from(midi),
-            NotePitch::Drum { piece } => piece,
-        };
-        self.change(Key::Place(beat.beat, place));
+        self.change(Key::Place(beat.beat, place(pitch)));
         self.pitch(document, beat.voice.staff, pitch);
     }
 
@@ -224,9 +356,22 @@ impl Footprint {
     fn region(&mut self, document: &Document, staff: Id, first_bar: Id, last_bar: Id) {
         self.staff(document, staff);
         self.change(Key::Regions(staff));
-        self.rely(Key::Bar(first_bar));
-        self.rely(Key::Bar(last_bar));
+        self.covers(document, first_bar, last_bar);
+    }
+
+    /// A meter region is as long as the bars it covers. Those deleted in between would come
+    /// back into it.
+    fn covers(&mut self, document: &Document, first_bar: Id, last_bar: Id) {
         self.rely(Key::BarOrder);
+        let bars: Vec<Id> = document.score.master_bars.iter().map(|b| b.id).collect();
+        let known = document
+            .orders
+            .between(List::MasterBars, first_bar, last_bar, &bars);
+        for bar in known.into_iter().chain([first_bar, last_bar]) {
+            self.rely(Key::Bar(bar));
+            self.rely(Key::BarSetting(bar, patch::FIRST));
+            self.rely(Key::BarSetting(bar, patch::PICKUP));
+        }
     }
 
     fn tempo(&mut self, bar: Id, offset: timing::Rational) {
@@ -242,10 +387,15 @@ impl Footprint {
         }
     }
 
-    /// A bar comes or goes.
-    fn master_bar(&mut self, bar: Id) {
+    /// A bar comes or goes. A meter region that isn't there would come back around it, or it
+    /// into one.
+    fn master_bar(&mut self, document: &Document, bar: Id) {
         self.change(Key::Bar(bar));
         self.rely(Key::BarOrder);
+        self.rely(Key::LostRegions);
+        for staff in document.score.tracks.iter().flat_map(|t| &t.staves) {
+            self.rely(Key::Regions(staff.id));
+        }
     }
 
     fn track(&mut self, track: Id) {
@@ -301,16 +451,16 @@ impl Footprint {
             Action::PutBeat { voice, beat, .. } => {
                 self.voice(document, *voice);
                 self.change(Key::Beat(beat.id));
-                self.content(document, *voice, beat);
+                self.content(document, voice.staff, beat);
             }
             Action::PutVoice { voice, beats } => {
                 self.voice(document, *voice);
                 self.change(Key::Voice(*voice));
                 for beat in beats {
-                    self.content(document, *voice, beat);
+                    self.content(document, voice.staff, beat);
                 }
             }
-            Action::PutMasterBar { bar, .. } => self.master_bar(*bar),
+            Action::PutMasterBar { bar, .. } => self.master_bar(document, *bar),
             Action::PutSection { bar, .. } => {
                 self.rely(Key::Bar(*bar));
                 self.change(Key::Section(*bar));
@@ -384,17 +534,17 @@ impl Footprint {
             Op::InsertBeats { voice, beats, .. } => {
                 self.voice(document, *voice);
                 for beat in beats {
-                    self.content(document, *voice, beat);
+                    self.content(document, voice.staff, beat);
                 }
             }
             Op::SetVoice { voice, beats } => {
                 self.voice(document, *voice);
                 self.change(Key::Voice(*voice));
                 for beat in beats {
-                    self.content(document, *voice, beat);
+                    self.content(document, voice.staff, beat);
                 }
             }
-            Op::DeleteMasterBar { bar } => self.master_bar(*bar),
+            Op::DeleteMasterBar { bar } => self.master_bar(document, *bar),
             Op::MoveMasterBar { bar, .. } => {
                 self.rely(Key::Bar(*bar));
                 self.change(Key::BarOrder);
@@ -550,5 +700,14 @@ impl Footprint {
             | Op::RemoveAutomationLane { .. }
             | Op::SetClef { .. } => {}
         }
+    }
+}
+
+/// The string of a note, its pitch or its drum piece: a beat has one note at each.
+fn place(pitch: NotePitch) -> u16 {
+    match pitch {
+        NotePitch::Fretted { string, .. } => u16::from(string),
+        NotePitch::Pitched { midi } => u16::from(midi),
+        NotePitch::Drum { piece } => piece,
     }
 }

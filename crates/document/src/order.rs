@@ -79,6 +79,19 @@ impl Orders {
         Some(known.iter().skip(at + 1).copied().find(|k| now.contains(k)))
     }
 
+    /// Everything from `first` to `last`, also what is gone; `now` is what the list has.
+    pub fn between(&self, list: List, first: Id, last: Id, now: &[Id]) -> Vec<Id> {
+        let part = |ids: &[Id]| {
+            let from = ids.iter().position(|id| *id == first)?;
+            let to = ids.iter().position(|id| *id == last)?;
+            Some(ids.get(from..=to)?.to_vec())
+        };
+        let mut found = part(now).unwrap_or_default();
+        let known = self.known.get(&(list, self.arrangement(list)));
+        found.extend(known.and_then(|known| part(known)).unwrap_or_default());
+        found
+    }
+
     fn arrangement(&self, list: List) -> u32 {
         self.now.get(&list).copied().unwrap_or(0)
     }
@@ -125,6 +138,24 @@ mod tests {
         assert_eq!(next(&orders, 1, &[2, 3, 4, 5]), Some(Some(4)));
         assert_eq!(next(&orders, 4, &[2, 3]), Some(Some(2)));
         assert_eq!(next(&orders, 3, &[1, 2, 4, 5]), Some(Some(5)));
+    }
+
+    #[test]
+    fn between_two_is_also_what_is_gone() {
+        let mut orders = Orders::default();
+        let all = ids(&[1, 2, 3, 4]);
+        let between = |orders: &Orders, now: &[u32]| {
+            let mut found = orders.between(List::Tracks, all[1], all[3], &ids(now));
+            found.sort();
+            found.dedup();
+            found
+        };
+        assert_eq!(between(&orders, &[1, 2, 5, 4]), ids(&[2, 4, 5]));
+        orders.note(List::Tracks, &all);
+        assert_eq!(between(&orders, &[1, 2, 5, 4]), ids(&[2, 3, 4, 5]));
+        assert_eq!(between(&orders, &[1, 4, 2]), all[1..]);
+        orders.rearrange(List::Tracks, None);
+        assert_eq!(between(&orders, &[1, 2, 5, 4]), ids(&[2, 4, 5]));
     }
 
     #[test]

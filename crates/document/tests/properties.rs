@@ -11,7 +11,7 @@ use document::{
 };
 use model::{
     AutomationTarget, BarClef, Beat, Clef, CurveShape, Duration, Id, InstrumentKind, MetaField,
-    Note, NoteEffects, NotePitch, OctaveSign, Score, Tempo,
+    Note, NoteEffects, NotePitch, OctaveSign, RegionProblem, Score, Tempo,
 };
 use proptest::collection::vec;
 use proptest::prelude::*;
@@ -335,7 +335,15 @@ fn operation(score: &Score, step: &Step) -> Option<Op> {
             staff: staff?.1,
             first_bar: bar?,
             last_bar: other_bar?,
-            time_signatures: vec![step.time_signature; 1 + usize::from(r % 3)],
+            time_signatures: if r % 4 == 0 {
+                vec![step.time_signature; 1 + usize::from(u % 3)]
+            } else {
+                // As long as the bars it covers.
+                let at = |id| t.bars.iter().position(|b| *b == id);
+                let range = at(bar?)?..=at(other_bar?)?;
+                let bars = score.master_bars.get(range)?.iter();
+                bars.map(|b| b.time_signature).collect()
+            },
         },
         29 => {
             let staff_id = staff?.1;
@@ -673,7 +681,15 @@ proptest! {
                 }
                 Ok(())
             });
+            // The app makes no such song, and taking it apart again proves nothing.
+            if !faults(document.score()).is_empty() {
+                prop_assert!(document.undo().unwrap());
+            }
         }
+        prop_assert_eq!(faults(document.score()), Vec::<String>::new());
+        // A last step, so that nothing is left to redo.
+        let last = Op::SetMeta { field: MetaField::Artist, text: "Last".into() };
+        document.apply(last).unwrap();
         let edited = sorted(document.score());
         let mut picks = picks.into_iter();
         let ids = |document: &Document, undo| -> Vec<u64> {
@@ -710,6 +726,72 @@ proptest! {
     }
 }
 
+/// How many bars `to` comes after `from`; 0 if it doesn't.
+fn distance(score: &Score, from: Id, to: Id) -> usize {
+    let at = |id| score.master_bar_index(id).unwrap_or(0);
+    at(to).saturating_sub(at(from))
+}
+
+/// What is wrong with a song that the store doesn't mind: notes that don't fit the instrument
+/// or the strings, chords that don't exist, meter regions of another length than their bars.
+fn faults(score: &Score) -> Vec<String> {
+    let mut faults = Vec::new();
+    for track in &score.tracks {
+        for staff in &track.staves {
+            let local = staff.regions.iter().flat_map(|r| &r.bars).map(|l| &l.bar);
+            let beats = staff.bars.iter().chain(local).flat_map(|b| &b.voices);
+            for beat in beats.flat_map(|v| &v.beats) {
+                let known = |id| staff.chords.iter().any(|c| c.id == id);
+                if beat.chord.is_some_and(|id| !known(id)) {
+                    faults.push(format!("the chord of {:?}", beat.id));
+                }
+                for note in &beat.notes {
+                    let fits = match (track.instrument.kind, note.pitch) {
+                        (InstrumentKind::Fretted, NotePitch::Fretted { string, .. }) => {
+                            usize::from(string) < staff.tuning.len()
+                        }
+                        (InstrumentKind::Drums, NotePitch::Drum { piece }) => {
+                            usize::from(piece) < track.instrument.drum_pieces.len()
+                        }
+                        (InstrumentKind::Pitched, NotePitch::Pitched { .. }) => true,
+                        _ => false,
+                    };
+                    if !fits {
+                        faults.push(format!("{:?} of {:?}", note.pitch, note.id));
+                    }
+                }
+            }
+            // By the time signatures: a pickup bar is as long as the notes in it, whatever
+            // covers it.
+            for region in &staff.regions {
+                let bars = score.master_bars.iter();
+                let covered: Rational = bars
+                    .skip_while(|b| b.id != region.first_bar)
+                    .take(1 + distance(score, region.first_bar, region.last_bar))
+                    .map(|b| b.time_signature.bar_length())
+                    .sum();
+                let own: Rational = region
+                    .bars
+                    .iter()
+                    .map(|b| b.time_signature.bar_length())
+                    .sum();
+                if covered != own {
+                    faults.push(format!("{:?}: {covered:?} bars, {own:?}", region.id));
+                }
+            }
+            let problems = score.region_problems(staff).into_iter();
+            let placed = problems.filter(|(_, problem)| {
+                matches!(
+                    problem,
+                    RegionProblem::BrokenRange | RegionProblem::Overlap { .. }
+                )
+            });
+            faults.extend(placed.map(|problem| format!("{problem:?}")));
+        }
+    }
+    faults
+}
+
 /// Undoes or redoes one of the steps there are, and checks that what goes with it is what the
 /// list said.
 fn go(document: &mut Document, undo: bool, pick: u16) -> Result<(), TestCaseError> {
@@ -722,6 +804,12 @@ fn go(document: &mut Document, undo: bool, pick: u16) -> Result<(), TestCaseErro
     };
     prop_assert!(done.unwrap());
     assert_valid(document, &(undo, step));
+    prop_assert_eq!(
+        faults(document.score()),
+        Vec::<String>::new(),
+        "{:?}",
+        (undo, step)
+    );
     let replay = document.take_replay().unwrap();
     prop_assert_eq!(
         (replay.step, replay.undone, replay.kind, replay.also),

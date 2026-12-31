@@ -166,11 +166,18 @@ export function MenuButton(
     let timer: ReturnType<typeof setTimeout> | undefined;
     /** The click at the end of a hold isn't one. */
     let held = false;
+    // A long press on a touch screen is a hold and a right-click at once.
+    let opening = false;
     const openIt = async () => {
-      if (open() || button.disabled) return;
-      watch();
-      await props.ready?.();
-      show();
+      if (open() || opening || button.disabled) return;
+      opening = true;
+      try {
+        watch();
+        await props.ready?.();
+        show();
+      } finally {
+        opening = false;
+      }
     };
     const release = () => clearTimeout(timer);
     const listen = new AbortController();
@@ -187,7 +194,8 @@ export function MenuButton(
     });
     for (const type of ["pointerup", "pointerleave", "pointercancel"] as const) on(type, release);
     on("click", (event) => {
-      if (held) event.stopImmediatePropagation();
+      // A key's click (detail 0) is one, also after a hold that was let go elsewhere.
+      if (held && event.detail > 0) event.stopImmediatePropagation();
       else close(false);
       held = false;
     }, true);

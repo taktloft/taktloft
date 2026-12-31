@@ -121,6 +121,21 @@ await page.locator("#redo").click();
 await settle();
 check("... and a click on redo makes it again", JSON.stringify(await frets()) === JSON.stringify(last), await frets());
 
+// Held, then let go beside the button: the next key press on it counts.
+{
+  const box = await page.locator("#undo").boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await menu("undo").waitFor();
+  await page.mouse.move(box.x + box.width / 2, box.y + 400);
+  await page.mouse.up();
+  await page.keyboard.press("Escape");
+  await page.locator("#undo").focus();
+  await page.keyboard.press("Enter");
+  await settle();
+  check("Enter on the button undoes, after a hold let go elsewhere", (await frets())[1] === before[1], await frets());
+}
+
 check("no page errors", errors.length === 0, errors);
 await browser.close();
 if (failed > 0) {

@@ -518,6 +518,7 @@ impl Document {
     fn push_undo_step(&mut self, step: Vec<Action>) {
         self.redo_steps.clear();
         self.steps_recorded += 1;
+        self.footprint.complete();
         // What was undone and made again together goes one by one once there is something new.
         self.undo_steps.iter_mut().for_each(|step| step.with = None);
         self.undo_steps.push(Step {
@@ -683,6 +684,29 @@ impl Document {
     fn track_of(&self, staff: Id) -> Option<Id> {
         let has = |track: &&model::Track| track.staves.iter().any(|s| s.id == staff);
         self.score.tracks.iter().find(has).map(|track| track.id)
+    }
+
+    fn voice_beats(&self, voice: VoiceRef) -> &[model::Beat] {
+        let bar = self.staff(voice.staff).and_then(|staff| {
+            let index = self.bar_index.get(&voice.bar);
+            let local = staff.regions.iter().flat_map(|region| &region.bars);
+            match index {
+                Some(&index) => staff.bars.get(index),
+                None => local
+                    .map(|l| (l.id, &l.bar))
+                    .find(|(id, _)| *id == voice.bar)
+                    .map(|(_, bar)| bar),
+            }
+        });
+        let found = bar.and_then(|bar| bar.voices.iter().find(|v| v.slot == voice.voice));
+        found.map_or(&[], |voice| &voice.beats)
+    }
+
+    /// The bar the staff plays before this one.
+    fn bar_before(&self, staff: Id, bar: Id) -> Option<Id> {
+        let timeline = self.score.staff_timeline(self.staff(staff)?);
+        let index = timeline.iter().position(|b| b.id == bar)?;
+        Some(timeline.get(index.checked_sub(1)?)?.id)
     }
 
     fn staff_mut(&mut self, id: Id) -> Option<&mut Staff> {
