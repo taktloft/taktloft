@@ -7,6 +7,10 @@ import { ViewLookup } from "./lookup";
 import { systemsOf } from "./pages";
 
 export abstract class ViewScroll extends ViewLookup {
+  /** The scroll place a song came back with (`restoreView`), where that put the view (inside
+   * the layout of that moment) and the width it was for; null once the view has moved. */
+  protected restored: { x: number; y: number; at: [number, number]; width: number } | null = null;
+
   /**
    * Scrolls up or down until model staff `staff` is in view, in the system of the cursor's
    * bar (page view). Leaves the scroll alone if it is.
@@ -38,6 +42,7 @@ export abstract class ViewScroll extends ViewLookup {
   }
 
   scrollBy(dx: number, dy: number): void {
+    if (dx !== 0 || dy !== 0) this.restored = null;
     this.y += dy;
     if (this.paper) {
       this.x += dx;

@@ -30,9 +30,6 @@ export abstract class ViewTabs extends ViewLoading {
    * spaces. */
   protected trackRoom = 0;
   protected sentRoom = 0;
-  /** The scroll place `restoreView` brought back, where it put the view (inside the layout of
-   * that moment) and the width it was for. */
-  private restored: { x: number; y: number; at: [number, number]; width: number } | null = null;
 
   /** The room every track is asked to have, in staff spaces: `trackRoom` at the current zoom,
    * with two spaces to spare (the headers' bands lie halfway between the tracks' lines, not
@@ -276,8 +273,8 @@ export abstract class ViewTabs extends ViewLoading {
    * moved, or for another width, where it would be another place. */
   protected restoredPlace(width: number): [number, number] | null {
     const place = this.restored;
-    if (!place || this.x !== place.at[0] || this.y !== place.at[1] || Math.abs(width - place.width) >= 0.5) return null;
-    return [place.x, place.y];
+    if (place && (this.x !== place.at[0] || this.y !== place.at[1] || Math.abs(width - place.width) >= 0.5)) this.restored = null;
+    return this.restored && [this.restored.x, this.restored.y];
   }
 
   /** Puts the view at the place brought back, now that there is another layout. */

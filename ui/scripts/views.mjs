@@ -386,15 +386,23 @@ const during = async (move, asked = "during") => {
   await settle();
   return places;
 };
-for (const [move, asked, what] of [
-  ["restore", "during", "a place that comes back while the systems are cut again stays"],
-  ["restore", "after", "and one that came back just before"],
-  ["wheel", "during", "scrolling while the systems are cut again isn't undone"],
-]) {
-  // In the middle of a system: a relayout alone would go to the top of one.
-  await page.evaluate((y) => window.taktloft.view.scrollTo(0, y), left.y - 6);
-  const places = await during(move, asked);
-  check(places.moved > 10 && Math.abs(places.after - places.moved) < 0.02, what, places);
+for (const mode of ["page", "pages", "spread", "grid"]) {
+  await choose(mode);
+  for (const [move, asked, what] of [
+    ["restore", "during", "a place that comes back while the systems are cut again stays"],
+    ["restore", "after", "and one that came back just before"],
+    ["wheel", "during", "scrolling while the systems are cut again isn't undone"],
+  ]) {
+    // In the middle of a system: a relayout alone would go to the top of one. Large enough to
+    // have something to scroll to.
+    await page.evaluate((y) => {
+      const v = window.taktloft.view;
+      v.setZoom(1);
+      v.scrollTo(0, y);
+    }, left.y - 6);
+    const places = await during(move, asked);
+    check(places.moved > 10 && Math.abs(places.after - places.moved) < 0.02, `${mode}: ${what}`, places);
+  }
 }
 
 console.log(failed ? `${failed} failed` : "all passed");

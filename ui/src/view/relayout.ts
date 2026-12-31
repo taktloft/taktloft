@@ -185,17 +185,22 @@ export abstract class ViewRelayout extends ViewTabs {
       const sameWidth = Math.abs(width - this.pageWidth) < 0.5;
       const at = bar ?? this.anchorBar();
       const [x, y] = [this.x, this.y];
-      const into = y - this.systemTop(this.systemOf(at));
+      const [left, top] = [this.systemLeft(this.systemOf(at)), this.systemTop(this.systemOf(at))];
       const restored = bar === null ? this.restoredPlace(width) : null;
       this.pageWidth = width;
       this.apply(update);
       arrived?.();
       if (restored) this.restorePlaceAgain(restored);
-      else if (this.isPage) {
-        // With the same width the systems hold the same bars: the view stays as far into this one.
+      else if (this.isPage && bar === null && (sameWidth || this.paper)) {
+        // With the same width (on paper: always) the systems hold the same bars: this one stays
+        // where it is on the screen.
         const system = this.systemOf(at);
+        this.x = x + this.systemLeft(system) - left;
+        this.y = y + this.systemTop(system) - top;
+        this.clampScroll();
+      } else if (this.isPage) {
         this.x = 0;
-        this.y = this.systemTop(system) + (bar === null && sameWidth ? Math.min(into, this.systemHeight(system)) : -1);
+        this.y = this.systemTop(this.systemOf(at)) - 1;
         this.showBar(at);
         this.clampScroll();
       } else {
