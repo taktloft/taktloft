@@ -61,6 +61,10 @@ describe("the grid shown at once", () => {
     const g = grid(hit());
     expect(applied(g, [onTile({ piece: null, add: 51 }, 0, cell, { dynamic: "mf", accent: false, ghost: false })])).toBe(g);
   });
+  it("changes the hit of its own voice", () => {
+    const [one, two] = [hit(), hit({ voice: 1 })];
+    expect(applied(grid(one, two), [onHit(two, { dynamic: "ff" })]).hits).toEqual([one, { ...two, dynamic: "ff" }]);
+  });
   it("keeps what a change doesn't name", () => {
     expect(applied(grid(hit({ ghost: true })), [onHit(hit({ ghost: true }), { dynamic: "ff" })]).hits).toEqual([hit({ ghost: true, dynamic: "ff" })]);
   });

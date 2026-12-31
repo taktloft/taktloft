@@ -113,6 +113,28 @@ await is("Alt+drag down makes a hit softer, and no ghost note", 1, B, "0 fff, 2 
 await undoInScore();
 await is("one undo", 1, B, "0 fff, 2 mf, 4 mf, 6 fff");
 
+// ---- One turn of the wheel, whatever comes next ----
+await tile(8).click();
+await is("another hit", 1, B, "0 fff, 2 mf, 4 mf, 6 fff, 8 mf");
+await page.evaluate(() => window.taktloft.view.canvas.focus());
+await tile(8).hover();
+await page.keyboard.down("Alt");
+await page.mouse.wheel(0, -100);
+await page.keyboard.down("Alt"); // a held key repeats
+await page.mouse.wheel(0, -100);
+await page.keyboard.up("Alt");
+await page.keyboard.press("Control+z");
+await page.waitForTimeout(600);
+await is("undo right after the wheel, from the score, takes back the whole turn and only that", 1, B, "0 fff, 2 mf, 4 mf, 6 fff, 8 mf");
+await undoInScore();
+await is("the next undo takes the click back", 1, B, "0 fff, 2 mf, 4 mf, 6 fff");
+await tile(2).focus();
+await page.locator('.drumgrid-head[data-lane="p1"] .drumgrid-lane-name').click();
+await page.keyboard.press("8");
+await page.waitForTimeout(500);
+await is("a digit on a lane name changes no hit", 1, B, "0 fff, 2 mf, 4 mf, 6 fff");
+await page.keyboard.press("5");
+
 // ---- Select ----
 await tile(8).focus();
 await page.keyboard.press("v");

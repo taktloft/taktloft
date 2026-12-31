@@ -218,12 +218,14 @@ impl Engine {
         // The voice that has the hit, else the one new hits of the sound go into (#312).
         let slot = match request.add_piece {
             Some(midi) => VoiceChoice::of(score, staff, kit).voice_for(None, midi),
-            None => voice_with_hit(entry.bar, request.piece, at).unwrap_or_else(|| {
-                let midi = kit
-                    .get(usize::from(request.piece))
-                    .map_or(0, |p| p.midi_note);
-                VoiceChoice::of(score, staff, kit).voice_for(Some(request.piece), midi)
-            }),
+            None => {
+                voice_with_hit(entry.bar, request.piece, at, request.voice).unwrap_or_else(|| {
+                    let midi = kit
+                        .get(usize::from(request.piece))
+                        .map_or(0, |p| p.midi_note);
+                    VoiceChoice::of(score, staff, kit).voice_for(Some(request.piece), midi)
+                })
+            }
         };
         let beats = voice_beats(entry.bar, slot);
         let voice = VoiceRef {
@@ -352,6 +354,7 @@ impl Engine {
                 item.add_piece,
                 own,
                 span,
+                item.voice,
             ));
         }
         // Beats divided anew (issue #338, point 8): checked on the song before anything is
@@ -393,7 +396,7 @@ impl Engine {
             }
             // The kit piece each new sound got in this write.
             let mut added: Vec<(u8, u16)> = Vec::new();
-            for &(bar_id, index, piece, hit, add_piece, step, span) in &writes {
+            for &(bar_id, index, piece, hit, add_piece, step, span, wanted) in &writes {
                 let score = doc.score();
                 let Ok(staff) = drum_staff(score, track_id) else {
                     continue;
@@ -441,12 +444,14 @@ impl Engine {
                 };
                 let slot = match (new_sound, add_piece) {
                     (Some((midi, _)), _) => choice.voice_for(None, midi),
-                    (None, Some(midi)) => voice_with_hit(entry.bar, piece, at)
+                    (None, Some(midi)) => voice_with_hit(entry.bar, piece, at, wanted)
                         .unwrap_or_else(|| choice.voice_for(None, midi)),
-                    (None, None) => voice_with_hit(entry.bar, piece, at).unwrap_or_else(|| {
-                        let midi = kit.get(usize::from(piece)).map_or(0, |p| p.midi_note);
-                        choice.voice_for(Some(piece), midi)
-                    }),
+                    (None, None) => {
+                        voice_with_hit(entry.bar, piece, at, wanted).unwrap_or_else(|| {
+                            let midi = kit.get(usize::from(piece)).map_or(0, |p| p.midi_note);
+                            choice.voice_for(Some(piece), midi)
+                        })
+                    }
                 };
                 let beats = voice_beats(entry.bar, slot);
                 let voice = VoiceRef {

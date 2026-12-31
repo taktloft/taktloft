@@ -9,6 +9,7 @@ import { HEAD, type Lane, QUARTER, ROW, RULER, type Spot, cellAt } from "./model
 import type { StatePart } from "./state";
 import type { TilesPart } from "./tiles";
 import type { CursorPart } from "./cursor";
+import type { LoadingPart } from "./loading";
 import type { LanesPart } from "./lanes";
 import type { WritingPart } from "./writing";
 import { type SelectionPart, boxOf } from "./selection";
@@ -16,10 +17,10 @@ import { type SelectionPart, boxOf } from "./selection";
 /** How far the pointer goes for one level of velocity (px). */
 const LEVEL_PX = 12;
 
-export function createPointer(ctx: StatePart & TilesPart & CursorPart & LanesPart & WritingPart & SelectionPart) {
+export function createPointer(ctx: StatePart & TilesPart & CursorPart & LoadingPart & LanesPart & WritingPart & SelectionPart) {
   const {
     dom, active, setActive, mode, level, layouts, quarterW, geometry, tileAt, lanes, laneTops, cursorTo, toAt,
-    fromAt, selection, setSelection, selected, inSelection, spotOf, hitsIn, send, preview,
+    fromAt, selection, setSelection, selected, inSelection, spotOf, hitsIn, send, written, isHeld, preview,
   } = ctx;
 
   /** The press that a click may end: its tile, the tile focused before (where a Shift+click
@@ -73,6 +74,15 @@ export function createPointer(ctx: StatePart & TilesPart & CursorPart & LanesPar
 
   /** Sets, clears or changes one tile: what a click or Enter with these keys does. */
   function toggle(lane: Lane, bar: number, stepIndex: number, keys: { shiftKey: boolean; altKey: boolean }): void {
+    if (lane.add !== null && isHeld()) {
+      // A sound that is just joining the kit: its first hit shows once it is written.
+      const { shiftKey, altKey } = keys;
+      void written().then(() => {
+        const now = lanes().find((l) => l.midi === lane.midi);
+        if (now) toggle(now, bar, stepIndex, { shiftKey, altKey });
+      });
+      return;
+    }
     const cell = layouts()[bar]?.cells[stepIndex];
     if (!cell) return;
     const hits = tileAt(lane, bar, stepIndex) ?? [];

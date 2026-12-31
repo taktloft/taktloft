@@ -724,3 +724,101 @@ fn a_ghost_note_is_written_read_and_taken_back() {
         }
     }
 }
+
+#[test]
+fn a_heavy_accent_stays_heavy_when_the_velocity_changes() {
+    let (mut engine, track, _) = empty_hands();
+    let hit = |accent: bool| json!({"dynamic": "f", "accent": accent});
+    set_hit(&mut engine, &track, [1, 4], 0, hit(true));
+    let flags = |engine: &Engine| first_note(engine).1.accent_flags;
+    let (at, mut effects) = first_note(&engine);
+    effects.accent_flags = model::articulation::HEAVY_ACCENT;
+    engine
+        .document
+        .apply(document::Op::SetNoteEffects { note: at, effects })
+        .unwrap();
+    set_hit(&mut engine, &track, [1, 4], 0, hit(true));
+    assert_eq!(flags(&engine), model::articulation::HEAVY_ACCENT);
+    set_hit(&mut engine, &track, [1, 4], 0, hit(false));
+    assert_eq!(flags(&engine), 0);
+}
+
+#[test]
+fn a_change_names_the_voice_whose_hit_it_changes() {
+    let (mut engine, track, _) = empty_hands();
+    // The kick is in voice 2; put the same sound on the same beat of voice 1 too.
+    let g = grid(&engine, &track, [1, 4]);
+    let foot = g["hits"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|h| h["voice"] == 1)
+        .unwrap()
+        .clone();
+    let (piece, index) = (
+        foot["piece"].as_u64().unwrap(),
+        foot["step"].as_u64().unwrap(),
+    );
+    set_hit(
+        &mut engine,
+        &track,
+        [1, 4],
+        index as u32,
+        json!({"dynamic": "mf"}),
+    );
+    let (at, _) = first_note(&engine);
+    let beat = at.beat;
+    engine
+        .document
+        .apply(document::Op::AddNote {
+            beat,
+            pitch: model::NotePitch::Drum {
+                piece: piece as u16,
+            },
+        })
+        .unwrap();
+    let bar = g["bars"][0]["id"].clone();
+    for (voice, dynamic) in [(0, "ppp"), (1, "fff")] {
+        let one = json!({"track": track, "bar": bar, "step": [1, 4], "index": index, "piece": piece,
+            "voice": voice, "hit": {"dynamic": dynamic}});
+        engine.drum_grid_set(&one.to_string()).unwrap();
+    }
+    let g = grid(&engine, &track, [1, 4]);
+    for (voice, dynamic) in [(0, "ppp"), (1, "fff")] {
+        assert!(
+            g["hits"].as_array().unwrap().iter().any(|h| h["bar"] == 0
+                && h["step"] == index
+                && h["piece"] == piece
+                && h["voice"] == voice
+                && h["dynamic"] == dynamic),
+            "{voice}"
+        );
+    }
+}
+
+/// The first note of voice 1 in bar 1, and its effects.
+fn first_note(engine: &Engine) -> (document::NoteRef, model::NoteEffects) {
+    let score = engine.document.score();
+    let staff = score
+        .tracks
+        .iter()
+        .find(|t| t.instrument.kind == model::InstrumentKind::Drums)
+        .unwrap();
+    let staff = &staff.staves[0];
+    let entry = &score.staff_timeline(staff)[0];
+    let voice = entry.bar.voices.iter().find(|v| v.slot == 0).unwrap();
+    let beat = voice.beats.iter().find(|b| !b.notes.is_empty()).unwrap();
+    let voice = document::VoiceRef {
+        staff: staff.id,
+        bar: entry.id,
+        voice: 0,
+    };
+    let note = document::NoteRef {
+        beat: document::BeatRef {
+            voice,
+            beat: beat.id,
+        },
+        note: beat.notes[0].id,
+    };
+    (note, beat.notes[0].effects.clone())
+}

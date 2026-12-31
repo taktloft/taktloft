@@ -5,7 +5,7 @@
 // while (a stroke, turning the wheel) shows its changes as it goes and writes them once, as one
 // undo step.
 
-import { onCleanup } from "solid-js";
+import { onCleanup, onMount } from "solid-js";
 import { ProblemError } from "../bridge/api";
 import { problemText } from "../editor";
 import { asWarning } from "../messagestack";
@@ -20,10 +20,16 @@ import type { LoadingPart } from "./loading";
 const NUDGE_MS = 350;
 
 export function createWriting(ctx: StatePart & CursorPart & LoadingPart) {
-  const { grid, setGrid, track, step, layouts, beatKey, setSession, say, reload, hold, release, isHeld, cancelLater, cursorTo } = ctx;
+  const { dom, grid, setGrid, track, step, layouts, beatKey, setSession, say, reload, hold, release, isHeld, cancelLater, cursorTo } = ctx;
 
   /** Writes the changes as one undo step; then the score's cursor goes to `cursor`. */
-  async function send(changes: Change[], cursor?: { bar: number; ticks: number }): Promise<void> {
+  function send(changes: Change[], cursor?: { bar: number; ticks: number }): Promise<void> {
+    return (last = write(changes, cursor));
+  }
+  let last = Promise.resolve();
+  /** Resolves once the latest write is read back. */
+  const written = () => last;
+  async function write(changes: Change[], cursor?: { bar: number; ticks: number }): Promise<void> {
     flush();
     const g = grid();
     const t = track();
@@ -40,8 +46,8 @@ export function createWriting(ctx: StatePart & CursorPart & LoadingPart) {
     setGrid(applied(g, list));
     if (triplets.length > 0) setSession(triplets);
     try {
-      const hits = list.map(({ lane, bar, step, index, hit, span }) => ({
-        bar: g.bars[bar]!.id, step, index, hit, piece: lane.piece ?? 0, ...(span ? { span } : {}), ...(lane.add !== null ? { addPiece: lane.add } : {}),
+      const hits = list.map(({ lane, bar, step, index, hit, span, voice }) => ({
+        bar: g.bars[bar]!.id, step, index, hit, piece: lane.piece ?? 0, ...(span ? { span } : {}), ...(voice === undefined ? {} : { voice }), ...(lane.add !== null ? { addPiece: lane.add } : {}),
       }));
       // A single hit that can't be written says why; of several, the others are written.
       if (hits.length === 1) await api.setDrumHit({ track: t.id, ...hits[0]! });
@@ -90,7 +96,7 @@ export function createWriting(ctx: StatePart & CursorPart & LoadingPart) {
     if (!burst) burst = { view: preview(), changes: new Map(), timer: setTimeout(flush, NUDGE_MS) };
     clearTimeout(burst.timer);
     burst.timer = setTimeout(flush, NUDGE_MS);
-    for (const h of next) burst.changes.set(`${h.bar}:${h.at.join("/")}:${h.piece}`, onHit(h, { dynamic: louder(h.dynamic, by) }));
+    for (const h of next) burst.changes.set(`${h.bar}:${h.at.join("/")}:${h.piece}:${h.voice}`, onHit(h, { dynamic: louder(h.dynamic, by) }));
     burst.view.show([...burst.changes.values()]);
   }
   /** Writes the velocity changes that are still waiting. */
@@ -101,9 +107,25 @@ export function createWriting(ctx: StatePart & CursorPart & LoadingPart) {
     clearTimeout(b.timer);
     b.view.commit();
   }
-  onCleanup(flush);
+  // What the user does next, wherever the focus is, comes after the velocity they see: an undo
+  // takes the turn of the wheel back, not the edit before it.
+  const onNext = (event: Event) => {
+    const key = event instanceof KeyboardEvent ? event.key : "";
+    // A held Alt repeats on Windows while the wheel turns.
+    if (!["PageUp", "PageDown", "Alt", "AltGraph", "Control", "Meta", "Shift"].includes(key)) flush();
+  };
+  onMount(() => {
+    const doc = dom.root.ownerDocument;
+    doc.addEventListener("keydown", onNext, true);
+    doc.addEventListener("pointerdown", onNext, true);
+    onCleanup(() => {
+      doc.removeEventListener("keydown", onNext, true);
+      doc.removeEventListener("pointerdown", onNext, true);
+      flush();
+    });
+  });
 
-  return { send, preview, nudge, flush };
+  return { send, written, preview, nudge, flush };
 }
 
 export type WritingPart = ReturnType<typeof createWriting>;

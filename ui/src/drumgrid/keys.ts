@@ -18,7 +18,7 @@ const HOLD_MS = 400;
 
 export function createKeys(ctx: StatePart & LanesPart & WritingPart & SelectionPart & PointerPart & TripletsPart) {
   const {
-    dom, props, grid, mode, setMode, layouts, lanes, nudge, flush, toggle, cancelGesture, dragging, presses,
+    dom, props, grid, mode, setMode, layouts, lanes, nudge, toggle, cancelGesture, dragging, presses,
     stepStarts, toAt, selection, setSelection, selected, hitsIn, currentBox, fillSelected, chooseLevel, copy, clearSelected,
     paste, focusCell, toggleTriplet,
   } = ctx;
@@ -43,8 +43,6 @@ export function createKeys(ctx: StatePart & LanesPart & WritingPart & SelectionP
    * (which goes back to the score unless the event was used). */
   function onKeyDown(event: KeyboardEvent): void {
     const velocity = event.key === "PageUp" || event.key === "PageDown";
-    // Any other key ends a turn of the velocity: undo then takes it back.
-    if (!velocity) flush();
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
@@ -72,7 +70,7 @@ export function createKeys(ctx: StatePart & LanesPart & WritingPart & SelectionP
         event.stopPropagation();
         if (event.repeat) return;
         if (next) modeKey(event, next);
-        else if (level) chooseLevel(level, true);
+        else if (level) chooseLevel(level, (event.target as Element | null)?.closest?.(".drumgrid-cell") != null);
         else toggleTriplet();
         return;
       }

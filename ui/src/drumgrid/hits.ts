@@ -23,6 +23,8 @@ export interface Change {
   index: number;
   hit: Hit | null;
   span?: [number, number];
+  /** The voice of the hit that is changed: two voices can have the sound at one time. */
+  voice?: number;
 }
 
 /** Sets a hit on a tile's start. */
@@ -39,6 +41,7 @@ export const onHit = (h: GridHit, change: Partial<Hit>): Change => ({
   bar: h.bar,
   step: [1, h.at[1]],
   index: h.at[0],
+  voice: h.voice,
   hit: { dynamic: h.dynamic, accent: h.accent, ghost: h.ghost, ...change },
 });
 
@@ -89,7 +92,7 @@ export const louder = (d: DynamicName, by: number): DynamicName =>
  * lacks has no piece yet: its hit shows when the engine has answered. */
 export function applied(grid: Grid, changes: readonly Change[]): Grid {
   let hits = grid.hits;
-  for (const { lane, bar, step, index, hit, span } of changes) {
+  for (const { lane, bar, step, index, hit, span, voice } of changes) {
     const piece = lane.piece;
     if (piece === null) continue;
     const at: [number, number] = [index * step[0], step[1]];
@@ -97,7 +100,7 @@ export function applied(grid: Grid, changes: readonly Change[]): Grid {
     const end = start + (span ? (span[0] * TICKS) / span[1] : 0);
     const isThere = (h: GridHit) => {
       const t = tickOf(h);
-      return h.bar === bar && h.piece === piece && (Math.abs(t - start) < 1e-9 || (t > start && t < end - 1e-9));
+      return h.bar === bar && h.piece === piece && (voice === undefined || h.voice === voice) && (Math.abs(t - start) < 1e-9 || (t > start && t < end - 1e-9));
     };
     const old = hits.find(isThere);
     if (!hit) hits = old ? hits.filter((h) => !isThere(h)) : hits;
