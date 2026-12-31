@@ -85,7 +85,8 @@ describe("the selected track", () => {
       eager: true,
     }) as Record<string, string>;
     const writers = Object.entries(sources)
-      .filter(([, text]) => /\bset\(\s*"selection",\s*"track"/.test(text))
+      // As a path (`"selection", "track"`) or in an object (`"selection", { track }`).
+      .filter(([, text]) => /\bset\(\s*"selection",\s*(?:"track"|\{[^}]*\btrack\b)/.test(text))
       .map(([path]) => path);
     expect(writers).toEqual(["../main/cursor.ts"]);
   });

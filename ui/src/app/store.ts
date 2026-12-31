@@ -27,8 +27,8 @@ export interface PlaybackState {
   looping: boolean;
 }
 export interface SelectionState {
-  /** The track the inspector and the mixer highlight: set by clicking a strip or the
-   *  inspector's track list now, and by the cursor once the editor core sets it. */
+  /** The cursor's track, which every track setting follows. Written only where it follows the
+   *  cursor (main/cursor.ts); `actions.selectTrack` changes it by moving the cursor (#913). */
   track: number | null;
   /** The editor core fills these. */
   cursor: { staff: number; column: number; beat: number; string: number } | null;
