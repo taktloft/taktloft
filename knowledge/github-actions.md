@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-23
+updated: 2026-12-31
 area: tooling
 ---
 
@@ -247,6 +247,24 @@ to `main`). We use `actions/upload-artifact` v7.
   crate in both the same name there, so building one checkout again used a build script's output
   of the other. Each side has its own directory.
 
+## Notifications
+
+Checked 2026-12-31. Sources:
+[configuring notifications](https://docs.github.com/en/subscriptions-and-notifications/get-started/configuring-notifications),
+[managing Actions notifications](https://docs.github.com/en/subscriptions-and-notifications/how-tos/managing-github-actions-notifications),
+[notifications for workflow runs](https://docs.github.com/en/actions/concepts/workflows-and-actions/notifications-for-workflow-runs).
+
+- None of these pages offers a setting against being subscribed to a pull request or issue one
+  opens; only the delivery (web, email) can be chosen, or a single thread unsubscribed.
+  **verified** (docs).
+- Actions notifications are set under notification settings → System → Actions: channel, and
+  "Only notify for failed workflows". No per-workflow choice is described. **verified** (docs).
+- A scheduled workflow notifies whoever created it, or whoever last changed its `cron` line or
+  re-enabled it. **verified** (docs).
+- The scheduled runs of `ci.yml`, `unsafe.yml` and `links.yml`, and the latest pull request
+  runs, have the owner's account as actor, so failed-run emails cover all of them, not only the
+  nightly. **verified** (own measurement, `gh api .../actions/workflows/<file>/runs`).
+
 ## Dead ends
 
 - The workflow-syntax and usage-limits pages: `usage-limits-billing-and-administration` was a
@@ -297,3 +315,4 @@ to `main`). We use `actions/upload-artifact` v7.
 - 2026-12-19: linked [rust-verification-tools](rust-verification-tools.md)
 - 2026-12-23: how noisy timing on a shared machine is, for the performance CI (#174). Not
   re-checked: the billing facts, unchecked since 2026-12-13.
+- 2026-12-31: notification settings and who a scheduled run notifies. Nothing else re-checked.
