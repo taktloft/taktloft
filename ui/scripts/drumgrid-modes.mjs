@@ -168,7 +168,83 @@ await page.mouse.up();
 await is("Esc takes it back", 1, B, "0 fff, 6 fff, 8 p(), 9 p(), 10 p()");
 check("and the tiles show it", await until(async () => (await tile(14).getAttribute("aria-pressed")) === "false"));
 
+// ---- Paint takes the lines the stroke crosses (#912) ----
+{
+  // The toms, three lanes one below the other in the next bar, emptied first.
+  // By their place: a first hit gives a sound the kit lacks another key.
+  const from = await page.locator(".drumgrid-head").evaluateAll((all) => {
+    const tops = all.map((h) => h.getBoundingClientRect());
+    return tops.findIndex((h, k) => k + 2 < tops.length && [1, 2].every((n) => Math.abs(tops[k + n].top - h.top - n * h.height) < 1));
+  });
+  /** What the tiles of each lane show in the bar. */
+  const tiles = () => page.evaluate((from) => [...document.querySelectorAll(".drumgrid-head")].slice(from, from + 3).map((h) =>
+    [...document.querySelectorAll(`.drumgrid-cell[data-lane="${h.dataset.lane}"][data-bar="2"]`)].flatMap((c) =>
+      [...c.querySelectorAll(".drum-diamond")].map((d) => ({ step: c.dataset.step, kind: d.dataset.ghost === "true" ? "ghost" : d.dataset.accent === "true" ? "accent" : "plain" })))), from);
+  const lanes = await page.locator(".drumgrid-head").evaluateAll((all, from) => all.slice(from, from + 3).map((h) => h.dataset.lane), from);
+  const at = (row, step) => cellOf(lanes[row], 2, step);
+  await at(0, 0).scrollIntoViewIfNeeded();
+  await page.keyboard.press("v");
+  await drag([at(0, 0), at(2, 15)]);
+  await page.keyboard.press("Delete");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("p");
+  const empty = " |  | ";
+  const all = async () => (await tiles()).map((lane) => lane.map((h) => h.step).join(" ")).join(" | ");
+  const now = async (name, want) => check(name, await until(async () => (await all()) === want), { want, is: await all() });
+  await now("three empty lanes", empty);
+  /** A place given as [lane, step], in tiles (0.5 is the middle), on the screen: the grid may have scrolled. */
+  const where = (place) => page.evaluate(([from, row, step]) => {
+    const [a, b] = [[0, 0], [1, 1]].map(([row, step]) => {
+      const lane = document.querySelectorAll(".drumgrid-head")[from + row].dataset.lane;
+      return document.querySelector(`.drumgrid-cell[data-lane="${lane}"][data-bar="2"][data-step="${step}"]`).getBoundingClientRect();
+    });
+    return [a.x + step * (b.x - a.x), a.y + row * (b.y - a.y)];
+  }, [from, ...place]);
+  /** A stroke through places. */
+  async function paint(places, { moves = 1, keys = [], drop = true } = {}) {
+    for (const k of keys) await page.keyboard.down(k);
+    await page.mouse.move(...(await where(places[0])));
+    await page.mouse.down();
+    for (const p of places.slice(1)) await page.mouse.move(...(await where(p)), { steps: moves });
+    if (drop) await page.mouse.up();
+    for (const k of keys) await page.keyboard.up(k);
+  }
+  const down = [[0.3, 1.6], [2.5, 4.2]];
+  for (const [name, moves] of [["fast", 1], ["slow", 25]]) {
+    await paint(down, { moves });
+    await now(`a ${name} diagonal gives one hit a line`, "1 2 | 3 | 4");
+    await page.waitForTimeout(600);
+    await paint(down, { moves });
+    await now(`the same stroke clears them (${name})`, empty);
+    await page.waitForTimeout(600);
+  }
+  await paint([[2.5, 4.2], [0.3, 1.6]], { moves: 5 });
+  await now("up to the left too", "2 | 3 | 4");
+  await undoInScore();
+  await now("one undo", empty);
+  await paint([[0.5, 4.5], [2.5, 4.5]]);
+  await now("straight down sets every lane", "4 | 4 | 4");
+  await undoInScore();
+  await now("one undo for the lanes", empty);
+  await paint([[0.5, 4.5], [1.5, 4.5]], { drop: false });
+  await now("a lane shows its hit as soon as the stroke is in it", "4 | 4 | ");
+  await page.mouse.move(...(await where([1.5, 5.5])));
+  await now("which moves to the line crossed there", "4 | 5 | ");
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await now("Esc takes it back", empty);
+  for (const key of ["Shift", "Alt"]) {
+    await paint(down, { keys: [key] });
+    await now(`with ${key} the same tiles`, "1 2 | 3 | 4");
+    const want = key === "Alt" ? "ghost" : "accent";
+    check(`all of them ${want}`, (await tiles()).flat().every((h) => h.kind === want), await tiles());
+    await undoInScore();
+    await now(`one undo (${key})`, empty);
+  }
+}
+
 // ---- A held key ----
+await tile(0).focus();
 await page.keyboard.down("n");
 check("N: Single", await pressed("single"));
 await page.waitForTimeout(500);

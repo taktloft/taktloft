@@ -44,7 +44,7 @@ Three **modes** in the toolbar say what the mouse does on the tiles:
 | --- | --- | --- |
 | **Select** (<kbd>V</kbd>) | goes to the tile, never changes a hit | selects |
 | **Single** (<kbd>N</kbd>) | sets or clears a hit | selects |
-| **Paint** (<kbd>P</kbd>) | sets or clears a hit | sets a hit on every tile you pass |
+| **Paint** (<kbd>P</kbd>) | sets or clears a hit | sets a hit at every line you cross |
 
 A tap on a mode's key switches to it. Hold the key to use the mode only for as long as you hold
 it. A stroke in Paint that starts on a hit clears instead, and one that starts on an empty tile
@@ -56,7 +56,10 @@ leaves the hits it passes as they are. <kbd>Esc</kbd> during a drag takes it bac
 | <kbd>Shift</kbd>+click | <kbd>Shift</kbd>+<kbd>Enter</kbd> | an accent (f); on an accent: back to a normal hit |
 | <kbd>Alt</kbd>+click | <kbd>Alt</kbd>+<kbd>Enter</kbd> | a ghost note (p); on a ghost note: back to a normal hit |
 
-Shift and Alt work for a stroke in Paint too. A ghost note is in parentheses in the score. Where
+A stroke in Paint starts with the tile you press. From there it sets a hit where you cross the
+vertical line a diamond sits on, so a diagonal across the lanes gives one hit per line. In a lane
+where you cross no line, the tile under the mouse gets the hit: a stroke straight down sets the
+same beat on every lane. Shift and Alt work for a stroke too. A ghost note is in parentheses in the score. Where
 the desktop uses <kbd>Alt</kbd>+click itself (some Linux desktops), use
 <kbd>Alt</kbd>+<kbd>Enter</kbd>.
 

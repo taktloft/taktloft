@@ -28,7 +28,7 @@
   "cmdGridLevel": "Velocity of new hits, and of the focused or selected ones: ppp to fff",
   "cmdGridSelectMode": "Select mode: the mouse only selects (hold: for as long as it is held)",
   "cmdGridSingleMode": "Single mode: a click enters a hit, a drag selects",
-  "cmdGridPaintMode": "Paint mode: a drag enters hits on every tile it passes",
+  "cmdGridPaintMode": "Paint mode: a drag enters a hit at every line it crosses",
   "cmdGridMoveHits": "Move the selected hits, or the focused one, by a lane or a tile",
   "cmdGridRepeat": "Repeat the selection right after itself",
   "cmdGridJump": "Go to the next category or bar",

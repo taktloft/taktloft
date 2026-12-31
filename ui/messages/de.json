@@ -28,7 +28,7 @@
   "cmdGridLevel": "Lautstärke neuer Schläge und der fokussierten oder ausgewählten: ppp bis fff",
   "cmdGridSelectMode": "Auswählen: Die Maus wählt nur aus (gehalten: solange die Taste gedrückt ist)",
   "cmdGridSingleMode": "Einzeln: Ein Klick setzt einen Schlag, Ziehen wählt aus",
-  "cmdGridPaintMode": "Malen: Ziehen setzt Schläge auf jede Kachel, über die es geht",
+  "cmdGridPaintMode": "Malen: Ziehen setzt einen Schlag auf jede Linie, die es kreuzt",
   "cmdGridMoveHits": "Die ausgewählten Schläge oder den fokussierten um eine Spur oder ein Feld verschieben",
   "cmdGridRepeat": "Die Auswahl direkt danach wiederholen",
   "cmdGridJump": "Zur nächsten Kategorie oder zum nächsten Takt",
