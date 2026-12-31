@@ -109,6 +109,52 @@ fn a_dynamic_is_heard_for_one_beat_but_not_for_a_selection() {
     assert_eq!(heard(&mut engine, &many), None);
 }
 
+/// The first two beats of bar `index`, as a selection.
+fn two_beats(engine: &Engine, index: usize) -> Selection {
+    Selection {
+        start_bar: bar(engine, index),
+        start_beat: Some(beat(engine, index, 0)),
+        end_bar: bar(engine, index),
+        end_beat: Some(beat(engine, index, 1)),
+        staves: vec![staff(engine)],
+        voices: 15,
+        pieces: None,
+        notes: None,
+        whole_bars: false,
+        whole_tracks: false,
+    }
+}
+
+#[test]
+fn a_selection_of_several_beats_is_silent_though_only_one_of_them_changes() {
+    let mut engine = Engine::demo();
+    let first = command(&engine, EditCode::SetDynamic, 0, 0, 7);
+    assert!(heard(&mut engine, &first).is_some());
+    // The first beat has the dynamic already: only the second one changes.
+    let both = EditCommand {
+        a: 7,
+        selection: Some(two_beats(&engine, 0)),
+        ..EditCommand::new(EditCode::SetDynamic, at(&engine, 0, 0, 0))
+    };
+    assert_eq!(heard(&mut engine, &both), None);
+}
+
+#[test]
+fn a_selection_of_one_beat_is_heard() {
+    let mut engine = Engine::demo();
+    let selection = Selection {
+        end_beat: Some(beat(&engine, 0, 0)),
+        ..two_beats(&engine, 0)
+    };
+    let one = EditCommand {
+        a: 7,
+        selection: Some(selection),
+        ..EditCommand::new(EditCode::SetDynamic, at(&engine, 0, 0, 0))
+    };
+    let expected = place(&engine, 0, Rational::ZERO);
+    assert_eq!(heard(&mut engine, &one), Some(expected));
+}
+
 #[test]
 fn what_only_moves_beats_is_not_heard() {
     let mut engine = Engine::demo();
@@ -143,4 +189,32 @@ fn the_first_note_of_a_new_bar_is_heard() {
     };
     let expected = place(&engine, 32, Rational::ZERO);
     assert_eq!(heard(&mut engine, &typed), Some(expected));
+}
+
+#[test]
+fn a_panel_change_to_several_beats_is_silent_too() {
+    let mut engine = Engine::demo();
+    let id = |id: Id| id.to_string();
+    let set = |engine: &mut Engine, target: serde_json::Value| {
+        let request = serde_json::json!({"target": target, "set": {"dynamic": "fff"}});
+        engine.inspect_set(&request.to_string()).unwrap();
+        engine.take_audition()
+    };
+    let cursor = serde_json::json!({"cursor": {
+        "staff": id(staff(&engine)),
+        "bar": id(bar(&engine, 0)),
+        "voice": 0,
+        "beat": id(beat(&engine, 0, 0)),
+        "string": 255,
+    }});
+    let expected = place(&engine, 0, Rational::ZERO);
+    assert_eq!(set(&mut engine, cursor), Some(expected));
+    let selection = serde_json::json!({"selection": {
+        "startBar": id(bar(&engine, 0)),
+        "startBeat": id(beat(&engine, 0, 0)),
+        "endBar": id(bar(&engine, 0)),
+        "endBeat": id(beat(&engine, 0, 1)),
+        "staves": [id(staff(&engine))],
+    }});
+    assert_eq!(set(&mut engine, selection), None);
 }

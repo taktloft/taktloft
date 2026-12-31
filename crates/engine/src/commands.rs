@@ -57,6 +57,9 @@ impl Engine {
     ) -> Result<(Vec<u8>, edit::Outcome), Error> {
         let started = Instant::now();
         let order: Vec<model::Id> = self.layout.model_staves().iter().map(|s| s.id).collect();
+        // Before the command: it may replace the beats the selection names.
+        let several =
+            crate::audition::several_beats(self.document.score(), command.selection.as_ref());
         let outcome = edit::perform(
             &mut self.document,
             &mut self.clipboard,
@@ -67,7 +70,7 @@ impl Engine {
         let operation = micros(started);
         let layout_started = Instant::now();
         let (flags, columns) = self.relayout();
-        if !is_heard(command.code) {
+        if several || !is_heard(command.code) {
             self.audition = None;
         }
         let layout_time = micros(layout_started);

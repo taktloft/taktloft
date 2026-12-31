@@ -13,6 +13,7 @@ use model::{
 use timing::Rational;
 
 use crate::Engine;
+use crate::edit::{Selection, beats_in, resolve_selection};
 
 /// What of a beat with notes can be heard: not its length (that only moves what comes after
 /// it), not its texts.
@@ -104,6 +105,20 @@ pub(crate) fn changed_place(
             .iter()
             .any(|v| places(&v.beats).contains_key(&place.offset))
     })
+}
+
+/// Whether `selection` reaches more than one beat: an edit to it is not heard, even where it
+/// changes what one of them sounds like.
+pub(crate) fn several_beats(score: &Score, selection: Option<&Selection>) -> bool {
+    let Some(resolved) = selection.and_then(|s| resolve_selection(score, s)) else {
+        return false;
+    };
+    let mut places = beats_in(score, &resolved)
+        .into_iter()
+        .map(|hit| (hit.staff, hit.bar, hit.onset));
+    places
+        .next()
+        .is_some_and(|first| places.any(|p| p != first))
 }
 
 impl Engine {

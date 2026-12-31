@@ -284,7 +284,8 @@ fn api_read(
 }
 
 /// A write of the editor panels' API: the answer is the update, like an edit's; while music
-/// plays, the change is heard from the play position on, and otherwise once, by itself. A refusal keeps its problem code.
+/// plays, the change is heard from the play position on, and otherwise once, by itself. A
+/// refusal keeps its problem code.
 fn api_write(
     app: &Arc<App>,
     request: &Request,

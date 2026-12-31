@@ -105,6 +105,9 @@ Whether the tips show, and which fields show at the bottom right
 
 - **Metronome** and **Count-in:** the same settings as in the transport and its
   speed button ([Practise a passage](/how-to/practise/)); changed there, they change here.
+- **Hear notes as you edit:** a beat you change plays once
+  ([Hear your edits](/how-to/enter-tab/#hear-your-edits)). The speaker button in the transport is
+  the same switch.
 - **Speed of a song without its own:** Taktloft remembers the speed with each song. This one, 10 %
   to 300 %, is for songs where you haven't set a speed.
 

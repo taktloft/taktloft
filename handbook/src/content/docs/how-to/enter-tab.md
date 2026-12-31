@@ -50,7 +50,9 @@ and changes to effects and dynamics.
   place.
 - The track is heard even if it is muted or another one is soloed.
 - Nothing sounds while the song plays, when the cursor moves, after undo, redo or pasting, when
-  you change several beats at once, or when you remove a beat's last note.
+  you change a selection of several beats, or when you remove a beat's last note.
+- A new note value alone makes no sound, and neither does a change that moves the beats after
+  it, such as turning a beat into a grace note.
 
 ## Move the cursor
 
