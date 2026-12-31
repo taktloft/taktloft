@@ -87,7 +87,7 @@ jobs:
           fi
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v5
-      - run: rustup toolchain install --no-self-update
+      - uses: ./.github/actions/rust
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: release

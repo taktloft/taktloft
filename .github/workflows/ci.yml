@@ -15,7 +15,9 @@
 # Build caches: pull requests restore those of main and save none (they would push main's out
 # of the 10 GB). A cache fits one Rust version (rust-toolchain.toml), one set of dependencies
 # and the variables below, so a push to main that changes one of these builds everything once
-# and saves new ones (`push`), also when a check fails (`cache-on-failure`).
+# and saves new ones (`push`). A failed job saves none, because a cache is never replaced: a
+# half-empty one would stay. Where a check can fail that has nothing to do with the build (linux,
+# windows), the job then finishes the build and saves it.
 #
 # `pull_request`, never `pull_request_target`: a run for a fork's pull request has a read-only
 # token and no secrets, and the repository's setting "Approval for running fork pull request
@@ -31,7 +33,7 @@ on:
   # Only to save new build caches, when a change makes the old ones useless (see above).
   push:
     branches: [main]
-    paths: [Cargo.lock, "**/Cargo.toml", rust-toolchain.toml, .github/workflows/ci.yml]
+    paths: [Cargo.lock, "**/Cargo.toml", rust-toolchain.toml, .github/workflows/ci.yml, ".github/actions/rust/**"]
   schedule:
     # Every night at 02:43 UTC. Scheduled workflows always run on the default branch, i.e. main.
     - cron: "43 2 * * *"
@@ -83,36 +85,51 @@ jobs:
             echo "Pull request: test, against its base $PR_BASE."
             { echo changed=true; echo "base=$PR_BASE"; } >> "$GITHUB_OUTPUT"
             exit 0
-          elif [ "$EVENT" != schedule ]; then
-            echo "Started by hand or by a push: test."
+          elif [ "$EVENT" = push ] || [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "A push to main, or started by hand on a branch: test."
             { echo changed=true; echo base=origin/main; } >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # The newest finished run on main whose Linux job really ran its steps (passed or
-          # failed; not skipped, cancelled, or failed in 2 s without a runner when the budget
-          # was spent) and the commit it tested. Runs by hand count, push runs don't: they only
-          # build for the caches and leave out the nightly checks.
+          # The newest finished run on main that tested everything, and the commit it tested:
+          # linux, mutants and perf really ran their steps and passed or failed (not skipped,
+          # cancelled, out of time, or failed in 2 s without a runner when the budget was spent).
+          # What they compare with starts there, so nothing between two runs is left out. Runs by
+          # hand on main count, push runs don't: they only build for the caches.
           tested=""
           mapfile -t runs < <(gh api \
             "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&status=completed&per_page=100" \
             --jq '.workflow_runs[] | select(.event != "push") | "\(.id) \(.head_sha)"')
           for run in "${runs[@]}"; do
             read -r id sha <<< "$run"
-            ran=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq \
-              '[.jobs[] | select(.name == "linux" and (.conclusion == "success" or .conclusion == "failure") and (.steps | length) > 0)] | length')
-            if [ "$ran" -gt 0 ]; then
+            complete=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=100" --jq \
+              '[.jobs[] | select(.name | test("^(linux$|perf$|mutants )"))]
+              | any(.name == "linux") and all((.conclusion == "success" or .conclusion == "failure") and (.steps | length) > 0)')
+            if [ "$complete" = true ]; then
               tested=$sha
               echo "Last tested: $tested (run $id)"
               break
             fi
           done
-          if [ -n "$tested" ] && [ "$tested" = "$GITHUB_SHA" ]; then
+          if [ "$EVENT" = schedule ] && [ "$tested" = "$GITHUB_SHA" ]; then
             echo "main is unchanged since then: nothing to test."
             echo changed=false >> "$GITHUB_OUTPUT"
           else
-            echo "main has changed ($GITHUB_SHA): test."
+            echo "main at $GITHUB_SHA: test."
             { echo changed=true; echo "base=${tested:-origin/main}"; } >> "$GITHUB_OUTPUT"
           fi
+
+  # New security advisories (deny.toml) appear without any change of ours, so they are checked
+  # every night, also when main hasn't changed, and in the linux job of a pull request only when
+  # that changes the dependencies (#869).
+  advisories:
+    if: ${{ contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check advisories
 
   linux:
     needs: changes
@@ -134,12 +151,10 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
             /opt/hostedtoolcache/CodeQL /usr/local/share/boost
           df -h /
-      # The version and components of rust-toolchain.toml.
-      - run: rustup toolchain install --no-self-update
+      - uses: ./.github/actions/rust
       - uses: Swatinem/rust-cache@v2
         with:
           save-if: ${{ github.event_name != 'pull_request' }}
-          cache-on-failure: true
       # cpal always links ALSA on Linux (ADR 0002); Tauri needs WebKitGTK and GTK 3
       # (ADR 0004, Tauri's list of Linux prerequisites). scripts/cloud-setup.sh installs the same.
       - run: >-
@@ -189,14 +204,13 @@ jobs:
       - uses: EmbarkStudios/cargo-deny-action@v2
         with:
           command: check bans licenses sources
-      # Security advisories: a new one appears without any change of ours, so it fails the nightly
-      # run, and a pull request only when that changes the dependencies (#869).
+      # Security advisories, when a pull request changes the dependencies (else: advisories).
       - id: dependencies
+        if: github.event_name == 'pull_request'
         env:
           BASE: ${{ needs.changes.outputs.base }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = pull_request ] &&
-            git diff --quiet "$BASE...HEAD" -- Cargo.lock deny.toml; then
+          if git diff --quiet "$BASE...HEAD" -- Cargo.lock deny.toml; then
             echo "The dependencies don't change: the nightly run checks the advisories."
           else
             echo advisories=true >> "$GITHUB_OUTPUT"
@@ -207,6 +221,15 @@ jobs:
           command: check advisories
       # Every file has a copyright and a licence (REUSE.toml, plan §4.2, #254): `reuse lint`.
       - uses: fsfe/reuse-action@v5
+      # A check failed: finish the build, so that its cache can be saved (rust-cache saves after a
+      # failure only with this variable). If the build itself fails, there is nothing to save.
+      - name: Finish the build for the cache
+        if: ${{ failure() && github.event_name != 'pull_request' }}
+        shell: bash
+        run: |
+          cargo check --workspace --all-targets
+          cargo test --workspace --no-run
+          echo CACHE_ON_FAILURE=true >> "$GITHUB_ENV"
 
   # The browser tests (ui/scripts, #628): every one on every pull request, except those in
   # ui/scripts/quarantine.txt. One job builds the UI and the devserver once; the shards run the
@@ -228,12 +251,11 @@ jobs:
         with:
           # The quarantine may only shrink: compared with the base (git show BASE:...).
           fetch-depth: 0
-      - run: rustup toolchain install --no-self-update
+      - uses: ./.github/actions/rust
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: uitest
           save-if: ${{ github.event_name != 'pull_request' }}
-          cache-on-failure: true
       # cpal links ALSA, the devserver D-Bus (ADR 0002).
       - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libdbus-1-dev
       - uses: actions/setup-node@v5
@@ -371,13 +393,12 @@ jobs:
           node scripts/mutants.mjs --base "$BASE" --plan
           if [ "$GITHUB_EVENT_NAME" = push ]; then echo build=true >> "$GITHUB_OUTPUT"; fi
       - if: ${{ steps.plan.outputs.packages != '' || steps.plan.outputs.build == 'true' }}
-        run: rustup toolchain install --no-self-update
+        uses: ./.github/actions/rust
       - if: ${{ steps.plan.outputs.packages != '' || steps.plan.outputs.build == 'true' }}
         uses: Swatinem/rust-cache@v2
         with:
           shared-key: mutants
           save-if: ${{ github.event_name != 'pull_request' && matrix.shard == 1 }}
-          cache-on-failure: true
       - name: Build the tests (for the cache)
         if: ${{ steps.plan.outputs.build == 'true' }}
         run: node scripts/mutants.mjs --build-tests
@@ -417,13 +438,12 @@ jobs:
           echo "base=$BASE" >> "$GITHUB_OUTPUT"
           node scripts/perf.mjs --base "$BASE" --plan
       - if: ${{ steps.plan.outputs.measure == 'true' }}
-        run: rustup toolchain install --no-self-update
+        uses: ./.github/actions/rust
       - if: ${{ steps.plan.outputs.measure == 'true' }}
         uses: Swatinem/rust-cache@v2
         with:
           shared-key: perf
           workspaces: ". -> target/perf/build"
-          cache-on-failure: true
       # cpal links ALSA, the player's plugin host D-Bus (ADR 0002).
       - if: ${{ steps.plan.outputs.measure == 'true' }}
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev libdbus-1-dev
@@ -464,12 +484,11 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
-      - run: rustup toolchain install --no-self-update
+      - uses: ./.github/actions/rust
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: windows
           save-if: ${{ github.event_name != 'pull_request' }}
-          cache-on-failure: true
       - uses: actions/setup-node@v5
         with:
           node-version: 24
@@ -481,6 +500,15 @@ jobs:
       - name: UI, then clippy and the tests
         if: github.event_name != 'pull_request'
         run: ./build.ps1 --ci clippy test
+      # A check failed: finish the build, so that its cache can be saved (rust-cache saves after a
+      # failure only with this variable). If the build itself fails, there is nothing to save.
+      - name: Finish the build for the cache
+        if: ${{ failure() && github.event_name != 'pull_request' }}
+        shell: bash
+        run: |
+          cargo check --workspace --all-targets
+          cargo test --workspace --no-run
+          echo CACHE_ON_FAILURE=true >> "$GITHUB_ENV"
       # Only for a manual run: the programs of the Windows test session
       # (docs/windows-test-session.md): the desktop app (needs the WebView2 runtime, part of
       # Windows 10 and 11) and the measuring tools of S0–S4.
@@ -536,7 +564,7 @@ jobs:
     name: windows-uitest (${{ matrix.shard }}/4)
     steps:
       - uses: actions/checkout@v5
-      - run: rustup toolchain install --no-self-update
+      - uses: ./.github/actions/rust
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: windows
@@ -582,12 +610,11 @@ jobs:
       CARGO_PROFILE_RELEASE_STRIP: "symbols"
     steps:
       - uses: actions/checkout@v5
-      - run: rustup toolchain install --no-self-update
+      - uses: ./.github/actions/rust
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: exe
           save-if: ${{ github.event_name != 'pull_request' }}
-          cache-on-failure: true
       - uses: actions/setup-node@v5
         with:
           node-version: 24
@@ -640,12 +667,11 @@ jobs:
       CARGO_PROFILE_RELEASE_STRIP: "symbols"
     steps:
       - uses: actions/checkout@v5
-      - run: rustup toolchain install --no-self-update
+      - uses: ./.github/actions/rust
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: appimage
           save-if: ${{ github.event_name != 'pull_request' }}
-          cache-on-failure: true
       - run: >-
           sudo apt-get update && sudo apt-get install -y libasound2-dev libdbus-1-dev
           libwebkit2gtk-4.1-dev libxdo-dev libssl-dev librsvg2-dev

@@ -246,8 +246,10 @@ to `main`). We use `actions/upload-artifact` v7.
   `Cargo.toml`/`Cargo.lock`; a job that failed or was cancelled saves nothing (its default), and
   only `main`'s caches reach pull requests. Rust 1.101 (which `@stable` took from 2026-12-24 on)
   made every cache useless; the nightly run was the only one to save new ones and was skipped,
-  failed or timed out for a week. Hence the pinned version, `cache-on-failure` and the run on a
-  push that changes the key. **verified**: job logs ("No cache found"), the runs of 2026-12-24
+  failed or timed out for a week. Hence the pinned version and the run on a push that
+  changes the key. Two traps: the key holds **every installed** toolchain, also the runner image's,
+  and an existing key is never saved again, so `cache-on-failure` can keep a half-empty cache for
+  good (`config.ts`, `save.ts`, read 2026-12-31). **verified**: job logs ("No cache found"), the runs of 2026-12-24
   to 2026-12-30.
 - On 2026-12-23 runs with a partial hit (another `Cargo.lock`) compiled all of about 1,000 crates
   again; on 2026-12-19 and 2026-12-30 partial hits worked. Cause **unknown**.
