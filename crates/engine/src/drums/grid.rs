@@ -9,6 +9,7 @@ use document::{Op, TrackProperty, VoiceRef};
 use model::{DrumGroup, NotePitch, articulation};
 use timing::Rational;
 
+use super::carry::{carry, effects_of};
 use super::cells::{add_sound, clear_span, divide_beat, sound_becomes_piece, write_cell};
 use super::fill::pulse_of;
 use super::{
@@ -357,6 +358,15 @@ impl Engine {
                 item.voice,
             ));
         }
+        // What the notes of moved hits have, before anything is written.
+        let carried = request
+            .hits
+            .iter()
+            .map(|item| match &item.from {
+                Some(from) => effects_of(self.document.score(), track_id, from),
+                None => Ok(None),
+            })
+            .collect::<Result<Vec<_>, Error>>()?;
         // Beats divided anew (issue #338, point 8): checked on the song before anything is
         // written, so a refusal changes nothing.
         let mut divisions = Vec::with_capacity(request.beats.len());
@@ -390,13 +400,15 @@ impl Engine {
                 .map_or(&[][..], |t| &t.instrument.drum_pieces[..]);
             VoiceChoice::of(score, staff, kit)
         };
-        let result = self.document.group(|doc| {
+        let result = self.document.group_or_nothing(|doc| -> Result<(), Error> {
             for &(bar_id, start, division, straight) in &divisions {
                 divide_beat(doc, track_id, bar_id, start, division, straight)?;
             }
             // The kit piece each new sound got in this write.
             let mut added: Vec<(u8, u16)> = Vec::new();
-            for &(bar_id, index, piece, hit, add_piece, step, span, wanted) in &writes {
+            for (&(bar_id, index, piece, hit, add_piece, step, span, wanted), carried) in
+                writes.iter().zip(&carried)
+            {
                 let score = doc.score();
                 let Ok(staff) = drum_staff(score, track_id) else {
                     continue;
@@ -413,6 +425,9 @@ impl Engine {
                 let pulse = pulse_of(&entry.time_signature);
                 let at = Rational::new(i64::from(index), 1) * step;
                 if at >= length {
+                    if request.whole {
+                        return Err(Error::Request("that step is outside the bar".into()));
+                    }
                     continue;
                 }
                 let Some(track) = score.tracks.iter().find(|t| t.id == track_id) else {
@@ -478,8 +493,12 @@ impl Engine {
                 };
                 match written {
                     Ok(()) => {}
-                    Err(Error::Document(error)) => return Err(error),
+                    Err(error @ Error::Document(_)) => return Err(error),
+                    Err(error) if request.whole => return Err(error),
                     Err(_) => continue,
+                }
+                if let (Some(hit), Some(effects)) = (hit, carried) {
+                    carry(doc, track_id, voice, (piece, at), hit.onto(effects))?;
                 }
                 if let Some((midi, k)) = new_sound {
                     add_sound(doc, track_id, midi, k)?;

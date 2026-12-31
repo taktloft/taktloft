@@ -530,6 +530,11 @@ export type HitWrite = {
   /** This hit's own step (a cell of a triplet beat), else the write's. */
   step?: [number, number] | null;
   span?: [number, number] | null;
+  /**
+   * The hit this one is moved or copied from: it has everything that one's note has (a heavy
+   * accent, let ring …), with the dynamic, accent and ghost of `hit`.
+   */
+  from?: HitFrom | null;
 };
 
 /**
@@ -544,6 +549,17 @@ export type BeatDivision = {
   straight: [number, number];
 };
 
+/**
+ * A hit of the grid as the song has it before a write: `at` is its time in the bar, in whole
+ * notes.
+ */
+export type HitFrom = {
+  bar: IdText;
+  at: [number, number];
+  piece: number;
+  voice: number;
+};
+
 /** Several hits of the drum grid set or cleared as one undo step (a paste, a cut, Delete). */
 export type DrumGridWrite = {
   track: IdText;
@@ -551,6 +567,11 @@ export type DrumGridWrite = {
   hits: Array<HitWrite>;
   /** Beats divided anew (triplet or straight, issue #338), before the hits are written. */
   beats?: Array<BeatDivision>;
+  /**
+   * All or nothing: a hit that can't be written refuses the whole write (hits that move are
+   * cleared where they were, so none may get lost).
+   */
+  whole?: boolean;
 };
 
 // ---- Answers (crates/engine/src/api/reads.rs) ----

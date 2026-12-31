@@ -726,6 +726,22 @@
   order: 1;
 }
 
+/* The key that enters a hit of the lane's drum. */
+.drumgrid-letter {
+  /* Right before the number, whether a lane has its x or not. */
+  order: 1;
+  flex: none;
+  min-width: 15px;
+  padding: 0 3px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  color: var(--muted);
+  font: inherit;
+  font-size: 10px;
+  line-height: 14px;
+  text-align: center;
+}
+
 /* A sound the kit doesn't have yet: quieter until its first hit. */
 .drumgrid-new .drumgrid-lane-name {
   color: var(--muted);
@@ -942,6 +958,35 @@
   background: color-mix(in oklab, var(--primary) 16%, transparent);
   box-shadow: inset 0 0 0 1.5px var(--primary-text);
   pointer-events: none;
+}
+
+.drumgrid-selection-edge {
+  position: absolute;
+  z-index: 3;
+  width: 8px;
+  cursor: ew-resize;
+}
+
+/* The grip in the middle of the edge. */
+.drumgrid-selection-edge::after {
+  position: absolute;
+  inset: calc(50% - 7px) 2px auto;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--primary-text);
+  content: "";
+}
+
+.drumgrid-canvas[data-grab="move"] .drumgrid-cell {
+  cursor: grab;
+}
+
+.drumgrid-canvas[data-grab="moving"] .drumgrid-cell {
+  cursor: grabbing;
+}
+
+.drumgrid-canvas[data-grab="copying"] .drumgrid-cell {
+  cursor: copy;
 }
 
 .drumgrid-canvas {

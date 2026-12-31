@@ -71,7 +71,7 @@ export function Bands(args: { ctx: Ctx }) {
 }
 
 export function Overlays(args: { ctx: Ctx }) {
-  const { scrollX, cursor, laneTops, drag, dropLine, playhead, selectionBox } = args.ctx;
+  const { scrollX, cursor, laneTops, drag, dropLine, playhead, selectionBox, startRepeat, mode } = args.ctx;
   return (
     <>
       <Show when={dropLine()}>
@@ -87,10 +87,22 @@ export function Overlays(args: { ctx: Ctx }) {
       </Show>
       <Show when={selectionBox()}>
         {(box) => (
-          <div
-            class="drumgrid-selection"
-            style={{ left: `${box().left}px`, top: `${box().top}px`, width: `${box().width}px`, height: `${box().height}px` }}
-          />
+          <>
+            <div
+              class="drumgrid-selection"
+              style={{ left: `${box().left}px`, top: `${box().top}px`, width: `${box().width}px`, height: `${box().height}px` }}
+            />
+            <Show when={mode() !== "paint"}>
+              {/* Ctrl+D does the same with the keyboard. */}
+              <div
+                class="drumgrid-selection-edge"
+                aria-hidden="true"
+                title={m.drumGridRepeatEdge()}
+                style={{ left: `${box().left + box().width - 4}px`, top: `${box().top}px`, height: `${box().height}px` }}
+                onPointerDown={startRepeat}
+              />
+            </Show>
+          </>
         )}
       </Show>
       <Show when={cursor()}>

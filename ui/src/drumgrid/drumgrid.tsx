@@ -60,6 +60,7 @@ import { createArrange } from "./arrange";
 import { createDrag } from "./drag";
 import { createWriting } from "./writing";
 import { createSelection } from "./selection";
+import { createMoving } from "./moving";
 import { createPointer } from "./pointer";
 import { createTriplets } from "./triplets";
 import { createKeys } from "./keys";
@@ -78,11 +79,12 @@ function DrumGridPanel(props: PanelProps) {
   const c6 = add(c5, createDrag);
   const c7 = add(c6, createWriting);
   const c8 = add(c7, createSelection);
-  const c9 = add(c8, createPointer);
-  const c10 = add(c9, createTriplets);
-  const c11 = add(c10, createKeys);
-  const c12 = add(c11, createCanvas);
-  const ctx: Ctx = c12;
+  const c9 = add(c8, createMoving);
+  const c10 = add(c9, createPointer);
+  const c11 = add(c10, createTriplets);
+  const c12 = add(c11, createKeys);
+  const c13 = add(c12, createCanvas);
+  const ctx: Ctx = c13;
   const {
     dom, grid, drumTracks, track, geometry, rowsHeight, onPress, flush, onKeyDown, onContextMenu, color,
   } = ctx;
@@ -98,7 +100,10 @@ function DrumGridPanel(props: PanelProps) {
           {(_) => (
             <div
               class="drumgrid-canvas"
+              data-grab={ctx.grab()}
               onPointerDown={onPress}
+              onPointerOver={ctx.onOver}
+              onPointerLeave={ctx.onOver}
               onFocusOut={flush}
               onContextMenu={onContextMenu}
               role="group"

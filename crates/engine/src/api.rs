@@ -735,6 +735,22 @@ pub struct DrumGridWrite {
     #[serde(default)]
     #[ts(as = "Option<Vec<BeatDivision>>", optional)]
     pub beats: Vec<BeatDivision>,
+    /// All or nothing: a hit that can't be written refuses the whole write (hits that move are
+    /// cleared where they were, so none may get lost).
+    #[serde(default)]
+    #[ts(as = "Option<bool>", optional)]
+    pub whole: bool,
+}
+
+/// A hit of the grid as the song has it before a write: `at` is its time in the bar, in whole
+/// notes.
+#[derive(Clone, Debug, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct HitFrom {
+    pub bar: IdText,
+    pub at: [u32; 2],
+    pub piece: u16,
+    pub voice: u8,
 }
 
 /// A beat (a quarter note) of a bar divided anew: `division` 3 or 6 (eighth or 16th
@@ -774,6 +790,10 @@ pub struct HitWrite {
     pub step: Option<[u32; 2]>,
     #[serde(default)]
     pub span: Option<[u32; 2]>,
+    /// The hit this one is moved or copied from: it has everything that one's note has (a heavy
+    /// accent, let ring …), with the dynamic, accent and ghost of `hit`.
+    #[serde(default)]
+    pub from: Option<HitFrom>,
 }
 
 // ---- Names ---------------------------------------------------------------------------------------

@@ -33,6 +33,7 @@ export type TipContext =
   | "automationPoint"
   | "automationLane"
   | "drumTiles"
+  | "drumSelection"
   | "drumTilesSelect"
   | "drumTilesPaint"
   | "songTab"
@@ -63,6 +64,7 @@ export const HOVER: ReadonlyArray<readonly [string, TipContext]> = [
   [".ov-track .ov-cells", "overviewCells"],
   [".au-point", "automationPoint"],
   [".au-svg", "automationLane"],
+  [".drumgrid-canvas[data-grab]", "drumSelection"],
   ['.drumgrid[data-mode="select"] .drumgrid-canvas', "drumTilesSelect"],
   ['.drumgrid[data-mode="paint"] .drumgrid-canvas', "drumTilesPaint"],
   [".drumgrid-canvas", "drumTiles"],
@@ -195,6 +197,8 @@ export function tipText(context: TipContext, key: (id: string) => string): strin
         return [m.tipAddPoint(), m.tipFreePoint({ keys: shift })];
       case "drumTiles":
         return [m.tipAccent({ keys: shift }), m.tipGhost({ keys: mark("Alt") }), velocity(), m.tipDragTiles()];
+      case "drumSelection":
+        return [m.tipMoveSelection(), m.tipCopySelection({ keys: mark("Ctrl") }), m.tipRepeatSelection(), velocity()];
       case "drumTilesSelect":
         return [m.tipDragTiles(), m.tipSelectTo({ keys: shift }), velocity(), keyed(["gridSingleMode"], (keys) => m.tipEnterHits({ keys }))];
       case "drumTilesPaint":
@@ -223,10 +227,10 @@ export function tipText(context: TipContext, key: (id: string) => string): strin
         ];
       case "drumGridKeys":
         return [
-          keyed(["gridMove"], (keys) => m.tipMove({ keys })),
           keyed(["gridToggle"], (keys) => m.tipSetHit({ keys })),
+          m.tipDrumLetters({ keys: mark("K S H …") }),
           velocity(),
-          keyed(["gridTriplet"], (keys) => m.tipTriplets({ keys })),
+          m.tipMoveHits({ keys: mark("Alt") }),
         ];
       case "paletteKeys":
         return [

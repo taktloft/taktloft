@@ -24,8 +24,14 @@ export interface Change {
   hit: Hit | null;
   span?: [number, number];
   /** The voice of the hit that is changed: two voices can have the sound at one time. */
-  voice?: number;
+  voice?: number | undefined;
+  /** The hit this one is moved or copied from: what else its note has goes along. */
+  from?: Pick<GridHit, "bar" | "at" | "piece" | "voice">;
 }
+
+/** The piece a lane's hits have in the grid. A sound the kit lacks has none until the engine has
+ * written its first hit: meanwhile its MIDI number stands for it, below zero. */
+export const pieceOf = (lane: Pick<Lane, "piece" | "add">) => lane.piece ?? (lane.add === null ? null : -lane.add);
 
 /** Sets a hit on a tile's start. */
 export const onTile = (lane: Change["lane"], bar: number, cell: BarLayout["cells"][number], hit: Hit): Change => ({
@@ -37,7 +43,7 @@ export const clearTile = (lane: Change["lane"], bar: number, cell: BarLayout["ce
 });
 /** Changes a hit where it is, also off the tiles' starts. */
 export const onHit = (h: GridHit, change: Partial<Hit>): Change => ({
-  lane: { piece: h.piece, add: null },
+  lane: h.piece < 0 ? { piece: null, add: -h.piece } : { piece: h.piece, add: null },
   bar: h.bar,
   step: [1, h.at[1]],
   index: h.at[0],
@@ -88,24 +94,38 @@ export function tileChanges(
 export const louder = (d: DynamicName, by: number): DynamicName =>
   DYNAMIC_NAMES[Math.max(0, Math.min(DYNAMIC_NAMES.length - 1, DYNAMIC_NAMES.indexOf(d) + by))] ?? d;
 
-/** The grid as it will be once `changes` are written, to show them at once. A sound the kit
- * lacks has no piece yet: its hit shows when the engine has answered. */
+/** The grid as it will be once `changes` are written, to show them at once. */
 export function applied(grid: Grid, changes: readonly Change[]): Grid {
-  let hits = grid.hits;
+  if (changes.length === 0) return grid;
+  const hits: Array<GridHit | null> = [...grid.hits];
+  // The hits of a sound in a bar, by their place in `hits`.
+  const places = new Map<string, number[]>();
+  hits.forEach((h, k) => {
+    const key = `${h!.bar}:${h!.piece}`;
+    const list = places.get(key);
+    if (list) list.push(k);
+    else places.set(key, [k]);
+  });
   for (const { lane, bar, step, index, hit, span, voice } of changes) {
-    const piece = lane.piece;
+    const piece = pieceOf(lane);
     if (piece === null) continue;
     const at: [number, number] = [index * step[0], step[1]];
     const start = tickOf({ at });
     const end = start + (span ? (span[0] * TICKS) / span[1] : 0);
-    const isThere = (h: GridHit) => {
+    const key = `${bar}:${piece}`;
+    const list = places.get(key) ?? [];
+    const there = list.filter((k) => {
+      const h = hits[k];
+      if (!h || (voice !== undefined && h.voice !== voice)) return false;
       const t = tickOf(h);
-      return h.bar === bar && h.piece === piece && (voice === undefined || h.voice === voice) && (Math.abs(t - start) < 1e-9 || (t > start && t < end - 1e-9));
-    };
-    const old = hits.find(isThere);
-    if (!hit) hits = old ? hits.filter((h) => !isThere(h)) : hits;
-    else if (old) hits = hits.map((h) => (h === old ? { ...h, ...hit } : h));
-    else hits = [...hits, { bar, at, piece, voice: 0, note: "", ...hit }];
+      return Math.abs(t - start) < 1e-9 || (t > start && t < end - 1e-9);
+    });
+    if (!hit) for (const k of there) hits[k] = null;
+    else if (there.length > 0) hits[there[0]!] = { ...hits[there[0]!]!, ...hit };
+    else {
+      places.set(key, [...list, hits.length]);
+      hits.push({ bar, at, piece, voice: 0, note: "", ...hit });
+    }
   }
-  return hits === grid.hits ? grid : { ...grid, hits };
+  return { ...grid, hits: hits.filter((h) => h !== null) };
 }

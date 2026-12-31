@@ -822,3 +822,82 @@ fn first_note(engine: &Engine) -> (document::NoteRef, model::NoteEffects) {
     };
     (note, beat.notes[0].effects.clone())
 }
+
+/// A write of the grid with `whole`, for the first bar.
+fn write_whole(engine: &mut Engine, track: &str, hits: &serde_json::Value) -> Result<(), String> {
+    let request = json!({"track": track, "step": [1, 16], "hits": hits, "whole": true});
+    engine
+        .drum_grid_write(&request.to_string())
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+#[test]
+fn a_moved_hit_keeps_what_its_note_has() {
+    let (mut engine, track, _) = empty_hands();
+    set_hit(
+        &mut engine,
+        &track,
+        [1, 4],
+        0,
+        json!({"dynamic": "f", "accent": true}),
+    );
+    let (note, mut effects) = first_note(&engine);
+    effects.accent_flags = model::articulation::HEAVY_ACCENT;
+    effects.let_ring = true;
+    engine
+        .document
+        .apply(document::Op::SetNoteEffects { note, effects })
+        .unwrap();
+    let g = grid(&engine, &track, [1, 4]);
+    let hit = g["hits"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|h| h["bar"] == 0 && h["voice"] == 0)
+        .unwrap()
+        .clone();
+    let bar = g["bars"][0]["id"].clone();
+    let from = json!({"bar": bar, "at": hit["at"], "piece": hit["piece"], "voice": 0});
+    let moved = json!([
+        {"bar": bar, "step": [1, 1], "index": 0, "piece": hit["piece"], "voice": 0},
+        {"bar": bar, "step": [1, 16], "index": 3, "piece": hit["piece"], "from": from,
+            "hit": {"dynamic": "f", "accent": true}},
+    ]);
+    write_whole(&mut engine, &track, &moved).unwrap();
+    let (_, effects) = first_note(&engine);
+    assert_eq!(effects.accent_flags, model::articulation::HEAVY_ACCENT);
+    assert!(effects.let_ring);
+    let g = grid(&engine, &track, [1, 16]);
+    let hands: Vec<_> = g["hits"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|h| h["bar"] == 0 && h["voice"] == 0)
+        .map(|h| h["step"].clone())
+        .collect();
+    assert_eq!(hands, [json!(3)]);
+}
+
+#[test]
+fn a_whole_write_that_is_refused_changes_nothing() {
+    let (mut engine, track, _) = empty_hands();
+    set_hit(&mut engine, &track, [1, 4], 0, json!({"dynamic": "mf"}));
+    let before = engine.document().score().clone();
+    let g = grid(&engine, &track, [1, 4]);
+    let hit = g["hits"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|h| h["bar"] == 0 && h["voice"] == 0)
+        .unwrap()
+        .clone();
+    let bar = g["bars"][0]["id"].clone();
+    // The second one is outside the bar.
+    let moved = json!([
+        {"bar": bar, "step": [1, 1], "index": 0, "piece": hit["piece"], "voice": 0},
+        {"bar": bar, "step": [1, 16], "index": 99, "piece": hit["piece"], "hit": {"dynamic": "mf"}},
+    ]);
+    assert!(write_whole(&mut engine, &track, &moved).is_err());
+    assert_eq!(engine.document().score(), &before);
+}
