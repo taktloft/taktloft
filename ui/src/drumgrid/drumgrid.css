@@ -289,8 +289,10 @@
   z-index: 20;
   zoom: var(--ui-zoom, 1);
   width: 232px;
+  max-height: calc(100vh / var(--ui-zoom, 1) - 8px);
   padding: 4px;
-  overflow: hidden;
+  overflow: hidden auto;
+  box-sizing: border-box;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--bg1);
@@ -1211,4 +1213,95 @@
 }
 .drumgrid[data-mode="paint"] .drumgrid-cell {
   cursor: crosshair;
+}
+
+/* ---- The selection's bar (issue #888) ---------------------------------------------------------- */
+
+.drumgrid {
+  position: relative;
+}
+.drumgrid-selection-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+/* Over the grid, below or above the selection; the space before it shrinks to keep it in view. */
+.drumgrid-selection-bar[data-place="float"] {
+  position: absolute;
+  left: 0;
+  right: 8px;
+  z-index: 5;
+  display: flex;
+  pointer-events: none;
+}
+.drumgrid-selection-bar[data-place="float"]::before {
+  flex: 0 1 var(--left);
+  content: "";
+}
+.drumgrid-selection-bar[data-place="float"] .drumgrid-selection-tools {
+  height: 34px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg1);
+  box-shadow: 0 8px 20px -8px rgb(0 0 0 / 0.5);
+  box-sizing: border-box;
+  pointer-events: auto;
+}
+/* A row under the grid, or in the toolbar's place. */
+.drumgrid-selection-bar:is([data-place="row"], [data-place="top"]) {
+  flex: none;
+  overflow-x: auto;
+  padding: 4px 8px;
+  border-top: 1px solid var(--line);
+}
+.drumgrid-selection-bar[data-place="top"] {
+  order: -1;
+  border-top: none;
+  border-bottom: 1px solid var(--line);
+}
+.drumgrid:has(> .drumgrid-selection-bar[data-place="top"]) > .drumgrid-toolbar,
+.drumgrid .drumgrid-selection-bar[hidden] {
+  display: none;
+}
+.drumgrid[data-narrow="true"] .drumgrid-selection-bar .drumgrid-levels {
+  display: inline-flex;
+}
+.drumgrid-bar-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.drumgrid-selection-bar .grid-control {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 7px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg2);
+  color: var(--text);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.drumgrid-selection-bar .grid-control:hover:not(:disabled) {
+  background: var(--bg3);
+}
+.drumgrid-selection-bar button:disabled {
+  opacity: 0.45;
+}
+.drumgrid-louder span {
+  min-width: 42px;
+  font: italic 700 12px/24px Georgia, "Times New Roman", serif;
+  text-align: center;
+}
+.drumgrid-ramp {
+  width: 13px;
+  height: 9px;
+  background: currentColor;
+  clip-path: polygon(0 100%, 100% 0, 100% 100%);
+}
+.drumgrid-ramp.down {
+  clip-path: polygon(0 0, 100% 100%, 0 100%);
 }

@@ -15,6 +15,7 @@ import type { WritingPart } from "./writing";
 import type { SelectionPart } from "./selection";
 import type { MovingPart } from "./moving";
 import type { PointerPart } from "./pointer";
+import type { ShapingPart } from "./shaping";
 import type { TripletsPart } from "./triplets";
 import type { KeysPart } from "./keys";
 import type { CanvasPart } from "./canvas";
@@ -32,6 +33,7 @@ export type Ctx =
   SelectionPart &
   MovingPart &
   PointerPart &
+  ShapingPart &
   TripletsPart &
   KeysPart &
   CanvasPart;

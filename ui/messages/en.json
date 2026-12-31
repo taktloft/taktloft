@@ -32,6 +32,8 @@
   "cmdGridMoveHits": "Move the selected hits, or the focused one, by a lane or a tile",
   "cmdGridRepeat": "Repeat the selection right after itself",
   "cmdGridJump": "Go to the next category or bar",
+  "cmdGridFill": "Fill the selection: every tile, or every 2nd, 3rd or 4th",
+  "cmdGridShape": "Shape the velocities of the selection",
   "cmdGridSound": "Enter a hit of a drum at the focused tile's time: crash, ride, hi-hat, open hi-hat, toms, snare, kick",
   "tipGhost": "{keys}+click ghost note",
   "tipVelocity": "{keys} velocity",

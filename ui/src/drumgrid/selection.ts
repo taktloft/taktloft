@@ -100,8 +100,10 @@ export function createSelection(ctx: StatePart & TilesPart & CursorPart & LanesP
       a1: Math.max(sel.anchor.at, sel.head.at),
     };
   };
-  // Another track or step size: the selection doesn't carry over.
-  createEffect(on([shown, stepId], () => setSelection(null), { defer: true }));
+  // Another track or step size: the selection doesn't carry over. A memo: the song's update after
+  // an edit names the same track again, and the selection stays.
+  const showing = createMemo(() => `${shown()}|${stepId()}`);
+  createEffect(on(showing, () => setSelection(null), { defer: true }));
   /** The selection's rectangle over the grid, in px from the canvas. */
   const selectionBox = () => {
     const box = selected();
@@ -197,8 +199,9 @@ export function createSelection(ctx: StatePart & TilesPart & CursorPart & LanesP
   }
 
   /** Enter on a selection: fills its empty tiles. With Shift or Alt its hits become accents or
-   * ghost notes (or normal again), the empty tiles only when it holds no hit. */
-  function fillSelected(keys: { shiftKey: boolean; altKey: boolean }): void {
+   * ghost notes (or normal again), the empty tiles only when it holds no hit. `every`: only each
+   * so-many-th tile, from the selection's left edge. */
+  function fillSelected(keys: { shiftKey: boolean; altKey: boolean }, every = 1): void {
     const box = selected();
     if (!box) return;
     const kind = kindOf(keys);
@@ -208,7 +211,7 @@ export function createSelection(ctx: StatePart & TilesPart & CursorPart & LanesP
     for (const h of all) byTile.set(`${h.row}:${h.tile}`, [...(byTile.get(`${h.row}:${h.tile}`) ?? []), h]);
     const changes: Change[] = [];
     lanes().slice(box.r0, box.r1 + 1).forEach((lane, k) => {
-      for (let at = box.a0; at <= box.a1; at++) {
+      for (let at = box.a0; at <= box.a1; at += every) {
         const hits = byTile.get(`${box.r0 + k}:${at}`) ?? [];
         const where = fromAt(at);
         const cell = layouts()[where.bar]?.cells[where.step];

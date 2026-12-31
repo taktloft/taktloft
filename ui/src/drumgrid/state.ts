@@ -34,6 +34,9 @@ export function createState(props: PanelProps) {
   const [scrollX, setScrollX] = createSignal(0);
   const [scrollY, setScrollY] = createSignal(0);
   const [viewWidth, setViewWidth] = createSignal(800);
+  /** The height of the grid's view and of the whole panel. */
+  const [viewHeight, setViewHeight] = createSignal(300);
+  const [panelHeight, setPanelHeight] = createSignal(300);
   const [cursor, setCursor] = createSignal<{ x: number; own: boolean } | null>(null);
   /** The cell with the tab stop: lane key, bar (of the grid), step. */
   const [active, setActive] = createSignal<{ lane: string; bar: number; step: number } | null>(null);
@@ -111,6 +114,10 @@ export function createState(props: PanelProps) {
     setScrollY,
     viewWidth,
     setViewWidth,
+    viewHeight,
+    setViewHeight,
+    panelHeight,
+    setPanelHeight,
     setCursor,
     cursor,
     active,

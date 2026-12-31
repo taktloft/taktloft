@@ -106,11 +106,11 @@ const { page, check, settle, goTo, drum, undoInScore, finish } = await startDrum
   await page.locator(".drumgrid-triplet").click();
   const items = page.locator(".drumgrid-menu [role=menuitemradio]");
   check("Triplet opens a menu: eighth triplets, 16th triplets, straight", (await items.count()) === 3);
-  check("the beat's division is checked", (await page.locator('.drumgrid-menu [aria-checked="true"]').getAttribute("data-division")) === "3");
+  check("the beat's division is checked", (await page.locator('.drumgrid-menu [aria-checked="true"]').getAttribute("data-id")) === "3");
   await page.keyboard.press("Escape");
   await beat3.click({ position: { x: 12, y: 6 }, button: "right" });
   check("a right-click on the ruler opens it too", (await items.count()) === 3);
-  await page.locator('.drumgrid-menu [data-division="6"]').click();
+  await page.locator('.drumgrid-menu [data-id="6"]').click();
   await page.waitForFunction(() => document.querySelector('.drumgrid-ruler[data-bar="3"] .drumgrid-tri-bracket')?.textContent === "6", null, { timeout: 5000 }).catch(() => {});
   check("16th triplets: a 6 over the beat and six tiles", (await bracket.textContent()) === "6" && (await tiles('[data-triplet="true"]').count()) === 6);
   // Notes finer than the view: 16ths on a 1/8 grid keep their diamonds; clearing the tile clears them.

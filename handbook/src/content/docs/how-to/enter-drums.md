@@ -252,7 +252,8 @@ straight notes keeps its straight tiles. Switch it with <kbd>T</kbd> if you want
   there stay. <kbd>Shift</kbd>+<kbd>Enter</kbd> and <kbd>Alt</kbd>+<kbd>Enter</kbd> make its hits
   accents or ghost notes, or normal again if they all are; a selection without hits is filled with
   them.
-- To move or repeat the selected hits, see [below](#move-copy-and-repeat).
+- The bar at the selection sets its velocity, [fills and shapes](#fill-and-shape) it and
+  [repeats](#move-copy-and-repeat) it.
 - <kbd>Ctrl</kbd>+<kbd>C</kbd> copies the selected hits, <kbd>Ctrl</kbd>+<kbd>X</kbd> cuts them,
   <kbd>Delete</kbd> or <kbd>Backspace</kbd> clears them. Without a selection they work on the
   focused tile.
@@ -264,13 +265,34 @@ straight notes keeps its straight tiles. Switch it with <kbd>T</kbd> if you want
 - A paste, a cut or a clear is one undo step. What you copied stays until you copy again, also
   when you switch to another drum track or song.
 
+### Fill and shape
+
+While something is selected, a bar stands below the selection (or above it, where there is more
+room). In a small panel it is a row under the grid, or takes the toolbar's place, with **Fill** and
+**Shape** as menus.
+
+- **ppp** to **fff** set the velocity of all selected hits.
+- **Fill** sets hits at the chosen level on every tile, or on every 2nd, 3rd or 4th, counted from
+  the selection's left edge. The hits there stay.
+- **Shape** changes the velocity of the selected hits:
+
+| Shape | Does |
+| --- | --- |
+| Ramp up, ramp down | from the softest selected hit to the loudest, or back; over five levels if they are about equally loud |
+| Accent the beats | makes the hits on the beats accents (at least f); in 6/8 and the like the beats are dotted |
+| Slight variation | makes hits a level louder or softer at random, for a less mechanical groove; press again for another one |
+
+With the keyboard, <kbd>F</kbd> opens the fills and <kbd>D</kbd> the shapes, and a digit picks one:
+<kbd>F</kbd> <kbd>2</kbd> fills every 2nd tile, <kbd>D</kbd> <kbd>1</kbd> is a ramp up. Each is one
+undo step.
+
 ### Move, copy and repeat
 
 | To | Mouse (Select and Single) | Keyboard |
 | --- | --- | --- |
 | Move the selection | drag it to another lane or beat | <kbd>Alt</kbd>+arrows |
 | Copy it there | <kbd>Ctrl</kbd>+drag | <kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>Ctrl</kbd>+<kbd>V</kbd> |
-| Repeat it right after itself | drag its right edge as far as you like | <kbd>Ctrl</kbd>+<kbd>D</kbd> |
+| Repeat it right after itself | drag its right edge as far as you like | <kbd>Ctrl</kbd>+<kbd>D</kbd>, or **Repeat** in the selection's bar |
 
 - Without a selection <kbd>Alt</kbd>+arrows move the focused hit. On a lane's name
   <kbd>Alt</kbd>+<kbd>↑</kbd> and <kbd>↓</kbd> move the lane.

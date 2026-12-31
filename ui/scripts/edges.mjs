@@ -154,6 +154,9 @@ function inspect(rootSelector) {
   // strip closes it.
   const column = document.querySelector('.console[data-column="sheet"] .channel-column');
   if (column) floating.push(column);
+  // And the bar at the drum grid's selection (#888): Esc ends the selection.
+  const bar = document.querySelector('.drumgrid-selection-bar[data-place="float"]');
+  if (bar) floating.push(bar);
   const SCROLLS_WITH_SCORE = ".track-headers, .drumgrid";
   const problems = [];
   let controls = 0;
@@ -349,6 +352,20 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
           await checkPart(page, `${where} column ${open ? "closed" : "open"}`, null, stress);
           if (shots) await page.screenshot({ path: `${shots}/${label}-${id}-column.png` });
           await channel.click({ timeout: 3000 });
+        }
+        // The bar of the drum grid's selection, and its menus (#888).
+        if (id === "drumgrid") {
+          const bar = page.locator(".drumgrid-selection-bar");
+          // The first tile has a hit.
+          await page.locator(".drumgrid-cell").first().focus();
+          for (const key of ["Shift+ArrowRight", "Shift+ArrowRight", "Shift+ArrowDown"]) await page.keyboard.press(key);
+          await settle(page);
+          check(await bar.isVisible(), `${where} selection`, "the selection has its bar");
+          await checkPart(page, `${where} selection`, ".drumgrid-selection-bar", stress);
+          if (shots) await page.screenshot({ path: `${shots}/${label}-${id}-selection.png` });
+          for (const key of ["f", "d"]) await checkDialog(page, `${where} menu ${key}`, ".drumgrid-menu", () => page.keyboard.press(key));
+          await page.keyboard.press("Escape");
+          check((await bar.count()) === 0, `${where} selection`, "Esc ends the selection and its bar");
         }
       }
       if (!was) await page.evaluate((p) => window.taktloft.dock.hide(p), id);

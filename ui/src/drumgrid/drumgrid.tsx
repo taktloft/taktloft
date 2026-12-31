@@ -51,6 +51,7 @@ import { Toolbar } from "./toolbar";
 import { Heads } from "./heads";
 import { Bars } from "./bars";
 import { Bands, Overlays } from "./bands";
+import { SelectionBar } from "./selectionbar";
 import { createState } from "./state";
 import { createTiles } from "./tiles";
 import { createCursor } from "./cursor";
@@ -62,6 +63,7 @@ import { createWriting } from "./writing";
 import { createSelection } from "./selection";
 import { createMoving } from "./moving";
 import { createPointer } from "./pointer";
+import { createShaping } from "./shaping";
 import { createTriplets } from "./triplets";
 import { createKeys } from "./keys";
 import { createCanvas } from "./canvas";
@@ -81,10 +83,11 @@ function DrumGridPanel(props: PanelProps) {
   const c8 = add(c7, createSelection);
   const c9 = add(c8, createMoving);
   const c10 = add(c9, createPointer);
-  const c11 = add(c10, createTriplets);
-  const c12 = add(c11, createKeys);
-  const c13 = add(c12, createCanvas);
-  const ctx: Ctx = c13;
+  const c11 = add(c10, createShaping);
+  const c12 = add(c11, createTriplets);
+  const c13 = add(c12, createKeys);
+  const c14 = add(c13, createCanvas);
+  const ctx: Ctx = c14;
   const {
     dom, grid, drumTracks, track, geometry, rowsHeight, onPress, flush, onKeyDown, onContextMenu, color,
   } = ctx;
@@ -125,6 +128,7 @@ function DrumGridPanel(props: PanelProps) {
           )}
         </Show>
       </div>
+      <SelectionBar ctx={ctx} />
     </div>
   );
 }

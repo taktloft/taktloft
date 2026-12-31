@@ -1,0 +1,128 @@
+// SPDX-FileCopyrightText: 2026 Taktloft contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The bar of the drum grid's selection: levels, fill, shapes and repeat (#888).
+//   node scripts/drumgrid-shapes.mjs [URL]
+
+import { startDrumGrid } from "./drumgrid-common.mjs";
+
+const { page, check, drum, head, cellOf, undoInScore, until, box, scroller, finish } = await startDrumGrid();
+const height = (px) => page.evaluate((h) => window.taktloft.dock.api.getPanel("drumgrid").group.api.setSize({ height: h }), px);
+await height(560);
+await page.locator(".drumgrid-field select").selectOption("16");
+await scroller.evaluate((e) => { e.scrollLeft = 0; e.scrollTop = 0; });
+await page.waitForTimeout(300);
+
+/** The hits of a sound in the first bar as the engine has them: "step level". */
+const hitsOf = (midi) => page.evaluate(async ([t, midi]) => {
+  const api = window.taktloft.editorApi;
+  const track = (await api.inspectTrackBar(t, 0)).track;
+  const grid = await api.drumGrid({ track: track.id, firstBar: 0, bars: 1, step: [1, 16] });
+  return grid.hits.filter((h) => grid.pieces[h.piece].midi === midi).sort((a, b) => a.at[0] / a.at[1] - b.at[0] / b.at[1])
+    .map((h) => `${(h.at[0] / h.at[1]) * 16} ${h.dynamic}${h.accent ? ">" : ""}`).join(", ");
+}, [drum, midi]);
+const RIDE = 51;
+const is = async (name, want, midi = RIDE) => check(name, await until(async () => (await hitsOf(midi)) === want), { want, is: await hitsOf(midi) });
+const steps = (n, every = 1, level = "mf") => Array.from({ length: Math.ceil(n / every) }, (_, k) => `${k * every} ${level}`).join(", ");
+/** A tile of the ride: its lane gets another key with the first hit. */
+const tile = async (step) => cellOf(await head("Ride").getAttribute("data-lane"), 0, step);
+const bar = page.locator(".drumgrid-selection-bar");
+const place = () => bar.getAttribute("data-place");
+/** Selects the ride's first `n` tiles. */
+async function select(n) {
+  const [a, b] = [await box(await tile(0)), await box(await tile(n - 1))];
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 5 });
+  check("no bar over the grid during the drag", !(await bar.isVisible()));
+  await page.mouse.up();
+  await bar.waitFor({ state: "visible", timeout: 3000 });
+}
+
+await is("no ride in the first bar", "");
+check("no bar without a selection", (await bar.count()) === 0);
+await select(8);
+const [selection, over] = [await box(page.locator(".drumgrid-selection")), await box(bar.locator(".drumgrid-selection-tools"))];
+check("the bar is below the selection and doesn't cover it", (await place()) === "float" && over.y >= selection.y + selection.height && over.y < selection.y + selection.height + 20, { selection, over });
+check("shapes and repeat wait for a hit", (await bar.locator("[data-shape]:disabled").count()) === 4 && (await bar.locator("[data-repeat]").isDisabled()));
+
+// ---- Fill ----
+await bar.locator('[data-fill="4"]').click();
+await is("fill every 4th", steps(8, 4));
+await bar.locator('[data-level="p"]').click();
+await is("a level for all selected hits", steps(8, 4, "p"));
+check("the bar shows their level", await until(async () => (await bar.locator('[data-level="p"]').getAttribute("aria-pressed")) === "true"));
+await page.keyboard.press("5");
+await is("the keys go on working: the focus is on the tile", steps(8, 4));
+await page.keyboard.press("PageDown");
+await is("softer", steps(8, 4, "mp"));
+await bar.locator('[data-fill="3"]').click();
+await is("a fill keeps the hits there", "0 mp, 3 mf, 4 mp, 6 mf");
+await undoInScore();
+await is("one undo takes the fill back", steps(8, 4, "mp"));
+for (let k = 0; k < 4; k++) await undoInScore();
+await is("all undone", "");
+// The sound left the kit with its first hit: the grid shows that once edits pause (#890).
+await until(async () => (await head("Ride").getAttribute("data-lane")).startsWith("m"));
+await (await tile(7)).focus();
+await page.keyboard.press("f");
+await page.locator(".drumgrid-menu").waitFor({ state: "visible" });
+await page.keyboard.press("2");
+await is("F, 2 fills every 2nd", steps(8, 2));
+await page.keyboard.press("f");
+await page.keyboard.press("1");
+await is("F, 1 fills the rest", steps(8));
+
+// ---- Shapes ----
+await bar.locator('[data-shape="up"]').click();
+await is("ramp up", "0 p, 1 mp, 2 mp, 3 mf, 4 mf, 5 f, 6 f, 7 ff");
+await page.keyboard.press("d");
+await page.keyboard.press("2");
+await is("D, 2: ramp down", "0 ff, 1 f, 2 f, 3 mf, 4 mf, 5 mp, 6 mp, 7 p");
+await bar.locator('[data-shape="beats"]').click();
+await is("accents on the beats", "0 ff>, 1 f, 2 f, 3 mf, 4 f>, 5 mp, 6 mp, 7 p");
+await undoInScore();
+const before = await hitsOf(RIDE);
+await bar.locator('[data-shape="vary"]').click();
+check("variation changes some hits, adds none", await until(async () => (await hitsOf(RIDE)) !== before) && (await hitsOf(RIDE)).split(", ").length === 8, await hitsOf(RIDE));
+await undoInScore();
+await is("one undo takes it back", before);
+
+// ---- Repeat, and Esc ----
+await bar.locator("[data-repeat]").click();
+check("repeat", await until(async () => (await hitsOf(RIDE)).split(", ").length === 16), await hitsOf(RIDE));
+await undoInScore();
+await is("one undo", before);
+await (await tile(0)).focus();
+await page.keyboard.press("Tab");
+check("Tab goes from the tile into the bar", await bar.evaluate((e) => e.contains(document.activeElement)));
+await page.keyboard.press("Escape");
+check("Esc there ends the selection and goes back to the tile", (await bar.count()) === 0 && (await page.evaluate(() => document.activeElement.matches(".drumgrid-cell"))));
+await page.keyboard.press("f");
+check("F without a selection opens nothing", (await page.locator(".drumgrid-menu").count()) === 0);
+
+// ---- Where the bar stands ----
+await height(330);
+await page.keyboard.press("Control+a");
+await bar.waitFor({ state: "visible" });
+check("no room beside the selection: a row under the grid", (await until(async () => (await place()) === "row")) && (await box(bar)).y >= (await box(scroller)).y + (await box(scroller)).height - 1);
+await height(200);
+check("a low panel: in place of the toolbar", (await until(async () => (await place()) === "top")) && !(await page.locator(".drumgrid-toolbar").isVisible()), await place());
+check("compact: the level of mixed hits", (await bar.locator(".drumgrid-louder span").textContent()) === "mixed");
+await bar.locator('button[data-menu="shape"]').click();
+await page.locator('.drumgrid-menu [data-id="up"]').waitFor({ state: "visible" });
+await bar.locator('button[data-menu="shape"]').click();
+check("its button closes the menu again", (await page.locator(".drumgrid-menu").count()) === 0);
+await bar.locator(".drumgrid-tool").click();
+check("the x ends the selection, the toolbar is back", (await bar.count()) === 0 && (await page.locator(".drumgrid-toolbar").isVisible()));
+
+// ---- A selection right after an edit stays when the song's update arrives ----
+await (await tile(0)).focus();
+for (const key of ["Enter", "Shift+ArrowRight", "Shift+ArrowRight"]) await page.keyboard.press(key);
+await page.waitForTimeout(800);
+check("a selection right after an edit stays", await bar.isVisible());
+await page.keyboard.press("Escape");
+
+for (let k = 0; k < 20 && (await hitsOf(RIDE)) !== ""; k++) await undoInScore();
+await is("undo brings the song back", "");
+await finish();
