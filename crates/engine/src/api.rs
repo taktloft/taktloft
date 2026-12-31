@@ -716,6 +716,11 @@ pub struct DrumGridSet {
     /// `addPiece`.
     #[serde(default)]
     pub midi: Option<u8>,
+    /// Changes a hit the client knows: if the song has none there by now (an undo took it out),
+    /// nothing is written (issue #900).
+    #[serde(default)]
+    #[ts(as = "Option<bool>", optional)]
+    pub existing: bool,
     /// `null` clears the hit.
     #[serde(default)]
     pub hit: Option<HitSet>,
@@ -724,7 +729,8 @@ pub struct DrumGridSet {
     #[serde(default)]
     pub add_piece: Option<u8>,
     /// With `hit: null`: clears every hit of the sound from the step for this long, in whole
-    /// notes (a tile over several notes, issue #338).
+    /// notes (a tile over several notes, issue #338). With a `hit`: sets it only if the sound
+    /// has none there (issue #897).
     #[serde(default)]
     pub span: Option<[u32; 2]>,
 }
@@ -796,10 +802,16 @@ pub struct HitWrite {
     /// This hit's own step (a cell of a triplet beat), else the write's.
     #[serde(default)]
     pub step: Option<[u32; 2]>,
+    /// As in [`DrumGridSet`].
     #[serde(default)]
     pub span: Option<[u32; 2]>,
+    /// As in [`DrumGridSet`].
+    #[serde(default)]
+    #[ts(as = "Option<bool>", optional)]
+    pub existing: bool,
     /// The hit this one is moved or copied from: it has everything that one's note has (a heavy
-    /// accent, let ring …), with the dynamic, accent and ghost of `hit`.
+    /// accent, let ring …), with the dynamic, accent and ghost of `hit`. Nothing is written if it is
+    /// gone by then (issue #900).
     #[serde(default)]
     pub from: Option<HitFrom>,
 }

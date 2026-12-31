@@ -5,7 +5,7 @@
 //! beats, and keeping the rests around it.
 
 use document::{BeatRef, NoteRef, Op, TrackProperty, VoiceRef};
-use model::{Beat, DrumLane, DrumLanes, Duration, Id, Note, NotePitch, Tuplet};
+use model::{Bar, Beat, DrumLane, DrumLanes, Duration, Id, Note, NotePitch, Tuplet};
 use timing::Rational;
 
 use super::fill::{fill_between_hits, hits_of, pulse_of};
@@ -53,6 +53,30 @@ pub(super) fn write_cell(
     write_hit(doc, voice, beats, at, step, bar, piece, hit)
 }
 
+/// Where a voice's first hit of `piece` from `at` for `span` is (grace notes aside, as in the grid).
+fn hit_from(
+    beats: &[(Rational, Beat)],
+    piece: u16,
+    (at, span): (Rational, Rational),
+) -> Option<Rational> {
+    beats.iter().find_map(|(o, b)| {
+        (b.grace.is_none()
+            && *o >= at
+            && *o < at + span
+            && b.notes
+                .iter()
+                .any(|n| matches!(n.pitch, NotePitch::Drum { piece: p } if p == piece)))
+        .then_some(*o)
+    })
+}
+
+/// Whether any voice of the bar has a hit of `piece` from `at` for `span`.
+pub(super) fn has_hit(bar: &Bar, piece: u16, tile: (Rational, Rational)) -> bool {
+    voice_slots(bar)
+        .into_iter()
+        .any(|slot| hit_from(&voice_beats(bar, slot), piece, tile).is_some())
+}
+
 /// Clears every hit of `piece` from `at` for `span`, in every voice of the bar (a tile over
 /// several notes, issue #338): each as a hit cleared on its own.
 pub(super) fn clear_span(
@@ -79,15 +103,7 @@ pub(super) fn clear_span(
         let triplet_beats = triplets::has_beats(&entry.time_signature);
         let found = voice_slots(entry.bar).into_iter().find_map(|slot| {
             let beats = voice_beats(entry.bar, slot);
-            let onset = beats.iter().find_map(|(o, b)| {
-                (b.grace.is_none()
-                    && *o >= at
-                    && *o < at + span
-                    && b.notes
-                        .iter()
-                        .any(|n| matches!(n.pitch, NotePitch::Drum { piece: p } if p == piece)))
-                .then_some(*o)
-            })?;
+            let onset = hit_from(&beats, piece, (at, span))?;
             Some((slot, beats, onset))
         });
         let Some((slot, beats, onset)) = found else {

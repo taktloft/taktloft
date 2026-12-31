@@ -60,6 +60,77 @@ await bar.locator('[data-fill="3"]').click();
 await is("a fill keeps the hits there", "0 mp, 3 mf, 4 mp, 6 mf");
 await undoInScore();
 await is("one undo takes the fill back", steps(8, 4, "mp"));
+// Right after an undo the grid still shows the hits that are gone (#897).
+await bar.locator('[data-fill="1"]').click();
+await is("a fill of every tile", "0 mp, 1 mf, 2 mf, 3 mf, 4 mp, 5 mf, 6 mf, 7 mf");
+await undoInScore();
+await bar.locator('[data-fill="2"]').click();
+await is("a fill right after an undo fills every tile it should", "0 mp, 2 mf, 4 mp, 6 mf");
+await undoInScore();
+await is("and is one undo", steps(8, 4, "mp"));
+// Nor does a change of the hits bring those back that an undo has just taken out (#900).
+const still = "0 mp, 4 mp";
+for (const [key, want] of [["Shift+Enter", "0 f>, 4 f>"], ["Alt+Enter", "0 p, 4 p"], ["PageUp", "0 mf, 4 mf"], ["7", "0 ff, 4 ff"], ["Alt+ArrowRight", "1 mp, 5 mp"]]) {
+  await bar.locator('[data-fill="1"]').click();
+  await is(`filled before ${key}`, "0 mp, 1 mf, 2 mf, 3 mf, 4 mp, 5 mf, 6 mf, 7 mf");
+  await undoInScore();
+  await (await tile(0)).evaluate((e) => e.focus({ preventScroll: true }));
+  await page.keyboard.press(key);
+  await is(`${key} right after an undo changes only the hits there are`, want);
+  await undoInScore();
+  await is(`${key}: one undo`, still);
+  if (key === "7" || key === "Alt+ArrowRight") {
+    // The key set the level of new hits, the move the selection: both as before, on an empty tile
+    // without a selection, and by keys (the grid may still be scrolling to the cursor).
+    await (await tile(1)).focus();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("5");
+    await (await tile(0)).focus();
+    for (let k = 0; k < 7; k++) await page.keyboard.press("Shift+ArrowRight");
+  }
+}
+/** Fills the selection and takes it back; the tile has the focus then, and the grid is behind. */
+async function fillAndUndo() {
+  await bar.locator('[data-fill="1"]').click();
+  await is("filled again", "0 mp, 1 mf, 2 mf, 3 mf, 4 mp, 5 mf, 6 mf, 7 mf");
+  await undoInScore();
+  await (await tile(0)).evaluate((e) => e.focus({ preventScroll: true }));
+}
+await fillAndUndo();
+await bar.locator('[data-shape="beats"]').click();
+await is("a shape right after an undo changes only the hits there are", "0 f>, 4 f>");
+await undoInScore();
+await is("shape: one undo", still);
+await fillAndUndo();
+await page.keyboard.press("Control+x");
+await page.keyboard.press("Control+v");
+await is("cut and paste right after an undo have only the hits there are", still);
+await undoInScore();
+await is("the paste is one undo", "");
+await undoInScore();
+await is("and the cut", still);
+await fillAndUndo();
+await page.keyboard.press("p");
+{
+  const [a, b] = await page.evaluate(() => {
+    const lane = [...document.querySelectorAll(".drumgrid-head")].find((h) => h.querySelector(".drumgrid-lane-name").textContent === "Ride").dataset.lane;
+    return [8, 0].map((step) => {
+      const r = document.querySelector(`.drumgrid-cell[data-lane="${lane}"][data-bar="0"][data-step="${step}"]`).getBoundingClientRect();
+      return [r.x + r.width / 2, r.y + r.height / 2];
+    });
+  });
+  await page.mouse.move(...a);
+  await page.mouse.down();
+  await page.mouse.move(...b);
+  await page.mouse.up();
+}
+await is("a painted stroke right after an undo misses no tile", "0 mp, 1 mf, 2 mf, 3 mf, 4 mp, 5 mf, 6 mf, 7 mf, 8 mf");
+await undoInScore();
+await is("stroke: one undo", still);
+// The grid has caught up: the click on this tile below is on an empty one.
+await until(async () => (await (await tile(5)).getAttribute("aria-pressed")) === "false");
+await (await tile(0)).focus();
+await page.keyboard.press("n");
 for (let k = 0; k < 4; k++) await undoInScore();
 await is("all undone", "");
 // The sound left the kit with its first hit, which the grid shows once edits pause: a hit entered

@@ -7,7 +7,7 @@ use super::*;
 
 use super::bars::set_bar;
 
-fn drum_track(engine: &Engine) -> (String, usize) {
+pub(super) fn drum_track(engine: &Engine) -> (String, usize) {
     let score = engine.document().score();
     let (index, track) = score
         .tracks
@@ -32,7 +32,7 @@ fn fill(engine: &Engine, track: usize, bar: usize) -> Rational {
 const KICK: u16 = 0;
 const SNARE: u16 = 1;
 
-fn grid(engine: &Engine, track: &str, step: [u32; 2]) -> Value {
+pub(super) fn grid(engine: &Engine, track: &str, step: [u32; 2]) -> Value {
     let request = json!({"track": track, "firstBar": 0, "bars": 1, "step": step});
     serde_json::from_str(&engine.drum_grid(&request.to_string()).unwrap()).unwrap()
 }
@@ -749,7 +749,7 @@ fn a_sound_new_to_the_track_goes_where_its_kind_is() {
     }
 }
 
-fn engine_kit(engine: &Engine, track: usize) -> Vec<u8> {
+pub(super) fn engine_kit(engine: &Engine, track: usize) -> Vec<u8> {
     engine.document().score().tracks[track]
         .instrument
         .drum_pieces
