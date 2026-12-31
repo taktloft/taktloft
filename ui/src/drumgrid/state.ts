@@ -5,10 +5,11 @@
 // scroll position, the track choice and the session's triplet beats.
 
 import { createMemo, createSignal } from "solid-js";
-import type { DrumGrid as Grid, Inspection } from "../bridge/api";
+import type { DrumGrid as Grid, DynamicName, Inspection } from "../bridge/api";
 import type { ShowMessage } from "../messagestackview";
 import type { PanelProps } from "../shell/registry";
 import { api } from "./api";
+import type { Mode } from "./hits";
 import { type BarLayout, STEPS, STEP_W, TICKS, layoutBar } from "./model";
 
 export function createState(props: PanelProps) {
@@ -36,6 +37,10 @@ export function createState(props: PanelProps) {
   const [cursor, setCursor] = createSignal<{ x: number; own: boolean } | null>(null);
   /** The cell with the tab stop: lane key, bar (of the grid), step. */
   const [active, setActive] = createSignal<{ lane: string; bar: number; step: number } | null>(null);
+
+  /** What the mouse does on the tiles, and the velocity of new hits. */
+  const [mode, setMode] = createSignal<Mode>("single");
+  const [level, setLevel] = createSignal<DynamicName>("mf");
 
   const [picking, setPicking] = createSignal(false);
 
@@ -75,12 +80,11 @@ export function createState(props: PanelProps) {
     for (const [key, division] of entries) next.set(key, division);
     setSessionBeats(next);
   }
-  /** Each bar's tiles and beats. */
+  const bars = createMemo(() => grid()?.bars ?? []);
+  /** Each bar's tiles and beats (as they were while only hits change). */
   const layouts = createMemo((): BarLayout[] => {
-    const g = grid();
-    if (!g) return [];
     const map = sessionBeats();
-    return g.bars.map((bar) => layoutBar(bar, step()[1], (q) => map.get(beatKey(bar.id, q)), quarterW()));
+    return bars().map((bar) => layoutBar(bar, step()[1], (q) => map.get(beatKey(bar.id, q)), quarterW()));
   });
 
   /** What switching a beat did, or why it didn't, said in the message pop-ups (#715). */
@@ -111,6 +115,10 @@ export function createState(props: PanelProps) {
     cursor,
     active,
     setActive,
+    mode,
+    setMode,
+    level,
+    setLevel,
     picking,
     setPicking,
     drumTracks,

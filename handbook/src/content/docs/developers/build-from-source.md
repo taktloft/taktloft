@@ -27,7 +27,8 @@ options. If Windows refuses to run the script, start it with
 
 ## What you need
 
-- A current stable [Rust](https://rustup.rs/) toolchain.
+- [Rust](https://rustup.rs/), installed with rustup: it fetches the version the project uses
+  (`rust-toolchain.toml`) by itself.
 - [Node.js](https://nodejs.org/) 22.12 or newer, with npm.
 - **Windows:** the C++ build tools of Visual Studio (Rust's installer offers them), and Git for
   Windows, whose Git Bash fetches the sounds.
@@ -92,7 +93,8 @@ or `node scripts/typecheck.mjs --update-baseline` in `ui/`. Where a panic is rig
 
 CI also runs mutation testing on the code a pull request changes in `model`, `timing`,
 `playback`, `io-gp` and `document`: it changes that code one small bug at a time and fails
-when the tests still pass. `node scripts/mutants.mjs` runs it locally (it needs
+when the tests still pass. On a pull request it stops after 15 minutes; the nightly run tests
+every mutant. `node scripts/mutants.mjs` runs it locally (it needs
 `cargo-mutants`); `CONTRIBUTING.md` says what to do with a survivor.
 
 ## Golden drawings
@@ -113,13 +115,15 @@ gets a drawing of its own: a line in `CASES` in `crates/engine/tests/golden.rs`.
 
 ## Performance
 
-CI measures every pull request that changes the engine against its base, both on the same
-machine in turns: importing and opening a song, layout, a thousand keystrokes of two kinds,
+Every night CI measures `main` against the version it measured last, when the engine has
+changed, both on the same machine in turns: importing and opening a song, layout, a thousand keystrokes of two kinds,
 pasting, saving, and playing up to the first sound, on two generated songs (about 25,000 and
 200,000 notes). More than 25 % slower fails, more than
 15 % is a warning; `scripts/perf.mjs` explains how it tells a slowdown from noise. The table is in the run's
 summary, all times are in its artifact `performance`.
 
+Pull requests don't wait for it. If yours could make something slower, start the workflow *CI* by
+hand on its branch, which compares it with `main`, or measure it yourself:
 `node scripts/perf.mjs` does the same on your machine, against `origin/main` or another commit
 (`--base`). `cargo run --release -p perfbench -- --song monster` measures the code as it is.
 Drawing in the window, starting the app and the audio device are not part of it:

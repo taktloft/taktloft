@@ -20,7 +20,7 @@ owner's decision) into the user's standard plugin folder, as all downloaded plug
 
 **Used by:** `docs/PLAN.md` §12.3, §12.6, §1 (virtual instruments in M2, 2026-11-19)
 
-**Related:** [guitar-pro-feature-gap](guitar-pro-feature-gap.md) (GP8's full feature set and what we lack), [sound-content-licences](sound-content-licences.md) (licences of the drum kits
+**Related:** [drum-editors](drum-editors.md) (how drum editors enter hits); [guitar-pro-feature-gap](guitar-pro-feature-gap.md) (GP8's full feature set and what we lack), [sound-content-licences](sound-content-licences.md) (licences of the drum kits
 and sample libraries), [plugin-formats-and-free-plugins](plugin-formats-and-free-plugins.md)
 (Surge XT releases and Linux builds), [plugin-hosting](plugin-hosting.md) (how we host
 CLAP/VST3)

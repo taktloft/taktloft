@@ -120,7 +120,8 @@ facts (`knowledge/`); the user handbook (`handbook/`); build and contributor ins
   with its issue; that list may only shrink (CI fails when a pull request adds a line).
 - **Mutation testing** (#630): the CI job `mutants` (`scripts/mutants.mjs`, runs locally too)
   mutates the code a pull request changes in `model`, `timing`, `playback`, `io-gp` and
-  `document` and lists the survivors (mutants the tests still pass) in its job summary. A
+  `document` and lists the survivors (mutants the tests still pass) in its job summary. On a
+  pull request it stops after 15 minutes; the nightly run tests all (#869). A
   survivor fails the job: fix it with a test that fails on it, or, if the mutant makes no
   observable difference, exclude it in `.cargo/mutants.toml` with the reason and explain it in
   the pull request (an exclusion needs the owner: the merge guard routes that file).
@@ -176,13 +177,13 @@ pushes from the owner's.
 - **CI runs on every pull request** (owner, 2026-12-13, #536; it is free for a public
   repository, so it replaces the local check of the private-repository time, #359).
   `ci.yml` runs the checks on Linux (`./build.sh check`'s steps; the browser tests in jobs of
-  their own, `uitest-build` and four `uitest` shards running in parallel) and the tests on
-  Windows (clippy and the browser tests on Windows only in the nightly run: a cold Windows
-  build is slow), and builds a **Windows exe** (a folder with the sounds, artifact
+  their own, `uitest-build` and eight shards running in parallel) and the tests on
+  Windows, and builds a **Windows exe** (a folder with the sounds, artifact
   `taktloft-windows-exe`) and a **Linux AppImage** (`taktloft-linux-appimage`), no installers,
-  for trying the change (#584). The nightly run on `main` stays, and runs the same when `main`
-  has changed since the last run that tested it. Say in the pull request what you tried by
-  hand. CI itself comments with the links to the artifacts (one comment, edited with every
+  for trying the change (#584). The nightly run on `main` (when it has changed) runs the same
+  and the slow checks, e.g. `perf` and random inputs for the property tests (#869,
+  `docs/plan/process.md`). A Rust update (`rust-toolchain.toml`) is a pull request of its own:
+  it empties the build caches. Say in the pull request what you tried by hand. CI itself comments with the links to the artifacts (one comment, edited with every
   push, #638), so say what the owner can try there, but don't paste links. A push to a pull request
   cancels its running checks.
 - **Releases are made by the owner** in GitHub's web interface: publishing one (the tag is
@@ -216,8 +217,8 @@ pushes from the owner's.
     options above in a cloud session); never rewrite pushed history for it.
 - After opening a pull request, subscribe to it and fix what CI reports with a new commit
   (never skip or weaken a check to get green); see "How a task runs". At the start of a
-  session look at the latest nightly run on `main` (`gh run list --workflow ci.yml --branch
-  main --limit 3`, `gh run view`) and, if it failed, fix it on a branch like any other change
+  session look at the latest nightly run on `main` (`gh run list --workflow ci.yml
+  --event schedule --limit 3`, `gh run view`) and, if it failed, fix it on a branch like any other change
   (or file an issue if it is more than a small fix).
 
 ## Documentation: every user-facing change updates the handbook
@@ -335,7 +336,7 @@ gets a row here. `guard` is the merge guard (`scripts/mergeguard.mjs`), `check` 
 | Lint baselines only shrink | check `clippy` (`lintcheck`), `ui` (`typecheck.mjs`), #678 |
 | Changed code is tested | CI `mutants` (#681) |
 | Changed drawings are shown (`crates/engine/tests/golden/`) | check `test` (#169) |
-| Not clearly slower than the base | CI `perf` (`scripts/perf.mjs`, #174) |
+| Not clearly slower than the last tested `main` | nightly `perf` (`scripts/perf.mjs`, #174, #869) |
 
 Prose on purpose, because they need judgement or happen outside the repository: confirm
 first and the issue workflow, mock-ups, issues as ground truth, seeing the pull request

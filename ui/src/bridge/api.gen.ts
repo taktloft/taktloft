@@ -493,9 +493,12 @@ export type DrumGridRequest = {
 export type HitSet = {
   dynamic: DynamicName;
   accent: boolean;
+  ghost: boolean;
 };
 
 export type DrumGridSet = {
+  /** The voice whose hit this changes, if it has one there. */
+  voice?: number | null;
   track: IdText;
   bar: IdText;
   step: [number, number];
@@ -517,6 +520,8 @@ export type DrumGridSet = {
 
 /** One hit of a `DrumGridWrite`: as `DrumGridSet`, without track and step. */
 export type HitWrite = {
+  /** The voice whose hit this changes, if it has one there. */
+  voice?: number | null;
   bar: IdText;
   index: number;
   piece: number;
@@ -994,6 +999,8 @@ export type GridHit = {
   voice: number;
   dynamic: DynamicName;
   accent: boolean;
+  /** A ghost note (in parentheses in the score). */
+  ghost: boolean;
   note: string;
 };
 

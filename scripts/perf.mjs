@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Taktloft contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Performance CI (#174): is this change slower than what it is based on? Builds
+// Performance CI (#174; the nightly run, #869): is this change slower than what it is based on? Builds
 // `tools/perfbench` with the crates of the base and of the change, runs the two in turns on the
 // same machine, compares, and fails when something got slower than FAIL allows.
 //

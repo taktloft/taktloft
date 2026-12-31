@@ -10,6 +10,7 @@ import { Icon } from "../icon";
 import type { Ctx } from "./context";
 import { DrumInstrument } from "./instrument";
 import { LanePicker } from "./lanepicker";
+import { Modes } from "./modes";
 import { STEPS, straightOf } from "./model";
 import { TripletMenu } from "./tripletmenu";
 
@@ -57,6 +58,7 @@ export function Toolbar(args: { ctx: Ctx }) {
         </span>
       </Show>
       <DrumInstrument ctx={args.ctx} />
+      <Modes ctx={args.ctx} />
       <button
         type="button"
         class="grid-control"
