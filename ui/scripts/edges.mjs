@@ -16,7 +16,10 @@
 // Known problems are listed in KNOWN with their issue; anything else fails. Needs
 // `tools/devserver --demo --fake-updates` (without the flag the update panel is skipped).
 //
-//   node scripts/edges.mjs [URL] [--only 800x600@200] [--shots DIR]
+//   node scripts/edges.mjs [URL] [--only 800x600@200] [--part 1/3] [--shots DIR]
+//
+// --part K/N: every N-th case, starting with the K-th (uitests.mjs runs the parts in different
+// shards, #869).
 
 import { mkdirSync } from "node:fs";
 import { launchBrowser } from "./browser.mjs";
@@ -25,6 +28,8 @@ const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:
 const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
 const shots = arg("--shots");
 const only = arg("--only");
+const [part, parts] = (arg("--part") ?? "1/1").split("/").map(Number);
+if (!(parts >= 1 && part >= 1 && part <= parts)) throw new Error(`--part wants K/N, e.g. 1/3 (got ${arg("--part")})`);
 if (shots) mkdirSync(shots, { recursive: true });
 
 // [width, height, interface sizes, what it stands for, stress test]
@@ -308,10 +313,12 @@ async function prepareUpdate(page) {
 }
 
 let cases = 0;
+let index = 0;
 for (const [width, height, sizes, what, stress] of WINDOWS) {
   for (const size of sizes) {
     const label = `${width}x${height}@${size}`;
     if (only && only !== label) continue;
+    if (index++ % parts !== part - 1) continue;
     cases++;
     console.log(`-- ${label}: ${what}, interface size ${size} %${stress ? " (stress test: reach and overlap only)" : ""}`);
     const { page, errors } = await open(width, height, size);
@@ -633,7 +640,7 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
 }
 
 for (const [i, e] of KNOWN.entries()) {
-  if (!only && !knownSeen.has(i)) console.log(`note: the known problem ${e.issue} (${e.where} / ${e.what}) didn't happen: remove it from KNOWN`);
+  if (!only && parts === 1 && !knownSeen.has(i)) console.log(`note: the known problem ${e.issue} (${e.where} / ${e.what}) didn't happen: remove it from KNOWN`);
 }
 await browser.close();
 console.log(`${cases} cases: ${failed ? `${failed} check(s) failed` : "all checks passed"}${known ? `, ${known} known problems` : ""}`);

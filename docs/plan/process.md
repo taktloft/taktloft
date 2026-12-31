@@ -97,16 +97,21 @@ grooves, polymeter editing, copy/paste v2, automation; ADR 0008). Their owner ch
 - **CI (public repository, #536):** GitHub-hosted runners are free for public repositories
   ([`github-actions`](../../knowledge/github-actions.md)), so CI is the gate. Every pull request
   runs the checks on Linux (`./build.sh check`'s steps; every browser test, in parallel
-  shards, #628) and the tests on Windows (clippy and browser tests there only nightly: a cold Windows build takes 30+ minutes), and builds a Windows exe (sounds in the folder) and a Linux AppImage, no installers,
+  shards, #628) and the tests on Windows, and builds a Windows exe (sounds in the folder) and a Linux AppImage, no installers,
   to try the change (#584). The same runs happen nightly on `main`, when it has changed since
-  the last run that tested it. Publishing a release in the web interface builds the installers
+  the last run that tested it. **Only nightly** (owner, 2026-12-31, #869), so a pull request
+  waits about a quarter of an hour: clippy and the browser tests on Windows, the performance
+  comparison, the mutants a pull request didn't get to in 15 minutes, random inputs for the
+  property tests (fixed ones on a pull request), new security advisories. A slowdown or a
+  surviving mutant may be found a day later; a functional bug may not, so every browser test runs
+  on every pull request. The Rust version is pinned (`rust-toolchain.toml`). Publishing a release in the web interface builds the installers
   and attaches them to it (#585). macOS later. A self-hosted runner (#173) isn't used: on a
   public repository anyone's pull request could run code on it.
 - **Tests:** Rust unit and property tests; the corpus import test; Playwright suites through
   `tools/devserver` (keyboard layouts, editing, panels, page view, sounds, sessions, UI size);
   golden rendering tests (`crates/engine/tests/golden.rs`, #169).
-- **Performance** (#174): on every pull request `scripts/perf.mjs` runs `tools/perfbench` with
-  the change and with its base, on one GitHub runner in turns, on generated songs of both budget
+- **Performance** (#174): every night `scripts/perf.mjs` runs `tools/perfbench` with
+  `main` and with the last `main` it tested, on one GitHub runner in turns, on generated songs of both budget
   sizes; a clear slowdown fails. It can't see the window (drawing, cold start), the audio device
   or the disk: `ui/scripts/measure.mjs` and the Windows test session measure those. `docbench`
   and `layoutbench` take a real song apart.

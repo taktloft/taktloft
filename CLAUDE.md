@@ -118,9 +118,12 @@ facts (`knowledge/`); the user handbook (`handbook/`); build and contributor ins
   helper or tool; a new script goes into that list, and a new test runs on every pull request.
   A test that fails on `main` and can't be fixed at once goes into `ui/scripts/quarantine.txt`
   with its issue; that list may only shrink (CI fails when a pull request adds a line).
+- **Property tests in CI** get the same inputs on every pull request and new ones in the
+  nightly run (#869), which prints the failing input; repeat it with `PROPTEST_RNG_SEED=<run id>`.
 - **Mutation testing** (#630): the CI job `mutants` (`scripts/mutants.mjs`, runs locally too)
   mutates the code a pull request changes in `model`, `timing`, `playback`, `io-gp` and
-  `document` and lists the survivors (mutants the tests still pass) in its job summary. A
+  `document` and lists the survivors (mutants the tests still pass) in its job summary. On a
+  pull request it stops after 15 minutes; the nightly run tests all of them (#869). A
   survivor fails the job: fix it with a test that fails on it, or, if the mutant makes no
   observable difference, exclude it in `.cargo/mutants.toml` with the reason and explain it in
   the pull request (an exclusion needs the owner: the merge guard routes that file).
@@ -176,12 +179,15 @@ pushes from the owner's.
 - **CI runs on every pull request** (owner, 2026-12-13, #536; it is free for a public
   repository, so it replaces the local check of the private-repository time, #359).
   `ci.yml` runs the checks on Linux (`./build.sh check`'s steps; the browser tests in jobs of
-  their own, `uitest-build` and four `uitest` shards running in parallel) and the tests on
-  Windows (clippy and the browser tests on Windows only in the nightly run: a cold Windows
-  build is slow), and builds a **Windows exe** (a folder with the sounds, artifact
+  their own, `uitest-build` and eight shards running in parallel) and the tests on
+  Windows, and builds a **Windows exe** (a folder with the sounds, artifact
   `taktloft-windows-exe`) and a **Linux AppImage** (`taktloft-linux-appimage`), no installers,
-  for trying the change (#584). The nightly run on `main` stays, and runs the same when `main`
-  has changed since the last run that tested it. Say in the pull request what you tried by
+  for trying the change (#584). The nightly run on `main` runs the same when `main`
+  has changed since the last run that tested it, and what pull requests don't wait for (#869):
+  clippy and the browser tests on Windows, `perf`, the mutants a pull request didn't get to,
+  random inputs for the property tests, and the security advisories (a pull request checks those
+  only when it changes the dependencies). Pull requests build on the caches of `main`; the Rust
+  version is pinned in `rust-toolchain.toml`, and updating it is a pull request of its own. Say in the pull request what you tried by
   hand. CI itself comments with the links to the artifacts (one comment, edited with every
   push, #638), so say what the owner can try there, but don't paste links. A push to a pull request
   cancels its running checks.
@@ -335,7 +341,7 @@ gets a row here. `guard` is the merge guard (`scripts/mergeguard.mjs`), `check` 
 | Lint baselines only shrink | check `clippy` (`lintcheck`), `ui` (`typecheck.mjs`), #678 |
 | Changed code is tested | CI `mutants` (#681) |
 | Changed drawings are shown (`crates/engine/tests/golden/`) | check `test` (#169) |
-| Not clearly slower than the base | CI `perf` (`scripts/perf.mjs`, #174) |
+| Not clearly slower than the last tested `main` | nightly `perf` (`scripts/perf.mjs`, #174, #869) |
 
 Prose on purpose, because they need judgement or happen outside the repository: confirm
 first and the issue workflow, mock-ups, issues as ground truth, seeing the pull request

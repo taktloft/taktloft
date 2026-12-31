@@ -60,3 +60,16 @@ test("a failed run fails even without survivors", () => {
     assert.match(r.markdown, /The run failed/);
   }
 });
+
+test("stopped when the time is up: passes without a survivor, and says what is left", () => {
+  const r = report({ ...run, caught: ["a", "b"], unviable: ["c"], status: 1, stopped: true, total: 10 });
+  assert.equal(r.ok, true);
+  assert.match(r.markdown, /7 of 10 mutants not tested here/);
+  assert.doesNotMatch(r.markdown, /The run failed|Every viable mutant/);
+});
+
+test("stopped with a survivor fails", () => {
+  const r = report({ ...run, caught: ["a"], missed: ["b"], status: 1, stopped: true });
+  assert.equal(r.ok, false);
+  assert.match(r.markdown, /The rest not tested here/);
+});
