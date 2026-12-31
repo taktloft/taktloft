@@ -108,9 +108,16 @@ const hat = await head("Hi-hat").getAttribute("data-lane");
 await cellOf(hat, 0, 0).focus();
 await shows("Hi-hat");
 const right = await cellOf(hat, 2, 0).evaluate((e) => e.closest(".drumgrid-bar").offsetLeft);
-await scroller.evaluate((e, x) => { e.scrollLeft = x; }, right);
-await page.waitForTimeout(300);
-const from = await scroller.evaluate((e) => e.scrollLeft);
+// The focused tile's cursor comes into view once the engine has answered, on a slow machine after
+// this scroll: so again until it holds.
+let from = 0;
+await until(async () => {
+  await scroller.evaluate((e, x) => { e.scrollLeft = x; }, right);
+  await page.waitForTimeout(500);
+  from = await scroller.evaluate((e) => e.scrollLeft);
+  return Math.abs(from - right) < 1;
+});
+check("the grid stands at the third bar", Math.abs(from - right) < 1, { from, right });
 {
   const a = await box(area);
   await page.mouse.move(a.x + 200, a.y + 3);
