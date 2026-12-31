@@ -460,9 +460,16 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
       }
       await page.evaluate(() => (document.getElementById("status").textContent = ""));
     }
-    // The view dropdown and the zoom's menu (#144), and the speed button's (#746): in the toolbar, or in the compact ⋯ menu.
-    for (const [what, button] of [["view dropdown", "#view-mode"], ["zoom menu", "#zoom-level"], ["practice menu", "#speed"]]) {
-      await checkDialog(page, `${label} ${what}`, button === "#speed" ? "#practice-menu" : `${button}-menu`, async () => {
+    // The view dropdown and the zoom's menu (#144), and the practice controls' settings (#746,
+    // #907): in the toolbar, or in the compact ⋯ menu.
+    for (const [what, button, menu] of [
+      ["view dropdown", "#view-mode", "#view-mode-menu"],
+      ["zoom menu", "#zoom-level", "#zoom-level-menu"],
+      ["speed settings", "#speed", "#practice-menu"],
+      ["metronome settings", "#metronome-more", "#metronome-menu"],
+      ["count-in settings", "#count-in-more", "#count-in-menu"],
+    ]) {
+      await checkDialog(page, `${label} ${what}`, menu, async () => {
         if (!(await page.isVisible(button))) await page.click("#more", { timeout: 3000 });
         await page.locator(button).scrollIntoViewIfNeeded({ timeout: 3000 });
         await page.click(button, { timeout: 3000 });

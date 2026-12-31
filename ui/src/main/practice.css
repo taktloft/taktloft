@@ -1,79 +1,165 @@
 /* SPDX-FileCopyrightText: 2026 Taktloft contributors */
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 
-/* The speed button, its menu, the beat lights and the countdown (practicemenu.tsx, #746). */
+/* The practice controls, their settings, the beat lights and the countdown (practicecells.tsx,
+   practicemenu.tsx, #746, #907). */
 
-/* ---- The button --------------------------------------------------------------------------- */
-
-#toolbar .practice-button {
-  gap: 7px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-#toolbar .practice-button.changed {
-  background: var(--primary-soft);
-  color: var(--primary-text);
-  box-shadow: inset 0 0 0 1px var(--primary-line);
-}
-
-.practice-button .practice-percent {
-  min-width: 3em;
-  text-align: end;
-}
-
-.practice-button small {
-  font-size: 12px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-
-.practice-button .short {
-  display: none;
-}
-
-/* The count-in's word steps aside first (#826): in a tight row, and while the trainer's step shows. */
-body[data-tight] #count-in-label,
-.practice-group:has(.practice-button small) #count-in-label {
-  display: none;
-}
-
-/* Where the transport row is short of room (data-width, #647), playing must not make it wrap:
-   the step is short, and in narrow windows it takes the arrow's place and the lights are in the
-   button's lower edge. */
-body:is([data-width="narrow"], [data-width="medium"]) .practice-button .long,
-body[data-width="narrow"] .practice-button small ~ .icon-box {
-  display: none;
-}
-
-body:is([data-width="narrow"], [data-width="medium"]) .practice-button .short {
-  display: inline;
-}
-
-body[data-width="narrow"] .practice-button {
-  min-width: 7.6em;
-}
+/* ---- The cells: built like the display (.lcd in style.css) ------------------------------- */
 
 #practice-holder {
   position: relative;
 }
 
-body[data-width="narrow"] .beat-lights {
-  position: absolute;
-  inset: auto 0 2px;
+.lcd.practice-cells {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  flex: none;
+  overflow: hidden;
+}
+
+/* A cell's main part spans it, and ▾ lies over its lower right corner, on the value's line. */
+#toolbar .practice-cells > .cell {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  min-width: 0;
+  padding: 0;
+}
+
+#toolbar .practice-cells .cell-main {
+  grid-row: 1;
+  grid-column: 1 / -1;
+  position: relative;
+  display: flex;
+  flex-direction: column;
   justify-content: center;
-  gap: 4px;
+  align-items: flex-start;
+  gap: 0;
+  height: auto;
+  min-width: 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+body:is([data-width="narrow"], [data-width="medium"]) #toolbar .practice-cells .cell-main {
+  padding: 0 6px;
+}
+
+/* Still a real checkbox for the keyboard and screen readers, drawn as the cell. */
+.practice-cells .cell-main input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+}
+
+#toolbar .practice-cells .cell-more {
+  grid-row: 1;
+  grid-column: 2;
+  z-index: 1;
+  align-items: flex-end;
+  width: 18px;
+  min-width: 0;
+  height: auto;
+  padding: 0 0 4px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+}
+
+/* The speed's ▾ is part of its button: the whole cell opens. */
+.practice-cells .cell-main > .icon-box {
+  position: absolute;
+  right: 3px;
+  bottom: 4px;
+}
+
+.practice-cells .icon-box svg {
+  width: 12px;
+  height: 12px;
+}
+
+#toolbar .practice-cells :is(.cell-main, .cell-more):hover {
+  background: var(--bg3);
+}
+
+#toolbar .practice-cells > .cell[data-on="true"] {
+  background: var(--primary-soft);
+}
+
+#toolbar .practice-cells > .cell[data-on="true"] :is(.cell-main, .cell-more, small, b) {
+  color: var(--primary-text);
+}
+
+#toolbar .practice-cells > .cell:has([aria-expanded="true"]),
+#toolbar .practice-cells > .cell:has(:focus-visible) {
+  outline: 2px solid var(--primary-text);
+  outline-offset: -2px;
+}
+
+/* A light per beat, on the lower edge of the metronome's cell: beside the cells they would
+   make the transport row wrap. */
+#practice-holder .beat-lights {
+  position: absolute;
+  left: 0;
+  bottom: 1px;
+  width: 25%;
+  justify-content: center;
+  gap: 3px;
   padding: 0;
   pointer-events: none;
 }
 
-body[data-width="narrow"] .beat-lights i {
-  width: 5px;
-  height: 5px;
+#practice-holder .beat-lights i {
+  width: 4px;
+  height: 4px;
 }
 
-body[data-width="narrow"] .beat-lights small {
+#practice-holder .beat-lights small {
   display: none;
+}
+
+/* In the compact ⋯ menu: two by two, as wide as the display above. */
+#more-menu :is(.practice-group, #practice-holder, #lcd-holder) {
+  width: 100%;
+}
+
+#more-menu :is(#lcd-holder .lcd, .practice-cells) {
+  width: 100%;
+  max-width: 290px;
+}
+
+#more-menu #lcd-holder .lcd > div {
+  flex: 1 1 auto;
+}
+
+#more-menu .practice-cells {
+  grid-auto-flow: row;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: 40px;
+  height: auto;
+}
+
+#more-menu .practice-cells > .cell:nth-child(-n + 2) {
+  border-bottom: 1px solid var(--line);
+}
+
+#more-menu .practice-cells > .cell:nth-child(even) {
+  border-right: 0;
+}
+
+/* Two rows of cells: the metronome's lower edge is the middle. */
+#more-menu #practice-holder .beat-lights {
+  bottom: calc(50% + 1px);
+  width: 145px;
 }
 
 /* ---- The menu ----------------------------------------------------------------------------- */

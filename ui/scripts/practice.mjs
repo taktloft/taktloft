@@ -47,7 +47,7 @@ const until = async (what, test, timeout = 10000) => {
 };
 /** Waits until the button shows this step of the trainer's three. */
 const showsStep = (step) =>
-  page.waitForFunction((n) => new RegExp(`${n}.*3`).test(document.querySelector("#speed small")?.textContent ?? ""), step, { timeout: 5000 });
+  page.waitForFunction((n) => document.querySelector("#speed .practice-step")?.textContent.trim() === `${n}/3`, step, { timeout: 5000 });
 const stop = async () => {
   await page.locator("#stop").click();
   await until("Stop stops", (s) => s.state === "stopped");
@@ -173,7 +173,8 @@ const last = await poll(
 );
 check(!!last && seen.join(", ") === "1: 200, 2: 250, 3: 300", "it goes through the speeds and stays at the last", seen);
 check(last?.bar === 1, "in the loop", last);
-check(/^(step 3 of 3|3\/3)$/.test(await page.locator("#speed small").innerText()), "the button shows the step", await page.locator("#speed small").innerText());
+const stepShown = (await page.locator("#speed .practice-step").innerText()).trim();
+check(stepShown === "3/3", "the button shows the step", stepShown);
 check((await page.getAttribute("#speed", "aria-label")).includes("step 3 of 3"), "also to a screen reader");
 await shot("trainer-playing");
 await page.keyboard.press("-");
@@ -244,6 +245,12 @@ await page.keyboard.press("l");
 await page.click("#speed");
 await page.locator("#trainer-on").click();
 await page.locator("#speed-slider").fill("200");
+await page.keyboard.press("Escape");
+// Each control's ▾ opens its own settings, and no other's (#907).
+await page.click("#metronome-more");
+check((await page.isVisible("#metronome-volume")) && (await page.locator("#count-in, #speed-slider").count()) === 0, "the metronome's settings hold the metronome's alone");
+await page.click("#count-in-more");
+check((await page.isVisible("#count-in")) && (await page.locator("#metronome-volume, #speed-slider").count()) === 0, "the count-in's hold the count-in's alone");
 await page.locator('#count-in [data-value="0"]').focus();
 await page.keyboard.press("ArrowRight");
 await page.keyboard.press("ArrowRight");
@@ -272,8 +279,9 @@ check([0, 1, 2, 3].every((k) => lights.has(k)), "a light goes with every beat", 
 check(!(await page.isVisible(".countdown-circle")), "the countdown is gone when the music plays");
 await stop();
 check((await page.locator(".beat-lights").count()) === 0, "stopped, there are no lights");
-await page.click("#speed");
+await page.click("#metronome-more");
 await page.locator("#beat-lights-on").click();
+await page.click("#count-in-more");
 await page.locator("#countdown-on").click();
 await page.locator("#count-in-silent").check();
 await page.keyboard.press("Escape");
@@ -293,7 +301,7 @@ await page.click("#count-in-toggle");
 check((await bars()) === 0 && !(await page.isChecked("#count-in-on")), "a click switches the count-in off", await bars());
 await page.click("#count-in-toggle");
 check((await bars()) === 2 && (await page.isChecked("#count-in-on")), "another on again with its bars", await bars());
-await page.click("#speed");
+await page.click("#count-in-more");
 await page.click('#count-in [data-value="0"]');
 check(!(await page.isChecked("#count-in-on")), "Off in the menu switches the button off");
 await page.click('#count-in [data-value="2"]');
@@ -307,10 +315,13 @@ await page.reload();
 await ready();
 check((await shown()) === "200 %", "the song keeps its speed", await shown());
 check(await page.isChecked("#metronome"), "the user keeps the metronome");
-await page.click("#speed");
+await page.click("#count-in-more");
 check((await page.getAttribute('#count-in [data-value="2"]', "aria-checked")) === "true", "the count-in");
 check(await page.isChecked("#count-in-silent"), "that it is silent");
-check(!(await page.isChecked("#beat-lights-on")) && !(await page.isChecked("#countdown-on")), "the lights and the numbers");
+check(!(await page.isChecked("#countdown-on")), "the numbers");
+await page.click("#metronome-more");
+check(!(await page.isChecked("#beat-lights-on")), "the lights");
+await page.click("#speed");
 check((await page.inputValue("#trainer-from")) === "200", "the song keeps its trainer");
 await page.locator("#speed-slider").dblclick();
 check((await shown()) === "100 %", "a double-click on the slider goes back to 100 %", await shown());

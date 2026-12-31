@@ -39,14 +39,14 @@ const button = page.locator("#hear-toggle");
 const box = page.locator("#hear-on");
 const toldNow = async (value) => poll(() => told.at(-1) === value, 5000);
 
-check(await button.isVisible(), "the speaker button is in the toolbar");
+check(await button.isVisible(), "the Hear edits cell is in the toolbar");
 check(await box.isChecked(), "and on to start with");
 check((await button.getAttribute("title")) === "Hear notes as you edit", "and says what it does");
 check(await toldNow("1"), "the app is told at the start", told);
 if (shots) await page.screenshot({ path: `${shots}/hearedits.png` });
 
 await button.click();
-check(!(await box.isChecked()), "the button switches it off");
+check(!(await box.isChecked()), "a click switches it off");
 check(await toldNow("0"), "and the app is told", told);
 
 await page.reload();
@@ -60,7 +60,7 @@ await settingsTopic(page, "playback");
 const setting = page.locator("#setting-hearEdits");
 check((await setting.isVisible()) && !(await setting.isChecked()), "the settings show it, off");
 await setting.click();
-check(await box.isChecked(), "switched on there, the button follows");
+check(await box.isChecked(), "switched on there, the cell follows");
 check(await toldNow("1"), "and the app is told", told);
 if (shots) await page.screenshot({ path: `${shots}/hearedits-settings.png` });
 

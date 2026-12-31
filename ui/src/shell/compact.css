@@ -99,6 +99,12 @@ body[data-compact] #compact-lcd .lcd > div {
   box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
 }
 
+/* A menu that is too tall scrolls: its rows keep their height instead of running into each
+   other. */
+#more-menu > * {
+  flex-shrink: 0;
+}
+
 #more-menu #transport {
   flex-wrap: wrap;
   gap: 6px;

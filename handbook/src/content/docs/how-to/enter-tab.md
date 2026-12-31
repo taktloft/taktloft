@@ -43,7 +43,7 @@ on its track only, with that track's sound and effects. It works the same for
 [drums](/how-to/enter-drums/), the [fretboard and the other instruments](/how-to/instrument-view/),
 and changes to effects and dynamics.
 
-- The **speaker button** beside **Count-in** switches it off and on, as does
+- **Hear edits** in the transport switches it off and on, as does
   [**Hear notes as you edit**](/getting-started/settings/#playback) in the settings. It is on to
   start with.
 - The beat sounds as long as it is written, at most about two seconds. The next change takes its

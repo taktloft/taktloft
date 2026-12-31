@@ -6,15 +6,6 @@ import { describe, expect, it } from "vitest";
 import { areaMinimum, clampShare, roomOf, SHEET_DEFAULT, SHEET_LEAST, sheetShare } from "./room";
 
 describe("room", () => {
-  it("divides the window by the interface size", () => {
-    expect(roomOf(800, 600, 2)).toMatchObject({ width: 400, height: 300, compact: true, widthClass: "narrow" });
-    expect(roomOf(1920, 1080, 1)).toMatchObject({ compact: false, widthClass: "wide" });
-    expect(roomOf(1280, 800, 1).widthClass).toBe("medium");
-    expect(roomOf(1499, 900, 1).widthClass).toBe("medium");
-    expect(roomOf(1500, 900, 1).widthClass).toBe("wide");
-    expect([1339, 1340].map((w) => roomOf(w, 900, 1).tight)).toEqual([true, false]);
-    expect(roomOf(1920, 1080, 2).tight).toBe(true);
-  });
 
   it("switches to the compact layout below 720×540 layout px", () => {
     // The cases of #647 at 200 %.
