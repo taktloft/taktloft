@@ -9,9 +9,10 @@
 # it, so two that are green can still break together (#893). And it runs every night on main,
 # when main has changed since the last run that tested it (the gate below).
 #
-# Only on main, every night: the performance comparison, clippy and the browser tests on
-# Windows, every mutant of the changed code (a pull request stops after 15 minutes) and random
-# inputs for the property tests (a pull request always gets the same ones) (#869).
+# Only on main, every night: the performance comparison, the browser tests on Windows, every
+# mutant of the changed code (a pull request stops after 15 minutes) and random inputs for the
+# property tests (a pull request always gets the same ones) (#869). Clippy on Windows runs
+# every night and after every merge.
 #
 # Build caches: pull requests restore those of main and save none (they would push main's out
 # of the 10 GB). A cache fits one Rust version (rust-toolchain.toml), one set of dependencies
@@ -96,11 +97,13 @@ jobs:
           # linux, mutants and perf really ran their steps and passed or failed (not skipped,
           # cancelled, out of time, or failed in 2 s without a runner when the budget was spent).
           # What they compare with starts there, so nothing between two runs is left out. Runs by
-          # hand on main count, push runs don't: they leave mutants and perf out.
+          # hand on main count, push runs don't: they leave mutants and perf out. Asked for by
+          # event, so that many merges don't push the nightly runs off the page (#893).
           tested=""
-          mapfile -t runs < <(gh api \
-            "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&status=completed&per_page=100" \
-            --jq '.workflow_runs[] | select(.event != "push") | "\(.id) \(.head_sha)"')
+          list=$(for event in schedule workflow_dispatch; do gh api \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&status=completed&event=$event&per_page=50" \
+            --jq '.workflow_runs[] | "\(.id) \(.head_sha)"'; done)
+          mapfile -t runs < <(sort -rn <<< "$list" | grep .)
           for run in "${runs[@]}"; do
             read -r id sha <<< "$run"
             complete=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=100" --jq \
