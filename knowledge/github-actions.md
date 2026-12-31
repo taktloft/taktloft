@@ -125,7 +125,7 @@ to `main`). We use `actions/upload-artifact` v7.
   readable only by that pull request; caches saved on the default branch are readable by all.
   The Linux debug build's `target/` is about 12 GB (below), so each pull request saving its own
   would push main's out. Hence `Swatinem/rust-cache` has `save-if: event is not pull_request`
-  and the nightly run builds every job (checks and both packages) to keep main's caches warm.
+  and the runs on `main` build every job, which keeps main's caches warm.
   The scope rule is **unverified** (from memory of the docs, not read); the effect is **unverified**
   until a few pull requests have run
 - **Windows is slow when cold (measured 2026-12-13, run 49165256142, pull request #588):** with
@@ -135,8 +135,8 @@ to `main`). We use `actions/upload-artifact` v7.
   steps because it restored a 1.3 GB cache (exact key match) saved by an earlier nightly run;
   the Windows job reported "No cache found." because no run had ever saved one for the current
   `Cargo.lock`. The windows-exe release build of the app took 8 to 9 min cold. **verified**: own
-  run logs. Hence a pull request runs only the tests on Windows; clippy and the browser tests
-  run there in nightly and manual runs, which also save the cache. How fast a warm Windows run is:
+  run logs. Hence a pull request runs only the tests on Windows; clippy runs there
+  on `main` (every merge, #893, and nightly), which saves the cache, the browser tests nightly. How fast a warm Windows run is:
   **unverified**, not measured yet
 - Concurrency: a push to a pull request cancels its running checks
   (`cancel-in-progress` only for `pull_request`); nightly and by-hand runs aren't cancelled.

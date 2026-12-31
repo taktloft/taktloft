@@ -98,9 +98,11 @@ grooves, polymeter editing, copy/paste v2, automation; ADR 0008). Their owner ch
   ([`github-actions`](../../knowledge/github-actions.md)), so CI is the gate. Every pull request
   runs the checks on Linux (`./build.sh check`'s steps; every browser test, in parallel
   shards, #628) and the tests on Windows, and builds a Windows exe (sounds in the folder) and a Linux AppImage, no installers,
-  to try the change (#584). The same runs happen nightly on `main`, when it has changed since
-  the last run that tested it. **Only nightly** (owner, 2026-12-31, #869), so a pull request
-  waits about a quarter of an hour: clippy and the browser tests on Windows, the performance
+  to try the change (#584). The same runs on `main` after every merge, because
+  a pull request is merged without the latest `main` in it and two green ones can break together
+  (owner, 2026-12-31, #893; a merge queue is the next step if that happens more than about once a
+  month), and nightly, when `main` has changed since the last run that tested it. **Only nightly** (owner, 2026-12-31, #869), so a pull request
+  waits about a quarter of an hour: the browser tests on Windows (clippy there also after a merge), the performance
   comparison, the mutants a pull request didn't get to in 15 minutes, random inputs for the
   property tests (fixed ones on a pull request; `PROPTEST_RNG_SEED=<run id>` repeats a failure), new security advisories. A slowdown or a
   surviving mutant may be found a day later; a functional bug may not, so every browser test runs
