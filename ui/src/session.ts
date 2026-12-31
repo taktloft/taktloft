@@ -7,7 +7,7 @@
 
 import { m } from "./i18n";
 import type { ScoreView } from "./view";
-import { PLACE_KEY, type SongPlace, type Transport } from "./bridge/transport";
+import { PLACE_KEY, type SaveResult, type SongPlace, type Transport } from "./bridge/transport";
 import { asDone, asError } from "./messagestack";
 import type { ShowMessage } from "./messagestackview";
 
@@ -101,38 +101,57 @@ export function installSession(view: ScoreView, transport: Transport, hooks: Ses
   async function save(asNew: boolean): Promise<boolean> {
     if (saving) return false;
     saving = true;
+    try {
+      let [asks, replace] = [asNew, false];
+      for (;;) {
+        const result = await saveOnce(asks, replace);
+        if (result.status !== "exists") return result.status === "saved";
+        // Another song's file has that name (#881).
+        const choice = await askReplace(result.name);
+        if (choice === "cancel") return false;
+        replace = choice === "replace";
+        asks ||= !replace;
+      }
+    } finally {
+      saving = false;
+    }
+  }
+
+  async function saveOnce(asNew: boolean, replace: boolean): Promise<SaveResult> {
     // Says "Saving …" while it runs and how it ended after.
     const progress = hooks.showMessage(m.saving({ name: view.system?.title || "…" }), { busy: true });
     try {
-      const result = await transport.save(asNew);
-      if (result.status === "cancelled") {
+      const result = await transport.save(asNew, replace);
+      if (result.status !== "saved") {
         progress.close();
-        return false;
+        return result;
       }
       // Edits made while the file was written stay marked: the host knows.
       await refreshDirty();
       hooks.setFileName(result.name);
       hooks.refreshTitle();
       progress.update(m.saved({ name: result.name }), asDone);
-      return true;
+      return result;
     } catch (error) {
       progress.update(m.saveFailed({ name: view.system?.title || "", detail: error instanceof Error ? error.message : String(error) }), asError);
-      return false;
-    } finally {
-      saving = false;
+      return { status: "cancelled", name: "" };
     }
   }
 
-  /** The prompt: a modal dialog with three buttons. */
-  function ask(song: string): Promise<"save" | "discard" | "cancel"> {
+  /** A question in a modal dialog: the first button has the focus, Escape is `cancel`. */
+  function choose<T extends string>(id: string, lines: string[], buttons: [T, string][]): Promise<T | "cancel"> {
     return new Promise((resolve) => {
       const dialog = document.createElement("dialog");
-      dialog.id = "unsaved";
-      const text = document.createElement("p");
-      text.textContent = m.unsavedChanges({ song: song || m.unsavedSong() });
+      dialog.id = id;
+      dialog.className = "question";
+      const texts = lines.map((line) => {
+        const text = document.createElement("p");
+        text.textContent = line;
+        return text;
+      });
       const row = document.createElement("div");
       row.className = "dialog-buttons";
-      const make = (choice: "save" | "discard" | "cancel", label: string) => {
+      const make = (choice: T | "cancel", label: string) => {
         const button = document.createElement("button");
         button.textContent = label;
         button.dataset.choice = choice;
@@ -142,8 +161,8 @@ export function installSession(view: ScoreView, transport: Transport, hooks: Ses
         });
         return button;
       };
-      row.append(make("save", m.saveAndContinue()), make("discard", m.discardChanges()), make("cancel", m.cancel()));
-      dialog.append(text, row);
+      row.append(...buttons.map(([choice, label]) => make(choice, label)), make("cancel", m.cancel()));
+      dialog.append(...texts, row);
       dialog.addEventListener("cancel", () => resolve("cancel"));
       dialog.addEventListener("close", () => dialog.remove());
       document.body.append(dialog);
@@ -151,6 +170,12 @@ export function installSession(view: ScoreView, transport: Transport, hooks: Ses
       (row.firstChild as HTMLElement).focus();
     });
   }
+
+  const ask = (song: string) =>
+    choose("unsaved", [m.unsavedChanges({ song: song || m.unsavedSong() })], [["save", m.saveAndContinue()], ["discard", m.discardChanges()]]);
+
+  const askReplace = (name: string) =>
+    choose("replace-song", [m.replaceSong({ name }), m.replaceSongHint()], [["other", m.replaceSongOther()], ["replace", m.replaceSongYes()]]);
 
   async function confirmUnsaved(): Promise<Decision> {
     if (!(await refreshDirty())) return "discard";

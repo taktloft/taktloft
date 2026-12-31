@@ -104,7 +104,7 @@ export interface Transport {
   moveSong(id: string, to: number): Promise<SongTabs>;
   /** Saves the song: to its file, else (or with `asNew`) after asking for a name. A Guitar Pro
    * song is saved as a Taktloft file; the original is never written to. Throws with the reason. */
-  save(asNew: boolean): Promise<SaveResult>;
+  save(asNew: boolean, replace?: boolean): Promise<SaveResult>;
   /** The open song: its name, file and whether it has unsaved changes. */
   songInfo(): Promise<SongInfo>;
   /** The open song and the view the last session kept of it. */
@@ -225,7 +225,8 @@ export interface Transport {
   exportScore(request: ScoreExportRequest): Promise<ExportStart>;
   /** Starts exporting the song as audio, after asking where to save it (the desktop app); the
    * music stops. "cancelled" if the user didn't choose a file. Throws with the reason. */
-  exportAudio(request: AudioExportRequest): Promise<"started" | "cancelled">;
+  /** `replace`: the answer to the status `exist`; goes on with the file chosen then. */
+  exportAudio(request: AudioExportRequest, replace: boolean): Promise<"started" | "cancelled">;
   exportStatus(): Promise<AudioExportStatus>;
   /** Stops the export; its files are removed. */
   exportCancel(): Promise<void>;

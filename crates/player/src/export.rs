@@ -297,6 +297,9 @@ pub struct Target {
     pub options: io_audio::Options,
     /// The name of the metronome's file part (from the UI's message catalog).
     pub metronome_name: String,
+    /// The files the user has said may be replaced; any other that exists ends the export
+    /// before it renders ([`Error::Exist`]).
+    pub may_replace: Vec<PathBuf>,
 }
 
 /// The file of `part` for `target` in a score with these track names.
@@ -340,6 +343,8 @@ pub fn file_safe(name: &str) -> String {
 struct Files<'a> {
     target: &'a Target,
     names: Vec<String>,
+    /// Files that are in the way.
+    exist: Vec<PathBuf>,
     writers: Vec<io_audio::Writer<std::io::BufWriter<std::fs::File>>>,
     /// After the writers: they are closed before the files of a failed export are removed.
     replacing: Replacing,
@@ -351,8 +356,19 @@ impl Sink for Files<'_> {
             sample_rate,
             ..self.target.options
         };
-        for &part in parts {
-            let path = part_path(self.target, part, &self.names);
+        let paths = parts
+            .iter()
+            .map(|&part| part_path(self.target, part, &self.names));
+        let paths: Vec<PathBuf> = paths.collect();
+        let asked = |path: &&PathBuf| self.target.may_replace.contains(path);
+        self.exist = (paths.iter())
+            .filter(|path| path.exists() && !asked(path))
+            .cloned()
+            .collect();
+        if !self.exist.is_empty() {
+            return Err("files exist".into());
+        }
+        for path in paths {
             let said = |e: &dyn std::fmt::Display| format!("{}: {e}", path.display());
             let temporary = self.replacing.add(path.clone()).map_err(|e| said(&e))?;
             let writer = io_audio::create(&temporary, &options).map_err(|e| said(&e))?;
@@ -383,10 +399,15 @@ pub fn export_files(
     let mut files = Files {
         target,
         names: score.tracks.iter().map(|t| t.name.clone()).collect(),
+        exist: Vec::new(),
         writers: Vec::new(),
         replacing: Replacing::default(),
     };
-    player.export(score, request, settings, progress, &mut files)?;
+    let exported = player.export(score, request, settings, progress, &mut files);
+    if !files.exist.is_empty() {
+        return Err(Error::Exist(files.exist));
+    }
+    exported?;
     for writer in files.writers {
         writer.finish().map_err(|e| Error::Export(e.to_string()))?;
     }
@@ -448,6 +469,10 @@ pub struct Job {
     outcome: std::sync::Arc<std::sync::Mutex<Outcome>>,
 }
 
+fn shown(files: &[PathBuf]) -> Vec<String> {
+    files.iter().map(|f| f.display().to_string()).collect()
+}
+
 impl Job {
     /// A job that has started.
     pub fn new() -> Job {
@@ -459,6 +484,9 @@ impl Job {
         let outcome = outcome.map_err(|e| match e {
             Error::Cancelled => AudioExportStatus::Cancelled,
             Error::SongChanged => AudioExportStatus::SongChanged,
+            Error::Exist(files) => AudioExportStatus::Exist {
+                files: shown(&files),
+            },
             other => AudioExportStatus::Failed {
                 error: other.to_string(),
             },
@@ -486,7 +514,7 @@ impl Job {
 
     /// How it goes, as JSON for the UI (an [`AudioExportStatus`]): `{"state":"running","progress":0.42}`,
     /// `{"state":"done","files":["/music/Song.wav"]}`, `{"state":"failed","error":"…"}`,
-    /// `{"state":"songChanged"}` or `{"state":"cancelled"}`.
+    /// `{"state":"songChanged"}`, `{"state":"exist","files":["/music/Song.wav"]}` or `{"state":"cancelled"}`.
     pub fn status_json(&self) -> String {
         let outcome = self.outcome.lock().ok().and_then(|o| o.clone());
         to_json(&match outcome {
@@ -494,7 +522,7 @@ impl Job {
                 progress: rounded(self.progress.fraction(), 4),
             },
             Some(Ok(files)) => AudioExportStatus::Done {
-                files: files.iter().map(|f| f.display().to_string()).collect(),
+                files: shown(&files),
             },
             Some(Err(why)) => why,
         })

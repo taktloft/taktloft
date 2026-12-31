@@ -228,6 +228,7 @@ fn files_are_named_after_the_mix_and_removed_when_cancelled() {
         path: dir.join("Demo.flac"),
         options: io_audio::Options::new(io_audio::Format::Flac, 48_000),
         metronome_name: "Metronome".into(),
+        may_replace: Vec::new(),
     };
     let mut player = Player::new(font, audio::OutputRequest::default());
     let request = Request {
@@ -296,10 +297,11 @@ fn an_export_replaces_files_only_when_it_is_complete() {
             per_track,
             ..whole()
         };
-        let target = Target {
+        let mut target = Target {
             path: dir.join("Song.wav"),
             options: io_audio::Options::new(io_audio::Format::Wav, 48_000),
             metronome_name: "Metronome".into(),
+            may_replace: Vec::new(),
         };
         let names: Vec<_> = score.tracks.iter().map(|t| t.name.clone()).collect();
         let paths: Vec<_> = if per_track {
@@ -308,9 +310,9 @@ fn an_export_replaces_files_only_when_it_is_complete() {
         } else {
             vec![target.path.clone()]
         };
-        let mut export = |progress: &Progress| {
+        let mut export_to = |target: &Target, progress: &Progress| {
             let settings = Settings::default();
-            export_files(&mut player, &score, &request, &settings, &target, progress)
+            export_files(&mut player, &score, &request, &settings, target, progress)
         };
         let there = || std::fs::read_dir(&dir).unwrap().count();
         let _ = std::fs::remove_dir_all(&dir);
@@ -325,6 +327,19 @@ fn an_export_replaces_files_only_when_it_is_complete() {
             }
             assert_eq!(there(), files, "nothing else is left");
         };
+
+        // #883: none is replaced unless the user has said so, for every one of them.
+        for asked in [&paths[..0], &paths[1..]] {
+            target.may_replace = asked.to_vec();
+            let result = export_to(&target, &Progress::default());
+            let Err(Error::Exist(exist)) = result else {
+                panic!("{result:?}");
+            };
+            assert_eq!(exist, paths[..paths.len() - asked.len()]);
+            as_before(&paths);
+        }
+        target.may_replace = paths.clone();
+        let mut export = |progress: &Progress| export_to(&target, progress);
 
         let cancelled = Progress::default();
         cancelled.cancel.store(true, Relaxed);
@@ -357,6 +372,7 @@ fn part_names_are_safe_file_names() {
         path: Path::new("out").join("My Song.mp3"),
         options: io_audio::Options::new(io_audio::Format::Mp3, 48_000),
         metronome_name: "Click".into(),
+        may_replace: Vec::new(),
     };
     let names: Vec<String> = ["Lead: Guitar?", " ", "B"].map(String::from).to_vec();
     assert_eq!(part_path(&target, Part::Mix, &names), target.path);

@@ -13,6 +13,9 @@ name first; the file gets the extension `.tlft`
 if you leave it out. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>
 or **Save as…** (the button with two disks) saves under a new name.
 
+If another song has that name already, Taktloft asks before it replaces it: **Other name…**,
+**Replace** or **Cancel**. A file that isn't a Taktloft song is never replaced.
+
 A Taktloft file holds everything: the notes with their history, the mixer, the plugins with
 their settings and the sound of each track. Saving never stops you from typing.
 
