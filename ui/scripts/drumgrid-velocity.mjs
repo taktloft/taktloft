@@ -53,6 +53,12 @@ check("the focused lane is shown", await until(async () => (await lane.locator("
 await (await tile(0)).focus();
 check("its name too", await until(async () => (await lane.locator(".drumgrid-velocity-head span").textContent()) === "Ride" && (await bars.count()) === 8));
 
+const shows = (name) => until(async () => (await lane.locator(".drumgrid-velocity-head span").textContent()) === name);
+await head("Snare").locator(".drumgrid-lane-name").focus();
+check("a lane's name with the focus shows that lane", await shows("Snare"));
+await (await tile(0)).focus();
+check("a tile shows its own again", await shows("Ride"));
+
 // ---- Drawing ----
 await drag([0, 0], [7, 7]);
 await is("a drag draws a ramp", "0 ppp, 1 pp, 2 p, 3 mp, 4 mf, 5 f, 6 ff, 7 fff");

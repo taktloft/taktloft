@@ -22,11 +22,13 @@ export function VelocityLane(args: { ctx: Ctx }) {
   /** The level under the pointer. */
   const [under, setUnder] = createSignal<DynamicName | null>(null);
 
-  /** The rows shown: the selection's, else the focused tile's. */
+  /** The lane whose name has the focus, until a tile gets it. */
+  const [named, setNamed] = createSignal<string | null>(null);
+  /** The rows shown: the selection's, else the focused name's or tile's. */
   const rows = createMemo((): [number, number] | null => {
     const box = selected();
     if (box) return [box.r0, box.r1];
-    const row = lanes().findIndex((l) => l.key === tabStop()?.lane);
+    const row = lanes().findIndex((l) => l.key === (named() ?? tabStop()?.lane));
     return row < 0 ? null : [row, row];
   });
   const name = () => {
@@ -86,7 +88,17 @@ export function VelocityLane(args: { ctx: Ctx }) {
   }
   onMount(() => {
     area.addEventListener("wheel", onWheel, { passive: false });
-    onCleanup(() => area.removeEventListener("wheel", onWheel));
+    const onFocus = (event: FocusEvent) => {
+      const target = event.target as Element;
+      const head = target.closest<HTMLElement>(".drumgrid-head");
+      if (head) setNamed(head.dataset.lane ?? null);
+      else if (target.closest(".drumgrid-cell")) setNamed(null);
+    };
+    dom.root.addEventListener("focusin", onFocus);
+    onCleanup(() => {
+      area.removeEventListener("wheel", onWheel);
+      dom.root.removeEventListener("focusin", onFocus);
+    });
   });
 
   return (

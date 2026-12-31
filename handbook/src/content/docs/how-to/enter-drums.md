@@ -292,7 +292,7 @@ undo step.
 Drag across the bars to draw a crescendo or an accent pattern; a click sets one hit. The level under
 the pointer stands beside the lane.
 
-The lane shows the drum of the focused tile. With a [selection](#select-copy-and-paste) it shows all
+The lane shows the drum of the focused tile or drum name. With a [selection](#select-copy-and-paste) it shows all
 selected lanes, and drawing changes only the selected hits; the others are dimmed. A drag is one
 undo step, and <kbd>Esc</kbd> takes it back while you draw.
 
