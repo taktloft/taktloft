@@ -27,12 +27,16 @@ automation. It renders the song faster than it plays, without the audio device.
    from the first bar to the last, with repeats as they come in between.
 4. Choose the **Files**: **One file: the mix**, or **One file per track**.
 5. Tick **Metronome** and **Count-in** to hear the clicks in the file; both are off by default.
-6. Click **Export…**, and choose where to save the file and its name.
+6. Click **Export…**, and choose where to save the file and its name. The format's
+   ending (such as `.wav`) is added if you leave it out.
 
-A progress bar shows how far it is; **Cancel** (or <kbd>Esc</kbd>) stops the export and removes
-what it had written. When it is done, the window lists the files; **Close** goes back to the
-score. Music that was playing stops when the export starts. Your choices are remembered for the
-song.
+A progress bar shows how far it is; **Cancel** (or <kbd>Esc</kbd>) stops the export. When it is
+done, the window lists the files; **Close** goes back to the score. Music that was playing stops
+when the export starts. Your choices are remembered for the song.
+
+A file of the same name is replaced only when the new one is complete: after a cancelled or
+failed export it is still there. Until then the export writes to `taktloft-….tmp` in the same
+folder; if Taktloft is closed in the middle, that file stays, and you can delete it.
 
 The file goes on for as long as the last notes ring: two seconds after the last bar, and longer
 while a reverb or delay still sounds (up to ten seconds more).

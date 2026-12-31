@@ -293,6 +293,8 @@ type Meanwhile = Arc<Mutex<Option<Box<dyn FnOnce() + Send>>>>;
 
 struct Dialog {
     dir: PathBuf,
+    /// The file name the user types.
+    typed: &'static str,
     meanwhile: Meanwhile,
 }
 
@@ -303,7 +305,7 @@ impl Host for Dialog {
         if let Some(meanwhile) = meanwhile {
             meanwhile();
         }
-        Ok(Some(self.dir.join("Song.wav")))
+        Ok(Some(self.dir.join(self.typed)))
     }
     fn export_folder(&self, _: Option<&Path>) -> Result<Option<PathBuf>, Failure> {
         Ok(None)
@@ -329,6 +331,7 @@ fn export_with(
     let meanwhile = Meanwhile::default();
     let host = Dialog {
         dir: dir.clone(),
+        typed: "Song.wav",
         meanwhile: Arc::clone(&meanwhile),
     };
     let app = app_with_sounds_and(name, Box::new(host));
@@ -481,4 +484,39 @@ fn the_bars_of_an_audio_export_stay_the_chosen_ones() {
     assert_eq!(past.now(&song), Some(request(1, Some(bars))));
     // Another song, even one with the same bars.
     assert_eq!(whole.now(&Workspace::demo(None)), None);
+}
+
+/// #875: the ".2" of "Song v1.2" is no extension, and the song's other file isn't replaced.
+#[test]
+fn an_audio_export_keeps_the_name_the_user_typed() {
+    let names = [
+        ("Song v1.2", "Song v1.2.wav"),
+        ("Song v1.WAV", "Song v1.WAV"),
+    ];
+    for (index, (typed, want)) in names.into_iter().enumerate() {
+        let name = format!("export-typed-{index}");
+        let dir = std::env::temp_dir().join(format!("taktloft-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let other = dir.join("Song v1.wav");
+        std::fs::write(&other, "other").unwrap();
+        let host = Dialog {
+            dir: dir.clone(),
+            typed,
+            meanwhile: Meanwhile::default(),
+        };
+        let app = app_with_sounds_and(&name, Box::new(host));
+        let args = json!({ "format": "wav", "from": "0", "until": "1" });
+        run(&app, "export_audio", args).unwrap();
+        let status = wait(&app);
+        assert_eq!(status["state"], "done", "{status}");
+        let written = app.export_files();
+        assert_eq!(crate::app::file_name(&written[0]), want);
+        assert!(std::fs::read(&written[0]).unwrap().starts_with(b"RIFF"));
+        // Where names differ by more than their case (Windows and macOS take these as one).
+        if index == 0 {
+            assert_eq!(std::fs::read(&other).unwrap(), b"other");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

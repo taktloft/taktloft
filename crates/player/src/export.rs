@@ -28,6 +28,7 @@ use model::Score;
 
 use crate::api::{AudioExportStatus, rounded, to_json};
 use crate::plan::{Origin, Plan, mixer_for, tracks};
+use crate::replace::Replacing;
 use crate::{Error, PlayFrom, Player, Settings, Sound};
 
 /// Seconds an export goes on after the music's tail while something still sounds.
@@ -290,7 +291,8 @@ fn render(
 /// The files of an export: where they go and how they are written.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Target {
-    /// The mix's file; the files of the parts are named after it (`Song - 01 Guitar.wav`).
+    /// The mix's file, with its extension: it is written at exactly this path. The files of the
+    /// parts are named after it (`Song - 01 Guitar.wav`).
     pub path: PathBuf,
     pub options: io_audio::Options,
     /// The name of the metronome's file part (from the UI's message catalog).
@@ -306,7 +308,7 @@ pub fn part_path(target: &Target, part: Part, names: &[String]) -> PathBuf {
         .map_or_else(|| "song".to_string(), |s| s.to_string_lossy().into_owned());
     let dir = target.path.parent().unwrap_or(Path::new(""));
     let name = match part {
-        Part::Mix => return target.path.with_extension(extension),
+        Part::Mix => return target.path.clone(),
         Part::Track(t) => {
             let width = names.len().to_string().len().max(2);
             let name = names.get(t).map(|n| n.trim()).unwrap_or_default();
@@ -339,7 +341,8 @@ struct Files<'a> {
     target: &'a Target,
     names: Vec<String>,
     writers: Vec<io_audio::Writer<std::io::BufWriter<std::fs::File>>>,
-    paths: Vec<PathBuf>,
+    /// After the writers: they are closed before the files of a failed export are removed.
+    replacing: Replacing,
 }
 
 impl Sink for Files<'_> {
@@ -350,9 +353,9 @@ impl Sink for Files<'_> {
         };
         for &part in parts {
             let path = part_path(self.target, part, &self.names);
-            self.paths.push(path.clone());
-            let writer = io_audio::create(&path, &options)
-                .map_err(|e| format!("{}: {e}", path.display()))?;
+            let said = |e: &dyn std::fmt::Display| format!("{}: {e}", path.display());
+            let temporary = self.replacing.add(path.clone()).map_err(|e| said(&e))?;
+            let writer = io_audio::create(&temporary, &options).map_err(|e| said(&e))?;
             self.writers.push(writer);
         }
         Ok(())
@@ -367,7 +370,8 @@ impl Sink for Files<'_> {
 }
 
 /// Exports `request` of `score` into files at `target` (see [`Player::export`]); returns the
-/// files written. Files of an export that failed or was cancelled are removed.
+/// files written. They replace files of their names only when all are complete: an export that
+/// failed or was cancelled leaves everything as it was.
 pub fn export_files(
     player: &mut Player,
     score: &Score,
@@ -380,26 +384,13 @@ pub fn export_files(
         target,
         names: score.tracks.iter().map(|t| t.name.clone()).collect(),
         writers: Vec::new(),
-        paths: Vec::new(),
+        replacing: Replacing::default(),
     };
-    let result = player
-        .export(score, request, settings, progress, &mut files)
-        .and_then(|_| {
-            for writer in std::mem::take(&mut files.writers) {
-                writer.finish().map_err(|e| Error::Export(e.to_string()))?;
-            }
-            Ok(())
-        });
-    match result {
-        Ok(()) => Ok(files.paths),
-        Err(error) => {
-            drop(std::mem::take(&mut files.writers));
-            for path in &files.paths {
-                let _ = std::fs::remove_file(path);
-            }
-            Err(error)
-        }
+    player.export(score, request, settings, progress, &mut files)?;
+    for writer in files.writers {
+        writer.finish().map_err(|e| Error::Export(e.to_string()))?;
     }
+    files.replacing.finish(&|| progress.cancel.load(Relaxed))
 }
 
 /// What the UI asks for, from its parameters (the desktop app's command and the devserver's
