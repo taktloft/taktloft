@@ -9,8 +9,8 @@
 //   which only the owner sets (CLAUDE.md).
 // - A pull request over SIZE_CAP changed lines, without generated files, lockfiles, tests
 //   and handbook change notes, needs the owner too, or is split.
-// - Always: the description closes an issue (`Closes #n`), and the branch contains its base
-//   (it is up to date with `main`: no merge of a stale tree, #45).
+// - Always: the description closes an issue (`Closes #n`). The branch need not contain the
+//   latest `main`: ci.yml tests main after every merge (#893).
 // - Always (#634): each closed issue says when it is done ("Done when", in its body or a
 //   comment; checked with --repo and a GITHUB_TOKEN), every commit is signed off by its author
 //   and the author is a person, not the agent (CLAUDE.md, "Sign off every commit"), and German
@@ -150,13 +150,12 @@ export function signoffProblems(commits) {
 /**
  * The verdict for a pull request.
  * files: [{ path, added, deleted }] (added/deleted null for binary files);
- * body: its description; labels: its label names; upToDate: whether the branch contains its
- * base; unsafeLines: from unsafeAdditions; issues: [{ number, text, error? }] for the closed
+ * body: its description; labels: its label names; unsafeLines: from unsafeAdditions; issues: [{ number, text, error? }] for the closed
  * issues, or null when they weren't fetched; commits: for signoffProblems (null: not checked).
  * A file with `generated: true` is a generated page (German ones may change with a feature).
  * Returns { ok, blocking: [reasons], approved: [reasons the label covers], notes: [...] }.
  */
-export function assess({ files, body, labels, upToDate, unsafeLines = [], issues = null, commits = null }) {
+export function assess({ files, body, labels, unsafeLines = [], issues = null, commits = null }) {
   const blocking = [];
   const needsOwner = [];
   const notes = [];
@@ -177,9 +176,6 @@ export function assess({ files, body, labels, upToDate, unsafeLines = [], issues
     blocking.push(
       `Changes German handbook pages (${german.slice(0, 3).map((p) => `\`${p}\``).join(", ")}${german.length > 3 ? " …" : ""}): a feature changes the English pages only; the German ones follow in the translation batch (#255).`,
     );
-  }
-  if (!upToDate) {
-    blocking.push("The branch doesn't contain the latest base: merge `main` into it (never rebase a pushed branch), then push.");
   }
 
   const risky = new Map();
@@ -274,12 +270,6 @@ async function main(argv) {
   }
   const mergeBase = git("merge-base", base, head).trim();
   const files = parseNumstat(git("diff", "--numstat", "-z", "--no-renames", `${mergeBase}`, head));
-  let upToDate = true;
-  try {
-    git("merge-base", "--is-ancestor", base, head);
-  } catch {
-    upToDate = false;
-  }
   const unsafeLines = unsafeAdditions(git("diff", "-U0", mergeBase, head, "--", "*.rs"));
   const body = value("--body-file") ? readFileSync(value("--body-file"), "utf8") : "";
   const labels = (value("--labels") ?? "").split(",").map((l) => l.trim()).filter(Boolean);
@@ -288,7 +278,7 @@ async function main(argv) {
   const issues = repo && process.env.GITHUB_TOKEN ? await fetchIssues(repo, closedIssues(body)) : null;
   const commits = readCommits(mergeBase, head);
 
-  const verdict = assess({ files, body, labels, upToDate, unsafeLines, issues, commits });
+  const verdict = assess({ files, body, labels, unsafeLines, issues, commits });
   const lines = [
     `### Merge guard: ${verdict.ok ? "may be merged once CI passes" : "not yet"}`,
     "",

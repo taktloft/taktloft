@@ -4,7 +4,7 @@
 # The merge guard (#632, scripts/mergeguard.mjs): whether a pull request may be merged without
 # the owner. Risky paths, new `unsafe` code and pull requests over the size cap need the label
 # `owner-approved`, which only the owner sets (CLAUDE.md); every pull request closes an issue
-# that says when it is done, contains the latest base, has commits signed off by their author
+# that says when it is done, has commits signed off by their author
 # and leaves the German pages to the translation batch (#634). Its own workflow, so a change of labels or description checks
 # again without running CI. It becomes a required check once the "Protect main" ruleset lists
 # it.

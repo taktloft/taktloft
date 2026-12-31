@@ -160,7 +160,7 @@ pushes from the owner's.
   - CI on the pull request has passed (below), and the change does what it should (tried, not
     assumed).
   - The **merge guard** passed (`merge-guard.yml`, `scripts/mergeguard.mjs`): the description
-    closes an issue, the branch contains the latest `main`, and the pull request is low-risk.
+    closes an issue, and the pull request is low-risk. It need not contain the latest `main` (#893).
     It routes to the owner a pull request that touches CI, build or release scripts, `deny.toml`,
     `size-limits.toml`, `.cargo/mutants.toml`, licensing, `CLAUDE.md` or `.claude/`, the file formats (`io-native`,
     `io-gp`, and the score encoding in `crates/document/src/codec/`) or the audio thread (`crates/audio`), adds `unsafe` code, or changes more than 800
@@ -174,17 +174,17 @@ pushes from the owner's.
     and the confirmed assumptions without editing the branch, and comments its verdict. The
     verdict is advice, not a gate: weigh what it finds, fix what is right, and say in the pull
     request why you merge despite a finding.
-- **CI runs on every pull request** (owner, 2026-12-13, #536; it is free for a public
-  repository, so it replaces the local check of the private-repository time, #359).
+- **After you merge, watch the CI run on `main`** (#893). If it fails, fixing it (or a pull
+  request that reverts the merge) comes before anything else.
+- **CI runs on every pull request** (owner, 2026-12-13, #536; free for a public repository).
   `ci.yml` runs the checks on Linux (`./build.sh check`'s steps; the browser tests in jobs of
   their own, `uitest-build` and eight shards running in parallel) and the tests on
   Windows, and builds a **Windows exe** (a folder with the sounds, artifact
   `taktloft-windows-exe`) and a **Linux AppImage** (`taktloft-linux-appimage`), no installers,
-  for trying the change (#584). The nightly run on `main` (when it has changed) runs the same
-  and the slow checks, e.g. `perf` and random inputs for the property tests (#869,
+  for trying the change (#584). The nightly run on `main` adds the slow checks, e.g. `perf` and random inputs for the property tests (#869,
   `docs/plan/process.md`). A Rust update (`rust-toolchain.toml`) is a pull request of its own:
-  it empties the build caches. Say in the pull request what you tried by hand. CI itself comments with the links to the artifacts (one comment, edited with every
-  push, #638), so say what the owner can try there, but don't paste links. A push to a pull request
+  it empties the build caches. Say in the pull request what you tried by hand. CI itself comments with
+  the links to the artifacts (#638), so say what the owner can try there, but don't paste links. A push to a pull request
   cancels its running checks.
 - **Releases are made by the owner** in GitHub's web interface: publishing one (the tag is
   its version, `v1.2.3`) builds the installers and attaches them (`release.yml`, #585).
@@ -322,7 +322,7 @@ gets a row here. `guard` is the merge guard (`scripts/mergeguard.mjs`), `check` 
 
 | Rule | Check |
 | --- | --- |
-| Pull request closes an issue that has a "Done when"; branch contains `main` | guard |
+| Pull request closes an issue that has a "Done when" | guard |
 | `owner-approved` for risky paths, `unsafe`, over 800 lines | guard; `unsafe.yml` (#683) |
 | Sign-off and author are the operator, not the agent | guard; DCO app (trailer present) |
 | German pages only in the translation batch (#255) | guard |

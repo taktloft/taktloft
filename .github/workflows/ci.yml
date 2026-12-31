@@ -5,8 +5,9 @@
 # gate for every change. Every pull request runs the checks on Linux, the tests on Windows and builds
 # the programs to try it with: a Windows exe in a folder with its sounds and an AppImage, no
 # installer (#584; the installers are built when a release is published, release.yml, #585).
-# The same runs happen every night on main, when main has changed since the last run that
-# tested it (the gate below).
+# The same runs on main after every merge: a pull request is merged without the latest main in
+# it, so two that are green can still break together (#893). And it runs every night on main,
+# when main has changed since the last run that tested it (the gate below).
 #
 # Only on main, every night: the performance comparison, clippy and the browser tests on
 # Windows, every mutant of the changed code (a pull request stops after 15 minutes) and random
@@ -30,10 +31,10 @@ name: CI
 
 on:
   pull_request:
-  # Only to save new build caches, when a change makes the old ones useless (see above).
+  # After every merge: tests main, and saves new build caches when the old ones don't fit any more
+  # (see above).
   push:
     branches: [main]
-    paths: [Cargo.lock, "**/Cargo.toml", rust-toolchain.toml, .github/workflows/ci.yml, ".github/actions/rust/**"]
   schedule:
     # Every night at 02:43 UTC. Scheduled workflows always run on the default branch, i.e. main.
     - cron: "43 2 * * *"
@@ -56,10 +57,10 @@ env:
   # test profiles filled it. Line tables keep file and line in backtraces and drop the rest of
   # the debug info, most of what `target/` holds. Only here; local builds keep full debug info.
   CARGO_PROFILE_DEV_DEBUG: line-tables-only
-  # The property tests' inputs: the same for every pull request, so one doesn't fail for a bug
-  # it didn't make; other ones in every other run, which find such bugs (#869). To repeat a
+  # The property tests' inputs: the same for every pull request and merge, so one doesn't fail
+  # for a bug it didn't make; other ones in every other run, which find such bugs (#869). To repeat a
   # failure: PROPTEST_RNG_SEED=<the run's id> cargo test ...
-  PROPTEST_RNG_SEED: ${{ github.event_name == 'pull_request' && 1 || github.run_id }}
+  PROPTEST_RNG_SEED: ${{ contains(fromJSON('["pull_request", "push"]'), github.event_name) && 1 || github.run_id }}
 
 jobs:
   # Has main changed since the last run that tested it? Saves the nightly runs of a quiet main
@@ -94,7 +95,7 @@ jobs:
           # linux, mutants and perf really ran their steps and passed or failed (not skipped,
           # cancelled, out of time, or failed in 2 s without a runner when the budget was spent).
           # What they compare with starts there, so nothing between two runs is left out. Runs by
-          # hand on main count, push runs don't: they only build for the caches.
+          # hand on main count, push runs don't: they leave mutants and perf out.
           tested=""
           mapfile -t runs < <(gh api \
             "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&status=completed&per_page=100" \
@@ -286,7 +287,7 @@ jobs:
 
   uitest-shard:
     needs: [changes, uitest-build]
-    if: ${{ !cancelled() && github.event_name != 'push' && needs.uitest-build.result == 'success' }}
+    if: ${{ !cancelled() && needs.uitest-build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -343,7 +344,7 @@ jobs:
   # instead, the matrix and the name can go.
   uitest:
     needs: [changes, uitest-shard]
-    if: ${{ !cancelled() && github.event_name != 'push' && needs.changes.outputs.changed != 'false' }}
+    if: ${{ !cancelled() && needs.changes.outputs.changed != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     strategy:
