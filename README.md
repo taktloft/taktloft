@@ -75,7 +75,7 @@ affiliated with or endorsed by them, and the name is used only to say what Taktl
 
 ## Building
 
-Needs a current stable Rust toolchain and Node ≥ 22.12 with npm. On Linux also the ALSA,
+Needs Rust (rustup fetches the version in `rust-toolchain.toml`) and Node ≥ 22.12 with npm. On Linux also the ALSA,
 D-Bus, WebKitGTK and GTK 3 development packages (Debian, Ubuntu, Kali: `libasound2-dev
 libdbus-1-dev libwebkit2gtk-4.1-dev libxdo-dev libssl-dev librsvg2-dev`; Fedora:
 `alsa-lib-devel dbus-devel webkit2gtk4.1-devel` and friends). On Windows, Git for Windows (its Git Bash fetches the
