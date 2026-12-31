@@ -47,16 +47,11 @@
     "TS2532": 1
   },
   "src/drumgrid/model.ts": {
-    "TS2322": 1,
     "TS2532": 1
-  },
-  "src/drumgrid/pointer.ts": {
-    "TS2532": 2
   },
   "src/drumgrid/selection.ts": {
     "TS18048": 11,
-    "TS2345": 1,
-    "TS2532": 9
+    "TS2532": 7
   },
   "src/drumgrid/tiles.ts": {
     "TS2532": 3

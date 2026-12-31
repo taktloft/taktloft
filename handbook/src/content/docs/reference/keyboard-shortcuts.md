@@ -193,8 +193,14 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | Keys | What it does |
 |---|---|
 | <kbd>←</kbd>, <kbd>→</kbd>, <kbd>↑</kbd>, <kbd>↓</kbd> | Move between the cells of the grid; on a group's header: ← collapses, → expands the group ([More](/how-to/enter-drums/#the-drum-grid)) |
-| <kbd>Enter</kbd> | Set or clear a hit (Shift: loud with accent); on a group's header: collapse or expand the group ([More](/how-to/enter-drums/#the-drum-grid)) |
+| <kbd>Enter</kbd> | Set or clear a hit, or fill the selection; on a group's header: collapse or expand the group ([More](/how-to/enter-drums/#the-drum-grid)) |
+| <kbd>Shift</kbd>+<kbd>Enter</kbd> | Accented hit, or back to a normal one ([More](/how-to/enter-drums/#the-drum-grid)) |
+| <kbd>Alt</kbd>+<kbd>Enter</kbd> | Ghost note, or back to a normal hit ([More](/how-to/enter-drums/#the-drum-grid)) |
 | <kbd>Page up</kbd>, <kbd>Page down</kbd> | Louder or softer hit ([More](/how-to/enter-drums/#the-drum-grid)) |
+| <kbd>1</kbd>, <kbd>…</kbd>, <kbd>8</kbd> | Velocity of new hits, and of the focused or selected ones: ppp to fff ([More](/how-to/enter-drums/#the-drum-grid)) |
+| <kbd>V</kbd> | Select mode: the mouse only selects (hold: for as long as it is held) ([More](/how-to/enter-drums/#the-drum-grid)) |
+| <kbd>N</kbd> | Single mode: a click enters a hit, a drag selects ([More](/how-to/enter-drums/#the-drum-grid)) |
+| <kbd>P</kbd> | Paint mode: a drag enters hits on every tile it passes ([More](/how-to/enter-drums/#the-drum-grid)) |
 | <kbd>Alt</kbd>+<kbd>↑</kbd>, <kbd>Alt</kbd>+<kbd>↓</kbd> | Move the focused lane up or down within its group, or the focused group ([More](/how-to/enter-drums/#the-drum-grid)) |
 | <kbd>Shift</kbd>+<kbd>←</kbd>, <kbd>Shift</kbd>+<kbd>→</kbd>, <kbd>Shift</kbd>+<kbd>↑</kbd>, <kbd>Shift</kbd>+<kbd>↓</kbd> | Select cells ([More](/how-to/enter-drums/#select-copy-and-paste)) |
 | <kbd>Ctrl</kbd>+<kbd>A</kbd> | Select the whole grid ([More](/how-to/enter-drums/#select-copy-and-paste)) |

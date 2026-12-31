@@ -6,7 +6,7 @@
 
 import { createMemo } from "solid-js";
 import type { DrumGrid as Grid } from "../bridge/api";
-import { BAR_GAP, BUFFER_PX, HEAD, type Lane, cellAt, tickOf } from "./model";
+import { BAR_GAP, BUFFER_PX, FIRST_GAP, HEAD, type Lane, cellAt, tickOf } from "./model";
 import type { StatePart } from "./state";
 
 export function createTiles(ctx: StatePart) {
@@ -15,7 +15,7 @@ export function createTiles(ctx: StatePart) {
   /** Left edge of each bar of the grid (from the first bar's), and the whole width. */
   const geometry = createMemo(() => {
     const left: number[] = [];
-    let x = 0;
+    let x = FIRST_GAP;
     for (const layout of layouts()) {
       left.push(x);
       x += layout.width + BAR_GAP;
@@ -54,7 +54,7 @@ export function createTiles(ctx: StatePart) {
     return map;
   });
   const tileAt = (lane: Lane, bar: number, cell: number) => (lane.piece === null ? undefined : tiles().get(`${bar}:${cell}:${lane.piece}`));
-  /** The hit right on a tile's start: the one the velocity keys change. */
+  /** The hit right on a tile's start. */
   const hitAt = (lane: Lane, bar: number, cell: number) => {
     const c = layouts()[bar]?.cells[cell];
     return c ? tileAt(lane, bar, cell)?.find((h) => Math.abs(tickOf(h) - c.start) < 1e-9) : undefined;
