@@ -36,13 +36,14 @@ matter.
 ## What CI does with your pull request
 
 - **Checks** on Linux (the steps of `./build.sh check`; every browser test of `ui/scripts/`,
-  in four shards that run in parallel) and the tests on Windows. Windows also runs clippy and
-  the browser tests every night. Fix what fails with a new commit.
+  in eight shards that run in parallel) and the tests on Windows. Windows also runs clippy and
+  the browser tests every night, and the performance comparison runs then too. Fix what fails with a new commit.
 - **Mutation testing** of the code you changed in `model`, `timing`, `playback`, `io-gp` and
   `document` (`scripts/mutants.mjs`, #630): each surviving mutant (a change to your code the
   tests still pass) is listed in the job summary and fails the job. Add a test that catches
   it, or, if it makes no observable difference, exclude it in `.cargo/mutants.toml` with the
-  reason and say why in the pull request.
+  reason and say why in the pull request. The job stops after 15 minutes; the nightly run tests
+  what is left.
 - **Merge guard** (`merge-guard.yml`): the description closes an issue (`Closes #n`) that says
   when it is done ("Done when"), every commit is signed off by its author (below), German
   handbook pages change only in the translation batch (#255), the branch contains the latest

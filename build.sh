@@ -50,7 +50,8 @@ Targets (each builds what it needs first):
   uitest      every browser test in ui/scripts against tools/devserver, but those in
               ui/scripts/quarantine.txt (ui/scripts/uitests.mjs; needs Chromium
               or Chrome; UITEST_JOBS=2 runs two at a time, UITEST_RETRIES=1
-              runs a failed test once more)                                needs: ui
+              runs a failed test once more, UITEST_SHARD=1/4 only the first
+              of four parts)                                               needs: ui
 
 Groups:
   all         ui handbook desktop
@@ -274,7 +275,7 @@ run_target() {
         chromium="$(find_chromium)"
         cargo build -p devserver -p testplugin
         (cd ui && CHROMIUM="$chromium" node scripts/uitests.mjs --base "$base" \
-            --jobs "${UITEST_JOBS:-1}" --retries "${UITEST_RETRIES:-0}")
+            --jobs "${UITEST_JOBS:-1}" --retries "${UITEST_RETRIES:-0}" ${UITEST_SHARD:+--shard "$UITEST_SHARD"})
         ;;
     all | check | ci) ;;
     *)

@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Taktloft contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# The Rust version, the same for everyone and for CI (#869). A new Rust makes every build cache
+# of CI unusable and can bring new clippy warnings, so an update is a pull request of its own:
+# after its merge CI saves new caches (ci.yml, the `push` trigger).
+[toolchain]
+channel = "1.101.0"
+profile = "minimal"
+components = ["clippy", "rustfmt"]
