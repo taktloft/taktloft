@@ -159,7 +159,7 @@ await page.evaluate(() => window.taktloft.dock.api.getPanel("settings").group.ap
 await page.waitForSelector(".settings .style-subject");
 check("docked narrow the topics are a list at the top", (await page.$$(".settings .style-nav")).length === 0);
 await page.selectOption(".settings .style-subject", "playback");
-check("which changes the topic", (await headings()).join("|") === "Metronome|Count-in|Speed", await headings());
+check("which changes the topic", (await headings()).join("|") === "While editing|Metronome|Count-in|Speed", await headings());
 await page.evaluate(() => window.taktloft.dock.moveTo("settings", "float"));
 check("and float again", (await floating()) === "float");
 
@@ -383,7 +383,7 @@ check("in its topic", (await headings()).join("|") === "Interface|Score", await 
 await page.evaluate(() => window.taktloft.settings.focusSetting("shortcuts"));
 await page.waitForFunction(() => document.activeElement?.id === "shortcut-search", null, { timeout: 3000 }).catch(() => undefined);
 check("or at the shortcuts", (await page.evaluate(() => document.activeElement?.id)) === "shortcut-search");
-check("every setting is listed for the search", (await page.evaluate(() => window.taktloft.settings.SETTINGS.map((s) => s.id).join(","))) === "language,checkUpdates,prereleases,theme,accent,uiSize,scoreSize,trackHeaders,outputDevice,outputDriver,outputBuffer,inputDevice,tunerReference,tunerOneString,metronome,metronomeVolume,beatLights,countIn,silentCountIn,countdown,speed,checkBars,checkNotes,statusTips,statusTrack,statusBar,statusBeat,statusNote,statusValue,statusVoice,statusFill,statusBars,statusBeats,statusNotes,statusTracks,statusRange,statusLength,leftHanded,fretNumbers");
+check("every setting is listed for the search", (await page.evaluate(() => window.taktloft.settings.SETTINGS.map((s) => s.id).join(","))) === "language,checkUpdates,prereleases,theme,accent,uiSize,scoreSize,trackHeaders,outputDevice,outputDriver,outputBuffer,inputDevice,tunerReference,tunerOneString,hearEdits,metronome,metronomeVolume,beatLights,countIn,silentCountIn,countdown,speed,checkBars,checkNotes,statusTips,statusTrack,statusBar,statusBeat,statusNote,statusValue,statusVoice,statusFill,statusBars,statusBeats,statusNotes,statusTracks,statusRange,statusLength,leftHanded,fretNumbers");
 
 // ---- Language (#93) -------------------------------------------------------------------------
 
