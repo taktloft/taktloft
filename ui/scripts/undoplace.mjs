@@ -251,6 +251,40 @@ const there = await popup.evaluate(() => {
 check("in a window of its own, Ctrl+Z works and the tag is there", farBack === farOld && there.control.includes("fader-input") && there.tag && there.styled === "fixed", [farOld, farBack, there]);
 await popup.close();
 
+// ---- What isn't about the score or the control in hand ----------------------------------------
+await page.evaluate(() => window.taktloft.dock.show("mixer"));
+const near = page.locator('.tl-panel[data-panel="mixer"] .channel-strip[data-track="1"] .fader-input');
+await near.waitFor();
+await near.focus();
+await page.keyboard.press("PageDown");
+await until(() => window.taktloft.app.state.mixer.tracks[1].volume, (v) => v !== farOld);
+await goTo(0, 3);
+await press("Control+Shift+ArrowRight");
+const chosen = () => page.evaluate(() => JSON.stringify(window.taktloft.view.selection));
+const mine = await chosen();
+await press("Control+z");
+const level = await until(() => window.taktloft.app.state.mixer.tracks[1].volume, (v) => v === farOld);
+check("undoing a volume leaves the selection in the score", mine !== "null" && level === farOld && (await chosen()) === mine, [mine, await chosen(), level]);
+
+await goTo(0, 3);
+await near.focus();
+await page.keyboard.press("Control+k");
+await page.locator(".search-dialog input").fill("change instrument");
+await page.keyboard.press("Enter");
+await page.locator(".add-track-families .add-track-item").nth(3).click();
+await page.locator(".add-track-instruments .add-track-item").nth(1).click();
+await page.locator("#add-track-add").click();
+await page.locator(".add-track").waitFor({ state: "detached" });
+await settle();
+await page.evaluate(() => window.taktloft.view.canvas.focus());
+await press("Control+z");
+const shownIn = await until(() => {
+  const ring = document.querySelector(".replay-tag") && document.activeElement;
+  return ring ? (ring.closest("[data-panel]")?.dataset.panel ?? "score") : null;
+}, (v) => v !== null);
+text = await tag();
+check("an instrument changed by the search from the mixer isn't shown on the fader", shownIn !== "mixer" && /instrument/i.test(text ?? ""), [shownIn, text]);
+
 // ---- The setting --------------------------------------------------------------------------
 await page.evaluate(() => window.taktloft.settings.setSetting("undoMessage", false));
 await goTo(3, 20);

@@ -44,6 +44,8 @@ function signature(element: Element): string {
 const alike = (root: Element, wanted: string): HTMLElement[] =>
   [...root.querySelectorAll<HTMLElement>(CONTROL)].filter((e) => signature(e) === wanted);
 
+export const inDialog = (target: Element | null): boolean => !!target?.closest?.('dialog, [role="dialog"]');
+
 /** The origin a press or key on `target` stands for: null outside every panel, undefined in what
  * only belongs to a control elsewhere (a dialog, a menu), which stays the origin. */
 export function originOf(target: Element | null): Origin | null | undefined {

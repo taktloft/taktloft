@@ -12,12 +12,12 @@ same. Taktloft goes to the place of the change, so you see what happened.
 ## Where it takes you
 
 - **A change in the score:** the score scrolls to it, if it isn't in view, and the notes are
-  selected, as if you had selected them: you can go on with them at once. If there is no note
-  left, the cursor is where it was. A hidden track is shown again.
+  selected, as if you had selected them: you can go on with them at once. If the notes
+  are gone, the cursor goes to where they were. A hidden track is shown again.
 - **A setting:** the panel you changed it in comes up, also if you closed it, with that control in
   focus. A volume or pan is shown on the control you used: beside the track's name, in the track
   overview, in the mixer or in the Edit panel. The Edit panel's fields, such as the title or the
-  capo, work alike.
+  capo, work alike. What you had selected in the score stays selected.
 
 A ring marks the control, and a message beside it says what was undone, with the old and the new
 value where there is one. Its button takes you back. The message goes with your next key or click,

@@ -20,8 +20,8 @@ import {
   type System,
   type Update,
 } from "../bridge/protocol";
-import type { ReplayNote } from "../bridge/api";
-import type { Pos, SelectedNote } from "./types";
+import type { ReplayInfo, ReplayNote } from "../bridge/api";
+import type { Cursor, Pos, SelectedNote } from "./types";
 import { ViewTexts } from "./texts";
 import { movedStaves } from "./systems";
 import { setPickup } from "../barnumbers";
@@ -95,15 +95,25 @@ export abstract class ViewUpdates extends ViewTexts {
     this.dirty = (update.flags & FLAG_DIRTY) !== 0;
     setPickup((update.flags & FLAG_PICKUP) !== 0);
     if (update.timings.total > 0) this.lastTimings = update.timings;
-    if (update.replay && update.cursor && !update.selection) this.selection = null;
+    const cursor = this.cursor;
     if (update.cursor) this.takeCursor(update.cursor, update.replay !== null);
     else if (this.cursor) this.cursor = this.refind(this.cursor);
     if (update.selection) this.takeSelection(update.selection, update.replay?.notes);
+    else if (update.replay && update.cursor && !this.keepsSelection(update.replay, cursor)) this.selection = null;
     if (update.offsets) this.followOffsets(offsetsBefore);
     if (update.problem) this.onProblem(update.problem.code, update.problem.detail);
     this.onStatus();
     for (const listener of this.updateListeners) listener(update);
     if (update.cursor || update.selection || update.flags & FLAG_RESET) this.notifyTarget();
+  }
+
+  /** Whether the user's selection outlasts an undo or redo that selects nothing: it does where
+   * nothing in the score changed (a fader), and the cursor is still where it was, `before`. */
+  private keepsSelection(replay: ReplayInfo, before: Cursor | null): boolean {
+    const now = this.cursor;
+    // The staves have other places now.
+    if (replay.inScore || ["addTrack", "removeTrack", "moveTrack", "staves"].includes(replay.kind)) return false;
+    return !!before && !!now && now.staff === before.staff && now.column === before.column && now.voice === before.voice && sameId(now.bar, before.bar);
   }
 
   /** An edit's update. Where it gave the pages another size (the paper, its orientation, the

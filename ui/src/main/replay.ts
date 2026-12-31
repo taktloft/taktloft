@@ -21,7 +21,7 @@ import { popoutCaptureHandlers } from "../popoutkeys";
 import type { createDock } from "../shell/dock";
 import type { ScoreView } from "../view";
 import { canvas } from "./elements";
-import { type Box, destination, findOrigin, HEADERS, homeControl, type Origin, originOf } from "./replayplace";
+import { type Box, destination, findOrigin, HEADERS, homeControl, inDialog, type Origin, originOf } from "./replayplace";
 import { createReplayMarks, type ReplayMark } from "./replaytag";
 
 /** As many steps as the document keeps (`MAX_UNDO_STEPS`). */
@@ -45,6 +45,8 @@ export function installReplays(deps: {
   const origins = new Map<number, Origin>();
   /** The control the user has in hand: null outside the panels (the toolbar). */
   let inHand: Origin | null = null;
+  /** The user's last key outside the dialogs was a shortcut (Ctrl+K). */
+  let shortcut = false;
   let latest = 0;
   /** Counts the replays: a slow one gives way to the next. */
   let turn = 0;
@@ -71,7 +73,14 @@ export function installReplays(deps: {
     given = null;
     // Whatever the user does next: a jump still on its way doesn't take them back.
     turn++;
-    const origin = originOf(event.target as Element | null);
+    const target = event.target as Element | null;
+    if (!inDialog(target)) {
+      const key = event.type === "keydown" ? (event as KeyboardEvent) : null;
+      shortcut = !!key && (key.ctrlKey || key.metaKey || key.altKey);
+    }
+    // A dialog that a shortcut opened isn't about the control that had the focus.
+    else if (shortcut) inHand = null;
+    const origin = originOf(target);
     if (origin !== undefined) inHand = origin;
   }
 
