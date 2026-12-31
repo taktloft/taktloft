@@ -317,3 +317,40 @@ fn delete_beat_of(score: &Score, bar: usize, beat: usize) -> Op {
         beat: beat_ref(score, 0, bar, 0, beat),
     }
 }
+
+#[test]
+fn a_tie_in_a_region_goes_with_the_note_it_continues() {
+    fn voice(score: &Score) -> document::VoiceRef {
+        let mut voice = voice_ref(score, 0, 1, 0);
+        voice.bar = score.tracks[0].staves[0].regions[0].bars[0].id;
+        voice
+    }
+    let fill: Make = |s| Op::SetVoice {
+        voice: voice(s),
+        beats: beats(s, 0, 0, 0).to_vec(),
+    };
+    // The second beat has a note on string 1; the first gets one.
+    fn beat(score: &Score, index: usize) -> &model::Beat {
+        let region = &score.tracks[0].staves[0].regions[0];
+        &region.bars[0].bar.voices[0].beats[index]
+    }
+    let source: Make = |s| Op::AddNote {
+        beat: document::BeatRef {
+            voice: voice(s),
+            beat: beat(s, 0).id,
+        },
+        pitch: fret(1, 3),
+    };
+    let tie: Make = |s| Op::SetTie {
+        note: document::NoteRef {
+            beat: document::BeatRef {
+                voice: voice(s),
+                beat: beat(s, 1).id,
+            },
+            note: beat(s, 1).notes[0].id,
+        },
+        tied: true,
+    };
+    let steps: [Make; 4] = [|s| region(s, 1), fill, source, tie];
+    assert_eq!(also(&steps), [3, 2, 1, 0]);
+}
