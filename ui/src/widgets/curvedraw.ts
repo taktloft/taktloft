@@ -43,7 +43,7 @@ export function tidy(points: readonly UiPoint[]): UiPoint[] {
 /** The points after the gesture; null: its point is gone. */
 export function drawn(points: readonly UiPoint[], g: Gesture, scale: Scale): UiPoint[] | null {
   const { mode, end } = g;
-  const fresh = (knot: Knot): UiPoint => ({ ...knot, id: "" });
+  const fresh = ({ time, value, shape }: Knot): UiPoint => ({ id: "", time, value, shape });
   if (g.point || mode === "pen") {
     const old = g.point && same(points, g.point);
     if (g.point && !old) return null;

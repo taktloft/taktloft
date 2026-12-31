@@ -157,6 +157,63 @@ await quiet();
   await quiet();
 }
 
+// ---- A bar deleted or inserted, and the undo: the edit stays in the bar it is made in ----
+{
+  /** The middle of a bar of the score as it is drawn now, at a height of the lane. */
+  const inBar = (bar, level) => page.evaluate(([bar, level]) => {
+    const view = window.taktloft.view;
+    const canvas = view.canvas.getBoundingClientRect();
+    const lane = document.querySelector(".score-curve").getBoundingClientRect();
+    const x = (view.columnX(bar) + view.columns.get(bar).width / 2 - view.x) * view.scale;
+    return [canvas.x + x, lane.y + lane.height * level];
+  }, [bar, level]);
+  const last = async () => (await points()).at(-1).id;
+  const edits = {
+    "a new point": async () => page.mouse.click(...(await inBar(2, 0.3))),
+    "dragging a point": async () => stroke(await third(), await inBar(1, 0.4)),
+    "a line": async () => {
+      await tool("linear");
+      await stroke(await inBar(0, 0.6), await inBar(2, 0.2));
+    },
+  };
+  const at = await last();
+  for (const command of ["deleteBar", "insertBar"]) {
+    for (const [name, edit] of Object.entries(edits)) {
+      const once = async (behind) => {
+        await tool("pen");
+        await page.evaluate((id) => {
+          window.taktloft.view.selectBars(0, 0);
+          window.taktloft.editorApi.run(id);
+        }, command);
+        await settle();
+        await until(async () => (await shown()) !== baseShown);
+        await quiet();
+        late = behind ? 500 : 0;
+        await undo();
+        await until(() => page.evaluate(() => [0, 1, 2].every((bar) => window.taktloft.view.columns.has(bar))));
+        if (!behind) {
+          await until(async () => (await shown()) === baseShown);
+          await quiet();
+        }
+        await edit();
+        await page.waitForTimeout(50);
+        const is = await song();
+        late = 0;
+        if (is !== base) await undo();
+        check(`${command}: one undo takes it back`, (await song()) === base, await song());
+        await until(async () => (await shown()) === baseShown);
+        await quiet();
+        return is;
+      };
+      const want = await once(false);
+      const is = await once(true);
+      check(`${name} right after undoing ${command}`, is === want && want !== base, { want, is });
+    }
+  }
+  check("the points are still the same", (await last()) === at);
+  await tool("pen");
+}
+
 // ---- Edits faster than the song answers ----
 late = 300;
 await page.mouse.click(...between(0.3, 0.3));

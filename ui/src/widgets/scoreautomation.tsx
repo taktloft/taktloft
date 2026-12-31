@@ -5,11 +5,12 @@ import { createSignal, createMemo, createEffect, on, onCleanup, onMount, For, Sh
 import { createStore } from "solid-js/store";
 import type { AppStore } from "../app/store";
 import { ProblemError } from "../bridge/api";
+import { idText } from "../bridge/protocol";
 import { problemText } from "../editor";
 import type { ScoreView } from "../view";
 import { changeSong, editorApi } from "../editor-api";
 import { changeOf, lanePoints, type UiPoint } from "./curvepoints";
-import { drawn, type Gesture, same, tidy } from "./curvedraw";
+import { drawn, type Gesture, type Scale, same, tidy } from "./curvedraw";
 import { m } from "../i18n";
 import { channelColor } from "../channelcolors";
 import { dbText, panText } from "../tracks";
@@ -29,6 +30,8 @@ type PluginLane = {
   binary?: boolean;
   points: Knot[];
 };
+/** A place of a gesture: with its bar in the score and how far into it that is. */
+type Placed = Knot & { bar: string; offset: number };
 type Plugin = { track: number; id: number | null; key: string; label: string };
 type Cell = { key: string; track: number; top: number; height: number };
 /** The system a cell belongs to: its key is "system:track". */
@@ -653,9 +656,18 @@ export function createScoreAutomation(app: AppStore, view: ScoreView) {
     };
     const inset = () => (binary() ? Math.min(20, visibleHeight() * 0.24) : 6);
     const h = () => visibleHeight() - 2 * inset();
-    const pos = (v: number) => (plugin(i()) ? v : target(i()) === "trackPan" ? (v + 1) / 2 : dbToPos(v));
-    const from = (v: number) =>
-      binary() ? Math.round(v) : plugin(i()) ? v : target(i()) === "trackPan" ? 2 * v - 1 : posToDb(v);
+    /** Kept as it is for a gesture, whatever lane is chosen meanwhile. */
+    const scale = createMemo<Scale>(() => {
+      const percent = !!plugin(i()),
+        steps = binary(),
+        pan = target(i()) === "trackPan";
+      return {
+        pos: (v) => (percent ? v : pan ? (v + 1) / 2 : dbToPos(v)),
+        from: (v) => (steps ? Math.round(v) : percent ? v : pan ? 2 * v - 1 : posToDb(v)),
+      };
+    });
+    const pos = (v: number) => scale().pos(v);
+    const from = (v: number) => scale().from(v);
     const y = (v: number) => inset() + (1 - pos(v)) * h();
     let svg!: SVGSVGElement;
     const geometry = createMemo(() => mapping(systemOf(cell)));
@@ -694,8 +706,8 @@ export function createScoreAutomation(app: AppStore, view: ScoreView) {
     /** Counts the edits: one that is written takes only its own preview away. */
     let edits = 0;
     /** Changes the curve: `plan` works its points out from those it has when it is written; null:
-     * nothing to do. `shift`: how far the bar at time `from` (if given) is from where it is shown. */
-    async function save(plan: (points: UiPoint[], shift: number) => UiPoint[] | null, from?: number) {
+     * nothing to do. `at` says when a place of the gesture is in the song; null: its bar is gone. */
+    async function save(plan: (points: UiPoint[], at: (place: Placed) => Knot | null) => UiPoint[] | null) {
       const g = geometry(),
         p = plugin(i()),
         d = data(),
@@ -705,7 +717,7 @@ export function createScoreAutomation(app: AppStore, view: ScoreView) {
         if (p) {
           await modify((list) => {
             const dest = list.find((v) => v.track === p.track && key(v) === key(p));
-            const next = plan(named(dest?.points ?? []), 0);
+            const next = plan(named(dest?.points ?? []), (place) => place);
             if (!next) return;
             const points = tidy(next).map(({ time, value, shape }) => ({ time, value, shape }));
             if (dest) dest.points = points;
@@ -713,11 +725,12 @@ export function createScoreAutomation(app: AppStore, view: ScoreView) {
           });
         } else {
           const row = { kind: "lane", target: target(i()) as LaneTarget, trackId: d.tracks[i()] ?? null } as const;
-          const shown = from === undefined ? undefined : g.tl.place(from).bar;
           await changeSong(editorApi(), () => app.transport.automation(), (song) =>
             changeOf(song, row, (points, tl) => {
-              const start = shown === undefined ? 0 : tl.starts[song.barIds.findIndex((id) => id === d.barIds[shown])];
-              const next = start === undefined ? null : plan(points, shown === undefined ? 0 : start - (g.tl.starts[shown] ?? 0));
+              const next = plan(points, (place) => {
+                const start = tl.starts[song.barIds.findIndex((id) => id === place.bar)];
+                return start === undefined ? null : { ...place, time: start + place.offset };
+              });
               return next && tidy(next);
             }),
           );
@@ -729,10 +742,9 @@ export function createScoreAutomation(app: AppStore, view: ScoreView) {
         if (mine === edits) set(undefined);
       }
     }
-    const scale = { pos: (v: number) => pos(v), from: (v: number) => from(v) };
-    let gesture: Gesture | undefined,
+    let gesture: (Gesture & { start: Placed; end: Placed }) | undefined,
       original: UiPoint[] = [];
-    function sample(e: PointerEvent): Knot {
+    function sample(e: PointerEvent): Placed {
       const rect = svg.getBoundingClientRect(),
         g = geometry()!;
       const unit = clamp(1 - (((e.clientY - rect.top) * visibleHeight()) / rect.height - inset()) / h());
@@ -763,14 +775,16 @@ export function createScoreAutomation(app: AppStore, view: ScoreView) {
                   ? panText(v)
                   : dbText(v)),
       );
-      return { time, value: v, shape: binary() ? "step" : "linear" };
+      // The score's own bars: after an undo it has redrawn before the automation is read again.
+      const bar = view.system?.masterBars[p.bar];
+      return { time, value: v, shape: binary() ? "step" : "linear", bar: bar ? idText(bar) : "", offset: p.offset };
     }
     function draw(e: PointerEvent) {
       if (!geometry()) return;
       const end = sample(e);
       if (!gesture) return;
       gesture = { ...gesture, end };
-      set(drawn(original, gesture, scale) ?? original);
+      set(drawn(original, gesture, scale()) ?? original);
     }
     function down(e: PointerEvent) {
       if (!geometry() || e.button !== 0) return;
@@ -793,8 +807,11 @@ export function createScoreAutomation(app: AppStore, view: ScoreView) {
       const g = gesture;
       if (!g) return;
       gesture = undefined;
-      const moved = (k: Knot, by: number) => ({ ...k, time: k.time + by });
-      void save((now, by) => drawn(now, { ...g, start: moved(g.start, by), end: moved(g.end, by) }, scale), g.start.time);
+      const by = scale();
+      void save((now, at) => {
+        const [start, end] = [at(g.start), at(g.end)];
+        return start && end && drawn(now, { ...g, start, end }, by);
+      });
     }
     const visible = createMemo(() => {
       const g = geometry();

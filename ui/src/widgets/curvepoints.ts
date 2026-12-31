@@ -61,7 +61,7 @@ export function changeOf(d: AutomationData, row: Curve, plan: Plan): SongChange 
   if (next.length === 0) return lane ? { automation: { op: "remove", lane: lane.id }, revision } : null;
   const points = [...next]
     .sort((a, b) => a.time - b.time)
-    .map((p) => ({ id: p.id || undefined, ...toPlace(tl, p.time), value: Math.round(p.value * 1000) / 1000, shape: p.shape }));
+    .map((p) => ({ id: p.id || undefined, ...toPlace(tl, p.time), value: Math.round(p.value * 1e5) / 1e5, shape: p.shape }));
   return { automation: { op: "put", target: row.target!, track: row.trackId ?? undefined, points }, revision };
 }
 
