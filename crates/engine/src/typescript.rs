@@ -3,7 +3,7 @@
 
 //! The UI's TypeScript files generated from the engine's own types and constants (#376):
 //! `ui/src/bridge/api.gen.ts` (the JSON API of [`crate::api`]), `names.gen.ts` (the names and
-//! constants it uses), `stylesheet.gen.ts` (the
+//! constants it uses), `replay.gen.ts` (undo and redo), `stylesheet.gen.ts` (the
 //! stylesheet's part of it) and `ui/src/bridge/protocol.gen.ts` (the version and flags of the binary update of
 //! [`crate::protocol`], and the editor command marker of [`crate::edit`]).
 //!
@@ -38,6 +38,7 @@ pub fn files() -> Vec<(&'static str, String)> {
     vec![
         ("ui/src/bridge/names.gen.ts", names()),
         ("ui/src/bridge/api.gen.ts", api()),
+        ("ui/src/bridge/replay.gen.ts", replay()),
         ("ui/src/bridge/stylesheet.gen.ts", stylesheet()),
         ("ui/src/bridge/protocol.gen.ts", protocol()),
     ]
@@ -463,8 +464,6 @@ fn api() -> String {
     decl::<StatusInfo>(&mut out, &cfg);
     decl::<StatusTrack>(&mut out, &cfg);
     decl::<StatusCursor>(&mut out, &cfg);
-    decl::<ReplayNote>(&mut out, &cfg);
-    decl::<ReplayInfo>(&mut out, &cfg);
     decl::<StatusNote>(&mut out, &cfg);
     decl::<StatusSelection>(&mut out, &cfg);
     decl::<TimingJson>(&mut out, &cfg);
@@ -516,6 +515,18 @@ fn api() -> String {
     let names = imported(&names(), &out);
     let styles = "import type { StylesheetChange, StylesheetJson } from \"./stylesheet.gen\";\n";
     format!("{head}\n{names}{styles}\nexport * from \"./names.gen\";\n{out}")
+}
+
+/// What an undo or redo did, and the lists of steps (`crates/engine/src/api/reads.rs`).
+fn replay() -> String {
+    let cfg = Config::new().with_large_int("number");
+    let mut out = String::from("\n");
+    decl::<ReplayNote>(&mut out, &cfg);
+    decl::<ReplayInfo>(&mut out, &cfg);
+    decl::<HistoryStep>(&mut out, &cfg);
+    decl::<History>(&mut out, &cfg);
+    let head = header("crates/engine/src/api/reads.rs", "#865");
+    format!("{head}\n{}{out}", imported(&names(), &out))
 }
 
 /// The stylesheet's JSON (module `crate::stylesheet`): one entry per [`StyleField`], typed by

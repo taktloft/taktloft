@@ -395,6 +395,30 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
       await page.keyboard.press("Shift+X");
       await page.locator('.text-entry [role="option"]').first().waitFor({ timeout: 3000 });
     });
+    // The menus of the undo and redo buttons (#865), with a change that a later one builds on.
+    {
+      await page.evaluate(async () => {
+        const { view, editorApi } = window.taktloft;
+        for (const fret of [3, 4]) {
+          editorApi.goTo(0, 1);
+          const column = view.columns.get(1);
+          const beat = column.beats.find((b) => b.staff === 0 && b.noteCount > 0);
+          view.setCursor(view.cursorOn(column, beat, column.notes[beat.firstNote].string));
+          // Two changes, not one number of two digits.
+          await view.type(fret, performance.now() + fret * 10000);
+        }
+        await view.settled();
+      });
+      for (const id of ["undo", "redo"]) {
+        await checkDialog(page, `${label} ${id} menu`, `#${id}-menu`, async () => {
+          if (!(await page.isVisible(`#${id}`))) await page.click("#more", { timeout: 3000 });
+          await page.locator(`#${id}`).click({ button: "right", timeout: 3000 });
+        });
+        if (await page.isVisible("#more-menu")) await page.click("#more", { timeout: 3000 });
+        // Both are undone (3: Undo).
+        if (id === "undo") await page.evaluate(() => Promise.all([1, 2].map(() => window.taktloft.view.history(3, performance.now()))));
+      }
+    }
     // The tag at the place of an undone change (#863): a note, and a fader of the closed mixer.
     for (const what of ["note", "fader"]) {
       const where = `${label} undo tag ${what}`;

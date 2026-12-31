@@ -8,7 +8,7 @@ import { ProblemError } from "./api";
 import { m } from "../i18n";
 import type { AutomationData } from "./automation";
 import type { LayoutKind } from "./viewmodes";
-import type { AutomationSet, Config, CopyResult, EditorInfo, Overview, Transport } from "./contract";
+import type { AutomationSet, Config, CopyResult, EditorInfo, History, Overview, Transport } from "./contract";
 import { readMusicXml } from "./clipboard";
 import { listenForFileDrops } from "./filedrops";
 import { type Id, idText, parseIdText } from "./protocol";
@@ -621,6 +621,12 @@ export class HttpTransport implements Transport {
   async drumGridWrite(request: DrumGridWrite): Promise<ArrayBuffer> {
     return (await this.post("api/drums/write", request)).arrayBuffer();
   }
+  async history(): Promise<History> {
+    const response = await fetch("api/history");
+    if (!response.ok) throw new Error(`api/history: ${response.status}`);
+    return (await response.json()) as History;
+  }
+
   async overview(): Promise<Overview> {
     const response = await fetch("api/overview");
     if (!response.ok) throw new Error(`api/overview: ${response.status}`);

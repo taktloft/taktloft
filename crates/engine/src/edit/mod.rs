@@ -78,6 +78,7 @@ pub(crate) use cursor::{locate, staff_of};
 pub(crate) use entry::{DYNAMICS, NOTE_VALUES, new_beat, note_at};
 pub use paste::{PasteOptions, PasteWhat};
 pub use replay::Place;
+pub(crate) use replay::place;
 pub(crate) use selection::{beats_in, master_range, resolve as resolve_selection};
 pub(crate) use targets::{
     beats as target_beats, entry_duration as entry_duration_at, master_index, notes as target_notes,

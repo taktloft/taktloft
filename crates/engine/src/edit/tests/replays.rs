@@ -326,3 +326,58 @@ fn a_change_of_a_staffs_own_bars_has_the_cursor_in_them() {
     let (_, outcome) = engine.edit_v2_outcome(&undo).unwrap();
     assert_eq!(outcome.cursor, Some(second));
 }
+
+fn history(engine: &Engine) -> serde_json::Value {
+    serde_json::from_str(&engine.history()).unwrap()
+}
+
+/// The undo button's menu (#865): each step with its place, and any of them undone by its number.
+#[test]
+fn the_history_lists_the_steps_and_any_of_them_can_be_undone() {
+    let mut engine = engine();
+    let (at, string, fret) = a_note(&engine);
+    run(&mut engine, &fret_command(at, fret + 1));
+    run(&mut engine, &fret_command(at, fret + 2));
+    let title = Op::SetMeta {
+        field: model::MetaField::Title,
+        text: "Another".into(),
+    };
+    engine.document.apply(title).unwrap();
+    let now = history(&engine);
+    let undo = now["undo"].as_array().unwrap();
+    assert_eq!(now["redo"], serde_json::json!([]));
+    assert_eq!(undo.len(), 3);
+    assert_eq!(undo[0]["kind"], "songInfo");
+    assert_eq!(undo[0]["bar"], serde_json::Value::Null);
+    for (step, also) in [(&undo[1], 0), (&undo[2], 1)] {
+        assert_eq!(step["kind"], "pitch");
+        assert_eq!((&step["bar"], &step["track"]), (&4.into(), &0.into()));
+        assert_eq!(
+            (&step["also"], &step["master"]),
+            (&also.into(), &false.into())
+        );
+    }
+
+    let oldest = undo[2]["step"].clone();
+    let mut command = EditCommand::new(EditCode::Undo, at);
+    // Not a number: nothing happens.
+    command.text = Some("first".into());
+    let (_, outcome) = engine.edit_v2_outcome(&command).unwrap();
+    assert!(outcome.replay.is_none());
+    command.text = Some(oldest.to_string());
+    let (update, _) = engine.edit_v2_outcome(&command).unwrap();
+    let info = info(&update);
+    assert_eq!((&info["step"], &info["also"]), (&oldest, &1.into()));
+    assert_eq!(a_note(&engine), (at, string, fret));
+    let now = history(&engine);
+    assert_eq!(now["undo"].as_array().unwrap().len(), 1);
+    assert_eq!(now["redo"][0]["step"], oldest);
+    assert_eq!(now["redo"][1]["also"], 1);
+
+    // The later one again, with the one it builds on.
+    command.code = EditCode::Redo;
+    command.text = Some(now["redo"][1]["step"].to_string());
+    engine.edit_v2_outcome(&command).unwrap();
+    assert_eq!(a_note(&engine), (at, string, fret + 2));
+    assert_eq!(history(&engine)["redo"], serde_json::json!([]));
+}

@@ -45,5 +45,14 @@
   "replayWhatRemoveTrack": "entfernte Spur",
   "settingsGroupUndo": "Rückgängig und Wiederholen",
   "settingsUndoMessage": "Sagen, was rückgängig gemacht wurde",
-  "settingsUndoMessageHint": "Eine kurze Meldung an der Stelle der Änderung, mit den Werten davor und danach. Aus: Die Stelle wird nur hervorgehoben."
+  "settingsUndoMessageHint": "Eine kurze Meldung an der Stelle der Änderung, mit den Werten davor und danach. Aus: Die Stelle wird nur hervorgehoben.",
+  "replayAndOne": "und 1 weitere Änderung",
+  "replayAndMore": "und {count} weitere Änderungen",
+  "undoMenuUndo": "Eine Änderung rückgängig machen",
+  "undoMenuRedo": "Eine Änderung wiederholen",
+  "undoMenuInBar": "{what}, Takt {bar}",
+  "undoMenuAlsoUndoOne": "Macht auch 1 spätere Änderung rückgängig",
+  "undoMenuAlsoUndo": "Macht auch {count} spätere Änderungen rückgängig",
+  "undoMenuAlsoRedoOne": "Wiederholt auch 1 frühere Änderung",
+  "undoMenuAlsoRedo": "Wiederholt auch {count} frühere Änderungen"
 }

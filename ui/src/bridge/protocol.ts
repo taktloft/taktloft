@@ -5,7 +5,7 @@
 // are views into the received buffer, not copies: they go to the GPU as they are.
 
 // The format's version, flags and item sizes come from the engine's own constants (#376).
-import type { ReplayInfo } from "./api.gen";
+import type { ReplayInfo } from "./replay.gen";
 import {
   EDIT_MARKER,
   FLAG_CURSOR,

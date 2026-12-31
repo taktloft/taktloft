@@ -31,6 +31,7 @@ mod commands;
 pub mod demo;
 mod drums;
 pub mod edit;
+mod history;
 mod inspector;
 mod instrument;
 mod meter;

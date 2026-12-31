@@ -89,6 +89,7 @@ impl Engine {
             bar: place.cursor.map(|c| self.column_of(c.bar)),
             track: place.track,
             master: replay.touched.master,
+            also: replay.also,
             notes: notes
                 .iter()
                 .zip(&place.note_beats)

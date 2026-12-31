@@ -533,6 +533,8 @@ pub struct ReplayInfo {
     pub track: Option<usize>,
     /// It is about the master's channel.
     pub master: bool,
+    /// How many other steps went with it, because they build on it (#865).
+    pub also: usize,
     /// The notes it selects one by one; empty: the selection's beats or bars.
     pub notes: Vec<ReplayNote>,
 }
@@ -546,4 +548,29 @@ pub struct ReplayNote {
     pub beat: String,
     /// The bar's master bar (0-based).
     pub column: u32,
+}
+
+/// The latest steps that can be undone and redone, the next one first (the menus of the undo and
+/// redo buttons, #865).
+#[derive(Clone, Debug, Serialize, TS)]
+pub struct History {
+    pub undo: Vec<HistoryStep>,
+    pub redo: Vec<HistoryStep>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct HistoryStep {
+    /// Its number: an undo (or redo) command with it as its text takes this one.
+    pub step: u32,
+    #[ts(type = "StepKind")]
+    pub kind: &'static str,
+    /// The master bar it is in (0-based); null: not in the score.
+    pub bar: Option<u32>,
+    /// The track it is about (0-based).
+    pub track: Option<usize>,
+    /// It is about the master's channel.
+    pub master: bool,
+    /// How many other steps go with it, because they build on it (undo) or it builds on them
+    /// (redo).
+    pub also: usize,
 }

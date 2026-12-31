@@ -41,9 +41,13 @@ use model::{Bar, Id, IdGen, Score, Staff};
 
 mod check;
 pub mod codec;
+mod footprint;
+mod history;
 mod merge;
 mod mixer;
 mod ops;
+mod order;
+mod patch;
 mod refresh;
 mod schema;
 mod step;
@@ -52,6 +56,8 @@ mod style;
 
 pub use check::check_score;
 pub(crate) use check::{check_chord, check_lyrics};
+use footprint::Footprint;
+pub use history::StepInfo;
 pub use merge::Override;
 use ops::Action;
 pub use ops::{
@@ -174,6 +180,10 @@ pub struct Document {
     group: Option<Vec<Action>>,
     /// What the step being recorded is called: the weightiest of its operations so far.
     recording: Option<StepKind>,
+    /// What the step being recorded has changed so far.
+    footprint: Footprint,
+    /// The order of what was taken from the lists.
+    orders: order::Orders,
     /// Whether this session has made sure the store names the format level.
     level_written: bool,
     /// What [`Document::take_updates`] has handed out so far.
@@ -251,6 +261,8 @@ impl Document {
             changes: Vec::new(),
             last_created: Vec::new(),
             group: None,
+            footprint: Footprint::default(),
+            orders: order::Orders::default(),
             recording: None,
             level_written: false,
             _subscription: subscription,
@@ -299,9 +311,7 @@ impl Document {
     /// On an error nothing was changed.
     pub fn apply(&mut self, op: Op) -> Result<Option<Id>, Error> {
         self.last_created.clear();
-        let kind = StepKind::of(&op);
-        let (created, undo) = self.perform_and_refresh(Action::Op(op))?;
-        self.recording = self.recording.max(Some(kind));
+        let (created, undo) = self.perform_recorded(op)?;
         match &mut self.group {
             Some(group) => group.push(undo),
             None => self.push_undo_step(vec![undo]),
@@ -325,6 +335,7 @@ impl Document {
         let mut step = self.group.take().unwrap_or_default();
         if step.is_empty() {
             self.recording = None;
+            self.footprint = Footprint::default();
         } else {
             // Taking back happens in the opposite order.
             step.reverse();
@@ -350,6 +361,7 @@ impl Document {
         step.reverse();
         if result.is_err() {
             // Nobody undid anything: no step, and no place to go to.
+            self.footprint = Footprint::default();
             let replay = self.replay.take();
             let kind = self.recording.take().unwrap_or(StepKind::BeatProperties);
             self.perform_step(
@@ -357,6 +369,8 @@ impl Document {
                     id: 0,
                     kind,
                     actions: step,
+                    footprint: Footprint::default(),
+                    with: None,
                 },
                 true,
             )?;
@@ -376,12 +390,8 @@ impl Document {
         let mut step = Vec::with_capacity(ops.len());
         let mut result = Ok(());
         for op in ops {
-            let kind = StepKind::of(&op);
-            match self.perform_and_refresh(Action::Op(op)) {
-                Ok((_, undo)) => {
-                    self.recording = self.recording.max(Some(kind));
-                    step.push(undo);
-                }
+            match self.perform_recorded(op) {
+                Ok((_, undo)) => step.push(undo),
                 Err(error) => {
                     result = Err(error);
                     break;
@@ -402,39 +412,24 @@ impl Document {
         result
     }
 
-    /// Takes back this replica's latest operation. Operations of other replicas stay, also
-    /// those made after it. Returns `false` if there is nothing to undo.
-    ///
-    /// Parts of the operation that others have made pointless in the meantime are skipped:
-    /// a fret can't be set back on a note that somebody deleted.
-    pub fn undo(&mut self) -> Result<bool, Error> {
-        self.last_created.clear();
-        let Some(step) = self.undo_steps.pop() else {
-            return Ok(false);
-        };
-        let redo = self.perform_step(step, true)?;
-        self.redo_steps.push(redo);
-        Ok(true)
-    }
-
-    /// Applies the latest undone operation again. Returns `false` if there is nothing to
-    /// redo.
-    pub fn redo(&mut self) -> Result<bool, Error> {
-        self.last_created.clear();
-        let Some(step) = self.redo_steps.pop() else {
-            return Ok(false);
-        };
-        let undo = self.perform_step(step, false)?;
-        self.undo_steps.push(undo);
-        Ok(true)
-    }
-
     pub fn can_undo(&self) -> bool {
         !self.undo_steps.is_empty()
     }
 
     pub fn can_redo(&self) -> bool {
         !self.redo_steps.is_empty()
+    }
+
+    /// Performs an operation and notes, for the step being recorded, what it is and changed.
+    fn perform_recorded(&mut self, op: Op) -> Result<(Option<Id>, Action), Error> {
+        let kind = StepKind::of(&op);
+        let mut footprint = Footprint::default();
+        footprint.before(self, &op);
+        let (created, undo) = self.perform_and_refresh(Action::Op(op))?;
+        footprint.add(self, &undo);
+        self.footprint.append(footprint);
+        self.recording = self.recording.max(Some(kind));
+        Ok((created, undo))
     }
 
     /// Performs one action, commits it and brings the read model up to date, so that the
@@ -503,11 +498,14 @@ impl Document {
             kind: step.kind,
             values: before.zip(single.flatten()),
             touched,
+            also: 0,
         });
         Ok(Step {
             id: step.id,
             kind: step.kind,
             actions: inverse,
+            footprint: step.footprint,
+            with: step.with,
         })
     }
 
@@ -520,10 +518,14 @@ impl Document {
     fn push_undo_step(&mut self, step: Vec<Action>) {
         self.redo_steps.clear();
         self.steps_recorded += 1;
+        // What was undone and made again together goes one by one once there is something new.
+        self.undo_steps.iter_mut().for_each(|step| step.with = None);
         self.undo_steps.push(Step {
             id: next_step(),
             kind: self.recording.take().unwrap_or(StepKind::BeatProperties),
             actions: step,
+            footprint: std::mem::take(&mut self.footprint),
+            with: None,
         });
         if self.undo_steps.len() > MAX_UNDO_STEPS {
             self.undo_steps.remove(0);
@@ -567,6 +569,9 @@ impl Document {
             pan,
         };
         self.recording = Some(StepKind::of(&back));
+        let mut footprint = Footprint::default();
+        footprint.before(self, &back);
+        self.footprint = footprint;
         self.push_undo_step(vec![Action::Op(back)]);
         true
     }
@@ -599,10 +604,13 @@ impl Document {
             return Ok(false);
         }
         self.last_created.clear();
+        let mut footprint = Footprint::default();
+        footprint.before(self, &op);
         let (_, undo) = self.perform_and_refresh(Action::Op(op))?;
         // The step is taken back in order, newest change first.
         if let Some(latest) = self.undo_steps.last_mut() {
             latest.actions.insert(0, undo);
+            latest.footprint.append(footprint);
         }
         Ok(true)
     }
@@ -669,6 +677,12 @@ impl Document {
             .iter()
             .flat_map(|track| track.staves.iter())
             .find(|staff| staff.id == id)
+    }
+
+    /// The track a staff belongs to.
+    fn track_of(&self, staff: Id) -> Option<Id> {
+        let has = |track: &&model::Track| track.staves.iter().any(|s| s.id == staff);
+        self.score.tracks.iter().find(has).map(|track| track.id)
     }
 
     fn staff_mut(&mut self, id: Id) -> Option<&mut Staff> {

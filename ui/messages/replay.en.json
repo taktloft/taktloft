@@ -45,5 +45,14 @@
   "replayWhatRemoveTrack": "removed track",
   "settingsGroupUndo": "Undo and redo",
   "settingsUndoMessage": "Say what was undone",
-  "settingsUndoMessageHint": "A small message at the place of the change, with the values before and after. Off: the place is only highlighted."
+  "settingsUndoMessageHint": "A small message at the place of the change, with the values before and after. Off: the place is only highlighted.",
+  "replayAndOne": "and 1 more change",
+  "replayAndMore": "and {count} more changes",
+  "undoMenuUndo": "Undo one change",
+  "undoMenuRedo": "Redo one change",
+  "undoMenuInBar": "{what}, bar {bar}",
+  "undoMenuAlsoUndoOne": "Also undoes 1 later change",
+  "undoMenuAlsoUndo": "Also undoes {count} later changes",
+  "undoMenuAlsoRedoOne": "Also redoes 1 earlier change",
+  "undoMenuAlsoRedo": "Also redoes {count} earlier changes"
 }

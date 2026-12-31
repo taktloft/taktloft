@@ -9,6 +9,8 @@ use timing::TimeSignature;
 
 use super::{Action, Op};
 use crate::codec::{self};
+use crate::order::List;
+use crate::patch::Patch;
 use crate::schema;
 use crate::{Document, Error};
 
@@ -39,6 +41,8 @@ impl Document {
                     stored: schema::stored_master_bar(&list, index)?,
                     before: schema::master_bar_id_at(&list, index + 1)?,
                 };
+                let now: Vec<Id> = self.score.master_bars.iter().map(|b| b.id).collect();
+                self.orders.note(List::MasterBars, &now);
                 list.delete(index, 1)?;
                 Ok((None, undo))
             }
@@ -51,17 +55,18 @@ impl Document {
                         .ok_or(Error::NotFound("master bar", before))?,
                     None => list.len(),
                 };
-                let undo = Action::Op(Op::MoveMasterBar {
+                let back = Op::MoveMasterBar {
                     bar,
                     before: schema::master_bar_id_at(&list, from + 1)?,
-                });
+                };
+                let arrangement = self.orders.rearrange(List::MasterBars, None);
                 // `mov` takes the position the bar has afterwards; taking it out first shifts
                 // everything behind it one to the left.
                 let to = if from < target { target - 1 } else { target };
                 if from != to {
                     list.mov(from, to)?;
                 }
-                Ok((None, undo))
+                Ok((None, Action::MoveBack { back, arrangement }))
             }
             Op::SetTimeSignature {
                 bar,
@@ -89,15 +94,13 @@ impl Document {
                 let stored = schema::stored_master_bar(&list, index)?;
                 let (mut master, section) = codec::decode_master_bar(&stored)?;
                 let old = master.properties();
-                master.set_properties(properties);
+                master.set_properties(properties.clone());
                 list.set(index, codec::encode_master_bar(&master, section.as_ref()))?;
-                Ok((
-                    None,
-                    Action::Op(Op::SetMasterBarProperties {
-                        bar,
-                        properties: old,
-                    }),
-                ))
+                let patch = Box::new(Patch {
+                    from: properties,
+                    to: old,
+                });
+                Ok((None, Action::PatchMasterBar { bar, patch }))
             }
             Op::AddMeterRegion {
                 staff,

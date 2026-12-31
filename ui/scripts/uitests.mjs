@@ -124,6 +124,7 @@ const TESTS = {
   "uisize.mjs": { args: ["--demo"], seconds: 22 },
   "views.mjs": { own: true, seconds: 38 },
   "voices.mjs": { args: ["--demo"], seconds: 8 },
+  "undomenu.mjs": { args: ["--demo"], seconds: 8 },
   "undoplace.mjs": { args: ["--demo"], seconds: 20 },
   "updates.mjs": { args: ["--demo", "--fake-updates"], seconds: 19 },
 };

@@ -27,6 +27,7 @@ pub(super) enum Dirty {
     StaffProperties(Id),
     Regions(Id),
     Chords(Id),
+    DefaultClef(Id),
     BarProperties { staff: Id, bar: Id },
     Voice { staff: Id, bar: Id, voice: u8 },
 }
@@ -70,8 +71,8 @@ pub(super) fn collect_dirty(diff: &ContainerDiff, dirty: &mut Vec<Dirty>) {
                     }
                     Some(schema::StaffKey::Region(_)) => dirty.push(Dirty::Regions(staff)),
                     Some(schema::StaffKey::Chord(_)) => dirty.push(Dirty::Chords(staff)),
-                    // Written once, when the track is added; no operation changes it.
-                    Some(schema::StaffKey::DefaultClef) | None => {}
+                    Some(schema::StaffKey::DefaultClef) => dirty.push(Dirty::DefaultClef(staff)),
+                    None => {}
                 }
             }
         }
@@ -129,6 +130,20 @@ impl Document {
                     if let Some(target) = self.staff_mut(staff) {
                         target.chords = chords;
                         self.changes.push(Change::Staff { staff });
+                    }
+                }
+                // The bars without an entry of their own follow it.
+                Dirty::DefaultClef(staff) => {
+                    let Some(target) = self.staff(staff) else {
+                        continue;
+                    };
+                    let bars = self.score.master_bars.iter().zip(&target.bars);
+                    let known: Vec<_> = bars.map(|(m, bar)| (m.id, bar.bar_clef())).collect();
+                    for (bar, clef) in known {
+                        let stored = schema::read_bar_properties(&self.store, staff, bar)?;
+                        if stored.clef != clef {
+                            self.update_bar(staff, bar, stored);
+                        }
                     }
                 }
                 Dirty::BarProperties { staff, bar } => {

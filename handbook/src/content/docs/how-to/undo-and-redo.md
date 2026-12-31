@@ -2,12 +2,25 @@
 # SPDX-FileCopyrightText: 2026 Taktloft contributors
 # SPDX-License-Identifier: CC-BY-4.0
 title: Undo and redo
-description: Take changes back, see where they were, and turn off the message that says what was undone.
+description: Take changes back, also an older one alone, see where they were, and turn off the message that says what was undone.
 ---
 
 <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes back the last change, <kbd>Ctrl</kbd>+<kbd>Y</kbd> (or
 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd>) makes it again; the arrows in the transport do the
-same. Taktloft goes to the place of the change, so you see what happened.
+same. Taktloft goes to the place of the change, so you see what happened. **To take back an older
+change and keep the later ones, hold the undo button** and pick it from the list.
+
+## Undo one change from the list
+
+Hold the undo or the redo button (or right-click it; with the keyboard: <kbd>↓</kbd> on the button).
+A menu lists the last 20 changes with their track and bar, the latest first. Click one, and only that
+one is undone or made again, in any order you like.
+
+Some changes build on others: you set a note's fret, and then set it again. Undoing the first takes
+the second along. The menu says so before you click, for example **Also undoes 2 later changes**.
+Changes that went together come back together with one <kbd>Ctrl</kbd>+<kbd>Y</kbd>.
+
+A new change empties the redo list.
 
 ## Where it takes you
 

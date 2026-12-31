@@ -60,6 +60,12 @@ const WHAT: Record<StepKind, () => string> = {
   removeTrack: m.replayWhatRemoveTrack,
 };
 
+/** What a step changed and where: "new notes, Guitar". */
+export function stepText(kind: StepKind, track: string | null): string {
+  const what = WHAT[kind]();
+  return track === null ? what : m.replayOnTrack({ what, track });
+}
+
 /** The values of a replay for people, or null if it isn't one value. */
 function values(replay: ReplayInfo): [string, string] | null {
   if (!replay.values) return null;
@@ -103,8 +109,8 @@ export function createReplayMarks() {
     text.className = "replay-text";
     const done = doc.createElement("b");
     done.textContent = replay.undone ? m.replayUndone() : m.replayRedone();
-    const what = WHAT[replay.kind]();
-    text.append(done, ` ${track === null ? what : m.replayOnTrack({ what, track })}`);
+    text.append(done, ` ${stepText(replay.kind, track)}`);
+    if (replay.also > 0) text.append(` ${replay.also === 1 ? m.replayAndOne() : m.replayAndMore({ count: replay.also })}`);
     tag.append(icon, text);
     const both = values(replay);
     if (both) {

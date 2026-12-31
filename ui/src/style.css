@@ -660,6 +660,12 @@ input:focus-visible,
   flex: 1;
 }
 
+.popup-menu .menu-note {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+}
+
 .popup-menu kbd {
   color: var(--muted);
   font: inherit;
