@@ -55,6 +55,7 @@ mod pedal;
 mod plan;
 mod player;
 pub mod presets;
+mod replace;
 pub mod saved;
 mod session;
 mod sounds;
