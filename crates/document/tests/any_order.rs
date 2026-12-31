@@ -489,6 +489,19 @@ fn steps_that_build_on_another_go_with_it() {
         }),
         ("a lane in a deleted bar", lane, |s| delete_bar(s, 2)),
         (
+            "a region with a deleted bar",
+            |s| region(s, 1),
+            |s| delete_bar(s, 1),
+        ),
+        (
+            "pasted notes after a change of strings",
+            |s| tuning(s, 7),
+            |s| Op::SetVoice {
+                voice: voice_ref(s, 0, 2, 0),
+                beats: beats(s, 0, 1, 0).to_vec(),
+            },
+        ),
+        (
             "a note in a region",
             |s| region(s, 1),
             |s| {
@@ -921,4 +934,81 @@ fn mixer_settings_of_a_step_count() {
     let recorded = document.steps_recorded();
     assert!(document.apply_to_latest_step(recorded, mix(-9.0)).unwrap());
     assert_eq!(document.steps(true, 3)[2].also, 2);
+}
+
+#[test]
+fn a_lane_in_the_place_of_a_removed_one_builds_on_its_removal() {
+    let mut document = document();
+    let score = document.score().clone();
+    document.apply(lane(&score)).unwrap();
+    let remove = Op::RemoveAutomationLane {
+        lane: document.score().automation[0].id,
+    };
+    document.apply(remove).unwrap();
+    document.apply(lane(&score)).unwrap();
+    assert_eq!(document.steps(true, 3)[1].also, 1);
+}
+
+/// Of what was undone together, the part made again alone is alone from then on.
+#[test]
+fn a_part_redone_alone_is_undone_and_redone_alone() {
+    let mut document = document();
+    let score = document.score().clone();
+    document.apply(pitch(&score, 5)).unwrap();
+    let first = document.latest_step();
+    let once = document.score().clone();
+    document.apply(pitch(&score, 7)).unwrap();
+    assert!(document.undo_step(first).unwrap());
+    assert!(document.redo_step(first).unwrap());
+    assert!(document.undo().unwrap());
+    assert!(document.redo().unwrap());
+    assert_eq!(document.score(), &once);
+}
+
+/// Deleted tracks come back to their places in any order, also after a move was taken back.
+#[test]
+fn deleted_tracks_come_back_to_their_places_after_a_move() {
+    let mut document = document();
+    for _ in 0..2 {
+        document.apply(new_track(&fixture())).unwrap();
+    }
+    let ids =
+        |document: &Document| -> Vec<Id> { document.score().tracks.iter().map(|t| t.id).collect() };
+    let all = ids(&document);
+    let remove = |track| Op::RemoveTrack { track };
+    document.apply(remove(all[1])).unwrap();
+    let first = document.latest_step();
+    document.apply(remove(all[2])).unwrap();
+    let to_the_end = Op::MoveTrack {
+        track: all[0],
+        before: None,
+    };
+    document.apply(to_the_end).unwrap();
+    assert!(document.undo().unwrap());
+    assert!(document.undo_step(first).unwrap());
+    assert_eq!(ids(&document), [all[0], all[1], all[3]]);
+}
+
+/// A bar that was deleted while the staff's clef changed has none of its own and follows it.
+#[test]
+fn a_bar_that_comes_back_follows_the_clef_of_its_staff() {
+    let mut document = document();
+    let add = Op::AddStaff {
+        track: guitar(document.score()),
+        staff: new_staff(),
+    };
+    document.apply(add).unwrap();
+    document.apply(delete_bar(&fixture(), 1)).unwrap();
+    let deleted = document.latest_step();
+    let staff = document.score().tracks[0].staves[1].id;
+    let clef = Clef::Treble;
+    document.apply(Op::SetClef { staff, clef }).unwrap();
+    assert!(document.undo_step(deleted).unwrap());
+    for clef in [Clef::Treble, Clef::Bass] {
+        let bars = &document.score().tracks[0].staves[1].bars;
+        assert_eq!(bars.len(), 6);
+        assert!(bars.iter().all(|bar| bar.clef == clef));
+        assert_read_model_is_current(&document);
+        assert!(document.undo().unwrap());
+    }
 }

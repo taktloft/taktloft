@@ -119,6 +119,7 @@ mod tests {
         assert_eq!(next(&orders, 2, &[1, 3]), Some(Some(3)));
         assert_eq!(next(&orders, 1, &[3]), Some(Some(3)));
         assert_eq!(next(&orders, 2, &[1]), Some(None));
+        assert_eq!(next(&orders, 1, &[1, 3]), Some(Some(3)));
         // Something new, behind the one in front of it: 1 4 2 3 5.
         orders.note(List::Tracks, &ids(&[1, 4, 3, 5]));
         assert_eq!(next(&orders, 1, &[2, 3, 4, 5]), Some(Some(4)));

@@ -78,13 +78,9 @@ pub(crate) struct Footprint {
 impl Footprint {
     /// Whether one of the two builds on the other: whichever came later.
     pub fn meets(&self, other: &Footprint) -> bool {
-        let common = |a: &HashSet<Key>, b: &HashSet<Key>| {
-            let (few, many) = if a.len() < b.len() { (a, b) } else { (b, a) };
-            few.iter().any(|key| many.contains(key))
-        };
-        common(&self.changes, &other.changes)
-            || common(&self.changes, &other.relies_on)
-            || common(&self.relies_on, &other.changes)
+        !(self.changes.is_disjoint(&other.changes)
+            && self.changes.is_disjoint(&other.relies_on)
+            && self.relies_on.is_disjoint(&other.changes))
     }
 
     pub fn append(&mut self, other: Footprint) {
