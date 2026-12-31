@@ -174,8 +174,8 @@ pushes from the owner's.
     and the confirmed assumptions without editing the branch, and comments its verdict. The
     verdict is advice, not a gate: weigh what it finds, fix what is right, and say in the pull
     request why you merge despite a finding.
-- **After you merge, watch the CI run on `main`** (#893). If it fails, fixing it (or a pull
-  request that reverts the merge) comes before anything else.
+- **After you merge, watch the CI run on `main`** (#893; or the newer one that replaced it).
+  If it fails, fixing it (or reverting the merge by pull request) comes first.
 - **CI runs on every pull request** (owner, 2026-12-13, #536; free for a public repository).
   `ci.yml` runs the checks on Linux (`./build.sh check`'s steps; the browser tests in jobs of
   their own, `uitest-build` and eight shards running in parallel) and the tests on
@@ -217,8 +217,8 @@ pushes from the owner's.
     options above in a cloud session); never rewrite pushed history for it.
 - After opening a pull request, subscribe to it and fix what CI reports with a new commit
   (never skip or weaken a check to get green); see "How a task runs". At the start of a
-  session look at the latest nightly run on `main` (`gh run list --workflow ci.yml
-  --event schedule --limit 3`, `gh run view`) and, if it failed, fix it on a branch like any other change
+  session look at the latest runs on `main` (`gh run list --workflow ci.yml
+  --branch main --limit 3`, `gh run view`) and, if one failed, fix it on a branch like any other change
   (or file an issue if it is more than a small fix).
 
 ## Documentation: every user-facing change updates the handbook
