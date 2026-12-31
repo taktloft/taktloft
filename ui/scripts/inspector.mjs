@@ -314,13 +314,15 @@ await page.keyboard.press("Escape");
   await groove.getByLabel("Give the section a groove").waitFor({ timeout: 3000 });
   await page.waitForTimeout(500);
   // Nor may an answer from between two changes, or for a cursor that moves meanwhile: the
-  // groove's change takes long here, the one before it doesn't.
+  // changes take long here, so the groove's is made while the one before it isn't done (it is
+  // sent after that one).
   const pickup = page.getByLabel("Pickup bar", { exact: true });
   for (const meanwhile of ["another change", "a cursor move"]) {
     const two = meanwhile === "another change";
     let sent = 0;
     await page.route("**/api/inspect/set", async (route) => {
-      if (++sent === (two ? 2 : 1)) await new Promise((done) => setTimeout(done, 1200));
+      sent++;
+      await new Promise((done) => setTimeout(done, two ? 700 : 1200));
       await route.continue().catch(() => {});
     });
     if (two) await pickup.click();
