@@ -34,6 +34,7 @@ export function createPointer(ctx: StatePart & TilesPart & CursorPart & LoadingP
   let toggledBy: string | null = null;
   /** The drag under way: Esc takes it back. */
   let gesture: { cancel: () => void } | null = null;
+  const [dragging, setDragging] = createSignal(false);
   /** Presses so far: a mode's key that was held for one goes back when it is let go. */
   let presses = 0;
 
@@ -118,6 +119,7 @@ export function createPointer(ctx: StatePart & TilesPart & CursorPart & LoadingP
       doc.removeEventListener("pointerup", up);
       doc.removeEventListener("pointercancel", cancel);
       gesture = null;
+      setDragging(false);
     };
     const up = () => {
       stop();
@@ -131,6 +133,7 @@ export function createPointer(ctx: StatePart & TilesPart & CursorPart & LoadingP
     doc.addEventListener("pointerup", up);
     doc.addEventListener("pointercancel", cancel);
     gesture = { cancel };
+    setDragging(true);
   }
   /** Past the grid's edges (or over the lane names or the ruler) the view scrolls along.
    * Answers the point within the view, on the canvas. */
@@ -334,7 +337,7 @@ export function createPointer(ctx: StatePart & TilesPart & CursorPart & LoadingP
     return true;
   }
 
-  return { press, toggle, onPress, onOver, grab, startRepeat, cancelGesture, dragging: () => gesture !== null, presses: () => presses };
+  return { press, toggle, onPress, onOver, grab, startRepeat, cancelGesture, dragging, presses: () => presses };
 }
 
 export type PointerPart = ReturnType<typeof createPointer>;

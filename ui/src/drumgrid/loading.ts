@@ -4,7 +4,7 @@
 // Asking the engine for the grid: when the track or step size changes, and after edits (not
 // after every keystroke).
 
-import { createEffect, on, onCleanup } from "solid-js";
+import { batch, createEffect, on, onCleanup } from "solid-js";
 import { whenIdle } from "../widgets/edit-sections";
 import { api } from "./api";
 import type { StatePart } from "./state";
@@ -44,8 +44,10 @@ export function createLoading(ctx: StatePart & CursorPart) {
       // A lane or beat can get other cells: one that had the focus gives it to its successor.
       const focused = dom.root.ownerDocument.activeElement as HTMLElement | null;
       const cell = focused?.classList.contains("drumgrid-cell") && dom.root.contains(focused) ? { ...focused.dataset } : null;
-      setInspection(found);
-      setGrid(next);
+      batch(() => {
+        setInspection(found);
+        setGrid(next);
+      });
       if (cell && !dom.root.contains(dom.root.ownerDocument.activeElement)) {
         // The first hit of a new sound makes its lane a kit piece's.
         const piece = next?.pieces.find((p) => `m${p.midi}` === cell.lane);
