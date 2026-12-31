@@ -424,6 +424,7 @@ const ROUTES: &[(&str, &str, &str)] = &[
     ("GET", "/api/columns", "columns"),
     ("POST", "/api/tracks", "tracks"),
     ("POST", "/api/checks", "set_checks"),
+    ("POST", "/api/audition", "set_audition"),
     ("GET", "/api/start", "start_file"),
     ("GET", "/api/last-session", "last_session"),
     ("GET", "/api/recent", "recent_files"),

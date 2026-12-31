@@ -5,6 +5,7 @@
 //! panels' API).
 
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use super::{App, Failure, Reply, Request, export, songs, sound};
 
@@ -46,6 +47,7 @@ pub const COMMANDS: &[Command] = &[
     worker("columns", columns),
     worker("tracks", tracks),
     worker("set_checks", set_checks),
+    quick("set_audition", set_audition),
     // Songs and tabs
     worker("start_file", songs::start_file),
     worker("songs", songs::songs),
@@ -158,6 +160,13 @@ fn set_checks(app: &Arc<App>, request: &Request) -> Answer {
     Ok(Reply::Empty)
 }
 
+/// Whether edits are heard from now on (#768).
+fn set_audition(app: &Arc<App>, request: &Request) -> Answer {
+    let on = request.flag("on").unwrap_or(true);
+    app.hear_edits.store(on, Ordering::Relaxed);
+    Ok(Reply::Empty)
+}
+
 /// The room each track needs beside its name (`room`, staff spaces; #571) and what the score
 /// marks (#203): the layout starts again if one changed.
 fn prepare_view(app: &App, engine: &mut engine::Engine, request: &Request) {
@@ -220,10 +229,11 @@ fn tracks(app: &Arc<App>, request: &Request) -> Answer {
 /// the amps take the song's settings; while music plays, the edit is heard from the play
 /// position on.
 fn edit(app: &Arc<App>, request: &Request) -> Answer {
-    let update = app
-        .with_engine(|engine| engine.edit(request.body()))?
-        .map_err(|e| Failure::Invalid(e.to_string()))?;
+    let (update, heard) =
+        app.with_engine(|engine| (engine.edit(request.body()), engine.take_audition()))?;
+    let update = update.map_err(|e| Failure::Invalid(e.to_string()))?;
     app.follow_soon();
+    app.audition_soon(heard);
     Ok(Reply::Bytes(update))
 }
 
@@ -275,15 +285,18 @@ fn api_read(
 }
 
 /// A write of the editor panels' API: the answer is the update, like an edit's; while music
-/// plays, the change is heard from the play position on. A refusal keeps its problem code.
+/// plays, the change is heard from the play position on, and otherwise once, by itself. A
+/// refusal keeps its problem code.
 fn api_write(
     app: &Arc<App>,
     request: &Request,
     write: fn(&mut engine::Engine, &str) -> Result<Vec<u8>, engine::Error>,
 ) -> Answer {
     let json = request.json_text("request");
-    let update = app.with_engine(|e| write(e, &json))??;
+    let (update, heard) = app.with_engine(|e| (write(e, &json), e.take_audition()))?;
+    let update = update?;
     app.follow_soon();
+    app.audition_soon(heard);
     Ok(Reply::Bytes(update))
 }
 

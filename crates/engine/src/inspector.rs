@@ -229,6 +229,7 @@ impl Engine {
         let request: InspectorSet = parse(request)?;
         self.unchanged_since(request.revision)?;
         let (cursor, selection) = request.target.resolve()?;
+        let several = crate::audition::several_beats(self.document.score(), selection.as_ref());
         let mut notes = Vec::new();
         let ops = plan(
             self.document.score(),
@@ -287,6 +288,9 @@ impl Engine {
         let operation = micros(started);
         let layout_started = Instant::now();
         let (flags, columns) = self.relayout();
+        if several {
+            self.audition = None;
+        }
         let layout_time = micros(layout_started);
         result?;
         if let Some(error) = meter_error {

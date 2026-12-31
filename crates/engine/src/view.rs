@@ -216,6 +216,8 @@ impl Engine {
         let mut changed_natural = Vec::new();
         let mut flags = FLAG_OFFSETS;
         let changes = self.document.take_changes();
+        let replaced = self.document.take_replaced_voices();
+        self.audition = crate::audition::changed_place(self.document.score(), replaced);
         if !changes.is_empty() {
             self.changed();
         }

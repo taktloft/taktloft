@@ -128,6 +128,7 @@ export type SettingGroup =
   | "output"
   | "input"
   | "tuner"
+  | "editing"
   | "metronome"
   | "countIn"
   | "speed"

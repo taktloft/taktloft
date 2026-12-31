@@ -51,6 +51,7 @@ mod note;
 mod octave;
 mod pedal;
 mod pickup;
+mod place;
 mod playing;
 mod range;
 mod simile;
@@ -75,6 +76,7 @@ pub use lyrics::{MAX_LYRIC_LINES, apply_lyrics_text, lyric_line, set_lyric_line,
 pub use meter::{LocalBar, MeterRegion, RegionProblem, TimelineBar};
 pub use octave::{BarClef, OctaveSign};
 pub use pedal::{Pedal, add_pedal, write_pedal};
+pub use place::BeatPlace;
 pub use playing::{Golpe, Rasgueado, Vibrato};
 pub use range::can_play;
 pub use simile::Simile;

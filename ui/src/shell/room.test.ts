@@ -12,7 +12,7 @@ describe("room", () => {
     expect(roomOf(1280, 800, 1).widthClass).toBe("medium");
     expect(roomOf(1499, 900, 1).widthClass).toBe("medium");
     expect(roomOf(1500, 900, 1).widthClass).toBe("wide");
-    expect([1239, 1240].map((w) => roomOf(w, 900, 1).tight)).toEqual([true, false]);
+    expect([1339, 1340].map((w) => roomOf(w, 900, 1).tight)).toEqual([true, false]);
     expect(roomOf(1920, 1080, 2).tight).toBe(true);
   });
 

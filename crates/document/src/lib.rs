@@ -33,11 +33,11 @@
 //! misreading it. Concurrent writers merge to the union of the keys, so the level never goes
 //! down.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex};
 
 use loro::{ExportMode, LoroDoc, Subscription, VersionVector};
-use model::{Bar, Id, IdGen, Score, Staff};
+use model::{Bar, Beat, Id, IdGen, Score, Staff};
 
 mod check;
 pub mod codec;
@@ -167,6 +167,8 @@ pub struct Document {
     /// Filled by the store's change events, emptied by `refresh`.
     dirty: Arc<Mutex<Vec<Dirty>>>,
     changes: Vec<Change>,
+    /// The voices that changed, as they were before (see [`Document::take_replaced_voices`]).
+    replaced: BTreeMap<(Id, Id, u8), Vec<Beat>>,
     /// The IDs the latest operation created, in order (see [`Document::created`]).
     last_created: Vec<Id>,
     /// While [`Document::group`] runs: what takes back the operations so far, in the order
@@ -249,6 +251,7 @@ impl Document {
             replay: None,
             dirty,
             changes: Vec::new(),
+            replaced: BTreeMap::new(),
             last_created: Vec::new(),
             group: None,
             recording: None,
@@ -275,6 +278,13 @@ impl Document {
     /// [`score`]: Document::score
     pub fn read_from_store(&self) -> Result<Score, Error> {
         schema::read_score(&self.store)
+    }
+
+    /// The voices that changed since the last call, by (staff, bar, voice), each with the beats
+    /// it had before the first of those changes. A voice of a bar that is new since then (a
+    /// whole staff or bar read for the first time) is not listed.
+    pub fn take_replaced_voices(&mut self) -> BTreeMap<(Id, Id, u8), Vec<Beat>> {
+        std::mem::take(&mut self.replaced)
     }
 
     /// What changed in the read model since the last call, without duplicates.

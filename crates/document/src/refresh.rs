@@ -138,8 +138,11 @@ impl Document {
                 Dirty::Voice { staff, bar, voice } => {
                     let beats = schema::read_voice(&self.store, staff, bar, voice)?;
                     if let Some(target) = self.bar_mut(staff, bar) {
+                        let old = target.voices.iter().find(|v| v.slot == voice);
+                        let old = old.map(|v| v.beats.clone()).unwrap_or_default();
                         schema::set_voice(target, voice, beats);
                         let simile = target.simile;
+                        self.replaced.entry((staff, bar, voice)).or_insert(old);
                         self.changes.push(Change::Bar { staff, bar });
                         self.other_half_changed(staff, bar, simile);
                     }

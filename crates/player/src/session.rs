@@ -6,6 +6,7 @@
 //! engine, the drum kit or an instrument plugin, chosen per track and saved with the song), and
 //! the status as a small JSON message for the UI.
 
+mod audition;
 mod chain;
 mod inserts;
 mod json;

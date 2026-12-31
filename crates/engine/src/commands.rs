@@ -13,6 +13,26 @@ use crate::api::{ReplayInfo, ReplayNote};
 use crate::protocol::{Command, CommandKind, Extras, decode_command};
 use crate::{Engine, Error, edit, json_string, micros, to_json};
 
+/// Whether an edit by `code` is heard: one that writes or changes notes. Not undo and redo,
+/// pasting, or what inserts, deletes or moves beats and bars.
+fn is_heard(code: edit::EditCode) -> bool {
+    use edit::EditCode::*;
+    !matches!(
+        code,
+        Undo | Redo
+            | InsertBeat
+            | DeleteBeat
+            | InsertBars
+            | DeleteBars
+            | Paste
+            | ClearSelection
+            | Duplicate
+            | SectionMove
+            | SectionDelete
+            | SectionDuplicate
+    )
+}
+
 impl Engine {
     /// Performs an edit command in its binary form: the legacy command of [`protocol`] (52
     /// bytes, first byte 1 to 4) or an editor command of [`edit`] (first byte `0xE0`).
@@ -38,6 +58,9 @@ impl Engine {
     ) -> Result<(Vec<u8>, edit::Outcome), Error> {
         let started = Instant::now();
         let order: Vec<model::Id> = self.layout.model_staves().iter().map(|s| s.id).collect();
+        // Before the command: it may replace the beats the selection names.
+        let several =
+            crate::audition::several_beats(self.document.score(), command.selection.as_ref());
         let outcome = edit::perform(
             &mut self.document,
             &mut self.clipboard,
@@ -48,6 +71,9 @@ impl Engine {
         let operation = micros(started);
         let layout_started = Instant::now();
         let (flags, columns) = self.relayout();
+        if several || !is_heard(command.code) {
+            self.audition = None;
+        }
         let layout_time = micros(layout_started);
         let cursor = outcome.cursor.map(|c| {
             let column = self.column_of(c.bar);
@@ -213,6 +239,9 @@ impl Engine {
 
         let layout_started = Instant::now();
         let (flags, columns) = self.relayout();
+        if matches!(command.kind, CommandKind::Undo | CommandKind::Redo) {
+            self.audition = None;
+        }
         let layout_time = micros(layout_started);
         Ok(self.encode(
             flags,

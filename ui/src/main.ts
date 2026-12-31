@@ -87,6 +87,7 @@ import { installCursorFollow, installGhostRest } from "./main/cursor";
 import {
   canvas,
   exportButton,
+  hearBox,
   redoButton,
   saveAsButton,
   saveButton,
@@ -323,6 +324,15 @@ const showChecks = async () => {
 };
 for (const id of ["checkBars", "checkNotes"]) onSetting(id, () => void showChecks());
 if (!settingValue("checkBars") || !settingValue("checkNotes")) void showChecks();
+// An edit is heard (#768); the app starts silent until told.
+const hearEdits = () => void transport.setAudition(settingValue("hearEdits"));
+hearBox.checked = settingValue("hearEdits");
+hearBox.addEventListener("change", () => setSetting("hearEdits", hearBox.checked));
+onSetting<boolean>("hearEdits", (on) => {
+  hearBox.checked = on;
+  hearEdits();
+});
+hearEdits();
 installTheme(app, view, renderer, dock);
 
 // ---- Status ------------------------------------------------------------------------------

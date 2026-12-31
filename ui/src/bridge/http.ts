@@ -108,6 +108,9 @@ export class HttpTransport implements Transport {
   async setChecks(bars: boolean, notes: boolean) {
     await fetch(`api/checks?bars=${bars ? 1 : 0}&notes=${notes ? 1 : 0}`, { method: "POST" });
   }
+  async setAudition(on: boolean) {
+    await fetch(`api/audition?on=${on ? 1 : 0}`, { method: "POST" });
+  }
   async showTracks(tracks: number[] | null, width: number, kind: LayoutKind, room: number) {
     const list = tracks === null ? "" : `&tracks=${tracks.join(",")}`;
     const response = await fetch(`api/tracks?width=${width}&${kind}=1&room=${room}${list}`, { method: "POST" });
