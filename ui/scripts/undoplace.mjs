@@ -204,6 +204,53 @@ await press("Control+y");
 check("... and Ctrl+Y redoes it from there", (await until(() => window.taktloft.view.system.title, (t) => t === "Another title")) === "Another title");
 await press("Control+z");
 
+// ---- A hidden track ---------------------------------------------------------------------------
+await goTo(0, 2);
+await press("r");
+const others = Array.from({ length: tracks - 1 }, (_, k) => k + 1);
+await page.evaluate((shown) => window.taktloft.app.actions.showTracks(shown), others);
+await until(() => window.taktloft.app.state.song.tracks[0].shown, (v) => v === false);
+await goTo(1, 20);
+await press("Control+z");
+await until(() => document.querySelector(".replay-tag") !== null, (v) => v);
+place = await score();
+check("a change in a hidden track shows it again", (await page.evaluate(() => window.taktloft.app.state.song.tracks[0].shown)) && place.at?.track === 0 && place.at.bar === 2 && place.notes > 0, place);
+
+// ---- While the song plays (a playhead by hand: no audio device needed) ------------------------
+await goTo(0, 2);
+await press("r");
+await goTo(0, 20);
+await page.evaluate(() => window.taktloft.view.setPlayhead(window.taktloft.view.offsets[20] + 2, 20));
+await press("Control+z");
+place = await until(() => {
+  const { view, editorApi } = window.taktloft;
+  const box = view.placeBox();
+  const canvas = view.canvas.getBoundingClientRect();
+  return { bar: editorApi.cursorAt()?.bar, seen: !!box && box.left >= canvas.left && box.right <= canvas.right, following: view.following };
+}, (v) => v.bar === 2 && v.seen);
+check("while it plays, the view goes to the change and stops following the music", place.bar === 2 && place.seen && !place.following, place);
+await page.evaluate(() => (window.taktloft.view.playhead = null));
+
+// ---- A panel in a window of its own ---------------------------------------------------------
+await page.evaluate(() => window.taktloft.dock.show("mixer"));
+const [popup] = await Promise.all([page.waitForEvent("popup"), page.evaluate(() => window.taktloft.dock.popout("mixer"))]);
+const far = popup.locator('.channel-strip[data-track="1"] .fader-input');
+await far.waitFor();
+const farOld = (await mix()).tracks[1].volume;
+await far.focus();
+await popup.keyboard.press("PageDown");
+await until(() => window.taktloft.app.state.mixer.tracks[1].volume, (v) => v !== farOld);
+await popup.keyboard.press("Control+z");
+const farBack = await until(() => window.taktloft.app.state.mixer.tracks[1].volume, (v) => v === farOld);
+await popup.locator(".replay-tag").waitFor({ timeout: 5000 }).catch(() => undefined);
+const there = await popup.evaluate(() => {
+  const place = document.activeElement.getBoundingClientRect();
+  const box = document.querySelector(".replay-tag")?.getBoundingClientRect();
+  return { control: document.activeElement.className, tag: box && box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight, styled: box && getComputedStyle(document.querySelector(".replay-tag")).position, place: place.width };
+});
+check("in a window of its own, Ctrl+Z works and the tag is there", farBack === farOld && there.control.includes("fader-input") && there.tag && there.styled === "fixed", [farOld, farBack, there]);
+await popup.close();
+
 // ---- The setting --------------------------------------------------------------------------
 await page.evaluate(() => window.taktloft.settings.setSetting("undoMessage", false));
 await goTo(3, 20);
