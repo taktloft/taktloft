@@ -1,157 +1,342 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Writing hits to the engine and the mouse on the tiles: clicks that set or clear a hit, and the
-// drag that selects.
+// The mouse on the tiles, by mode (issue #866): clicks that set or clear a hit, the drag that
+// selects or moves the selection, the stroke that paints, and Alt+drag up or down for the velocity.
 
-import { type DynamicName, ProblemError } from "../bridge/api";
-import { problemText } from "../editor";
-import { api } from "./api";
-import { HEAD, type Lane, RULER, TICKS, louder } from "./model";
+import { createSignal } from "solid-js";
+import { type Mode, kindOf, louder, onHit, opFor, tileChanges } from "./hits";
+import { type Area, boxOf } from "./area";
+import { HEAD, type Lane, QUARTER, ROW, RULER, type Spot, cellAt } from "./model";
 import type { StatePart } from "./state";
 import type { TilesPart } from "./tiles";
 import type { CursorPart } from "./cursor";
 import type { LoadingPart } from "./loading";
 import type { LanesPart } from "./lanes";
+import type { WritingPart } from "./writing";
 import type { SelectionPart } from "./selection";
-import { asWarning } from "../messagestack";
+import type { MovingPart } from "./moving";
 
-export function createPointer(ctx: StatePart & TilesPart & CursorPart & LoadingPart & LanesPart & SelectionPart) {
+/** How far the pointer goes for one level of velocity (px). */
+const LEVEL_PX = 12;
+
+export function createPointer(ctx: StatePart & TilesPart & CursorPart & LoadingPart & LanesPart & WritingPart & SelectionPart & MovingPart) {
   const {
-    dom, props, grid, active, setActive, track, beatKey, setSession, layouts, reload, tileAt, hitAt, lanes,
-    cursorTo, toAt, selection, setSelection, spotOf, cancelLater,
+    dom, active, setActive, mode, level, layouts, quarterW, geometry, lanes, laneTops, cursorTo, toAt,
+    fromAt, areaOf, areaAt, tilesOf, hitsOf, selection, setSelection, selected, inSelection, spotOf, hitsIn, send, preview,
+    tileTicks, atOf, take, moveNear,
   } = ctx;
 
-  /** Sets a hit on a tile (on its start, in its beat's division), or clears every note under
-   * it. A hit in a triplet beat keeps the beat a triplet for the session, also once it is
-   * cleared again. */
-  async function write(lane: Lane, bar: number, stepIndex: number, hit: { dynamic: DynamicName; accent: boolean } | null) {
-    const g = grid();
-    const t = track();
-    const cell = layouts()[bar]?.cells[stepIndex];
-    if (!api || !g || !t || !cell) return;
-    if (lane.piece === null && hit === null) return;
-    try {
-      await api.setDrumHit({
-        track: t.id,
-        bar: g.bars[bar].id,
-        step: cell.step,
-        index: cell.index,
-        piece: lane.piece ?? 0,
-        hit,
-        ...(hit === null ? { span: [cell.length, TICKS] as [number, number] } : {}),
-        ...(lane.add !== null ? { addPiece: lane.add } : {}),
-      });
-      if (cell.division > 0) setSession([[beatKey(g.bars[bar].id, cell.beat), cell.division]]);
-      // The grid's own click shows at once; edits elsewhere wait for typing to pause.
-      cancelLater();
-      await reload();
-      cursorTo(bar, cell.start);
-    } catch (error) {
-      if (error instanceof ProblemError) props.app.actions.showMessage(problemText(error.problem, error.detail), asWarning);
-    }
+  /** The press that a click may end: its tile, the tile focused before (where a Shift+click
+   * selects from), and whether it became a drag, which the click then leaves alone. */
+  let pressed: { cell: HTMLElement; before: { lane: string; bar: number; step: number } | null; done: boolean } | null = null;
+  /** The tile ("lane:bar:step") the last click changed: the further clicks of a quick series on
+   * it leave it as it is. */
+  let toggledBy: string | null = null;
+  /** The drag under way: Esc takes it back. */
+  let gesture: { cancel: () => void } | null = null;
+  const [dragging, setDragging] = createSignal(false);
+  /** Presses so far: a mode's key that was held for one goes back when it is let go. */
+  let presses = 0;
+
+  function select(cell: HTMLElement, lane: Lane, bar: number, stepIndex: number): void {
+    setActive({ lane: lane.key, bar, step: stepIndex });
+    // Not every browser gives a clicked button the focus.
+    cell.focus({ preventScroll: true });
   }
 
-  /** What the press that starts a click found: whether its tile had the focus already, and
-   * the tile focused before (where a Shift+click selects from). Set in startSelect(). */
-  let pressed: { cell: HTMLElement; focused: boolean; before: { lane: string; bar: number; step: number } | null } | null = null;
-  /** The tile ("lane:bar:step") whose hit the last click set or cleared: the further clicks of
-   * a quick series on it leave it as it is. */
-  let toggledBy: string | null = null;
-
-  /** Click or Enter edits immediately. Shift+click extends a selection to a different
-   * tile, or accents a hit on the focused tile. */
+  /** A click on a tile. In Select mode it only goes there, and Shift+click selects up to it. */
   function press(event: MouseEvent, lane: Lane, bar: number, stepIndex: number): void {
-    // The click that ends a drag selects, it doesn't set a hit.
-    if (dragged) {
-      dragged = false;
-      return;
-    }
-    const cell = event.currentTarget as HTMLElement;
-    // A click from the keyboard (Enter, Space) comes without a press: its tile has the focus.
-    const fromKeys = event.detail === 0;
-    const info = !fromKeys && pressed?.cell === cell ? pressed : null;
+    // A click from a screen reader comes without a press.
+    const info = event.detail === 0 ? null : pressed;
     pressed = null;
-    // A rapid double-click still produces a single undoable edit.
-    const spot = `${lane.key}:${bar}:${stepIndex}`;
-    if (event.detail >= 2 && !event.shiftKey && toggledBy === spot) return;
-    toggledBy = null;
-    if (event.shiftKey && !fromKeys && !info?.focused) {
+    if (info?.done) return;
+    const cell = event.currentTarget as HTMLElement;
+    const layoutCell = layouts()[bar]?.cells[stepIndex];
+    if (!layoutCell) return;
+    if (mode() === "select") {
       const list = lanes();
       const from = info?.before ?? active();
       const row = list.findIndex((l) => l.key === from?.lane);
-      if (from && row >= 0) {
-        const sel = selection();
-        const anchor = sel?.anchor ?? { row, at: toAt(from.bar, from.step) };
+      if (event.shiftKey && from && row >= 0) {
+        const anchor = selection()?.anchor ?? { row, at: toAt(from.bar, from.step) };
         setSelection({ anchor, head: { row: list.indexOf(lane), at: toAt(bar, stepIndex) } });
-        setActive({ lane: lane.key, bar, step: stepIndex });
-        return;
+      } else {
+        setSelection(null);
+        cursorTo(bar, layoutCell.start);
       }
+      select(cell, lane, bar, stepIndex);
+      return;
     }
+    // A rapid double-click still produces a single undoable edit.
+    const spot = `${lane.key}:${bar}:${stepIndex}`;
+    if (event.detail >= 2 && toggledBy === spot) return;
+    toggledBy = event.detail === 0 ? null : spot;
     setSelection(null);
-    setActive({ lane: lane.key, bar, step: stepIndex });
-    // A tile with notes under it is cleared, all of them (issue #338).
-    const existing = tileAt(lane, bar, stepIndex);
-    // Further clicks of the same quick series leave it as it is now.
-    if (!fromKeys) toggledBy = spot;
-    if (event.shiftKey) void write(lane, bar, stepIndex, { dynamic: "f", accent: true });
-    else if (existing) void write(lane, bar, stepIndex, null);
-    else void write(lane, bar, stepIndex, { dynamic: "mf", accent: false });
+    select(cell, lane, bar, stepIndex);
+    toggle(lane, bar, stepIndex, event);
   }
 
-  function louderBy(lane: Lane, bar: number, stepIndex: number, by: number): boolean {
-    const existing = hitAt(lane, bar, stepIndex);
-    if (!existing) return false;
-    void write(lane, bar, stepIndex, { dynamic: louder(existing.dynamic, by), accent: existing.accent });
+  /** Sets, clears or changes one tile: what a click or Enter with these keys does. */
+  function toggle(lane: Lane, bar: number, stepIndex: number, keys: { shiftKey: boolean; altKey: boolean }): void {
+    const cell = layouts()[bar]?.cells[stepIndex];
+    if (!cell) return;
+    const area = areaAt(lane, bar, stepIndex);
+    const kind = kindOf(keys);
+    const loud = level();
+    // The song decides whether that enters or clears a hit, not what the tile shows.
+    void send(() => {
+      const t = tilesOf(area)[0];
+      return t ? tileChanges(opFor(kind, t.hits), t.lane, t.bar, t.cell, t.hits, loud) : [];
+    }, { bar, ticks: cell.start });
+  }
+
+  /** A point on screen in px from the canvas's top left. */
+  function canvasPoint(x: number, y: number): { x: number; y: number } {
+    const canvas = dom.scroller.firstElementChild as HTMLElement;
+    const box = canvas.getBoundingClientRect();
+    const zoom = box.width / canvas.offsetWidth || 1;
+    return { x: (x - box.left) / zoom, y: (y - box.top) / zoom };
+  }
+  /** The tile at a point of the canvas, or null (a group's band, past the song). */
+  function spotAt(p: { x: number; y: number }): Spot | null {
+    const row = laneTops().findIndex((top) => p.y - RULER >= top && p.y - RULER < top + ROW);
+    const x = p.x - HEAD;
+    const next = geometry().left.findIndex((left) => left > x);
+    const bar = (next < 0 ? geometry().left.length : next) - 1;
+    const layout = layouts()[bar];
+    const cell = layout ? cellAt(layout, ((x - geometry().left[bar]!) / quarterW()) * QUARTER) : -1;
+    return row < 0 || cell < 0 ? null : { row, at: toAt(bar, cell) };
+  }
+
+  /** Follows the pointer until it is let go (`end`) or Esc takes the drag back (`cancel`). */
+  function follow(on: { move: (e: PointerEvent) => void; end: () => void; cancel: () => void }): void {
+    const doc = dom.root.ownerDocument;
+    const stop = () => {
+      doc.removeEventListener("pointermove", on.move);
+      doc.removeEventListener("pointerup", up);
+      doc.removeEventListener("pointercancel", cancel);
+      gesture = null;
+      setDragging(false);
+    };
+    const up = () => {
+      stop();
+      on.end();
+    };
+    const cancel = () => {
+      stop();
+      on.cancel();
+    };
+    doc.addEventListener("pointermove", on.move);
+    doc.addEventListener("pointerup", up);
+    doc.addEventListener("pointercancel", cancel);
+    gesture = { cancel };
+    setDragging(true);
+  }
+  /** Past the grid's edges (or over the lane names or the ruler) the view scrolls along.
+   * Answers the point within the view, on the canvas. */
+  function scrollAlong(e: PointerEvent): { x: number; y: number } {
+    const box = dom.scroller.getBoundingClientRect();
+    const zoom = box.width / dom.scroller.offsetWidth || 1;
+    const left = box.left + HEAD * zoom;
+    const top = box.top + RULER * zoom;
+    if (e.clientX > box.right) dom.scroller.scrollLeft += 18;
+    else if (e.clientX < left) dom.scroller.scrollLeft -= 18;
+    if (e.clientY > box.bottom) dom.scroller.scrollTop += 10;
+    else if (e.clientY < top) dom.scroller.scrollTop -= 10;
+    return canvasPoint(Math.min(Math.max(e.clientX, left), box.right - 1), Math.min(Math.max(e.clientY, top), box.bottom - 1));
+  }
+
+  /** A press on the canvas. A press without a drag is a click (press()), except in Paint, where
+   * the stroke starts at once. */
+  function onPress(event: PointerEvent): void {
+    const cell = (event.target as Element | null)?.closest?.<HTMLElement>(".drumgrid-cell");
+    if (event.button !== 0 || !cell || gesture) return;
+    const from = spotOf(cell);
+    if (!from) return;
+    presses++;
+    const info = (pressed = { cell, before: active(), done: false });
+    const how: Mode = mode();
+    if (how === "paint") startStroke(event, from, cell, info);
+    else if (event.altKey && startVelocity(event, from, info)) return;
+    else if (inSelection(from) && !event.shiftKey && startMove(event, from, info)) return;
+    else startSelect(from, info);
+  }
+
+  /** Whether the pointer is over the selection, where a drag moves it ("move"), or a drag moves
+   * or copies it now. */
+  const [grab, setGrab] = createSignal<"move" | "moving" | "copying" | undefined>();
+  function onOver(event: PointerEvent): void {
+    if (gesture) return;
+    const cell = event.type === "pointerleave" ? null : (event.target as Element | null)?.closest?.<HTMLElement>(".drumgrid-cell");
+    const spot = cell && mode() !== "paint" ? spotOf(cell) : null;
+    setGrab(spot && inSelection(spot) ? "move" : undefined);
+  }
+
+  /** A drag that starts in the selection moves its hits, with Ctrl (pressed at any time) a copy
+   * of them. Answers false if it holds none. */
+  function startMove(event: PointerEvent, from: Spot, info: { done: boolean }): boolean {
+    const box = selected()!;
+    if (hitsIn(box).length === 0) return false;
+    const doc = dom.root.ownerDocument;
+    let taken: ReturnType<typeof take> = null;
+    let to = from;
+    let copy = event.ctrlKey || event.metaKey;
+    let shown = "";
+    const update = () => {
+      const next = `${to.row}:${to.at}:${copy}`;
+      if (next === shown) return;
+      shown = next;
+      taken ??= take();
+      setGrab(copy ? "copying" : "moving");
+      const by = tileTicks(to.at).start - tileTicks(from.at).start;
+      if (taken) moveNear(taken, to.row - from.row, atOf(Math.max(0, taken.start + by)), copy);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Control" && e.key !== "Meta") return;
+      copy = e.type === "keydown";
+      if (info.done) update();
+    };
+    doc.addEventListener("keydown", onKey, true);
+    doc.addEventListener("keyup", onKey, true);
+    const stop = () => {
+      doc.removeEventListener("keydown", onKey, true);
+      doc.removeEventListener("keyup", onKey, true);
+      setGrab(undefined);
+    };
+    follow({
+      move(e) {
+        const at = spotAt(scrollAlong(e));
+        if (!at || (!info.done && at.row === from.row && at.at === from.at)) return;
+        info.done = true;
+        to = at;
+        copy = e.ctrlKey || e.metaKey;
+        update();
+      },
+      end() {
+        stop();
+        taken?.focusAlong();
+        void taken?.commit();
+      },
+      cancel() {
+        stop();
+        info.done = true;
+        taken?.cancel();
+      },
+    });
     return true;
   }
 
-  /** Set while a drag selected: the click at its end then does nothing. */
-  let dragged = false;
-  /** A press on a cell: a drag from there to another cell selects them (the view scrolls along
-   * at the edges); a press without a drag is a click (press()). */
-  function startSelect(event: PointerEvent): void {
-    const cell = (event.target as Element | null)?.closest?.<HTMLElement>(".drumgrid-cell");
-    if (event.button !== 0 || !cell) return;
-    const from = spotOf(cell);
-    if (!from) return;
-    // Before the press moves the focus: had this tile the focus, and which tile had it.
-    const doc0 = dom.root.ownerDocument;
-    pressed = { cell, focused: doc0.activeElement === cell, before: active() };
-    // Shift+press is a Shift+click (select from the focused tile), not the start of a drag.
-    if (event.shiftKey) return;
-    dragged = false;
-    const doc = dom.root.ownerDocument;
-    let last = from;
-    const move = (e: PointerEvent) => {
-      const box = dom.scroller.getBoundingClientRect();
-      const zoom = box.width / dom.scroller.offsetWidth || 1;
-      // Past the grid's edges (or over the lane names or the ruler) the view scrolls along.
-      if (e.clientX > box.right) dom.scroller.scrollLeft += 18;
-      else if (e.clientX < box.left + HEAD * zoom) dom.scroller.scrollLeft -= 18;
-      if (e.clientY > box.bottom) dom.scroller.scrollTop += 10;
-      else if (e.clientY < box.top + RULER * zoom) dom.scroller.scrollTop -= 10;
-      const under = doc.elementFromPoint(e.clientX, e.clientY)?.closest?.<HTMLElement>(".drumgrid-cell");
-      const at = under ? spotOf(under) : null;
-      if (at) last = at;
-      if (last.row !== from.row || last.at !== from.at) {
-        dragged = true;
-        setSelection({ anchor: from, head: last });
-      }
-    };
-    const end = () => {
-      doc.removeEventListener("pointermove", move);
-      doc.removeEventListener("pointerup", end);
-      doc.removeEventListener("pointercancel", end);
-      // A click only comes when the press and the release are on one element.
-      if (dragged) setTimeout(() => (dragged = false), 0);
-    };
-    doc.addEventListener("pointermove", move);
-    doc.addEventListener("pointerup", end);
-    doc.addEventListener("pointercancel", end);
+  /** A drag of the selection's right edge repeats it up to the pointer. */
+  function startRepeat(event: PointerEvent): void {
+    if (event.button !== 0 || gesture) return;
+    event.preventDefault();
+    presses++;
+    const taken = take();
+    if (!taken) return;
+    follow({
+      move(e) {
+        const x = scrollAlong(e).x;
+        const at = spotAt({ x, y: RULER + laneTops()[taken.box.r0]! + 1 });
+        if (at) taken.repeatTo(Math.max(taken.end, tileTicks(at.at).end));
+      },
+      end: () => void taken.commit(),
+      cancel: taken.cancel,
+    });
   }
 
-  return { write, press, louderBy, startSelect };
+  /** A drag to another tile selects from here to there. */
+  function startSelect(from: Spot, info: { done: boolean }): void {
+    const before = selection();
+    follow({
+      move(e) {
+        const at = spotAt(scrollAlong(e));
+        if (!at || (!info.done && at.row === from.row && at.at === from.at)) return;
+        info.done = true;
+        setSelection({ anchor: from, head: at });
+      },
+      end() {},
+      cancel() {
+        info.done = true;
+        setSelection(before);
+      },
+    });
+  }
+
+  /** Paint: the first tile says what the stroke does (add, or clear when it starts on a hit),
+   * every tile it passes gets that. */
+  function startStroke(event: PointerEvent, from: Spot, cell: HTMLElement, info: { done: boolean }): void {
+    info.done = true;
+    setSelection(null);
+    const list = lanes();
+    const start = fromAt(from.at);
+    select(cell, list[from.row]!, start.bar, start.step);
+    const kind = kindOf(event);
+    const loud = level();
+    const view = preview();
+    const seen = new Set<string>();
+    const areas: Area[] = [];
+    const add = (s: Spot | null) => {
+      const key = s && `${s.row}:${s.at}`;
+      if (!s || !key || seen.has(key)) return;
+      seen.add(key);
+      const where = fromAt(s.at);
+      areas.push(areaAt(list[s.row]!, where.bar, where.step));
+    };
+    const plan = () => {
+      const tiles = areas.flatMap((a) => tilesOf(a).slice(0, 1));
+      const op = opFor(kind, tiles[0]?.hits ?? []);
+      return tiles.flatMap((t) => tileChanges(op, t.lane, t.bar, t.cell, t.hits, loud));
+    };
+    add(from);
+    view.show(plan);
+    let last = canvasPoint(event.clientX, event.clientY);
+    follow({
+      move(e) {
+        const to = scrollAlong(e);
+        const count = areas.length;
+        // A fast stroke skips no tile between two moves.
+        const n = Math.max(1, Math.ceil(Math.hypot(to.x - last.x, to.y - last.y) / 3));
+        for (let k = 1; k <= n; k++) add(spotAt({ x: last.x + ((to.x - last.x) * k) / n, y: last.y + ((to.y - last.y) * k) / n }));
+        last = to;
+        if (areas.length > count) view.show(plan);
+      },
+      end: () => void view.commit({ bar: start.bar, ticks: layouts()[start.bar]?.cells[start.step]?.start ?? 0 }),
+      cancel: view.cancel,
+    });
+  }
+
+  /** Alt+drag up or down on a hit: louder or softer, the whole selection if the hit is in it.
+   * Answers false without a hit there. */
+  function startVelocity(event: PointerEvent, from: Spot, info: { done: boolean }): boolean {
+    if (hitsIn(boxOf(from)).length === 0) return false;
+    const area = areaOf(inSelection(from) ? selected()! : boxOf(from));
+    let view: ReturnType<typeof preview> | null = null;
+    follow({
+      move(e) {
+        const by = Math.trunc((event.clientY - e.clientY) / LEVEL_PX);
+        if (!view && by === 0) return;
+        info.done = true;
+        view ??= preview();
+        view.show(() => hitsOf(area).filter((h) => louder(h.dynamic, by) !== h.dynamic).map((h) => onHit(h, { dynamic: louder(h.dynamic, by) })));
+      },
+      end: () => void view?.commit(),
+      cancel() {
+        info.done = true;
+        view?.cancel();
+      },
+    });
+    return true;
+  }
+
+  /** Takes the drag under way back; false if there is none. */
+  function cancelGesture(): boolean {
+    if (!gesture) return false;
+    gesture.cancel();
+    return true;
+  }
+
+  return { press, toggle, onPress, onOver, grab, startRepeat, follow, cancelGesture, dragging, presses: () => presses };
 }
 
 export type PointerPart = ReturnType<typeof createPointer>;

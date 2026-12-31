@@ -93,6 +93,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
+      RUSTUP_TOOLCHAIN: nightly # instead of rust-toolchain.toml's
       RUSTFLAGS: -Zsanitizer=address
       RUSTDOCFLAGS: -Zsanitizer=address
       # The C++ of crates/amp instrumented too, by clang (the sanitizer runtime is LLVM's).
@@ -131,6 +132,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 45
     env:
+      RUSTUP_TOOLCHAIN: nightly # instead of rust-toolchain.toml's
       RUSTFLAGS: -Zsanitizer=address
     steps:
       - uses: actions/checkout@v5
@@ -158,6 +160,8 @@ jobs:
     if: ${{ !cancelled() && needs.changes.outputs.unsafe != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      RUSTUP_TOOLCHAIN: nightly # instead of rust-toolchain.toml's
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@nightly

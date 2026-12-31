@@ -28,6 +28,7 @@ use model::Score;
 
 use crate::api::{AudioExportStatus, rounded, to_json};
 use crate::plan::{Origin, Plan, mixer_for, tracks};
+use crate::replace::Replacing;
 use crate::{Error, PlayFrom, Player, Settings, Sound};
 
 /// Seconds an export goes on after the music's tail while something still sounds.
@@ -290,11 +291,15 @@ fn render(
 /// The files of an export: where they go and how they are written.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Target {
-    /// The mix's file; the files of the parts are named after it (`Song - 01 Guitar.wav`).
+    /// The mix's file, with its extension: it is written at exactly this path. The files of the
+    /// parts are named after it (`Song - 01 Guitar.wav`).
     pub path: PathBuf,
     pub options: io_audio::Options,
     /// The name of the metronome's file part (from the UI's message catalog).
     pub metronome_name: String,
+    /// The files the user has said may be replaced; any other that exists ends the export
+    /// before it renders ([`Error::Exist`]).
+    pub may_replace: Vec<PathBuf>,
 }
 
 /// The file of `part` for `target` in a score with these track names.
@@ -306,7 +311,7 @@ pub fn part_path(target: &Target, part: Part, names: &[String]) -> PathBuf {
         .map_or_else(|| "song".to_string(), |s| s.to_string_lossy().into_owned());
     let dir = target.path.parent().unwrap_or(Path::new(""));
     let name = match part {
-        Part::Mix => return target.path.with_extension(extension),
+        Part::Mix => return target.path.clone(),
         Part::Track(t) => {
             let width = names.len().to_string().len().max(2);
             let name = names.get(t).map(|n| n.trim()).unwrap_or_default();
@@ -338,8 +343,11 @@ pub fn file_safe(name: &str) -> String {
 struct Files<'a> {
     target: &'a Target,
     names: Vec<String>,
+    /// Files that are in the way.
+    exist: Vec<PathBuf>,
     writers: Vec<io_audio::Writer<std::io::BufWriter<std::fs::File>>>,
-    paths: Vec<PathBuf>,
+    /// After the writers: they are closed before the files of a failed export are removed.
+    replacing: Replacing,
 }
 
 impl Sink for Files<'_> {
@@ -348,11 +356,22 @@ impl Sink for Files<'_> {
             sample_rate,
             ..self.target.options
         };
-        for &part in parts {
-            let path = part_path(self.target, part, &self.names);
-            self.paths.push(path.clone());
-            let writer = io_audio::create(&path, &options)
-                .map_err(|e| format!("{}: {e}", path.display()))?;
+        let paths = parts
+            .iter()
+            .map(|&part| part_path(self.target, part, &self.names));
+        let paths: Vec<PathBuf> = paths.collect();
+        let asked = |path: &&PathBuf| self.target.may_replace.contains(path);
+        self.exist = (paths.iter())
+            .filter(|path| path.exists() && !asked(path))
+            .cloned()
+            .collect();
+        if !self.exist.is_empty() {
+            return Err("files exist".into());
+        }
+        for path in paths {
+            let said = |e: &dyn std::fmt::Display| format!("{}: {e}", path.display());
+            let temporary = self.replacing.add(path.clone()).map_err(|e| said(&e))?;
+            let writer = io_audio::create(&temporary, &options).map_err(|e| said(&e))?;
             self.writers.push(writer);
         }
         Ok(())
@@ -367,7 +386,8 @@ impl Sink for Files<'_> {
 }
 
 /// Exports `request` of `score` into files at `target` (see [`Player::export`]); returns the
-/// files written. Files of an export that failed or was cancelled are removed.
+/// files written. They replace files of their names only when all are complete: an export that
+/// failed or was cancelled leaves everything as it was.
 pub fn export_files(
     player: &mut Player,
     score: &Score,
@@ -379,27 +399,19 @@ pub fn export_files(
     let mut files = Files {
         target,
         names: score.tracks.iter().map(|t| t.name.clone()).collect(),
+        exist: Vec::new(),
         writers: Vec::new(),
-        paths: Vec::new(),
+        replacing: Replacing::default(),
     };
-    let result = player
-        .export(score, request, settings, progress, &mut files)
-        .and_then(|_| {
-            for writer in std::mem::take(&mut files.writers) {
-                writer.finish().map_err(|e| Error::Export(e.to_string()))?;
-            }
-            Ok(())
-        });
-    match result {
-        Ok(()) => Ok(files.paths),
-        Err(error) => {
-            drop(std::mem::take(&mut files.writers));
-            for path in &files.paths {
-                let _ = std::fs::remove_file(path);
-            }
-            Err(error)
-        }
+    let exported = player.export(score, request, settings, progress, &mut files);
+    if !files.exist.is_empty() {
+        return Err(Error::Exist(files.exist));
     }
+    exported?;
+    for writer in files.writers {
+        writer.finish().map_err(|e| Error::Export(e.to_string()))?;
+    }
+    files.replacing.finish(&|| progress.cancel.load(Relaxed))
 }
 
 /// What the UI asks for, from its parameters (the desktop app's command and the devserver's
@@ -447,14 +459,18 @@ pub fn request_from(
     Ok((request, options, name))
 }
 
-/// How a finished export ended: the files written, or why not.
-type Outcome = Option<Result<Vec<PathBuf>, String>>;
+/// How a finished export ended: the files written, or how the UI is told why not.
+type Outcome = Option<Result<Vec<PathBuf>, AudioExportStatus>>;
 
 /// An export that runs on a thread of its own, for the host's status and cancel commands.
 #[derive(Clone, Default)]
 pub struct Job {
     pub progress: std::sync::Arc<Progress>,
     outcome: std::sync::Arc<std::sync::Mutex<Outcome>>,
+}
+
+fn shown(files: &[PathBuf]) -> Vec<String> {
+    files.iter().map(|f| f.display().to_string()).collect()
 }
 
 impl Job {
@@ -466,8 +482,14 @@ impl Job {
     /// The export is over: these files were written, or why not.
     pub fn finish(&self, outcome: Result<Vec<PathBuf>, Error>) {
         let outcome = outcome.map_err(|e| match e {
-            Error::Cancelled => String::new(),
-            other => other.to_string(),
+            Error::Cancelled => AudioExportStatus::Cancelled,
+            Error::SongChanged => AudioExportStatus::SongChanged,
+            Error::Exist(files) => AudioExportStatus::Exist {
+                files: shown(&files),
+            },
+            other => AudioExportStatus::Failed {
+                error: other.to_string(),
+            },
         });
         if let Ok(mut slot) = self.outcome.lock() {
             *slot = Some(outcome);
@@ -491,8 +513,8 @@ impl Job {
     }
 
     /// How it goes, as JSON for the UI (an [`AudioExportStatus`]): `{"state":"running","progress":0.42}`,
-    /// `{"state":"done","files":["/music/Song.wav"]}`, `{"state":"failed","error":"…"}` or
-    /// `{"state":"cancelled"}`.
+    /// `{"state":"done","files":["/music/Song.wav"]}`, `{"state":"failed","error":"…"}`,
+    /// `{"state":"songChanged"}`, `{"state":"exist","files":["/music/Song.wav"]}` or `{"state":"cancelled"}`.
     pub fn status_json(&self) -> String {
         let outcome = self.outcome.lock().ok().and_then(|o| o.clone());
         to_json(&match outcome {
@@ -500,10 +522,9 @@ impl Job {
                 progress: rounded(self.progress.fraction(), 4),
             },
             Some(Ok(files)) => AudioExportStatus::Done {
-                files: files.iter().map(|f| f.display().to_string()).collect(),
+                files: shown(&files),
             },
-            Some(Err(error)) if error.is_empty() => AudioExportStatus::Cancelled,
-            Some(Err(error)) => AudioExportStatus::Failed { error },
+            Some(Err(why)) => why,
         })
     }
 }

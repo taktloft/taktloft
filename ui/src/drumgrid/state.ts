@@ -5,11 +5,28 @@
 // scroll position, the track choice and the session's triplet beats.
 
 import { createMemo, createSignal } from "solid-js";
-import type { DrumGrid as Grid, Inspection } from "../bridge/api";
+import type { DrumGrid as Grid, DynamicName, Inspection } from "../bridge/api";
 import type { ShowMessage } from "../messagestackview";
 import type { PanelProps } from "../shell/registry";
 import { api } from "./api";
+import type { Mode } from "./hits";
 import { type BarLayout, STEPS, STEP_W, TICKS, layoutBar } from "./model";
+
+const VELOCITY_LANE = "drumGridVelocityLane";
+function loadVelocityLane(): boolean {
+  try {
+    return localStorage.getItem(VELOCITY_LANE) === "true";
+  } catch {
+    return false;
+  }
+}
+function saveVelocityLane(on: boolean): void {
+  try {
+    localStorage.setItem(VELOCITY_LANE, String(on));
+  } catch {
+    // Only a preference: it still applies until the window closes.
+  }
+}
 
 export function createState(props: PanelProps) {
   /** The DOM elements the panel's JSX hands back (set by `ref`), for the code that works on them. */
@@ -33,9 +50,20 @@ export function createState(props: PanelProps) {
   const [scrollX, setScrollX] = createSignal(0);
   const [scrollY, setScrollY] = createSignal(0);
   const [viewWidth, setViewWidth] = createSignal(800);
+  /** The height of the grid's view and of the whole panel. */
+  const [viewHeight, setViewHeight] = createSignal(300);
+  const [panelHeight, setPanelHeight] = createSignal(300);
   const [cursor, setCursor] = createSignal<{ x: number; own: boolean } | null>(null);
   /** The cell with the tab stop: lane key, bar (of the grid), step. */
   const [active, setActive] = createSignal<{ lane: string; bar: number; step: number } | null>(null);
+
+  /** What the mouse does on the tiles, and the velocity of new hits. */
+  const [mode, setMode] = createSignal<Mode>("single");
+  const [level, setLevel] = createSignal<DynamicName>("mf");
+
+  /** Whether the velocity lane is shown (kept). */
+  const [velocityLane, setLaneShown] = createSignal(loadVelocityLane());
+  const toggleVelocityLane = () => saveVelocityLane(setLaneShown((on) => !on));
 
   const [picking, setPicking] = createSignal(false);
 
@@ -75,12 +103,11 @@ export function createState(props: PanelProps) {
     for (const [key, division] of entries) next.set(key, division);
     setSessionBeats(next);
   }
-  /** Each bar's tiles and beats. */
+  const bars = createMemo(() => grid()?.bars ?? []);
+  /** Each bar's tiles and beats (as they were while only hits change). */
   const layouts = createMemo((): BarLayout[] => {
-    const g = grid();
-    if (!g) return [];
     const map = sessionBeats();
-    return g.bars.map((bar) => layoutBar(bar, step()[1], (q) => map.get(beatKey(bar.id, q)), quarterW()));
+    return bars().map((bar) => layoutBar(bar, step()[1], (q) => map.get(beatKey(bar.id, q)), quarterW()));
   });
 
   /** What switching a beat did, or why it didn't, said in the message pop-ups (#715). */
@@ -107,10 +134,20 @@ export function createState(props: PanelProps) {
     setScrollY,
     viewWidth,
     setViewWidth,
+    viewHeight,
+    setViewHeight,
+    panelHeight,
+    setPanelHeight,
     setCursor,
     cursor,
     active,
     setActive,
+    mode,
+    setMode,
+    level,
+    setLevel,
+    velocityLane,
+    toggleVelocityLane,
     picking,
     setPicking,
     drumTracks,

@@ -52,6 +52,10 @@ export function whenIdle(work: () => void): () => void {
 interface SharedInspection {
   data: () => Inspection | null;
   users: number;
+  /** A change is on its way to the engine: what was asked before it is old. */
+  writing: () => void;
+  /** It is done, or was refused: the last one that is asks again. */
+  written: () => void;
   stop: () => void;
 }
 
@@ -89,6 +93,11 @@ export function useInspection(cursorOnly = false): () => Inspection | null {
         }
       };
       const single = singleSteps();
+      // Changes the engine still works on. An answer from before one of them would put its
+      // control back to its old state, so nothing is asked until all are done (#885).
+      let writes = 0;
+      // What is asked then is to be shown at once.
+      let atOnce = false;
       const later = () => {
         cancel?.();
         cancel = whenIdle(() => void reload());
@@ -98,6 +107,7 @@ export function useInspection(cursorOnly = false): () => Inspection | null {
       // went to another track), it is asked for again at once.
       const changed = () => {
         single(performance.now());
+        if (writes > 0) return;
         if (urgent) {
           cancel?.();
           return void reload(true);
@@ -114,8 +124,13 @@ export function useInspection(cursorOnly = false): () => Inspection | null {
       const onTarget = () => {
         const now = api.cursorAt()?.track ?? null;
         const alone = single(performance.now());
-        if (now === null || (now === track && !alone)) return later();
-        track = now;
+        const wait = now === null || (now === track && !alone);
+        if (now !== null) track = now;
+        if (writes > 0) {
+          atOnce ||= !wait;
+          return;
+        }
+        if (wait) return later();
         cancel?.();
         void reload(true);
       };
@@ -125,6 +140,20 @@ export function useInspection(cursorOnly = false): () => Inspection | null {
       return {
         data,
         users: 0,
+        writing: () => {
+          writes++;
+          cancel?.();
+          generation++;
+          atOnce ||= urgent;
+          urgent = false;
+        },
+        written: () => {
+          if (--writes > 0) return;
+          const now = atOnce;
+          atOnce = false;
+          if (now) void reload(true);
+          else later();
+        },
         stop: () => {
           cancel?.();
           offTarget();
@@ -150,12 +179,16 @@ export function useInspection(cursorOnly = false): () => Inspection | null {
 
 /** Makes a change; a refusal is shown as a message. Whether it was made. */
 export async function change(app: AppStore, changes: Changes, cursorOnly = false): Promise<boolean> {
+  const inspections = [...shared.values()];
+  for (const inspection of inspections) inspection.writing();
   try {
     await editorApi().set(changes, cursorOnly);
     return true;
   } catch (error) {
     if (error instanceof ProblemError) app.actions.showMessage(problemText(error.problem, error.detail), asWarning);
     else app.actions.showMessage(m.error({ message: String(error) }), asError);
+  } finally {
+    for (const inspection of inspections) inspection.written();
   }
   return false;
 }

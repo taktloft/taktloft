@@ -193,9 +193,21 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | Tasten | Was sie tun |
 |---|---|
 | <kbd>←</kbd>, <kbd>→</kbd>, <kbd>↑</kbd>, <kbd>↓</kbd> | Zwischen den Feldern des Rasters wechseln; auf dem Kopf einer Gruppe: ← klappt sie ein, → aus ([Mehr](/de/how-to/enter-drums/)) |
-| <kbd>Eingabe</kbd> | Einen Schlag setzen oder löschen (Umschalt: laut mit Akzent); auf dem Kopf einer Gruppe: sie ein- oder ausklappen ([Mehr](/de/how-to/enter-drums/)) |
+| <kbd>Eingabe</kbd> | Einen Schlag setzen oder löschen, oder die Auswahl füllen; auf dem Kopf einer Gruppe: sie ein- oder ausklappen ([Mehr](/de/how-to/enter-drums/)) |
+| <kbd>Umschalt</kbd>+<kbd>Eingabe</kbd> | Schlag mit Akzent, oder zurück zum normalen ([Mehr](/de/how-to/enter-drums/)) |
+| <kbd>Alt</kbd>+<kbd>Eingabe</kbd> | Ghost Note, oder zurück zum normalen Schlag ([Mehr](/de/how-to/enter-drums/)) |
 | <kbd>Bild ↑</kbd>, <kbd>Bild ↓</kbd> | Lauterer oder leiserer Schlag ([Mehr](/de/how-to/enter-drums/)) |
+| <kbd>1</kbd>, <kbd>…</kbd>, <kbd>8</kbd> | Lautstärke neuer Schläge und der fokussierten oder ausgewählten: ppp bis fff ([Mehr](/de/how-to/enter-drums/)) |
+| <kbd>V</kbd> | Auswählen: Die Maus wählt nur aus (gehalten: solange die Taste gedrückt ist) ([Mehr](/de/how-to/enter-drums/)) |
+| <kbd>N</kbd> | Einzeln: Ein Klick setzt einen Schlag, Ziehen wählt aus ([Mehr](/de/how-to/enter-drums/)) |
+| <kbd>P</kbd> | Malen: Ziehen setzt Schläge auf jede Kachel, über die es geht ([Mehr](/de/how-to/enter-drums/)) |
 | <kbd>Alt</kbd>+<kbd>↑</kbd>, <kbd>Alt</kbd>+<kbd>↓</kbd> | Die fokussierte Zeile innerhalb ihrer Gruppe oder die fokussierte Gruppe nach oben oder unten verschieben ([Mehr](/de/how-to/enter-drums/)) |
+| <kbd>Alt</kbd>+<kbd>←</kbd>, <kbd>Alt</kbd>+<kbd>→</kbd>, <kbd>Alt</kbd>+<kbd>↑</kbd>, <kbd>Alt</kbd>+<kbd>↓</kbd> | Die ausgewählten Schläge oder den fokussierten um eine Spur oder ein Feld verschieben ([Mehr](/de/how-to/enter-drums/)) |
+| <kbd>Strg</kbd>+<kbd>D</kbd> | Die Auswahl direkt danach wiederholen ([Mehr](/de/how-to/enter-drums/)) |
+| <kbd>F</kbd> | Die Auswahl füllen: jedes Feld oder jedes 2., 3. oder 4. ([Mehr](/de/how-to/enter-drums/)) |
+| <kbd>D</kbd> | Den Lautstärkeverlauf der Auswahl formen ([Mehr](/de/how-to/enter-drums/)) |
+| <kbd>Strg</kbd>+<kbd>←</kbd>, <kbd>Strg</kbd>+<kbd>→</kbd>, <kbd>Strg</kbd>+<kbd>↑</kbd>, <kbd>Strg</kbd>+<kbd>↓</kbd> | Zur nächsten Kategorie oder zum nächsten Takt ([Mehr](/de/how-to/enter-drums/)) |
+| <kbd>C</kbd>, <kbd>R</kbd>, <kbd>H</kbd>, <kbd>J</kbd>, <kbd>U</kbd>, <kbd>I</kbd>, <kbd>O</kbd>, <kbd>S</kbd>, <kbd>K</kbd> | Einen Schlag einer Trommel zur Zeit des fokussierten Felds setzen: Crash, Ride, Hi-Hat, offene Hi-Hat, Toms, Snare, Kick ([Mehr](/de/how-to/enter-drums/)) |
 | <kbd>Umschalt</kbd>+<kbd>←</kbd>, <kbd>Umschalt</kbd>+<kbd>→</kbd>, <kbd>Umschalt</kbd>+<kbd>↑</kbd>, <kbd>Umschalt</kbd>+<kbd>↓</kbd> | Zellen auswählen ([Mehr](/de/how-to/enter-drums/)) |
 | <kbd>Strg</kbd>+<kbd>A</kbd> | Das ganze Raster auswählen ([Mehr](/de/how-to/enter-drums/)) |
 | <kbd>Strg</kbd>+<kbd>C</kbd> | Die ausgewählten Schläge kopieren ([Mehr](/de/how-to/enter-drums/)) |

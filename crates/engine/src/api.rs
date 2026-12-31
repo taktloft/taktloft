@@ -666,6 +666,11 @@ pub struct Changes {
 pub struct InspectorSet {
     pub target: Target,
     pub set: Changes,
+    /// The song's revision the changes were worked out from, if they were: if the song has changed
+    /// since, they are refused (issue #904).
+    #[serde(default)]
+    #[ts(as = "Option<f64>", optional)]
+    pub revision: Option<u64>,
 }
 
 /// A field that can be absent (leave it), `null` (clear it) or a value.
@@ -695,17 +700,32 @@ pub struct HitSet {
     pub dynamic: String,
     #[serde(default)]
     pub accent: bool,
+    #[serde(default)]
+    pub ghost: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(optional_fields = nullable)]
 pub struct DrumGridSet {
+    /// The song's revision the change was worked out from ([`DrumGrid::revision`]): if the song has
+    /// changed since, the write is refused (issue #901).
+    #[serde(default)]
+    #[ts(as = "f64")]
+    pub revision: Option<u64>,
+    /// The voice whose hit this changes, if it has one there.
+    #[serde(default)]
+    pub voice: Option<u8>,
     pub track: IdText,
     pub bar: IdText,
     pub step: [u32; 2],
     pub index: u32,
     pub piece: u16,
+    /// The sound's MIDI note as the client knows it: where the kit has another sound at `piece`
+    /// by now (an undo took one out), the hit goes to the kit's piece on this note, else as
+    /// `addPiece`.
+    #[serde(default)]
+    pub midi: Option<u8>,
     /// `null` clears the hit.
     #[serde(default)]
     pub hit: Option<HitSet>,
@@ -723,6 +743,11 @@ pub struct DrumGridSet {
 #[derive(Clone, Debug, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct DrumGridWrite {
+    /// The song's revision the change was worked out from ([`DrumGrid::revision`]): if the song has
+    /// changed since, the write is refused (issue #901).
+    #[serde(default)]
+    #[ts(as = "f64")]
+    pub revision: Option<u64>,
     pub track: IdText,
     pub step: [u32; 2],
     pub hits: Vec<HitWrite>,
@@ -730,6 +755,22 @@ pub struct DrumGridWrite {
     #[serde(default)]
     #[ts(as = "Option<Vec<BeatDivision>>", optional)]
     pub beats: Vec<BeatDivision>,
+    /// All or nothing: a hit that can't be written refuses the whole write (hits that move are
+    /// cleared where they were, so none may get lost).
+    #[serde(default)]
+    #[ts(as = "Option<bool>", optional)]
+    pub whole: bool,
+}
+
+/// A hit of the grid as the song has it before a write: `at` is its time in the bar, in whole
+/// notes.
+#[derive(Clone, Debug, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct HitFrom {
+    pub bar: IdText,
+    pub at: [u32; 2],
+    pub piece: u16,
+    pub voice: u8,
 }
 
 /// A beat (a quarter note) of a bar divided anew: `division` 3 or 6 (eighth or 16th
@@ -754,9 +795,15 @@ fn sixteenth() -> [u32; 2] {
 #[serde(rename_all = "camelCase")]
 #[ts(optional_fields = nullable)]
 pub struct HitWrite {
+    /// The voice whose hit this changes, if it has one there; with `from`, the voice it is
+    /// written in.
+    #[serde(default)]
+    pub voice: Option<u8>,
     pub bar: IdText,
     pub index: u32,
     pub piece: u16,
+    #[serde(default)]
+    pub midi: Option<u8>,
     #[serde(default)]
     pub hit: Option<HitSet>,
     #[serde(default)]
@@ -766,6 +813,10 @@ pub struct HitWrite {
     pub step: Option<[u32; 2]>,
     #[serde(default)]
     pub span: Option<[u32; 2]>,
+    /// The hit this one is moved or copied from: it has everything that one's note has (a heavy
+    /// accent, let ring …), with the dynamic, accent and ghost of `hit`.
+    #[serde(default)]
+    pub from: Option<HitFrom>,
 }
 
 // ---- Names ---------------------------------------------------------------------------------------

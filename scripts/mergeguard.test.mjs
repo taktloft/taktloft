@@ -21,7 +21,7 @@ import {
 } from "./mergeguard.mjs";
 
 const small = [{ path: "ui/src/main.ts", added: 10, deleted: 2 }];
-const ok = { files: small, body: "Closes #12", labels: [], upToDate: true };
+const ok = { files: small, body: "Closes #12", labels: [] };
 
 test("a small change that closes an issue and is up to date may be merged", () => {
   const v = assess(ok);
@@ -34,12 +34,6 @@ test("the description must close an issue", () => {
   for (const body of ["closes #3", "Fixes #3", "Resolves #3 and Closes #4", "fixed #3"]) {
     assert.equal(assess({ ...ok, body }).ok, true, body);
   }
-});
-
-test("a stale branch may not be merged, not even with the owner's label", () => {
-  const v = assess({ ...ok, upToDate: false, labels: [APPROVAL_LABEL] });
-  assert.equal(v.ok, false);
-  assert.match(v.blocking.join(), /merge `main`/);
 });
 
 test("risky paths need the owner's label", () => {

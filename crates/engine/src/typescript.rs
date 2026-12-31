@@ -453,6 +453,7 @@ fn api() -> String {
     decl::<DrumGridSet>(&mut out, &cfg);
     decl::<HitWrite>(&mut out, &cfg);
     decl::<BeatDivision>(&mut out, &cfg);
+    decl::<HitFrom>(&mut out, &cfg);
     decl::<DrumGridWrite>(&mut out, &cfg);
 
     out.push_str("\n// ---- Answers (crates/engine/src/api/reads.rs) ----\n");

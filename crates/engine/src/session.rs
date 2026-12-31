@@ -4,6 +4,7 @@
 //! The state of the song as a file and a session: unsaved changes, the journal, blobs, native
 //! extras, and the mixer settings the engine keeps for the player.
 
+use crate::edit::Problem;
 use crate::{Engine, Error, JournalEvent, NativeExtras};
 
 /// Which sounds, chains and levels of the mixer changed ([`Engine::take_mixer_changed`]); a track can
@@ -32,6 +33,16 @@ impl Engine {
     /// Counts the changes made since the song was opened ([`Engine::mark_saved`]).
     pub fn revision(&self) -> u64 {
         self.revision
+    }
+
+    /// Refuses a change worked out from an older state of the song (issues #901, #904).
+    pub(crate) fn unchanged_since(&self, revision: Option<u64>) -> Result<(), Error> {
+        match revision {
+            Some(known) if known != self.revision() => {
+                Err(Error::Rejected(Problem::SongChanged, String::new()))
+            }
+            _ => Ok(()),
+        }
     }
 
     /// The song was saved as of `revision` (from [`Engine::revision`], taken when the save

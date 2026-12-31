@@ -316,8 +316,8 @@ machine (Windows 11, Ryzen 7 3800X, RTX 2070 SUPER); details in ADRs 0001–0005
 
 Play → first sound was raised from 50 to 75 ms by the owner (2026-11-17): it includes the
 driver's latency. The guitar engine costs about 3 % of a block for 16 tracks, a NAM capture 7 %
-(C++ core). **Performance CI** (#174) measures each pull
-request and its base in turns (`scripts/perf.mjs`) and fails on a clear slowdown.
+(C++ core). **Performance CI** (#174) measures `main`
+nightly against the last tested one (`scripts/perf.mjs`).
 
 ---
 
@@ -334,7 +334,8 @@ says `Closes #n`. Label rules, earlier milestone names, the board:
 
 **Windows** first (manual sessions on the test machine; signing #250), **Linux** the dev machine,
 **macOS** later (#291). **CI runs on every pull request** (Linux checks, Windows tests; exe and
-AppImage to try), nightly on `main` (#536).
+AppImage to try) and merge (#893), nightly on `main` (#536; slow checks
+only there, #869).
 
 ### 18.1 Documentation (decided 2026-11-09)
 **A user-facing change is not done until the handbook describes it**, in the same commit or pull

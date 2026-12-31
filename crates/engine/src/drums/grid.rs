@@ -9,24 +9,50 @@ use document::{Op, TrackProperty, VoiceRef};
 use model::{DrumGroup, NotePitch, articulation};
 use timing::Rational;
 
+use super::carry::{carry, effects_of};
 use super::cells::{add_sound, clear_span, divide_beat, sound_becomes_piece, write_cell};
 use super::fill::pulse_of;
 use super::{
-    VoiceChoice, drum_staff, lane_json, quotient, step_of, triplets, velocity, voice_beats,
+    Hit, VoiceChoice, drum_staff, lane_json, quotient, step_of, triplets, velocity, voice_beats,
     voice_slots, voice_with_hit,
 };
 use crate::api::{
     DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, GridBar, GridBeat, GridHit, GridPiece,
-    GridSound, dynamic_name, parse, parse_dynamic,
+    GridSound, dynamic_name, parse,
 };
 use crate::protocol::Extras;
 use crate::{Engine, Error, micros, to_json};
+
+/// The kit's piece on the General MIDI note `midi`.
+fn piece_of(kit: &[model::DrumPiece], midi: u8) -> Option<u16> {
+    let k = kit.iter().position(|p| p.midi_note == midi)?;
+    u16::try_from(k).ok()
+}
+
+/// The kit piece a hit is for and the sound to add, from the piece's number and the note `midi`
+/// the client knows: the kit may have changed since it read the grid (issue #890).
+fn settled(
+    kit: &[model::DrumPiece],
+    piece: u16,
+    midi: Option<u8>,
+    add_piece: Option<u8>,
+) -> (u16, Option<u8>) {
+    match midi {
+        Some(midi)
+            if add_piece.is_none()
+                && kit.get(usize::from(piece)).map(|p| p.midi_note) != Some(midi) =>
+        {
+            piece_of(kit, midi).map_or((piece, Some(midi)), |k| (k, None))
+        }
+        _ => (piece, add_piece),
+    }
+}
 
 impl Engine {
     /// The hits of a drum track on a grid, for the bars `first_bar` to `first_bar + bars`:
     /// `{"pieces": […], "more": […], "lanes": […] | null, "bars": [{"id", "index", "steps",
     /// "timeSignature", "division"}], "beats": [{"bar", "id", "start", "end"}], "hits": [{"bar",
-    /// "at", "step", "piece", "dynamic", "accent", "note"}], "offGrid": n}` (`bar` counts from
+    /// "at", "step", "piece", "dynamic", "accent", "ghost", "note"}], "offGrid": n}` (`bar` counts from
     /// the first bar of the request). A bar's `division` says what each of its beats (quarter
     /// notes) holds: 0 nothing off the beat, 1 straight notes, 3 or 6 a triplet (issue #338);
     /// empty for bars in eighths (6/8 …). A hit's `at` is where it is in its bar, in whole notes
@@ -112,6 +138,7 @@ impl Engine {
                         accent: note.effects.accent_flags
                             & (articulation::ACCENT | articulation::HEAVY_ACCENT)
                             != 0,
+                        ghost: note.effects.ghost,
                         note: note.id.to_string(),
                     });
                 }
@@ -162,6 +189,7 @@ impl Engine {
             .map(|lanes| lanes.collapsed.iter().map(|g| g.name()).collect())
             .unwrap_or_default();
         Ok(to_json(&DrumGrid {
+            revision: self.revision(),
             pieces,
             more,
             lanes,
@@ -176,13 +204,10 @@ impl Engine {
     /// Sets (with its velocity) or clears one hit of the grid and answers with the update.
     pub fn drum_grid_set(&mut self, request: &str) -> Result<Vec<u8>, Error> {
         let started = Instant::now();
-        let request: DrumGridSet = parse(request)?;
+        let mut request: DrumGridSet = parse(request)?;
+        self.unchanged_since(request.revision)?;
         let step = step_of(request.step)?;
-        let hit = request
-            .hit
-            .as_ref()
-            .map(|h| parse_dynamic(&h.dynamic).map(|d| (d, h.accent)))
-            .transpose()?;
+        let hit = request.hit.as_ref().map(Hit::of).transpose()?;
         let track_id = request.track.id()?;
         let bar_id = request.bar.id()?;
         let score = self.document.score();
@@ -207,15 +232,27 @@ impl Engine {
             .ok_or(crate::not_found("track", track_id))?
             .instrument
             .drum_pieces;
+        (request.piece, request.add_piece) =
+            settled(kit, request.piece, request.midi, request.add_piece);
+        // A sound that joined the kit since the grid was read (quick clicks on its lane).
+        if let Some(k) = request.add_piece.and_then(|midi| piece_of(kit, midi)) {
+            request.piece = k;
+            request.add_piece = None;
+        }
+        if request.add_piece.is_none() && usize::from(request.piece) >= kit.len() {
+            return Err(Error::Request("the kit has no such sound".into()));
+        }
         // The voice that has the hit, else the one new hits of the sound go into (#312).
         let slot = match request.add_piece {
             Some(midi) => VoiceChoice::of(score, staff, kit).voice_for(None, midi),
-            None => voice_with_hit(entry.bar, request.piece, at).unwrap_or_else(|| {
-                let midi = kit
-                    .get(usize::from(request.piece))
-                    .map_or(0, |p| p.midi_note);
-                VoiceChoice::of(score, staff, kit).voice_for(Some(request.piece), midi)
-            }),
+            None => {
+                voice_with_hit(entry.bar, request.piece, at, request.voice).unwrap_or_else(|| {
+                    let midi = kit
+                        .get(usize::from(request.piece))
+                        .map_or(0, |p| p.midi_note);
+                    VoiceChoice::of(score, staff, kit).voice_for(Some(request.piece), midi)
+                })
+            }
         };
         let beats = voice_beats(entry.bar, slot);
         let voice = VoiceRef {
@@ -223,9 +260,12 @@ impl Engine {
             bar: bar_id,
             voice: slot,
         };
+        // A hit to clear whose sound has left the kit since the grid was read went with it.
+        let gone = hit.is_none() && request.midi.is_some() && request.add_piece.is_some();
         // A sound the kit lacks joins it, in the same undo step as the hit.
         let added = match request.add_piece {
             None => None,
+            Some(_) if gone => None,
             Some(midi) => {
                 let gm = model::drums::gm_piece_for(midi)
                     .map(|k| model::drums::gm_kit().swap_remove(k))
@@ -263,6 +303,7 @@ impl Engine {
         let result = self.document.group(|doc| {
             // The hit first: a refusal comes before any write, so the kit stays as it was.
             let written = match span {
+                _ if gone => Ok(()),
                 Some(span) if hit.is_none() => {
                     clear_span(doc, track_id, bar_id, (at, span), step, request.piece)
                 }
@@ -328,28 +369,35 @@ impl Engine {
     pub fn drum_grid_write(&mut self, request: &str) -> Result<Vec<u8>, Error> {
         let started = Instant::now();
         let request: DrumGridWrite = parse(request)?;
+        self.unchanged_since(request.revision)?;
         let step = step_of(request.step)?;
         let track_id = request.track.id()?;
         drum_staff(self.document.score(), track_id)?;
         let mut writes = Vec::with_capacity(request.hits.len());
         for item in &request.hits {
-            let hit = item
-                .hit
-                .as_ref()
-                .map(|h| parse_dynamic(&h.dynamic).map(|d| (d, h.accent)))
-                .transpose()?;
+            let hit = item.hit.as_ref().map(Hit::of).transpose()?;
             let own = item.step.map(step_of).transpose()?.unwrap_or(step);
             let span = item.span.map(step_of).transpose()?;
             writes.push((
                 item.bar.id()?,
                 item.index,
-                item.piece,
+                (item.piece, item.midi),
                 hit,
                 item.add_piece,
                 own,
                 span,
+                item.voice,
             ));
         }
+        // What the notes of moved hits have, before anything is written.
+        let carried = request
+            .hits
+            .iter()
+            .map(|item| match &item.from {
+                Some(from) => effects_of(self.document.score(), track_id, from),
+                None => Ok(None),
+            })
+            .collect::<Result<Vec<_>, Error>>()?;
         // Beats divided anew (issue #338, point 8): checked on the song before anything is
         // written, so a refusal changes nothing.
         let mut divisions = Vec::with_capacity(request.beats.len());
@@ -383,13 +431,15 @@ impl Engine {
                 .map_or(&[][..], |t| &t.instrument.drum_pieces[..]);
             VoiceChoice::of(score, staff, kit)
         };
-        let result = self.document.group(|doc| {
+        let result = self.document.group_or_nothing(|doc| -> Result<(), Error> {
             for &(bar_id, start, division, straight) in &divisions {
                 divide_beat(doc, track_id, bar_id, start, division, straight)?;
             }
             // The kit piece each new sound got in this write.
             let mut added: Vec<(u8, u16)> = Vec::new();
-            for &(bar_id, index, piece, hit, add_piece, step, span) in &writes {
+            for (&(bar_id, index, (piece, midi), hit, add_piece, step, span, wanted), carried) in
+                writes.iter().zip(&carried)
+            {
                 let score = doc.score();
                 let Ok(staff) = drum_staff(score, track_id) else {
                     continue;
@@ -406,12 +456,29 @@ impl Engine {
                 let pulse = pulse_of(&entry.time_signature);
                 let at = Rational::new(i64::from(index), 1) * step;
                 if at >= length {
+                    if request.whole {
+                        return Err(Error::Request("that step is outside the bar".into()));
+                    }
                     continue;
                 }
                 let Some(track) = score.tracks.iter().find(|t| t.id == track_id) else {
                     continue;
                 };
                 let kit = &track.instrument.drum_pieces;
+                let (piece, add_piece) = settled(kit, piece, midi, add_piece);
+                if add_piece.is_none() && usize::from(piece) >= kit.len() {
+                    if request.whole {
+                        return Err(Error::Request("the kit has no such sound".into()));
+                    }
+                    continue;
+                }
+                // A sound that joined the kit since the grid was read counts as added.
+                if let Some(midi) = add_piece
+                    && let Some(k) = piece_of(kit, midi)
+                    && !added.iter().any(|(m, _)| *m == midi)
+                {
+                    added.push((midi, k));
+                }
                 // A new sound: its piece if this write added it already, else the next index.
                 let mut new_sound = None;
                 let piece = match add_piece {
@@ -429,13 +496,16 @@ impl Engine {
                     },
                 };
                 let slot = match (new_sound, add_piece) {
+                    _ if wanted.is_some() && carried.is_some() => wanted.unwrap_or_default(),
                     (Some((midi, _)), _) => choice.voice_for(None, midi),
-                    (None, Some(midi)) => voice_with_hit(entry.bar, piece, at)
+                    (None, Some(midi)) => voice_with_hit(entry.bar, piece, at, wanted)
                         .unwrap_or_else(|| choice.voice_for(None, midi)),
-                    (None, None) => voice_with_hit(entry.bar, piece, at).unwrap_or_else(|| {
-                        let midi = kit.get(usize::from(piece)).map_or(0, |p| p.midi_note);
-                        choice.voice_for(Some(piece), midi)
-                    }),
+                    (None, None) => {
+                        voice_with_hit(entry.bar, piece, at, wanted).unwrap_or_else(|| {
+                            let midi = kit.get(usize::from(piece)).map_or(0, |p| p.midi_note);
+                            choice.voice_for(Some(piece), midi)
+                        })
+                    }
                 };
                 let beats = voice_beats(entry.bar, slot);
                 let voice = VoiceRef {
@@ -462,8 +532,12 @@ impl Engine {
                 };
                 match written {
                     Ok(()) => {}
-                    Err(Error::Document(error)) => return Err(error),
+                    Err(error @ Error::Document(_)) => return Err(error),
+                    Err(error) if request.whole => return Err(error),
                     Err(_) => continue,
+                }
+                if let (Some(hit), Some(effects)) = (hit, carried) {
+                    carry(doc, track_id, voice, (piece, at), hit.onto(effects))?;
                 }
                 if let Some((midi, k)) = new_sound {
                     add_sound(doc, track_id, midi, k)?;

@@ -10,6 +10,7 @@ import { Icon } from "../icon";
 import type { Ctx } from "./context";
 import { DrumInstrument } from "./instrument";
 import { LanePicker } from "./lanepicker";
+import { Modes } from "./modes";
 import { STEPS, straightOf } from "./model";
 import { TripletMenu } from "./tripletmenu";
 
@@ -28,7 +29,7 @@ export function Toolbar(args: { ctx: Ctx }) {
     groups,
     offers,
     addLane,
-    setCollapsed,
+    collapseAll,
     tabStop,
     focusCell,
     targetDivision,
@@ -57,6 +58,7 @@ export function Toolbar(args: { ctx: Ctx }) {
         </span>
       </Show>
       <DrumInstrument ctx={args.ctx} />
+      <Modes ctx={args.ctx} />
       <button
         type="button"
         class="grid-control"
@@ -118,7 +120,7 @@ export function Toolbar(args: { ctx: Ctx }) {
           title={m.drumGridCollapseAll()}
           aria-label={m.drumGridCollapseAll()}
           disabled={groups().every((g) => g.collapsed)}
-          onClick={() => setCollapsed(groups().map((g) => g.id))}
+          onClick={() => collapseAll(true)}
         >
           <Icon name="chevrons-down-up" />
         </button>
@@ -128,7 +130,7 @@ export function Toolbar(args: { ctx: Ctx }) {
           title={m.drumGridExpandAll()}
           aria-label={m.drumGridExpandAll()}
           disabled={groups().every((g) => !g.collapsed)}
-          onClick={() => setCollapsed([])}
+          onClick={() => collapseAll(false)}
         >
           <Icon name="chevrons-up-down" />
         </button>
@@ -156,6 +158,18 @@ export function Toolbar(args: { ctx: Ctx }) {
           </span>
           {m.drumGridTriplet()}
           <kbd>T</kbd>
+        </button>
+      </Show>
+      <Show when={grid()}>
+        <button
+          type="button"
+          class="grid-control"
+          data-velocity-lane
+          title={m.drumGridVelocityLaneTooltip()}
+          aria-pressed={args.ctx.velocityLane()}
+          onClick={() => args.ctx.toggleVelocityLane()}
+        >
+          {m.drumGridVelocityLane()}
         </button>
       </Show>
       <Show when={menuAt()}>

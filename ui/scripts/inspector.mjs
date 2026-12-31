@@ -301,7 +301,82 @@ await page.keyboard.press("Escape");
     page
       .waitForFunction(([s, v]) => document.querySelector(`.inspector-section[data-section="bar.groove"] ${s}`)?.value === v, [selector, value], { timeout: 4000 })
       .then(() => true, () => false);
-  await groove.getByLabel("Give the section a groove").check();
+  // An answer from before the change must not put the box back while the engine still works on
+  // the change (#885). So the box is ticked while an inspection is on its way, and the change
+  // waits until that answer has been shown. The first arrow key ends the selection, which
+  // shows the Note tab; Shift+F2 is the Bar tab.
+  const barTab = async () => {
+    await page.evaluate(() => document.getElementById("score").focus());
+    await key("ArrowRight");
+    await page.locator('[data-section="note.tiles"]').waitFor({ timeout: 3000 });
+    await key("Shift+F2");
+    await page.evaluate(() => document.getElementById("score").focus());
+    await openFold("bar.groove");
+    await groove.getByLabel("Give the section a groove").waitFor({ timeout: 3000 });
+    await page.waitForTimeout(500);
+  };
+  await barTab();
+  // Nor may an answer from between two changes, or for a cursor that moves meanwhile: the
+  // changes take long here, so the groove's is made while the one before it isn't done (it is
+  // sent after that one).
+  const pickup = page.getByLabel("Pickup bar", { exact: true });
+  for (const meanwhile of ["another change", "a cursor move"]) {
+    const two = meanwhile === "another change";
+    let sent = 0;
+    await page.route("**/api/inspect/set", async (route) => {
+      sent++;
+      await new Promise((done) => setTimeout(done, two ? 700 : 1200));
+      await route.continue().catch(() => {});
+    });
+    if (two) await pickup.click();
+    await groove.getByLabel("Give the section a groove").evaluate((box) => {
+      box.click();
+      window.wentBack = false;
+      const watch = () => {
+        window.wentBack ||= !box.checked || !box.isConnected;
+        window.watching = requestAnimationFrame(watch);
+      };
+      watch();
+      document.getElementById("score").focus();
+    });
+    await page.waitForTimeout(200);
+    if (!two) await page.keyboard.press("ArrowRight");
+    await page.waitForTimeout(2000);
+    const back = await page.evaluate(() => (cancelAnimationFrame(window.watching), window.wentBack));
+    await page.unroute("**/api/inspect/set");
+    check(`a ticked box stays ticked, with ${meanwhile} meanwhile`, !back && sent === (two ? 2 : 1) && (await barInfo()).groove !== null, { back, sent });
+    for (let k = 0; k < (two ? 2 : 1); k++) await key("Control+z");
+    await groove.locator("select").first().waitFor({ state: "detached", timeout: 3000 }).catch(() => {});
+    // The undo selected the bar (#863).
+    await barTab();
+  }
+  let answered;
+  const shown = new Promise((done) => (answered = done));
+  await page.route("**/api/inspect", async (route) => {
+    const response = await route.fetch();
+    await new Promise((done) => setTimeout(done, 200));
+    await route.fulfill({ response }).catch(() => {});
+    setTimeout(answered, 300);
+  });
+  await page.route("**/api/inspect/set", async (route) => {
+    await shown;
+    await route.continue().catch(() => {});
+  });
+  const asked = page.waitForRequest("**/api/inspect");
+  await page.keyboard.press("ArrowRight");
+  await asked;
+  const wentBack = await groove.getByLabel("Give the section a groove").evaluate(async (box) => {
+    box.click();
+    const end = performance.now() + 1500;
+    while (performance.now() < end) {
+      if (!box.checked || !box.isConnected) return true;
+      await new Promise((done) => requestAnimationFrame(done));
+    }
+    return false;
+  });
+  await page.unroute("**/api/inspect");
+  await page.unroute("**/api/inspect/set");
+  check("a ticked box stays ticked while the change is made", !wentBack);
   await settle();
   check("switching it on gives the triplet swing", (await barInfo()).groove?.swingPermille === 667 && (await barInfo()).groove.grid === "eighth", (await barInfo()).groove);
   check("the controls appear", await shows("select", "eighth"));
@@ -382,15 +457,15 @@ await settle();
 await page.waitForFunction((p) => document.querySelector(`.drumgrid-cell[data-lane="${p}"][data-step="5"]`)?.getAttribute("aria-pressed") === "true", lane, { timeout: 5000 });
 check("clicking a cell sets a hit: the staff has one more note", (await countBeats()) === beatsBefore + 1, [beatsBefore, await countBeats()]);
 const hit = page.locator(`.drumgrid-cell[data-lane="${lane}"][data-bar="0"][data-step="5"]`);
-// A hit's title reads "<lane>: <dynamic>", with " >" after it for an accent.
-const dynamicOf = (title) => title?.replace(/^.*?: /, "").replace(/ >$/, "");
+// A hit's title reads "<lane>: <dynamic>", with ", accent" after it for one.
+const dynamicOf = (title) => title?.replace(/^.*?: /, "").replace(/, accent$/, "");
 check("at mf", dynamicOf(await hit.getAttribute("title")) === "mf");
 await hit.click({ modifiers: ["Shift"] });
 await page.waitForFunction((p) => document.querySelector(`.drumgrid-cell[data-lane="${p}"][data-step="5"]`)?.getAttribute("data-accent") === "true", lane, { timeout: 5000 });
 check("shift+click: loud with accent", dynamicOf(await hit.getAttribute("title")) === "f" && (await hit.getAttribute("data-accent")) === "true");
 await hit.focus();
 await page.keyboard.press("PageUp");
-await page.waitForFunction((p) => document.querySelector(`.drumgrid-cell[data-lane="${p}"][data-step="5"]`)?.getAttribute("title")?.replace(/^.*?: /, "").replace(/ >$/, "") === "ff", lane, { timeout: 5000 });
+await page.waitForFunction((p) => document.querySelector(`.drumgrid-cell[data-lane="${p}"][data-step="5"]`)?.getAttribute("title")?.replace(/^.*?: /, "").replace(/, accent$/, "") === "ff", lane, { timeout: 5000 });
 check("PageUp makes it louder", dynamicOf(await hit.getAttribute("title")) === "ff");
 await key("Control+z").catch(() => undefined);
 await page.locator(`.drumgrid-cell[data-lane="${lane}"][data-bar="0"][data-step="5"]`).focus();
@@ -408,6 +483,8 @@ check("clicking a set cell clears it", true);
   await settle();
   const trackIndex = (await page.evaluate(() => window.taktloft.app.state.song.tracks.length)) - 1;
   await page.evaluate((t) => window.taktloft.editorApi.goTo(t, 0), trackIndex);
+  // From the Note tab: that the Bar tab comes shows that the panel has seen the selection.
+  await page.click('.edit-tabs [data-tab="note"]');
   await page.evaluate(() => window.taktloft.view.selectBars(0, 1));
   await settle();
   await openFold("bar.meter");

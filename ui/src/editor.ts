@@ -6,6 +6,7 @@
 // Guitar Pro rules (crates/engine/src/edit); this file only says what was asked, at the cursor
 // or on the selection.
 
+import { SONG_CHANGED } from "./bridge/api";
 import { type Action, commandById, digitOf, type Resolved, resolve } from "./input";
 import { m } from "./i18n";
 import { installPasteSpecial } from "./pastespecial";
@@ -210,6 +211,8 @@ export function problemText(code: number, detail: string): string {
       return m.problemSimileRegion();
     case 38:
       return m.problemKeyboardOnly();
+    case SONG_CHANGED:
+      return m.problemSongChanged();
     default:
       return m.problemUnknown({ code: String(code) });
   }

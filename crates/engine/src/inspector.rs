@@ -227,6 +227,7 @@ impl Engine {
     pub fn inspect_set(&mut self, request: &str) -> Result<Vec<u8>, Error> {
         let started = Instant::now();
         let request: InspectorSet = parse(request)?;
+        self.unchanged_since(request.revision)?;
         let (cursor, selection) = request.target.resolve()?;
         let mut notes = Vec::new();
         let ops = plan(

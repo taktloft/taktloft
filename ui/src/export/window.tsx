@@ -249,7 +249,7 @@ function Window(props: { deps: ExportDeps; start: Choices; closed(focus: boolean
     if (format().kind === "audio") {
       await deps.stopMusic();
       const request = audioRequest(optionsOf("audio"), songName(), { selection, loop });
-      start = { state: await transport.exportAudio(request) };
+      start = { state: await transport.exportAudio(request, replace) };
     } else {
       const all = chosen().length === tracks.length;
       start = await transport.exportScore({
@@ -283,7 +283,9 @@ function Window(props: { deps: ExportDeps; start: Choices; closed(focus: boolean
       if (status.state === "done") {
         setWork({ kind: "done", files: status.files });
         await transport.deliverExport(status.files);
-      } else if (status.state === "failed") fail(status.error);
+      } else if (status.state === "exist") setWork({ kind: "exist", files: status.files });
+      else if (status.state === "failed") fail(status.error);
+      else if (status.state === "songChanged") fail(m.exportAudioSongChanged());
       else setWork({ kind: "choose" });
       return;
     }
@@ -568,7 +570,7 @@ function Progress(props: { work: Work }): JSX.Element {
     if (work.kind === "running") return work.text;
     if (work.kind === "done") return m.exportAudioDone({ count: work.files.length });
     if (work.kind === "failed") return m.exportAudioFailed({ message: work.message });
-    return m.exportExists();
+    return files().length === 1 ? m.exportExistsOne() : m.exportExists();
   };
   const files = () => (props.work.kind === "done" || props.work.kind === "exist" ? props.work.files : []);
   return (

@@ -313,6 +313,12 @@ impl Host for DevHost {
         }
     }
 
+    /// There is no dialog that asks: the page does, before a song is replaced. A single export
+    /// goes into the server's own folder and is downloaded from there.
+    fn asks_to_replace(&self, kind: SaveKind) -> bool {
+        kind == SaveKind::Export
+    }
+
     fn export_folder(&self, _: Option<&Path>) -> Result<Option<PathBuf>, Failure> {
         let dir = self.save_dir.join("export");
         std::fs::create_dir_all(&dir).map_err(|e| Failure::Internal(e.to_string()))?;
@@ -628,6 +634,9 @@ fn answer(app: &Arc<App>, ui: &Path, method: &str, target: &str, body: &[u8]) ->
     let result = workspace::app::call(app, command, &Request::new(&args, body));
     match (command, result) {
         // The saved file is the answer, so a browser can download it too.
+        ("save", Ok(Reply::Value(asks))) if asks["status"] == "exists" => {
+            (409, "application/json", asks.to_string().into_bytes()).into()
+        }
         ("save", Ok(Reply::Value(saved))) => {
             let path = PathBuf::from(saved["path"].as_str().unwrap_or_default());
             match std::fs::read(&path) {

@@ -182,7 +182,7 @@ fn the_mixer_between_an_edit_and_the_player_following_it_stays_with_its_tracks()
 
 /// Writes to the song as the editor panels do, but without what comes after it: the player
 /// doesn't know the tracks yet.
-fn write_only(app: &App, set: impl FnOnce(&model::Score) -> Value) {
+pub(super) fn write_only(app: &App, set: impl FnOnce(&model::Score) -> Value) {
     app.with_engine(|engine| {
         let score = engine.document().score();
         let staff = &score.tracks[0].staves[0];
@@ -197,7 +197,7 @@ fn write_only(app: &App, set: impl FnOnce(&model::Score) -> Value) {
     .unwrap();
 }
 
-fn move_second_track_up(app: &App) {
+pub(super) fn move_second_track_up(app: &App) {
     write_only(app, |score| {
         let (first, second) = (
             score.tracks[0].id.to_string(),
@@ -218,7 +218,7 @@ fn app_with_sounds(name: &str) -> Arc<App> {
     app_with_sounds_and(name, Box::new(Quiet))
 }
 
-fn app_with_sounds_and(name: &str, host: Box<dyn Host>) -> Arc<App> {
+pub(super) fn app_with_sounds_and(name: &str, host: Box<dyn Host>) -> Arc<App> {
     let file = format!("taktloft-{name}-{}.sf2", std::process::id());
     let font = std::env::temp_dir().join(file);
     std::fs::write(&font, testgen::sine_soundfont()).unwrap();

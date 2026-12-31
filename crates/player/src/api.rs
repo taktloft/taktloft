@@ -201,6 +201,13 @@ pub enum AudioExportStatus {
     Failed {
         error: String,
     },
+    /// Another song came to the front, or the bars went, before it could begin.
+    SongChanged,
+    /// These files exist already, and nothing was written: ask, then send the request with
+    /// `replace`.
+    Exist {
+        files: Vec<String>,
+    },
     Cancelled,
 }
 

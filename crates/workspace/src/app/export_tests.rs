@@ -4,6 +4,8 @@
 use serde_json::json;
 
 use super::*;
+use crate::app::Host;
+use crate::app::sound_tests::{app_with_sounds_and, move_second_track_up, write_only};
 use crate::app::tests::{app, json, run};
 
 fn names(parts: &[Part]) -> Vec<&str> {
@@ -284,4 +286,375 @@ fn what_a_format_cannot_hold_is_said_before() {
         json!({ "changed": ["meterRegions", "harmonics"], "left_out": ["automation"] })
     );
     assert!(run(&app, "export_issues", json!({ "format": "docx" })).is_err());
+}
+
+/// What happens while the save dialog of an audio export is open.
+type Meanwhile = Arc<Mutex<Option<Box<dyn FnOnce() + Send>>>>;
+
+struct Dialog {
+    dir: PathBuf,
+    /// The file name the user types.
+    typed: &'static str,
+    meanwhile: Meanwhile,
+}
+
+impl Host for Dialog {
+    fn print(&self, _: &str) {}
+    fn save_path(&self, _: &SaveAsk<'_>) -> Result<Option<PathBuf>, Failure> {
+        let meanwhile = lock(&self.meanwhile).take();
+        if let Some(meanwhile) = meanwhile {
+            meanwhile();
+        }
+        Ok(Some(self.dir.join(self.typed)))
+    }
+    fn export_folder(&self, _: Option<&Path>) -> Result<Option<PathBuf>, Failure> {
+        Ok(None)
+    }
+    fn open_export(&self, _: &Path, _: OpenExport) -> Result<(), Failure> {
+        Ok(())
+    }
+}
+
+/// The first bar (`whole`: all) of the demo song as a file per track, with its first track
+/// muted and its second on the guitar engine. `edit` comes while the save dialog is open;
+/// `followed`: the player has followed it before the file is rendered. The status, and the
+/// files by their tracks' names.
+fn export_with(
+    name: &str,
+    whole: bool,
+    followed: bool,
+    edit: fn(&Arc<App>),
+) -> (Value, Vec<(String, Vec<u8>)>) {
+    let dir = std::env::temp_dir().join(format!("taktloft-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let meanwhile = Meanwhile::default();
+    let host = Dialog {
+        dir: dir.clone(),
+        typed: "Song.wav",
+        meanwhile: Arc::clone(&meanwhile),
+    };
+    let app = app_with_sounds_and(name, Box::new(host));
+    run(&app, "set_mixer", json!({ "track": 0, "mute": true })).unwrap();
+    for (track, kind) in ["soundfont", "guitar", "soundfont"].iter().enumerate() {
+        run(&app, "set_sound", json!({ "track": track, "kind": kind })).unwrap();
+    }
+    let in_dialog = Arc::clone(&app);
+    *lock(&meanwhile) = Some(Box::new(move || {
+        edit(&in_dialog);
+        if followed {
+            in_dialog.follow();
+        }
+    }));
+    let mut args = json!({ "format": "wav", "perTrack": "1" });
+    if !whole {
+        args["from"] = json!("0");
+        args["until"] = json!("1");
+    }
+    let started = run(&app, "export_audio", args).unwrap();
+    assert_eq!(started, Reply::Value(json!("started")));
+    let status = wait(&app);
+    let files = app.export_files();
+    let read = |file: &PathBuf| {
+        let name = crate::app::file_name(file);
+        let name = name.trim_start_matches("Song - ").trim_end_matches(".wav");
+        let name = name.split_once(' ').unwrap().1.to_string();
+        (name, std::fs::read(file).unwrap())
+    };
+    let read = files.iter().map(read).collect();
+    let written = std::fs::read_dir(&dir).unwrap().count();
+    assert_eq!(written, files.len(), "nothing else is left");
+    let _ = std::fs::remove_dir_all(&dir);
+    (status, read)
+}
+
+/// #858: the player's settings are by the tracks' positions, and the file is rendered later
+/// than it is asked for.
+#[test]
+fn an_audio_export_has_each_tracks_own_sound_whatever_is_edited_meanwhile() {
+    let export = |name: &'static str, followed: bool, edit: fn(&Arc<App>)| {
+        std::thread::spawn(move || export_with(name, false, followed, edit))
+    };
+    let plain = export("export-plain", true, |_| ());
+    let moved = [("export-moved", true), ("export-behind", false)]
+        .map(|(name, followed)| export(name, followed, |app| move_second_track_up(app)));
+    let added = export("export-added", true, |app| {
+        write_only(app, |score| {
+            let first = score.tracks[0].id.to_string();
+            json!({"addTrack": {"preset": "piano", "name": "Keys", "before": first}})
+        });
+    });
+    let removed = export("export-removed", false, |app| {
+        write_only(
+            app,
+            |score| json!({"removeTrack": score.tracks[1].id.to_string()}),
+        );
+    });
+    let (_, plain) = plain.join().unwrap();
+    assert_eq!(
+        (plain[0].0.as_str(), plain[1].0.as_str()),
+        ("Guitar 2", "Bass")
+    );
+    // The same files: the same track is muted, and every other one sounds as before.
+    let same = |files: &[(String, Vec<u8>)], want: &[(String, Vec<u8>)]| {
+        let names = |f: &[(String, Vec<u8>)]| f.iter().map(|f| f.0.clone()).collect::<Vec<_>>();
+        assert_eq!(names(files), names(want));
+        for (file, want) in files.iter().zip(want) {
+            assert!(file.1 == want.1, "{} sounds different", file.0);
+        }
+    };
+    for moved in moved {
+        let (status, moved) = moved.join().unwrap();
+        assert_eq!(status["state"], "done", "{status}");
+        same(&moved, &plain);
+    }
+    same(&added.join().unwrap().1[1..], &plain);
+    same(&removed.join().unwrap().1, &plain[1..]);
+}
+
+#[test]
+fn an_audio_export_of_a_song_that_is_no_longer_in_front_writes_nothing() {
+    let (status, files) = export_with("export-other", true, true, |app| {
+        run(app, "new_song", json!({})).unwrap();
+    });
+    assert_eq!(status, json!({ "state": "songChanged" }));
+    assert!(files.is_empty());
+    // Cancelled as well: then that is what the user is told.
+    let (status, _) = export_with("export-other-cancelled", true, false, |app| {
+        run(app, "new_song", json!({})).unwrap();
+        let app = Arc::clone(app);
+        // The export has begun once its job is there; it waits for the player until then.
+        let (held, holds) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let player = lock(&app.player);
+            held.send(()).unwrap();
+            while lock(&app.export).is_none() {
+                std::thread::yield_now();
+            }
+            run(&app, "export_cancel", json!({})).unwrap();
+            drop(player);
+        });
+        holds.recv().unwrap();
+    });
+    assert_eq!(status, json!({ "state": "cancelled" }));
+}
+
+/// The bars of an export are the ones that were chosen, wherever they are by now.
+#[test]
+fn the_bars_of_an_audio_export_stay_the_chosen_ones() {
+    use engine::edit::{CursorRef, EditCode, EditCommand, encode_edit};
+    let request = |from, until| player::export::Request {
+        from,
+        until,
+        metronome: false,
+        count_in: false,
+        per_track: false,
+    };
+    // Inserts or deletes a bar at `bar`.
+    let edit = |song: &mut Workspace, code: EditCode, bar: usize| {
+        let score = song.engine.document().score();
+        let cursor = CursorRef {
+            staff: score.tracks[0].staves[0].id,
+            bar: score.master_bars[bar].id,
+            beat: None,
+            voice: 0,
+            string: 1,
+        };
+        let before = score.master_bars.len();
+        let command = encode_edit(&EditCommand::new(code, cursor));
+        song.engine.edit(&command).unwrap();
+        assert_ne!(song.engine.document().score().master_bars.len(), before);
+    };
+    let mut song = Workspace::demo(None);
+    let whole = Wanted::new(&song, request(0, None));
+    let two = Wanted::new(&song, request(1, Some(3)));
+    let first = Wanted::new(&song, request(0, Some(1)));
+    assert_eq!(two.now(&song), Some(request(1, Some(3))));
+    edit(&mut song, EditCode::InsertBars, 0);
+    assert_eq!(two.now(&song), Some(request(2, Some(4))));
+    assert_eq!(first.now(&song), Some(request(1, Some(2))));
+    assert_eq!(whole.now(&song), Some(request(0, None)));
+    // One of its ends is gone.
+    edit(&mut song, EditCode::DeleteBars, 3);
+    assert_eq!(two.now(&song), None);
+    assert_eq!(first.now(&song), Some(request(1, Some(2))));
+    // Past the end is the end as it was.
+    let bars = song.engine.document().score().master_bars.len();
+    let past = Wanted::new(&song, request(1, Some(bars + 9)));
+    assert_eq!(past.now(&song), Some(request(1, Some(bars))));
+    // Another song, even one with the same bars.
+    assert_eq!(whole.now(&Workspace::demo(None)), None);
+}
+
+/// #875: the ".2" of "Song v1.2" is no extension, and the song's other file isn't replaced.
+#[test]
+fn an_audio_export_keeps_the_name_the_user_typed() {
+    let names = [
+        ("Song v1.2", "Song v1.2.wav"),
+        ("Song v1.WAV", "Song v1.WAV"),
+    ];
+    for (index, (typed, want)) in names.into_iter().enumerate() {
+        let name = format!("export-typed-{index}");
+        let dir = std::env::temp_dir().join(format!("taktloft-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let other = dir.join("Song v1.wav");
+        std::fs::write(&other, "other").unwrap();
+        let host = Dialog {
+            dir: dir.clone(),
+            typed,
+            meanwhile: Meanwhile::default(),
+        };
+        let app = app_with_sounds_and(&name, Box::new(host));
+        let args = json!({ "format": "wav", "from": "0", "until": "1" });
+        run(&app, "export_audio", args).unwrap();
+        let status = wait(&app);
+        assert_eq!(status["state"], "done", "{status}");
+        let written = app.export_files();
+        assert_eq!(crate::app::file_name(&written[0]), want);
+        assert!(std::fs::read(&written[0]).unwrap().starts_with(b"RIFF"));
+        // Where names differ by more than their case (Windows and macOS take these as one).
+        if index == 0 {
+            assert_eq!(std::fs::read(&other).unwrap(), b"other");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+/// The app with the demo song, whose save dialog answers `typed` in an empty folder.
+fn app_that_saves(name: &str, typed: &'static str) -> (Arc<App>, PathBuf) {
+    let dir = std::env::temp_dir().join(format!("taktloft-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let host = Dialog {
+        dir: dir.clone(),
+        typed,
+        meanwhile: Meanwhile::default(),
+    };
+    (app_with_sounds_and(name, Box::new(host)), dir)
+}
+
+/// #881: "Song" becomes `Song.musicxml` after the save dialog, which asked about "Song".
+#[test]
+fn an_export_whose_name_changes_after_the_dialog_asks_before_it_replaces() {
+    let export = |app: &Arc<App>, replace: bool| {
+        let request =
+            json!({ "format": "musicxml", "files": "one", "name": "Song", "replace": replace });
+        json(run(app, "export_score", request).unwrap())
+    };
+    let (app, dir) = app_that_saves("export-asks", "Song");
+    let file = dir.join("Song.musicxml");
+    std::fs::write(&file, "mine").unwrap();
+    let asks = json!({ "state": "exist", "files": ["Song.musicxml"] });
+    assert_eq!(export(&app, false), asks);
+    assert_eq!(export(&app, false), asks, "no answer yet");
+    assert_eq!(std::fs::read(&file).unwrap(), b"mine");
+    assert_eq!(export(&app, true), json!({ "state": "started" }));
+    wait(&app);
+    assert_ne!(std::fs::read(&file).unwrap(), b"mine");
+    assert_eq!(
+        export(&app, true)["state"],
+        "exist",
+        "the answer was for once"
+    );
+
+    // The dialog itself has asked about the whole name.
+    let (app, dir) = app_that_saves("export-asked", "Song.musicxml");
+    std::fs::write(dir.join("Song.musicxml"), "mine").unwrap();
+    assert_eq!(export(&app, false), json!({ "state": "started" }));
+    wait(&app);
+}
+
+/// #881, #883: the mix whose name changed, and the files per track, which no dialog knows.
+#[test]
+fn an_audio_export_names_the_files_it_would_replace_and_asks() {
+    let export = |app: &Arc<App>, per_track: &str, replace: &str| {
+        let options = json!({
+            "format": "wav", "from": "0", "until": "1", "perTrack": per_track, "replace": replace,
+        });
+        run(app, "export_audio", json!({ "options": options })).unwrap();
+        wait(app)
+    };
+    let (app, dir) = app_that_saves("audio-asks", "Song");
+    let mix = dir.join("Song.wav");
+    std::fs::write(&mix, "mine").unwrap();
+    let asks = json!({ "state": "exist", "files": [mix.display().to_string()] });
+    assert_eq!(export(&app, "0", "0"), asks);
+    assert_eq!(std::fs::read(&mix).unwrap(), b"mine");
+    assert_eq!(export(&app, "0", "1")["state"], "done");
+    assert_ne!(std::fs::read(&mix).unwrap(), b"mine");
+
+    let (app, dir) = app_that_saves("audio-parts-ask", "Song.wav");
+    // Per track, `Song.wav` itself isn't written: it isn't asked about.
+    std::fs::write(dir.join("Song.wav"), "mine").unwrap();
+    assert_eq!(export(&app, "1", "0")["state"], "done");
+    let files = app.export_files();
+    std::fs::write(&files[1], "mine").unwrap();
+    std::fs::remove_file(&files[0]).unwrap();
+    let asks = json!({ "state": "exist", "files": files[1..].iter().map(|f| f.display().to_string()).collect::<Vec<_>>() });
+    assert_eq!(export(&app, "1", "0"), asks);
+    assert!(!files[0].exists(), "nothing was written");
+    assert_eq!(std::fs::read(&files[1]).unwrap(), b"mine");
+    // The answer isn't for another song.
+    run(&app, "new_song", json!({})).unwrap();
+    assert_ne!(export(&app, "1", "1")["state"], "exist", "other names");
+    assert_eq!(std::fs::read(&files[1]).unwrap(), b"mine");
+}
+
+/// #881: a song's name gets its extension after the dialog; its own file is never asked about.
+#[test]
+fn a_song_asks_before_it_replaces_another_one() {
+    let save = |app: &Arc<App>, args: Value| json(run(app, "save", args).unwrap());
+    let (app, dir) = app_that_saves("song-asks", "Song");
+    let file = dir.join("Song.tlft");
+    assert_eq!(save(&app, json!({}))["status"], "saved");
+    assert_eq!(save(&app, json!({}))["status"], "saved", "its own file");
+    assert_eq!(
+        save(&app, json!({ "asNew": true }))["status"],
+        "saved",
+        "also in the dialog"
+    );
+    let first = std::fs::read(&file).unwrap();
+
+    run(&app, "new_song", json!({})).unwrap();
+    let asks =
+        json!({ "status": "exists", "name": "Song.tlft", "path": file.display().to_string() });
+    assert_eq!(save(&app, json!({})), asks);
+    assert_eq!(save(&app, json!({})), asks);
+    assert_eq!(std::fs::read(&file).unwrap(), first);
+    assert_eq!(save(&app, json!({ "replace": true }))["status"], "saved");
+    assert_ne!(std::fs::read(&file).unwrap(), first);
+
+    // A song opened as `Mix.bak` is saved as `Mix.bak.tlft`, without a dialog.
+    std::fs::write(dir.join("Mix.bak"), &first).unwrap();
+    std::fs::write(dir.join("Mix.bak.tlft"), &first).unwrap();
+    let mix = dir.join("Mix.bak").display().to_string();
+    app.start(Some(Path::new(&mix)), false);
+    let status = save(&app, json!({}));
+    assert_eq!(
+        (&status["status"], &status["name"]),
+        (&json!("exists"), &json!("Mix.bak.tlft"))
+    );
+
+    // The dialog has asked about the whole name; another program's file stays, whatever is said.
+    let (app, dir) = app_that_saves("song-asked", "Song.tlft");
+    std::fs::write(dir.join("Song.tlft"), &first).unwrap();
+    assert_eq!(save(&app, json!({}))["status"], "saved");
+    let (app, dir) = app_that_saves("song-foreign", "Song");
+    std::fs::write(dir.join("Song.tlft"), "not a song").unwrap();
+    assert!(run(&app, "save", json!({ "replace": true })).is_err());
+}
+
+/// A song is opened by its real path; the save dialog answers with the one the user went.
+#[cfg(unix)]
+#[test]
+fn a_songs_own_file_in_a_linked_folder_is_not_another_song() {
+    let save = |app: &Arc<App>| json(run(app, "save", json!({ "asNew": true })).unwrap());
+    let (app, dir) = app_that_saves("song-linked", "linked/Song");
+    std::fs::create_dir(dir.join("real")).unwrap();
+    std::os::unix::fs::symlink(dir.join("real"), dir.join("linked")).unwrap();
+    assert_eq!(save(&app)["status"], "saved");
+    let own = dir.join("real/Song.tlft").canonicalize().unwrap();
+    app.start(Some(&own), false);
+    assert_eq!(save(&app)["status"], "saved");
 }

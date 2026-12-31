@@ -9,7 +9,7 @@
 
 import { startDrumGrid } from "./drumgrid-common.mjs";
 
-const { page, check, settle, goTo, drum, undoInScore, finish } = await startDrumGrid();
+const { page, check, settle, goTo, drum, undoInScore, until, finish } = await startDrumGrid();
 
 // ---- Triplet beats, the whole grid in triplets, tiles over several notes (#338, point 8) ----
 {
@@ -30,11 +30,11 @@ const { page, check, settle, goTo, drum, undoInScore, finish } = await startDrum
     const inBeat3 = g.hits.filter((h) => h.at[0] / h.at[1] >= 0.5 && h.at[0] / h.at[1] < 0.75);
     await page.evaluate(
       ([g, hits]) =>
-        window.taktloft.editorApi.writeDrumHits({
+        window.taktloft.editorApi.editSong((write) => write({
           track: g.track,
           step: [1, 16],
           hits: hits.map((h) => ({ bar: g.bar, index: Math.round((16 * h.at[0]) / h.at[1]), piece: h.piece, hit: null, span: [1, 16] })),
-        }),
+        })),
       [g, inBeat3],
     );
     await settle();
@@ -42,6 +42,23 @@ const { page, check, settle, goTo, drum, undoInScore, finish } = await startDrum
   }
   await goTo(drum, 3);
   await page.waitForTimeout(300);
+  // Switched and filled at once: the fill goes by the triplet, which is only the session's (#901).
+  {
+    const before = (await bar4()).hits.length;
+    const first = page.locator('.drumgrid-cell[data-bar="3"][data-step="8"]').first();
+    await first.focus();
+    for (const key of ["Shift+ArrowRight", "Shift+ArrowRight", "Shift+ArrowRight", "t", "Enter"]) await page.keyboard.press(key);
+    await settle();
+    const now = await bar4();
+    check("T and Enter at once fill the triplet's three tiles", now.hits.length === before + 3 && now.division[2] === 3, now);
+    await undoInScore();
+    await until(async () => (await bar4()).hits.length === before);
+    await first.focus();
+    await page.keyboard.press("t");
+    await page.keyboard.press("Escape");
+    await settle();
+    await page.waitForTimeout(400);
+  }
   const ruler = page.locator('.drumgrid-ruler[data-bar="3"]');
   const beat3 = ruler.locator('.drumgrid-beat-number[data-beat="2"]');
   await beat3.click({ position: { x: 12, y: 6 } });
@@ -106,11 +123,11 @@ const { page, check, settle, goTo, drum, undoInScore, finish } = await startDrum
   await page.locator(".drumgrid-triplet").click();
   const items = page.locator(".drumgrid-menu [role=menuitemradio]");
   check("Triplet opens a menu: eighth triplets, 16th triplets, straight", (await items.count()) === 3);
-  check("the beat's division is checked", (await page.locator('.drumgrid-menu [aria-checked="true"]').getAttribute("data-division")) === "3");
+  check("the beat's division is checked", (await page.locator('.drumgrid-menu [aria-checked="true"]').getAttribute("data-id")) === "3");
   await page.keyboard.press("Escape");
   await beat3.click({ position: { x: 12, y: 6 }, button: "right" });
   check("a right-click on the ruler opens it too", (await items.count()) === 3);
-  await page.locator('.drumgrid-menu [data-division="6"]').click();
+  await page.locator('.drumgrid-menu [data-id="6"]').click();
   await page.waitForFunction(() => document.querySelector('.drumgrid-ruler[data-bar="3"] .drumgrid-tri-bracket')?.textContent === "6", null, { timeout: 5000 }).catch(() => {});
   check("16th triplets: a 6 over the beat and six tiles", (await bracket.textContent()) === "6" && (await tiles('[data-triplet="true"]').count()) === 6);
   // Notes finer than the view: 16ths on a 1/8 grid keep their diamonds; clearing the tile clears them.

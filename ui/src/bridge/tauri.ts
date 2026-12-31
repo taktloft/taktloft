@@ -150,8 +150,8 @@ export class TauriTransport implements Transport {
       throw error;
     }
   }
-  async save(asNew: boolean): Promise<SaveResult> {
-    return (await this.tauri.core.invoke("save", { asNew })) as SaveResult;
+  async save(asNew: boolean, replace = false): Promise<SaveResult> {
+    return (await this.tauri.core.invoke("save", { asNew, replace })) as SaveResult;
   }
   async songInfo(): Promise<SongInfo> {
     return JSON.parse((await this.tauri.core.invoke("song_info")) as string) as SongInfo;
@@ -379,8 +379,8 @@ export class TauriTransport implements Transport {
   async exportScore(request: ScoreExportRequest): Promise<ExportStart> {
     return (await this.tauri.core.invoke("export_score", { ...request })) as ExportStart;
   }
-  async exportAudio(request: AudioExportRequest): Promise<"started" | "cancelled"> {
-    return (await this.tauri.core.invoke("export_audio", { options: exportParams(request) })) as "started" | "cancelled";
+  async exportAudio(request: AudioExportRequest, replace: boolean): Promise<"started" | "cancelled"> {
+    return (await this.tauri.core.invoke("export_audio", { options: exportParams(request, replace) })) as "started" | "cancelled";
   }
   async exportStatus(): Promise<AudioExportStatus> {
     return JSON.parse((await this.tauri.core.invoke("export_status")) as string) as AudioExportStatus;

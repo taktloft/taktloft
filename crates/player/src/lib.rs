@@ -55,6 +55,7 @@ mod pedal;
 mod plan;
 mod player;
 pub mod presets;
+mod replace;
 pub mod saved;
 mod session;
 mod sounds;
@@ -132,6 +133,12 @@ pub enum Error {
     /// Writing an export failed.
     #[error("{0}")]
     Export(String),
+    /// What was to be exported is no longer there: another song is open, or the bars are gone.
+    #[error("the song has changed")]
+    SongChanged,
+    /// The export would replace these files, and the user hasn't said that it may.
+    #[error("{} file(s) of the export exist already", .0.len())]
+    Exist(Vec<std::path::PathBuf>),
     /// The export was cancelled.
     #[error("cancelled")]
     Cancelled,

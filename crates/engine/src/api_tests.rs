@@ -9,6 +9,7 @@ mod change_instrument;
 mod chords;
 mod clefs;
 mod drum_grid;
+mod drum_stale;
 mod effects;
 mod fermatas;
 mod guitar_marks;

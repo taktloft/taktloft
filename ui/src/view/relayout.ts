@@ -135,7 +135,7 @@ export abstract class ViewRelayout extends ViewTabs {
       this.fetchMissing();
       return;
     }
-    await this.restart(bar, false, fitPages);
+    await this.restart(bar, fitPages);
   }
 
   /** The master bar the view is anchored on: the cursor's if it is in view, else the first
@@ -168,26 +168,48 @@ export abstract class ViewRelayout extends ViewTabs {
   /** The engine draws something differently now: a new view of the same place. Before the
    * first view: nothing. */
   async refresh(): Promise<void> {
-    if (this.system) await this.restart(this.anchorBar(), true);
+    if (this.system) await this.restart(null);
   }
 
-  /** Starts a new view of the current mode and width, scrolled to `bar`; with `keep`, the
-   * horizontal view stays where it is scrolled to. `arrived` runs before the new view shows. */
-  private restart(bar: number, keep = false, arrived?: () => void): Promise<void> {
+  /**
+   * Starts a new view of the current mode and width, scrolled to `bar`; without one, at the
+   * same place. That is where the view is when the new layout arrives, not when it was asked
+   * for: meanwhile the user may have scrolled, or a song's place come back (#895). `arrived`
+   * runs before the new view shows.
+   */
+  private restart(bar: number | null, arrived?: () => void): Promise<void> {
     clearTimeout(this.relayoutTimer);
     this.edits = this.edits.then(async () => {
       const width = this.requestWidth();
-      const [x, y] = [this.x, this.y];
       const update = decodeUpdate(await this.transport.view(width, this.kind, this.room()));
+      const sameWidth = Math.abs(width - this.pageWidth) < 0.5;
+      const at = bar ?? this.anchorBar();
+      const [x, y] = [this.x, this.y];
+      const before = this.systemOf(at);
+      const [left, top, height] = [this.systemLeft(before), this.systemTop(before), this.systemHeight(before)];
+      const paper = this.paper?.width;
+      const restored = bar === null ? this.restoredPlace(width) : null;
       this.pageWidth = width;
       this.apply(update);
       arrived?.();
-      this.x = this.isPage ? 0 : -2;
-      this.y = this.isPage ? this.systemTop(this.systemOf(bar)) - 1 : 0;
-      if (!this.isPage) this.x = Math.max(-2, this.offsets[bar] - 2);
-      if (!this.isPage && keep) [this.x, this.y] = [x, y];
-      this.showBar(bar);
-      this.clampScroll();
+      if (restored) this.restorePlaceAgain(restored);
+      else if (this.isPage && bar === null && this.paper?.width === paper && (sameWidth || this.paper)) {
+        // With the same width (on paper: of the pages) the systems hold the same bars: this one
+        // stays where it is on the screen; one that starts above it, as far through.
+        const system = this.systemOf(at);
+        this.x = x + this.systemLeft(system) - left;
+        const into = y - top;
+        this.y = this.systemTop(system) + (into > 0 && height > 0 ? (into * this.systemHeight(system)) / height : into);
+        this.clampScroll();
+      } else if (this.isPage) {
+        this.x = 0;
+        this.y = this.systemTop(this.systemOf(at)) - 1;
+        this.showBar(at);
+        this.clampScroll();
+      } else {
+        [this.x, this.y] = bar === null ? [x, y] : [Math.max(-2, this.offsets[at] - 2), 0];
+        this.clampScroll();
+      }
       this.drawNow();
       this.fetchMissing();
     });
@@ -201,7 +223,7 @@ export abstract class ViewRelayout extends ViewTabs {
     clearTimeout(this.relayoutTimer);
     this.relayoutTimer = setTimeout(() => {
       const width = this.kind === "page" && Math.abs(this.systemWidth() - this.pageWidth) >= 0.5;
-      if (width || this.roomChanged()) void this.restart(this.anchorBar(), true);
+      if (width || this.roomChanged()) void this.restart(null);
     }, RELAYOUT_DELAY_MS);
   }
 }

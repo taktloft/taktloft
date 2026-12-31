@@ -485,6 +485,8 @@ pub struct GridHit {
     #[ts(type = "DynamicName")]
     pub dynamic: &'static str,
     pub accent: bool,
+    /// A ghost note (in parentheses in the score).
+    pub ghost: bool,
     pub note: String,
 }
 
@@ -492,6 +494,9 @@ pub struct GridHit {
 #[derive(Clone, Debug, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct DrumGrid {
+    /// Counts the song's changes: a write names the revision it was worked out from (issue #901).
+    #[ts(as = "f64")]
+    pub revision: u64,
     pub pieces: Vec<GridPiece>,
     pub more: Vec<GridSound>,
     /// The lanes saved with the track, in order; null: not set (the standard kit).

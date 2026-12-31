@@ -7,7 +7,7 @@ use super::*;
 
 use super::bars::set_bar;
 
-fn drum_track(engine: &Engine) -> (String, usize) {
+pub(super) fn drum_track(engine: &Engine) -> (String, usize) {
     let score = engine.document().score();
     let (index, track) = score
         .tracks
@@ -32,7 +32,7 @@ fn fill(engine: &Engine, track: usize, bar: usize) -> Rational {
 const KICK: u16 = 0;
 const SNARE: u16 = 1;
 
-fn grid(engine: &Engine, track: &str, step: [u32; 2]) -> Value {
+pub(super) fn grid(engine: &Engine, track: &str, step: [u32; 2]) -> Value {
     let request = json!({"track": track, "firstBar": 0, "bars": 1, "step": step});
     serde_json::from_str(&engine.drum_grid(&request.to_string()).unwrap()).unwrap()
 }
@@ -394,6 +394,81 @@ fn a_hit_on_a_sound_the_kit_lacks_adds_it_to_the_kit_in_one_undo_step() {
     assert_eq!(engine_kit(&engine, track_index), before);
 }
 
+/// The grid may have been read before the kit changed (issue #890).
+#[test]
+fn a_hit_goes_to_its_sound_whatever_number_the_kit_gives_it_by_now() {
+    let mut engine = Engine::demo();
+    let (track, track_index) = drum_track(&engine);
+    let kit = engine_kit(&engine, track_index);
+    let bar = engine.document().score().master_bars[0].id.to_string();
+    let gone = kit.len();
+    let one = |index: u32, piece: usize, midi: Option<u8>, hit: Value| {
+        json!({"track": track, "bar": bar, "step": [1, 16], "index": index, "piece": piece,
+            "midi": midi, "hit": hit})
+    };
+    let several = |item: &Value, whole: bool| {
+        json!({"track": track, "step": [1, 16], "hits": [item], "whole": whole}).to_string()
+    };
+    let mf = json!({"dynamic": "mf"});
+    let sounds = |engine: &Engine, index: u64| -> Vec<u64> {
+        let g = grid(engine, &track, [1, 16]);
+        let hits = g["hits"].as_array().unwrap();
+        let mut midis: Vec<u64> = hits
+            .iter()
+            .filter(|h| h["bar"] == 0 && h["step"] == index)
+            .map(|h| {
+                let piece = usize::try_from(h["piece"].as_u64().unwrap()).unwrap();
+                g["pieces"][piece]["midi"].as_u64().unwrap()
+            })
+            .collect();
+        midis.sort_unstable();
+        midis
+    };
+    let before = sounds(&engine, 1);
+    let with = |midi: u64| {
+        let mut all = before.clone();
+        all.push(midi);
+        all.sort_unstable();
+        all
+    };
+
+    // A number the kit doesn't have: refused, or left out of several.
+    let bad = one(1, gone, None, mf.clone());
+    assert!(engine.drum_grid_set(&bad.to_string()).is_err());
+    assert!(engine.drum_grid_write(&several(&bad, true)).is_err());
+    engine.drum_grid_write(&several(&bad, false)).unwrap();
+    assert_eq!(sounds(&engine, 1), before);
+
+    // The sound left the kit: it joins it again. Another one has its number: it isn't hit.
+    for (piece, midi) in [(gone, 47), (0, 47), (0, 38)] {
+        let item = one(1, piece, Some(midi), mf.clone());
+        engine.drum_grid_set(&item.to_string()).unwrap();
+        assert_eq!(sounds(&engine, 1), with(u64::from(midi)));
+        undo(&mut engine);
+        assert_eq!(engine_kit(&engine, track_index), kit);
+        engine.drum_grid_write(&several(&item, true)).unwrap();
+        assert_eq!(sounds(&engine, 1), with(u64::from(midi)));
+        undo(&mut engine);
+        assert_eq!(engine_kit(&engine, track_index), kit);
+    }
+    // Several hits of a sound that has gone: all are written, and it joins the kit once.
+    let hits: Vec<Value> = [1, 3, 5, 7]
+        .map(|k| one(k, gone, Some(51), mf.clone()))
+        .to_vec();
+    let write = json!({"track": track, "step": [1, 16], "hits": hits});
+    engine.drum_grid_write(&write.to_string()).unwrap();
+    assert_eq!(engine_kit(&engine, track_index).len(), kit.len() + 1);
+    for index in [1, 3, 5, 7] {
+        assert!(sounds(&engine, index).contains(&51), "{index}");
+    }
+    undo(&mut engine);
+    // Clearing a hit of a sound that has gone changes nothing.
+    let clear = one(1, gone, Some(47), Value::Null);
+    engine.drum_grid_set(&clear.to_string()).unwrap();
+    engine.drum_grid_write(&several(&clear, false)).unwrap();
+    assert_eq!(sounds(&engine, 1), before);
+}
+
 #[test]
 fn the_drum_lanes_are_saved_with_the_track_and_a_new_sound_keeps_its_lane() {
     let mut engine = Engine::demo();
@@ -674,11 +749,257 @@ fn a_sound_new_to_the_track_goes_where_its_kind_is() {
     }
 }
 
-fn engine_kit(engine: &Engine, track: usize) -> Vec<u8> {
+pub(super) fn engine_kit(engine: &Engine, track: usize) -> Vec<u8> {
     engine.document().score().tracks[track]
         .instrument
         .drum_pieces
         .iter()
         .map(|p| p.midi_note)
         .collect()
+}
+
+#[test]
+fn a_ghost_note_is_written_read_and_taken_back() {
+    // A straight tile, and one in a triplet beat (another way of writing).
+    for (step, index) in [([1, 16], 1), ([1, 12], 1)] {
+        let (mut engine, track, _) = empty_hands();
+        let read = |engine: &Engine| {
+            let g = grid(engine, &track, step);
+            let hit = g["hits"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|h| h["voice"] == 0)
+                .unwrap()
+                .clone();
+            (
+                hit["dynamic"].clone(),
+                hit["accent"].clone(),
+                hit["ghost"].clone(),
+            )
+        };
+        for (dynamic, accent, ghost) in [
+            ("p", false, true),
+            ("f", true, false),
+            ("p", false, true),
+            ("mf", false, false),
+        ] {
+            set_hit(
+                &mut engine,
+                &track,
+                step,
+                index,
+                json!({"dynamic": dynamic, "accent": accent, "ghost": ghost}),
+            );
+            assert_eq!(
+                read(&engine),
+                (json!(dynamic), json!(accent), json!(ghost)),
+                "{step:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_heavy_accent_stays_heavy_when_the_velocity_changes() {
+    let (mut engine, track, _) = empty_hands();
+    let hit = |accent: bool| json!({"dynamic": "f", "accent": accent});
+    set_hit(&mut engine, &track, [1, 4], 0, hit(true));
+    let flags = |engine: &Engine| first_note(engine).1.accent_flags;
+    let (at, mut effects) = first_note(&engine);
+    effects.accent_flags = model::articulation::HEAVY_ACCENT;
+    engine
+        .document
+        .apply(document::Op::SetNoteEffects { note: at, effects })
+        .unwrap();
+    set_hit(&mut engine, &track, [1, 4], 0, hit(true));
+    assert_eq!(flags(&engine), model::articulation::HEAVY_ACCENT);
+    set_hit(&mut engine, &track, [1, 4], 0, hit(false));
+    assert_eq!(flags(&engine), 0);
+}
+
+#[test]
+fn a_change_names_the_voice_whose_hit_it_changes() {
+    let (mut engine, track, _) = empty_hands();
+    // The kick is in voice 2; put the same sound on the same beat of voice 1 too.
+    let g = grid(&engine, &track, [1, 4]);
+    let foot = g["hits"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|h| h["voice"] == 1)
+        .unwrap()
+        .clone();
+    let (piece, index) = (
+        foot["piece"].as_u64().unwrap(),
+        foot["step"].as_u64().unwrap(),
+    );
+    set_hit(
+        &mut engine,
+        &track,
+        [1, 4],
+        index as u32,
+        json!({"dynamic": "mf"}),
+    );
+    let (at, _) = first_note(&engine);
+    let beat = at.beat;
+    engine
+        .document
+        .apply(document::Op::AddNote {
+            beat,
+            pitch: model::NotePitch::Drum {
+                piece: piece as u16,
+            },
+        })
+        .unwrap();
+    let bar = g["bars"][0]["id"].clone();
+    for (voice, dynamic) in [(0, "ppp"), (1, "fff")] {
+        let one = json!({"track": track, "bar": bar, "step": [1, 4], "index": index, "piece": piece,
+            "voice": voice, "hit": {"dynamic": dynamic}});
+        engine.drum_grid_set(&one.to_string()).unwrap();
+    }
+    let g = grid(&engine, &track, [1, 4]);
+    for (voice, dynamic) in [(0, "ppp"), (1, "fff")] {
+        assert!(
+            g["hits"].as_array().unwrap().iter().any(|h| h["bar"] == 0
+                && h["step"] == index
+                && h["piece"] == piece
+                && h["voice"] == voice
+                && h["dynamic"] == dynamic),
+            "{voice}"
+        );
+    }
+}
+
+/// The first note of voice 1 in bar 1, and its effects.
+fn first_note(engine: &Engine) -> (document::NoteRef, model::NoteEffects) {
+    let score = engine.document.score();
+    let staff = score
+        .tracks
+        .iter()
+        .find(|t| t.instrument.kind == model::InstrumentKind::Drums)
+        .unwrap();
+    let staff = &staff.staves[0];
+    let entry = &score.staff_timeline(staff)[0];
+    let voice = entry.bar.voices.iter().find(|v| v.slot == 0).unwrap();
+    let beat = voice.beats.iter().find(|b| !b.notes.is_empty()).unwrap();
+    let voice = document::VoiceRef {
+        staff: staff.id,
+        bar: entry.id,
+        voice: 0,
+    };
+    let note = document::NoteRef {
+        beat: document::BeatRef {
+            voice,
+            beat: beat.id,
+        },
+        note: beat.notes[0].id,
+    };
+    (note, beat.notes[0].effects.clone())
+}
+
+/// A write of the grid with `whole`, for the first bar.
+fn write_whole(engine: &mut Engine, track: &str, hits: &serde_json::Value) -> Result<(), String> {
+    let request = json!({"track": track, "step": [1, 16], "hits": hits, "whole": true});
+    engine
+        .drum_grid_write(&request.to_string())
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+#[test]
+fn a_moved_hit_keeps_what_its_note_has() {
+    let (mut engine, track, _) = empty_hands();
+    set_hit(
+        &mut engine,
+        &track,
+        [1, 4],
+        0,
+        json!({"dynamic": "f", "accent": true}),
+    );
+    let (note, mut effects) = first_note(&engine);
+    effects.accent_flags = model::articulation::HEAVY_ACCENT;
+    effects.let_ring = true;
+    engine
+        .document
+        .apply(document::Op::SetNoteEffects { note, effects })
+        .unwrap();
+    let g = grid(&engine, &track, [1, 4]);
+    let hit = g["hits"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|h| h["bar"] == 0 && h["voice"] == 0)
+        .unwrap()
+        .clone();
+    let bar = g["bars"][0]["id"].clone();
+    let from = json!({"bar": bar, "at": hit["at"], "piece": hit["piece"], "voice": 0});
+    let moved = json!([
+        {"bar": bar, "step": [1, 1], "index": 0, "piece": hit["piece"], "voice": 0},
+        {"bar": bar, "step": [1, 16], "index": 3, "piece": hit["piece"], "from": from,
+            "hit": {"dynamic": "f", "accent": true}},
+    ]);
+    write_whole(&mut engine, &track, &moved).unwrap();
+    let (_, effects) = first_note(&engine);
+    assert_eq!(effects.accent_flags, model::articulation::HEAVY_ACCENT);
+    assert!(effects.let_ring);
+    let g = grid(&engine, &track, [1, 16]);
+    let hands: Vec<_> = g["hits"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|h| h["bar"] == 0 && h["voice"] == 0)
+        .map(|h| h["step"].clone())
+        .collect();
+    assert_eq!(hands, [json!(3)]);
+}
+
+#[test]
+fn a_whole_write_that_is_refused_changes_nothing() {
+    let (mut engine, track, _) = empty_hands();
+    set_hit(&mut engine, &track, [1, 4], 0, json!({"dynamic": "mf"}));
+    let before = engine.document().score().clone();
+    let g = grid(&engine, &track, [1, 4]);
+    let hit = g["hits"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|h| h["bar"] == 0 && h["voice"] == 0)
+        .unwrap()
+        .clone();
+    let bar = g["bars"][0]["id"].clone();
+    // The second one is outside the bar.
+    let moved = json!([
+        {"bar": bar, "step": [1, 1], "index": 0, "piece": hit["piece"], "voice": 0},
+        {"bar": bar, "step": [1, 16], "index": 99, "piece": hit["piece"], "hit": {"dynamic": "mf"}},
+    ]);
+    assert!(write_whole(&mut engine, &track, &moved).is_err());
+    assert_eq!(engine.document().score(), &before);
+}
+
+#[test]
+fn a_moved_hit_can_keep_its_voice() {
+    let (mut engine, track, _) = empty_hands();
+    // The snare goes into the hands' voice by itself; here it is written in the feet's.
+    set_hit(&mut engine, &track, [1, 4], 0, json!({"dynamic": "mf"}));
+    let g = grid(&engine, &track, [1, 16]);
+    let hit = g["hits"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|h| h["bar"] == 0 && h["voice"] == 0)
+        .unwrap()
+        .clone();
+    let bar = g["bars"][0]["id"].clone();
+    let from = json!({"bar": bar, "at": hit["at"], "piece": hit["piece"], "voice": 0});
+    let copied = json!([{"bar": bar, "step": [1, 16], "index": 6, "piece": hit["piece"], "voice": 1,
+        "from": from, "hit": {"dynamic": "mf"}}]);
+    write_whole(&mut engine, &track, &copied).unwrap();
+    let g = grid(&engine, &track, [1, 16]);
+    assert!(
+        g["hits"].as_array().unwrap().iter().any(|h| h["bar"] == 0
+            && h["step"] == 6
+            && h["piece"] == hit["piece"]
+            && h["voice"] == 1)
+    );
 }

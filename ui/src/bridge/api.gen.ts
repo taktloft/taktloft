@@ -480,6 +480,11 @@ export type Changes = {
 export type InspectorSet = {
   target: Target;
   set: Changes;
+  /**
+   * The song's revision the changes were worked out from, if they were: if the song has changed
+   * since, they are refused (issue #904).
+   */
+  revision?: number;
 };
 
 export type DrumGridRequest = {
@@ -493,14 +498,28 @@ export type DrumGridRequest = {
 export type HitSet = {
   dynamic: DynamicName;
   accent: boolean;
+  ghost: boolean;
 };
 
 export type DrumGridSet = {
+  /**
+   * The song's revision the change was worked out from (`DrumGrid::revision`): if the song has
+   * changed since, the write is refused (issue #901).
+   */
+  revision: number;
+  /** The voice whose hit this changes, if it has one there. */
+  voice?: number | null;
   track: IdText;
   bar: IdText;
   step: [number, number];
   index: number;
   piece: number;
+  /**
+   * The sound's MIDI note as the client knows it: where the kit has another sound at `piece`
+   * by now (an undo took one out), the hit goes to the kit's piece on this note, else as
+   * `addPiece`.
+   */
+  midi?: number | null;
   /** `null` clears the hit. */
   hit?: HitSet | null;
   /**
@@ -517,14 +536,25 @@ export type DrumGridSet = {
 
 /** One hit of a `DrumGridWrite`: as `DrumGridSet`, without track and step. */
 export type HitWrite = {
+  /**
+   * The voice whose hit this changes, if it has one there; with `from`, the voice it is
+   * written in.
+   */
+  voice?: number | null;
   bar: IdText;
   index: number;
   piece: number;
+  midi?: number | null;
   hit?: HitSet | null;
   addPiece?: number | null;
   /** This hit's own step (a cell of a triplet beat), else the write's. */
   step?: [number, number] | null;
   span?: [number, number] | null;
+  /**
+   * The hit this one is moved or copied from: it has everything that one's note has (a heavy
+   * accent, let ring …), with the dynamic, accent and ghost of `hit`.
+   */
+  from?: HitFrom | null;
 };
 
 /**
@@ -539,13 +569,34 @@ export type BeatDivision = {
   straight: [number, number];
 };
 
+/**
+ * A hit of the grid as the song has it before a write: `at` is its time in the bar, in whole
+ * notes.
+ */
+export type HitFrom = {
+  bar: IdText;
+  at: [number, number];
+  piece: number;
+  voice: number;
+};
+
 /** Several hits of the drum grid set or cleared as one undo step (a paste, a cut, Delete). */
 export type DrumGridWrite = {
+  /**
+   * The song's revision the change was worked out from (`DrumGrid::revision`): if the song has
+   * changed since, the write is refused (issue #901).
+   */
+  revision: number;
   track: IdText;
   step: [number, number];
   hits: Array<HitWrite>;
   /** Beats divided anew (triplet or straight, issue #338), before the hits are written. */
   beats?: Array<BeatDivision>;
+  /**
+   * All or nothing: a hit that can't be written refuses the whole write (hits that move are
+   * cleared where they were, so none may get lost).
+   */
+  whole?: boolean;
 };
 
 // ---- Answers (crates/engine/src/api/reads.rs) ----
@@ -1030,11 +1081,15 @@ export type GridHit = {
   voice: number;
   dynamic: DynamicName;
   accent: boolean;
+  /** A ghost note (in parentheses in the score). */
+  ghost: boolean;
   note: string;
 };
 
 /** A drum track's hits on a grid. */
 export type DrumGrid = {
+  /** Counts the song's changes: a write names the revision it was worked out from (issue #901). */
+  revision: number;
   pieces: Array<GridPiece>;
   more: Array<GridSound>;
   /** The lanes saved with the track, in order; null: not set (the standard kit). */
@@ -1052,6 +1107,8 @@ export type DrumGrid = {
 
 /** All automation lanes and what the lane panel draws them on (`Engine::automation`). */
 export type AutomationData = {
+  /** Counts the song's changes: a write names the revision it was worked out from (issue #904). */
+  revision: number;
   /** The length of each master bar in whole notes. */
   bars: Array<[number, number]>;
   barIds: Array<string>;

@@ -333,6 +333,40 @@ impl Document {
         result
     }
 
+    /// Like [`group`](Document::group), but if `work` fails, what it applied is taken back at
+    /// once: the score and the undo and redo steps are as before. (Inside a group, it is just
+    /// part of that group.)
+    pub fn group_or_nothing<R, E: From<Error>>(
+        &mut self,
+        work: impl FnOnce(&mut Document) -> Result<R, E>,
+    ) -> Result<R, E> {
+        if self.group.is_some() {
+            return work(self);
+        }
+        self.group = Some(Vec::new());
+        let result = work(self);
+        let mut step = self.group.take().unwrap_or_default();
+        // Taking back happens in the opposite order.
+        step.reverse();
+        if result.is_err() {
+            // Nobody undid anything: no step, and no place to go to.
+            let replay = self.replay.take();
+            let kind = self.recording.take().unwrap_or(StepKind::BeatProperties);
+            self.perform_step(
+                Step {
+                    id: 0,
+                    kind,
+                    actions: step,
+                },
+                true,
+            )?;
+            self.replay = replay;
+        } else if !step.is_empty() {
+            self.push_undo_step(step);
+        }
+        result
+    }
+
     /// Applies several operations as a single undo step (a paste, for example).
     ///
     /// If an operation fails, the ones before it stay applied, as one undo step, and the

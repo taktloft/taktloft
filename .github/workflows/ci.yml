@@ -5,9 +5,22 @@
 # gate for every change. Every pull request runs the checks on Linux, the tests on Windows and builds
 # the programs to try it with: a Windows exe in a folder with its sounds and an AppImage, no
 # installer (#584; the installers are built when a release is published, release.yml, #585).
-# The same runs happen every night on main, when main has changed since the last run that
-# tested it (the gate below); the nightly run also keeps the build cache of main warm, which
-# the pull requests restore (they don't save one: it would push main's out of the 10 GB).
+# The same runs on main after every merge: a pull request is merged without the latest main in
+# it, so two that are green can still break together (#893). And it runs every night on main,
+# when main has changed since the last run that tested it (the gate below).
+#
+# Only on main, every night: the performance comparison, the browser tests on Windows, every
+# mutant of the changed code (a pull request stops after 15 minutes) and random inputs for the
+# property tests (a pull request always gets the same ones) (#869). Clippy on Windows runs
+# every night and after every merge.
+#
+# Build caches: pull requests restore those of main and save none (they would push main's out
+# of the 10 GB). A cache fits one Rust version (rust-toolchain.toml), one set of dependencies
+# and profiles (Cargo.toml, .github/actions/rust) and the variables below, so a push to main that
+# changes one of these builds everything once and saves new ones (`push`). A failed job saves
+# none, because a cache is never replaced: a half-empty one would stay. Where a check can fail
+# that has nothing to do with the build (linux, windows), the job then finishes the build and
+# saves it.
 #
 # `pull_request`, never `pull_request_target`: a run for a fork's pull request has a read-only
 # token and no secrets, and the repository's setting "Approval for running fork pull request
@@ -20,6 +33,10 @@ name: CI
 
 on:
   pull_request:
+  # After every merge: tests main, and saves new build caches when the old ones don't fit any more
+  # (see above).
+  push:
+    branches: [main]
   schedule:
     # Every night at 02:43 UTC. Scheduled workflows always run on the default branch, i.e. main.
     - cron: "43 2 * * *"
@@ -32,7 +49,7 @@ permissions:
 
 # A new push to a pull request cancels its running checks; the other runs finish.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -42,6 +59,10 @@ env:
   # test profiles filled it. Line tables keep file and line in backtraces and drop the rest of
   # the debug info, most of what `target/` holds. Only here; local builds keep full debug info.
   CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  # The property tests' inputs: the same for every pull request and merge, so one doesn't fail
+  # for a bug it didn't make; other ones in every other run, which find such bugs (#869). To repeat a
+  # failure: PROPTEST_RNG_SEED=<the run's id> cargo test ...
+  PROPTEST_RNG_SEED: ${{ contains(fromJSON('["pull_request", "push"]'), github.event_name) && 1 || github.run_id }}
 
 jobs:
   # Has main changed since the last run that tested it? Saves the nightly runs of a quiet main
@@ -67,35 +88,53 @@ jobs:
             echo "Pull request: test, against its base $PR_BASE."
             { echo changed=true; echo "base=$PR_BASE"; } >> "$GITHUB_OUTPUT"
             exit 0
-          elif [ "$EVENT" != schedule ]; then
-            echo "Started by hand: test."
+          elif [ "$EVENT" = push ] || [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "A push to main, or started by hand on a branch: test."
             { echo changed=true; echo base=origin/main; } >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # The newest finished run on main whose Linux job really ran its steps (passed or
-          # failed; not skipped, cancelled, or failed in 2 s without a runner when the budget
-          # was spent) and the commit it tested. That includes the push and by-hand runs.
+          # The newest finished run on main that tested everything, and the commit it tested:
+          # linux, mutants and perf really ran their steps and passed or failed (not skipped,
+          # cancelled, out of time, or failed in 2 s without a runner when the budget was spent).
+          # What they compare with starts there, so nothing between two runs is left out. Runs by
+          # hand on main count, push runs don't: they leave mutants and perf out. Asked for by
+          # event, so that many merges don't push the nightly runs off the page (#893).
           tested=""
-          mapfile -t runs < <(gh api \
-            "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&status=completed&per_page=100" \
-            --jq '.workflow_runs[] | "\(.id) \(.head_sha)"')
+          list=$(for event in schedule workflow_dispatch; do gh api \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&status=completed&event=$event&per_page=50" \
+            --jq '.workflow_runs[] | "\(.id) \(.head_sha)"'; done)
+          mapfile -t runs < <(sort -rn <<< "$list" | grep .)
           for run in "${runs[@]}"; do
             read -r id sha <<< "$run"
-            ran=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq \
-              '[.jobs[] | select(.name == "linux" and (.conclusion == "success" or .conclusion == "failure") and (.steps | length) > 0)] | length')
-            if [ "$ran" -gt 0 ]; then
+            complete=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=100" --jq \
+              '[.jobs[] | select(.name | test("^(linux$|perf$|mutants )"))]
+              | any(.name == "linux") and all((.conclusion == "success" or .conclusion == "failure") and (.steps | length) > 0)')
+            if [ "$complete" = true ]; then
               tested=$sha
               echo "Last tested: $tested (run $id)"
               break
             fi
           done
-          if [ -n "$tested" ] && [ "$tested" = "$GITHUB_SHA" ]; then
+          if [ "$EVENT" = schedule ] && [ "$tested" = "$GITHUB_SHA" ]; then
             echo "main is unchanged since then: nothing to test."
             echo changed=false >> "$GITHUB_OUTPUT"
           else
-            echo "main has changed ($GITHUB_SHA): test."
+            echo "main at $GITHUB_SHA: test."
             { echo changed=true; echo "base=${tested:-origin/main}"; } >> "$GITHUB_OUTPUT"
           fi
+
+  # New security advisories (deny.toml) appear without any change of ours, so they are checked
+  # every night, also when main hasn't changed, and in the linux job of a pull request only when
+  # that changes the dependencies (#869).
+  advisories:
+    if: ${{ contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check advisories
 
   linux:
     needs: changes
@@ -117,9 +156,7 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
             /opt/hostedtoolcache/CodeQL /usr/local/share/boost
           df -h /
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
+      - uses: ./.github/actions/rust
       - uses: Swatinem/rust-cache@v2
         with:
           save-if: ${{ github.event_name != 'pull_request' }}
@@ -168,15 +205,41 @@ jobs:
         run: |
           df -h /
           du -sh target target/* 2>/dev/null || true
-      # Licence policy and security advisories (deny.toml).
+      # Licence policy (deny.toml).
       - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check bans licenses sources
+      # Security advisories, when a pull request changes the dependencies (else: advisories).
+      - id: dependencies
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ needs.changes.outputs.base }}
+        run: |
+          if git diff --quiet "$BASE...HEAD" -- Cargo.lock deny.toml; then
+            echo "The dependencies don't change: the nightly run checks the advisories."
+          else
+            echo advisories=true >> "$GITHUB_OUTPUT"
+          fi
+      - if: ${{ steps.dependencies.outputs.advisories == 'true' }}
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check advisories
       # Every file has a copyright and a licence (REUSE.toml, plan §4.2, #254): `reuse lint`.
       - uses: fsfe/reuse-action@v5
+      # A check failed: finish the build, so that its cache can be saved (rust-cache saves after a
+      # failure only with this variable). If the build itself fails, there is nothing to save.
+      - name: Finish the build for the cache
+        if: ${{ failure() && github.event_name != 'pull_request' }}
+        shell: bash
+        run: |
+          cargo check --workspace --all-targets
+          cargo test --workspace --no-run
+          echo CACHE_ON_FAILURE=true >> "$GITHUB_ENV"
 
   # The browser tests (ui/scripts, #628): every one on every pull request, except those in
   # ui/scripts/quarantine.txt. One job builds the UI and the devserver once; the shards run the
   # tests on that build in parallel, balanced by time (uitests.mjs --shard), so they take about
-  # as long as the linux job (all of them in a row: about 17 minutes). A shard needs no Rust:
+  # as long as the linux job (all of them in a row: about 28 minutes). A shard needs no Rust:
   # Node, Chrome (on the runner image), the sounds and a PulseAudio null sink for playback.
   # The devserver is a release build: the engine's own crates unoptimized couldn't keep up
   # with playback on a runner, and the playback tests failed there (they pass locally). A test
@@ -193,7 +256,7 @@ jobs:
         with:
           # The quarantine may only shrink: compared with the base (git show BASE:...).
           fetch-depth: 0
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: ./.github/actions/rust
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: uitest
@@ -226,17 +289,17 @@ jobs:
             target/release/libtestplugin.so
           retention-days: 1
 
-  uitest:
+  uitest-shard:
     needs: [changes, uitest-build]
-    if: ${{ !cancelled() && needs.changes.outputs.changed != 'false' && needs.uitest-build.result == 'success' }}
+    if: ${{ !cancelled() && needs.uitest-build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       # Every shard finishes: one failing test doesn't hide the others.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
-    name: uitest (${{ matrix.shard }}/4)
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    name: browser tests (${{ matrix.shard }}/8)
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -278,14 +341,35 @@ jobs:
           UITEST_TIMING: lenient
         run: |
           CHROMIUM="$(command -v google-chrome || command -v chromium)" \
-            node scripts/uitests.mjs --shard ${{ matrix.shard }}/4 --retries 2
+            node scripts/uitests.mjs --shard ${{ matrix.shard }}/8 --retries 2
+
+  # The ruleset "Protect main" requires checks with these four names, from the time of four
+  # shards; each passes when all shards passed. Once the ruleset requires one check `uitest`
+  # instead, the matrix and the name can go.
+  uitest:
+    needs: [changes, uitest-shard]
+    if: ${{ !cancelled() && needs.changes.outputs.changed != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      matrix:
+        check: [1, 2, 3, 4]
+    name: uitest (${{ matrix.check }}/4)
+    steps:
+      - name: Every shard passed
+        env:
+          RESULT: ${{ needs.uitest-shard.result }}
+        run: |
+          echo "browser tests: $RESULT"
+          [ "$RESULT" = success ]
 
   # Mutation testing of the changed code (#630, scripts/mutants.mjs): in the crates with clear
-  # oracles, every mutant of the code a pull request changes is caught by the tests, or excluded
-  # with its reason in .cargo/mutants.toml. Survivors are listed in the job summary. Only the
-  # diff is mutated, in four shards (about 9 s a mutant with a warm cache, 2026-12-18); a shard
-  # whose pull request changes none of that code stops after the first step. The nightly run
-  # only builds the tests, to save the build cache the pull requests restore.
+  # oracles, every mutant of the changed code is caught by the tests, or excluded with its reason
+  # in .cargo/mutants.toml. Survivors are listed in the job summary. Only the diff is mutated, in
+  # four shards (about 9 s a mutant with a warm cache, 2026-12-18); a shard whose pull request
+  # changes none of that code stops after the first step. A pull request's shards stop after 15
+  # minutes, with what they found until then (#869); the nightly run tests every mutant of what
+  # changed on main since the last run. A push to main only builds the tests, for the cache.
   mutants:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.changed != 'false' }}
@@ -295,48 +379,52 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(github.event_name == 'pull_request' && '[1, 2, 3, 4]' || '[1]') }}
+        shard: ${{ fromJSON(github.event_name == 'push' && '[1]' || '[1, 2, 3, 4]') }}
     name: mutants (${{ matrix.shard }}/4)
     env:
       BASE: ${{ needs.changes.outputs.base }}
-      PULL_REQUEST: ${{ github.event_name == 'pull_request' }}
       # Not -D warnings: a mutant that leaves an argument unused would not build and so would
-      # not count. The same flags in the nightly run, or the cache it saves would not fit.
+      # not count. The same flags in every run, or the cache of main would not fit.
       RUSTFLAGS: --cap-lints=warn
+      # 14 minutes of mutants: with the set-up, the job takes 15.
+      LIMIT: ${{ github.event_name == 'pull_request' && '--minutes 14' || '' }}
     steps:
       - uses: actions/checkout@v5
         with:
           # The diff against the merge base with the pull request's base.
           fetch-depth: 0
       - id: plan
-        run: node scripts/mutants.mjs --base "$BASE" --plan
-      - if: ${{ steps.plan.outputs.packages != '' || env.PULL_REQUEST != 'true' }}
-        uses: dtolnay/rust-toolchain@stable
-      - if: ${{ steps.plan.outputs.packages != '' || env.PULL_REQUEST != 'true' }}
+        run: |
+          node scripts/mutants.mjs --base "$BASE" --plan
+          if [ "$GITHUB_EVENT_NAME" = push ]; then echo build=true >> "$GITHUB_OUTPUT"; fi
+      - if: ${{ steps.plan.outputs.packages != '' || steps.plan.outputs.build == 'true' }}
+        uses: ./.github/actions/rust
+      - if: ${{ steps.plan.outputs.packages != '' || steps.plan.outputs.build == 'true' }}
         uses: Swatinem/rust-cache@v2
         with:
           shared-key: mutants
-          save-if: ${{ github.event_name != 'pull_request' }}
-      - if: ${{ steps.plan.outputs.packages != '' && env.PULL_REQUEST == 'true' }}
+          save-if: ${{ github.event_name != 'pull_request' && matrix.shard == 1 }}
+      - name: Build the tests (for the cache)
+        if: ${{ steps.plan.outputs.build == 'true' }}
+        run: node scripts/mutants.mjs --build-tests
+      - if: ${{ steps.plan.outputs.packages != '' && steps.plan.outputs.build != 'true' }}
         uses: taiki-e/install-action@v2
         with:
           tool: cargo-mutants@27.1.0
       - name: Mutants of the changed code
-        if: ${{ steps.plan.outputs.packages != '' && env.PULL_REQUEST == 'true' }}
-        run: node scripts/mutants.mjs --base "$BASE" --shard ${{ matrix.shard }}/4
-      - name: Build the tests (for the cache)
-        if: ${{ env.PULL_REQUEST != 'true' }}
-        run: node scripts/mutants.mjs --build-tests
+        if: ${{ steps.plan.outputs.packages != '' && steps.plan.outputs.build != 'true' }}
+        run: node scripts/mutants.mjs --base "$BASE" --shard ${{ matrix.shard }}/4 $LIMIT
 
   # Performance (#174, scripts/perf.mjs): import, open, layout, keystrokes, paste, save and play
   # on two generated songs, the change and its base on the same runner in turns; fails when
   # something got clearly slower. A GitHub runner, not one of our own: the repository is public,
   # and a self-hosted runner would run the code of any fork's pull request. The comparison
-  # doesn't need stable absolute numbers. A pull request compares with its base branch, the
-  # nightly run with the last main that was tested.
+  # doesn't need stable absolute numbers. Only in the nightly run, which compares with the last
+  # main that was tested: it takes 13 to 18 minutes, longer than anything else a pull request
+  # waits for (#869). For a branch, start the workflow by hand: it compares with main.
   perf:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.changed != 'false' }}
+    if: ${{ !cancelled() && contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name) && needs.changes.outputs.changed != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
@@ -351,38 +439,34 @@ jobs:
           fetch-depth: 0
       - id: plan
         run: |
-          # A pull request is checked out merged into its base, whose newest commit may be
-          # newer than the event says: the first parent is the base that was merged.
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then BASE=$(git rev-parse HEAD^1); fi
           git cat-file -e "$BASE^{commit}" 2>/dev/null || BASE=origin/main
           echo "base=$BASE" >> "$GITHUB_OUTPUT"
           node scripts/perf.mjs --base "$BASE" --plan
-      - if: ${{ steps.plan.outputs.measure == 'true' || github.event_name != 'pull_request' }}
-        uses: dtolnay/rust-toolchain@stable
-      - if: ${{ steps.plan.outputs.measure == 'true' || github.event_name != 'pull_request' }}
+      - if: ${{ steps.plan.outputs.measure == 'true' }}
+        uses: ./.github/actions/rust
+      - if: ${{ steps.plan.outputs.measure == 'true' }}
         uses: Swatinem/rust-cache@v2
         with:
           shared-key: perf
           workspaces: ". -> target/perf/build"
-          save-if: ${{ github.event_name != 'pull_request' }}
       # cpal links ALSA, the player's plugin host D-Bus (ADR 0002).
-      - if: ${{ steps.plan.outputs.measure == 'true' || github.event_name != 'pull_request' }}
+      - if: ${{ steps.plan.outputs.measure == 'true' }}
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev libdbus-1-dev
-      - if: ${{ steps.plan.outputs.measure == 'true' || github.event_name != 'pull_request' }}
+      - if: ${{ steps.plan.outputs.measure == 'true' }}
         uses: actions/cache@v6
         with:
           path: apps/desktop/sounds
           key: sounds-${{ runner.os }}-${{ hashFiles('apps/desktop/scripts/fetch-sounds.sh') }}
       - name: Sounds
-        if: ${{ steps.plan.outputs.measure == 'true' || github.event_name != 'pull_request' }}
+        if: ${{ steps.plan.outputs.measure == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash apps/desktop/scripts/fetch-sounds.sh
       - name: Compare with the base
-        if: ${{ steps.plan.outputs.measure == 'true' || github.event_name != 'pull_request' }}
+        if: ${{ steps.plan.outputs.measure == 'true' }}
         run: node scripts/perf.mjs --base "${{ steps.plan.outputs.base }}"
       - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() && (steps.plan.outputs.measure == 'true' || github.event_name != 'pull_request') }}
+        if: ${{ !cancelled() && steps.plan.outputs.measure == 'true' }}
         with:
           name: performance
           path: target/perf/results.json
@@ -395,9 +479,8 @@ jobs:
   #
   # A pull request runs only the tests: with a cold build cache clippy (a pass over the whole
   # workspace) took 12 minutes, the tests 14 and the browser tests 5 (2026-12-13), too long to
-  # wait for on every pull request. Clippy and the browser tests run here every night and in
-  # manual runs, which also save the build cache that pull requests restore. A pull request
-  # doesn't save one (it would push the cache of main out of the 10 GB).
+  # wait for on every pull request. Clippy runs here every night and in the other runs on main,
+  # the browser tests every night in jobs of their own (windows-uitest).
   windows:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.changed != 'false' }}
@@ -406,11 +489,10 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
+      - uses: ./.github/actions/rust
       - uses: Swatinem/rust-cache@v2
         with:
+          shared-key: windows
           save-if: ${{ github.event_name != 'pull_request' }}
       - uses: actions/setup-node@v5
         with:
@@ -420,28 +502,18 @@ jobs:
       - name: UI, then the tests
         if: github.event_name == 'pull_request'
         run: ./build.ps1 --ci test
-      # The SoundFont and the drum kit for the browser tests, as in the uitest jobs: the player
-      # (and with it the mixer's inserts, mixer.mjs) needs the SoundFont (#652). Cached as for
-      # windows-exe (the kit needs the token).
-      - uses: actions/cache@v6
+      - name: UI, then clippy and the tests
         if: github.event_name != 'pull_request'
-        with:
-          path: apps/desktop/sounds
-          key: sounds-${{ runner.os }}-${{ hashFiles('apps/desktop/scripts/fetch-sounds.sh') }}
-      - name: Sounds
-        if: github.event_name != 'pull_request'
+        run: ./build.ps1 --ci clippy test
+      # A check failed: finish the build, so that its cache can be saved (rust-cache saves after a
+      # failure only with this variable). If the build itself fails, there is nothing to save.
+      - name: Finish the build for the cache
+        if: ${{ failure() && github.event_name != 'pull_request' }}
         shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash apps/desktop/scripts/fetch-sounds.sh
-      # A failed browser test runs once more, as in the uitest jobs. Wall-clock limits that
-      # measure the machine (editing.mjs; a debug build here) skip instead of failing (#651).
-      - name: UI, then clippy, the tests and the browser tests
-        if: github.event_name != 'pull_request'
-        env:
-          UITEST_RETRIES: "1"
-          UITEST_TIMING: lenient
-        run: ./build.ps1 --ci clippy test uitest
+        run: |
+          cargo check --workspace --all-targets
+          cargo test --workspace --no-run
+          echo CACHE_ON_FAILURE=true >> "$GITHUB_ENV"
       # Only for a manual run: the programs of the Windows test session
       # (docs/windows-test-session.md): the desktop app (needs the WebView2 runtime, part of
       # Windows 10 and 11) and the measuring tools of S0–S4.
@@ -482,6 +554,53 @@ jobs:
           name: audiocheck-windows-asio
           path: target/asio/release/audiocheck.exe
 
+  # The browser tests on Windows, every night and in manual runs, in four parts: one after the
+  # other they took over an hour (#854). Each part builds the UI and the devserver itself, with
+  # the cache of the windows job.
+  windows-uitest:
+    needs: changes
+    if: ${{ !cancelled() && contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name) && needs.changes.outputs.changed != 'false' }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    name: windows-uitest (${{ matrix.shard }}/4)
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/rust
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: windows
+          # The windows job saves it: a cache of the devserver alone would not do for the tests.
+          save-if: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      # The SoundFont and the drum kit, as in the browser tests on Linux: the player (and with it
+      # the mixer's inserts, mixer.mjs) needs the SoundFont (#652). Cached as for windows-exe (the
+      # kit needs the token).
+      - uses: actions/cache@v6
+        with:
+          path: apps/desktop/sounds
+          key: sounds-${{ runner.os }}-${{ hashFiles('apps/desktop/scripts/fetch-sounds.sh') }}
+      - name: Sounds
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash apps/desktop/scripts/fetch-sounds.sh
+      # A failed browser test runs once more, as on Linux. Wall-clock limits that measure the
+      # machine (editing.mjs; a debug build here) skip instead of failing (#651).
+      - name: UI, then the browser tests
+        env:
+          UITEST_RETRIES: "1"
+          UITEST_SHARD: ${{ matrix.shard }}/4
+          UITEST_TIMING: lenient
+        run: ./build.ps1 --ci uitest
+
   # The Windows program to try a change with (#584): no installer, unpack the folder and start
   # taktloft-desktop.exe. The sounds sit next to it, where the app looks for them
   # (apps/desktop/README.md). Not signed: Windows asks once (README.txt in the folder).
@@ -496,7 +615,7 @@ jobs:
       CARGO_PROFILE_RELEASE_STRIP: "symbols"
     steps:
       - uses: actions/checkout@v5
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: ./.github/actions/rust
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: exe
@@ -553,7 +672,7 @@ jobs:
       CARGO_PROFILE_RELEASE_STRIP: "symbols"
     steps:
       - uses: actions/checkout@v5
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: ./.github/actions/rust
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: appimage

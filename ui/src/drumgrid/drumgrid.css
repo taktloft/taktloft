@@ -4,7 +4,7 @@
 /* The drum grid panel (issue #311), drawn like the track overview: a quiet toolbar, lane names
    in a sticky column, a ruler with bar and beat numbers, the steps as rounded tiles (every
    other beat a shade darker) and the hits in the drum track's own colour (--lane-color), as
-   strong as their velocity. The cursor is a line in the accent, the playhead an orange one.
+   large as their velocity. The cursor is a line in the accent, the playhead an orange one.
    Theme tokens only, so both themes and every accent colour work. Sizes (--head, --row,
    --ruler, --step) come from drumgrid.tsx, which places the bars. */
 
@@ -289,8 +289,10 @@
   z-index: 20;
   zoom: var(--ui-zoom, 1);
   width: 232px;
+  max-height: calc(100vh / var(--ui-zoom, 1) - 8px);
   padding: 4px;
-  overflow: hidden;
+  overflow: hidden auto;
+  box-sizing: border-box;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--bg1);
@@ -352,6 +354,7 @@
 /* ---- The timeline --------------------------------------------------------------------------- */
 
 .drumgrid-scroll {
+  outline: none;
   flex: 1;
   min-height: 0;
   overflow: auto;
@@ -726,6 +729,22 @@
   order: 1;
 }
 
+/* The key that enters a hit of the lane's drum. */
+.drumgrid-letter {
+  /* Right before the number, whether a lane has its x or not. */
+  order: 1;
+  flex: none;
+  min-width: 15px;
+  padding: 0 3px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  color: var(--muted);
+  font: inherit;
+  font-size: 10px;
+  line-height: 14px;
+  text-align: center;
+}
+
 /* A sound the kit doesn't have yet: quieter until its first hit. */
 .drumgrid-new .drumgrid-lane-name {
   color: var(--muted);
@@ -920,11 +939,6 @@
   box-shadow: none;
 }
 
-/* A hit: the track's colour, as strong as its velocity. */
-.drumgrid-cell[aria-pressed="true"]::before {
-  background: color-mix(in oklab, var(--hit-color) calc(var(--velocity, 70) * 1%), var(--bg2));
-}
-
 /* A triplet beat (issue #338): its tiles tinted toward the accent, so straight and triplet
    beats can't be mixed up. */
 .drumgrid-cell[data-triplet="true"]::before {
@@ -939,27 +953,6 @@
   background: color-mix(in oklab, var(--lane-color) 18%, color-mix(in oklab, var(--primary) 14%, var(--bg3)));
 }
 
-.drumgrid-cell[data-triplet="true"][aria-pressed="true"]::before {
-  background: color-mix(
-    in oklab,
-    var(--hit-color) calc(var(--velocity, 70) * 1%),
-    color-mix(in oklab, var(--primary) 11%, var(--bg2))
-  );
-}
-
-/* An accent: a small mark at the top of the tile. */
-.drumgrid-cell[data-accent="true"]::after {
-  content: "";
-  position: absolute;
-  top: 5px;
-  left: 50%;
-  width: 6px;
-  height: 2px;
-  margin-left: -3px;
-  border-radius: 1px;
-  background: var(--on-primary);
-}
-
 /* The selection: a tinted rectangle in the accent over the selected cells. */
 .drumgrid-selection {
   position: absolute;
@@ -968,6 +961,36 @@
   background: color-mix(in oklab, var(--primary) 16%, transparent);
   box-shadow: inset 0 0 0 1.5px var(--primary-text);
   pointer-events: none;
+}
+
+.drumgrid-selection-edge {
+  position: absolute;
+  z-index: 3;
+  cursor: ew-resize;
+}
+
+/* The grip in the middle of the edge. It is inside the selection: the diamonds of the tile after
+ * it stand on the edge. */
+.drumgrid-selection-edge::after {
+  position: absolute;
+  inset: calc(50% - 7px) 0 auto auto;
+  width: 4px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--primary-text);
+  content: "";
+}
+
+.drumgrid-canvas[data-grab="move"] .drumgrid-cell {
+  cursor: grab;
+}
+
+.drumgrid-canvas[data-grab="moving"] .drumgrid-cell {
+  cursor: grabbing;
+}
+
+.drumgrid-canvas[data-grab="copying"] .drumgrid-cell {
+  cursor: copy;
 }
 
 .drumgrid-canvas {
@@ -1079,25 +1102,30 @@
 .drumgrid .drumgrid-cell {
   overflow: visible;
 }
+/* A hit: a diamond at its exact time, as large as its velocity, in its group's colour. */
 .drum-diamond {
   position: absolute;
   top: 50%;
   pointer-events: none;
-  width: 11px;
-  height: 11px;
+  width: var(--size);
+  height: var(--size);
   z-index: 1;
   transform: translate(-50%, -50%) rotate(45deg);
-  /* In the text's colour, so it stands out from the tile in every theme; the velocity is its
-     strength, never fainter than a control's border has to be. */
-  border: 1px solid var(--bg2);
   border-radius: 1px;
-  background: color-mix(in srgb, var(--text) calc(55% + var(--velocity, 70) * 0.45%), var(--bg2));
+  background: var(--hit-color);
+  box-shadow: 0 0 0 1px var(--bg1);
 }
-.drumgrid-cell[data-accent="true"] .drum-diamond {
-  outline: 1px solid var(--text);
+/* An accent: a ring. */
+.drum-diamond[data-accent="true"] {
+  box-shadow: 0 0 0 1.5px var(--bg1), 0 0 0 3px var(--text);
 }
-.drumgrid .drumgrid-cell[data-accent="true"]::after {
-  display: none;
+/* A ghost note: hollow. */
+.drumgrid .drum-diamond[data-ghost="true"] {
+  background: var(--bg1);
+  box-shadow: inset 0 0 0 1.5px var(--hit-color);
+}
+.drumgrid .drum-diamond[data-ghost="true"][data-accent="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--hit-color), 0 0 0 1.5px var(--bg1), 0 0 0 3px var(--text);
 }
 .drumgrid-ruler {
   background: linear-gradient(var(--bg3), var(--bg2));
@@ -1105,4 +1133,256 @@
 .drumgrid-selection {
   background: color-mix(in srgb, var(--primary) 18%, transparent);
   pointer-events: none;
+}
+
+/* ---- Modes and level (issue #866) ------------------------------------------------------------ */
+
+.drumgrid-segments {
+  display: inline-flex;
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg2);
+  overflow: hidden;
+}
+.drumgrid .drumgrid-segments button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 24px;
+  min-width: 26px;
+  padding: 0 7px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+  font-size: 11px;
+}
+.drumgrid .drumgrid-segments button:hover {
+  background: var(--bg3);
+}
+.drumgrid .drumgrid-segments button[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.drumgrid .drumgrid-segments button:focus-visible {
+  outline: 2px solid var(--primary-text);
+  outline-offset: -2px;
+}
+.drumgrid-segments .icon {
+  width: 14px;
+  height: 14px;
+}
+.drumgrid-segments kbd {
+  padding: 0 3px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font: 500 9.5px/13px inherit;
+  opacity: 0.7;
+}
+.drumgrid .drumgrid-levels button {
+  min-width: 25px;
+  padding: 0 4px;
+  font: italic 700 12px/1 Georgia, "Times New Roman", serif;
+}
+.drumgrid-toolbar .drumgrid-level {
+  display: none;
+  font: italic 700 12px/1 Georgia, "Times New Roman", serif;
+}
+/* A narrow panel: the modes as icons, the level as a drop-down. */
+.drumgrid[data-narrow="true"] :is(.drumgrid-mode-name, .drumgrid-levels) {
+  display: none;
+}
+.drumgrid[data-narrow="true"] .drumgrid-level {
+  display: block;
+}
+
+/* The name that has the keys (Alt+Up and Alt+Down move it), also after a click. */
+.drumgrid .drumgrid-head:focus-within,
+.drumgrid .drumgrid-group-head:focus-within {
+  background: var(--primary);
+  box-shadow: inset 3px 0 0 var(--primary-text);
+}
+.drumgrid .drumgrid-head:focus-within *,
+.drumgrid .drumgrid-group-head:focus-within * {
+  color: var(--on-primary);
+}
+.drumgrid[data-mode="select"] .drumgrid-cell {
+  cursor: default;
+}
+.drumgrid[data-mode="paint"] .drumgrid-cell {
+  cursor: crosshair;
+}
+
+/* ---- The selection's bar (issue #888) ---------------------------------------------------------- */
+
+.drumgrid {
+  position: relative;
+}
+.drumgrid-selection-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+/* Over the grid, below or above the selection; the space before it shrinks to keep it in view. */
+.drumgrid-selection-bar[data-place="float"] {
+  position: absolute;
+  left: 0;
+  right: 8px;
+  z-index: 5;
+  display: flex;
+  pointer-events: none;
+}
+.drumgrid-selection-bar[data-place="float"]::before {
+  flex: 0 1 var(--left);
+  content: "";
+}
+.drumgrid-selection-bar[data-place="float"] .drumgrid-selection-tools {
+  height: 34px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg1);
+  box-shadow: 0 8px 20px -8px rgb(0 0 0 / 0.5);
+  box-sizing: border-box;
+  pointer-events: auto;
+}
+/* A row under the grid, or in the toolbar's place. */
+.drumgrid-selection-bar:is([data-place="row"], [data-place="top"]) {
+  flex: none;
+  overflow-x: auto;
+  padding: 4px 8px;
+  border-top: 1px solid var(--line);
+}
+.drumgrid-selection-bar[data-place="top"] {
+  order: -1;
+  border-top: none;
+  border-bottom: 1px solid var(--line);
+}
+.drumgrid:has(> .drumgrid-selection-bar[data-place="top"]) > .drumgrid-toolbar,
+.drumgrid .drumgrid-selection-bar[hidden] {
+  display: none;
+}
+.drumgrid[data-narrow="true"] .drumgrid-selection-bar .drumgrid-levels {
+  display: inline-flex;
+}
+.drumgrid-bar-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.drumgrid-selection-bar .grid-control {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 7px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg2);
+  color: var(--text);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.drumgrid-selection-bar .grid-control:hover:not(:disabled) {
+  background: var(--bg3);
+}
+.drumgrid-selection-bar button:disabled {
+  opacity: 0.45;
+}
+.drumgrid-louder span {
+  min-width: 42px;
+  font: italic 700 12px/24px Georgia, "Times New Roman", serif;
+  text-align: center;
+}
+.drumgrid-ramp {
+  width: 13px;
+  height: 9px;
+  background: currentColor;
+  clip-path: polygon(0 100%, 100% 0, 100% 100%);
+}
+.drumgrid-ramp.down {
+  clip-path: polygon(0 0, 100% 100%, 0 100%);
+}
+
+/* ---- The velocity lane (issue #889) ---------------------------------------------------------- */
+
+.drumgrid-velocity {
+  display: flex;
+  flex: none;
+  border-top: 1px solid var(--line);
+}
+
+/* Too low for the grid and the lane: the panel scrolls. */
+.drumgrid:has(.drumgrid-velocity) {
+  overflow-y: auto;
+}
+
+.drumgrid:has(.drumgrid-velocity) .drumgrid-scroll {
+  min-height: 72px;
+}
+
+.drumgrid-velocity-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 8px;
+  overflow: hidden;
+  border-right: 1px solid var(--line);
+  background: var(--bg1);
+  box-sizing: border-box;
+}
+
+.drumgrid-velocity-head span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drumgrid-velocity-head b {
+  font-style: italic;
+}
+
+/* A line between the levels. */
+.drumgrid-velocity-area {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  background: repeating-linear-gradient(to top, transparent 0 calc(12.5% - 1px), color-mix(in oklab, var(--line) 45%, transparent) calc(12.5% - 1px) 12.5%);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.drumgrid-velocity-area > div {
+  height: 100%;
+}
+
+.drumgrid-velocity-bar {
+  position: absolute;
+  bottom: 0;
+  width: 3px;
+  margin-left: -1.5px;
+  background: var(--gc);
+  pointer-events: none;
+}
+
+.drumgrid-velocity-bar::before {
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: -3px;
+  width: 9px;
+  height: 4px;
+  border-radius: 2px;
+  background: inherit;
+}
+
+.drumgrid-velocity-bar[data-dim="true"] {
+  opacity: 0.3;
 }

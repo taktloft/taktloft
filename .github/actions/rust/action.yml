@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: 2026 Taktloft contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Rust as rust-toolchain.toml says, and no other: the key of a build cache (Swatinem/rust-cache)
+# holds every Rust version installed, so with the one of GitHub's runner image an update of that
+# image would make the caches useless (#869). Use it before rust-cache.
+name: Rust
+description: Installs the Rust version of rust-toolchain.toml and removes the others
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        rustup toolchain install --no-self-update
+        pinned=$(rustup show active-toolchain | cut -d ' ' -f 1)
+        rustup toolchain list --quiet | tr -d '\r' | while read -r toolchain; do
+          if [ "$toolchain" != "$pinned" ]; then rustup toolchain uninstall "$toolchain"; fi
+        done
+        rustup toolchain list
+        # rust-cache's key leaves the workspace's own Cargo.toml out, with the profiles in it, but
+        # holds the variables that start with RUST: without this, a changed profile would restore
+        # a cache that no longer fits, and never save a new one (#884).
+        if [ -f Cargo.toml ]; then
+          echo "RUST_WORKSPACE_MANIFEST=$(sha256sum < Cargo.toml | cut -d ' ' -f 1)" >> "$GITHUB_ENV"
+        fi

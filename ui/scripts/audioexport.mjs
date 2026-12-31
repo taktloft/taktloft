@@ -86,8 +86,16 @@ await dialog.locator("#export-audio-metronome").check();
 
 const downloads = [];
 page.on("download", (d) => downloads.push(d));
+const action = async () => (await dialog.locator("#export-start").allInnerTexts()).join();
+const state = async () => (await api("api/export/status")).state;
 await dialog.locator("#export-start").click();
-await waitFor(async () => ["done", "failed"].includes((await api("api/export/status")).state));
+// The server keeps the files of an earlier run: they may be replaced.
+await waitFor(async () => (await action()) === "Replace" || ["done", "failed"].includes(await state()));
+if ((await action()) === "Replace") {
+  await dialog.locator("#export-start").click();
+  await waitFor(async () => (await action()) !== "Replace");
+}
+await waitFor(async () => ["done", "failed"].includes(await state()));
 const first = await api("api/export/status");
 if (first.state === "failed" && /SoundFont/.test(first.error)) {
   // CI has no sounds (build.sh passes the SoundFont when apps/desktop/sounds has it).
@@ -115,6 +123,14 @@ if (first.state === "failed" && /SoundFont/.test(first.error)) {
     check("a FLAC file", bytes.subarray(0, 4).toString("latin1") === "fLaC");
     check("with sound in it", bytes.length > 10_000, bytes.length);
   }
+  // The same files again (#883): it names them, and Cancel goes back to the options.
+  await dialog.locator("#export-cancel").click();
+  await button.click();
+  await dialog.locator("#export-start").click();
+  check("asks before it replaces the tracks' files", await waitFor(async () => (await action()) === "Replace"), await action());
+  check("and names every one", (await dialog.locator(".export-state li").count()) === tracks + 1);
+  await dialog.locator("#export-cancel").click();
+  check("Cancel goes back to the options", await waitFor(() => dialog.locator("#export-audio-type").isVisible(), 3000));
   await dialog.locator("#export-cancel").click();
   check("Close ends the dialog", await waitFor(async () => !(await dialog.isVisible()), 3000));
 
@@ -132,6 +148,42 @@ if (first.state === "failed" && /SoundFont/.test(first.error)) {
   check("and the options are back", await waitFor(() => dialog.locator("#export-audio-type").isVisible(), 3000));
   await page.keyboard.press("Escape");
 }
+
+// ---- The song changed before the export could begin (#858) -----------------------------------
+
+const answer = (body) => (route) => route.fulfill({ json: body });
+let started = 0;
+await page.route(/api\/export\?/, (route) => {
+  started++;
+  return answer({})(route);
+});
+await page.route(/api\/export\/status/, answer({ state: "songChanged" }));
+if (await dialog.isVisible()) await dialog.locator("#export-cancel").click();
+await waitFor(async () => !(await dialog.isVisible()), 3000);
+await button.click();
+await dialog.locator("#export-start").click();
+const says = async () => (await dialog.locator("#export-state").allInnerTexts()).join();
+check("it says that the song changed", await waitFor(async () => /failed: the song changed/.test(await says()), 5000), await says());
+check("the export was asked for once", started === 1, started);
+check("and offers the way back", await dialog.locator("#export-back").isVisible());
+
+// ---- Files that exist (#883) ------------------------------------------------------------------
+
+await page.unroute(/api\/export\/status/);
+await page.route(/api\/export\/status/, answer({ state: "exist", files: ["/music/Song - 01 Lead.wav", "/music/Song - 02 Bass.wav"] }));
+const asked = [];
+page.on("request", (request) => {
+  if (/api\/export\?/.test(request.url())) asked.push(new URL(request.url()).searchParams.get("replace"));
+});
+await dialog.locator("#export-back").click();
+await dialog.locator("#export-start").click();
+check("it asks before it replaces files", await waitFor(async () => (await action()) === "Replace", 5000), await action());
+const listed = await dialog.locator(".export-state li").allInnerTexts();
+check("and names them", listed.join() === "Song - 01 Lead.wav,Song - 02 Bass.wav", listed);
+await page.unroute(/api\/export\/status/);
+await page.route(/api\/export\/status/, answer({ state: "done", files: [] }));
+await dialog.locator("#export-start").click();
+check("Replace sends the same request with the answer", await waitFor(() => asked.join() === "0,1", 5000), asked);
 
 check("no page errors", errors.length === 0, errors);
 await browser.close();

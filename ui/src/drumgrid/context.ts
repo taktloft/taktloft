@@ -11,8 +11,12 @@ import type { LoadingPart } from "./loading";
 import type { LanesPart } from "./lanes";
 import type { ArrangePart } from "./arrange";
 import type { DragPart } from "./drag";
+import type { AreaPart } from "./area";
+import type { WritingPart } from "./writing";
 import type { SelectionPart } from "./selection";
+import type { MovingPart } from "./moving";
 import type { PointerPart } from "./pointer";
+import type { ShapingPart } from "./shaping";
 import type { TripletsPart } from "./triplets";
 import type { KeysPart } from "./keys";
 import type { CanvasPart } from "./canvas";
@@ -26,8 +30,12 @@ export type Ctx =
   LanesPart &
   ArrangePart &
   DragPart &
+  AreaPart &
+  WritingPart &
   SelectionPart &
+  MovingPart &
   PointerPart &
+  ShapingPart &
   TripletsPart &
   KeysPart &
   CanvasPart;
