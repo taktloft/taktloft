@@ -102,7 +102,7 @@ grooves, polymeter editing, copy/paste v2, automation; ADR 0008). Their owner ch
   the last run that tested it. **Only nightly** (owner, 2026-12-31, #869), so a pull request
   waits about a quarter of an hour: clippy and the browser tests on Windows, the performance
   comparison, the mutants a pull request didn't get to in 15 minutes, random inputs for the
-  property tests (fixed ones on a pull request), new security advisories. A slowdown or a
+  property tests (fixed ones on a pull request; `PROPTEST_RNG_SEED=<run id>` repeats a failure), new security advisories. A slowdown or a
   surviving mutant may be found a day later; a functional bug may not, so every browser test runs
   on every pull request. The Rust version is pinned (`rust-toolchain.toml`). Publishing a release in the web interface builds the installers
   and attaches them to it (#585). macOS later. A self-hosted runner (#173) isn't used: on a
