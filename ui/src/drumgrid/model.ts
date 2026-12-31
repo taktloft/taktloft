@@ -210,6 +210,20 @@ export const STRENGTH: Record<DynamicName, number> = {
 /** How large a hit's diamond is (its side, px), from a dot (ppp) to nearly the row's height. */
 export const diamondSize = (d: DynamicName) => 6 + DYNAMIC_NAMES.indexOf(d) * 1.5;
 
+/** The drum letters (issue #879): each enters a hit of the first of its General MIDI sounds that
+ * has a lane, else that the kit has. */
+export const LETTERS: Readonly<Record<string, readonly number[]>> = {
+  c: [49, 57],
+  r: [51, 59],
+  h: [42],
+  j: [46],
+  u: [50, 48],
+  i: [47, 45],
+  o: [43, 41],
+  s: [38, 40],
+  k: [36, 35],
+};
+
 /** A cell of the grid by lane row and step counted through the whole song. */
 export interface Spot {
   row: number;

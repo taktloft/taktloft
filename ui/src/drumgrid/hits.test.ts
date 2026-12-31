@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { DrumGrid as Grid } from "../bridge/api";
-import { type GridHit, applied, clearTile, kindOf, louder, onHit, onTile, opFor, tileChanges } from "./hits";
+import { type GridHit, applied, clearTile, kindOf, louder, onHit, onTile, opFor, pieceOf, tileChanges } from "./hits";
 
 const hit = (over: Partial<GridHit> = {}): GridHit => ({
   bar: 0, at: [1, 4], piece: 1, voice: 0, dynamic: "mf", accent: false, ghost: false, note: "n", ...over,
@@ -57,9 +57,14 @@ describe("the changes to a tile", () => {
 });
 
 describe("the grid shown at once", () => {
-  it("leaves out the first hit of a sound the kit lacks", () => {
+  it("shows the first hit of a sound the kit lacks under its number", () => {
     const g = grid(hit());
-    expect(applied(g, [onTile({ piece: null, add: 51 }, 0, cell, { dynamic: "mf", accent: false, ghost: false })])).toBe(g);
+    const sound = { piece: null, add: 51 };
+    const next = applied(g, [onTile(sound, 0, cell, { dynamic: "mf", accent: false, ghost: false })]);
+    expect(next.hits[1]).toMatchObject({ piece: pieceOf(sound), at: [2, 8] });
+    // A change to it before the kit has the sound still says which it is.
+    expect(onHit(next.hits[1]!, {}).lane).toEqual(sound);
+    expect(applied(g, [])).toBe(g);
   });
   it("changes the hit of its own voice", () => {
     const [one, two] = [hit(), hit({ voice: 1 })];
