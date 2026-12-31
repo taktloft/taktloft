@@ -6,7 +6,8 @@ description: Type drum notes with their General MIDI numbers.
 ---
 
 Open the **Drum grid** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd>) and click tiles to set
-hits, or type General MIDI drum numbers in the drum staff: <kbd>3</kbd> <kbd>6</kbd> is the kick.
+hits (<kbd>Shift</kbd>+click for an accent, <kbd>Alt</kbd>+click for a ghost note), or type
+General MIDI drum numbers in the drum staff: <kbd>3</kbd> <kbd>6</kbd> is the kick.
 
 ## Type drum numbers
 
@@ -31,6 +32,46 @@ ruler on top with the bar numbers and the beats of each bar. Scroll sideways to 
 song. It is tabbed with the mixer along the bottom and comes up by itself the first time the
 cursor goes onto a drum staff, unless the [drum kit](/how-to/instrument-view/#the-drum-kit) is
 open.
+
+### Enter and change hits
+
+Each hit is a **diamond** at its exact time. Its size is the velocity, from a dot (ppp) to nearly
+the height of the row (fff). A ring marks an accent, a hollow diamond a ghost note.
+
+Three **modes** in the toolbar say what the mouse does on the tiles:
+
+| Mode | Click | Drag |
+| --- | --- | --- |
+| **Select** (<kbd>V</kbd>) | goes to the tile, never changes a hit | selects |
+| **Single** (<kbd>N</kbd>) | sets or clears a hit | selects |
+| **Paint** (<kbd>P</kbd>) | sets or clears a hit | sets a hit on every tile you pass |
+
+A tap on a mode's key switches to it. Hold the key to use the mode only for as long as you hold
+it. A stroke in Paint that starts on a hit clears instead, and one that starts on an empty tile
+leaves the hits it passes as they are. <kbd>Esc</kbd> during a drag takes it back.
+
+| Mouse (Single and Paint) | Keyboard | Sets |
+| --- | --- | --- |
+| Click | <kbd>Enter</kbd> | a hit at the chosen level; on a hit: clears it |
+| <kbd>Shift</kbd>+click | <kbd>Shift</kbd>+<kbd>Enter</kbd> | an accent (f); on an accent: back to a normal hit |
+| <kbd>Alt</kbd>+click | <kbd>Alt</kbd>+<kbd>Enter</kbd> | a ghost note (p); on a ghost note: back to a normal hit |
+
+Shift and Alt work for a stroke in Paint too. A ghost note is in parentheses in the score. Where
+the desktop uses <kbd>Alt</kbd>+click itself (some Linux desktops), use
+<kbd>Alt</kbd>+<kbd>Enter</kbd>.
+
+**Velocity.** The buttons **ppp** to **fff** choose the level of new hits; in a narrow panel they
+are a drop-down. To change hits that are there:
+
+- <kbd>Page up</kbd> and <kbd>Page down</kbd>, or <kbd>Alt</kbd>+wheel over a hit: one level
+  louder or softer.
+- <kbd>Alt</kbd>+drag a hit up or down.
+- <kbd>1</kbd> to <kbd>8</kbd>: ppp to fff, also for new hits.
+
+With a [selection](#select-copy-and-paste) these change all its hits. Every click, stroke and
+turn of the velocity is one undo step.
+
+### Lanes, cursor and resolution
 
 **The grid and the score share the cursor.** A blue line in the grid shows where the score's
 cursor is, and the grid scrolls to it when it leaves the view: click somewhere in the score, or
@@ -60,7 +101,7 @@ percussion. When you scroll down through a group's lanes, its header stays at th
 next group's header pushes it away.
 
 Each group has its **own colour**, in the header, the band, a slim bar at the left of its lanes
-and its hits (their strength still shows the velocity); the tiles stay neutral. The colours are
+and its hits; the tiles stay neutral. The colours are
 chosen so they stay apart in the light and the dark theme and for colour-blind eyes, and the
 name is always written in the header and the band, so colour is never the only cue.
 
@@ -93,8 +134,8 @@ expanding a group too.
 - **Drag** a group's header up or down to move the group with its lanes; or focus the header
   and press <kbd>Alt</kbd>+<kbd>Up</kbd> or <kbd>Alt</kbd>+<kbd>Down</kbd>. A line in the accent
   colour shows where it goes.
-- **Drag** a lane's name up or down to move it within its group; or focus the name and press
-  <kbd>Alt</kbd>+<kbd>Up</kbd> or <kbd>Alt</kbd>+<kbd>Down</kbd>. A lane stays in its group:
+- **Drag** a lane's name up or down to move it within its group; or click the name (it is
+  highlighted) and press <kbd>Alt</kbd>+<kbd>Up</kbd> or <kbd>Alt</kbd>+<kbd>Down</kbd>. A lane stays in its group:
   dragged over another group it says so, and <kbd>Alt</kbd>+<kbd>Up</kbd> or
   <kbd>Alt</kbd>+<kbd>Down</kbd> stops at the group's edge.
 - **Add lane…** shows another sound: the other sounds of the track's kit, and the sounds of the
@@ -119,20 +160,14 @@ score, the drop-down follows it. A song without a drum track shows a hint instea
 **Add track…** in the [Edit panel's Song tab](/getting-started/inspector/#the-song-tab), and
 choose *Drums* ([Add a track](/how-to/add-a-track/)).
 
-- **Click** an empty tile to set a hit (mf), or an occupied tile to clear it. The cursor moves
-  to that beat. Each edit is one undo step.
-- **Shift+click on the focused tile** (or <kbd>Shift</kbd>+<kbd>Enter</kbd>) sets a loud hit
-  (f) with an accent; an accent shows as a small mark.
 - The **mouse wheel** scrolls as in the score: over the bars sideways through the song, over the
   lane names up and down through the lanes. <kbd>Shift</kbd> inverts it, <kbd>Ctrl</kbd> zooms at
   the pointer. Click the percentage to reset the zoom.
 - The menu beside the track's name chooses what plays the drums: the SoundFont, the Taktloft Rock
   Kit or a drum plugin (it gets General MIDI drum notes).
   [Mix single drums](/how-to/buses-and-sends/#mix-single-drums) in the mixer.
-- <kbd>Alt</kbd>+**wheel** over a set tile, or <kbd>Page up</kbd> and <kbd>Page down</kbd> on a
-  focused one, change its velocity from ppp to fff; the strength of the colour shows it.
-- The arrow keys move between the tiles, also across bar lines, <kbd>Enter</kbd> presses one,
-  <kbd>Esc</kbd> goes back to the score.
+- The arrow keys move between the tiles, also across bar lines, <kbd>Esc</kbd> goes back to the
+  score.
 - **Resolution** follows zoom in Auto mode. Pick a straight grid from 1/1 to 1/64 or
   triplets from 1/2t to 1/64t. Turning **Snap** off uses the finest writable subdivision.
   Changing the step keeps the notes. Each hit appears as a diamond at its original time.
@@ -190,11 +225,15 @@ straight notes keeps its straight tiles. Switch it with <kbd>T</kbd> if you want
 ### Select, copy and paste
 
 - **Drag** across the tiles to select them: a rectangle of lanes and steps, also across bar
-  lines (past the grid's edge the view scrolls along). Or focus a tile with the arrow keys and **Shift+click**
-  another: everything between them is selected; a further Shift+click changes where the
-  selection ends. <kbd>Shift</kbd> with the arrow keys selects from the focused tile,
+  lines (past the grid's edge the view scrolls along). In Paint, hold <kbd>V</kbd> to select. In
+  Select mode, **Shift+click** selects everything from the focused tile to the clicked one; a
+  further Shift+click changes where the selection ends. <kbd>Shift</kbd> with the arrow keys selects from the focused tile,
   <kbd>Ctrl</kbd>+<kbd>A</kbd> selects the whole grid. <kbd>Esc</kbd> drops the selection (a
   second <kbd>Esc</kbd> goes back to the score); so does a click.
+- <kbd>Enter</kbd> fills the selection: a hit at the chosen level on every empty tile, the hits
+  there stay. <kbd>Shift</kbd>+<kbd>Enter</kbd> and <kbd>Alt</kbd>+<kbd>Enter</kbd> make its hits
+  accents or ghost notes, or normal again if they all are; a selection without hits is filled with
+  them.
 - <kbd>Ctrl</kbd>+<kbd>C</kbd> copies the selected hits, <kbd>Ctrl</kbd>+<kbd>X</kbd> cuts them,
   <kbd>Delete</kbd> or <kbd>Backspace</kbd> clears them. Without a selection they work on the
   focused tile.

@@ -382,15 +382,15 @@ await settle();
 await page.waitForFunction((p) => document.querySelector(`.drumgrid-cell[data-lane="${p}"][data-step="5"]`)?.getAttribute("aria-pressed") === "true", lane, { timeout: 5000 });
 check("clicking a cell sets a hit: the staff has one more note", (await countBeats()) === beatsBefore + 1, [beatsBefore, await countBeats()]);
 const hit = page.locator(`.drumgrid-cell[data-lane="${lane}"][data-bar="0"][data-step="5"]`);
-// A hit's title reads "<lane>: <dynamic>", with " >" after it for an accent.
-const dynamicOf = (title) => title?.replace(/^.*?: /, "").replace(/ >$/, "");
+// A hit's title reads "<lane>: <dynamic>", with ", accent" after it for one.
+const dynamicOf = (title) => title?.replace(/^.*?: /, "").replace(/, accent$/, "");
 check("at mf", dynamicOf(await hit.getAttribute("title")) === "mf");
 await hit.click({ modifiers: ["Shift"] });
 await page.waitForFunction((p) => document.querySelector(`.drumgrid-cell[data-lane="${p}"][data-step="5"]`)?.getAttribute("data-accent") === "true", lane, { timeout: 5000 });
 check("shift+click: loud with accent", dynamicOf(await hit.getAttribute("title")) === "f" && (await hit.getAttribute("data-accent")) === "true");
 await hit.focus();
 await page.keyboard.press("PageUp");
-await page.waitForFunction((p) => document.querySelector(`.drumgrid-cell[data-lane="${p}"][data-step="5"]`)?.getAttribute("title")?.replace(/^.*?: /, "").replace(/ >$/, "") === "ff", lane, { timeout: 5000 });
+await page.waitForFunction((p) => document.querySelector(`.drumgrid-cell[data-lane="${p}"][data-step="5"]`)?.getAttribute("title")?.replace(/^.*?: /, "").replace(/, accent$/, "") === "ff", lane, { timeout: 5000 });
 check("PageUp makes it louder", dynamicOf(await hit.getAttribute("title")) === "ff");
 await key("Control+z").catch(() => undefined);
 await page.locator(`.drumgrid-cell[data-lane="${lane}"][data-bar="0"][data-step="5"]`).focus();

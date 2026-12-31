@@ -682,3 +682,45 @@ fn engine_kit(engine: &Engine, track: usize) -> Vec<u8> {
         .map(|p| p.midi_note)
         .collect()
 }
+
+#[test]
+fn a_ghost_note_is_written_read_and_taken_back() {
+    // A straight tile, and one in a triplet beat (another way of writing).
+    for (step, index) in [([1, 16], 1), ([1, 12], 1)] {
+        let (mut engine, track, _) = empty_hands();
+        let read = |engine: &Engine| {
+            let g = grid(engine, &track, step);
+            let hit = g["hits"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|h| h["voice"] == 0)
+                .unwrap()
+                .clone();
+            (
+                hit["dynamic"].clone(),
+                hit["accent"].clone(),
+                hit["ghost"].clone(),
+            )
+        };
+        for (dynamic, accent, ghost) in [
+            ("p", false, true),
+            ("f", true, false),
+            ("p", false, true),
+            ("mf", false, false),
+        ] {
+            set_hit(
+                &mut engine,
+                &track,
+                step,
+                index,
+                json!({"dynamic": dynamic, "accent": accent, "ghost": ghost}),
+            );
+            assert_eq!(
+                read(&engine),
+                (json!(dynamic), json!(accent), json!(ghost)),
+                "{step:?}"
+            );
+        }
+    }
+}

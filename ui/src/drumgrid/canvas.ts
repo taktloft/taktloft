@@ -5,17 +5,17 @@
 
 import { createEffect, createSignal, on, onCleanup, onMount } from "solid-js";
 import { wheelDeltaY, wheelScrollPanel } from "../wheel";
-import { HEAD, BAR_GAP, QUARTER, TICKS, cellAt } from "./model";
+import { HEAD, BAR_GAP, FIRST_GAP, QUARTER, TICKS, cellAt } from "./model";
 import type { TilesPart } from "./tiles";
 import type { StatePart } from "./state";
 import type { CursorPart } from "./cursor";
 import type { LanesPart } from "./lanes";
-import type { SelectionPart } from "./selection";
-import type { PointerPart } from "./pointer";
+import { type SelectionPart, boxOf } from "./selection";
+import type { WritingPart } from "./writing";
 import type { TripletsPart } from "./triplets";
 
 export function createCanvas(
-  ctx: StatePart & TilesPart & CursorPart & LanesPart & SelectionPart & PointerPart & TripletsPart,
+  ctx: StatePart & TilesPart & CursorPart & LanesPart & WritingPart & SelectionPart & TripletsPart,
 ) {
   const {
     dom,
@@ -30,7 +30,9 @@ export function createCanvas(
     lanes,
     placeCursor,
     cursorTo,
-    louderBy,
+    nudge,
+    hitsIn,
+    inSelection,
     toAt,
     selection,
     setSelection,
@@ -75,9 +77,7 @@ export function createCanvas(
     const ruler = target?.closest?.<HTMLElement>(".drumgrid-ruler");
     if (cell) {
       const spot = spotOf(cell);
-      const box = selected();
-      const inside = spot && box && spot.row >= box.r0 && spot.row <= box.r1 && spot.at >= box.a0 && spot.at <= box.a1;
-      if (!inside) {
+      if (!spot || !inSelection(spot)) {
         setSelection(null);
         focusCell(cell.dataset.lane!, Number(cell.dataset.bar), Number(cell.dataset.step));
       }
@@ -104,7 +104,7 @@ export function createCanvas(
         next = Math.min(8, Math.max(0.25, old * Math.exp(-Math.max(-180, Math.min(180, dy)) * 0.002)));
       const x = el.scrollLeft + pointer;
       const gaps = ctx.geometry().left.filter((v) => v <= x).length - 1;
-      const fixed = Math.max(0, gaps) * BAR_GAP;
+      const fixed = Math.max(0, gaps) * BAR_GAP + (x > FIRST_GAP ? FIRST_GAP : 0);
       ctx.setZoom(next);
       el.scrollLeft = ((x - fixed) * next) / old + fixed - pointer;
       setScrollX(el.scrollLeft);
@@ -114,8 +114,9 @@ export function createCanvas(
       event.preventDefault();
       const delta = wheelDeltaY(event) || event.deltaX;
       const cell = (event.target as Element | null)?.closest?.<HTMLElement>(".drumgrid-cell");
-      const lane = cell && lanes().find((l) => l.key === cell.dataset.lane);
-      if (cell && lane) louderBy(lane, Number(cell.dataset.bar), Number(cell.dataset.step), delta < 0 ? 1 : -1);
+      const spot = cell && spotOf(cell);
+      // Over the selection: all of it.
+      if (spot) nudge(hitsIn(inSelection(spot) ? selected()! : boxOf(spot)), delta < 0 ? 1 : -1);
       return;
     }
     // Over the lane names up and down, over the bars sideways; Shift inverts it (#695).

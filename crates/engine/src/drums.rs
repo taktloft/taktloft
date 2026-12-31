@@ -244,11 +244,38 @@ fn hit_beat(duration: Duration, piece: u16, effects: NoteEffects) -> Beat {
     beat
 }
 
-fn hit_effects(dynamic: Dynamic, accent: bool) -> NoteEffects {
-    NoteEffects {
-        dynamic: Some(dynamic),
-        accent_flags: if accent { articulation::ACCENT } else { 0 },
-        ..NoteEffects::default()
+/// A hit as the grid writes it.
+#[derive(Clone, Copy)]
+pub(super) struct Hit {
+    dynamic: Dynamic,
+    accent: bool,
+    ghost: bool,
+}
+
+impl Hit {
+    fn of(set: &crate::api::HitSet) -> Result<Self, Error> {
+        Ok(Self {
+            dynamic: crate::api::parse_dynamic(&set.dynamic)?,
+            accent: set.accent,
+            ghost: set.ghost,
+        })
+    }
+
+    /// The effects of a new note.
+    fn effects(self) -> NoteEffects {
+        self.onto(&NoteEffects::default())
+    }
+
+    /// The effects of the note `old` once it is this hit: what the grid doesn't show stays.
+    fn onto(self, old: &NoteEffects) -> NoteEffects {
+        let accent = if self.accent { articulation::ACCENT } else { 0 };
+        NoteEffects {
+            dynamic: Some(self.dynamic),
+            accent_flags: (old.accent_flags & !(articulation::ACCENT | articulation::HEAVY_ACCENT))
+                | accent,
+            ghost: self.ghost,
+            ..old.clone()
+        }
     }
 }
 

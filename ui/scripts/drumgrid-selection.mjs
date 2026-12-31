@@ -101,9 +101,10 @@ async function dragCells(from, to) {
   await page.mouse.up();
   await page.waitForTimeout(100);
 }
-// Focus, then Shift+click: everything between is selected; no hit changes.
+// Focus, then Shift+click in Select mode: everything between is selected; no hit changes.
 const beforeShift = await hitsOf();
 await cellLoc("p2", 0, 2).focus();
+await page.keyboard.press("v");
 await cellLoc("p1", 0, 9).click({ modifiers: ["Shift"] });
 await page.waitForTimeout(150);
 const selBox = await box(page.locator(".drumgrid-selection")).catch(() => null);
@@ -111,6 +112,7 @@ const c1 = await box(cellLoc("p2", 0, 2));
 const c2 = await box(cellLoc("p1", 0, 9));
 check("Shift+click selects from the focused tile to the clicked one", selBox && Math.abs(selBox.x - c1.x) < 4 && Math.abs(selBox.x + selBox.width - (c2.x + c2.width)) < 4 && Math.abs(selBox.y + selBox.height - (c2.y + c2.height)) < 4, { selBox, c1, c2 });
 check("and sets no hit", (await hitsOf()).join() === beforeShift.join());
+await page.keyboard.press("n");
 await page.keyboard.press("Escape");
 // Hi-hat (p2) and snare (p1) of bar 1 into bar 2 (both in view).
 const start = await hitsOf();
@@ -158,6 +160,7 @@ await page.waitForTimeout(400);
 check("undo takes the ride back", (await kitSize()) === kitBefore);
 // Shift+Enter on the focused tile: an accented hit (then undone).
 await cellLoc("p2", 0, 1).focus();
+await page.keyboard.press("Escape");
 await page.keyboard.press("Shift+Enter");
 await page.waitForFunction(() => document.querySelector('.drumgrid-cell[data-lane="p2"][data-bar="0"][data-step="1"]')?.dataset.accent === "true", null, { timeout: 5000 }).catch(() => {});
 check("Shift+Enter sets an accented hit", (await cellLoc("p2", 0, 1).getAttribute("data-accent")) === "true");

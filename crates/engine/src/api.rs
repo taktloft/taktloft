@@ -695,6 +695,8 @@ pub struct HitSet {
     pub dynamic: String,
     #[serde(default)]
     pub accent: bool,
+    #[serde(default)]
+    pub ghost: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, TS)]

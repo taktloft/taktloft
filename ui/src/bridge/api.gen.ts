@@ -493,6 +493,7 @@ export type DrumGridRequest = {
 export type HitSet = {
   dynamic: DynamicName;
   accent: boolean;
+  ghost: boolean;
 };
 
 export type DrumGridSet = {
@@ -994,6 +995,8 @@ export type GridHit = {
   voice: number;
   dynamic: DynamicName;
   accent: boolean;
+  /** A ghost note (in parentheses in the score). */
+  ghost: boolean;
   note: string;
 };
 

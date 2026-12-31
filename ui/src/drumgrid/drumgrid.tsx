@@ -58,6 +58,7 @@ import { createLoading } from "./loading";
 import { createLanes } from "./lanes";
 import { createArrange } from "./arrange";
 import { createDrag } from "./drag";
+import { createWriting } from "./writing";
 import { createSelection } from "./selection";
 import { createPointer } from "./pointer";
 import { createTriplets } from "./triplets";
@@ -75,18 +76,19 @@ function DrumGridPanel(props: PanelProps) {
   const c4 = add(c3, createLanes);
   const c5 = add(c4, createArrange);
   const c6 = add(c5, createDrag);
-  const c7 = add(c6, createSelection);
-  const c8 = add(c7, createPointer);
-  const c9 = add(c8, createTriplets);
-  const c10 = add(c9, createKeys);
-  const c11 = add(c10, createCanvas);
-  const ctx: Ctx = c11;
+  const c7 = add(c6, createWriting);
+  const c8 = add(c7, createSelection);
+  const c9 = add(c8, createPointer);
+  const c10 = add(c9, createTriplets);
+  const c11 = add(c10, createKeys);
+  const c12 = add(c11, createCanvas);
+  const ctx: Ctx = c12;
   const {
-    dom, grid, drumTracks, track, geometry, rowsHeight, startSelect, onKeyDown, onContextMenu, color,
+    dom, grid, drumTracks, track, geometry, rowsHeight, onPress, flush, onKeyDown, onContextMenu, color,
   } = ctx;
 
   return (
-    <div class="drumgrid" ref={(el) => (dom.root = el)} on:keydown={onKeyDown} style={{ "--lane-color": color() }}>
+    <div class="drumgrid" data-mode={ctx.mode()} data-narrow={ctx.viewWidth() < 1000} ref={(el) => (dom.root = el)} on:keydown={onKeyDown} style={{ "--lane-color": color() }}>
       <Toolbar ctx={ctx} />
       <Show when={drumTracks().length === 0}>
         <p class="drumgrid-empty">{m.drumGridEmpty()}</p>
@@ -96,7 +98,8 @@ function DrumGridPanel(props: PanelProps) {
           {(_) => (
             <div
               class="drumgrid-canvas"
-              onPointerDown={startSelect}
+              onPointerDown={onPress}
+              onFocusOut={flush}
               onContextMenu={onContextMenu}
               role="group"
               aria-label={m.drumGridTitle()}
