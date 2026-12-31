@@ -74,6 +74,8 @@ export interface Transport {
   columns(from: number, to: number): Promise<ArrayBuffer>;
   /** What the score marks as probably wrong (#203), from the next view on. */
   setChecks(bars: boolean, notes: boolean): Promise<void>;
+  /** Whether an edit is heard from now on (#768): the changed beat, once, on its track. */
+  setAudition(on: boolean): Promise<void>;
   /** Shows only `tracks` (all with null) and starts a new view, like `view`. */
   showTracks(tracks: number[] | null, width: number, kind: LayoutKind, room: number): Promise<ArrayBuffer>;
   startFile(): Promise<StartFile>;

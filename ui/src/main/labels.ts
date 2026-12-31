@@ -9,6 +9,7 @@ import { shortcutLabel } from "../shortcuts";
 import {
   backButton,
   countInBox,
+  hearBox,
   dropOverlay,
   exportButton,
   loopButton,
@@ -45,6 +46,9 @@ export function labelControls(): void {
   document.getElementById("count-in-icon")!.innerHTML = iconSvg("count-in");
   document.getElementById("count-in-toggle")!.title = m.countInTooltip();
   countInBox.setAttribute("aria-label", m.practiceCountIn()); // Narrow windows hide the word.
+  document.getElementById("hear-icon")!.innerHTML = iconSvg("volume-2");
+  document.getElementById("hear-toggle")!.title = m.settingsHearEdits();
+  hearBox.setAttribute("aria-label", m.settingsHearEdits()); // An icon alone.
   setIconButton(loopButton, "repeat", m.loop(), m.loop());
   dropOverlay.textContent = m.dropHint();
   setIconButton(saveButton, "save", m.save());

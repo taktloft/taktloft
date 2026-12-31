@@ -8,9 +8,10 @@ use crate::{Audition, Settings};
 
 impl Session {
     /// Plays `audition` once with the song's mixer and sounds (see [`Player::audition`]).
-    /// Nothing while the sounds are still loading: an edit is not heard late.
+    /// Nothing while the sounds are still loading (an edit is not heard late), or if there are
+    /// none: pressing play says so.
     pub fn audition(&mut self, audition: &Audition) -> Result<Option<u64>, String> {
-        if self.font_loading() {
+        if self.font_loading() || self.wait_for_font().is_err() {
             return Ok(None);
         }
         let settings = Settings {

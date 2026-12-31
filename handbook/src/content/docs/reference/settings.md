@@ -66,6 +66,12 @@ Every setting, by its topic in the [settings](/getting-started/settings/)
 
 ## Playback
 
+**[While editing](/how-to/enter-tab/#hear-your-edits)**
+
+| Setting | Default | What it does |
+|---|---|---|
+| Hear notes as you edit | On | A beat you change plays once, on its track only. Silent while the song plays. |
+
 **[Metronome](/how-to/practise/#metronome)**
 
 | Setting | Default | What it does |

@@ -100,6 +100,9 @@ export class TauriTransport implements Transport {
   async setChecks(bars: boolean, notes: boolean) {
     await this.tauri.core.invoke("set_checks", { bars, notes });
   }
+  async setAudition(on: boolean) {
+    await this.tauri.core.invoke("set_audition", { on });
+  }
   showTracks(tracks: number[] | null, width: number, kind: LayoutKind, room: number) {
     return this.bytes("tracks", { tracks, width, ...kindArguments(kind), room });
   }
