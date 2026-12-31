@@ -118,7 +118,9 @@ export type SongData = Readonly<Record<string, unknown>>;
 
 /** How a save went. */
 export interface SaveResult {
-  status: "saved" | "cancelled";
+  /** `exists`: the file `name` belongs to another song and nothing was saved; ask, then save
+   *  again with `replace`. */
+  status: "saved" | "cancelled" | "exists";
   name: string;
 }
 

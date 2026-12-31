@@ -153,6 +153,40 @@ await waitDirty(false);
 check("a second Ctrl+S saves without asking", !asked);
 page.removeAllListeners("dialog");
 
+// ---- Another song's file has the name (#881) ----------------------------------------------------
+const other = join(saveDir, "other.tlft");
+copyFileSync(savedPath, other);
+const kept = readFileSync(other);
+const saveAsOther = async () => {
+  page.once("dialog", (d) => void d.accept("other"));
+  await page.evaluate(() => document.getElementById("score").focus());
+  await page.keyboard.press("Control+Shift+s");
+  return page.waitForSelector("#replace-song", { timeout: 5000 }).then(() => true, () => false);
+};
+const untouched = () => readFileSync(other).equals(kept);
+await typeFret((edited + 4) % 10);
+check("saving as another song's file asks first", await saveAsOther());
+check("and names it", /other\.tlft/.test(await page.locator("#replace-song").innerText()));
+check("the focus is on the safe answer", (await page.evaluate(() => document.activeElement?.dataset.choice)) === "other");
+await page.keyboard.press("Escape");
+const gone = await page.waitForSelector("#replace-song", { state: "detached", timeout: 3000 }).then(() => true, () => false);
+check("Escape closes the question", gone);
+check("and leaves the other song alone", untouched());
+check("and the song unsaved", await dirty());
+await saveAsOther();
+page.once("dialog", (d) => void d.accept("third"));
+let written = page.waitForEvent("download");
+await page.click("#replace-song [data-choice=other]");
+check("Other name… asks for a name and saves there", (await written).suggestedFilename() === "third.tlft" && untouched());
+await waitDirty(false);
+await typeFret((edited + 5) % 10);
+await waitDirty(true);
+await saveAsOther();
+written = page.waitForEvent("download");
+await page.click("#replace-song [data-choice=replace]");
+check("Replace saves there", (await written).suggestedFilename() === "other.tlft" && !untouched());
+await waitDirty(false);
+
 // ---- Reload the page: song and view come back --------------------------------------------------
 await typeFret((edited + 2) % 10);
 const afterEdit = await firstFret();

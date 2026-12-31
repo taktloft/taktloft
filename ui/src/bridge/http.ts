@@ -169,19 +169,23 @@ export class HttpTransport implements Transport {
       detail: problem?.detail ?? `${response.status}`,
     });
   }
-  async save(asNew: boolean): Promise<SaveResult> {
+  async save(asNew: boolean, replace = false): Promise<SaveResult> {
     let name: string | null = null;
-    if (asNew) {
+    // The server keeps the name the question was about.
+    if (asNew && !replace) {
       const info = await this.songInfo();
       name = window.prompt(m.saveAsPrompt(), info.file ? (info.file.split(/[\\/]/).pop() ?? "") : "");
       if (name === null) return { status: "cancelled", name: "" };
     }
     for (;;) {
-      const query = name === null ? "" : `?name=${encodeURIComponent(name)}`;
+      const query = replace ? "?replace=1" : name === null ? "" : `?name=${encodeURIComponent(name)}`;
       const response = await fetch(`api/save${query}`, { method: "POST" });
       if (response.status === 409) {
+        const need = (await response.json()) as { suggest: string } | SaveResult;
+        if ("status" in need) return need;
         // The song has no file yet: the browser has no save dialog, so it asks for a name.
-        const need = (await response.json()) as { suggest: string };
+        // Also when it has forgotten the question that `replace` answers.
+        replace = false;
         name = window.prompt(m.saveAsPrompt(), need.suggest);
         if (name === null) return { status: "cancelled", name: "" };
         continue;
@@ -512,9 +516,9 @@ export class HttpTransport implements Transport {
     if (!response.ok) throw new Error(await response.text());
     return (await response.json()) as ExportStart;
   }
-  async exportAudio(request: AudioExportRequest): Promise<"started" | "cancelled"> {
+  async exportAudio(request: AudioExportRequest, replace: boolean): Promise<"started" | "cancelled"> {
     // The browser has no save dialog: the files are downloaded when they are done.
-    const response = await fetch(`api/export?${queryText(exportParams(request))}`, { method: "POST" });
+    const response = await fetch(`api/export?${queryText(exportParams(request, replace))}`, { method: "POST" });
     if (!response.ok) throw new Error(await response.text());
     return "started";
   }

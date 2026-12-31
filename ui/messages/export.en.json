@@ -52,6 +52,7 @@
   "exportPreparing": "Preparing page {page} of {count}…",
   "exportPrinting": "Printing…",
   "exportExists": "These files are already in the folder. Replace them?",
+  "exportExistsOne": "This file is already in the folder. Replace it?",
   "exportReplace": "Replace",
   "cmdPrint": "Print the song or some of its tracks, or see the pages first",
   "cmdExportPdf": "Save the song as PDF: the score, a part per track, or both",

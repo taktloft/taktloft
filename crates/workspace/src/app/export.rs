@@ -24,7 +24,7 @@ use model::{ExportIssue, Score};
 use player::export::{Job, Progress, file_safe};
 use serde_json::Value;
 
-use super::{App, Failure, OpenExport, Reply, Request, SaveAsk, SaveKind, lock};
+use super::{App, Asked, Failure, OpenExport, Reply, Request, SaveAsk, SaveKind, lock};
 use crate::Workspace;
 use crate::answers::{ExportReport, ExportStart, PrintLayout};
 
@@ -259,18 +259,28 @@ fn parts(song: &str, names: &[String], chosen: Option<Vec<usize>>, files: &str) 
 
 /// Starts writing the song as `format`: the tracks `tracks` (all without it), as `files` says
 /// ([`parts`]), named after `name`; `options` are the format's own. Asks the host for the file
-/// first, or for a folder if there are several; answers an [`ExportStart`]. If some of the
-/// files exist in the folder, it names them and writes nothing: the same request with
-/// `replace` then goes on with that folder.
+/// first, or for a folder if there are several; answers an [`ExportStart`]. If files exist that
+/// the save dialog hasn't asked about, it names them and writes nothing: the same request with
+/// `replace` then goes on with that file or folder.
 pub fn export_score(app: &Arc<App>, request: &Request) -> Answer {
     free(app)?;
     let format = format_of(request)?;
     let options: Value = serde_json::from_str(&request.json_text("options")).unwrap_or_default();
     let extension = (format.extension)(&options);
-    let (score, home) = app.with_song(|song| {
+    let (score, home, id) = app.with_song(|song| {
         let home = song.file().and_then(Path::parent).map(Path::to_path_buf);
-        (song.engine.document().score().clone(), home)
+        let score = song.engine.document().score().clone();
+        (score, home, song.id().to_string())
     })?;
+    let answered = Asked::answered(&app.export_asked, request, &id).map(|asked| asked.path);
+    let exist = |path: PathBuf, files: Vec<String>| {
+        *lock(&app.export_asked) = Some(Asked {
+            song: id.clone(),
+            path,
+            files: Vec::new(),
+        });
+        value(ExportStart::Exist { files })
+    };
     let names: Vec<String> = score.tracks.iter().map(|t| t.name.clone()).collect();
     let song = request.text("name").unwrap_or_default();
     let song = Some(song.trim())
@@ -289,31 +299,38 @@ pub fn export_score(app: &Arc<App>, request: &Request) -> Answer {
                 label: format.label,
                 folder: home.as_deref(),
             };
-            let Some(path) = app.host.save_path(&ask)? else {
-                return value(ExportStart::Cancelled);
+            let path = match answered {
+                Some(path) => path,
+                None => {
+                    let Some(chosen) = app.host.save_path(&ask)? else {
+                        return value(ExportStart::Cancelled);
+                    };
+                    let path = with_extension(chosen.clone(), extension);
+                    if path.exists() && !app.has_asked(SaveKind::Export, &chosen, &path) {
+                        let name = super::file_name(&path);
+                        return exist(path, vec![name]);
+                    }
+                    path
+                }
             };
-            vec![with_extension(path, extension)]
+            vec![path]
         }
         parts => {
-            let asked = lock(&app.export_folder).take();
-            let replace = asked.filter(|_| request.flag("replace") == Some(true));
-            let known = replace.is_some();
-            let Some(folder) = (match replace {
+            let known = answered.is_some();
+            let Some(folder) = (match answered {
                 Some(folder) => Some(folder),
                 None => app.host.export_folder(home.as_deref())?,
             }) else {
                 return value(ExportStart::Cancelled);
             };
             let file = |part: &Part| format!("{}.{}", part.name, extension);
-            let exist: Vec<String> = parts
+            let there: Vec<String> = parts
                 .iter()
                 .map(file)
                 .filter(|name| folder.join(name).exists())
                 .collect();
-            if !known && !exist.is_empty() {
-                let answer = ExportStart::Exist { files: exist };
-                *lock(&app.export_folder) = Some(folder);
-                return value(answer);
+            if !known && !there.is_empty() {
+                return exist(folder, there);
             }
             parts.iter().map(|part| folder.join(file(part))).collect()
         }
@@ -401,6 +418,10 @@ fn save_files(paths: Vec<PathBuf>, files: &[Vec<u8>]) -> Result<Vec<PathBuf>, pl
 /// then: an edit can come while the save dialog is open or the player is busy, and the player's
 /// settings are by the tracks' positions (#858). If another song is in front by then, or a bar
 /// that `from` or `until` meant is gone, nothing is exported.
+///
+/// Files that exist are replaced only if the save dialog has asked about them. Else the export
+/// ends with the status `exist` before it renders, and the same request with `replace` goes on
+/// with the file chosen (#881, #883).
 pub fn export_audio(app: &Arc<App>, request: &Request) -> Answer {
     free(app)?;
     let option = |name: &str| match request.grouped("options", name)? {
@@ -430,11 +451,21 @@ pub fn export_audio(app: &Arc<App>, request: &Request) -> Answer {
         label,
         folder: file.as_deref().and_then(Path::parent),
     };
-    let Some(path) = app.host.save_path(&ask)? else {
-        return Ok(Reply::Value(Value::String("cancelled".into())));
+    let (path, may_replace) = match Asked::answered(&app.export_asked, request, &wanted.song) {
+        Some(asked) => (asked.path, asked.files),
+        None => {
+            let Some(chosen) = app.host.save_path(&ask)? else {
+                return Ok(Reply::Value(Value::String("cancelled".into())));
+            };
+            let path = with_extension(chosen.clone(), extension);
+            let asked = app.has_asked(SaveKind::Export, &chosen, &path);
+            let may_replace = Vec::from_iter(asked.then(|| path.clone()));
+            (path, may_replace)
+        }
     };
     let target = player::export::Target {
-        path: with_extension(path, extension),
+        path,
+        may_replace,
         options: file_options,
         metronome_name,
     };
@@ -452,6 +483,13 @@ pub fn export_audio(app: &Arc<App>, request: &Request) -> Answer {
                 started.elapsed().as_secs_f64()
             )),
             Err(e) => app.print(&format!("export: {e}")),
+        }
+        if let Err(player::Error::Exist(exist)) = &outcome {
+            *lock(&app.export_asked) = Some(Asked {
+                song: wanted.song,
+                path: target.path,
+                files: [&target.may_replace[..], exist].concat(),
+            });
         }
         job.finish(outcome);
     });
@@ -502,6 +540,12 @@ impl Wanted {
 }
 
 impl App {
+    /// Whether the save dialog, which answered `chosen`, has asked about `path`, the name the
+    /// file really gets.
+    pub(super) fn has_asked(&self, kind: SaveKind, chosen: &Path, path: &Path) -> bool {
+        chosen == path && self.host.asks_to_replace(kind)
+    }
+
     /// Renders an audio export, with the song and the player at the same tracks.
     fn render_export(
         &self,

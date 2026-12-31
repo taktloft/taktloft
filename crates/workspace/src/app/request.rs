@@ -38,12 +38,12 @@ impl<'a> Request<'a> {
     }
 
     pub fn flag(&self, name: &str) -> Option<bool> {
-        match self.value(name)? {
-            Value::Bool(b) => Some(*b),
-            Value::Number(n) => n.as_f64().map(|v| v != 0.0),
-            Value::String(s) => Some(!matches!(s.as_str(), "" | "0" | "false")),
-            _ => None,
-        }
+        self.value(name).and_then(truth)
+    }
+
+    /// A yes or no that [`Request::grouped`] finds.
+    pub fn grouped_flag(&self, group: &str, name: &str) -> Option<bool> {
+        self.grouped(group, name).and_then(truth)
     }
 
     /// An argument inside the object argument `group` (the desktop app sends the amp's knobs
@@ -225,5 +225,15 @@ impl From<String> for Failure {
 impl From<&str> for Failure {
     fn from(message: &str) -> Failure {
         Failure::Invalid(message.to_string())
+    }
+}
+
+/// Yes or no, as the desktop app (JSON) or the devserver (text) sends it.
+fn truth(value: &Value) -> Option<bool> {
+    match value {
+        Value::Bool(b) => Some(*b),
+        Value::Number(n) => n.as_f64().map(|v| v != 0.0),
+        Value::String(s) => Some(!matches!(s.as_str(), "" | "0" | "false")),
+        _ => None,
     }
 }

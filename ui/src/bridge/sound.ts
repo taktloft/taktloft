@@ -124,7 +124,7 @@ export interface AudioExportRequest {
 }
 
 /** The request as the host's parameters: text for every value. */
-export function exportParams(request: AudioExportRequest): Record<string, string> {
+export function exportParams(request: AudioExportRequest, replace: boolean): Record<string, string> {
   const flag = (b: boolean) => (b ? "1" : "0");
   const params: Record<string, string> = {
     format: request.format,
@@ -137,6 +137,7 @@ export function exportParams(request: AudioExportRequest): Record<string, string
     perTrack: flag(request.perTrack),
     metronomeName: request.metronomeName,
     name: request.name,
+    replace: flag(replace),
   };
   if (request.until !== null) params.until = String(request.until);
   return params;
