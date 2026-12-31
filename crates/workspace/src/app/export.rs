@@ -434,7 +434,7 @@ pub fn export_audio(app: &Arc<App>, request: &Request) -> Answer {
         return Ok(Reply::Value(Value::String("cancelled".into())));
     };
     let target = player::export::Target {
-        path: path.with_extension(extension),
+        path: with_extension(path, extension),
         options: file_options,
         metronome_name,
     };

@@ -27,7 +27,8 @@ automation. It renders the song faster than it plays, without the audio device.
    from the first bar to the last, with repeats as they come in between.
 4. Choose the **Files**: **One file: the mix**, or **One file per track**.
 5. Tick **Metronome** and **Count-in** to hear the clicks in the file; both are off by default.
-6. Click **Export…**, and choose where to save the file and its name.
+6. Click **Export…**, and choose where to save the file and its name. The format's
+   ending (such as `.wav`) is added if you leave it out.
 
 A progress bar shows how far it is; **Cancel** (or <kbd>Esc</kbd>) stops the export and removes
 what it had written. When it is done, the window lists the files; **Close** goes back to the
