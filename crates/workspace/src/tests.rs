@@ -176,6 +176,39 @@ fn a_guitar_pro_import_is_never_overwritten() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// #877: the ".2" of "Song v1.2" is no extension; saving under that name replaced "Song v1".
+#[test]
+fn a_dot_in_a_songs_name_stays_and_no_other_song_is_replaced() {
+    let named = |name: &str| native_path(Path::new(name));
+    for (typed, want) in [
+        ("Song", "Song.tlft"),
+        ("Song.", "Song.tlft"),
+        ("Song v1.2", "Song v1.2.tlft"),
+        ("Op. 5 No. 3", "Op. 5 No. 3.tlft"),
+        ("Song.TLFT", "Song.TLFT"),
+        ("Song v1.2.tlft", "Song v1.2.tlft"),
+        ("Song v1.2.GP5", "Song v1.2.tlft"),
+        ("Song.musicxml", "Song.tlft"),
+    ] {
+        assert_eq!(named(typed), Path::new(want), "{typed}");
+    }
+    let dir = temp("dots");
+    let mut ws = Workspace::demo(None);
+    let first = ws.save_blocking(Some(&dir.join("Song v1"))).unwrap();
+    assert_eq!(first.path, dir.join("Song v1.tlft"));
+    let before = std::fs::read(&first.path).unwrap();
+    let mut other = Workspace::open(
+        &std::fs::read(gp_fixture()).unwrap(),
+        gp_fixture().as_ref(),
+        None,
+    )
+    .unwrap();
+    let second = other.save_blocking(Some(&dir.join("Song v1.2"))).unwrap();
+    assert_eq!(second.path, dir.join("Song v1.2.tlft"));
+    assert_eq!(std::fs::read(&first.path).unwrap(), before);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn a_newer_file_is_refused_with_a_clear_error() {
     let mut ws = Workspace::demo(None);
