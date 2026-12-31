@@ -42,6 +42,7 @@
 
 mod ampinsert;
 pub mod api;
+mod audition;
 mod catalog;
 pub mod export;
 pub mod guitar;
@@ -66,6 +67,7 @@ mod tuner_input;
 pub mod typescript;
 
 pub use ampinsert::{AMP_FORMAT, AMP_KEY, AMP_NAME, AmpSettings};
+pub use audition::Audition;
 pub use catalog::{Catalog, PATH_VARIABLE, key as plugin_key};
 pub use inserts::{InsertView, Inserts, InstrumentView};
 pub use mix::{

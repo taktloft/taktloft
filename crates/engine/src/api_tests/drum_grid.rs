@@ -186,6 +186,17 @@ fn a_hit_on_an_empty_step_splits_the_rest_and_clearing_it_joins_the_rests_again(
     assert_eq!(layout(&engine, track_index, 0), "r1");
 }
 
+#[test]
+fn a_hit_written_on_the_grid_is_heard_where_it_is_and_clearing_it_leaves_nothing() {
+    let (mut engine, track, _) = empty_hands();
+    let hit = json!({"dynamic": "mf", "accent": false});
+    set_hit(&mut engine, &track, [1, 16], 1, hit);
+    let heard = engine.take_audition().map(|place| place.offset);
+    assert_eq!(heard, Some(Rational::new(1, 16)));
+    set_hit(&mut engine, &track, [1, 16], 1, Value::Null);
+    assert_eq!(engine.take_audition(), None);
+}
+
 /// Voice 1 of a bar of the drums as "h1/4 r1/8 …": h a hit, r a rest, then its length.
 fn layout(engine: &Engine, track: usize, bar: usize) -> String {
     engine.document().score().tracks[track].staves[0].bars[bar]

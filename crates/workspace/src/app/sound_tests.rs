@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use super::*;
 
-struct Quiet;
+pub(super) struct Quiet;
 
 impl Host for Quiet {
     fn print(&self, _: &str) {}
@@ -527,7 +527,7 @@ fn everything_at_once_neither_hangs_nor_mixes_the_songs() {
 }
 
 /// Edits the song with a command of the UI's binary form.
-fn edit(app: &Arc<App>, code: engine::edit::EditCode) {
+pub(super) fn edit(app: &Arc<App>, code: engine::edit::EditCode) {
     let cursor = app
         .with_engine(|engine| {
             let score = engine.document().score();

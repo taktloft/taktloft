@@ -145,6 +145,7 @@ impl Engine {
             dirty: false,
             revision: 0,
             mixer_changed: false,
+            audition: None,
             join_after: None,
             journal: None,
             blobs: std::collections::BTreeMap::new(),

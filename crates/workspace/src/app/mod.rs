@@ -20,6 +20,7 @@ use serde_json::{Map, Value};
 
 use crate::{LastSession, RecentFiles, SessionDir, SongData, Tabs, Workspace};
 
+mod audition;
 mod export;
 mod request;
 mod songs;
@@ -205,6 +206,10 @@ pub struct App {
     playing: AtomicBool,
     /// Whether a thread waits for the player to follow the edits ([`App::follow_soon`]).
     follow_waits: AtomicBool,
+    /// Whether edits are heard (`audition.rs`), as the UI's setting says.
+    hear_edits: AtomicBool,
+    /// Where the next edit to be heard is, while a thread waits to play it.
+    audition_next: Mutex<Option<model::BeatPlace>>,
     /// The number of the latest song opened; playback is prepared for that one only.
     latest_open: AtomicU64,
     /// The audio counters when the music started, to report the load when it stops.
@@ -281,6 +286,8 @@ impl App {
             checks: Mutex::default(),
             playing: AtomicBool::new(false),
             follow_waits: AtomicBool::new(false),
+            hear_edits: AtomicBool::new(false),
+            audition_next: Mutex::new(None),
             latest_open: AtomicU64::new(0),
             play_stats: Mutex::new(None),
         }
@@ -767,6 +774,8 @@ pub fn args(pairs: impl IntoIterator<Item = (String, Value)>) -> Map<String, Val
     pairs.into_iter().collect()
 }
 
+#[cfg(test)]
+mod audition_tests;
 #[cfg(test)]
 mod sound_tests;
 #[cfg(test)]

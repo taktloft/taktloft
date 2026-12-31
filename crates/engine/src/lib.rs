@@ -24,6 +24,7 @@ use document::Document;
 use layout::Layout;
 
 pub mod api;
+mod audition;
 mod automation;
 mod change_instrument;
 mod chords;
@@ -190,6 +191,8 @@ pub struct Engine {
     /// An edit (an undo or redo of an amp's settings) changed the mixer since the last
     /// [`Engine::take_mixer_changed`]: the host hands it to the player.
     mixer_changed: bool,
+    /// Where the last edit is heard ([`Engine::take_audition`]).
+    audition: Option<model::BeatPlace>,
     /// The mixer as the player knew it before that: what differs from it is what changed.
     player_mixer: model::Mixer,
     /// While set ([`Engine::join_mixer_to_next_step`]): the number of undo steps recorded when

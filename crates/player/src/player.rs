@@ -57,6 +57,10 @@ pub struct Player {
     pub(crate) recue_cost: f64,
     /// Where the time of the last play went.
     pub(crate) times: PlayTimes,
+    /// While an audition starts: the track heard whatever the mixer says (`audition.rs`).
+    pub(crate) heard: Option<usize>,
+    /// How many auditions started.
+    pub(crate) auditions: u64,
 }
 
 impl Player {
@@ -83,6 +87,8 @@ impl Player {
             song: None,
             recue_cost: 0.0,
             times: PlayTimes::default(),
+            heard: None,
+            auditions: 0,
         }
     }
 
@@ -529,7 +535,10 @@ impl Player {
         self.times.sequences = started.elapsed();
         // A running graph takes the mixer as it is now (a play may come with a new one).
         if let Some(mixer) = &self.mixer {
-            self.mix.apply_to(mixer);
+            match self.heard {
+                Some(track) => crate::audition::hearing(&self.mix, track).apply_to(mixer),
+                None => self.mix.apply_to(mixer),
+            }
         }
         let engine = self.engine.as_mut().expect("engine started above");
         engine.pause();
@@ -764,6 +773,16 @@ impl Player {
             margin = cost * 2.0 + 0.05;
         }
         Ok(Recued::No)
+    }
+
+    /// Pauses the stream with the mixer as the song has it (the end of an audition).
+    pub(crate) fn restore_mix(&mut self) {
+        if let Some(engine) = &mut self.engine {
+            engine.pause();
+        }
+        if let Some(mixer) = &self.mixer {
+            self.mix.apply_to(mixer);
+        }
     }
 
     pub fn pause(&mut self) {
