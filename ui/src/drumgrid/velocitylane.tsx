@@ -4,7 +4,7 @@
 // The velocity lane under the grid (issue #889): a bar for each hit of the selection's lanes, else
 // of the focused lane, and a drag that draws their levels. With a selection only its hits change.
 
-import { Index, createMemo, createSignal, onCleanup, onMount } from "solid-js";
+import { Index, createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js";
 import type { DynamicName } from "../bridge/api";
 import { m } from "../i18n";
 import type { Ctx } from "./context";
@@ -15,7 +15,7 @@ import { type Point, heightOf, levelAt, passed, pressed } from "./velocity";
 
 export function VelocityLane(args: { ctx: Ctx }) {
   const {
-    dom, panelHeight, scrollX, geometry, quarterW, visibleBars, lanes, stepStarts, selected, inSelection, hitsIn, tabStop,
+    dom, shown, panelHeight, scrollX, geometry, quarterW, visibleBars, lanes, stepStarts, selected, inSelection, hitsIn, tabStop,
     follow, dragging, preview, focusBack, onWheel,
   } = args.ctx;
   let area!: HTMLDivElement;
@@ -24,11 +24,13 @@ export function VelocityLane(args: { ctx: Ctx }) {
 
   /** The lane whose name has the focus, until a tile gets it. */
   const [named, setNamed] = createSignal<string | null>(null);
+  createEffect(on(createMemo(shown), () => setNamed(null), { defer: true }));
   /** The rows shown: the selection's, else the focused name's or tile's. */
   const rows = createMemo((): [number, number] | null => {
     const box = selected();
     if (box) return [box.r0, box.r1];
-    const row = lanes().findIndex((l) => l.key === (named() ?? tabStop()?.lane));
+    const rowOf = (key: string | null | undefined) => lanes().findIndex((l) => l.key === key);
+    const row = rowOf(named()) >= 0 ? rowOf(named()) : rowOf(tabStop()?.lane);
     return row < 0 ? null : [row, row];
   });
   const name = () => {
@@ -50,16 +52,20 @@ export function VelocityLane(args: { ctx: Ctx }) {
   });
   const chosen = (h: { row: number; tile: number }) => inSelection({ row: h.row, at: h.tile });
 
+  /** Where the pointer is, held at the lane's edges: what is out of view stays as it is. */
   function pointOf(event: PointerEvent): Point {
     const box = area.getBoundingClientRect();
     const zoom = box.width / area.offsetWidth || 1;
-    return { x: (event.clientX - box.left) / zoom + dom.scroller.scrollLeft, up: (box.bottom - event.clientY) / box.height };
+    const x = Math.max(0, Math.min(area.offsetWidth, (event.clientX - box.left) / zoom));
+    return { x: x + dom.scroller.scrollLeft, up: (box.bottom - event.clientY) / box.height };
   }
   /** A press sets the hit there, a drag every hit it passes, to the level under the pointer. */
   function draw(event: PointerEvent): void {
     if (event.button !== 0 || dragging()) return;
     const all = selected() ? hits().filter(chosen) : hits();
     let last = pointOf(event);
+    let inside = true;
+    const done = () => !inside && setUnder(null);
     const view = preview();
     const changes = new Map<string, Change>();
     const show = (set: Array<[(typeof all)[number], DynamicName]>) => {
@@ -77,17 +83,26 @@ export function VelocityLane(args: { ctx: Ctx }) {
         // Past the ends the view scrolls along.
         if (e.clientX > box.right) dom.scroller.scrollLeft += 18;
         else if (e.clientX < box.left) dom.scroller.scrollLeft -= 18;
+        inside = e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom;
         const to = pointOf(e);
         setUnder(levelAt(to.up));
         show(passed(all, last, to));
         last = to;
       },
-      end: () => void view.commit(),
-      cancel: view.cancel,
+      end() {
+        done();
+        void view.commit();
+      },
+      cancel() {
+        done();
+        view.cancel();
+      },
     });
   }
   onMount(() => {
-    area.addEventListener("wheel", onWheel, { passive: false });
+    // Not during a stroke: a zoom would move the hits under it.
+    const wheel = (event: WheelEvent) => (dragging() ? event.preventDefault() : onWheel(event));
+    area.addEventListener("wheel", wheel, { passive: false });
     const onFocus = (event: FocusEvent) => {
       const target = event.target as Element;
       const head = target.closest<HTMLElement>(".drumgrid-head");
@@ -96,7 +111,7 @@ export function VelocityLane(args: { ctx: Ctx }) {
     };
     dom.root.addEventListener("focusin", onFocus);
     onCleanup(() => {
-      area.removeEventListener("wheel", onWheel);
+      area.removeEventListener("wheel", wheel);
       dom.root.removeEventListener("focusin", onFocus);
     });
   });
@@ -114,10 +129,14 @@ export function VelocityLane(args: { ctx: Ctx }) {
         onPointerDown={draw}
         onPointerMove={(event) => !dragging() && setUnder(levelAt(pointOf(event).up))}
         onPointerLeave={() => !dragging() && setUnder(null)}
-        // The focus stays on the tile, so Esc and the keys go on from there.
+        // The focus stays on the tile, so Esc and the keys go on from there. From elsewhere it comes
+        // back to the grid without a change of the lane that is shown.
         onMouseDown={(event) => {
           event.preventDefault();
-          if (!dom.root.contains(dom.root.ownerDocument.activeElement)) focusBack();
+          if (!dom.root.contains(dom.root.ownerDocument.activeElement)) {
+            if (named()) dom.scroller.focus({ preventScroll: true });
+            else focusBack();
+          }
         }}
       >
         <div aria-hidden="true" style={{ transform: `translateX(${-scrollX()}px)` }}>

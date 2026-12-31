@@ -464,7 +464,7 @@ fn a_hit_goes_to_its_sound_whatever_number_the_kit_gives_it_by_now() {
     undo(&mut engine);
     // Clearing a hit of a sound that has gone changes nothing.
     let clear = one(1, gone, Some(47), Value::Null);
-    assert!(engine.drum_grid_set(&clear.to_string()).is_err());
+    engine.drum_grid_set(&clear.to_string()).unwrap();
     engine.drum_grid_write(&several(&clear, false)).unwrap();
     assert_eq!(sounds(&engine, 1), before);
 }

@@ -120,6 +120,10 @@ export function createCanvas(
       if (spot && !ctx.dragging()) nudge(hitsIn(inSelection(spot) ? selected()! : boxOf(spot)), delta < 0 ? 1 : -1);
       return;
     }
+    // A panel too low for the grid and the velocity lane scrolls first.
+    const top = dom.root.scrollTop;
+    dom.root.scrollTop += wheelDeltaY(event);
+    if (dom.root.scrollTop !== top) return;
     // Over the lane names up and down, over the bars sideways; Shift inverts it (#695).
     wheelScrollPanel(event, el, ".drumgrid-heads");
   }

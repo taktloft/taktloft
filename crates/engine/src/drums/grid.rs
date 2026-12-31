@@ -258,9 +258,12 @@ impl Engine {
             bar: bar_id,
             voice: slot,
         };
+        // A hit to clear whose sound has left the kit since the grid was read went with it.
+        let gone = hit.is_none() && request.midi.is_some() && request.add_piece.is_some();
         // A sound the kit lacks joins it, in the same undo step as the hit.
         let added = match request.add_piece {
             None => None,
+            Some(_) if gone => None,
             Some(midi) => {
                 let gm = model::drums::gm_piece_for(midi)
                     .map(|k| model::drums::gm_kit().swap_remove(k))
@@ -298,6 +301,7 @@ impl Engine {
         let result = self.document.group(|doc| {
             // The hit first: a refusal comes before any write, so the kit stays as it was.
             let written = match span {
+                _ if gone => Ok(()),
                 Some(span) if hit.is_none() => {
                     clear_span(doc, track_id, bar_id, (at, span), step, request.piece)
                 }

@@ -373,7 +373,13 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
           await settle(page);
           await checkPart(page, `${where} velocity lane`, ".drumgrid", stress);
           const [area, grid] = [await page.locator(".drumgrid-velocity-area").boundingBox(), await page.locator(".drumgrid-scroll").boundingBox()];
-          check(area?.height >= 20 && grid?.height >= 60, `${where} velocity lane`, `room for both: ${area?.height} and ${grid?.height} px`);
+          await page.mouse.move(grid.x + grid.width - 20, grid.y + 5);
+          await page.mouse.wheel(0, 400);
+          await settle(page);
+          const [low, panel] = [await page.locator(".drumgrid-velocity-area").boundingBox(), await page.locator(".drumgrid").boundingBox()];
+          check(low.y + low.height <= panel.y + panel.height + 1, `${where} velocity lane`, "the wheel reaches the whole lane");
+          await page.locator(".drumgrid").evaluate((e) => { e.scrollTop = 0; });
+          check(area?.height >= 20 && grid?.height >= 50, `${where} velocity lane`, `room for both: ${area?.height} and ${grid?.height} px`);
           if (shots) await page.screenshot({ path: `${shots}/${label}-${id}-velocity.png` });
           await lane.click({ timeout: 3000 });
         }

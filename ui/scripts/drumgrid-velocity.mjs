@@ -77,6 +77,49 @@ await drag([3, 0], [6, 0], async () => {
 await page.waitForTimeout(400);
 await is("Esc takes a drag back", "0 mf, 1 mf, 2 ff, 3 mf, 4 mf, 5 mf, 6 mf, 7 mf");
 
+// ---- Only what is seen changes ----
+const SNARE = 38;
+const level = () => page.evaluate(async ([t, midi]) => {
+  const api = window.taktloft.editorApi;
+  const track = (await api.inspectTrackBar(t, 0)).track;
+  const grid = await api.drumGrid({ track: track.id, firstBar: 0, bars: 1, step: [1, 16] });
+  return grid.hits.filter((h) => grid.pieces[h.piece]?.midi === midi).map((h) => h.dynamic).join();
+}, [drum, SNARE]);
+const snare = await level();
+await head("Snare").locator(".drumgrid-lane-name").focus();
+await shows("Snare");
+await page.evaluate(() => window.taktloft.view.canvas.focus());
+await drag([4, 7], [4, 7]);
+check("a press from elsewhere changes the lane that is shown", (await until(async () => (await level()) === snare.replace(/^\w+/, "fff"))) && (await shows("Snare")), await level());
+await page.keyboard.press("PageDown");
+await page.waitForTimeout(500);
+await undoInScore();
+for (let k = 0; k < 3 && (await level()) !== snare; k++) await undoInScore();
+await is("the ride is as it was", "0 mf, 1 mf, 2 ff, 3 mf, 4 mf, 5 mf, 6 mf, 7 mf");
+await head("Snare").locator(".drumgrid-lane-name").focus();
+await page.locator(".drumgrid-group-toggle", { hasText: "Snare" }).click();
+check("a folded lane gives way to the focused tile's", await until(async () => !["", "Snare"].includes(await lane.locator(".drumgrid-velocity-head span").textContent())));
+await page.locator(".drumgrid-group-toggle", { hasText: "Snare" }).click();
+await (await tile(0)).focus();
+await shows("Ride");
+await scroller.evaluate((e) => { e.scrollLeft = 100; });
+await page.waitForTimeout(200);
+{
+  const a = await box(area);
+  const first = await box(await tile(6));
+  await page.mouse.move(first.x, a.y + 3);
+  await page.mouse.down();
+  await page.mouse.move(a.x - 150, a.y + 3);
+  await page.mouse.up();
+}
+await page.waitForTimeout(600);
+const wide = (await hits()).split(", ");
+check("a drag past the edge leaves hits out of view alone", wide[0] === "0 mf" && wide[1] === "1 mf" && wide[6] === "6 fff" && wide[5] === "5 fff", wide);
+check("no level is shown once the pointer is elsewhere", (await lane.locator(".drumgrid-velocity-head b").textContent()) === "");
+await undoInScore();
+await is("undone", "0 mf, 1 mf, 2 ff, 3 mf, 4 mf, 5 mf, 6 mf, 7 mf");
+await scroller.evaluate((e) => { e.scrollLeft = 0; });
+
 // ---- With a selection ----
 await (await tile(4)).focus();
 await page.keyboard.press("Shift+ArrowRight");
@@ -119,6 +162,15 @@ await drag([8, 7], [10, 7]);
 await until(async () => (await hits()).split("fff").length === 4);
 check("a drag passes triplet hits", (await hits()).split("fff").length === 4 && (await hits()).startsWith(straight), await hits());
 await page.keyboard.press("Escape");
+
+// ---- The lowest panel ----
+await page.evaluate(() => window.taktloft.dock.api.getPanel("drumgrid").group.api.setSize({ height: 160 }));
+await page.waitForTimeout(400);
+const inside = async () => {
+  const [a, p] = [await box(area), await box(page.locator(".drumgrid"))];
+  return a.y + a.height <= p.y + p.height + 1;
+};
+check("the lowest panel has the whole lane", await inside(), { area: await box(area), panel: await box(page.locator(".drumgrid")) });
 
 // ---- The choice is kept ----
 check("the choice is kept", (await page.evaluate(() => localStorage.getItem("drumGridVelocityLane"))) === "true");
