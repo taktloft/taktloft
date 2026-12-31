@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-23
+updated: 2026-12-31
 area: tooling
 ---
 
@@ -10,8 +10,9 @@ runners are free and the budget rules below no longer apply to it. On 2026-12-13
 decided: **CI runs on every pull request** (Linux and Windows checks, plus a Windows exe and a
 Linux AppImage to try, no installers; #536, #584), the **nightly run on `main` stays**, and a
 **release published in the web interface builds the installers and attaches them** (#585).
-Since 2026-12-17 every browser test runs on every pull request, in four parallel shards on one
-shared build (#628): about 4 minutes a shard, so a pull request's run stays at about 9–10 minutes.
+Every browser test runs on every pull request, in parallel shards on one shared build (#628,
+eight since #869). **A build cache decides how long a run takes** (#869): about 9 minutes with
+one, 25 without. Slow checks that need no answer at once run nightly.
 Until then (private repository, Free plan: $12 of runner time a month, Linux $0.006/min) CI ran
 only nightly on `main`, and only if `main` changed (#359); November's allowance had run out on
 2026-11-17 (`ci.yml` ran the Linux job on every commit of a pull request and again on every push
@@ -232,6 +233,30 @@ to `main`). We use `actions/upload-artifact` v7.
   change it; that was the reason for choosing it. **unverified**: from memory of GitHub's docs,
   not re-read.
 
+**What makes a pull request's run slow (#869, measured 2026-12-30)**
+
+- Median run 24.6 min (90 % within 34.5) over 71 successful runs, 23 to 30 December, without the
+  milestone pull requests; about 9 min in a sample of 28 runs from 18 to 23 December. **verified**:
+  own runs, jobs API.
+- The difference is the build cache. `linux` with a full hit: 5 to 9 min; without: 22 min, of
+  which clippy 5, the tests' build 7 to 10, docgen's build 2. `windows`: 4 to 6 against 19. The
+  tests themselves run 1 to 2.5 min on Linux, 1.5 to 3 on Windows, so running fewer of them saves
+  next to nothing. **verified**: job logs.
+- `Swatinem/rust-cache`'s key holds the Rust version, environment variables and all
+  `Cargo.toml`/`Cargo.lock`; a job that failed or was cancelled saves nothing (its default), and
+  only `main`'s caches reach pull requests. Rust 1.101 (which `@stable` took from 2026-12-24 on)
+  made every cache useless; the nightly run was the only one to save new ones and was skipped,
+  failed or timed out for a week. Hence the pinned version and the run on a push that
+  changes the key. Two traps: the key holds **every installed** toolchain, also the runner image's,
+  and an existing key is never saved again, so `cache-on-failure` can keep a half-empty cache for
+  good (`config.ts`, `save.ts`, read 2026-12-31). **verified**: job logs ("No cache found"), the runs of 2026-12-24
+  to 2026-12-30.
+- On 2026-12-23 runs with a partial hit (another `Cargo.lock`) compiled all of about 1,000 crates
+  again; on 2026-12-19 and 2026-12-30 partial hits worked. Cause **unknown**.
+- 7 of 9 failures of the `windows` job came from random inputs of the property tests, not from
+  Windows. `PROPTEST_RNG_SEED` fixes them (proptest 1.12, `test_runner/config.rs`).
+  **verified**: job logs, proptest's source.
+
 **Measuring speed on a shared machine (#174, 2026-12-23)**
 
 - One program timed against itself 30 times (`tools/perfbench`, a shared 4-core cloud VM, other
@@ -295,5 +320,8 @@ to `main`). We use `actions/upload-artifact` v7.
 - 2026-12-17: `pull_request_target` is blocked by default in public repositories (#657); why;
   a duplicate `guard` check doesn't satisfy the ruleset.
 - 2026-12-19: linked [rust-verification-tools](rust-verification-tools.md)
+- 2026-12-31: what makes a run slow, and the role of the build cache (#869). Reviewed the whole
+  note: the summary's shard count and run time corrected; the billing facts are still unchecked
+  since 2026-12-13.
 - 2026-12-23: how noisy timing on a shared machine is, for the performance CI (#174). Not
   re-checked: the billing facts, unchecked since 2026-12-13.

@@ -9,7 +9,7 @@
 //
 //   node scripts/uitests.mjs                    # every test, one after the other
 //   node scripts/uitests.mjs keyboard panels    # only these (with or without .mjs)
-//   node scripts/uitests.mjs --shard 2/4        # the second of four shards (by time)
+//   node scripts/uitests.mjs --shard 2/8        # the second of eight shards (by time)
 //   node scripts/uitests.mjs --jobs 2           # two at a time (each with its own devserver)
 //   node scripts/uitests.mjs --quarantined      # only the quarantined ones (to see if they pass)
 //   node scripts/uitests.mjs --retries 1        # a failed test runs once more; if it passes
@@ -33,88 +33,90 @@ const root = resolve(import.meta.dirname, "../..");
 const here = import.meta.dirname;
 
 // The tests: the devserver's arguments (`own`: the script starts its own devserver and takes a
-// port) and about how many seconds a run takes on a CI runner (to balance the shards).
+// port) and about how many seconds a run takes on a CI runner (to balance the shards; medians of
+// five runs, 2026-12-30). `parts`: a long test that can run in parts (`--part K/N`), so the parts
+// can go to different shards (#869); a part is named `edges.mjs:1/3`.
 // Every devserver gets `--test-song`: "the demo song" is the small song the tests know (#849).
 // `--demo` opens the demo song; tests without it open it themselves (`?demo`) or need none.
 const TESTS = {
-  "addtrack.mjs": { args: ["--demo"], seconds: 20 },
-  "areas.mjs": { args: ["--demo"], seconds: 30 },
-  "adrian.mjs": { args: ["--demo"], seconds: 10 },
-  "audioexport.mjs": { args: ["--demo"], seconds: 10 },
-  "audiooutput.mjs": { args: ["--demo", "--fake-audio"], seconds: 15 },
-  "automation.mjs": { args: ["--demo"], seconds: 25 },
-  "bussolo.mjs": { args: ["--demo"], seconds: 35 },
-  "scoreautomation.mjs": { args: ["--demo"], seconds: 35 },
-  "bend.mjs": { args: ["--demo"], seconds: 15 },
-  "blankscore.mjs": { args: [], seconds: 30 },
-  "changeinstrument.mjs": { args: ["--demo"], seconds: 20 },
-  "checks.mjs": { args: [], seconds: 15 },
-  "compact.mjs": { args: ["--demo"], seconds: 15 },
-  "docking.mjs": { args: ["--demo"], seconds: 30 },
-  "downloads.mjs": { args: ["--demo", "--fake-downloads"], seconds: 20 },
-  "drumgrid-addlane.mjs": { args: ["--demo"], seconds: 10 },
-  "drumgrid-groups.mjs": { args: ["--demo"], seconds: 15 },
+  "addtrack.mjs": { args: ["--demo"], seconds: 17 },
+  "areas.mjs": { args: ["--demo"], seconds: 57 },
+  "adrian.mjs": { args: ["--demo"], seconds: 19 },
+  "audioexport.mjs": { args: ["--demo"], seconds: 15 },
+  "audiooutput.mjs": { args: ["--demo", "--fake-audio"], seconds: 10 },
+  "automation.mjs": { args: ["--demo"], seconds: 32 },
+  "bussolo.mjs": { args: ["--demo"], seconds: 31 },
+  "scoreautomation.mjs": { args: ["--demo"], seconds: 9 },
+  "bend.mjs": { args: ["--demo"], seconds: 18 },
+  "blankscore.mjs": { args: [], seconds: 32 },
+  "changeinstrument.mjs": { args: ["--demo"], seconds: 9 },
+  "checks.mjs": { args: [], seconds: 7 },
+  "compact.mjs": { args: ["--demo"], seconds: 12 },
+  "docking.mjs": { args: ["--demo"], seconds: 50 },
+  "downloads.mjs": { args: ["--demo", "--fake-downloads"], seconds: 19 },
+  "drumgrid-addlane.mjs": { args: ["--demo"], seconds: 8 },
+  "drumgrid-groups.mjs": { args: ["--demo"], seconds: 17 },
   "drumgrid-modes.mjs": { args: ["--demo"], seconds: 20 },
-  "drumgrid-selection.mjs": { args: ["--demo"], seconds: 15 },
-  "drumgrid-song.mjs": { args: ["--demo"], seconds: 15 },
-  "drumgrid-tracks.mjs": { args: ["--demo"], seconds: 15 },
+  "drumgrid-selection.mjs": { args: ["--demo"], seconds: 14 },
+  "drumgrid-song.mjs": { args: ["--demo"], seconds: 9 },
+  "drumgrid-tracks.mjs": { args: ["--demo"], seconds: 9 },
   "drumgrid-triplets.mjs": { args: ["--demo"], seconds: 15 },
-  "edges.mjs": { args: ["--demo", "--fake-updates", "--fake-audio"], seconds: 75 },
-  "editing.mjs": { args: ["--demo"], seconds: 30 },
-  "editpanel.mjs": { args: ["--demo"], seconds: 25 },
-  "editshape.mjs": { args: ["--demo"], seconds: 30 },
-  "editpanel-strip.mjs": { args: ["--demo"], seconds: 30 },
-  "help.mjs": { args: ["--demo"], seconds: 10 },
-  "imports.mjs": { args: ["--demo"], seconds: 15 },
-  "inserts.mjs": { args: ["--demo"], seconds: 15 },
-  "inspector.mjs": { args: ["--demo"], seconds: 30 },
-  "instrument.mjs": { args: ["--demo", "--fake-audio"], seconds: 25 },
-  "keyboard.mjs": { args: [], seconds: 25 },
-  "landing.mjs": { own: true, seconds: 25 },
+  "edges.mjs": { args: ["--demo", "--fake-updates", "--fake-audio"], seconds: 201, parts: 3 },
+  "editing.mjs": { args: ["--demo"], seconds: 24 },
+  "editpanel.mjs": { args: ["--demo"], seconds: 20 },
+  "editshape.mjs": { args: ["--demo"], seconds: 19 },
+  "editpanel-strip.mjs": { args: ["--demo"], seconds: 23 },
+  "help.mjs": { args: ["--demo"], seconds: 13 },
+  "imports.mjs": { args: ["--demo"], seconds: 9 },
+  "inserts.mjs": { args: ["--demo"], seconds: 6 },
+  "inspector.mjs": { args: ["--demo"], seconds: 23 },
+  "instrument.mjs": { args: ["--demo", "--fake-audio"], seconds: 63 },
+  "keyboard.mjs": { args: [], seconds: 16 },
+  "landing.mjs": { own: true, seconds: 16 },
   "layout.mjs": { args: ["--demo"], seconds: 25 },
-  "layouts.mjs": { args: ["--demo"], seconds: 25 },
-  "messages.mjs": { args: ["--demo"], seconds: 40 },
-  "mixer.mjs": { own: true, seconds: 30 },
-  "mixerlook.mjs": { args: ["--demo"], seconds: 40 },
-  "mixerplay.mjs": { args: ["--demo"], seconds: 20 },
+  "layouts.mjs": { args: ["--demo"], seconds: 38 },
+  "messages.mjs": { args: ["--demo"], seconds: 24 },
+  "mixer.mjs": { own: true, seconds: 15 },
+  "mixerlook.mjs": { args: ["--demo"], seconds: 23 },
+  "mixerplay.mjs": { args: ["--demo"], seconds: 19 },
   "nowebgl.mjs": { args: [], seconds: 5 },
-  "notation.mjs": { args: ["--demo"], seconds: 20 },
-  "overview.mjs": { args: ["--demo"], seconds: 25 },
-  "overviewhead.mjs": { args: ["--demo"], seconds: 20 },
-  "pageview.mjs": { args: [], seconds: 20 },
-  "panels.mjs": { args: ["--demo"], seconds: 40 },
-  "pedal.mjs": { args: ["--demo"], seconds: 20 },
-  "ringbreak.mjs": { args: ["--demo"], seconds: 20 },
-  "practice.mjs": { args: ["--demo", "--fake-audio"], seconds: 30 },
+  "notation.mjs": { args: ["--demo"], seconds: 11 },
+  "overview.mjs": { args: ["--demo"], seconds: 10 },
+  "overviewhead.mjs": { args: ["--demo"], seconds: 12 },
+  "pageview.mjs": { args: [], seconds: 30 },
+  "panels.mjs": { args: ["--demo"], seconds: 45 },
+  "pedal.mjs": { args: ["--demo"], seconds: 9 },
+  "ringbreak.mjs": { args: ["--demo"], seconds: 6 },
+  "practice.mjs": { args: ["--demo", "--fake-audio"], seconds: 42 },
   "playback.mjs": { args: ["--demo"], seconds: 20 },
-  "pluginoutputs.mjs": { own: true, seconds: 40 },
+  "pluginoutputs.mjs": { own: true, seconds: 39 },
   "pluginwindows.mjs": { args: ["--demo"], seconds: 10 },
-  "printexport.mjs": { args: ["--demo"], seconds: 15 },
-  "scroll.mjs": { args: ["--demo"], seconds: 25 },
-  "search.mjs": { args: ["--demo"], seconds: 15 },
-  "trackswitchplay.mjs": { args: ["--demo"], seconds: 30 },
-  "selection-edges.mjs": { args: ["--demo"], seconds: 15 },
-  "selection.mjs": { args: ["--demo"], seconds: 30 },
-  "session.mjs": { own: true, seconds: 60 },
-  "settings.mjs": { args: ["--demo"], seconds: 25 },
-  "songtime.mjs": { args: ["--demo"], seconds: 15 },
-  "sound.mjs": { args: ["--demo"], seconds: 20 },
-  "statusbar.mjs": { args: ["--demo"], seconds: 15 },
-  "stylepresets.mjs": { args: ["--demo"], seconds: 15 },
-  "stylesheet.mjs": { args: ["--demo"], seconds: 25 },
-  "tabs.mjs": { own: true, seconds: 25 },
-  "clefs.mjs": { args: ["--demo"], seconds: 12 },
-  "graces.mjs": { args: ["--demo"], seconds: 15 },
-  "guitarmarks.mjs": { args: ["--demo"], seconds: 15 },
-  "time.mjs": { args: ["--demo"], seconds: 15 },
-  "trackmenu.mjs": { args: ["--demo"], seconds: 25 },
-  "tuner.mjs": { args: ["--demo", "--fake-audio"], seconds: 60 },
+  "printexport.mjs": { args: ["--demo"], seconds: 47 },
+  "scroll.mjs": { args: ["--demo"], seconds: 20 },
+  "search.mjs": { args: ["--demo"], seconds: 14 },
+  "trackswitchplay.mjs": { args: ["--demo"], seconds: 31 },
+  "selection-edges.mjs": { args: ["--demo"], seconds: 8 },
+  "selection.mjs": { args: ["--demo"], seconds: 17 },
+  "session.mjs": { own: true, seconds: 39 },
+  "settings.mjs": { args: ["--demo"], seconds: 19 },
+  "songtime.mjs": { args: ["--demo"], seconds: 20 },
+  "sound.mjs": { args: ["--demo"], seconds: 10 },
+  "statusbar.mjs": { args: ["--demo"], seconds: 9 },
+  "stylepresets.mjs": { args: ["--demo"], seconds: 11 },
+  "stylesheet.mjs": { args: ["--demo"], seconds: 14 },
+  "tabs.mjs": { own: true, seconds: 20 },
+  "clefs.mjs": { args: ["--demo"], seconds: 8 },
+  "graces.mjs": { args: ["--demo"], seconds: 7 },
+  "guitarmarks.mjs": { args: ["--demo"], seconds: 14 },
+  "time.mjs": { args: ["--demo"], seconds: 12 },
+  "trackmenu.mjs": { args: ["--demo"], seconds: 17 },
+  "tuner.mjs": { args: ["--demo", "--fake-audio"], seconds: 25 },
   "transport.mjs": { args: ["--demo"], seconds: 20 },
-  "tuning.mjs": { args: ["--demo"], seconds: 25 },
-  "uisize.mjs": { args: ["--demo"], seconds: 30 },
-  "views.mjs": { own: true, seconds: 30 },
-  "voices.mjs": { args: ["--demo"], seconds: 10 },
-  "updates.mjs": { args: ["--demo", "--fake-updates"], seconds: 15 },
+  "tuning.mjs": { args: ["--demo"], seconds: 26 },
+  "uisize.mjs": { args: ["--demo"], seconds: 22 },
+  "views.mjs": { own: true, seconds: 38 },
+  "voices.mjs": { args: ["--demo"], seconds: 8 },
+  "updates.mjs": { args: ["--demo", "--fake-updates"], seconds: 19 },
 };
 
 // The scripts that aren't tests, and why.
@@ -130,6 +132,15 @@ const NOT_TESTS = {
   "screenshots.mjs": "tool: screenshots of the demo song for the handbook",
   "logo.mjs": "tool: renders the logo",
 };
+
+/** The script of a test or of a part of it (`edges.mjs:1/3`). */
+const scriptOf = (test) => test.split(":")[0];
+const secondsOf = (test) => TESTS[scriptOf(test)].seconds / (TESTS[scriptOf(test)].parts ?? 1);
+/** A test's parts, or the test itself. */
+function partsOf(name) {
+  const count = TESTS[name].parts;
+  return count ? Array.from({ length: count }, (_, i) => `${name}:${i + 1}/${count}`) : [name];
+}
 
 const QUARANTINE_FILE = "ui/scripts/quarantine.txt";
 
@@ -194,10 +205,10 @@ function checkLists(quarantine, base) {
 /** Splits the tests into `count` shards of about the same time; returns shard `index` (1-based). */
 function shard(tests, index, count) {
   const bins = Array.from({ length: count }, () => ({ seconds: 0, tests: [] }));
-  const byTime = [...tests].sort((a, b) => TESTS[b].seconds - TESTS[a].seconds || a.localeCompare(b));
+  const byTime = [...tests].sort((a, b) => secondsOf(b) - secondsOf(a) || a.localeCompare(b));
   for (const t of byTime) {
     const bin = bins.reduce((min, b) => (b.seconds < min.seconds ? b : min));
-    bin.seconds += TESTS[t].seconds;
+    bin.seconds += secondsOf(t);
     bin.tests.push(t);
   }
   return bins[index - 1].tests.sort();
@@ -231,7 +242,8 @@ async function up(url, timeout) {
 /** Runs one test on `port`; resolves to { name, status: "ok" | "skipped" | "failed", seconds, output }. */
 async function runOne(name, port, timeoutSeconds) {
   const started = Date.now();
-  const spec = TESTS[name];
+  const [script, part] = name.split(":");
+  const spec = TESTS[script];
   let server = null;
   const output = [];
   const add = (chunk) => output.push(chunk.toString());
@@ -250,7 +262,7 @@ async function runOne(name, port, timeoutSeconds) {
       }
     }
     const code = await new Promise((done) => {
-      const child = spawn(process.execPath, [join(here, name), spec.own ? String(port) : url], {
+      const child = spawn(process.execPath, [join(here, script), spec.own ? String(port) : url, ...(part ? ["--part", part] : [])], {
         cwd: join(root, "ui"),
         stdio: ["ignore", "pipe", "pipe"],
       });
@@ -311,10 +323,10 @@ const shardArg = value("--shard");
 if (shardArg) {
   const [i, n] = shardArg.split("/").map(Number);
   if (!(n >= 1 && i >= 1 && i <= n)) {
-    console.log(`uitests: --shard wants I/N, e.g. 2/4 (got ${shardArg})`);
+    console.log(`uitests: --shard wants I/N, e.g. 2/8 (got ${shardArg})`);
     process.exit(2);
   }
-  tests = shard(tests, i, n);
+  tests = shard(tests.flatMap(partsOf), i, n);
 }
 const jobs = Math.max(1, Number(value("--jobs") ?? 1));
 const timeout = Number(value("--timeout") ?? 300);
