@@ -15,13 +15,16 @@
 // that makes the tests hang (timeout) counts as caught; one that doesn't build (unviable) doesn't
 // count.
 //
-//   node scripts/mutants.mjs [--base REV] [--shard K/N] [--plan] [--summary FILE]
+//   node scripts/mutants.mjs [--base REV] [--shard K/N] [--minutes N] [--plan] [--summary FILE]
 //   node scripts/mutants.mjs --build-tests
 //
 // --base: compare with the merge base of REV and HEAD, working tree included (default
 // origin/main). --plan: only print the gated packages the diff touches (and write
 // `packages=...` to $GITHUB_OUTPUT), so CI skips the job's setup when there are none.
-// --build-tests: only build the gated crates' tests (CI's nightly run, for the build cache).
+// --build-tests: only build the gated crates' tests (CI on main, for the build cache).
+// --minutes: stop after that time (#869): the survivors found so far fail the run, the mutants
+// it didn't get to are counted in the summary. Pull requests run so; the nightly run on main
+// tests every mutant of what changed since the last one.
 // --shard: only every N-th mutant, starting with the K-th (CI runs the shards in parallel).
 // The mutants are made in the checkout itself: don't edit it while this runs (cargo-mutants
 // puts each file back; if it was killed, `git diff` shows what is left). The job summary goes
@@ -29,7 +32,7 @@
 // Needs cargo-mutants (the version pinned in .github/workflows/ci.yml):
 // `cargo install --locked cargo-mutants@<version>`.
 
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -55,14 +58,24 @@ export function readList(dir, name) {
   return readFileSync(file, "utf8").split("\n").map((l) => l.trim()).filter(Boolean);
 }
 
-/** The Markdown for the job summary, and whether the gate passed. */
-export function report({ shard, packages, caught, missed, timeout, unviable, status, seconds }) {
+/** How many mutants cargo-mutants chose (mutants.json); null when it didn't get that far. */
+function countMutants(dir) {
+  const file = join(dir, "mutants.json");
+  return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")).length : null;
+}
+
+/**
+ * The Markdown for the job summary, and whether the gate passed. `stopped`: the time was up
+ * before the last mutant, `total`: how many there were (null: unknown).
+ */
+export function report({ shard, packages, caught, missed, timeout, unviable, status, seconds, stopped = false, total = null }) {
   const killed = caught.length + timeout.length;
   const viable = killed + missed.length;
   const score = viable === 0 ? "n/a (no viable mutant)" : `${((100 * killed) / viable).toFixed(1)} %`;
   // cargo-mutants: 0 all caught, 2 survivors, 3 timeouts; anything else is a failed run
   // (4: the tests fail without a mutant; 1: bad arguments).
-  const runFailed = ![0, 2, 3].includes(status);
+  // Stopped by us, the exit code says nothing.
+  const runFailed = !stopped && ![0, 2, 3].includes(status);
   const lines = [
     `### Mutation testing of the changed code (#630)${shard ? `, shard ${shard}` : ""}`,
     "",
@@ -73,6 +86,11 @@ export function report({ shard, packages, caught, missed, timeout, unviable, sta
   if (runFailed) {
     lines.push(`**The run failed** (cargo-mutants exit code ${status}); see the job's log.`, "");
   }
+  if (stopped) {
+    const tested = viable + unviable.length;
+    const left = total === null ? "The rest" : `${total - tested} of ${total} mutants`;
+    lines.push(`**Stopped: the time was up.** ${left} not tested here; the nightly run on \`main\` tests them all.`, "");
+  }
   if (missed.length > 0) {
     lines.push(
       "**Survivors**: the tests still pass with these changes. Add a test that fails with each, or, if " +
@@ -82,6 +100,8 @@ export function report({ shard, packages, caught, missed, timeout, unviable, sta
       ...missed.map((m) => `- \`${m}\``),
       "",
     );
+  } else if (stopped) {
+    lines.push("No survivor so far.", "");
   } else if (!runFailed) {
     lines.push(viable === 0 ? "No mutant in the changed code." : "Every viable mutant was caught.", "");
   }
@@ -95,28 +115,63 @@ export function zeroBased(shard) {
   return `${+m[1] - 1}/${m[2]}`;
 }
 
+/**
+ * Runs cargo-mutants, at most `minutes` long (0: no limit). Resolves to its exit code and
+ * whether it was stopped. Ctrl+C's signal to the whole process group: `cargo` alone would leave
+ * cargo-mutants running, and cargo-mutants puts the code back when it gets it.
+ */
+function runMutants(args, minutes) {
+  return new Promise((done) => {
+    const child = spawn("cargo", args, { stdio: "inherit", detached: minutes > 0 });
+    let stopped = false;
+    const timers = [];
+    const signal = (name) => {
+      try {
+        process.kill(-child.pid, name);
+      } catch {
+        // already gone
+      }
+    };
+    if (minutes > 0) {
+      timers.push(setTimeout(() => {
+        stopped = true;
+        signal("SIGINT");
+        timers.push(setTimeout(() => signal("SIGKILL"), 30_000));
+      }, minutes * 60_000));
+    }
+    const finish = (status) => {
+      timers.forEach(clearTimeout);
+      done({ status, stopped });
+    };
+    child.on("error", () => finish(1));
+    child.on("exit", (code) => finish(code ?? 1));
+  });
+}
+
 function git(args) {
   return execFileSync("git", args, { encoding: "utf8", maxBuffer: 1 << 28 });
 }
 
 function parseArgs(argv) {
-  const args = { base: "origin/main", shard: "", plan: false, summary: process.env.GITHUB_STEP_SUMMARY };
+  const args = { base: "origin/main", shard: "", minutes: 0, plan: false, summary: process.env.GITHUB_STEP_SUMMARY };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--plan") args.plan = true;
     else if (a === "--build-tests") args.buildTests = true;
     else if (a === "--base") args.base = argv[++i];
     else if (a === "--shard") args.shard = argv[++i];
+    else if (a === "--minutes") args.minutes = Number(argv[++i]);
     else if (a === "--summary") args.summary = argv[++i];
     else throw new Error(`unknown argument ${a}`);
   }
+  if (!(args.minutes >= 0)) throw new Error("--minutes wants a number of minutes");
   return args;
 }
 
-function main(argv) {
+async function main(argv) {
   const args = parseArgs(argv);
   if (args.buildTests) {
-    // The nightly run: only build what the mutants need, for the build cache.
+    // A push to main: only build what the mutants need, for the build cache.
     return spawnSync("cargo", ["test", "--no-run", ...GATED.flatMap((p) => ["--package", p])], { stdio: "inherit" }).status ?? 1;
   }
   // A base this clone doesn't have (the nightly's last tested commit, gone after a rebase).
@@ -162,7 +217,7 @@ function main(argv) {
   ];
   console.log(`cargo ${cargoArgs.join(" ")}`);
   const started = Date.now();
-  const run = spawnSync("cargo", cargoArgs, { stdio: "inherit" });
+  const { status, stopped } = await runMutants(cargoArgs, args.minutes);
   const seconds = Math.round((Date.now() - started) / 1000);
   const result = report({
     shard: args.shard,
@@ -171,12 +226,14 @@ function main(argv) {
     missed: readList(out, "missed.txt"),
     timeout: readList(out, "timeout.txt"),
     unviable: readList(out, "unviable.txt"),
-    status: run.status ?? 1,
+    status,
     seconds,
+    stopped,
+    total: countMutants(out),
   });
   console.log(`\n${result.markdown}`);
   if (args.summary) appendFileSync(args.summary, `${result.markdown}\n`);
   return result.ok ? 0 : 1;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) process.exit(main(process.argv.slice(2)));
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) process.exit(await main(process.argv.slice(2)));

@@ -51,7 +51,8 @@ Targets (each builds what it needs first):
   uitest      every browser test in ui\scripts against tools\devserver, but those in
               ui\scripts\quarantine.txt (ui\scripts\uitests.mjs; needs Chrome or
               Edge; UITEST_JOBS=2 runs two at a time, UITEST_RETRIES=1
-              runs a failed test once more)                                needs: ui
+              runs a failed test once more, UITEST_SHARD=1/4 only the first
+              of four parts)                                               needs: ui
 
 Groups:
   all         ui handbook desktop
@@ -327,7 +328,8 @@ function Invoke-Target([string]$t) {
             Invoke-Native 'cargo' @('build', '-p', 'devserver', '-p', 'testplugin')
             $jobs = if ($env:UITEST_JOBS) { $env:UITEST_JOBS } else { '1' }
             $retries = if ($env:UITEST_RETRIES) { $env:UITEST_RETRIES } else { '0' }
-            Invoke-NativeIn 'ui' 'node' @('scripts/uitests.mjs', '--base', $base, '--jobs', $jobs, '--retries', $retries)
+            $shard = if ($env:UITEST_SHARD) { @('--shard', $env:UITEST_SHARD) } else { @() }
+            Invoke-NativeIn 'ui' 'node' (@('scripts/uitests.mjs', '--base', $base, '--jobs', $jobs, '--retries', $retries) + $shard)
         }
     }
 }
