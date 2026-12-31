@@ -8,7 +8,7 @@
 // read back. A gesture that goes on for a while (a stroke, turning the wheel) shows its changes as it goes and writes them once, as one
 // undo step.
 
-import { batch, onCleanup, onMount } from "solid-js";
+import { onCleanup, onMount } from "solid-js";
 import { type DrumGridSet, type DrumGridWrite, type DrumGrid as Grid, type DynamicName, ProblemError, SONG_CHANGED } from "../bridge/api";
 import { problemText } from "../editor";
 import { asWarning } from "../messagestack";
@@ -32,21 +32,8 @@ const TRIES = 5;
 export type Plan = () => Change[] | null;
 
 export function createWriting(ctx: StatePart & CursorPart & LoadingPart & AreaPart) {
-  const { dom, grid, setGrid, track, step, layouts, beatKey, setSession, say, reload, hold, release, isHeld, cancelLater, cursorTo, hitsOf } = ctx;
+  const { dom, grid, setGrid, track, step, layouts, beatKey, setSession, say, reload, read, workedOut, hold, release, isHeld, cancelLater, cursorTo, hitsOf } = ctx;
 
-  /** What `work` answers with `on` as the grid, whatever is shown. */
-  function workedOut<T>(on: Grid, work: () => T): T {
-    return batch(() => {
-      const was = grid();
-      setGrid(on);
-      try {
-        return work();
-      } finally {
-        setGrid(was);
-      }
-    });
-  }
-  const read = (id: string) => api!.drumGrid({ track: id, firstBar: 0, bars: 1_000_000, step: step() });
   /** Counts the gestures: only the newest shows its changes. */
   let newest = 0;
   /** The one way a change gets into the song. `make` works it out on a grid: on `from`, and again
@@ -54,7 +41,7 @@ export function createWriting(ctx: StatePart & CursorPart & LoadingPart & AreaPa
   async function change(from: Grid, make: (now: Grid) => DrumGridSet | DrumGridWrite, done: () => void): Promise<void> {
     const id = track()?.id;
     if (!api || !id) return;
-    await api.editDrumHits(async (write) => {
+    await api.editSong(async (write) => {
       let now = from;
       for (let k = 0; k < TRIES; k++) {
         if (now.revision === GUESS) now = await read(id);
@@ -69,7 +56,7 @@ export function createWriting(ctx: StatePart & CursorPart & LoadingPart & AreaPa
   async function caughtUp(): Promise<void> {
     const id = track()?.id;
     if (!api || !id) return;
-    await api.editDrumHits(async () => {
+    await api.editSong(async () => {
       const now = await read(id);
       if (!isHeld()) setGrid(now);
     }).catch(() => undefined);
@@ -212,7 +199,7 @@ export function createWriting(ctx: StatePart & CursorPart & LoadingPart & AreaPa
     });
   });
 
-  return { send, change, workedOut, caughtUp, preview, nudge, flush };
+  return { send, change, caughtUp, preview, nudge, flush };
 }
 
 export type WritingPart = ReturnType<typeof createWriting>;

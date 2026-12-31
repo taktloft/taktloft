@@ -480,6 +480,11 @@ export type Changes = {
 export type InspectorSet = {
   target: Target;
   set: Changes;
+  /**
+   * The song's revision the changes were worked out from, if they were: if the song has changed
+   * since, they are refused (issue #904).
+   */
+  revision?: number;
 };
 
 export type DrumGridRequest = {
@@ -1066,6 +1071,8 @@ export type DrumGrid = {
 
 /** All automation lanes and what the lane panel draws them on (`Engine::automation`). */
 export type AutomationData = {
+  /** Counts the song's changes: a write names the revision it was worked out from (issue #904). */
+  revision: number;
   /** The length of each master bar in whole notes. */
   bars: Array<[number, number]>;
   barIds: Array<string>;

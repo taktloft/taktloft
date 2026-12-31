@@ -50,9 +50,13 @@ export interface Config {
 }
 
 /** A write to a lane (`engine::automation::AutomationSet`). A point with an `id` keeps it. */
-export type AutomationSet =
+export type AutomationSet = (
   | { op: "put"; target: LaneTarget; track?: string; points: AutomationPointSet[] }
-  | { op: "remove"; lane: string };
+  | { op: "remove"; lane: string }
+) & {
+  /** The song's revision it was worked out from: refused if the song has changed since (#904). */
+  revision?: number;
+};
 
 export interface AutomationPointSet {
   id?: string;

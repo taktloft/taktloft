@@ -5,13 +5,14 @@
 // after every keystroke).
 
 import { batch, createEffect, on, onCleanup } from "solid-js";
+import type { DrumGrid as Grid } from "../bridge/api";
 import { whenIdle } from "../widgets/edit-sections";
 import { api } from "./api";
 import type { StatePart } from "./state";
 import type { CursorPart } from "./cursor";
 
 export function createLoading(ctx: StatePart & CursorPart) {
-  const { dom, setInspection, stepId, setGrid, shown, followCursor, step, placeCursor } = ctx;
+  const { dom, setInspection, stepId, grid, setGrid, shown, followCursor, step, placeCursor } = ctx;
 
   // Asked again when edits pause, not after every keystroke (see INSPECT_DELAY_MS).
   let cancel: (() => void) | undefined;
@@ -78,10 +79,25 @@ export function createLoading(ctx: StatePart & CursorPart) {
     });
   }
 
+  /** What `work` answers with `on` as the grid, whatever is shown. */
+  function workedOut<T>(on: Grid, work: () => T): T {
+    return batch(() => {
+      const was = grid();
+      setGrid(on);
+      try {
+        return work();
+      } finally {
+        setGrid(was);
+      }
+    });
+  }
+  /** The whole grid of a track, as the song is now. */
+  const read = (id: string) => api!.drumGrid({ track: id, firstBar: 0, bars: 1_000_000, step: step() });
+
   /** Cancels a reload that is waiting for the edits to pause (a reload follows at once). */
   const cancelLater = () => cancel?.();
 
-  return { reload, cancelLater, hold, release, isHeld };
+  return { reload, read, workedOut, cancelLater, hold, release, isHeld };
 }
 
 export type LoadingPart = ReturnType<typeof createLoading>;

@@ -69,8 +69,8 @@ export function createDrag(ctx: StatePart & LanesPart & ArrangePart) {
         setTimeout(() => (draggedHeader = false), 0);
       }
       if (moved && d && d.to !== null) {
-        if (d.lane) moveLane(d.key, d.to);
-        else moveGroup(d.group, d.to);
+        if (d.lane) moveLane(d.key, { to: d.to });
+        else moveGroup(d.group, { to: d.to });
       }
     };
     window.addEventListener("pointermove", move);
@@ -114,17 +114,13 @@ export function createDrag(ctx: StatePart & LanesPart & ArrangePart) {
   function onGroupKey(event: KeyboardEvent, g: Group): void {
     const selector = `.drumgrid-group[data-group="${g.id}"] .drumgrid-group-toggle`;
     if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
-      const index = groups().findIndex((x) => x.id === g.id);
-      const up = event.key === "ArrowUp";
-      if (!(up && index === 0) && !(!up && index === groups().length - 1)) {
-        moveGroup(g.id, up ? index - 1 : index + 2);
-        focusName(selector);
-      }
+      moveGroup(g.id, { by: event.key === "ArrowUp" ? -1 : 1 });
+      focusName(selector);
     } else if (event.altKey || event.ctrlKey || event.metaKey) return;
     // Enter here, not as the button's click (Space plays and stops everywhere, #112).
     else if (event.key === "Enter") toggleGroup(g.id);
     else if (event.key === "ArrowLeft") {
-      if (!g.collapsed) toggleGroup(g.id, true);
+      toggleGroup(g.id, true);
     } else if (event.key === "ArrowRight") {
       if (g.collapsed) toggleGroup(g.id, false);
       else dom.root.querySelector<HTMLElement>(`.drumgrid-head[data-lane="${g.lanes[0]?.key}"] .drumgrid-lane-name`)?.focus();
@@ -136,14 +132,10 @@ export function createDrag(ctx: StatePart & LanesPart & ArrangePart) {
   function onLaneNameKey(event: KeyboardEvent, lane: Lane): void {
     const g = groups().find((x) => x.id === lane.group);
     if (!g) return;
-    const row = g.lanes.findIndex((l) => l.key === lane.key);
     if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
       // Within its group: Alt+Up/Down stops at the group's edge.
-      const up = event.key === "ArrowUp";
-      if (!(up && row === 0) && !(!up && row === g.lanes.length - 1)) {
-        moveLane(lane.key, up ? row - 1 : row + 2);
-        focusName(`.drumgrid-head[data-lane="${lane.key}"] .drumgrid-lane-name`);
-      }
+      moveLane(lane.key, { by: event.key === "ArrowUp" ? -1 : 1 });
+      focusName(`.drumgrid-head[data-lane="${lane.key}"] .drumgrid-lane-name`);
     } else if (event.altKey || event.ctrlKey || event.metaKey) return;
     else if (event.key === "ArrowLeft") dom.root.querySelector<HTMLElement>(`.drumgrid-group[data-group="${g.id}"] .drumgrid-group-toggle`)?.focus();
     else if (event.key === "ArrowUp" || event.key === "ArrowDown") stepName(event.currentTarget as HTMLElement, event.key === "ArrowUp" ? -1 : 1);

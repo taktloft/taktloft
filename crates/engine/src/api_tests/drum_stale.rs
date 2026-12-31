@@ -61,3 +61,42 @@ fn a_write_from_an_older_state_is_refused() {
         .unwrap();
     engine.drum_grid_set(&one(&Value::Null, "f")).unwrap();
 }
+
+/// So are a change of an automation lane and one of a track's lanes or the tempo that name an
+/// older revision (issue #904).
+#[test]
+fn an_automation_or_inspector_write_from_an_older_state_is_refused() {
+    let mut engine = Engine::demo();
+    let (track, _) = drum_track(&engine);
+    let score = engine.document().score();
+    let bar = score.master_bars[0].id.to_string();
+    let staff = score.tracks[0].staves[0].id.to_string();
+    let read = |engine: &Engine| -> Value { serde_json::from_str(&engine.automation()).unwrap() };
+    let put = |revision: &Value, value: f64| {
+        json!({"op": "put", "revision": revision, "target": "masterVolume",
+            "points": [{"bar": 0, "offset": [0, 1], "value": value}]})
+        .to_string()
+    };
+    let lanes = |revision: &Value| {
+        json!({"target": {"cursor": {"staff": staff, "bar": bar, "voice": 0, "beat": null, "string": 255}},
+            "revision": revision, "set": {"track": {"track": track, "drumLanes": [{"midi": 36}]}}})
+        .to_string()
+    };
+    let refused = |result: Result<Vec<u8>, Error>| {
+        matches!(result, Err(Error::Rejected(Problem::SongChanged, _)))
+    };
+
+    let first = read(&engine)["revision"].clone();
+    engine.automation_set(&put(&first, -3.0)).unwrap();
+    undo(&mut engine);
+    let now = read(&engine);
+    assert_ne!(now["revision"], first);
+    assert!(refused(engine.automation_set(&put(&first, -6.0))));
+    assert!(refused(engine.inspect_set(&lanes(&first))));
+    assert_eq!(read(&engine), now);
+    engine.inspect_set(&lanes(&now["revision"])).unwrap();
+    assert!(refused(engine.automation_set(&put(&now["revision"], -6.0))));
+    // Without a revision nothing is checked.
+    engine.automation_set(&put(&Value::Null, -6.0)).unwrap();
+    engine.inspect_set(&lanes(&Value::Null)).unwrap();
+}

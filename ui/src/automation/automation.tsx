@@ -10,21 +10,23 @@
 
 import "./automation.css";
 import { createEffect, createMemo, createRoot, createSignal, For, Index, on, onCleanup, onMount, Show } from "solid-js";
-import type { Changes } from "../bridge/api";
+import { ProblemError } from "../bridge/api";
 import type { AppStore } from "../app/store";
-import { editorApi } from "../editor-api";
+import { problemText } from "../editor";
+import { changeSong, editorApi } from "../editor-api";
 import { m } from "../i18n";
 import { whenIdle } from "../widgets/edit-sections";
 import type { PanelDefinition, PanelProps } from "../shell/registry";
 import { VOLUME_MIN, VOLUME_MAX } from "../levels";
 import { dbText, panText } from "../tracks";
-import type { AutomationPointSet, Overview } from "../bridge/transport";
-import { curvePath, type Grid, GRIDS, SHAPES, snap, Timeline, toPlace, valueAt } from "../widgets/curve";
+import type { Overview } from "../bridge/transport";
+import { curvePath, type Grid, GRIDS, SHAPES, snap, Timeline, valueAt } from "../widgets/curve";
 import type { AutomationData, LaneTarget, Shape } from "../bridge/automation";
 import { wheelScrollPanel } from "../wheel";
-import { asError } from "../messagestack";
+import { asError, asWarning } from "../messagestack";
 import { barIndex, barNumber, firstBarNumber } from "../barnumbers";
 import { gridName, laneKey, rgb, shapeName, type Preview, type Row, type UiPoint } from "./rows";
+import { changeOf, lanePoints, type Plan, tempoPoints } from "./writing";
 
 const ROW_H = 76;
 const PAD = 9;
@@ -103,13 +105,7 @@ function AutomationPanel(props: PanelProps) {
     const out: Row[] = [];
     const wantTempo = d.tempo.length > 0 || pending().includes("tempo");
     if (wantTempo) {
-      const points: UiPoint[] = d.tempo.map((t) => ({
-        id: t.id,
-        time: tl.time(t.bar, t.offset),
-        value: t.quartersPerMinute,
-        shape: t.ramp ? "linear" : "step",
-        unit: t.beatUnit,
-      }));
+      const points = tempoPoints(d, tl);
       // The lane's range stays while its points fit into it: a point added by a click stays
       // where it was clicked, instead of the lane rescaling under it. It grows when a point
       // leaves it, and starts anew in another song.
@@ -160,7 +156,7 @@ function AutomationPanel(props: PanelProps) {
         step: volume ? 0.5 : 0.05,
         fine: volume ? 0.1 : 0.01,
         neutral: 0,
-        points: (lane?.points ?? []).map((p) => ({ id: p.id, time: tl.time(p.bar, p.offset), value: p.value, shape: p.shape })),
+        points: lanePoints(lane, tl),
         shapes: SHAPES,
         format: volume ? dbText : panText,
       };
@@ -199,68 +195,25 @@ function AutomationPanel(props: PanelProps) {
     try {
       await work();
     } catch (error) {
-      app.actions.showMessage(error instanceof Error ? error.message : String(error), asError);
+      if (error instanceof ProblemError) app.actions.showMessage(problemText(error.problem, error.detail), asWarning);
+      else app.actions.showMessage(error instanceof Error ? error.message : String(error), asError);
     }
     await reload();
   }
 
-  function pointsOut(points: UiPoint[]): AutomationPointSet[] {
-    const tl = timeline();
-    if (!tl) return [];
-    return [...points]
-      .sort((a, b) => a.time - b.time)
-      .map((p) => {
-        const { bar, offset } = toPlace(tl, p.time);
-        return { id: p.id || undefined, bar, offset, value: Math.round(p.value * 1000) / 1000, shape: p.shape };
-      });
-  }
-
-  async function saveLane(row: Row, points: UiPoint[]): Promise<void> {
-    if (row.laneId && points.length === 0) {
-      await editorApi().setAutomation({ op: "remove", lane: row.laneId });
-      setPending((p) => [...p, row.key]);
-      return;
-    }
-    const track = row.target === "masterVolume" ? undefined : (data()?.tracks[Number(row.key.split(":")[1])] ?? undefined);
-    await editorApi().setAutomation({ op: "put", target: row.target as LaneTarget, track, points: pointsOut(points) });
-    setPending((p) => p.filter((k) => k !== row.key));
-  }
-
-  /** Writes tempo points (a set of them) and removes others, as one command and so one undo step. */
-  async function saveTempo(points: UiPoint[], removeIds: string[] = []): Promise<void> {
-    const tl = timeline();
-    const d = data();
-    if (!tl || !d || (points.length === 0 && removeIds.length === 0)) return;
-    const edits: NonNullable<Changes["tempoEdits"]> = [
-      ...removeIds.map((change) => ({ change, bar: d.barIds[0], tempo: null })),
-      ...points.map((point) => {
-        const { bar, offset } = toPlace(tl, point.time);
-        const unit = point.unit ?? [1, 4];
-        const beats = Math.round((point.value / ((unit[0] / unit[1]) * 4)) * 100) / 100;
-        return {
-          change: point.id,
-          bar: d.barIds[bar],
-          offset: offset as [number, number],
-          tempo: { beatsPerMinute: beats, beatUnit: unit, ramp: point.shape === "linear" },
-        };
-      }),
-    ];
-    // A new point (no ID yet) is an addition at its place, which the single form does.
-    const added = edits.filter((e) => !e.change);
-    const known = edits.filter((e) => e.change);
-    if (added.length > 0 && known.length === 0 && added.length === 1) {
-      const [one] = added;
-      await editorApi().setAtBar(one.bar, { tempo: one.tempo, tempoOffset: one.offset });
-      return;
-    }
-    await editorApi().setAtBar(d.barIds[0], { tempoEdits: known });
-  }
-
-  /** Writes a changed set of points of a row (a tempo row: the changed ones). */
-  async function commit(row: Row, points: UiPoint[], changed?: UiPoint[]): Promise<void> {
+  /** Changes a row's points: `plan` works them out from those the song has. A lane without points
+   * is gone from the song; the panel keeps its row (unless `close`). */
+  async function commit(row: Row, plan: Plan, done?: () => void, close = false): Promise<void> {
     await guarded(async () => {
-      if (row.kind === "tempo") await saveTempo(changed ?? []);
-      else await saveLane(row, points);
+      let removed = false;
+      const written = await changeSong(editorApi(), () => app.transport.automation(), (song) => {
+        const change = changeOf(song, row, plan);
+        removed = change !== null && "automation" in change && change.automation.op === "remove";
+        return change;
+      });
+      if (!written) return;
+      if (row.kind === "lane") setPending((p) => [...p.filter((k) => k !== row.key), ...(removed && !close ? [row.key] : [])]);
+      done?.();
     });
   }
 
@@ -289,15 +242,21 @@ function AutomationPanel(props: PanelProps) {
   }
 
   async function addPoint(row: Row, time: number, value: number): Promise<void> {
-    const point: UiPoint = {
-      id: "",
-      time,
-      value: clamp(row, value),
-      shape: row.kind === "tempo" ? "step" : "linear",
-      unit: row.kind === "tempo" ? (row.points.filter((p) => p.time <= time).pop()?.unit ?? [1, 4]) : undefined,
-    };
-    selectAfter(row.key, time);
-    await commit(row, [...row.points, point], [point]);
+    const tl = timeline();
+    const d = data();
+    if (!tl || !d) return;
+    // By the bar's ID: bars can come or go before it (an undo).
+    const place = tl.place(time);
+    const bar = d.barIds[place.bar];
+    let at = time;
+    await commit(row, (points, now, song) => {
+      const index = song.barIds.findIndex((id) => id === bar);
+      if (index < 0) return null;
+      at = (now.starts[index] ?? 0) + Math.min(place.offset, now.lengths[index] ?? 0);
+      const tempo = row.kind === "tempo";
+      const unit = tempo ? (points.filter((p) => p.time <= at).pop()?.unit ?? [1, 4]) : undefined;
+      return [...points, { id: "", time: at, value: clamp(row, value), shape: tempo ? "step" : "linear", ...(unit ? { unit } : {}) }];
+    }, () => selectAfter(row.key, at));
   }
 
   async function removeSelected(): Promise<void> {
@@ -305,33 +264,37 @@ function AutomationPanel(props: PanelProps) {
     const row = rows().find((r) => r.key === sel.row);
     if (!row || sel.ids.length === 0) return;
     select("", []);
-    if (row.kind === "tempo") {
+    await commit(row, (points) => {
+      const ids = sel.ids.filter((id) => points.some((p) => p.id === id));
       // The song keeps at least one tempo.
-      const ids = sel.ids.slice(0, Math.max(row.points.length - 1, 0));
-      if (ids.length === 0) return;
-      await guarded(() => saveTempo([], ids));
-      return;
-    }
-    await commit(row, row.points.filter((p) => !sel.ids.includes(p.id)));
+      const gone = row.kind === "tempo" ? ids.slice(0, points.length - 1) : ids;
+      return points.filter((p) => !gone.includes(p.id));
+    });
   }
 
   async function setShape(shape: Shape): Promise<void> {
     const sel = selection();
     const row = rows().find((r) => r.key === sel.row);
     if (!row || !row.shapes.includes(shape)) return;
-    const points = row.points.map((p) => (sel.ids.includes(p.id) ? { ...p, shape } : p));
-    await commit(row, points, points.filter((p) => sel.ids.includes(p.id)));
+    await commit(row, (points) => points.map((p) => (sel.ids.includes(p.id) ? { ...p, shape } : p)));
   }
 
   /** The tempo's first point stays at the start of the song when a selection moves. */
   const movedTime = (row: Row, point: UiPoint, dTime: number) => (row.kind === "tempo" && point.time === 0 ? 0 : point.time + dTime);
 
-  /** Moves the selected points of a row by a time and a value, as one write. */
-  async function moveBy(row: Row, ids: string[], dTime: number, dValue: number): Promise<void> {
-    const tl = timeline();
-    if (!tl) return;
-    const moved = row.points.map((p) => (ids.includes(p.id) ? { ...p, time: movedTime(row, p, dTime), value: clamp(row, p.value + dValue) } : p));
-    await commit(row, moved, moved.filter((p) => ids.includes(p.id)));
+  /** Moves the selected points of a row by a time (or a step from where point `id` is) and a
+   * value, as one write. */
+  async function moveBy(row: Row, ids: string[], time: number | { id: string; step(tl: Timeline, at: number): number }, dValue: number): Promise<void> {
+    await commit(row, (points, tl) => {
+      let dTime = 0;
+      if (typeof time === "number") dTime = time;
+      else {
+        const from = points.find((p) => p.id === time.id);
+        if (!from || movedTime(row, from, 1) === 0) return null;
+        dTime = time.step(tl, from.time);
+      }
+      return points.map((p) => (ids.includes(p.id) ? { ...p, time: dTime === 0 ? p.time : movedTime(row, p, dTime), value: dValue === 0 ? p.value : clamp(row, p.value + dValue) } : p));
+    });
     setRefocus(ids[0]);
   }
 
@@ -476,8 +439,6 @@ function AutomationPanel(props: PanelProps) {
   // ---- Keyboard ---------------------------------------------------------------------------
 
   function pointKey(event: KeyboardEvent, row: Row, id: string): void {
-    const tl = timeline();
-    if (!tl) return;
     const horizontal = event.key === "ArrowLeft" || event.key === "ArrowRight";
     const vertical = event.key === "ArrowUp" || event.key === "ArrowDown";
     if (!horizontal && !vertical) return;
@@ -485,16 +446,16 @@ function AutomationPanel(props: PanelProps) {
     event.stopPropagation();
     const sel = selection();
     const ids = sel.row === row.key && sel.ids.includes(id) ? sel.ids : [id];
-    const point = row.points.find((p) => p.id === id);
-    if (!point) return;
     select(row.key, ids);
     const sign = event.key === "ArrowLeft" || event.key === "ArrowDown" ? -1 : 1;
     if (horizontal) {
-      if (row.kind === "tempo" && point.time === 0) return;
-      const { bar } = tl.place(point.time);
       const g = grid();
-      const step = g === "bar" ? tl.lengths[bar] : g === "beat" ? tl.beats[bar] : g === "eighth" ? 1 / 8 : 1 / 16;
-      void moveBy(row, ids, sign * (event.ctrlKey || event.altKey ? 1 / 64 : step), 0);
+      const fine = event.ctrlKey || event.altKey;
+      const step = (tl: Timeline, at: number) => {
+        const { bar } = tl.place(at);
+        return sign * (fine ? 1 / 64 : g === "bar" ? tl.lengths[bar]! : g === "beat" ? tl.beats[bar]! : g === "eighth" ? 1 / 8 : 1 / 16);
+      };
+      void moveBy(row, ids, { id, step }, 0);
     } else {
       void moveBy(row, ids, 0, sign * (event.ctrlKey || event.altKey ? row.fine : row.step));
     }
@@ -610,21 +571,18 @@ function AutomationPanel(props: PanelProps) {
     if (!s || s.points.length !== 1) return;
     const number = Number(text);
     if (!Number.isFinite(number)) return;
-    const { row, first, tl } = s;
-    const place = tl.place(first.time);
-    let time = first.time;
-    let value = first.value;
-    if (kind === "value") {
-      if (row.kind === "tempo") value = number * ((first.unit?.[0] ?? 1) / (first.unit?.[1] ?? 4)) * 4;
-      else value = row.target === "trackPan" ? number / 100 : number;
-    } else if (kind === "bar") {
-      const bar = Math.min(Math.max(barIndex(Math.round(number)), 0), tl.bars - 1);
-      time = tl.starts[bar] + Math.min(place.offset, tl.lengths[bar]);
-    } else {
-      time = tl.starts[place.bar] + Math.min(Math.max((number - 1) * tl.beats[place.bar], 0), tl.lengths[place.bar]);
-    }
-    const next = { ...first, time, value: clamp(row, value) };
-    void commit(row, row.points.map((p) => (p.id === first.id ? next : p)), [next]);
+    const { row, first } = s;
+    void commit(row, (points, tl) => points.map((p) => {
+      if (p.id !== first.id) return p;
+      if (kind === "value") {
+        const value = row.kind === "tempo" ? number * ((p.unit?.[0] ?? 1) / (p.unit?.[1] ?? 4)) * 4 : row.target === "trackPan" ? number / 100 : number;
+        return { ...p, value: clamp(row, value) };
+      }
+      const place = tl.place(p.time);
+      const bar = kind === "bar" ? Math.min(Math.max(barIndex(Math.round(number)), 0), tl.bars - 1) : place.bar;
+      const within = kind === "bar" ? place.offset : Math.max((number - 1) * tl.beats[bar]!, 0);
+      return { ...p, time: tl.starts[bar]! + Math.min(within, tl.lengths[bar]!) };
+    }));
     setRefocus(first.id);
   }
 
@@ -781,7 +739,7 @@ function AutomationPanel(props: PanelProps) {
                           title={m.automationRemoveLane()}
                           aria-label={`${m.automationRemoveLane()}: ${row.label}`}
                           onClick={() => {
-                            if (row.laneId) void guarded(() => editorApi().setAutomation({ op: "remove", lane: row.laneId as string }));
+                            void commit(row, () => [], undefined, true);
                             setPending((p) => p.filter((k) => k !== row.key));
                           }}
                         >

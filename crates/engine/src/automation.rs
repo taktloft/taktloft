@@ -74,6 +74,16 @@ pub enum AutomationSet {
     Remove { lane: IdText },
 }
 
+/// A write with the song's revision it was worked out from ([`AutomationData::revision`]): if the
+/// song has changed since, it is refused (issue #904).
+#[derive(Clone, Debug, Deserialize)]
+struct AutomationWrite {
+    #[serde(default)]
+    revision: Option<u64>,
+    #[serde(flatten)]
+    set: AutomationSet,
+}
+
 fn target(name: &str, track: &Option<IdText>) -> Result<AutomationTarget, Error> {
     let track = || -> Result<Id, Error> {
         track
@@ -159,6 +169,9 @@ pub struct TempoPointJson {
 #[derive(Clone, Debug, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct AutomationData {
+    /// Counts the song's changes: a write names the revision it was worked out from (issue #904).
+    #[ts(as = "f64")]
+    pub revision: u64,
     /// The length of each master bar in whole notes.
     pub bars: Vec<[i64; 2]>,
     pub bar_ids: Vec<String>,
@@ -229,6 +242,7 @@ impl Engine {
     pub fn automation(&self) -> String {
         let score = self.document.score();
         let data = AutomationData {
+            revision: self.revision(),
             lanes: score
                 .automation
                 .iter()
@@ -268,7 +282,11 @@ impl Engine {
     /// range, a target that has a lane, a lane that doesn't exist) change nothing.
     pub fn automation_set(&mut self, request: &str) -> Result<Vec<u8>, Error> {
         let started = Instant::now();
-        let request: AutomationSet = parse(request)?;
+        let AutomationWrite {
+            revision,
+            set: request,
+        } = parse(request)?;
+        self.unchanged_since(revision)?;
         let score = self.document.score();
         let ops: Vec<Op> = match &request {
             AutomationSet::Add {
@@ -348,7 +366,15 @@ mod tests {
         let read: Value = serde_json::from_str(&engine.automation()).unwrap();
         assert_eq!(
             keys(&read),
-            ["barIds", "bars", "lanes", "signatures", "tempo", "tracks"]
+            [
+                "barIds",
+                "bars",
+                "lanes",
+                "revision",
+                "signatures",
+                "tempo",
+                "tracks"
+            ]
         );
         assert_eq!(read["bars"][0], json!([1, 1]));
         assert_eq!(read["signatures"][0], json!([4, 4]));

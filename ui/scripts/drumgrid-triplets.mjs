@@ -30,7 +30,7 @@ const { page, check, settle, goTo, drum, undoInScore, until, finish } = await st
     const inBeat3 = g.hits.filter((h) => h.at[0] / h.at[1] >= 0.5 && h.at[0] / h.at[1] < 0.75);
     await page.evaluate(
       ([g, hits]) =>
-        window.taktloft.editorApi.editDrumHits((write) => write({
+        window.taktloft.editorApi.editSong((write) => write({
           track: g.track,
           step: [1, 16],
           hits: hits.map((h) => ({ bar: g.bar, index: Math.round((16 * h.at[0]) / h.at[1]), piece: h.piece, hit: null, span: [1, 16] })),
