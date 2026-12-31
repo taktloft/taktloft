@@ -10,7 +10,7 @@ use model::{DrumGroup, NotePitch, articulation};
 use timing::Rational;
 
 use super::carry::{carry, effects_of};
-use super::cells::{add_sound, clear_span, divide_beat, sound_becomes_piece, write_cell};
+use super::cells::{add_sound, clear_span, divide_beat, has_hit, sound_becomes_piece, write_cell};
 use super::fill::pulse_of;
 use super::{
     Hit, VoiceChoice, drum_staff, lane_json, quotient, step_of, triplets, velocity, voice_beats,
@@ -240,6 +240,11 @@ impl Engine {
         if request.add_piece.is_none() && usize::from(request.piece) >= kit.len() {
             return Err(Error::Request("the kit has no such sound".into()));
         }
+        let span = request.span.map(step_of).transpose()?;
+        // A hit only for an empty tile, and the tile has one by now (#897).
+        let taken = hit.is_some()
+            && request.add_piece.is_none()
+            && span.is_some_and(|span| has_hit(entry.bar, request.piece, (at, span)));
         // The voice that has the hit, else the one new hits of the sound go into (#312).
         let slot = match request.add_piece {
             Some(midi) => VoiceChoice::of(score, staff, kit).voice_for(None, midi),
@@ -295,13 +300,12 @@ impl Engine {
         };
         let piece = added.as_ref().map_or(request.piece, |(_, k, _)| *k as u16);
         let triplet_beats = triplets::has_beats(&entry.time_signature);
-        let span = request.span.map(step_of).transpose()?;
         // A refusal comes before any write: the group stays empty.
         let mut refused = None;
         let result = self.document.group(|doc| {
             // The hit first: a refusal comes before any write, so the kit stays as it was.
             let written = match span {
-                _ if gone => Ok(()),
+                _ if gone || taken => Ok(()),
                 Some(span) if hit.is_none() => {
                     clear_span(doc, track_id, bar_id, (at, span), step, request.piece)
                 }
@@ -492,6 +496,13 @@ impl Engine {
                         }
                     },
                 };
+                // A hit only for an empty tile, and the tile has one by now (#897).
+                if hit.is_some()
+                    && new_sound.is_none()
+                    && span.is_some_and(|span| has_hit(entry.bar, piece, (at, span)))
+                {
+                    continue;
+                }
                 let slot = match (new_sound, add_piece) {
                     _ if wanted.is_some() && carried.is_some() => wanted.unwrap_or_default(),
                     (Some((midi, _)), _) => choice.voice_for(None, midi),

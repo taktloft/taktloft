@@ -519,7 +519,8 @@ export type DrumGridSet = {
   addPiece?: number | null;
   /**
    * With `hit: null`: clears every hit of the sound from the step for this long, in whole
-   * notes (a tile over several notes, issue #338).
+   * notes (a tile over several notes, issue #338). With a `hit`: sets it only if the sound
+   * has none there (issue #897).
    */
   span?: [number, number] | null;
 };
@@ -539,6 +540,7 @@ export type HitWrite = {
   addPiece?: number | null;
   /** This hit's own step (a cell of a triplet beat), else the write's. */
   step?: [number, number] | null;
+  /** As in `DrumGridSet`. */
   span?: [number, number] | null;
   /**
    * The hit this one is moved or copied from: it has everything that one's note has (a heavy

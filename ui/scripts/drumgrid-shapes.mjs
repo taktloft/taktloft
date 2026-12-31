@@ -60,6 +60,14 @@ await bar.locator('[data-fill="3"]').click();
 await is("a fill keeps the hits there", "0 mp, 3 mf, 4 mp, 6 mf");
 await undoInScore();
 await is("one undo takes the fill back", steps(8, 4, "mp"));
+// Right after an undo the grid still shows the hits that are gone (#897).
+await bar.locator('[data-fill="1"]').click();
+await is("a fill of every tile", "0 mp, 1 mf, 2 mf, 3 mf, 4 mp, 5 mf, 6 mf, 7 mf");
+await undoInScore();
+await bar.locator('[data-fill="2"]').click();
+await is("a fill right after an undo fills every tile it should", "0 mp, 2 mf, 4 mp, 6 mf");
+await undoInScore();
+await is("and is one undo", steps(8, 4, "mp"));
 for (let k = 0; k < 4; k++) await undoInScore();
 await is("all undone", "");
 // The sound left the kit with its first hit, which the grid shows once edits pause: a hit entered

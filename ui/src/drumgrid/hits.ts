@@ -15,7 +15,7 @@ export type GridHit = Grid["hits"][number];
 export type Hit = NonNullable<DrumGridSet["hit"]>;
 
 /** One hit set or cleared: `step` and `index` say where in the bar (the engine's), `span` how
- * much a cleared tile covers. */
+ * much a tile covers that is cleared, or that gets a hit only if it has none. */
 export interface Change {
   lane: Pick<Lane, "piece" | "add">;
   bar: number;
@@ -37,6 +37,10 @@ export const pieceOf = (lane: Pick<Lane, "piece" | "add">) => lane.piece ?? (lan
 /** Sets a hit on a tile's start. */
 export const onTile = (lane: Change["lane"], bar: number, cell: BarLayout["cells"][number], hit: Hit): Change => ({
   lane, bar, step: cell.step, index: cell.index, hit,
+});
+/** Sets a hit on a tile's start if the tile has none in the song, whatever the grid shows (#897). */
+export const ifEmpty = (lane: Change["lane"], bar: number, cell: BarLayout["cells"][number], hit: Hit): Change => ({
+  ...onTile(lane, bar, cell, hit), span: [cell.length, TICKS],
 });
 /** Clears every hit under a tile. */
 export const clearTile = (lane: Change["lane"], bar: number, cell: BarLayout["cells"][number]): Change => ({
@@ -122,6 +126,7 @@ export function applied(grid: Grid, changes: readonly Change[]): Grid {
       return Math.abs(t - start) < 1e-9 || (t > start && t < end - 1e-9);
     });
     if (!hit) for (const k of there) hits[k] = null;
+    else if (there.length > 0 && span) continue;
     else if (there.length > 0) hits[there[0]!] = { ...hits[there[0]!]!, ...hit };
     else {
       places.set(key, [...list, hits.length]);

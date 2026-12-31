@@ -7,7 +7,7 @@
 import { createEffect, createMemo, createSignal, on } from "solid-js";
 import type { DynamicName } from "../bridge/api";
 import { m } from "../i18n";
-import { type Change, type Hit, clearTile, kindOf, onHit, onTile, opFor, pieceOf, tileChanges } from "./hits";
+import { type Change, type Hit, clearTile, ifEmpty, kindOf, onHit, onTile, opFor, pieceOf, tileChanges } from "./hits";
 import { type Selection, type Shown, followed } from "./follow";
 import { HEAD, type Lane, ROW, RULER, STEP_W, type Spot, cellAt, isPlain, tickOf } from "./model";
 import type { StatePart } from "./state";
@@ -234,7 +234,10 @@ export function createSelection(ctx: StatePart & TilesPart & CursorPart & LanesP
         const hits = byTile.get(`${box.r0 + k}:${at}`) ?? [];
         const where = fromAt(at);
         const cell = layouts()[where.bar]?.cells[where.step];
-        if (cell && (op === "add" || hits.length > 0 || all.length === 0)) changes.push(...tileChanges(op, lane, where.bar, cell, hits, level()));
+        if (!cell) continue;
+        // Right after an undo the grid still shows hits that are gone: the engine knows which.
+        if (op === "add") changes.push(ifEmpty(lane, where.bar, cell, { dynamic: level(), accent: false, ghost: false }));
+        else if (hits.length > 0 || all.length === 0) changes.push(...tileChanges(op, lane, where.bar, cell, hits, level()));
       }
     });
     void send(changes);

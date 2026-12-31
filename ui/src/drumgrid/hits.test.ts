@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { DrumGrid as Grid } from "../bridge/api";
-import { type GridHit, applied, clearTile, kindOf, louder, onHit, onTile, opFor, pieceOf, tileChanges } from "./hits";
+import { type GridHit, applied, clearTile, ifEmpty, kindOf, louder, onHit, onTile, opFor, pieceOf, tileChanges } from "./hits";
 
 const hit = (over: Partial<GridHit> = {}): GridHit => ({
   bar: 0, at: [1, 4], piece: 1, voice: 0, dynamic: "mf", accent: false, ghost: false, note: "n", ...over,
@@ -38,6 +38,12 @@ describe("the changes to a tile", () => {
   it("adds at the chosen level and leaves hits alone", () => {
     expect(change("add", [])).toMatchObject([{ at: [2, 8], dynamic: "mp", accent: false, ghost: false }]);
     expect(change("add", [hit()])).toEqual([hit()]);
+  });
+  it("fills a tile only if it has no hit, wherever in the tile that is", () => {
+    const fill = (...hits: GridHit[]) => applied(grid(...hits), [ifEmpty(lane, 0, cell, { dynamic: "mp", accent: false, ghost: false })]).hits;
+    expect(fill()).toMatchObject([{ at: [2, 8], dynamic: "mp" }]);
+    for (const there of [hit(), hit({ at: [5, 16] }), hit({ voice: 1 })]) expect(fill(there)).toEqual([there]);
+    for (const beside of [hit({ at: [3, 8] }), hit({ at: [3, 16] }), hit({ piece: 2 }), hit({ bar: 1 })]) expect(fill(beside)).toHaveLength(2);
   });
   it("clears every hit under the tile and none beside it", () => {
     const beside = [hit({ at: [3, 8] }), hit({ bar: 1 }), hit({ piece: 2 }), hit({ at: [3, 16] })];
