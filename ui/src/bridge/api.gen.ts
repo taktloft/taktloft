@@ -520,7 +520,10 @@ export type DrumGridSet = {
 
 /** One hit of a `DrumGridWrite`: as `DrumGridSet`, without track and step. */
 export type HitWrite = {
-  /** The voice whose hit this changes, if it has one there. */
+  /**
+   * The voice whose hit this changes, if it has one there; with `from`, the voice it is
+   * written in.
+   */
   voice?: number | null;
   bar: IdText;
   index: number;
