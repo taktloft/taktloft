@@ -27,7 +27,12 @@ export abstract class ViewEdits extends ViewDraw {
   beforeEdit: () => Promise<void> = () => Promise.resolve();
 
   /** The cursor and the selection the last edit left: other ones are where the user went. */
-  private left: unknown[] = [];
+  private left = "";
+
+  /** The cursor and the selection as text, to tell whether they are still the same. */
+  private whereabouts(): string {
+    return JSON.stringify([this.cursor, this.selection]);
+  }
 
   /** Resolves when the edits queued so far are applied. */
   settled(): Promise<void> {
@@ -59,7 +64,7 @@ export abstract class ViewEdits extends ViewDraw {
     eventTime: number,
     after?: () => void,
   ): Promise<void> {
-    const asked = [this.cursor, this.selection];
+    const asked = this.whereabouts();
     this.edits = this.edits.then(async () => {
       await this.beforeEdit();
       const command = make();
@@ -67,16 +72,15 @@ export abstract class ViewEdits extends ViewDraw {
       const buffer = await this.transport.edit(command instanceof Uint8Array ? command : encodeEdit(command));
       const response = performance.now();
       const update = decodeUpdate(buffer);
-      const now = [this.cursor, this.selection];
-      const moved = [asked, this.left].every((then) => now.some((what, k) => what !== then[k]));
-      if (update.replay && moved) {
+      const now = this.whereabouts();
+      if (update.replay && now !== asked && now !== this.left) {
         // The user went on (a click) before the undo's answer came: they stay where they went.
         update.cursor = null;
         update.selection = null;
       }
       this.applyEdit(update);
       after?.();
-      this.left = [this.cursor, this.selection];
+      this.left = this.whereabouts();
       this.drawNow();
       const drawn = performance.now();
       const frame = await nextFrame();

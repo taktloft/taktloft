@@ -186,7 +186,9 @@ await page.evaluate(() => window.taktloft.dock.show("inspector"));
 await page.locator('[data-panel="inspector"] [role="tab"]', { hasText: "Song" }).first().click();
 const title = page.locator('[data-panel="inspector"] [data-section="song.info"] input').first();
 await title.waitFor();
-const oldTitle = await title.inputValue();
+// Once the panel has read the song.
+const oldTitle = await page.evaluate(() => window.taktloft.view.system.title);
+await until(() => document.querySelector('[data-panel="inspector"] [data-section="song.info"] input').value, (v) => v === oldTitle);
 await title.fill("Another title");
 await page.keyboard.press("Enter");
 await until(() => window.taktloft.view.system.title, (t) => t === "Another title");

@@ -14,9 +14,10 @@ type Answer = Result<Reply, Failure>;
 pub struct Command {
     /// Its name: the desktop app's IPC command; the devserver maps its routes onto it.
     pub name: &'static str,
-    /// Short and doesn't wait for the player's plugins: a host may run it on the thread the
-    /// request arrived on (the desktop app's main thread), saving a hop. Every other command
-    /// runs on a worker thread (#336).
+    /// Short and waits neither for the player nor for the tabs (`App`'s fields say why): a host
+    /// may run it on the thread the request arrived on (the desktop app's main thread), saving
+    /// a hop and keeping edits in their order. Every other command runs on a worker thread
+    /// (#336, #859).
     pub quick: bool,
     run: fn(&Arc<App>, &Request) -> Answer,
 }
@@ -47,14 +48,14 @@ pub const COMMANDS: &[Command] = &[
     worker("set_checks", set_checks),
     // Songs and tabs
     worker("start_file", songs::start_file),
-    quick("songs", songs::songs),
+    worker("songs", songs::songs),
     worker("new_song", songs::new_song),
     worker("demo_song", songs::demo_song),
     quick("last_session", songs::last_session),
     worker("restore_session", songs::restore_session),
     worker("switch_song", songs::switch_song),
     worker("close_song", songs::close_song),
-    quick("move_song", songs::move_song),
+    worker("move_song", songs::move_song),
     worker("open_path", songs::open_path_command),
     worker("open_bytes", songs::open_bytes),
     worker("save", songs::save),
@@ -222,9 +223,7 @@ fn edit(app: &Arc<App>, request: &Request) -> Answer {
     let update = app
         .with_engine(|engine| engine.edit(request.body()))?
         .map_err(|e| Failure::Invalid(e.to_string()))?;
-    app.follow_tracks();
-    app.sync_amps();
-    app.after_write();
+    app.follow_soon();
     Ok(Reply::Bytes(update))
 }
 
@@ -284,8 +283,7 @@ fn api_write(
 ) -> Answer {
     let json = request.json_text("request");
     let update = app.with_engine(|e| write(e, &json))??;
-    app.follow_tracks();
-    app.after_write();
+    app.follow_soon();
     Ok(Reply::Bytes(update))
 }
 

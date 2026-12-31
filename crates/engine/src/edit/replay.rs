@@ -4,7 +4,7 @@
 //! Where an undo or redo happened (#863): the cursor and the selection that show what it
 //! changed, as if the user had selected it.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet, hash_map::Entry};
 
 use document::{BeatRef, Replay, StepKind, Touched, VoiceRef};
 use model::{Beat, Id, NotePitch, Score};
@@ -34,32 +34,37 @@ pub struct Place {
 /// Where a voice's beats are: the staff's place in the song, the bar's in the staff.
 type Position = (usize, usize, u8, usize);
 
+/// A staff's bars by ID, each with its place in the staff.
+type BarsById<'a> = HashMap<Id, (usize, &'a model::Bar)>;
+
 /// The bars of the staves asked for, each staff's timeline made once.
 struct Bars<'a> {
     score: &'a Score,
-    /// Staff → its place in the song, and its bars by ID with their place.
-    staves: HashMap<Id, (usize, HashMap<Id, (usize, &'a model::Bar)>)>,
+    /// Staff → its place in the song, and its bars.
+    staves: HashMap<Id, (usize, BarsById<'a>)>,
 }
 
 impl<'a> Bars<'a> {
     fn beats(&mut self, voice: VoiceRef) -> Option<(usize, usize, &'a [Beat])> {
         let score = self.score;
-        if !self.staves.contains_key(&voice.staff) {
-            let (_, staff) = staff_of(score, voice.staff)?;
-            let order = score
-                .tracks
-                .iter()
-                .flat_map(|t| &t.staves)
-                .position(|s| s.id == voice.staff)?;
-            let bars = score
-                .staff_timeline(staff)
-                .iter()
-                .enumerate()
-                .map(|(index, bar)| (bar.id, (index, bar.bar)))
-                .collect();
-            self.staves.insert(voice.staff, (order, bars));
-        }
-        let (order, bars) = self.staves.get(&voice.staff)?;
+        let (order, bars) = match self.staves.entry(voice.staff) {
+            Entry::Occupied(known) => known.into_mut(),
+            Entry::Vacant(new) => {
+                let (_, staff) = staff_of(score, voice.staff)?;
+                let order = score
+                    .tracks
+                    .iter()
+                    .flat_map(|t| &t.staves)
+                    .position(|s| s.id == voice.staff)?;
+                let bars = score
+                    .staff_timeline(staff)
+                    .iter()
+                    .enumerate()
+                    .map(|(index, bar)| (bar.id, (index, bar.bar)))
+                    .collect();
+                new.insert((order, bars))
+            }
+        };
         let &(index, bar) = bars.get(&voice.bar)?;
         let beats = bar.voices.iter().find(|v| v.slot == voice.voice);
         Some((*order, index, beats.map_or(&[][..], |v| &v.beats)))
@@ -315,7 +320,7 @@ fn bars(score: &Score, touched: &Touched, cursor: &CursorRef) -> Option<Place> {
         let shared = score.master_bar_index(there.bar).is_some();
         return Some(Place {
             cursor: Some(there),
-            selection: shared.then(|| Selection {
+            selection: shared.then_some(Selection {
                 start_bar: first.2,
                 start_beat: None,
                 end_bar: last.2,

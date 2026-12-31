@@ -133,17 +133,21 @@ impl Session {
         }
     }
 
-    /// Brings the volumes and pans to what the song's mixer has (after an undo or redo of a
-    /// fader, #863). Mute and solo stay: they are no part of the undo history. The song's
+    /// Brings the volumes and pans of `channels` (`None`: the master) to what the song's mixer
+    /// has (after an undo or redo of a fader, #863); the others may be newer than the song's. Mute and solo stay: they are no part of the undo history. The song's
     /// tracks must be the player's ([`Session::follow_tracks`]).
-    pub fn sync_levels(&mut self, score: &Score) {
+    pub fn sync_levels(&mut self, score: &Score, channels: &[Option<Id>]) {
         let mut mix = self.mixer(score);
         let before = mix.clone();
-        if let Some(master) = score.mixer.channel(None) {
+        if let Some(master) = score.mixer.channel(None)
+            && channels.contains(&None)
+        {
             mix.master_db = master.volume_db;
         }
         for (track, levels) in score.tracks.iter().zip(&mut mix.tracks) {
-            if let Some(channel) = score.mixer.channel(Some(track.id)) {
+            if let Some(channel) = score.mixer.channel(Some(track.id))
+                && channels.contains(&Some(track.id))
+            {
                 levels.volume_db = channel.volume_db;
                 levels.pan = channel.pan;
             }

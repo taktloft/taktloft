@@ -479,7 +479,7 @@ fn the_sound_and_the_amp_are_part_of_the_undo_step() {
 
     undo(&mut engine);
     assert!(
-        engine.take_mixer_changed(),
+        engine.take_mixer_changed().is_some(),
         "the host hands it to the player"
     );
     let undone = engine.document().score();
@@ -489,7 +489,7 @@ fn the_sound_and_the_amp_are_part_of_the_undo_step() {
     assert_eq!(undone.mixer.sound(track).unwrap().kind, "guitar");
 
     redo(&mut engine);
-    assert!(engine.take_mixer_changed());
+    assert!(engine.take_mixer_changed().is_some());
     assert_eq!(engine.document().score().mixer, after.mixer);
     assert_eq!(
         engine.document().score().tracks[0].instrument,

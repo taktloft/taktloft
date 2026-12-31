@@ -34,7 +34,9 @@ function signature(element: Element): string {
   const attribute = (name: string) => element.getAttribute(name) ?? "";
   const section = element.closest("[data-section]")?.getAttribute("data-section") ?? "";
   const setting = element.closest("[data-setting]")?.getAttribute("data-setting") ?? "";
-  const name = attribute("aria-label") || attribute("name") || element.classList[0] || "";
+  // What stands for an object of the song (a point of an automation lane) is that object, whose
+  // name says where it is now.
+  const name = attribute("data-id") || attribute("aria-label") || attribute("name") || element.classList[0] || "";
   return [element.tagName, attribute("role"), name, section, setting].join("|");
 }
 

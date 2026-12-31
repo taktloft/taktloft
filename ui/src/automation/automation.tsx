@@ -523,14 +523,18 @@ function AutomationPanel(props: PanelProps) {
     }
     if (inField) return;
     const mod = event.ctrlKey || event.metaKey;
+    // These keys are the panel's: the score's own don't run as well (its Delete removes notes).
     if (mod && event.key.toLowerCase() === "z" && !event.shiftKey) {
       event.preventDefault();
+      event.stopPropagation();
       editorApi().run("undo");
     } else if (mod && (event.key.toLowerCase() === "y" || (event.key.toLowerCase() === "z" && event.shiftKey))) {
       event.preventDefault();
+      event.stopPropagation();
       editorApi().run("redo");
     } else if (event.key === "Delete" || event.key === "Backspace") {
       event.preventDefault();
+      event.stopPropagation();
       void removeSelected();
     }
   }

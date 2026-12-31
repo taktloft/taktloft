@@ -271,7 +271,9 @@ fn a_fader_leaves_the_cursor_and_names_its_track() {
     let (update, outcome) = engine
         .edit_v2_outcome(&EditCommand::new(EditCode::Undo, at))
         .unwrap();
-    assert!(engine.take_mixer_changed(), "the player follows");
+    let changes = engine.take_mixer_changed().expect("the player follows");
+    assert_eq!(changes.levels, [Some(track)]);
+    assert!(changes.chains.is_empty() && changes.sounds.is_empty());
     assert_eq!((outcome.cursor, outcome.selection), (Some(at), None));
     let info = info(&update);
     assert_eq!(

@@ -163,9 +163,18 @@ check((await lanes())[0].points[1].value > before.value, "ArrowUp raises the foc
 await page.keyboard.press("ArrowRight");
 await settle(700);
 check((await lanes())[0].points[1].id === before.id, "ArrowRight moves it in time and it keeps the focus and id");
+// The cursor is on a note: the key is the panel's alone (#868).
+const atCursor = () => page.evaluate(() => window.taktloft.view.cursorBeat()?.beat.noteCount ?? null);
+await page.evaluate(() => {
+  const { view } = window.taktloft;
+  const target = view.beatsWithNotes()[0];
+  view.setCursor(view.cursorOn(view.columns.get(target.column), target.beat, target.note.string));
+});
+const notes = await atCursor();
 await page.keyboard.press("Delete");
 await settle(700);
 check((await lanes())[0].points.length === 1, "Delete removes the selected point");
+check(notes > 0 && (await atCursor()) === notes, "and no note of the score", [notes, await atCursor()]);
 await page.keyboard.press("Control+z");
 await settle(700);
 check((await lanes())[0].points.length === 2, "undo brings it back");
