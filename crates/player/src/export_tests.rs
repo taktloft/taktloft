@@ -280,6 +280,77 @@ fn files_are_named_after_the_mix_and_removed_when_cancelled() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// #874: whatever stops an export, the files it was to replace are as they were, and nothing of
+/// its own is left; complete, it replaces them.
+#[test]
+fn an_export_replaces_files_only_when_it_is_complete() {
+    let score = engine::demo::score();
+    let dir = std::env::temp_dir().join(format!("taktloft-replaces-{}", std::process::id()));
+    let mut player = Player::new(
+        crate::tests::swells::sine_font(),
+        audio::OutputRequest::default(),
+    );
+    for per_track in [false, true] {
+        let request = Request {
+            until: Some(1),
+            per_track,
+            ..whole()
+        };
+        let target = Target {
+            path: dir.join("Song.wav"),
+            options: io_audio::Options::new(io_audio::Format::Wav, 48_000),
+            metronome_name: "Metronome".into(),
+        };
+        let names: Vec<_> = score.tracks.iter().map(|t| t.name.clone()).collect();
+        let paths: Vec<_> = if per_track {
+            let track = |t| part_path(&target, Part::Track(t), &names);
+            (0..names.len()).map(track).collect()
+        } else {
+            vec![target.path.clone()]
+        };
+        let mut export = |progress: &Progress| {
+            let settings = Settings::default();
+            export_files(&mut player, &score, &request, &settings, &target, progress)
+        };
+        let there = || std::fs::read_dir(&dir).unwrap().count();
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        for path in &paths {
+            std::fs::write(path, "old").unwrap();
+        }
+        let files = paths.len();
+        let as_before = |paths: &[PathBuf]| {
+            for path in paths {
+                assert_eq!(std::fs::read(path).unwrap(), b"old", "{}", path.display());
+            }
+            assert_eq!(there(), files, "nothing else is left");
+        };
+
+        let cancelled = Progress::default();
+        cancelled.cancel.store(true, Relaxed);
+        assert!(matches!(export(&cancelled), Err(Error::Cancelled)));
+        as_before(&paths);
+
+        // The last file can't be written: a folder has its name.
+        let (last, others) = paths.split_last().unwrap();
+        std::fs::remove_file(last).unwrap();
+        std::fs::create_dir(last).unwrap();
+        assert!(matches!(
+            export(&Progress::default()),
+            Err(Error::Export(_))
+        ));
+        as_before(others);
+        std::fs::remove_dir(last).unwrap();
+
+        assert_eq!(export(&Progress::default()).unwrap(), paths);
+        for path in &paths {
+            assert!(std::fs::read(path).unwrap().starts_with(b"RIFF"));
+        }
+        assert_eq!(there(), paths.len());
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn part_names_are_safe_file_names() {
     let target = Target {

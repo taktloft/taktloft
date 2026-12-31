@@ -29,8 +29,9 @@ automation. It renders the song faster than it plays, without the audio device.
 5. Tick **Metronome** and **Count-in** to hear the clicks in the file; both are off by default.
 6. Click **Export…**, and choose where to save the file and its name.
 
-A progress bar shows how far it is; **Cancel** (or <kbd>Esc</kbd>) stops the export and removes
-what it had written. When it is done, the window lists the files; **Close** goes back to the
+A progress bar shows how far it is; **Cancel** (or <kbd>Esc</kbd>) stops the export. A
+file of the same name is replaced only when the new one is complete: after a cancelled or failed
+export it is still there, unchanged. When it is done, the window lists the files; **Close** goes back to the
 score. Music that was playing stops when the export starts. Your choices are remembered for the
 song.
 
