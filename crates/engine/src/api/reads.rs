@@ -485,6 +485,8 @@ pub struct GridHit {
     #[ts(type = "DynamicName")]
     pub dynamic: &'static str,
     pub accent: bool,
+    /// A ghost note (in parentheses in the score).
+    pub ghost: bool,
     pub note: String,
 }
 

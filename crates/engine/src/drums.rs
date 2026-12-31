@@ -119,9 +119,10 @@ fn voice_slots(bar: &model::Bar) -> Vec<u8> {
     slots
 }
 
-/// The voice that holds a hit of `piece` at `at` (issue #312: the grid shows every voice).
-fn voice_with_hit(bar: &model::Bar, piece: u16, at: Rational) -> Option<u8> {
-    voice_slots(bar).into_iter().find(|&slot| {
+/// The voice that holds a hit of `piece` at `at` (issue #312: the grid shows every voice):
+/// `wanted` if it does, else the first.
+fn voice_with_hit(bar: &model::Bar, piece: u16, at: Rational, wanted: Option<u8>) -> Option<u8> {
+    let holds = |slot: u8| {
         voice_beats(bar, slot).iter().any(|(onset, b)| {
             *onset == at
                 && b.grace.is_none()
@@ -129,7 +130,11 @@ fn voice_with_hit(bar: &model::Bar, piece: u16, at: Rational) -> Option<u8> {
                     .iter()
                     .any(|n| matches!(n.pitch, NotePitch::Drum { piece: p } if p == piece))
         })
-    })
+    };
+    wanted
+        .into_iter()
+        .chain(voice_slots(bar))
+        .find(|&slot| holds(slot))
 }
 
 /// General MIDI sounds played with the feet: the kicks and the pedal hi-hat.
@@ -244,11 +249,43 @@ fn hit_beat(duration: Duration, piece: u16, effects: NoteEffects) -> Beat {
     beat
 }
 
-fn hit_effects(dynamic: Dynamic, accent: bool) -> NoteEffects {
-    NoteEffects {
-        dynamic: Some(dynamic),
-        accent_flags: if accent { articulation::ACCENT } else { 0 },
-        ..NoteEffects::default()
+/// A hit as the grid writes it.
+#[derive(Clone, Copy)]
+pub(super) struct Hit {
+    dynamic: Dynamic,
+    accent: bool,
+    ghost: bool,
+}
+
+impl Hit {
+    fn of(set: &crate::api::HitSet) -> Result<Self, Error> {
+        Ok(Self {
+            dynamic: crate::api::parse_dynamic(&set.dynamic)?,
+            accent: set.accent,
+            ghost: set.ghost,
+        })
+    }
+
+    /// The effects of a new note.
+    fn effects(self) -> NoteEffects {
+        self.onto(&NoteEffects::default())
+    }
+
+    /// The effects of the note `old` once it is this hit: what the grid doesn't show stays.
+    fn onto(self, old: &NoteEffects) -> NoteEffects {
+        let accents = articulation::ACCENT | articulation::HEAVY_ACCENT;
+        // A heavy accent that stays an accent stays heavy.
+        let accent = match (self.accent, old.accent_flags & accents) {
+            (false, _) => 0,
+            (true, 0) => articulation::ACCENT,
+            (true, was) => was,
+        };
+        NoteEffects {
+            dynamic: Some(self.dynamic),
+            accent_flags: (old.accent_flags & !accents) | accent,
+            ghost: self.ghost,
+            ..old.clone()
+        }
     }
 }
 

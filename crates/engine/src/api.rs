@@ -695,12 +695,17 @@ pub struct HitSet {
     pub dynamic: String,
     #[serde(default)]
     pub accent: bool,
+    #[serde(default)]
+    pub ghost: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(optional_fields = nullable)]
 pub struct DrumGridSet {
+    /// The voice whose hit this changes, if it has one there.
+    #[serde(default)]
+    pub voice: Option<u8>,
     pub track: IdText,
     pub bar: IdText,
     pub step: [u32; 2],
@@ -754,6 +759,9 @@ fn sixteenth() -> [u32; 2] {
 #[serde(rename_all = "camelCase")]
 #[ts(optional_fields = nullable)]
 pub struct HitWrite {
+    /// The voice whose hit this changes, if it has one there.
+    #[serde(default)]
+    pub voice: Option<u8>,
     pub bar: IdText,
     pub index: u32,
     pub piece: u16,
