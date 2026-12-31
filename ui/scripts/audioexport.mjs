@@ -133,6 +133,24 @@ if (first.state === "failed" && /SoundFont/.test(first.error)) {
   await page.keyboard.press("Escape");
 }
 
+// ---- The song changed before the export could begin (#858) -----------------------------------
+
+const answer = (body) => (route) => route.fulfill({ json: body });
+let started = 0;
+await page.route(/api\/export\?/, (route) => {
+  started++;
+  return answer({})(route);
+});
+await page.route(/api\/export\/status/, answer({ state: "songChanged" }));
+if (await dialog.isVisible()) await dialog.locator("#export-cancel").click();
+await waitFor(async () => !(await dialog.isVisible()), 3000);
+await button.click();
+await dialog.locator("#export-start").click();
+const says = async () => (await dialog.locator("#export-state").allInnerTexts()).join();
+check("it says that the song changed", await waitFor(async () => /failed: the song changed/.test(await says()), 5000), await says());
+check("the export was asked for once", started === 1, started);
+check("and offers the way back", await dialog.locator("#export-back").isVisible());
+
 check("no page errors", errors.length === 0, errors);
 await browser.close();
 if (failed > 0) {
