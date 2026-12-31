@@ -379,6 +379,9 @@ pub enum Problem {
     /// The pedal and fingers (#238) are for pianos and the like, not for guitars, basses
     /// and drums.
     KeyboardOnly = 38,
+    /// A drum grid change was worked out from an older state of the song (#901): it is to be
+    /// worked out again.
+    SongChanged = 39,
 }
 
 /// What a command did.

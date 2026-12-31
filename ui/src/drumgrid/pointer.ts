@@ -5,7 +5,8 @@
 // selects or moves the selection, the stroke that paints, and Alt+drag up or down for the velocity.
 
 import { createSignal } from "solid-js";
-import { type Change, type Mode, kindOf, louder, onHit, opFor, tileChanges } from "./hits";
+import { type Mode, kindOf, louder, onHit, opFor, tileChanges } from "./hits";
+import { type Area, boxOf } from "./area";
 import { HEAD, type Lane, QUARTER, ROW, RULER, type Spot, cellAt } from "./model";
 import type { StatePart } from "./state";
 import type { TilesPart } from "./tiles";
@@ -13,7 +14,7 @@ import type { CursorPart } from "./cursor";
 import type { LoadingPart } from "./loading";
 import type { LanesPart } from "./lanes";
 import type { WritingPart } from "./writing";
-import { type SelectionPart, boxOf } from "./selection";
+import type { SelectionPart } from "./selection";
 import type { MovingPart } from "./moving";
 
 /** How far the pointer goes for one level of velocity (px). */
@@ -21,8 +22,8 @@ const LEVEL_PX = 12;
 
 export function createPointer(ctx: StatePart & TilesPart & CursorPart & LoadingPart & LanesPart & WritingPart & SelectionPart & MovingPart) {
   const {
-    dom, active, setActive, mode, level, layouts, quarterW, geometry, tileAt, lanes, laneTops, cursorTo, toAt,
-    fromAt, selection, setSelection, selected, inSelection, spotOf, hitsIn, send, written, isHeld, preview,
+    dom, active, setActive, mode, level, layouts, quarterW, geometry, lanes, laneTops, cursorTo, toAt,
+    fromAt, areaOf, areaAt, tilesOf, hitsOf, selection, setSelection, selected, inSelection, spotOf, hitsIn, send, preview,
     tileTicks, atOf, take, moveNear,
   } = ctx;
 
@@ -78,19 +79,16 @@ export function createPointer(ctx: StatePart & TilesPart & CursorPart & LoadingP
 
   /** Sets, clears or changes one tile: what a click or Enter with these keys does. */
   function toggle(lane: Lane, bar: number, stepIndex: number, keys: { shiftKey: boolean; altKey: boolean }): void {
-    if (lane.add !== null && isHeld()) {
-      // A sound that is just joining the kit: its first hit shows once it is written.
-      const { shiftKey, altKey } = keys;
-      void written().then(() => {
-        const now = lanes().find((l) => l.midi === lane.midi);
-        if (now) toggle(now, bar, stepIndex, { shiftKey, altKey });
-      });
-      return;
-    }
     const cell = layouts()[bar]?.cells[stepIndex];
     if (!cell) return;
-    const hits = tileAt(lane, bar, stepIndex) ?? [];
-    void send(tileChanges(opFor(kindOf(keys), hits), lane, bar, cell, hits, level()), { bar, ticks: cell.start });
+    const area = areaAt(lane, bar, stepIndex);
+    const kind = kindOf(keys);
+    const loud = level();
+    // The song decides whether that enters or clears a hit, not what the tile shows.
+    void send(() => {
+      const t = tilesOf(area)[0];
+      return t ? tileChanges(opFor(kind, t.hits), t.lane, t.bar, t.cell, t.hits, loud) : [];
+    }, { bar, ticks: cell.start });
   }
 
   /** A point on screen in px from the canvas's top left. */
@@ -271,36 +269,37 @@ export function createPointer(ctx: StatePart & TilesPart & CursorPart & LoadingP
     info.done = true;
     setSelection(null);
     const list = lanes();
-    const hitsAt = (s: Spot) => {
-      const where = fromAt(s.at);
-      return tileAt(list[s.row]!, where.bar, where.step) ?? [];
-    };
     const start = fromAt(from.at);
     select(cell, list[from.row]!, start.bar, start.step);
-    const op = opFor(kindOf(event), hitsAt(from));
+    const kind = kindOf(event);
+    const loud = level();
     const view = preview();
     const seen = new Set<string>();
-    const changes: Change[] = [];
+    const areas: Area[] = [];
     const add = (s: Spot | null) => {
       const key = s && `${s.row}:${s.at}`;
       if (!s || !key || seen.has(key)) return;
       seen.add(key);
       const where = fromAt(s.at);
-      const tile = layouts()[where.bar]?.cells[where.step];
-      if (tile) changes.push(...tileChanges(op, list[s.row]!, where.bar, tile, hitsAt(s), level()));
+      areas.push(areaAt(list[s.row]!, where.bar, where.step));
+    };
+    const plan = () => {
+      const tiles = areas.flatMap((a) => tilesOf(a).slice(0, 1));
+      const op = opFor(kind, tiles[0]?.hits ?? []);
+      return tiles.flatMap((t) => tileChanges(op, t.lane, t.bar, t.cell, t.hits, loud));
     };
     add(from);
-    view.show(changes);
+    view.show(plan);
     let last = canvasPoint(event.clientX, event.clientY);
     follow({
       move(e) {
         const to = scrollAlong(e);
-        const count = changes.length;
+        const count = areas.length;
         // A fast stroke skips no tile between two moves.
         const n = Math.max(1, Math.ceil(Math.hypot(to.x - last.x, to.y - last.y) / 3));
         for (let k = 1; k <= n; k++) add(spotAt({ x: last.x + ((to.x - last.x) * k) / n, y: last.y + ((to.y - last.y) * k) / n }));
         last = to;
-        if (changes.length > count) view.show(changes);
+        if (areas.length > count) view.show(plan);
       },
       end: () => void view.commit({ bar: start.bar, ticks: layouts()[start.bar]?.cells[start.step]?.start ?? 0 }),
       cancel: view.cancel,
@@ -311,7 +310,7 @@ export function createPointer(ctx: StatePart & TilesPart & CursorPart & LoadingP
    * Answers false without a hit there. */
   function startVelocity(event: PointerEvent, from: Spot, info: { done: boolean }): boolean {
     if (hitsIn(boxOf(from)).length === 0) return false;
-    const hits = hitsIn(inSelection(from) ? selected()! : boxOf(from));
+    const area = areaOf(inSelection(from) ? selected()! : boxOf(from));
     let view: ReturnType<typeof preview> | null = null;
     follow({
       move(e) {
@@ -319,7 +318,7 @@ export function createPointer(ctx: StatePart & TilesPart & CursorPart & LoadingP
         if (!view && by === 0) return;
         info.done = true;
         view ??= preview();
-        view.show(hits.map((h) => onHit(h, { dynamic: louder(h.dynamic, by) })).filter((c, k) => c.hit!.dynamic !== hits[k]!.dynamic));
+        view.show(() => hitsOf(area).filter((h) => louder(h.dynamic, by) !== h.dynamic).map((h) => onHit(h, { dynamic: louder(h.dynamic, by) })));
       },
       end: () => void view?.commit(),
       cancel() {

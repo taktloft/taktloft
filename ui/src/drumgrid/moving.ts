@@ -8,19 +8,19 @@
 import { onCleanup, onMount } from "solid-js";
 import { m } from "../i18n";
 import { asWarning } from "../messagestack";
-import type { Change } from "./hits";
 import { type Landing, landingChanges } from "./moves";
 import type { StatePart } from "./state";
 import type { TilesPart } from "./tiles";
 import type { LoadingPart } from "./loading";
 import type { LanesPart } from "./lanes";
 import type { WritingPart } from "./writing";
-import type { Box, SelectionPart } from "./selection";
+import type { SelectionPart } from "./selection";
+import type { Box } from "./area";
 
 export function createMoving(ctx: StatePart & TilesPart & LoadingPart & LanesPart & WritingPart & SelectionPart) {
   const {
     dom, active, step, grid, layouts, say, keepLanes, lanes, preview, stepStarts, tileTicks, atOf, toAt, fromAt, selection,
-    setSelection, selected, selectionsMade, hitsIn, currentBox, focusCell,
+    setSelection, selected, selectionsMade, hitsIn, currentBox, focusCell, areaOf, hitsOf, live, caughtUp,
   } = ctx;
 
   /** Counts the gestures: an older one's end leaves a newer one's lanes alone. */
@@ -29,14 +29,12 @@ export function createMoving(ctx: StatePart & TilesPart & LoadingPart & LanesPar
   /** Takes up the selection's hits, or the focused tile's; null without a hit. */
   function take() {
     const box = currentBox();
-    const g = grid();
-    const hits = box ? hitsIn(box) : [];
-    if (!box || !g || hits.length === 0) return null;
+    if (!box || hitsIn(box).length === 0) return null;
+    const area = areaOf(box);
     const mine = ++latest;
     const before = selection();
     const focus = active();
     const list = lanes();
-    const line = { layouts: layouts(), starts: stepStarts().ticks, step: step()[1] };
     const start = tileTicks(box.a0).start;
     const end = tileTicks(box.a1).end;
     const songEnd = tileTicks(stepStarts().total - 1).end;
@@ -47,27 +45,35 @@ export function createMoving(ctx: StatePart & TilesPart & LoadingPart & LanesPar
      * other tiles. */
     let span = { from: start, to: end };
     let focused: { lane: string; bar: number; step: number; ticks: number } | null = null;
-    let changes: Change[] = [];
     /** Whether the last place asked for had no room for the hits. */
     let refused = false;
+    /** Whether hits would move, and whether there was room when they were last worked out. */
+    let moves = false;
+    let fits = true;
 
     /** Shows the hits where they land, with the selection around `area`. */
-    function show(landing: Landing[], copy: boolean, area: Box, from: number, to: number): boolean {
-      const next = landingChanges(g!, line, landing, copy);
+    function show(landing: () => Landing[], copy: boolean, area: Box, from: number, to: number): boolean {
+      const next = view.show(() => {
+        const list = landing();
+        const line = { layouts: layouts(), starts: stepStarts().ticks, step: step()[1] };
+        const found = list.length > 0 ? landingChanges(grid()!, line, list, copy) : [];
+        fits = found !== null;
+        return found;
+      });
       refused = next === null;
       if (!next) {
         // No room there: let go here, they stay where they were.
-        changes = [];
+        moves = false;
         now = box!;
         span = { from: start, to: end };
-        view.show(changes);
+        view.show(() => []);
+        fits = true;
         setSelection(before);
         return false;
       }
-      changes = next;
+      moves = next.length > 0;
       now = area;
       span = { from, to };
-      view.show(changes);
       if (before) setSelection({ anchor: { row: area.r0, at: area.a0 }, head: { row: area.r1, at: area.a1 } });
       return true;
     }
@@ -81,16 +87,20 @@ export function createMoving(ctx: StatePart & TilesPart & LoadingPart & LanesPar
       if (box!.r0 + rows < 0 || box!.r1 + rows >= list.length || a0 < 0 || a0 >= stepStarts().total) return false;
       const by = tileTicks(a0).start - start;
       if (end + by > songEnd + 1e-6) return false;
-      const area = { r0: box!.r0 + rows, r1: box!.r1 + rows, ...tiles(start + by, end + by) };
-      if (rows === 0 && by === 0) return show([], true, box!, start, end);
-      return show(hits.map((h) => ({ hit: h, lane: list[h.row + rows]!, ticks: h.ticks + by })), copy, area, start + by, end + by);
+      const there = { r0: box!.r0 + rows, r1: box!.r1 + rows, ...tiles(start + by, end + by) };
+      if (rows === 0 && by === 0) return show(() => [], true, box!, start, end);
+      return show(() => hitsOf(area).map((h) => ({ hit: h, lane: live(list[box!.r0 + h.row + rows]!), ticks: h.ticks + by })), copy, there, start + by, end + by);
     }
     /** Repeats the hits after themselves up to `until` (ticks through the song). */
     function repeatTo(until: number, onlyLast = false): boolean {
-      const landing: Landing[] = [];
-      for (let by = end - start; start + by < until - 1e-6; by += end - start) {
-        for (const h of hits) if (h.ticks + by < until - 1e-6) landing.push({ hit: h, lane: list[h.row]!, ticks: h.ticks + by });
-      }
+      const landing = () => {
+        const out: Landing[] = [];
+        const hits = hitsOf(area);
+        for (let by = end - start; start + by < until - 1e-6; by += end - start) {
+          for (const h of hits) if (h.ticks + by < until - 1e-6) out.push({ hit: h, lane: live(list[box!.r0 + h.row]!), ticks: h.ticks + by });
+        }
+        return out;
+      };
       const from = onlyLast ? end : start;
       return show(landing, true, { ...box!, ...tiles(from, until) }, from, until);
     }
@@ -115,7 +125,12 @@ export function createMoving(ctx: StatePart & TilesPart & LoadingPart & LanesPar
       const made = selectionsMade();
       const kept = selected();
       const written = await view.commit(undefined, true);
-      if (!written && mine === latest && changes.length > 0) setSelection(before);
+      if (!fits) say(m.drumGridNoRoom(), asWarning);
+      if (!written && mine === latest && moves) {
+        setSelection(before);
+        const a = active();
+        if (focus && focused && a?.lane === focused.lane && a.bar === focused.bar && a.step === focused.step) focusCell(focus.lane, focus.bar, focus.step);
+      }
       // The selection stays on its sounds and its time: a lane that was there for its hits alone
       // is gone now, and a beat can have other tiles.
       const midis = kept && list.slice(kept.r0, kept.r1 + 1).map((l) => l.midi);
@@ -153,10 +168,23 @@ export function createMoving(ctx: StatePart & TilesPart & LoadingPart & LanesPar
 
   /** Alt+arrows: one gesture until Alt is let go or something else is done. */
   let sliding: Taken | null = null;
-  function slide(rows: number, tiles: number): void {
+  /** While Alt is held and the first Alt+arrow waits for the grid. */
+  let waiting = false;
+  function slide(rows: number, tiles: number, again = false): void {
     sliding ??= take();
     const s = sliding;
-    if (!s) return;
+    if (!s) {
+      // The grid shows no hit, but the song may have one by now (a redo).
+      if (!again) {
+        waiting = true;
+        void caughtUp().then(() => {
+          slide(rows, tiles, true);
+          if (!waiting) endSlide();
+          waiting = false;
+        });
+      }
+      return;
+    }
     const row = s.now().r0 - s.box.r0;
     const a0 = s.now().a0;
     // Where there is no room for the hits, the next place that has some.
@@ -186,6 +214,7 @@ export function createMoving(ctx: StatePart & TilesPart & LoadingPart & LanesPar
     if (sliding && !(goesOn(event.key) && (event.altKey || event.key === "Escape"))) endSlide();
   };
   const onKeyUp = (event: KeyboardEvent) => {
+    if (event.key === "Alt") waiting = false;
     if (!sliding || event.key !== "Alt") return;
     // Alt alone would open the window's menu on some desktops.
     event.preventDefault();
@@ -211,9 +240,12 @@ export function createMoving(ctx: StatePart & TilesPart & LoadingPart & LanesPar
   });
 
   /** Ctrl+D: the selection once more right after itself, which is then selected. */
-  function repeatOnce(): void {
+  function repeatOnce(again = false): void {
     const s = take();
-    if (!s) return;
+    if (!s) {
+      if (!again) void caughtUp().then(() => repeatOnce(true));
+      return;
+    }
     const until = Math.min(2 * s.end - s.start, s.songEnd);
     if (until > s.end + 1e-6) {
       if (s.repeatTo(until, true)) s.focusAlong();

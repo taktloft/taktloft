@@ -15,11 +15,7 @@ export function createLoading(ctx: StatePart & CursorPart) {
 
   // Asked again when edits pause, not after every keystroke (see INSPECT_DELAY_MS).
   let cancel: (() => void) | undefined;
-  /** Whether the song has changed (an undo, an edit elsewhere) since the grid was read. */
-  let stale = false;
-  const isStale = () => stale;
   const later = () => {
-    stale = true;
     cancel?.();
     cancel = whenIdle(() => void reload());
   };
@@ -37,7 +33,6 @@ export function createLoading(ctx: StatePart & CursorPart) {
   async function reload(): Promise<void> {
     if (!api || held > 0) return;
     const mine = ++generation;
-    stale = false;
     try {
       const index = shown();
       const found = index === null ? null : await api.inspectTrackBar(index, 0);
@@ -86,7 +81,7 @@ export function createLoading(ctx: StatePart & CursorPart) {
   /** Cancels a reload that is waiting for the edits to pause (a reload follows at once). */
   const cancelLater = () => cancel?.();
 
-  return { reload, cancelLater, isStale, hold, release, isHeld };
+  return { reload, cancelLater, hold, release, isHeld };
 }
 
 export type LoadingPart = ReturnType<typeof createLoading>;
