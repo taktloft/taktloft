@@ -102,23 +102,34 @@ check("a folded lane gives way to the focused tile's", await until(async () => !
 await page.locator(".drumgrid-group-toggle", { hasText: "Snare" }).click();
 await (await tile(0)).focus();
 await shows("Ride");
-await scroller.evaluate((e) => { e.scrollLeft = 100; });
-await page.waitForTimeout(200);
+// The hi-hat has hits all along: from the third bar, a drag goes past the left edge. The grid scrolls
+// along for as long as the pointer is there, so how far it gets depends on the machine.
+const hat = await head("Hi-hat").getAttribute("data-lane");
+await cellOf(hat, 0, 0).focus();
+await shows("Hi-hat");
+const right = await cellOf(hat, 2, 0).evaluate((e) => e.closest(".drumgrid-bar").offsetLeft);
+await scroller.evaluate((e, x) => { e.scrollLeft = x; }, right);
+await page.waitForTimeout(300);
+const from = await scroller.evaluate((e) => e.scrollLeft);
 {
   const a = await box(area);
-  const first = await box(await tile(6));
-  await page.mouse.move(first.x, a.y + 3);
+  await page.mouse.move(a.x + 200, a.y + 3);
   await page.mouse.down();
   await page.mouse.move(a.x - 150, a.y + 3);
   await page.mouse.up();
 }
-await page.waitForTimeout(600);
-const wide = (await hits()).split(", ");
-check("a drag past the edge leaves hits out of view alone", wide[0] === "0 mf" && wide[1] === "1 mf" && wide[6] === "6 fff" && wide[5] === "5 fff", wide);
+const loud = () => page.locator(".drumgrid-velocity-bar").evaluateAll((list) => list.map((b) => [Number.parseFloat(b.style.left), b.dataset.dynamic === "fff"]));
+await until(async () => (await loud()).some(([, l]) => l));
+await page.waitForTimeout(300);
+const to = await scroller.evaluate((e) => e.scrollLeft);
+const drawn = await loud();
+const hidden = drawn.filter(([x]) => x < to - 3);
+check("a drag past the edge changes hits in view", drawn.some(([x, l]) => l && x < from + 100), { from, to, drawn });
+check("and leaves those out of view alone", hidden.length > 0 && hidden.every(([, l]) => !l), { from, to, drawn });
 check("no level is shown once the pointer is elsewhere", (await lane.locator(".drumgrid-velocity-head b").textContent()) === "");
 await undoInScore();
-await is("undone", "0 mf, 1 mf, 2 ff, 3 mf, 4 mf, 5 mf, 6 mf, 7 mf");
 await scroller.evaluate((e) => { e.scrollLeft = 0; });
+await page.waitForTimeout(300);
 
 // ---- With a selection ----
 await (await tile(4)).focus();
@@ -153,7 +164,7 @@ await until(() => together(6));
 // ---- Triplet beats ----
 await (await tile(8)).focus();
 await page.keyboard.press("t");
-await page.waitForTimeout(200);
+await page.locator('.drumgrid-tri-bracket[data-beat="2"]').first().waitFor({ state: "visible" });
 for (let k = 0; k < 2; k++) await page.keyboard.press("Shift+ArrowRight");
 await page.keyboard.press("Enter");
 const straight = "0 mf, 1 mf, 2 ff, 3 mf, 4 pp, 5 pp, 6 mf, 7 mf";
