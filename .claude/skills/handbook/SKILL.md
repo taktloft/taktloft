@@ -12,7 +12,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 **The reader** plays guitar, bass, drums or keys in a band and has just installed Taktloft. They
 can read tab. They may not know Guitar Pro, a DAW, MIDI or music theory, and they may not be
-technical. They have a question, scan for the answer and go back to their song.
+technical. They have a question, scan for the answer and go back to their song. The *Developers*
+pages have another reader: see "Developer pages" below.
 
 Where the rules come from: `knowledge/handbook-writing.md`.
 
@@ -26,7 +27,8 @@ Where the rules come from: `knowledge/handbook-writing.md`.
 4. **Write the English page.** Rework the whole page if it breaks these rules, not only your part.
 5. **Write the German page** in the same pull request, by `german.md` in this folder. Read that
    file first, every time.
-   Until #944 closes, skip this step unless the German page is already rewritten.
+   Until #944 closes, skip this step unless the German page is already rewritten. Skip it for
+   developer pages: they are in English only.
 6. **Check** (last section).
 
 ## One page, one type
@@ -106,6 +108,24 @@ the page that owns it, and link there.
   belongs in *What's new*.
 - **Users and developers apart:** building, code and architecture only under *Developers*.
 
+## Developer pages (`developers/`, #952)
+
+**The reader** programs, plays an instrument, and wants to build, change or contribute to Taktloft.
+They know Git, a terminal, and general programming and musical terms, but not this project. All rules above hold, except:
+
+- **Don't explain general programming or musical terms** such as a branch, CI, a crate, a voice or a
+  time signature. Do explain Taktloft's own terms (a crate layer, the corpus, a change entry) and
+  tools few people know.
+- **Commands, file paths and how things work inside belong here,** and so does the reason for a
+  decision, in a sentence, with a link to its ADR or issue.
+- **Try it** means: run every command on the page, in the order a reader would, and compare the
+  paths and names with the repository. Say which system a command is for.
+- **Point to the source, don't repeat it:** `CONTRIBUTING.md`, `docs/` and the issues own their
+  content. What is planned stays in the issues.
+- **English only.** There is no German version, and `docgen check` doesn't ask for one.
+
+`scripts/prose.mjs` applies as it does everywhere.
+
 ## Pictures
 
 Add one where a reader would otherwise search the screen for something, such as the parts of a
@@ -126,12 +146,13 @@ After:
 
 ## Check
 
-- [ ] `node scripts/prose.mjs <page>` for both languages. It finds long sentences,
-      long paragraphs and words to avoid. Fix each, or have a reason.
-- [ ] Follow your own steps in the app, word by word. Every name matches the screen.
+- [ ] `node scripts/prose.mjs <page>` for each language the page has. It finds long
+      sentences, long paragraphs and words to avoid. Fix each, or have a reason.
+- [ ] Follow your own steps in the app (developer pages: in a terminal), word by word. Every name
+      matches the screen.
 - [ ] Read only the title, first paragraph and headings. Do they answer the question?
 - [ ] Read each sentence as someone who opened Taktloft for the first time today. Is there a word
       they don't know?
-- [ ] English and German say the same, in the same order, with the same headings and links.
-      `cargo run -p docgen -- mark <page>` records it for the German page.
+- [ ] English and German say the same, in the same order, with the same headings and links (not
+      for developer pages). `cargo run -p docgen -- mark <page>` records it for the German page.
 - [ ] `./build.sh handbook docgen` (links, anchors, generated pages, German pages that are behind).

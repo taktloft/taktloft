@@ -334,7 +334,12 @@ pub fn german_pages(docs: &Path) -> Result<Vec<String>> {
     Ok(pages)
 }
 
-/// English pages without a German counterpart, as paths relative to the docs folder.
+/// Sections in English only: whoever works on the code reads English, as the code, the issues
+/// and `CONTRIBUTING.md` are (#952).
+const ENGLISH_ONLY: [&str; 1] = ["developers/"];
+
+/// English pages without a German counterpart, as paths relative to the docs folder, without the
+/// [`ENGLISH_ONLY`] sections.
 pub fn untranslated(docs: &Path) -> Result<Vec<String>> {
     let mut pages = Vec::new();
     collect(docs, docs, &mut pages)?;
@@ -342,6 +347,7 @@ pub fn untranslated(docs: &Path) -> Result<Vec<String>> {
     Ok(pages
         .into_iter()
         .filter(|p| !p.starts_with("de/"))
+        .filter(|p| !ENGLISH_ONLY.iter().any(|section| p.starts_with(section)))
         .filter(|p| !docs.join("de").join(p).exists())
         .collect())
 }
@@ -442,6 +448,28 @@ mod tests {
         );
         assert!(page.text.contains("| Guitar Pro 3 | `.gp3` | **Opens** |"));
         assert_eq!(page.text.matches("\n| Guitar Pro").count(), FORMATS.len());
+    }
+
+    #[test]
+    fn lists_pages_without_german_but_not_the_developer_pages() {
+        let docs = std::env::temp_dir().join(format!("docgen-untranslated-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&docs);
+        for page in [
+            "how-to/a.md",
+            "how-to/b.md",
+            "how-to/developers.md",
+            "developers/index.md",
+            "de/how-to/a.md",
+        ] {
+            let path = docs.join(page);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, "").unwrap();
+        }
+        assert_eq!(
+            untranslated(&docs).unwrap(),
+            ["how-to/b.md", "how-to/developers.md"]
+        );
+        std::fs::remove_dir_all(docs).unwrap();
     }
 
     #[test]

@@ -239,6 +239,7 @@ feature. Details in `docs/PLAN.md` §18.1.
     `docgen check` lists pages that are missing or behind.
   - Until #944 closes, the German pages are being written new: a feature changes the English page
     only, unless its German page is already rewritten.
+  - *Developers* pages are in English only and have rules of their own in the skill (#952).
 - **App texts:** every user-visible string goes through the message catalog (`ui/messages/`,
   Paraglide), in English and German, in the same pull request. The handbook names things exactly
   as the catalog does; the German words are in `knowledge/german-music-terminology.md`.
