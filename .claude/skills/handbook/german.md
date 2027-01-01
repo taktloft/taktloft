@@ -37,11 +37,13 @@ deutschen Workshops und DAW-Handbüchern? Dieses Wort nehmen wir.
 
 - **Englisch bleibt,** was Musiker englisch sagen: Mixer, Loop, Mute, Solo, Sound, Riff, Groove,
   Fill, Tuning, Capo, Preset, Plugin, Palm Mute, Let Ring, Hammer-on, Bending, Slide, Velocity.
-- **Deutsch bleibt,** was Musiker deutsch sagen: Takt, Schlag, Spur, Saite, Bund, Note, Pause,
-  Akkord, Tonart, Taktart, Lautstärke, Wiederholung, Haltebogen, Auftakt, Flageolett.
+- **Deutsch bleibt,** was Musiker deutsch sagen: Takt, Schlag, Abschlag, Aufschlag, Spur, Saite,
+  Bund, Note, Pause, Akkord, Tonart, Taktart, Lautstärke, Wiederholung, Haltebogen, Auftakt, Flageolett.
 - **Für die Bedienung gilt normales Deutsch:** öffnen, speichern, kopieren, einfügen, ziehen,
   auswählen, rückgängig machen. Nicht „canceln“, „selektieren“, „droppen“.
-- **Keine erfundenen Wörter.** „Schlagzeug-Raster“ oder „Ausklingen lassen“ sagt niemand.
+- **Keine erfundenen Wörter.** „Schlagzeug-Raster“ sagt niemand.
+- **Die Spieltechnik heißt Let Ring.** „Ausklingen lassen“ beschreibt nur eine lange Note, die
+  langsam verklingt.
 - Die ganze Liste steht in `knowledge/german-music-terminology.md`. Fehlt ein Wort, mach die
   Probe, trag es dort ein und nutze es überall.
 

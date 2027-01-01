@@ -41,8 +41,11 @@ Tuning) and German for notation and basics (Takt, Schlag, Spur, Saite, Bund, Hal
   **verified**: [bonedo](https://www.bonedo.de/artikel/5-fill-ins-die-jeder-schlagzeuger-kennen-sollte), 2027-01-01
 - German Wikipedia's article is "Kapodaster" and uses "Capo" as well (27 and 12 times).
   **verified**: [Kapodaster](https://de.wikipedia.org/wiki/Kapodaster), 2027-01-01
-- Let Ring, Downstroke, Songtext, Klammer, Humanize and Drum-Grid rest on usage, not on a source
-  found. **unverified**
+- The owner approved the list on 2027-01-01 and corrected two entries:
+  Abschlag / Aufschlag are the common words, and "ausklingen lassen" is said of a long note that
+  fades, not of Let Ring. **reported** (#942)
+- Let Ring, Songtext, Klammer, Humanize and Drum-Grid rest on usage and that approval, not on a
+  published source. **unverified**
 - Other terms (Haltebogen vs Bindebogen, Punktierung, N-tole, Notensystem, Zählzeit) come
   from standard German notation vocabulary, not from a looked-up source. **unverified**
 
@@ -55,7 +58,7 @@ Tuning) and German for notation and basics (Takt, Schlag, Spur, Saite, Bund, Hal
 | Dead note | Dead Note; short "Dead" | never "Tote Note" |
 | Ghost note | Ghost Note | |
 | Palm mute | Palm Mute | |
-| Let ring | Let Ring | was Ausklingen lassen |
+| Let ring | Let Ring | the technique; was Ausklingen lassen, which only describes a long note that fades away ("die Note ausklingen lassen") |
 | Hammer-on / pull-off | Hammer-on / Pull-off | |
 | Bend / pre-bend / release | Bending / Pre-Bend / Release | |
 | Slide (shift, legato) | Slide (Shift-Slide, Legato-Slide) | |
@@ -63,7 +66,8 @@ Tuning) and German for notation and basics (Takt, Schlag, Spur, Saite, Bund, Hal
 | Whammy bar, dive, dip | Whammy Bar, Dive, Dip | |
 | Harmonic | Flageolett (natürliches, künstliches), Pinch Harmonic | |
 | Tremolo picking | Tremolo Picking | |
-| Down-/up-stroke, strum | Downstroke / Upstroke, Strumming | was Abschlag / Aufschlag, Anschlag |
+| Down-/up-stroke | Abschlag / Aufschlag | not Downstroke / Upstroke (owner) |
+| Strum | Strumming | was Anschlag |
 | Tie | Haltebogen | same pitch; slur = Bindebogen |
 | Dot, double dot | Punktierung, doppelte Punktierung | not "Punkt" |
 | Triplet, tuplet | Triole, N-tole (Quintole, Septole) | |
