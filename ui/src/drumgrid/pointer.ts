@@ -8,6 +8,7 @@ import { createSignal } from "solid-js";
 import { type Mode, kindOf, louder, onHit, opFor, tileChanges } from "./hits";
 import { type Area, boxOf } from "./area";
 import { HEAD, type Lane, QUARTER, ROW, RULER, type Spot, cellAt } from "./model";
+import { createStroke } from "./stroke";
 import type { StatePart } from "./state";
 import type { TilesPart } from "./tiles";
 import type { CursorPart } from "./cursor";
@@ -107,6 +108,15 @@ export function createPointer(ctx: StatePart & TilesPart & CursorPart & LoadingP
     const layout = layouts()[bar];
     const cell = layout ? cellAt(layout, ((x - geometry().left[bar]!) / quarterW()) * QUARTER) : -1;
     return row < 0 || cell < 0 ? null : { row, at: toAt(bar, cell) };
+  }
+
+  /** The lines and lanes a stroke runs over, on the canvas. */
+  function ground() {
+    const lines = layouts().flatMap((layout, bar) =>
+      layout.cells.map((c, step) => ({ x: HEAD + geometry().left[bar]! + (c.start / QUARTER) * quarterW(), at: toAt(bar, step), end: c.length })));
+    const last = lines.at(-1);
+    if (last) lines.push({ x: last.x + (last.end / QUARTER) * quarterW(), at: -1, end: 0 });
+    return { lines, tops: laneTops().map((top) => RULER + top), height: ROW };
   }
 
   /** Follows the pointer until it is let go (`end`) or Esc takes the drag back (`cancel`). */
@@ -264,7 +274,7 @@ export function createPointer(ctx: StatePart & TilesPart & CursorPart & LoadingP
   }
 
   /** Paint: the first tile says what the stroke does (add, or clear when it starts on a hit),
-   * every tile it passes gets that. */
+   * every tile it takes (stroke.ts) gets that. */
   function startStroke(event: PointerEvent, from: Spot, cell: HTMLElement, info: { done: boolean }): void {
     info.done = true;
     setSelection(null);
@@ -274,32 +284,30 @@ export function createPointer(ctx: StatePart & TilesPart & CursorPart & LoadingP
     const kind = kindOf(event);
     const loud = level();
     const view = preview();
-    const seen = new Set<string>();
-    const areas: Area[] = [];
-    const add = (s: Spot | null) => {
-      const key = s && `${s.row}:${s.at}`;
-      if (!s || !key || seen.has(key)) return;
-      seen.add(key);
+    const stroke = createStroke(ground(), from, canvasPoint(event.clientX, event.clientY));
+    // Kept by the tile: where it is in the song doesn't change with the stroke.
+    const areas = new Map<string, Area>();
+    const areaFor = (s: Spot): Area => {
+      const key = `${s.row}:${s.at}`;
       const where = fromAt(s.at);
-      areas.push(areaAt(list[s.row]!, where.bar, where.step));
+      const area = areas.get(key) ?? areaAt(list[s.row]!, where.bar, where.step);
+      areas.set(key, area);
+      return area;
     };
+    let painted = [areaFor(from)];
     const plan = () => {
-      const tiles = areas.flatMap((a) => tilesOf(a).slice(0, 1));
+      const tiles = painted.flatMap((a) => tilesOf(a).slice(0, 1));
       const op = opFor(kind, tiles[0]?.hits ?? []);
       return tiles.flatMap((t) => tileChanges(op, t.lane, t.bar, t.cell, t.hits, loud));
     };
-    add(from);
     view.show(plan);
-    let last = canvasPoint(event.clientX, event.clientY);
     follow({
       move(e) {
-        const to = scrollAlong(e);
-        const count = areas.length;
-        // A fast stroke skips no tile between two moves.
-        const n = Math.max(1, Math.ceil(Math.hypot(to.x - last.x, to.y - last.y) / 3));
-        for (let k = 1; k <= n; k++) add(spotAt({ x: last.x + ((to.x - last.x) * k) / n, y: last.y + ((to.y - last.y) * k) / n }));
-        last = to;
-        if (areas.length > count) view.show(plan);
+        stroke.move(scrollAlong(e));
+        const next = stroke.tiles().map(areaFor);
+        if (next.length === painted.length && next.every((a, k) => a === painted[k])) return;
+        painted = next;
+        view.show(plan);
       },
       end: () => void view.commit({ bar: start.bar, ticks: layouts()[start.bar]?.cells[start.step]?.start ?? 0 }),
       cancel: view.cancel,

@@ -200,7 +200,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>1</kbd>, <kbd>…</kbd>, <kbd>8</kbd> | Lautstärke neuer Schläge und der fokussierten oder ausgewählten: ppp bis fff ([Mehr](/de/how-to/enter-drums/)) |
 | <kbd>V</kbd> | Auswählen: Die Maus wählt nur aus (gehalten: solange die Taste gedrückt ist) ([Mehr](/de/how-to/enter-drums/)) |
 | <kbd>N</kbd> | Einzeln: Ein Klick setzt einen Schlag, Ziehen wählt aus ([Mehr](/de/how-to/enter-drums/)) |
-| <kbd>P</kbd> | Malen: Ziehen setzt Schläge auf jede Kachel, über die es geht ([Mehr](/de/how-to/enter-drums/)) |
+| <kbd>P</kbd> | Malen: Ziehen setzt einen Schlag auf jede Linie, die es kreuzt ([Mehr](/de/how-to/enter-drums/)) |
 | <kbd>Alt</kbd>+<kbd>↑</kbd>, <kbd>Alt</kbd>+<kbd>↓</kbd> | Die fokussierte Zeile innerhalb ihrer Gruppe oder die fokussierte Gruppe nach oben oder unten verschieben ([Mehr](/de/how-to/enter-drums/)) |
 | <kbd>Alt</kbd>+<kbd>←</kbd>, <kbd>Alt</kbd>+<kbd>→</kbd>, <kbd>Alt</kbd>+<kbd>↑</kbd>, <kbd>Alt</kbd>+<kbd>↓</kbd> | Die ausgewählten Schläge oder den fokussierten um eine Spur oder ein Feld verschieben ([Mehr](/de/how-to/enter-drums/)) |
 | <kbd>Strg</kbd>+<kbd>D</kbd> | Die Auswahl direkt danach wiederholen ([Mehr](/de/how-to/enter-drums/)) |

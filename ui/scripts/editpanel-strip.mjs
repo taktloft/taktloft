@@ -129,6 +129,8 @@ async function open(uiSize = null) {
   await page.goto(demoUrl(url));
   await page.waitForFunction(() => window.taktloft?.ready && window.taktloft.view.allColumnsAt > 0, null, { timeout: 60000 });
   await page.click('.edit-tabs [data-tab="track"]');
+  // The song can come up again on the drums, selected above: only a guitar offers this sound.
+  await page.evaluate(() => window.taktloft.app.actions.selectTrack(0));
   const di = page.locator(".sound-option", { hasText: "Taktloft Guitar" }).first();
   await di.waitFor({ timeout: 10000 });
   check((await page.locator(".sound-note", { hasText: "plays its DI signal" }).count()) === 0, "the Taktloft Guitar text is no longer a paragraph");
