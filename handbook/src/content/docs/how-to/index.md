@@ -7,6 +7,8 @@ description: Step-by-step guides, one task per page.
 
 Each guide here explains one task from start to finish.
 
+- [Open a song](/how-to/open-a-song/)
+- [Show only some tracks](/how-to/show-tracks/)
 - [Enter tab with the keyboard](/how-to/enter-tab/)
 - [Edit with the mouse](/how-to/edit-with-the-mouse/)
 - [Copy and paste](/how-to/copy-and-paste/)

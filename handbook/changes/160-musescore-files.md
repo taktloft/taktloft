@@ -6,4 +6,4 @@ added: 2026-12-24
 ---
 
 **MuseScore files** (`.mscz`, from MuseScore 3 and 4) open with tab, bends, slides, harmonics, chord
-diagrams, lyrics, repeats and drums ([Open a song](/getting-started/first-song/#open-a-song)).
+diagrams, lyrics, repeats and drums ([Open a song](/how-to/open-a-song/)).

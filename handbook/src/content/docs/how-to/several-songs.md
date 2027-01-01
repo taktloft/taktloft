@@ -19,7 +19,7 @@ or save it. The cursor waits on the top string of the first bar: type a fret to 
 
 ## Open songs in tabs
 
-[Opening a song](/getting-started/first-song/) (<kbd>Ctrl</kbd>+<kbd>O</kbd>, the folder button, a
+[Opening a song](/how-to/open-a-song/) (<kbd>Ctrl</kbd>+<kbd>O</kbd>, the folder button, a
 recent file or a file dropped on the window) puts it in a new tab next to the one in front, and
 brings it to the front. So does a double click on a song in the file manager while Taktloft is
 open: the song opens in a new tab of the window that is open, which comes to the front, instead
@@ -58,7 +58,7 @@ Close a song with the **×** on its tab, a middle click on the tab, or
 <kbd>Ctrl</kbd>+<kbd>W</kbd> (or <kbd>Ctrl</kbd>+<kbd>F4</kbd>) for the song in front. If the song
 has unsaved changes, it comes to the front and Taktloft asks: **Save**, **Discard changes** or
 **Cancel**. When the song in front closes, the tab to its right comes to the front, else the one
-to its left. When you close the last song, the [start page](/getting-started/first-song/#the-start-page)
+to its left. When you close the last song, the [start page](/how-to/open-a-song/#the-start-page)
 comes back.
 
 The dot after a song's name on its tab shows unsaved changes, as in the title bar.

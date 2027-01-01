@@ -36,7 +36,7 @@ songs](/how-to/several-songs/)).
 
 While you work, Taktloft writes your changes to a journal in its own folder, a moment after
 you make them. The next start, after you closed Taktloft or after it or the computer stopped
-unexpectedly, shows the [start page](/getting-started/first-song/#the-start-page). Its
+unexpectedly, shows the [start page](/how-to/open-a-song/#the-start-page). Its
 **Restore last session** button names the songs that were open (and which of them have unsaved
 changes) and brings every one of them back, each in its tab and with its unsaved changes, and
 the view as you left it: horizontal line, continuous scroll or pages, zoom, scroll position, cursor and shown
