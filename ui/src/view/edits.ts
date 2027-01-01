@@ -204,12 +204,12 @@ export abstract class ViewEdits extends ViewDraw {
   }
 
   /** Undo or redo (the toolbar buttons and keys). The cursor and the selection go to what changed;
-   * `main/replay.ts` shows it. */
-  history(code: EditCode.Undo | EditCode.Redo, eventTime: number): Promise<void> {
+   * `main/replay.ts` shows it. `step`: this one of the steps there are, not the next (#865). */
+  history(code: EditCode.Undo | EditCode.Redo, eventTime: number, step?: number): Promise<void> {
     return this.enqueue(() => {
       const none: Id = [0, 0, 0];
       const cursor = this.cursorRef() ?? { staff: none, bar: none, voice: 0, beat: null, string: 255 };
-      return { code, cursor };
+      return { code, cursor, ...(step === undefined ? {} : { text: String(step) }) };
     }, eventTime);
   }
 

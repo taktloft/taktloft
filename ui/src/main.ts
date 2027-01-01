@@ -105,6 +105,7 @@ import { songPlace } from "./main/songdata";
 import { installSongs } from "./main/songs";
 import { installReplays } from "./main/replay";
 import { installStatusBar } from "./main/statusbar";
+import { UndoMenus } from "./main/undomenu";
 import { installViewControls } from "./main/viewcontrols";
 import { installTheme, loadTheme } from "./main/theme";
 import { asError, asWarning } from "./messagestack";
@@ -484,6 +485,7 @@ dock.api.onDidAddPopoutGroup(({ window: popup }) => mixing.watchPointer(popup));
 
 undoButton.addEventListener("click", () => void view.history(EditCode.Undo, performance.now()));
 redoButton.addEventListener("click", () => void view.history(EditCode.Redo, performance.now()));
+render(() => createComponent(UndoMenus, { app, view, undo: undoButton, redo: redoButton }), document.body);
 zoomIn.addEventListener("click", () => view.setZoom(view.zoom * 1.25));
 zoomOut.addEventListener("click", () => view.setZoom(view.zoom * 0.8));
 /** The zoom next to the buttons follows Ctrl+wheel and the keys too. */

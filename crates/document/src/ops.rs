@@ -39,6 +39,7 @@ mod staves;
 mod tempo;
 mod tracks;
 
+use loro::LoroMovableList;
 use model::{AmpSpec, ChannelMix, InsertSpec, SoundSpec, StyleField, StyleValue};
 use model::{AutomationTarget, CurveShape};
 use model::{
@@ -49,6 +50,8 @@ use model::{
 use timing::TimeSignature;
 
 use crate::codec::{self, SectionMark};
+use crate::order::List;
+use crate::patch::Patch;
 use crate::schema;
 use crate::{Document, Error};
 use notes::check_note_count;
@@ -67,7 +70,7 @@ pub struct PointAt {
 
 /// One voice of one bar of one staff. `bar` is a master bar ID, or a local bar ID inside a
 /// meter region. The voice doesn't have to hold beats yet.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct VoiceRef {
     pub staff: Id,
     pub bar: Id,
@@ -523,6 +526,26 @@ pub(crate) enum Action {
         default: BarClef,
         bars: Vec<(Id, BarClef)>,
     },
+    /// Sets the effects of a note, the properties of a beat or a master bar that differ between
+    /// the two sides of the patch, and leaves the others as they are (#865).
+    PatchNote {
+        note: NoteRef,
+        patch: Box<Patch<NoteEffects>>,
+    },
+    PatchBeat {
+        beat: BeatRef,
+        patch: Box<Patch<BeatProperties>>,
+    },
+    PatchMasterBar {
+        bar: Id,
+        patch: Box<Patch<MasterBarProperties>>,
+    },
+    /// Moves a bar or a track back to where it was: performs `back`, after which the list is in
+    /// that `arrangement` again ([`crate::order`]).
+    MoveBack {
+        back: Op,
+        arrangement: u32,
+    },
     /// Several actions in one: each is performed, those whose target no longer exists are
     /// skipped, and the inverse is the several inverses in the opposite order.
     Several(Vec<Action>),
@@ -567,12 +590,10 @@ impl Document {
                 if schema::find_beat(&list, beat.id)?.is_some() {
                     return Err(Error::AlreadyExists("beat", beat.id));
                 }
-                let index = match before {
-                    Some(before) => schema::find_beat(&list, before)?.map(|found| found.0),
-                    None => None,
-                };
+                let now = ids_in(&list, schema::beat_id_at)?;
+                let index = self.place_in(List::Voice(voice), beat.id, &now, before);
                 self.mark_voice(voice)?;
-                list.insert(index.unwrap_or(list.len()), codec::encode_beat(&beat))?;
+                list.insert(index, codec::encode_beat(&beat))?;
                 let undo = Action::Op(Op::DeleteBeat {
                     beat: BeatRef {
                         voice,
@@ -612,11 +633,9 @@ impl Document {
                 if schema::find_master_bar(&list, bar)?.is_some() {
                     return Err(Error::AlreadyExists("master bar", bar));
                 }
-                let index = match before {
-                    Some(before) => schema::find_master_bar(&list, before)?,
-                    None => None,
-                };
-                list.insert(index.unwrap_or(list.len()), stored)?;
+                let now = ids_in(&list, schema::master_bar_id_at)?;
+                let index = self.place_in(List::MasterBars, bar, &now, before);
+                list.insert(index, stored)?;
                 Ok((None, Action::Op(Op::DeleteMasterBar { bar })))
             }
             Action::PutChord { staff, chord } => {
@@ -729,11 +748,9 @@ impl Document {
                 if schema::find_track(&list, track)?.is_some() {
                     return Err(Error::AlreadyExists("track", track));
                 }
-                let index = match before {
-                    Some(before) => schema::find_track(&list, before)?,
-                    None => None,
-                };
-                list.insert(index.unwrap_or(list.len()), codec::encode_id(track))?;
+                let now = ids_in(&list, schema::track_id_at)?;
+                let index = self.place_in(List::Tracks, track, &now, before);
+                list.insert(index, codec::encode_id(track))?;
                 Ok((None, Action::Op(Op::RemoveTrack { track })))
             }
             Action::PutStaff {
@@ -776,6 +793,55 @@ impl Document {
                     map.insert(&schema::bar_key(bar), codec::encode_bar_properties(new))?;
                 }
                 Ok((None, undo))
+            }
+            Action::PatchNote { note, patch } => {
+                let (list, index, mut beat) = self.find_beat(note.beat)?;
+                let target = beat
+                    .notes
+                    .iter_mut()
+                    .find(|candidate| candidate.id == note.note)
+                    .ok_or(Error::NotFound("note", note.note))?;
+                let patch = Box::new(patch.apply(&mut target.effects));
+                list.set(index, codec::encode_beat(&beat))?;
+                Ok((None, Action::PatchNote { note, patch }))
+            }
+            Action::PatchBeat {
+                beat: target,
+                patch,
+            } => {
+                let (list, index, mut beat) = self.find_beat(target)?;
+                let mut properties = beat.properties();
+                let patch = Box::new(patch.apply(&mut properties));
+                beat.set_properties(properties);
+                list.set(index, codec::encode_beat(&beat))?;
+                Ok((
+                    None,
+                    Action::PatchBeat {
+                        beat: target,
+                        patch,
+                    },
+                ))
+            }
+            Action::PatchMasterBar { bar, patch } => {
+                let list = self.store.get_movable_list(schema::MASTER_BARS);
+                let index = schema::find_master_bar(&list, bar)?
+                    .ok_or(Error::NotFound("master bar", bar))?;
+                let stored = schema::stored_master_bar(&list, index)?;
+                let (mut master, section) = codec::decode_master_bar(&stored)?;
+                let mut properties = master.properties();
+                let patch = Box::new(patch.apply(&mut properties));
+                master.set_properties(properties);
+                list.set(index, codec::encode_master_bar(&master, section.as_ref()))?;
+                Ok((None, Action::PatchMasterBar { bar, patch }))
+            }
+            Action::MoveBack { back, arrangement } => {
+                let list = match back {
+                    Op::MoveTrack { .. } => List::Tracks,
+                    _ => List::MasterBars,
+                };
+                let done = self.perform_op(back)?;
+                self.orders.rearrange(list, Some(arrangement));
+                Ok(done)
             }
             Action::Several(actions) => {
                 let mut inverse = Vec::with_capacity(actions.len());
@@ -846,10 +912,30 @@ impl Document {
         }
     }
 
+    /// Where something that was in a list goes back to, among what it has `now`: where it was,
+    /// also if its neighbours went or came meanwhile; in front of `before` (or at the end) if
+    /// that isn't known.
+    fn place_in(&mut self, list: List, id: Id, now: &[Id], before: Option<Id>) -> usize {
+        self.orders.note(list, now);
+        let next = self.orders.next(list, id, now).unwrap_or(before);
+        next.and_then(|next| now.iter().position(|n| *n == next))
+            .unwrap_or(now.len())
+    }
+
     /// A fresh ID, noted in the list of what the current operation created.
     fn new_id(&mut self) -> Id {
         let id = self.ids.next_id();
         self.last_created.push(id);
         id
     }
+}
+
+/// The IDs of what a list has, in order.
+fn ids_in(
+    list: &LoroMovableList,
+    id_at: impl Fn(&LoroMovableList, usize) -> Result<Option<Id>, Error>,
+) -> Result<Vec<Id>, Error> {
+    (0..list.len())
+        .filter_map(|index| id_at(list, index).transpose())
+        .collect()
 }

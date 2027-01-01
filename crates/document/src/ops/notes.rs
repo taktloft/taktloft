@@ -7,6 +7,7 @@ use model::{Id, Note, NoteEffects, NotePitch};
 
 use super::{Action, BeatRef, NoteRef, Op};
 use crate::codec::{self};
+use crate::patch::Patch;
 use crate::{Document, Error};
 
 impl Document {
@@ -85,9 +86,13 @@ impl Document {
                     .iter_mut()
                     .find(|candidate| candidate.id == note.note)
                     .ok_or(Error::NotFound("note", note.note))?;
-                let old = std::mem::replace(&mut target.effects, effects);
+                let old = std::mem::replace(&mut target.effects, effects.clone());
                 list.set(index, codec::encode_beat(&beat))?;
-                Ok((None, Action::Op(Op::SetNoteEffects { note, effects: old })))
+                let patch = Box::new(Patch {
+                    from: effects,
+                    to: old,
+                });
+                Ok((None, Action::PatchNote { note, patch }))
             }
             Op::SetTie { note, tied } => {
                 let (list, index, mut beat) = self.find_beat(note.beat)?;

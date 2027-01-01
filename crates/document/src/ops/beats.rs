@@ -7,8 +7,10 @@ use loro::{LoroMap, LoroMovableList};
 use model::{Beat, Dynamic, Id};
 
 use super::notes::check_note_count;
-use super::{Action, BeatRef, Op, VoiceRef};
+use super::{Action, BeatRef, Op, VoiceRef, ids_in};
 use crate::codec::{self};
+use crate::order::List;
+use crate::patch::Patch;
 use crate::schema;
 use crate::{Document, Error};
 
@@ -52,6 +54,8 @@ impl Document {
             }
             Op::DeleteBeat { beat } => {
                 let (list, index, content) = self.find_beat(beat)?;
+                let now = ids_in(&list, schema::beat_id_at)?;
+                self.orders.note(List::Voice(beat.voice), &now);
                 let undo = Action::PutBeat {
                     voice: beat.voice,
                     beat: content,
@@ -77,14 +81,18 @@ impl Document {
                 crate::check_lyrics(&properties.lyrics)?;
                 let (list, index, mut beat) = self.find_beat(target)?;
                 let old = beat.properties();
-                beat.set_properties(properties);
+                beat.set_properties(properties.clone());
                 list.set(index, codec::encode_beat(&beat))?;
+                let patch = Box::new(Patch {
+                    from: properties,
+                    to: old,
+                });
                 Ok((
                     None,
-                    Action::Op(Op::SetBeatProperties {
+                    Action::PatchBeat {
                         beat: target,
-                        properties: old,
-                    }),
+                        patch,
+                    },
                 ))
             }
             Op::InsertBeats {

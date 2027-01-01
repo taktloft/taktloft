@@ -11,7 +11,7 @@ use document::{
 };
 use model::{
     AutomationTarget, BarClef, Beat, Clef, CurveShape, Duration, Id, InstrumentKind, MetaField,
-    Note, NoteEffects, NotePitch, OctaveSign, Score, Tempo,
+    Note, NoteEffects, NotePitch, OctaveSign, RegionProblem, Score, Tempo,
 };
 use proptest::collection::vec;
 use proptest::prelude::*;
@@ -30,7 +30,7 @@ struct Step {
     beats: Vec<Beat>,
 }
 
-const KINDS: u8 = 38;
+const KINDS: u8 = 48;
 
 fn step() -> impl Strategy<Value = Step> {
     (
@@ -335,7 +335,15 @@ fn operation(score: &Score, step: &Step) -> Option<Op> {
             staff: staff?.1,
             first_bar: bar?,
             last_bar: other_bar?,
-            time_signatures: vec![step.time_signature; 1 + usize::from(r % 3)],
+            time_signatures: if r % 4 == 0 {
+                vec![step.time_signature; 1 + usize::from(u % 3)]
+            } else {
+                // As long as the bars it covers.
+                let at = |id| t.bars.iter().position(|b| *b == id);
+                let range = at(bar?)?..=at(other_bar?)?;
+                let bars = score.master_bars.get(range)?.iter();
+                bars.map(|b| b.time_signature).collect()
+            },
         },
         29 => {
             let staff_id = staff?.1;
@@ -420,6 +428,95 @@ fn operation(score: &Score, step: &Step) -> Option<Op> {
                 }],
             }
         }
+        38 => Op::SetClef {
+            staff: staff?.1,
+            clef: [Clef::Treble, Clef::Bass][usize::from(q % 2)],
+        },
+        39 => {
+            let change = pick_ref(&score.tempo_changes, q)?;
+            Op::SetTempoChange {
+                change: change.id,
+                bar: bar?,
+                offset: change.offset,
+                tempo,
+            }
+        }
+        40 => Op::SetSectionGroove {
+            bar: t.bars[pick_ref(&score.sections, q)?.first_bar],
+            groove: (r % 3 != 0).then(|| model::Groove {
+                swing: Rational::new(i64::from(50 + r % 25), 100),
+                ..Default::default()
+            }),
+        },
+        41 => {
+            let staff = staff?.1;
+            let staves = score.tracks.iter().flat_map(|t| &t.staves);
+            let chords: Vec<_> = staves
+                .filter(|s| s.id == staff)
+                .flat_map(|s| &s.chords)
+                .collect();
+            let mut chord = (*pick_ref(&chords, q)?).clone();
+            chord.name.clone_from(&step.text);
+            Op::SetChord { staff, chord }
+        }
+        42 => Op::SetAutomationPoints {
+            lane: pick_ref(&score.automation, q)?.id,
+            points: vec![PointAt {
+                id: None,
+                bar: bar?,
+                offset: Rational::new(i64::from(u % 4), 4),
+                value: 0.0,
+                shape: CurveShape::Linear,
+            }],
+        },
+        43 => {
+            let track = score
+                .tracks
+                .get(usize::from(p) % score.tracks.len().max(1))?;
+            let mut instrument = track.instrument.clone();
+            instrument.midi_program = (q % 128) as u8;
+            Op::SetTrackProperty {
+                track: track.id,
+                property: TrackProperty::Instrument(instrument),
+            }
+        }
+        // One setting among the others: independent of the rest.
+        44 => {
+            let of = score.tracks.iter().flat_map(|t| &t.staves);
+            let bars = of.flat_map(|s| {
+                s.bars
+                    .iter()
+                    .chain(s.regions.iter().flat_map(|r| &r.bars).map(|l| &l.bar))
+            });
+            let mut notes = bars
+                .flat_map(|b| &b.voices)
+                .flat_map(|v| &v.beats)
+                .flat_map(|b| &b.notes);
+            let (note, _) = note?;
+            let mut effects = notes.find(|n| n.id == note.note)?.effects.clone();
+            match q % 3 {
+                0 => effects.palm_mute ^= true,
+                1 => effects.ghost ^= true,
+                _ => effects.accent_flags ^= 1,
+            }
+            Op::SetNoteEffects { note, effects }
+        }
+        45 => {
+            let bar = bar?;
+            let master = score.master_bars.iter().find(|m| m.id == bar)?;
+            let mut properties = master.properties();
+            match q % 3 {
+                0 => properties.double_bar ^= true,
+                1 => properties.free_time ^= true,
+                _ => properties.alternate_endings = u32::from(r % 4),
+            }
+            Op::SetMasterBarProperties { bar, properties }
+        }
+        46 => Op::InsertMasterBars {
+            before: bar.filter(|_| r % 3 != 0),
+            bars: vec![score.master_bars.first()?.properties(); 1 + usize::from(q % 3)],
+        },
+        47 => Op::ClearNotes { beat: beat?.0 },
         _ => Op::RemoveAutomationLane {
             lane: pick_ref(&score.automation, q)?.id,
         },
@@ -562,4 +659,179 @@ proptest! {
         prop_assert!(!document.can_undo());
         assert_valid(&document, &"a group that failed");
     }
+
+    /// Steps taken back out of order (#865): what builds on a step goes with it and nothing
+    /// else, the order doesn't matter, and all of them give the original song (and made again,
+    /// in any order, the edited one).
+    #[test]
+    fn steps_undo_and_redo_in_any_order(
+        score in testgen::score(),
+        steps in vec(vec(step(), 1..=3), 1..=12),
+        picks in vec(any::<u16>(), 48),
+        stop in any::<u16>(),
+    ) {
+        let mut document = Document::from_score(score).unwrap();
+        let original = sorted(document.score());
+        for group in &steps {
+            let _ = document.group(|document| {
+                for step in group {
+                    if let Some(op) = operation(document.score(), step) {
+                        let _ = document.apply(op);
+                    }
+                }
+                Ok(())
+            });
+            // The app makes no such song, and taking it apart again proves nothing.
+            if !faults(document.score()).is_empty() {
+                prop_assert!(document.undo().unwrap());
+            }
+        }
+        prop_assert_eq!(faults(document.score()), Vec::<String>::new());
+        // A last step, so that nothing is left to redo.
+        let last = Op::SetMeta { field: MetaField::Artist, text: "Last".into() };
+        document.apply(last).unwrap();
+        let edited = sorted(document.score());
+        let mut picks = picks.into_iter();
+        let ids = |document: &Document, undo| -> Vec<u64> {
+            document.steps(undo, usize::MAX).iter().map(|s| s.id).collect()
+        };
+        let all = ids(&document, true);
+
+        // Some of them, in any order.
+        let stay = usize::from(stop) % (all.len() + 1);
+        while document.steps(true, usize::MAX).len() > stay {
+            go(&mut document, true, picks.next().unwrap_or(0))?;
+        }
+        // The song without them is the same if they never were made again.
+        let some = sorted(document.score());
+        let left = ids(&document, true);
+        while document.can_undo() {
+            go(&mut document, true, picks.next().unwrap_or(0))?;
+        }
+        prop_assert_eq!(sorted(document.score()), original.clone());
+        prop_assert_eq!(ids(&document, false).len(), all.len());
+        for id in all.iter().rev().filter(|id| left.contains(id)) {
+            prop_assert!(document.redo_step(*id).unwrap());
+            prop_assert_eq!(document.take_replay().unwrap().also, 0);
+        }
+        prop_assert_eq!(sorted(document.score()), some);
+        while document.can_redo() {
+            go(&mut document, false, picks.next().unwrap_or(0))?;
+        }
+        prop_assert_eq!(sorted(document.score()), edited);
+        while document.can_undo() {
+            go(&mut document, true, picks.next().unwrap_or(0))?;
+        }
+        prop_assert_eq!(sorted(document.score()), original);
+    }
+}
+
+/// How many bars `to` comes after `from`; 0 if it doesn't.
+fn distance(score: &Score, from: Id, to: Id) -> usize {
+    let at = |id| score.master_bar_index(id).unwrap_or(0);
+    at(to).saturating_sub(at(from))
+}
+
+/// What is wrong with a song that the store doesn't mind: notes that don't fit the instrument
+/// or the strings, chords that don't exist, meter regions of another length than their bars.
+fn faults(score: &Score) -> Vec<String> {
+    let mut faults = Vec::new();
+    for track in &score.tracks {
+        for staff in &track.staves {
+            let local = staff.regions.iter().flat_map(|r| &r.bars).map(|l| &l.bar);
+            let beats = staff.bars.iter().chain(local).flat_map(|b| &b.voices);
+            for beat in beats.flat_map(|v| &v.beats) {
+                let known = |id| staff.chords.iter().any(|c| c.id == id);
+                if beat.chord.is_some_and(|id| !known(id)) {
+                    faults.push(format!("the chord of {:?}", beat.id));
+                }
+                for note in &beat.notes {
+                    let fits = match (track.instrument.kind, note.pitch) {
+                        (InstrumentKind::Fretted, NotePitch::Fretted { string, .. }) => {
+                            usize::from(string) < staff.tuning.len()
+                        }
+                        (InstrumentKind::Drums, NotePitch::Drum { piece }) => {
+                            usize::from(piece) < track.instrument.drum_pieces.len()
+                        }
+                        (InstrumentKind::Pitched, NotePitch::Pitched { .. }) => true,
+                        _ => false,
+                    };
+                    if !fits {
+                        faults.push(format!("{:?} of {:?}", note.pitch, note.id));
+                    }
+                }
+            }
+            // By the time signatures: a pickup bar is as long as the notes in it, whatever
+            // covers it.
+            for region in &staff.regions {
+                let bars = score.master_bars.iter();
+                let covered: Rational = bars
+                    .skip_while(|b| b.id != region.first_bar)
+                    .take(1 + distance(score, region.first_bar, region.last_bar))
+                    .map(|b| b.time_signature.bar_length())
+                    .sum();
+                let own: Rational = region
+                    .bars
+                    .iter()
+                    .map(|b| b.time_signature.bar_length())
+                    .sum();
+                if covered != own {
+                    faults.push(format!("{:?}: {covered:?} bars, {own:?}", region.id));
+                }
+            }
+            let problems = score.region_problems(staff).into_iter();
+            let placed = problems.filter(|(_, problem)| {
+                matches!(
+                    problem,
+                    RegionProblem::BrokenRange | RegionProblem::Overlap { .. }
+                )
+            });
+            faults.extend(placed.map(|problem| format!("{problem:?}")));
+        }
+    }
+    faults
+}
+
+/// Undoes or redoes one of the steps there are, and checks that what goes with it is what the
+/// list said.
+fn go(document: &mut Document, undo: bool, pick: u16) -> Result<(), TestCaseError> {
+    let steps = document.steps(undo, usize::MAX);
+    let step = &steps[usize::from(pick) % steps.len()];
+    let done = if undo {
+        document.undo_step(step.id)
+    } else {
+        document.redo_step(step.id)
+    };
+    prop_assert!(done.unwrap());
+    assert_valid(document, &(undo, step));
+    prop_assert_eq!(
+        faults(document.score()),
+        Vec::<String>::new(),
+        "{:?}",
+        (undo, step)
+    );
+    let replay = document.take_replay().unwrap();
+    prop_assert_eq!(
+        (replay.step, replay.undone, replay.kind, replay.also),
+        (step.id, undo, step.kind, step.also)
+    );
+    let left = document.steps(undo, usize::MAX);
+    prop_assert_eq!(left.len(), steps.len() - 1 - step.also);
+    prop_assert!(left.iter().all(|s| s.id != step.id));
+    Ok(())
+}
+
+/// The score with the notes of each beat in the order of their IDs: which was typed first makes
+/// no difference to the song.
+fn sorted(score: &Score) -> Score {
+    let mut score = score.clone();
+    let staves = score.tracks.iter_mut().flat_map(|t| &mut t.staves);
+    for staff in staves {
+        let local = staff.regions.iter_mut().flat_map(|r| &mut r.bars);
+        let bars = staff.bars.iter_mut().chain(local.map(|l| &mut l.bar));
+        for beat in bars.flat_map(|b| &mut b.voices).flat_map(|v| &mut v.beats) {
+            beat.notes.sort_by_key(|n| n.id);
+        }
+    }
+    score
 }

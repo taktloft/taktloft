@@ -4,7 +4,7 @@
 // The `Transport` interface, which tauri.ts and http.ts implement, and what it carries about
 // the engine itself and editing.
 
-import type { BeatText, DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, Inspection, InspectorSet, InstrumentNotes, InstrumentRequest, LyricText, Overview, SectionList, StatusInfo, Target } from "./api";
+import type { BeatText, DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, History, Inspection, InspectorSet, InstrumentNotes, InstrumentRequest, LyricText, Overview, SectionList, StatusInfo, Target } from "./api";
 import type { AutomationData, LaneTarget, Rat, Shape } from "./automation";
 import type { Id } from "./protocol";
 import type { UpdateState } from "./updates";
@@ -36,6 +36,7 @@ import type {
 
 /** The track overview (`Engine::overview`): where each track plays, and the sections. */
 export type { Overview };
+export type { History };
 
 export interface Config {
   /** Run the keystroke benchmark with this many keys after the first page, then report. */
@@ -279,6 +280,8 @@ export interface Transport {
   /** The instrument of a staff and the notes of some of its bars (the instrument panel, #192). */
   instrumentNotes(request: InstrumentRequest): Promise<InstrumentNotes>;
   sections(): Promise<SectionList>;
+  /** The latest steps to undo and to redo (the menus of the two buttons, #865). */
+  history(): Promise<History>;
   /** Which bars each track plays in, for the track overview. */
   overview(): Promise<Overview>;
   /** The automation lanes, the bars they sit on and the tempo changes (`Engine::automation`). */

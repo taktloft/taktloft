@@ -7,6 +7,7 @@ use model::{Humanize, Id, Notation};
 
 use super::{Action, Op, TrackProperty};
 use crate::codec::{self};
+use crate::order::List;
 use crate::schema;
 use crate::{Document, Error};
 
@@ -47,6 +48,8 @@ impl Document {
                     track,
                     before: schema::track_id_at(&list, index + 1)?,
                 };
+                let now: Vec<Id> = self.score.tracks.iter().map(|t| t.id).collect();
+                self.orders.note(List::Tracks, &now);
                 list.delete(index, 1)?;
                 Ok((None, undo))
             }
@@ -59,15 +62,16 @@ impl Document {
                         .ok_or(Error::NotFound("track", before))?,
                     None => list.len(),
                 };
-                let undo = Action::Op(Op::MoveTrack {
+                let back = Op::MoveTrack {
                     track,
                     before: schema::track_id_at(&list, from + 1)?,
-                });
+                };
+                let arrangement = self.orders.rearrange(List::Tracks, None);
                 let to = if from < target { target - 1 } else { target };
                 if from != to {
                     list.mov(from, to)?;
                 }
-                Ok((None, undo))
+                Ok((None, Action::MoveBack { back, arrangement }))
             }
             Op::SetTrackProperty { track, property } => {
                 if !self

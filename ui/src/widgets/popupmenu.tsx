@@ -3,7 +3,8 @@
 
 // A button with a menu, for the toolbar and the panels: arrow keys, Home and End move, Enter
 // and Space choose, Esc closes and gives the focus back to the button. It looks like the View
-// menu (`.popup-menu` in style.css).
+// menu (`.popup-menu` in style.css). Or the menu of a button that does something else at a click:
+// holding it, a right-click or the down arrow opens it.
 
 import { createEffect, createSignal, For, type JSX, on, onCleanup, Show } from "solid-js";
 import { Portal } from "solid-js/web";
@@ -16,6 +17,8 @@ export interface MenuItem {
   icon?: IconName;
   /** A choice that is on or off (or one of several); undefined: a plain command. */
   checked?: boolean;
+  /** A second line under the label. */
+  note?: string;
   /** Its key, as shown. */
   key?: string;
   disabled?: boolean;
@@ -27,19 +30,36 @@ export interface MenuItem {
 
 export type MenuEntry = MenuItem | { heading: string } | "separator";
 
-export function MenuButton(props: {
+/** How long a button is held until its menu opens. */
+const HOLD_MS = 400;
+
+interface MenuProps {
   /** The button's id; the menu's is `<id>-menu`. */
   id: string;
-  class?: string;
-  title: string;
   label: string;
-  /** What the button shows. */
-  children: JSX.Element;
   entries: () => MenuEntry[];
   /** In a panel: the menu lies over the whole window. The panels are below the toolbar, and in a
    * small window the menu reaches up to it. */
   overlay?: boolean;
-}): JSX.Element {
+}
+
+/** A menu for a button that is in the page already and keeps its click (undo, #865). `ready` gets
+ * the entries when the menu is about to open. */
+export function HoldMenu(props: MenuProps & { button: HTMLButtonElement; ready: () => Promise<void> }): JSX.Element {
+  return <MenuButton {...props} title="" held={props.button} ready={props.ready} />;
+}
+
+export function MenuButton(
+  props: MenuProps & {
+    class?: string;
+    title: string;
+    /** What the button shows. */
+    children?: JSX.Element;
+    /** For `HoldMenu`. */
+    held?: HTMLButtonElement;
+    ready?: () => Promise<void>;
+  },
+): JSX.Element {
   const [open, setOpen] = createSignal(false);
   const [style, setStyle] = createSignal<JSX.CSSProperties>({});
   let button!: HTMLButtonElement;
@@ -137,6 +157,66 @@ export function MenuButton(props: {
     event.stopPropagation();
   }
 
+  /** Opens the menu of a button that has a click of its own. */
+  function hold(target: HTMLButtonElement): void {
+    button = target;
+    button.setAttribute("aria-haspopup", "menu");
+    button.setAttribute("aria-controls", `${props.id}-menu`);
+    createEffect(() => button.setAttribute("aria-expanded", String(open())));
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    /** The click at the end of a hold isn't one. */
+    let held = false;
+    // A long press on a touch screen is a hold and a right-click at once.
+    let opening = false;
+    const openIt = async () => {
+      if (open() || opening || button.disabled) return;
+      opening = true;
+      try {
+        watch();
+        await props.ready?.();
+        show();
+      } finally {
+        opening = false;
+      }
+    };
+    const release = () => clearTimeout(timer);
+    const listen = new AbortController();
+    const on = <K extends keyof HTMLElementEventMap>(type: K, run: (event: HTMLElementEventMap[K]) => void, capture = false) =>
+      button.addEventListener(type, run, { signal: listen.signal, capture });
+    on("pointerdown", (event) => {
+      held = false;
+      release();
+      if (event.button !== 0) return;
+      timer = setTimeout(() => {
+        held = true;
+        void openIt();
+      }, HOLD_MS);
+    });
+    for (const type of ["pointerup", "pointerleave", "pointercancel"] as const) on(type, release);
+    on("click", (event) => {
+      // A key's click (detail 0) is one, also after a hold that was let go elsewhere.
+      if (held && event.detail > 0) event.stopImmediatePropagation();
+      else close(false);
+      held = false;
+    }, true);
+    on("contextmenu", (event) => {
+      event.preventDefault();
+      release();
+      void openIt();
+    });
+    on("keydown", (event) => {
+      if (event.key !== "ArrowDown") return;
+      event.preventDefault();
+      event.stopPropagation();
+      void openIt();
+    });
+    onCleanup(() => {
+      release();
+      listen.abort();
+    });
+  }
+  if (props.held) hold(props.held);
+
   function choose(item: MenuItem): void {
     if (item.disabled) return;
     close(true);
@@ -183,24 +263,26 @@ export function MenuButton(props: {
 
   return (
     <>
-      <button
-        type="button"
-        id={props.id}
-        class={props.class}
-        ref={button}
-        title={props.title}
-        aria-label={props.label}
-        aria-haspopup="menu"
-        aria-expanded={open()}
-        aria-controls={`${props.id}-menu`}
-        onClick={() => {
-          watch();
-          if (open()) close(false);
-          else show();
-        }}
-      >
-        {props.children}
-      </button>
+      <Show when={!props.held}>
+        <button
+          type="button"
+          id={props.id}
+          class={props.class}
+          ref={button}
+          title={props.title}
+          aria-label={props.label}
+          aria-haspopup="menu"
+          aria-expanded={open()}
+          aria-controls={`${props.id}-menu`}
+          onClick={() => {
+            watch();
+            if (open()) close(false);
+            else show();
+          }}
+        >
+          {props.children}
+        </button>
+      </Show>
       <Show when={open()}>
         <Show when={props.overlay} fallback={list()}>
           <Portal mount={button.ownerDocument.body}>{list()}</Portal>
@@ -218,7 +300,12 @@ function ItemText(props: { entry: MenuItem }): JSX.Element {
         {props.entry.checked ? "✓" : ""}
       </span>
       <Show when={props.entry.icon}>{(icon) => <Icon name={icon()} />}</Show>
-      <span class="menu-label">{props.entry.label}</span>
+      <span class="menu-label">
+        {props.entry.label}
+        <Show when={props.entry.note}>
+          <span class="menu-note">{props.entry.note}</span>
+        </Show>
+      </span>
       <Show when={props.entry.key}>
         <kbd>{props.entry.key}</kbd>
       </Show>

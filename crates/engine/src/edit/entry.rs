@@ -68,11 +68,17 @@ pub(super) fn undo_redo(doc: &mut Document, command: &EditCommand) -> Result<Out
         let score = doc.score();
         selection::master_of(score, command.cursor.bar).map(|i| score.master_bar_starts()[i])
     };
-    if command.code == EditCode::Undo {
-        doc.undo()?;
-    } else {
-        doc.redo()?;
-    }
+    // One of the steps of the undo button's menu, or the next one.
+    match (&command.text, command.code == EditCode::Undo) {
+        (None, true) => doc.undo()?,
+        (None, false) => doc.redo()?,
+        // A step that is gone by now does nothing.
+        (Some(step), undo) => match (step.parse(), undo) {
+            (Ok(step), true) => doc.undo_step(step)?,
+            (Ok(step), false) => doc.redo_step(step)?,
+            (Err(_), _) => false,
+        },
+    };
     let mut cursor = command.cursor;
     if locate(doc.score(), cursor.staff, cursor.bar).is_none()
         && let Some(place) = place

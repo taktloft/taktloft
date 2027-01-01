@@ -6,7 +6,7 @@
 import type { BeatText, DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, Inspection, InspectorSet, InstrumentNotes, InstrumentRequest, LyricText, SectionList, StatusInfo, Target } from "./api";
 import { ProblemError } from "./api";
 import type { AutomationData } from "./automation";
-import type { AutomationSet, Config, CopyResult, EditorInfo, Overview, Transport } from "./contract";
+import type { AutomationSet, Config, CopyResult, EditorInfo, History, Overview, Transport } from "./contract";
 import { listenForFileDrops } from "./filedrops";
 import { type Id, idText, parseIdText } from "./protocol";
 import type { UpdateState } from "./updates";
@@ -456,6 +456,10 @@ export class TauriTransport implements Transport {
   async sections(): Promise<SectionList> {
     return JSON.parse((await this.call("sections")) as string) as SectionList;
   }
+  async history(): Promise<History> {
+    return JSON.parse((await this.call("history")) as string) as History;
+  }
+
   async overview(): Promise<Overview> {
     return JSON.parse((await this.call("overview")) as string) as Overview;
   }

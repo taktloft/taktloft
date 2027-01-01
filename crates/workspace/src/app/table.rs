@@ -86,6 +86,7 @@ pub const COMMANDS: &[Command] = &[
     quick("automation", automation),
     quick("automation_set", automation_set),
     quick("overview", overview),
+    quick("history", history),
     quick("sections", sections),
     // Playback and the mixer
     worker("play", sound::play),
@@ -348,6 +349,11 @@ fn automation(app: &Arc<App>, request: &Request) -> Answer {
 /// Adds, changes or removes an automation lane (`{"op": "add"|"set"|"put"|"remove", …}`).
 fn automation_set(app: &Arc<App>, request: &Request) -> Answer {
     api_write(app, request, |e, json| e.automation_set(json))
+}
+
+/// The latest changes that can be undone and redone.
+fn history(app: &Arc<App>, _: &Request) -> Answer {
+    Ok(Reply::JsonText(app.with_engine(|e| e.history())?))
 }
 
 /// The track overview: which bars each track plays in, and the sections.

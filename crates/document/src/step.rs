@@ -7,6 +7,7 @@
 use model::{Beat, Id};
 
 use crate::codec::{self, StoredLane};
+use crate::footprint::Footprint;
 use crate::ops::{Action, BeatRef, Op, TrackProperty, VoiceRef};
 
 /// What an undo step changed, for its name. A step of several operations is called after the
@@ -207,6 +208,10 @@ pub(crate) struct Step {
     pub kind: StepKind,
     /// What to perform, in this order.
     pub actions: Vec<Action>,
+    /// What it changed and relies on.
+    pub footprint: Footprint,
+    /// The step whose undo or redo last took this one along (or that one itself).
+    pub with: Option<u64>,
 }
 
 /// What an undo or redo did, for the app to go there and say it.
@@ -221,6 +226,8 @@ pub struct Replay {
     /// 1), a fret, a capo.
     pub values: Option<(f64, f64)>,
     pub touched: Touched,
+    /// How many other steps went with it.
+    pub also: usize,
 }
 
 /// The objects an undo or redo changed, by ID. Some can be gone now: a note that the undo
@@ -263,7 +270,7 @@ impl Touched {
     /// what appeared is there as well as what went.
     pub(crate) fn add(&mut self, action: &Action) {
         match action {
-            Action::Op(op) => self.add_op(op),
+            Action::Op(op) | Action::MoveBack { back: op, .. } => self.add_op(op),
             Action::PutNote { beat, note, .. } => self.notes.push((*beat, note.id)),
             Action::PutNotes { beat, notes } => {
                 self.beats.push(*beat);
@@ -290,7 +297,11 @@ impl Touched {
                 self.bars.push((None, *bar));
                 self.next_bars.extend(*before);
             }
-            Action::PutSection { bar, .. } => self.bars.push((None, *bar)),
+            Action::PatchNote { note, .. } => self.notes.push((note.beat, note.note)),
+            Action::PatchBeat { beat, .. } => self.beats.push(*beat),
+            Action::PutSection { bar, .. } | Action::PatchMasterBar { bar, .. } => {
+                self.bars.push((None, *bar))
+            }
             Action::PutChord { staff, .. } | Action::PutClefs { staff, .. } => {
                 self.staves.push(*staff);
             }
