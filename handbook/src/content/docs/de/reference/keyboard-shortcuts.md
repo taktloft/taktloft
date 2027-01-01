@@ -136,11 +136,11 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 
 | Tasten | Was sie tun |
 |---|---|
-| <kbd>↑</kbd>, <kbd>↓</kbd>, <kbd>Pos1</kbd>, <kbd>Ende</kbd> | Durch die Spuren gehen ([Mehr](/de/getting-started/inspector/)) |
-| <kbd>Eingabe</kbd> | Nur diese Spur zeigen ([Mehr](/de/getting-started/inspector/)) |
-| <kbd>Strg</kbd>+<kbd>Eingabe</kbd> | Diese Spur dazunehmen oder wegnehmen ([Mehr](/de/getting-started/inspector/)) |
-| <kbd>Umschalt</kbd>+<kbd>Eingabe</kbd> | Die Spuren ab der zuletzt gewählten dazunehmen ([Mehr](/de/getting-started/inspector/)) |
-| <kbd>Esc</kbd> | Die Spurliste verlassen und zurück zur Partitur gehen ([Mehr](/de/getting-started/inspector/)) |
+| <kbd>↑</kbd>, <kbd>↓</kbd>, <kbd>Pos1</kbd>, <kbd>Ende</kbd> | Durch die Spuren gehen ([Mehr](/how-to/show-tracks/#show-one-track-or-a-few)) |
+| <kbd>Eingabe</kbd> | Nur diese Spur zeigen ([Mehr](/how-to/show-tracks/#show-one-track-or-a-few)) |
+| <kbd>Strg</kbd>+<kbd>Eingabe</kbd> | Diese Spur dazunehmen oder wegnehmen ([Mehr](/how-to/show-tracks/#show-one-track-or-a-few)) |
+| <kbd>Umschalt</kbd>+<kbd>Eingabe</kbd> | Die Spuren ab der zuletzt gewählten dazunehmen ([Mehr](/how-to/show-tracks/#show-one-track-or-a-few)) |
+| <kbd>Esc</kbd> | Die Spurliste verlassen und zurück zur Partitur gehen ([Mehr](/how-to/show-tracks/#show-one-track-or-a-few)) |
 
 ## Im Mixer
 

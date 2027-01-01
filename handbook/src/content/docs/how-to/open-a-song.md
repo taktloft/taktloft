@@ -20,7 +20,7 @@ it, click the logo at the top left. Your open songs stay open.
 - **Open file…** (<kbd>Ctrl</kbd>+<kbd>O</kbd>) opens a file.
 - **Demo song** opens [a finished rock song](/getting-started/first-song/) to explore.
 - **Restore last session** brings back the songs you had open, with
-  [unsaved changes](/how-to/save-and-restore/#after-a-crash-or-a-restart). It appears only if
+  [unsaved changes](/how-to/save-and-restore/#get-your-work-back). It appears only if
   there is something to restore.
 - **Recent songs** lists songs you opened before. Click **×** to take one off the list. A song is
   crossed out if its file is missing.
