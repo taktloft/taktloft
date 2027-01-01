@@ -149,7 +149,7 @@ what happened and the UI words it; numbers and dates follow the locale; layouts 
 German. **A change updates both languages in the same pull request**, as soon as the German
 handbook is written new (#944). German is written from the finished English page, not translated
 word by word. Each German page records the English version it follows (`source:`), and `docgen
-check` lists those behind.
+check` lists those behind. The *Developers* pages are in English only (#952).
 
 **CI checks:**
 1. The handbook builds with links and anchors checked (`starlight-links-validator`); lychee

@@ -75,8 +75,8 @@ cargo run -p docgen -- check   # also part of `./build.sh check` and every CI ru
 
 ## German pages
 
-Every page exists in English and German, and a change updates both in the same pull request
-(#941). While the German pages are being written new (#944), a feature changes the English page
+Every page but the *Developers* section (English only, #952) exists in English and German, and a
+change updates both in the same pull request (#941). While the German pages are being written new (#944), a feature changes the English page
 only, unless its German page is already rewritten. The writing rules for both languages are in
 [`.claude/skills/handbook/`](../.claude/skills/handbook/SKILL.md).
 
