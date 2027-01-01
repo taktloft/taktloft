@@ -170,3 +170,41 @@ impl Mixer {
             .map(|(_, s)| s)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_mixer_with_anything_in_it_is_not_empty() {
+        let empty = Mixer::default;
+        assert!(empty().is_empty());
+        let track = Id {
+            origin: 1,
+            counter: 1,
+        };
+        let channel = ChannelMix {
+            volume_db: 0.0,
+            pan: 0.0,
+            mute: false,
+            solo: false,
+        };
+        let sound = SoundSpec {
+            kind: "kit".into(),
+            plugin_key: String::new(),
+            name: String::new(),
+            state: None,
+        };
+        let filled: [fn(&mut Mixer, Id, ChannelMix, SoundSpec); 4] = [
+            |m, _, channel, _| m.channels.push((None, channel)),
+            |m, _, _, _| m.chains.push((None, Vec::new())),
+            |m, track, _, sound| m.sounds.push((track, sound)),
+            |m, _, _, _| m.routing.push(("bus/b:0/db".into(), "0.0".into())),
+        ];
+        for fill in filled {
+            let mut mixer = empty();
+            fill(&mut mixer, track, channel, sound.clone());
+            assert!(!mixer.is_empty());
+        }
+    }
+}
