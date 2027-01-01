@@ -66,7 +66,7 @@ apt-get update -q
 apt-get install -y -q libasound2-dev libdbus-1-dev libwebkit2gtk-4.1-dev libxdo-dev libssl-dev librsvg2-dev \
     pulseaudio libasound2-plugins pipx
 
-(cd "$(dirname "$0")/.." && rustup toolchain install --no-self-update) # rust-toolchain.toml
+rustup toolchain install --no-self-update # rust-toolchain.toml (this is the repository's root)
 install_tools
 
 # ui/scripts/*.mjs look for /usr/bin/chromium unless CHROMIUM is set.
