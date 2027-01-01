@@ -13,7 +13,7 @@ Hidden tracks still play. To silence one, mute it in the [mixer](/getting-starte
 ## Show one track or a few
 
 1. Open the **Song** tab of the [Edit panel](/getting-started/inspector/#the-song-tab)
-   (<kbd>F6</kbd>).
+   (<kbd>Shift</kbd>+<kbd>F4</kbd>).
 2. In the **Tracks** list, click the track you want to see. The score shows only that track.
 3. Optional: To see more tracks, hold <kbd>Ctrl</kbd> and click them. To add all tracks up to
    another one, hold <kbd>Shift</kbd> and click it.

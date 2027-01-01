@@ -6,7 +6,7 @@ description: Choose between Taktloft's own guitar, bass and drums, the built-in 
 ---
 
 1. Click the name of the track.
-2. In the **Edit** panel (<kbd>F6</kbd>), open the **Track** tab and go to **Sound**.
+2. On the **Track** tab of the **Edit** panel (<kbd>Shift</kbd>+<kbd>F3</kbd>), go to **Sound**.
 3. Choose a sound. If the song is playing, you hear the change right away.
 
 The sound is saved with the song. To go back, press <kbd>Ctrl</kbd>+<kbd>Z</kbd>.

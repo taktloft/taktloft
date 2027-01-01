@@ -8,7 +8,8 @@ description: Turn a guitar track into a bass, a piano or any other instrument, a
 You can turn a guitar into a piano, for example, and keep what you have written.
 
 1. Click the name of the track.
-2. In the **Edit** panel (<kbd>F6</kbd>), open the **Track** tab and click **Change instrument…**.
+2. On the **Track** tab of the **Edit** panel (<kbd>Shift</kbd>+<kbd>F3</kbd>), click
+   **Change instrument…**.
 3. Choose the instrument and click **Change** (<kbd>Enter</kbd>).
 
 To go back, press <kbd>Ctrl</kbd>+<kbd>Z</kbd>.

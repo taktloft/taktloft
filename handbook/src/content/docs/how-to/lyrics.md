@@ -56,7 +56,7 @@ is longer than the song, the rest is left out, and Taktloft tells you how many s
 | Two spaces | One note stays without a syllable |
 | `You___` | The lines at the end are removed, so it becomes "You" |
 
-You can do the same in the **Edit** panel (<kbd>F6</kbd>), on the **Note** tab under **Lyrics**.
+You can do the same on the **Note** tab of the **Edit** panel (<kbd>F2</kbd>), under **Lyrics**.
 
 ## Copy lyrics
 

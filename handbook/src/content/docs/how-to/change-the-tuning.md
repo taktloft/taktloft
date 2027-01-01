@@ -6,8 +6,7 @@ description: Choose a tuning such as drop D, type your own, add a seventh string
 ---
 
 1. Click the name of the track.
-2. In the **Edit** panel (<kbd>F6</kbd>), open the **Track** tab (<kbd>Shift</kbd>+<kbd>F3</kbd>) and then
-   **Tuning**.
+2. On the **Track** tab of the **Edit** panel (<kbd>Shift</kbd>+<kbd>F3</kbd>), go to **Tuning**.
 3. If the track has notes, choose [what they keep](#keep-the-pitches-or-the-frets) under **When a string's pitch
    changes, keep**.
 4. Choose a tuning under **Preset**, such as **Drop D**.
