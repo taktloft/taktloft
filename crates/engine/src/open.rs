@@ -145,6 +145,7 @@ impl Engine {
             dirty: false,
             revision: 0,
             mixer_changed: false,
+            held_routing: None,
             audition: None,
             join_after: None,
             journal: None,

@@ -298,6 +298,46 @@ impl App {
         self.tell_song(&mut session);
         Ok(Reply::JsonText(done?))
     }
+
+    /// [`App::player_change`] for what undo takes back (#867): the answer also has the number
+    /// of the `step`, if one was made.
+    fn player_step(
+        &self,
+        f: impl FnOnce(&mut player::Session, &model::Score) -> Result<(), String>,
+        answer: impl FnOnce(&mut player::Session, &model::Score) -> String,
+    ) -> Answer {
+        let (score, mut session) = self.player_and_score()?;
+        // What the song was never told (the amps its tracks got) isn't part of the step.
+        if let Some(state) = session.take_unsaid() {
+            self.write_settings(&mut session, &state);
+        }
+        self.tell_song(&mut session);
+        let done = f(&mut session, &score).map(|()| answer(&mut session, &score));
+        let step = self.tell_step(&mut session);
+        Ok(Reply::JsonText(with_step(done?, step)))
+    }
+
+    /// [`App::tell_song`] as an undo step, whose number is the answer.
+    fn tell_step(&self, session: &mut player::Session) -> Option<u64> {
+        // An edit can have changed the song just now: the player follows it and tells again.
+        for _ in 0..3 {
+            let changed = session.take_changed()?;
+            let mut step = None;
+            if self.write_with(session, |song| step = song.take_player_step(&changed)) {
+                return step;
+            }
+            self.follow_song(session, &mut |_| ()).ok()?;
+        }
+        None
+    }
+}
+
+/// `json` (an object) with the number of the undo step that was made.
+fn with_step(json: String, step: Option<u64>) -> String {
+    match (step, json.strip_prefix('{')) {
+        (Some(step), Some(rest)) => format!("{{\"step\":{step},{rest}"),
+        _ => json,
+    }
 }
 
 /// Starts playback at master bar `bar` (0-based): at beat `beat` of it (its text ID) if
@@ -557,7 +597,8 @@ pub fn set_mixer(app: &Arc<App>, request: &Request) -> Answer {
 
 /// A fader or pan knob was let go (#863): the change since `volume`, `pan` or (without a
 /// `track`) `master`, the values before it, becomes one undo step. Answers with the step's
-/// number, or null if nothing changed: `{"step": 12}`.
+/// number, or null if nothing changed: `{"step": 12}`. With `routing`, what moved is a bus's
+/// fader or pan, or an input's trim (the action `route` with `hold`, see [`insert_change`]).
 pub fn mixer_step(app: &Arc<App>, request: &Request) -> Answer {
     let (track, before) = player::update_from(|name| request.number(name));
     let (channel, mut player) = app.in_step(|song| match track {
@@ -570,6 +611,9 @@ pub fn mixer_step(app: &Arc<App>, request: &Request) -> Answer {
     // What the player still has to tell the song goes into it first.
     app.tell_song(&mut player);
     let step = match channel {
+        _ if request.flag("routing") == Some(true) => {
+            app.with_engine(engine::Engine::record_held_routing)?
+        }
         None => None,
         Some(id) => app.with_song(|song| {
             let volume = if id.is_some() {
@@ -611,7 +655,7 @@ pub fn insert_add(app: &Arc<App>, request: &Request) -> Answer {
     let index = request.number("index").map(|i| i as usize);
     let plugin = request.text("plugin").unwrap_or_default();
     let preset = request.text("preset");
-    app.player_change(
+    app.player_step(
         |session, score| {
             session
                 .add_insert(score, track, index, &plugin, preset.as_deref())
@@ -659,26 +703,34 @@ pub fn insert_change(app: &Arc<App>, request: &Request) -> Answer {
         .or_else(|| request.flag("open"))
         .unwrap_or(true);
     let to = request.number("to").unwrap_or(0.0) as usize;
-    app.player_change(
-        |session, score| {
-            let found = || "no such insert".to_string();
-            match action.as_str() {
-                "copy" => session.copy_insert(score, id, channel, to),
-                "loadChain" => session.append_chain(score, channel, &request.json_text("chain")),
-                "soloOnly" => session.solo_only(score, channel.ok_or("Missing solo channel")?),
-                "route" => session.set_routing(score, &request.json_text("routing")),
-                "remove" => session.remove_insert(id).then_some(()).ok_or_else(found),
-                "move" => session.move_insert(id, to).then_some(()).ok_or_else(found),
-                "bypass" => session
-                    .set_insert_bypass(id, on)
-                    .then_some(())
-                    .ok_or_else(found),
-                "editor" => session.set_insert_editor(id, on),
-                _ => Err("unknown action".into()),
-            }
-        },
-        |session, score| session.inserts_json(score),
-    )
+    let change = |session: &mut player::Session, score: &model::Score| {
+        let found = || "no such insert".to_string();
+        match action.as_str() {
+            "copy" => session.copy_insert(score, id, channel, to),
+            "loadChain" => session.append_chain(score, channel, &request.json_text("chain")),
+            "soloOnly" => session.solo_only(score, channel.ok_or("Missing solo channel")?),
+            "route" => session.set_routing(score, &request.json_text("routing")),
+            "remove" => session.remove_insert(id).then_some(()).ok_or_else(found),
+            "move" => session.move_insert(id, to).then_some(()).ok_or_else(found),
+            "bypass" => session
+                .set_insert_bypass(id, on)
+                .then_some(())
+                .ok_or_else(found),
+            "editor" => session.set_insert_editor(id, on),
+            _ => Err("unknown action".into()),
+        }
+    };
+    let answer = |session: &mut player::Session, score: &model::Score| session.inserts_json(score);
+    // A fader that moves is one step when it is let go ([`mixer_step`]).
+    let held = request.flag("hold") == Some(true);
+    if held {
+        app.with_engine(engine::Engine::hold_routing)?;
+    }
+    if held || matches!(action.as_str(), "editor" | "soloOnly") {
+        app.player_change(change, answer)
+    } else {
+        app.player_step(change, answer)
+    }
 }
 
 /// Sets the built-in amp `id` (#382): another `preset` (with its own knobs unless knobs come
@@ -708,22 +760,16 @@ fn amp_change(app: &Arc<App>, request: &Request, id: u64) -> Answer {
         // Another edit can have moved the tracks since.
         (score, session) = app.player_and_score()?;
     }
-    let (track, ordinal) = session.set_amp(id, settings, commit)?;
+    session.set_amp(id, settings, commit)?;
     let json = session.inserts_json(&score);
     // The player is held until the song has the amp too, so it is still the same song.
-    if commit {
-        let channel = if track == player::MASTER {
-            Some(None)
-        } else {
-            score.tracks.get(track).map(|t| Some(t.id))
-        };
-        if let Some(channel) = channel {
-            app.with_engine(|engine| engine.set_amp(channel, ordinal, settings.to_spec()))?
-                .map_err(|e| Failure::Invalid(e.to_string()))?;
-        }
-    }
-    app.tell_song(&mut session);
-    Ok(Reply::JsonText(json))
+    let step = if commit {
+        app.tell_step(&mut session)
+    } else {
+        app.tell_song(&mut session);
+        None
+    };
+    Ok(Reply::JsonText(with_step(json, step)))
 }
 
 /// What each track of the open song plays on, and the instruments and the kit that are there
@@ -752,7 +798,7 @@ pub fn set_sound(app: &Arc<App>, request: &Request) -> Answer {
     let choice = player::SoundChoice::parse(&kind, request.text("plugin").as_deref())
         .filter(|c| *c != player::SoundChoice::Auto)
         .ok_or_else(|| Failure::Invalid(format!("unknown sound {kind:?}")))?;
-    app.player_change(
+    app.player_step(
         |session, score| session.set_track_sound(score, track, choice),
         |session, score| session.sounds_json(score),
     )

@@ -114,7 +114,8 @@ impl Engine {
             in_score: place.in_score,
             bar: place.cursor.map(|c| self.column_of(c.bar)),
             track: place.track,
-            master: replay.touched.master,
+            master: place.master,
+            bus: place.bus,
             also: replay.also,
             notes: notes
                 .iter()

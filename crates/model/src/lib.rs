@@ -97,7 +97,9 @@ pub use master::{
     TempoChange, TripletFeel,
 };
 pub use meta::{Meta, MetaField};
-pub use mix::{AmpSpec, BlobHash, ChannelMix, InsertSpec, Mixer, SoundSpec};
+pub use mix::{
+    AmpSpec, BUS_BASE, BUS_KEY, BlobHash, ChannelMix, InsertSpec, MAX_INSERTS, Mixer, SoundSpec,
+};
 pub use note::{
     Bend, Dynamic, Grace, Harmonic, Note, NoteEffects, NotePitch, articulation, drums, slide,
 };

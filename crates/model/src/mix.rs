@@ -19,6 +19,15 @@ pub struct ChannelMix {
 /// A hash of a blob (plugin state; later audio): SHA-256.
 pub type BlobHash = [u8; 32];
 
+/// What the plugin key of a bus's insert starts with ([`InsertSpec::bus`]).
+pub const BUS_KEY: &str = "builtin:bus/";
+
+/// The player's number for the first bus; a strip's is its slot behind it.
+pub const BUS_BASE: usize = 1_000_000;
+
+/// How many inserts a track, a bus or the master takes.
+pub const MAX_INSERTS: usize = 8;
+
 /// One plugin insert on a channel's chain.
 #[derive(Clone, Debug, PartialEq)]
 pub struct InsertSpec {
@@ -36,6 +45,15 @@ pub struct InsertSpec {
     /// The settings of Taktloft's built-in amp, for an insert that is the amp (plugin key
     /// `builtin:amp`): structured values, not a blob (plan §9, issue #382).
     pub amp: Option<AmpSpec>,
+}
+
+impl InsertSpec {
+    /// The bus an insert in the master's chain belongs to (the player's number for it), if it
+    /// isn't the master's own: the buses' inserts are there as well, with the bus in the key.
+    pub fn bus(&self) -> Option<usize> {
+        let (bus, _) = self.plugin_key.strip_prefix(BUS_KEY)?.split_once('/')?;
+        bus.parse().ok()
+    }
 }
 
 /// The settings of the built-in amp insert. Dials go from 0 to 10.
@@ -123,6 +141,17 @@ impl Mixer {
             })?;
             Id::parse(id)
         })
+    }
+
+    /// The player's number for the strip of a bus (`b:<slot>`) or of an instrument's output
+    /// (`p:<ID>:<pair>`), if `strip` is one.
+    pub fn bus_number(&self, strip: &str) -> Option<usize> {
+        let slot = match strip.strip_prefix("b:") {
+            Some(slot) => slot,
+            None if strip.starts_with("p:") => self.route(&format!("bus/{strip}/slot"))?,
+            None => return None,
+        };
+        slot.parse::<usize>().ok()?.checked_add(BUS_BASE)
     }
 
     /// A setting of the routing.

@@ -15,6 +15,16 @@ pub(crate) enum List {
     MasterBars,
     Tracks,
     Voice(VoiceRef),
+    /// The inserts of a channel (`None`: the master), by `insert_id`.
+    Chain(Option<Id>),
+}
+
+/// An insert's ID, for a list.
+pub(crate) fn insert_id(insert: u64) -> Id {
+    Id {
+        origin: insert,
+        counter: 0,
+    }
 }
 
 /// For each list something was taken from: all that was ever in it, in order.

@@ -533,6 +533,8 @@ pub struct ReplayInfo {
     pub track: Option<usize>,
     /// It is about the master's channel.
     pub master: bool,
+    /// The bus of the mixer it is about, or the output of an instrument: its channel's number.
+    pub bus: Option<usize>,
     /// How many other steps went with it, because they build on it (#865).
     pub also: usize,
     /// The notes it selects one by one; empty: the selection's beats or bars.
@@ -570,6 +572,8 @@ pub struct HistoryStep {
     pub track: Option<usize>,
     /// It is about the master's channel.
     pub master: bool,
+    /// The bus of the mixer it is about, or the output of an instrument: its channel's number.
+    pub bus: Option<usize>,
     /// How many other steps go with it, because they build on it (undo) or it builds on them
     /// (redo).
     pub also: usize,

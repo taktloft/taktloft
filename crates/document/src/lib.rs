@@ -45,6 +45,7 @@ mod footprint;
 mod history;
 mod merge;
 mod mixer;
+mod mixsteps;
 mod ops;
 mod order;
 mod patch;
@@ -600,6 +601,38 @@ impl Document {
         self.steps_recorded
     }
 
+    /// The operations that make what undo takes back of the mixer as it is in `next`, one by one
+    /// (#867): for [`Document::apply_group`] or [`Document::apply_to_latest_step`]. What undo
+    /// doesn't take back (mute and solo, a plugin's state) still differs afterwards.
+    pub fn mixer_steps(&self, next: &model::Mixer) -> Vec<Op> {
+        let live = |id: Id| self.score.tracks.iter().any(|t| t.id == id);
+        mixsteps::steps(&self.score.mixer, next, &live)
+    }
+
+    /// Notes what has changed in the routing since it was `before` as an undo step, after it was
+    /// written without one: a bus's fader was let go (see [`Document::record_levels`]). Returns
+    /// `false`, and notes nothing, if nothing did that undo takes back.
+    pub fn record_routing(&mut self, before: &[(String, String)]) -> bool {
+        let entries = mixsteps::routes_back(before, &self.score.mixer);
+        if entries.is_empty() {
+            return false;
+        }
+        let now = (entries.iter())
+            .map(|(key, _)| {
+                let value = self.score.mixer.route(key).map(str::to_string);
+                (key.clone(), value)
+            })
+            .collect();
+        let back = Op::SetRouting { entries };
+        self.recording = Some(StepKind::of(&back));
+        let mut footprint = Footprint::default();
+        footprint.before(self, &Op::SetRouting { entries: now });
+        footprint.before(self, &back);
+        self.footprint = footprint;
+        self.push_undo_step(vec![Action::Op(back)]);
+        true
+    }
+
     /// Writes a mixer setting (`SetChannel`, `SetChain`, `SetSound`) into the latest undo step,
     /// when that is the `step`-th one recorded ([`Document::steps_recorded`] after it was
     /// made): undo and redo then take it back together with the edit that made the step.
@@ -618,6 +651,7 @@ impl Document {
         let mut footprint = Footprint::default();
         footprint.before(self, &op);
         let (_, undo) = self.perform_and_refresh(Action::Op(op))?;
+        footprint.add(self, &undo);
         // The step is taken back in order, newest change first.
         if let Some(latest) = self.undo_steps.last_mut() {
             latest.actions.insert(0, undo);

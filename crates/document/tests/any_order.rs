@@ -7,6 +7,8 @@
 mod common;
 #[path = "any_order/content.rs"]
 mod content;
+#[path = "any_order/mixer.rs"]
+mod mixer;
 
 use common::*;
 use document::{Document, NewStaff, NewTrack, Op, PointAt, SectionText, StepKind, TrackProperty};
@@ -51,8 +53,8 @@ fn document() -> Document {
     };
     document.apply(add).unwrap();
     let track = document.score().tracks[0].id;
-    let insert = InsertSpec {
-        id: 0,
+    let insert = |id| InsertSpec {
+        id,
         plugin_key: "builtin:amp".into(),
         name: "Amp".into(),
         bypass: false,
@@ -71,7 +73,11 @@ fn document() -> Document {
         },
         Op::SetChain {
             track: Some(track),
-            inserts: vec![insert.clone(), insert],
+            inserts: vec![insert(1), insert(2)],
+        },
+        Op::SetChain {
+            track: None,
+            inserts: Vec::new(),
         },
     ] {
         document.apply_untracked(op).unwrap();
@@ -286,10 +292,10 @@ fn levels(score: &Score, volume_db: Option<f32>, pan: Option<f32>) -> Op {
     }
 }
 
-fn amp_gain(score: &Score, amp_index: u16) -> Op {
+fn amp_gain(score: &Score, insert: u64) -> Op {
     Op::SetAmp {
         track: Some(guitar(score)),
-        amp: amp_index,
+        insert,
         settings: amp(7.0),
     }
 }
@@ -617,7 +623,7 @@ fn steps_that_build_on_another_go_with_it() {
             |s| amp_gain(s, 1),
             |s| Op::SetAmp {
                 track: Some(guitar(s)),
-                amp: 1,
+                insert: 1,
                 settings: amp(3.0),
             },
         ),
@@ -746,7 +752,7 @@ fn steps_that_stand_alone_stay() {
             |s| levels(s, Some(-3.0), None),
             |s| levels(s, None, Some(0.5)),
         ),
-        ("two amps", |s| amp_gain(s, 0), |s| amp_gain(s, 1)),
+        ("two amps", |s| amp_gain(s, 1), |s| amp_gain(s, 2)),
         (
             "a volume and a note",
             |s| levels(s, Some(-3.0), None),

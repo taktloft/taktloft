@@ -150,7 +150,21 @@ impl Session {
             // There is no "automatic" to choose (#482): the default is one of the sounds.
             return Err("choose a sound".into());
         }
+        self.note_instrument(score, track);
         self.change_sound(score, track, choice)
+    }
+
+    /// Remembers what is set in the instrument plugin of `track`, which is about to go.
+    fn note_instrument(&mut self, score: &Score, track: usize) {
+        let Some((player, t)) = self.player.as_ref().zip(score.tracks.get(track)) else {
+            return;
+        };
+        if player.inserts().instrument(track, &[]).is_some()
+            && let Some(last) =
+                (player.inserts().export_instruments().into_iter()).find(|s| s.track == track)
+        {
+            self.left.note_sound(t.id, last);
+        }
     }
 
     /// [`Session::set_track_sound`], which also takes [`SoundChoice::Auto`] (the track plays
@@ -271,11 +285,15 @@ impl Session {
             if now == target {
                 continue;
             }
+            let id = score.tracks[track].id;
+            self.note_instrument(score, track);
             let done = match want {
                 // Plugins come back with their saved state (the blob of the song's mixer).
                 Some(sound) if matches!(sound.choice, SoundChoice::Plugin(_)) => {
                     self.pause();
-                    self.restore_sounds(score, vec![sound.clone()]);
+                    let mut sound = sound.clone();
+                    self.left.recall_sound(id, &mut sound);
+                    self.restore_sounds(score, vec![sound]);
                     true
                 }
                 _ => self.change_sound(score, track, target).is_ok(),

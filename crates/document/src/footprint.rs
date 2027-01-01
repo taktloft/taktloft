@@ -15,6 +15,7 @@ use model::{
 };
 
 use crate::codec::{self, StoredLane};
+use crate::mixsteps::Route;
 use crate::ops::{Action, BeatRef, NoteRef, Op, TrackProperty, VoiceRef};
 use crate::order::List;
 use crate::{Document, patch};
@@ -69,7 +70,15 @@ enum Key {
     Volume(Option<Id>),
     Pan(Option<Id>),
     Chain(Option<Id>),
-    Amp(Option<Id>, u16),
+    /// The order of a chain.
+    ChainOrder(Option<Id>),
+    Insert(u64),
+    Bypass(u64),
+    Amp(u64),
+    /// A bus of the mixer, or an output of an instrument, as the routing names it.
+    Bus(String),
+    /// Where a strip goes: it has one output.
+    Output(String),
     /// A setting of the routing, by its key.
     Route(String),
     Sound(Id),
@@ -391,6 +400,37 @@ impl Footprint {
     fn channel(&mut self, track: Option<Id>) {
         if let Some(track) = track {
             self.rely(Key::Track(track));
+        }
+    }
+
+    fn chain(&mut self, track: Option<Id>) {
+        self.channel(track);
+        self.rely(Key::Chain(track));
+        self.rely(Key::ChainOrder(track));
+    }
+
+    /// Setting `key` of the routing to `value`, or removing it.
+    fn route(&mut self, key: &str, value: Option<&str>) {
+        self.change(Key::Route(key.to_string()));
+        for track in model::Mixer::route_tracks(key) {
+            self.rely(Key::Track(track));
+        }
+        let Some(route) = Route::parse(key) else {
+            return;
+        };
+        for strip in route.strips() {
+            self.rely(Key::Bus(strip.to_string()));
+        }
+        if let Some(insert) = route.insert() {
+            self.rely(Key::Insert(insert));
+        }
+        match (route.item, route.field, value) {
+            // It comes or goes: whichever way, one of the two ways is this.
+            ("bus", "name", None) => self.change(Key::Bus(route.strip.to_string())),
+            ("send", "group", Some("true")) => {
+                self.change(Key::Output(route.strip.to_string()));
+            }
+            _ => {}
         }
     }
 
@@ -720,18 +760,42 @@ impl Footprint {
                 self.change(Key::Chain(*track));
             }
             Op::SetRouting { entries } => {
-                for (key, _) in entries {
-                    self.change(Key::Route(key.clone()));
+                for (key, value) in entries {
+                    self.route(key, value.as_deref());
                 }
             }
             Op::SetSound { track, .. } => {
                 self.rely(Key::Track(*track));
                 self.change(Key::Sound(*track));
             }
-            Op::SetAmp { track, amp, .. } => {
-                self.channel(*track);
-                self.rely(Key::Chain(*track));
-                self.change(Key::Amp(*track, *amp));
+            Op::PutInsert { track, insert, .. } => {
+                self.chain(*track);
+                self.change(Key::Insert(insert.id));
+                if let Some(slot) = insert
+                    .bus()
+                    .and_then(|bus| bus.checked_sub(model::BUS_BASE))
+                {
+                    self.rely(Key::Bus(format!("b:{slot}")));
+                }
+            }
+            Op::RemoveInsert { track, insert } => {
+                self.chain(*track);
+                self.change(Key::Insert(*insert));
+            }
+            Op::MoveInsert { track, insert, .. } => {
+                self.chain(*track);
+                self.rely(Key::Insert(*insert));
+                self.change(Key::ChainOrder(*track));
+            }
+            Op::SetBypass { track, insert, .. } => {
+                self.chain(*track);
+                self.rely(Key::Insert(*insert));
+                self.change(Key::Bypass(*insert));
+            }
+            Op::SetAmp { track, insert, .. } => {
+                self.chain(*track);
+                self.rely(Key::Insert(*insert));
+                self.change(Key::Amp(*insert));
             }
             Op::SetStyle { field, .. } => self.change(Key::Style(*field)),
             // What takes these back names all there is: what came, or what was replaced.

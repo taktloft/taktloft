@@ -52,11 +52,21 @@ impl Workspace {
         }
     }
 
-    /// The score and the plugin states of its sounds, for [`Session::sync_sounds`].
-    pub fn mixer_for_player(&self) -> (model::Score, HashMap<model::BlobHash, Vec<u8>>) {
+    /// The score and the plugin states that [`Session::sync_sounds`] and
+    /// [`Session::sync_mixer`] need for `changes`.
+    pub fn mixer_for_player(
+        &self,
+        changes: &engine::MixerChanges,
+    ) -> (model::Score, HashMap<model::BlobHash, Vec<u8>>) {
         let score = self.engine.document().score().clone();
-        let states = score.mixer.sounds.iter().filter_map(|(_, s)| s.state);
-        let blobs = states
+        let sounds = (score.mixer.sounds.iter())
+            .filter(|(track, _)| changes.sounds.contains(track))
+            .filter_map(|(_, s)| s.state);
+        let inserts = (score.mixer.chains.iter())
+            .filter(|(track, _)| changes.chains.contains(track))
+            .flat_map(|(_, chain)| chain.iter().filter_map(|i| i.state));
+        let blobs = sounds
+            .chain(inserts)
             .filter_map(|hash| Some((hash, self.engine.blob(&hash)?.as_ref().clone())))
             .collect();
         (score, blobs)
@@ -78,6 +88,19 @@ impl Workspace {
         let (mixer, blobs) = player::saved::to_mixer(self.engine.document().score(), settings);
         if let Err(error) = self.engine.set_song_state(&mixer, blobs, true) {
             eprintln!("storing the mixer in the new way: {error}");
+        }
+    }
+
+    /// Writes what the user changed in the player into the song, as an undo step as far as undo
+    /// takes it back (#867). Answers with the step's number, if it made one.
+    pub fn take_player_step(&mut self, changed: &SavedSong) -> Option<u64> {
+        let (mixer, blobs) = player::saved::to_mixer(self.engine.document().score(), changed);
+        match self.engine.set_song_state_as_step(&mixer, blobs) {
+            Ok(step) => step,
+            Err(error) => {
+                eprintln!("saving the mixer into the song: {error}");
+                None
+            }
         }
     }
 

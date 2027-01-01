@@ -501,13 +501,24 @@ impl App {
     /// tracks the player knows, and no undo has just changed its mixer (this would undo the
     /// undo); otherwise the player tells them again after it has followed.
     fn write_settings(&self, session: &mut player::Session, changed: &player::SavedSong) -> bool {
+        self.write_with(session, |song| {
+            song.take_player_changes(changed);
+        })
+    }
+
+    /// [`App::write_settings`] with `write` for the writing.
+    fn write_with(
+        &self,
+        session: &mut player::Session,
+        write: impl FnOnce(&mut Workspace),
+    ) -> bool {
         let written = self.with_song(|song| {
             let tracks = &song.engine.document().score().tracks;
             let same = lock(&self.in_player).as_deref() == Some(song.id())
                 && tracks.iter().map(|t| &t.id).eq(session.known_tracks())
                 && !song.engine.mixer_changed();
             if same {
-                song.take_player_changes(changed);
+                write(song);
             }
             same
         });
@@ -619,7 +630,8 @@ impl App {
                     return Step::Tracks(Box::new(song.for_player()));
                 }
                 if let Some(changes) = song.engine.take_mixer_changed() {
-                    return Step::Mixer(changes, Box::new(song.mixer_for_player()));
+                    let song = Box::new(song.mixer_for_player(&changes));
+                    return Step::Mixer(changes, song);
                 }
                 read(song);
                 Step::Done
@@ -634,8 +646,10 @@ impl App {
                 }
                 Step::Mixer(changes, song) => {
                     let (score, blobs) = *song;
-                    player.sync_sounds(&score, &|hash| blobs.get(hash).cloned(), &changes.sounds);
-                    player.sync_amps(&score, &changes.chains);
+                    let blob = |hash: &model::BlobHash| blobs.get(hash).cloned();
+                    player.sync_sounds(&score, &blob, &changes.sounds);
+                    let saved = player::saved::from_mixer(&score, &blob);
+                    player.sync_mixer(&score, saved, &changes.chains, &changes.routing);
                     player.sync_levels(&score, &changes.levels);
                 }
             }
@@ -780,6 +794,8 @@ pub fn args(pairs: impl IntoIterator<Item = (String, Value)>) -> Map<String, Val
 
 #[cfg(test)]
 mod audition_tests;
+#[cfg(test)]
+mod mixer_undo_tests;
 #[cfg(test)]
 mod sound_tests;
 #[cfg(test)]

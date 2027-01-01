@@ -17,11 +17,26 @@ pub struct MixerChanges {
     pub chains: Vec<Option<model::Id>>,
     /// The tracks (`None`: the master) with another volume or pan (#863).
     pub levels: Vec<Option<model::Id>>,
+    /// The settings of the routing with another value, by key.
+    pub routing: Vec<String>,
 }
 
 /// A channel's volume and pan.
 fn levels(mixer: &model::Mixer, track: Option<model::Id>) -> Option<(f32, f32)> {
     mixer.channel(track).map(|c| (c.volume_db, c.pan))
+}
+
+/// The settings of the routing that differ.
+fn routes(before: &model::Mixer, now: &model::Mixer) -> Vec<String> {
+    let all = before.routing.iter().chain(&now.routing);
+    let mut keys: Vec<String> = all
+        .map(|(key, _)| key)
+        .filter(|key| before.route(key) != now.route(key))
+        .cloned()
+        .collect();
+    keys.sort();
+    keys.dedup();
+    keys
 }
 
 impl Engine {
@@ -136,7 +151,83 @@ impl Engine {
         blobs: Vec<(model::BlobHash, Vec<u8>)>,
         quiet: bool,
     ) -> Result<bool, Error> {
-        use document::Op;
+        self.keep_blobs(blobs);
+        let joined = match self.join_after {
+            Some(after) => self.join_steps(after + 1, mixer)?,
+            None => false,
+        };
+        let written = self.write_rest(mixer)?;
+        self.song_state_written(joined || written, quiet);
+        Ok(joined || written)
+    }
+
+    /// [`Engine::set_song_state`] after the user changed something in the mixer: what undo
+    /// takes back of it becomes one undo step (#867), or a part of the step it is joined to
+    /// ([`Engine::join_mixer_to_next_step`]). Answers with the number of the step made.
+    pub fn set_song_state_as_step(
+        &mut self,
+        mixer: &model::Mixer,
+        blobs: Vec<(model::BlobHash, Vec<u8>)>,
+    ) -> Result<Option<u64>, Error> {
+        if self.join_after.is_some() {
+            self.set_song_state(mixer, blobs, false)?;
+            return Ok(None);
+        }
+        self.record_held_routing();
+        self.keep_blobs(blobs);
+        let steps = self.document.mixer_steps(mixer);
+        let recorded = self.document.steps_recorded();
+        if let Err(error) = self.document.apply_group(steps) {
+            // What the step doesn't have is written below all the same.
+            eprintln!("an undo step of the mixer: {error}");
+        }
+        let made = self.document.steps_recorded() != recorded;
+        let written = self.write_rest(mixer)?;
+        self.song_state_written(made || written, false);
+        Ok(made.then(|| self.document.latest_step()))
+    }
+
+    /// A bus's fader or an input's trim starts to move: what [`Engine::set_song_state`] writes
+    /// of the routing from now on is one undo step, made by [`Engine::record_held_routing`].
+    pub fn hold_routing(&mut self) {
+        if self.held_routing.is_none() {
+            self.held_routing = Some(self.document.score().mixer.routing.clone());
+        }
+    }
+
+    /// The fader was let go. Answers with the number of the step made, or `None` if nothing
+    /// changed.
+    pub fn record_held_routing(&mut self) -> Option<u64> {
+        let before = self.held_routing.take()?;
+        self.document
+            .record_routing(&before)
+            .then(|| self.document.latest_step())
+    }
+
+    fn song_state_written(&mut self, written: bool, quiet: bool) {
+        if !written {
+            return;
+        }
+        self.document.take_changes();
+        self.player_knows_mixer();
+        if quiet {
+            self.flush_journal();
+        } else {
+            self.changed();
+        }
+    }
+
+    /// What undo takes back of the change to `mixer` goes into the undo step `step`, if that is
+    /// the latest.
+    fn join_steps(&mut self, step: u64, mixer: &model::Mixer) -> Result<bool, Error> {
+        let mut joined = false;
+        for op in self.document.mixer_steps(mixer) {
+            joined |= self.document.apply_to_latest_step(step, op)?;
+        }
+        Ok(joined)
+    }
+
+    fn keep_blobs(&mut self, blobs: Vec<(model::BlobHash, Vec<u8>)>) {
         for (hash, data) in blobs {
             if !self.blobs.contains_key(&hash) {
                 let data = std::sync::Arc::new(data);
@@ -146,6 +237,11 @@ impl Engine {
                 self.blobs.insert(hash, data);
             }
         }
+    }
+
+    /// Writes what of `mixer` the document doesn't have, without an undo step.
+    fn write_rest(&mut self, mixer: &model::Mixer) -> Result<bool, Error> {
+        use document::Op;
         let current = self.document.score().mixer.clone();
         // The document keeps the settings of a track that was removed, so that undoing its
         // removal gives them back (#579); `mixer` has none for it, which is no change.
@@ -214,21 +310,7 @@ impl Engine {
             return Ok(false);
         }
         for op in ops {
-            let step = self.join_after.map(|after| after + 1);
-            let joined = match step {
-                Some(step) => self.document.apply_to_latest_step(step, op.clone())?,
-                None => false,
-            };
-            if !joined {
-                self.document.apply_untracked(op)?;
-            }
-        }
-        self.document.take_changes();
-        self.player_knows_mixer();
-        if quiet {
-            self.flush_journal();
-        } else {
-            self.changed();
+            self.document.apply_untracked(op)?;
         }
         Ok(true)
     }
@@ -259,7 +341,7 @@ impl Engine {
 
     /// The sounds, chains and levels that an edit (an undo or a redo) changed since the last
     /// call: the host then gives the player the song's (`player::Session::sync_sounds`,
-    /// `sync_amps`, `sync_levels`).
+    /// `sync_inserts`, `sync_levels`, `sync_routing`).
     /// Only these, so what the player has just changed on other tracks stays (#859).
     pub fn take_mixer_changed(&mut self) -> Option<MixerChanges> {
         if !std::mem::take(&mut self.mixer_changed) {
@@ -283,6 +365,7 @@ impl Engine {
                 .map(|(id, _)| *id)
                 .filter(|id| levels(&before, *id) != levels(now, *id))
                 .collect(),
+            routing: routes(&before, now),
         })
     }
 
@@ -296,37 +379,5 @@ impl Engine {
     /// Whether [`Engine::take_mixer_changed`] has something: the player is still to get it.
     pub fn mixer_changed(&self) -> bool {
         self.mixer_changed
-    }
-
-    /// Turns the knobs of the `amp`-th built-in amp (counting only amps) on the chain of
-    /// `track` (`None`: the master): one undo step (issue #382). Undo and redo change the
-    /// document's mixer; the host then hands the amps' settings to the player
-    /// ([`model::Mixer`], `player::Session::sync_amps`). False if nothing changed.
-    pub fn set_amp(
-        &mut self,
-        track: Option<model::Id>,
-        amp: u16,
-        settings: model::AmpSpec,
-    ) -> Result<bool, Error> {
-        let current = self
-            .document
-            .score()
-            .mixer
-            .chain(track)
-            .iter()
-            .filter_map(|i| i.amp.as_ref())
-            .nth(usize::from(amp));
-        if current.is_none_or(|c| *c == settings) {
-            return Ok(false);
-        }
-        self.document.apply(document::Op::SetAmp {
-            track,
-            amp,
-            settings,
-        })?;
-        self.document.take_changes();
-        self.player_knows_mixer();
-        self.changed();
-        Ok(true)
     }
 }

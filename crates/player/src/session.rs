@@ -16,6 +16,7 @@ mod output;
 mod routing;
 pub(crate) use routing::Console;
 mod sounds;
+mod sync;
 mod tracks;
 
 pub use json::{settings_from, status_json};
@@ -156,6 +157,10 @@ pub struct Session {
     early: Vec<(model::Id, crate::MixUpdate)>,
     /// Amps being previewed (a knob being dragged), with their settings from before.
     previews: Vec<(u64, AmpSettings)>,
+    /// Whether the song was told all settings since it opened ([`Session::take_unsaid`]).
+    said: bool,
+    /// The plugins that were taken out.
+    left: sync::Left,
 }
 
 impl Session {
@@ -206,6 +211,8 @@ impl Session {
             track_ids: Vec::new(),
             early: Vec::new(),
             previews: Vec::new(),
+            said: true,
+            left: Default::default(),
         }
     }
 
@@ -226,6 +233,7 @@ impl Session {
         self.changed = None;
         self.reset_mixer();
         self.kept.clear();
+        self.left = Default::default();
         self.missing.clear();
         self.saved_inserts.clear();
         self.sounds.clear();
@@ -269,6 +277,7 @@ impl Session {
         // What the song says now (and what the amps of a song without settings are migrated
         // to) isn't news to it: only a difference from this is a change.
         self.written = self.settings();
+        self.said = false;
     }
 
     /// All settings, once, if the song opened with some from before #922: the host writes them
@@ -276,6 +285,13 @@ impl Session {
     /// an insert or a single setting of the routing.
     pub fn take_migrated(&mut self) -> Option<SavedSong> {
         std::mem::take(&mut self.migrated).then(|| self.written.clone())
+    }
+
+    /// All settings as they stood when the song opened, once: some of them the song has never
+    /// been told (the amps its tracks got, #382). The host writes them into the song before the
+    /// first undo step of the mixer, which then has only what the user did.
+    pub fn take_unsaid(&mut self) -> Option<SavedSong> {
+        (!std::mem::replace(&mut self.said, true)).then(|| self.written.clone())
     }
 
     /// The settings, if they changed since the last call: for the host to write into the

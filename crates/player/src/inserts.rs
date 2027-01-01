@@ -708,7 +708,6 @@ impl Inserts {
         self.host.open_editors()
     }
 
-    /// Where insert `id` is: its track and position in the chain.
     /// `wanted` if it is an ID of its kind (an amp's or a plugin's) and not taken, else a new one.
     fn free_id(&self, wanted: u64, amp: bool) -> u64 {
         let free = |id: u64| {
@@ -721,6 +720,7 @@ impl Inserts {
         id
     }
 
+    /// Where insert `id` is: its track and position in the chain.
     pub fn find(&self, id: u64) -> Option<(usize, usize)> {
         self.chains
             .iter()

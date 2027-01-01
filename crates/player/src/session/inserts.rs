@@ -285,6 +285,10 @@ impl Session {
     }
 
     pub fn remove_insert(&mut self, id: u64) -> bool {
+        if let Some(player) = &self.player {
+            let last = player.inserts().export_selected(None, Some(id));
+            last.into_iter().for_each(|i| self.left.note_insert(i));
+        }
         let removed = self.player.as_mut().is_some_and(|p| p.remove_insert(id));
         if removed {
             self.unlink(id);
@@ -314,37 +318,18 @@ impl Session {
 
     /// Gives the built-in amp `id` new settings, heard at once. With `save`, they are noted
     /// for the song ([`Session::take_changed`]); without, it is a preview (a knob being
-    /// dragged), saved by the call that ends it. Returns where the amp is: its track
-    /// ([`MASTER`] for the master) and which amp of that chain it is, counting only amps, for
-    /// the host's undo step (`engine::Engine::set_amp`).
-    pub fn set_amp(
-        &mut self,
-        id: u64,
-        settings: AmpSettings,
-        save: bool,
-    ) -> Result<(usize, u16), String> {
+    /// dragged), saved by the call that ends it.
+    pub fn set_amp(&mut self, id: u64, settings: AmpSettings, save: bool) -> Result<(), String> {
         let player = self.player.as_mut().ok_or("no such insert")?;
         let before = player.inserts().amp(id).ok_or("no such insert")?;
         if !save && !self.previews.iter().any(|(p, _)| *p == id) {
             self.previews.push((id, before));
         }
         player.set_amp(id, settings).map_err(|e| e.to_string())?;
-        let place = player
-            .inserts()
-            .find(id)
-            .and_then(|(track, _)| {
-                let ordinal = player
-                    .inserts()
-                    .amps(track)
-                    .iter()
-                    .position(|(a, _)| *a == id)?;
-                Some((track, ordinal as u16))
-            })
-            .ok_or("no such insert")?;
         if save {
             self.save_settings();
         }
-        Ok(place)
+        Ok(())
     }
 
     /// Ends a preview of amp `id` (see [`Session::set_amp`]): it goes back to its settings
@@ -362,55 +347,6 @@ impl Session {
     /// The settings of built-in amp `id`.
     pub fn amp(&self, id: u64) -> Option<AmpSettings> {
         self.player.as_ref()?.inserts().amp(id)
-    }
-
-    /// Brings the built-in amps of `chains` (`None`: the master) to what the song's mixer (after an undo or redo) has: the
-    /// n-th amp of a chain gets the n-th amp's settings there, and amps that the song has
-    /// more or fewer of than the player are added (at their place in the chain) or removed
-    /// (from the end), as when a change of instrument took the amp away or gave it (#523).
-    /// Plugin inserts stay as they are. Returns whether anything changed.
-    pub fn sync_amps(&mut self, score: &Score, chains: &[Option<model::Id>]) -> bool {
-        let Some(player) = &mut self.player else {
-            return false;
-        };
-        let tracks = score.tracks.len();
-        let mut changed = false;
-        let channels = (0..tracks)
-            .map(|t| (t, Some(score.tracks[t].id)))
-            .chain([(MASTER, None)]);
-        for (track, id) in channels.filter(|(_, id)| chains.contains(id)) {
-            // The wanted amps with their place in the chain.
-            let wanted: Vec<(usize, AmpSettings)> = score
-                .mixer
-                .chain(id)
-                .iter()
-                .enumerate()
-                .filter_map(|(at, i)| i.amp.as_ref().map(|a| (at, AmpSettings::from_spec(a))))
-                .collect();
-            let mut have = player.inserts().amps(track);
-            // Too many: the last ones go.
-            while have.len() > wanted.len() {
-                let (amp, _) = have.pop().expect("longer than the wanted amps");
-                changed |= player.remove_insert(amp);
-            }
-            for (n, (at, settings)) in wanted.iter().enumerate() {
-                match have.get(n) {
-                    Some((amp, now)) => {
-                        if now != settings && player.set_amp(*amp, *settings).is_ok() {
-                            changed = true;
-                        }
-                    }
-                    None => {
-                        let index = (*at).min(player.inserts().len(track));
-                        changed |= player.add_amp(tracks, track, index, *settings).is_ok();
-                    }
-                }
-            }
-        }
-        if changed {
-            self.save_settings();
-        }
-        changed
     }
 
     /// Opens (or closes) the plugin's own window.

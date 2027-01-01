@@ -42,7 +42,7 @@ fn amp(preset: &str, gain: f32) -> AmpSpec {
 
 fn amp_insert(preset: &str, gain: f32) -> InsertSpec {
     InsertSpec {
-        id: 0,
+        id: 1,
         plugin_key: "builtin:amp".into(),
         name: "Taktloft Amp".into(),
         bypass: false,
@@ -224,7 +224,7 @@ fn amp_settings_are_undo_steps_of_their_own() {
     assert!(!doc.can_undo());
     doc.apply(Op::SetAmp {
         track,
-        amp: 0,
+        insert: 1,
         settings: amp("high-gain", 8.5),
     })
     .unwrap();
@@ -257,13 +257,13 @@ fn amp_settings_are_undo_steps_of_their_own() {
     .unwrap();
     assert!(doc.score().mixer.has_chain(track));
     assert!(doc.score().mixer.legacy_chains.is_empty());
-    // An amp that is gone: nothing happens, and undo has nothing to take back.
-    doc.apply(Op::SetAmp {
+    // An amp that is gone.
+    let gone = doc.apply(Op::SetAmp {
         track,
-        amp: 0,
+        insert: 1,
         settings: amp("clean", 1.0),
-    })
-    .unwrap();
+    });
+    assert!(gone.is_err());
     assert!(doc.score().mixer.chain(track).is_empty());
     assert_read_model_is_current(&doc);
 }
