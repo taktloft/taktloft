@@ -68,8 +68,8 @@ Tauri CLI; `--version 1.2.3` sets the installers' version, `--no-kit` leaves out
 (~38 MB) into `sounds/` (git-ignored, never committed) and checks its pinned SHA-256; pass a
 local copy as its argument to skip the download. It also fetches the drum kit
 `Taktloft_Rock_Kit.zip` (~16 MB, built by `tools/kitbuild`, ADR 0006) from the release asset
-named in the script with `gh` (logged in, or with `GH_TOKEN`; any token reads this public repository), or copies the file
-named in `TAKTLOFT_KIT_SOURCE`, and checks its pinned SHA-256; `--no-kit` skips it. Then it runs the Tauri CLI with
+named in the script (a plain download, no account needed), or copies the file named in
+`TAKTLOFT_KIT_SOURCE`, and checks its pinned SHA-256; `--no-kit` skips it. Then it runs the Tauri CLI with
 `tauri.bundle.json` merged into `tauri.conf.json`. The bundle settings live in that extra file
 so that a plain `cargo build` doesn't need the SoundFont: `tauri-build` refuses to build when a
 listed resource is missing. The installers carry, as resources, `sounds/MuseScore_General.sf3`,

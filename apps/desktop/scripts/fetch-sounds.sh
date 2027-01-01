@@ -18,9 +18,9 @@
 # With LOCAL_FONT_COPY, that file is copied instead of downloading the SoundFont (same hash).
 # The kit comes from, in this order: the file in sounds/, the file named in
 # TAKTLOFT_KIT_SOURCE (e.g. the output of kitbuild, same hash), the release asset
-# $kit_tag of $kit_repo (needs the GitHub CLI `gh`, logged in or with GH_TOKEN; any token reads this public repository).
+# $kit_tag of $kit_repo (a plain download from this public repository: no `gh`, no token).
 # --no-kit skips the kit with a warning (the app then has no drum sounds of its own).
-# Works in Git Bash on Windows too (curl, gh and sha256sum come with it or are installed).
+# Works in Git Bash on Windows too (curl and sha256sum come with it).
 
 set -euo pipefail
 
@@ -89,10 +89,9 @@ if [ -n "${TAKTLOFT_KIT_SOURCE:-}" ]; then
     cp "$TAKTLOFT_KIT_SOURCE" "$partial"
 else
     echo "Downloading $kit_file from release $kit_tag of $kit_repo"
-    tmp="$(mktemp -d)"
-    gh release download "$kit_tag" --repo "$kit_repo" --pattern "$kit_file" --dir "$tmp"
-    mv "$tmp/$kit_file" "$partial"
-    rmdir "$tmp"
+    # Not `gh release download`: it needs GitHub's GraphQL API, which cloud sessions refuse.
+    curl --fail --location --silent --show-error --retry 3 --output "$partial" \
+        "https://github.com/$kit_repo/releases/download/$kit_tag/$kit_file"
 fi
 if ! matches "$partial" "$kit_sha256"; then
     echo "error: SHA-256 of the drum kit is not $kit_sha256" >&2

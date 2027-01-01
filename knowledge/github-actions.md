@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-31
+updated: 2027-01-01
 area: tooling
 ---
 
@@ -51,36 +51,17 @@ to `main`). We use `actions/upload-artifact` v7.
   reached" is set. **verified**: product usage included docs, 2026-11-16. That an account with
   no payment method simply has its jobs blocked until the next month is the long-standing
   behaviour. **unverified** for the dollar model
-- Our usage, 2026-11-09 to 2026-11-16 (repository created 2026-11-08, private): 102 Linux jobs,
-  792 min (avg 7.8, max 35); 25 Windows jobs, 461 min (avg 18.4, max 57), each job rounded up to
-  the minute. That is $4.75 Linux + about $4.61 Windows of the $12. **verified**: own
-  measurement from the jobs API, 2026-11-16. `on: push` plus `on: pull_request` ran the Linux
-  job twice for every commit on a PR branch, which is why #359 dropped both triggers.
-- **The November allowance ran out on 2026-11-17 at about 00:20 UTC** (the 16th had ~20 PR runs
-  of 6–8 min plus a 15-min release run). From then on every job failed within 2 s with zero
-  steps and no runner name, `--log-failed` found no log, and annotations need a `checks:read`
-  token (fine-grained PATs can't have it). **verified**: own runs, 2026-11-17 (e.g.
-  43989424832), and 2026-12-03: such jobs have an empty `steps` list (runs 46162103620 to
-  46182176824, 2026-11-28). The billing API returns 403 to our fine-grained token, so the cause
-  is inferred from timing and spend, not read from GitHub. **reported**
-- **The allowance was available again in December**: the runs on `main` of 2026-12-02 ran their
-  steps and passed (e.g. 46994871561). **verified**: own runs, 2026-12-03
 
-**Nightly-only CI while the repository was private (#359, 2026-12-03; superseded 2026-12-13)**
+**The private-repository era (condensed 2027-01-01; superseded by going public on 2026-12-12)**
 
-- `ci.yml` ran on a nightly `schedule` and by hand. A `changes` job (no checkout, a few API
-  calls) looked for the newest finished run on `main` whose `linux` job passed or failed **and
-  has steps** (runs API `branch=main&status=completed`, then the jobs API per run) and compared
-  its `head_sha` with the commit being tested: same sha, skip. It stays in `ci.yml` for the
-  nightly run; the job needs `actions: read`. **verified**: ran against our own run history on
-  2026-12-03.
-- **Dead end:** a run's own conclusion doesn't say whether it tested anything (a quiet night
-  concludes `success` with the Linux job skipped; a spent budget concludes `failure` with no
-  steps). Hence the check on the job's steps.
-- Cost then (**unverified** estimate): ≈ $1.60 a month, later measured nearer $4 (one manual
-  run took 20 min Linux and 44 min Windows, #359). Irrelevant now.
-- The first scheduled run did not happen on 2026-12-04 (#359 comment): GitHub gives no
-  guarantee for scheduled runs. Whether it was delayed or dropped was not settled in this note.
+- The $12 allowance ran out on 2026-11-17 after a week with `on: push` plus `on: pull_request`
+  (every commit ran twice). A spent budget shows as jobs that fail within 2 s with no steps, no
+  runner name and no log; it was back in December. **verified**: own runs, 2026-11-17 and
+  2026-12-03. That the cause was the budget is **reported** (inferred; the billing API is refused).
+- CI then ran nightly on `main` only (#359). The gate that skips an unchanged `main` is still in
+  `ci.yml` (job `changes`, needs `actions: read`): a run's conclusion doesn't say whether it
+  tested anything (a quiet night is `success` with the Linux job skipped), so it checks that the
+  job passed or failed **and has steps**. **verified**: own run history, 2026-12-03.
 
 **Public repository (#536, #584, #585; decided 2026-12-13)**
 
@@ -118,6 +99,11 @@ to `main`). We use `actions/upload-artifact` v7.
   run's artifacts and needs `actions: read`; used instead of `actions/download-artifact`
   because its major version matching upload-artifact v7 couldn't be read from this session
   (see dead ends). **unverified**: not run yet
+- Downloading a public repository's release asset needs neither `gh` nor a token:
+  `curl --location https://github.com/<owner>/<repo>/releases/download/<tag>/<file>`.
+  `gh release download` fails in Claude Code cloud sessions with 403 "GitHub GraphQL is not
+  available from Claude Code sessions", so `fetch-sounds.sh` uses the URL (#929).
+  **verified**: own runs in a cloud session, 2027-01-01
 - Artifacts are kept 90 days by default; `retention-days` takes 1 to 90 (the repository setting
   can lower the cap). We use 14 for pull-request builds. **verified**:
   [upload-artifact README and action.yml](https://github.com/actions/upload-artifact), 2026-12-13
@@ -136,8 +122,8 @@ to `main`). We use `actions/upload-artifact` v7.
   the Windows job reported "No cache found." because no run had ever saved one for the current
   `Cargo.lock`. The windows-exe release build of the app took 8 to 9 min cold. **verified**: own
   run logs. Hence a pull request runs only the tests on Windows; clippy runs there
-  on `main` (every merge, #893, and nightly), which saves the cache, the browser tests nightly. How fast a warm Windows run is:
-  **unverified**, not measured yet
+  on `main` (every merge, #893, and nightly), which saves the cache, the browser tests nightly.
+  Warm and cold times since are under #869 below
 - Concurrency: a push to a pull request cancels its running checks
   (`cancel-in-progress` only for `pull_request`); nightly and by-hand runs aren't cancelled.
 - The self-hosted runner (#173) must not be attached to a public repository: any pull request
@@ -325,3 +311,7 @@ to `main`). We use `actions/upload-artifact` v7.
   since 2026-12-13.
 - 2026-12-23: how noisy timing on a shared machine is, for the performance CI (#174). Not
   re-checked: the billing facts, unchecked since 2026-12-13.
+- 2027-01-01: release assets by plain URL, and `gh release download` refused in cloud sessions
+  (#929). Reviewed the whole note: the warm Windows run's "not measured" replaced by a pointer
+  to the #869 measurements, the private-repository usage and nightly-only sections condensed;
+  the billing facts are still unchecked since 2026-12-13.

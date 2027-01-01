@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Taktloft contributors
 # SPDX-License-Identifier: CC-BY-4.0
 title: Undo and redo
-description: Take changes back, also an older one alone, see where they were, and turn off the message that says what was undone.
+description: Take changes back, also an older one alone, see where they were, and turn on a message that says what was undone.
 ---
 
 <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes back the last change, <kbd>Ctrl</kbd>+<kbd>Y</kbd> (or
@@ -33,12 +33,11 @@ A new change empties the redo list.
   panel's fields, such as the title or the capo, work alike. What you had selected in the score
   stays selected.
 
-A ring marks the control, and a message beside it says what was undone, with the old and the new
-value where there is one. Its button takes you back. The message goes with your next key or click,
-or after a few seconds.
+A ring marks the control.
 
-**To turn the message off,** switch off **Say what was undone** in **Settings → General**. The ring
-and the selection stay.
+**To also read what was undone,** switch on **Say what was undone** in **Settings → General**. A
+message at the place of the change names it, with the old and the new value where there is one. Its
+button takes you back. The message goes with your next key or click, or after a few seconds.
 
 ## What is one step
 

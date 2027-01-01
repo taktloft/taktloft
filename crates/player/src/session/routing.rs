@@ -588,6 +588,10 @@ impl Session {
         }
         self.player()?.set_drums(&new.drums);
         new.sort();
+        // What can't be heard goes with its bus: the next one in the slot is another.
+        let gone = |id: usize| is_bus(id) && !new.has(id);
+        self.unheard.parameters.retain(|lane| !gone(lane.track));
+        (self.unheard.sends).retain(|send| !gone(send.from) && !gone(send.to));
         self.console = new;
         Ok(())
     }
