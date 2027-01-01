@@ -119,7 +119,7 @@ track overview.
 - **Page and style…** opens the panel for paper, header and footer, spacing, fonts and what the
   notation shows ([Page and style](/how-to/stylesheet/)).
 - **Tracks:** the list of tracks to show
-  ([Choose which tracks to show](/getting-started/first-song/#choose-which-tracks-to-show)); the
+  ([Choose which tracks to show](/how-to/show-tracks/)); the
   track you click is the one the Track tab shows.
 - **Add track…** ([Add a track](/how-to/add-a-track/)).
 - **Master effects:** the plugins on the master.

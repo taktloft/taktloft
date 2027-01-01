@@ -51,7 +51,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | – | Auf Seitenbreite zoomen (auf Seiten) ([Mehr](/de/getting-started/views/)) |
 | – | Auf die ganze Seite zoomen (auf Seiten) ([Mehr](/de/getting-started/views/)) |
 | <kbd>F</kbd> | Während der Wiedergabe: zurück zum Wiedergabe-Cursor springen und wieder mitscrollen ([Mehr](/de/getting-started/play/)) |
-| <kbd>Strg</kbd>+<kbd>O</kbd> | Einen Song öffnen ([Mehr](/de/getting-started/first-song/)) |
+| <kbd>Strg</kbd>+<kbd>O</kbd> | Einen Song öffnen ([Mehr](/how-to/open-a-song/)) |
 | <kbd>Strg</kbd>+<kbd>S</kbd> | Den Song speichern ([Mehr](/de/how-to/save-and-restore/)) |
 | <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>S</kbd> | Den Song unter einem neuen Namen speichern ([Mehr](/de/how-to/save-and-restore/)) |
 | <kbd>Strg</kbd>+<kbd>P</kbd> | Den Song oder einige seiner Spuren drucken, oder erst die Seiten ansehen ([Mehr](/how-to/print-and-export/)) |

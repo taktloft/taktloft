@@ -85,7 +85,7 @@ broken again. On pages they are as wide as the paper allows, so a zoom changes n
 page. A page takes as many lines as fit, and a line is never split between two pages. If all
 tracks together are higher than a page, the music is drawn smaller, so that a line fits; hide
 some tracks for larger notes
-([Choose which tracks to show](/getting-started/first-song/#choose-which-tracks-to-show)).
+([Choose which tracks to show](/how-to/show-tracks/)).
 
 To put the pages on paper or into a PDF file, press <kbd>Ctrl</kbd>+<kbd>P</kbd>
 ([Print and export](/how-to/print-and-export/)).

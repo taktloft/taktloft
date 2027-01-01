@@ -19,7 +19,7 @@ out for testing.
    installer isn't signed (signing is on the roadmap,
    [#251](https://github.com/taktloft/taktloft/issues/251)).
 3. Start Taktloft from the Start menu. It opens on its
-   [start page](/getting-started/first-song/#the-start-page).
+   [start page](/how-to/open-a-song/#the-start-page).
 
 Taktloft is installed for your user account only, so the setup program doesn't ask for
 administrator rights. It needs the WebView2 runtime, which is part of Windows 10 and 11; if it

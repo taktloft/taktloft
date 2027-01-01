@@ -8,4 +8,4 @@ added: 2026-11-26T16:30
 **Restore last session** (when there is one, naming its songs) and your recent songs, instead
 of the demo song or the last session. Closing the last song brings it back. The last session's
 songs, with their unsaved changes, stay on offer until you restore them
-([the start page](/getting-started/first-song/#the-start-page)).
+([the start page](/how-to/open-a-song/#the-start-page)).
