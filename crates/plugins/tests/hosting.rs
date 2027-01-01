@@ -6,6 +6,9 @@
 //! `TAKTLOFT_TEST_CLAP` (`cargo build -p testplugin`, then copy `libtestplugin.so` to
 //! `Taktloft Test Gain.clap`); without it the tests return at once.
 
+#[path = "common/knobs.rs"]
+mod knobs;
+
 use std::path::PathBuf;
 
 use plugins::{AudioSetup, Format, HostInfo, MainLoop, Plugin, PluginInfo};
@@ -62,6 +65,13 @@ fn the_test_plugin_loads_processes_and_shuts_down() {
     }
     let mut main_loop = MainLoop::new();
     plugin.shutdown(&mut main_loop, Some(processor.into_any()));
+}
+
+#[test]
+fn knobs_turned_in_the_window_are_told_and_set_back() {
+    if let Some(path) = test_plugin() {
+        knobs::are_told_and_set_back(path);
+    }
 }
 
 /// #433: scans on several threads at once corrupted the heap before they took turns.

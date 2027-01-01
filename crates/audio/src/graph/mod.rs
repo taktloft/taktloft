@@ -98,6 +98,8 @@ impl Job for Slot {
                 self.latency = self
                     .latency
                     .saturating_add(insert.processor.latency_frames().unwrap_or(insert.latency));
+            } else {
+                insert.processor.idle();
             }
         }
     }
@@ -634,6 +636,8 @@ impl Graph {
                     let latency = effect.processor.latency_frames();
                     self.delays[1] =
                         self.delays[1].saturating_add(latency.unwrap_or(effect.latency));
+                } else {
+                    effect.processor.idle();
                 }
             }
         }

@@ -75,6 +75,8 @@ enum Key {
     Insert(u64),
     Bypass(u64),
     Amp(u64),
+    /// A knob of a plugin: of an insert, or of a track's sound.
+    Knob(Option<Id>, Option<u64>, u32),
     /// A bus of the mixer, or an output of an instrument, as the routing names it.
     Bus(String),
     /// Where a strip goes: it has one output.
@@ -796,6 +798,27 @@ impl Footprint {
                 self.chain(*track);
                 self.rely(Key::Insert(*insert));
                 self.change(Key::Amp(*insert));
+            }
+            Op::SetKnobs {
+                track,
+                insert,
+                knobs,
+            } => {
+                match insert {
+                    Some(insert) => {
+                        self.chain(*track);
+                        self.rely(Key::Insert(*insert));
+                    }
+                    None => {
+                        self.channel(*track);
+                        if let Some(track) = track {
+                            self.rely(Key::Sound(*track));
+                        }
+                    }
+                }
+                for knob in knobs {
+                    self.change(Key::Knob(*track, *insert, knob.param));
+                }
             }
             Op::SetStyle { field, .. } => self.change(Key::Style(*field)),
             // What takes these back names all there is: what came, or what was replaced.

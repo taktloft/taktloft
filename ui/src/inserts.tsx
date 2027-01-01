@@ -67,7 +67,9 @@ export function createInsertsController(transport: Transport, recorder: Recorder
 
   async function refresh(): Promise<void> {
     try {
-      setState(await transport.inserts());
+      const next = await transport.inserts();
+      setState(next);
+      if (next.step !== undefined) recorder.noted(next.step);
     } catch {
       // Without a player the lists stay empty.
     }

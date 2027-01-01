@@ -30,10 +30,12 @@ pub fn desktop_host() {}
 mod clap;
 mod midi;
 mod scan;
+mod turns;
 mod vst3;
 mod window;
 
 pub use scan::{default_paths, find_bundles, scan};
+pub use turns::Turn;
 pub use window::{WindowId, set_owner as set_editor_owner};
 
 use window::{WindowEvent, Windows};
@@ -218,6 +220,46 @@ impl Plugin {
             Inner::Worker(p) => p.parameters(),
         }
     }
+    /// The knobs turned in the plugin's own window since the last call (#923): each entry is what
+    /// one movement of the hand turned. A movement is over when the knob rests for a moment;
+    /// with `at_once` as soon as nobody holds it. Main thread, after [`MainLoop::run_once`].
+    pub fn take_turns(&mut self, at_once: bool) -> Vec<Vec<Turn>> {
+        let turns = match &mut self.inner {
+            Inner::Vst3(p) => p.take_turns(at_once),
+            Inner::Clap(p) => p.take_turns(at_once),
+            #[cfg(windows)]
+            Inner::Worker(p) => return p.take_turns(at_once),
+        };
+        if turns.is_empty() {
+            return Vec::new();
+        }
+        vec![turns]
+    }
+
+    /// Whether [`Plugin::take_turns`] holds something back that moved just now.
+    pub fn turning(&self) -> bool {
+        match &self.inner {
+            Inner::Vst3(p) => p.turning(),
+            Inner::Clap(p) => p.turning(),
+            #[cfg(windows)]
+            Inner::Worker(p) => p.turning(),
+        }
+    }
+
+    /// Sets a parameter to a value of a [`Turn`]; the window, if it is open, shows it. Main
+    /// thread.
+    pub fn set_parameter(&mut self, id: u32, value: f64) {
+        if !value.is_finite() {
+            return;
+        }
+        match &mut self.inner {
+            Inner::Vst3(p) => p.set_parameter(id, value),
+            Inner::Clap(p) => p.set_parameter(id, value),
+            #[cfg(windows)]
+            Inner::Worker(p) => p.set_parameter(id, value),
+        }
+    }
+
     /// The plugin's state to save with a song, `None` if it has none to save. Main thread.
     pub fn save_state(&mut self) -> Option<Vec<u8>> {
         match &mut self.inner {

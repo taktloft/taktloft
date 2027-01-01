@@ -8,7 +8,7 @@ mod mapping;
 mod wire;
 
 use crate::exchange::{self, Step};
-use crate::{AudioSetup, Error, Format, HostInfo, Inner, Plugin, PluginInfo};
+use crate::{AudioSetup, Error, Format, HostInfo, Inner, Plugin, PluginInfo, Turn};
 use mapping::Mapping;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -43,6 +43,11 @@ const RESTORE: u32 = 6;
 const STOP: u32 = 7;
 const PART: u32 = 9;
 const MORE: u32 = 10;
+const TURNS: u32 = 11;
+const SET: u32 = 12;
+/// What [`mapping::Page::turned`] says: a movement is over, or one is still going on.
+const TURNED: u32 = 1;
+const TURNING: u32 = 2;
 const OK: u32 = 100;
 const FAILED: u32 = 101;
 
@@ -282,6 +287,23 @@ impl Worker {
             .ok()
             .and_then(|d| serde_json::from_slice(&d).ok())
             .unwrap_or_default()
+    }
+    pub fn turning(&self) -> bool {
+        self.process.page.turned.load(Acquire) == TURNING && !self.fault.load(Acquire)
+    }
+    pub fn take_turns(&mut self, at_once: bool) -> Vec<Vec<Turn>> {
+        let turned = self.process.page.turned.load(Acquire);
+        if !(turned == TURNED || at_once && turned == TURNING) || self.fault.load(Acquire) {
+            return Vec::new();
+        }
+        let answer = self.process.call(TURNS, &[at_once.into()]).ok();
+        let turns = answer.and_then(|d| serde_json::from_slice(&d).ok());
+        turns.unwrap_or_default()
+    }
+    pub fn set_parameter(&mut self, id: u32, value: f64) {
+        if let Ok(data) = serde_json::to_vec(&(id, value)) {
+            let _ = self.process.call(SET, &data);
+        }
     }
     pub fn save_state(&mut self) -> Option<Vec<u8>> {
         if let Ok(data) = self.process.call(SAVE, &[])

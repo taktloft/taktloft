@@ -116,9 +116,6 @@
     "expect_used": 1,
     "unwrap_used": 9
   },
-  "crates/player/src/inserts.rs": {
-    "expect_used": 1
-  },
   "crates/player/src/player.rs": {
     "expect_used": 1
   },
@@ -126,7 +123,7 @@
     "unwrap_used": 2
   },
   "crates/plugins/src/vst3/com.rs": {
-    "unwrap_used": 23
+    "unwrap_used": 22
   },
   "crates/plugins/src/vst3/mod.rs": {
     "unwrap_used": 1

@@ -47,6 +47,7 @@ export function installMixing(
       if (answer.step !== undefined) history.made(answer.step, origin);
       return answer;
     },
+    noted: (step) => history.made(step, null),
     moves: (key) => levelSteps.moves({ track: null, field: "routing", key }, 0, history.inHand),
   };
   const pointer = (event: PointerEvent) => levelSteps.pointer(event.type === "pointerdown");

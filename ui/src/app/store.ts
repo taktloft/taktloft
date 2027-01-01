@@ -61,6 +61,8 @@ export interface AppActions {
   setMix(track: number | null, change: MixChange): void;
   /** Runs a change of the mixer that undo can take back (`Recorder.run`). */
   recorded: Recorder["run"];
+  /** A step that was made in a plugin's own window. */
+  noted: Recorder["noted"];
   showTracks(shown: number[] | null): Promise<void>;
   /** Selects a track by putting the cursor on it: the selected track is always the cursor's. */
   selectTrack(track: number): void;

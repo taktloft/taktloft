@@ -150,11 +150,13 @@ exportButton.addEventListener("click", () => void exportWindow.open());
 const inserts = createInsertsController(transport, {
   run: (work, slow) => mixing.recorder.run(work, slow),
   moves: (key) => mixing.recorder.moves(key),
+  noted: (step) => mixing.recorder.noted(step),
 });
 
 const actions: AppActions = {
   setMix: (track, change) => changeMix(track, change),
   recorded: (work, slow) => mixing.recorder.run(work, slow),
+  noted: (step) => mixing.recorder.noted(step),
   showTracks: (shown) => view.showTracks(shown),
   selectTrack: (track) => void selectTrack(app, track),
   togglePlay: () => togglePlay(),

@@ -95,6 +95,7 @@ const CONTROLS: Partial<Record<StepKind, string>> = {
   output: '[data-flow="output"] button, [data-flow="output"] select',
   bypass: ".rack-power, .insert-rack",
   amp: ".rack-name, .insert-rack",
+  knobs: ".rack-instrument .rack-name, .rack-name, .insert-rack",
   moveInsert: ".rack-name, .insert-rack",
   inserts: ".rack-add, .rack-more",
   bus: ".scribble",
@@ -117,6 +118,7 @@ export const IN_MIXER: ReadonlySet<StepKind> = new Set([
   "output",
   "bypass",
   "amp",
+  "knobs",
   "moveInsert",
   "inserts",
   "bus",
@@ -160,6 +162,7 @@ const HOME: Partial<Record<StepKind, { panel: string; tab?: EditTab }>> = {
   output: { panel: "mixer" },
   bypass: { panel: "mixer" },
   amp: { panel: "mixer" },
+  knobs: { panel: "mixer" },
   moveInsert: { panel: "mixer" },
   inserts: { panel: "mixer" },
   bus: { panel: "mixer" },
@@ -184,6 +187,8 @@ export function destination(
   const tempo = replay.kind === "tempo" && origin?.panel === "automation";
   const home = tempo ? { panel: "automation" } : HOME[replay.kind];
   if (!home) return null;
+  // Turned in the plugin's own window, whatever was in hand in Taktloft's.
+  if (replay.kind === "knobs") origin = null;
   if (origin && origin.panel !== SCORE && origin.panel !== "") return { panel: origin.panel, tab: origin.tab, origin };
   return { panel: home.panel, tab: home.tab ?? null, origin: null };
 }

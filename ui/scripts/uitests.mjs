@@ -100,6 +100,7 @@ const TESTS = {
   "ringbreak.mjs": { args: ["--demo"], seconds: 6 },
   "practice.mjs": { args: ["--demo", "--fake-audio"], seconds: 42 },
   "playback.mjs": { args: ["--demo"], seconds: 20 },
+  "pluginknobs.mjs": { own: true, seconds: 15 },
   "pluginoutputs.mjs": { own: true, seconds: 39 },
   "pluginwindows.mjs": { args: ["--demo"], seconds: 10 },
   "printexport.mjs": { args: ["--demo"], seconds: 47 },

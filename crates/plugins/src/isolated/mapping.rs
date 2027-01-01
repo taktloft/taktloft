@@ -34,6 +34,9 @@ pub struct Page {
     pub completed: AtomicU32,
     /// Whether the answer in the page has more parts to come.
     pub more: AtomicU32,
+    /// Whether knobs were turned in the plugin's window ([`super::TURNS`] gets them): 0,
+    /// [`super::TURNED`] or [`super::TURNING`].
+    pub turned: AtomicU32,
     pub packets: [Packet; COUNT],
     payload: [AtomicU32; WORDS],
 }

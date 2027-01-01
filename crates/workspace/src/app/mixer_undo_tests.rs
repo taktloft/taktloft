@@ -221,3 +221,58 @@ fn the_sound_of_a_track_is_one_step_and_the_amps_it_came_with_are_not_part_of_it
     edit(&app, Redo);
     assert_eq!(choice(&app), other);
 }
+
+/// Knobs that the user turned in a plugin's own window, as the plugin tells the player.
+fn turned(app: &Arc<App>, insert: &Value, turns: &[(u32, f64, f64)]) {
+    let track = app.score().unwrap().tracks[1].id;
+    let turns = turns.iter().map(|&(param, from, to)| player::Turn {
+        param,
+        name: format!("Knob {param}"),
+        from,
+        to,
+    });
+    let all = player::Turned {
+        track: Some(track),
+        insert: Some(insert.as_u64().unwrap()),
+        turns: turns.collect(),
+    };
+    lock(&app.player).untaken(vec![all]);
+}
+
+/// #923: whoever asks next hears of the step, and an edit comes after it in the history.
+#[test]
+fn knobs_of_a_plugins_window_are_steps() {
+    let app = app_with_sounds("undo-knobs");
+    let amp = json!({"track": 1, "plugin": "builtin:amp", "preset": "clean"});
+    ask(&app, "insert_add", amp);
+    let id = insert(&app, 1, 0);
+    let steps = kinds(&app);
+    turned(&app, &id, &[(3, 0.0, 0.5)]);
+    for panel in ["inserts", "sounds"] {
+        let answer = ask(&app, panel, json!({}));
+        let step = (panel == "inserts")
+            .then(|| ask(&app, "history", json!({}))["undo"][0]["step"].clone());
+        assert_eq!(answer.get("step"), step.as_ref(), "{panel}");
+    }
+    let history = ask(&app, "history", json!({}));
+    let latest = &history["undo"][0];
+    assert_eq!(latest["kind"], "knobs");
+    assert_eq!(latest["knobs"], json!(["Knob 3"]));
+    assert_eq!(latest["track"], 1);
+    assert_eq!(kinds(&app)[1..], steps);
+
+    // Turned, and an undo before anyone asked: it takes the knob back, not what was before.
+    turned(&app, &id, &[(3, 0.5, 1.0), (4, 0.0, 1.0)]);
+    edit(&app, Undo);
+    let history = ask(&app, "history", json!({}));
+    assert_eq!(history["redo"][0]["kind"], "knobs");
+    assert_eq!(history["redo"][0]["knobs"].as_array().unwrap().len(), 2);
+    assert_eq!(history["undo"][0]["knobs"], json!(["Knob 3"]));
+    assert!(app.with_engine(|engine| engine.is_dirty()).unwrap());
+
+    // Those of an insert that is gone are no step.
+    let count = kinds(&app);
+    turned(&app, &json!(999), &[(3, 0.0, 0.5)]);
+    assert!(ask(&app, "inserts", json!({})).get("step").is_none());
+    assert_eq!(kinds(&app), count);
+}

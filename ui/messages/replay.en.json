@@ -24,6 +24,8 @@
   "replayWhatSound": "sound",
   "replayWhatInserts": "inserts",
   "replayWhatAmp": "amp",
+  "replayWhatKnob": "knob “{name}”",
+  "replayWhatKnobs": "plugin knobs",
   "replayWhatInputGain": "input trim",
   "replayWhatPolarity": "polarity",
   "replayWhatSend": "send",

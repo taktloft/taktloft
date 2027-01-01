@@ -11,6 +11,7 @@ mod chain;
 mod inserts;
 mod json;
 mod kit;
+mod knobs;
 mod mixer;
 mod output;
 mod routing;
@@ -20,6 +21,7 @@ mod sync;
 mod tracks;
 
 pub use json::{settings_from, status_json};
+pub use knobs::{KnobSetting, Turned};
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -164,6 +166,9 @@ pub struct Session {
     said: bool,
     /// The plugins that were taken out.
     left: sync::Left,
+    /// Knobs that the song isn't told yet, and those that wait for their plugin.
+    turned: Vec<Turned>,
+    waiting_knobs: Vec<KnobSetting>,
 }
 
 impl Session {
@@ -217,6 +222,8 @@ impl Session {
             previews: Vec::new(),
             said: true,
             left: Default::default(),
+            turned: Vec::new(),
+            waiting_knobs: Vec::new(),
         }
     }
 
@@ -238,6 +245,8 @@ impl Session {
         self.reset_mixer();
         self.kept.clear();
         self.left = Default::default();
+        self.turned.clear();
+        self.waiting_knobs.clear();
         self.missing.clear();
         self.saved_inserts.clear();
         self.sounds.clear();

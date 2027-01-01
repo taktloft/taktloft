@@ -39,6 +39,7 @@ pub enum StepKind {
     Output,
     Bypass,
     Amp,
+    Knobs,
     MoveInsert,
     Inserts,
     Bus,
@@ -65,7 +66,7 @@ pub enum StepKind {
 }
 
 impl StepKind {
-    pub const ALL: [StepKind; 47] = [
+    pub const ALL: [StepKind; 48] = [
         StepKind::BeatProperties,
         StepKind::Duration,
         StepKind::InsertBeats,
@@ -90,6 +91,7 @@ impl StepKind {
         StepKind::Output,
         StepKind::Bypass,
         StepKind::Amp,
+        StepKind::Knobs,
         StepKind::MoveInsert,
         StepKind::Inserts,
         StepKind::Bus,
@@ -142,6 +144,7 @@ impl StepKind {
             StepKind::Output => "output",
             StepKind::Bypass => "bypass",
             StepKind::Amp => "amp",
+            StepKind::Knobs => "knobs",
             StepKind::MoveInsert => "moveInsert",
             StepKind::Inserts => "inserts",
             StepKind::Bus => "bus",
@@ -224,6 +227,7 @@ impl StepKind {
             Op::SetRouting { entries } => crate::mixsteps::kind_of(entries),
             Op::SetSound { .. } => StepKind::Sound,
             Op::SetAmp { .. } => StepKind::Amp,
+            Op::SetKnobs { .. } => StepKind::Knobs,
             Op::SetStyle { .. } => StepKind::Style,
         }
     }
@@ -283,6 +287,8 @@ pub struct Touched {
     pub inserts: Vec<u64>,
     /// Buses (the player's numbers) that an insert came to.
     pub buses: Vec<usize>,
+    /// The names of the plugin's knobs that were set.
+    pub knobs: Vec<String>,
     /// The strips whose routing changed, as `model::Mixer::routing` names them.
     pub routed: Vec<String>,
 }
@@ -301,6 +307,9 @@ impl Touched {
         self.master |= other.master;
         self.inserts.extend(other.inserts);
         self.buses.extend(other.buses);
+        for name in other.knobs {
+            self.knob(name);
+        }
         self.routed.extend(other.routed);
     }
 
@@ -374,6 +383,12 @@ impl Touched {
     pub(crate) fn add_replaced(&mut self, inverse: &Action) {
         if let Action::PutVoice { voice, beats } = inverse {
             self.replaced.push((*voice, beats.clone()));
+        }
+    }
+
+    fn knob(&mut self, name: String) {
+        if !self.knobs.contains(&name) {
+            self.knobs.push(name);
         }
     }
 
@@ -460,6 +475,17 @@ impl Touched {
                 if track.is_some() {
                     self.channel(*track);
                 }
+            }
+            Op::SetKnobs {
+                track,
+                insert,
+                knobs,
+            } => {
+                self.inserts.extend(insert);
+                if track.is_some() {
+                    self.channel(*track);
+                }
+                knobs.iter().for_each(|k| self.knob(k.name.clone()));
             }
             Op::SetRouting { entries } => self.routed.extend(crate::mixsteps::about(entries)),
             Op::RemoveTempoChange { .. }

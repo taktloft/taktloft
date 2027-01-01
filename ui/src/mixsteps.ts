@@ -12,6 +12,8 @@ export interface Recorder {
   /** Runs a change whose answer names its undo step, if it was one, after the edits that are on
    * their way. `slow` (it loads a plugin): the edits that follow don't wait for it. */
   run<T extends { step?: number }>(work: () => Promise<T>, slow?: boolean): Promise<T>;
+  /** The player's answer names a step that was made elsewhere: in a plugin's own window (#923). */
+  noted(step: number): void;
   /** The setting `key` of the routing is about to move. */
   moves(key: string): void;
 }

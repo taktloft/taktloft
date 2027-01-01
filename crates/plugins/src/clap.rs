@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex, atomic::AtomicU32};
 use std::thread::ThreadId;
 use std::time::{Duration, Instant};
 
-use audio::{Event, EventKind, Processor};
+use audio::Processor;
 use clack_extensions::audio_ports::{
     AudioPortFlags, AudioPortInfoBuffer, AudioPortRescanFlags, HostAudioPorts, HostAudioPortsImpl,
     PluginAudioPorts,
@@ -32,20 +32,20 @@ use clack_extensions::note_ports::{
     NotePortRescanFlags, PluginNotePorts,
 };
 use clack_extensions::params::{
-    HostParams, HostParamsImplMainThread, HostParamsImplShared, ParamClearFlags, ParamRescanFlags,
+    HostParams, HostParamsImplMainThread, HostParamsImplShared, ParamClearFlags, ParamInfoBuffer,
+    ParamInfoFlags, ParamRescanFlags, PluginParams,
 };
 use clack_extensions::state::{HostState, HostStateImpl, PluginState};
 use clack_extensions::thread_check::{HostThreadCheck, HostThreadCheckImpl};
 use clack_extensions::timer::{HostTimer, HostTimerImpl, PluginTimer, TimerId};
-use clack_host::events::Match;
-use clack_host::events::event_types::{
-    MidiEvent, NoteOffEvent, NoteOnEvent, TransportEvent, TransportFlags,
-};
 use clack_host::prelude::*;
 
-use crate::midi;
+mod processor;
+
+use crate::turns::{Edits, Knob, Turn, Watch};
 use crate::window::{WindowId, Windows, no_editor};
 use crate::{AudioSetup, Error, HostInfo as OurHostInfo, Kind, PluginInfo};
+use processor::{ClapProcessor, EDITS, Move, Moves};
 
 #[cfg(unix)]
 use clack_extensions::posix_fd::{FdFlags, HostPosixFd, HostPosixFdImpl, PluginPosixFd};
@@ -136,6 +136,8 @@ struct Shared {
     callback_requested: AtomicBool,
     gui_closed: AtomicBool,
     gui_resize: Mutex<Option<GuiSize>>,
+    /// The plugin has values to tell or to take, also while it doesn't process.
+    flush: Arc<AtomicBool>,
 }
 
 impl<'a> SharedHandler<'a> for Shared {
@@ -185,7 +187,8 @@ impl HostGuiImpl for Shared {
 
 impl HostParamsImplShared for Shared {
     fn request_flush(&self) {
-        // We never stop processing while a plugin is loaded, so its next process call flushes.
+        // Its next process call does it, or while it is bypassed the processor's `idle`.
+        self.flush.store(true, Ordering::Release);
     }
 }
 
@@ -215,6 +218,8 @@ struct MainThread<'a> {
     #[cfg(unix)]
     fds: RefCell<Vec<(i32, FdFlags)>>,
     latency_changed: Cell<bool>,
+    /// The plugin has other values than its knobs are known to have.
+    values_changed: Cell<bool>,
 }
 
 impl<'a> MainThreadHandler<'a> for MainThread<'a> {
@@ -292,7 +297,9 @@ impl HostNotePortsImpl for MainThread<'_> {
 }
 
 impl HostParamsImplMainThread for MainThread<'_> {
-    fn rescan(&self, _flags: ParamRescanFlags) {}
+    fn rescan(&self, _flags: ParamRescanFlags) {
+        self.values_changed.set(true);
+    }
 
     fn clear(&self, _param_id: ClapId, _flags: ParamClearFlags) {}
 }
@@ -317,6 +324,13 @@ pub(crate) struct ClapPlugin {
     gui: Option<PluginGui>,
     timer: Option<PluginTimer>,
     state: Option<PluginState>,
+    params: Option<PluginParams>,
+    watch: Watch,
+    edits: Edits,
+    /// What the plugin says about its knobs while it processes.
+    moves: rtrb::Consumer<Move>,
+    /// [`Shared::flush`].
+    flush: Arc<AtomicBool>,
     #[cfg(unix)]
     posix_fd: Option<PluginPosixFd>,
     editor: Option<Editor>,
@@ -393,6 +407,7 @@ impl ClapPlugin {
         let id = CString::new(info.id.as_str()).map_err(err)?;
         let name = info.name.clone();
         let main_thread = std::thread::current().id();
+        let flush = Arc::new(AtomicBool::new(false));
         let mut instance = PluginInstance::<Host>::new(
             |_| Shared {
                 name: name.clone(),
@@ -400,6 +415,7 @@ impl ClapPlugin {
                 callback_requested: AtomicBool::new(false),
                 gui_closed: AtomicBool::new(false),
                 gui_resize: Mutex::new(None),
+                flush: flush.clone(),
             },
             |shared| MainThread {
                 shared,
@@ -409,6 +425,7 @@ impl ClapPlugin {
                 #[cfg(unix)]
                 fds: RefCell::new(Vec::new()),
                 latency_changed: Cell::new(false),
+                values_changed: Cell::new(false),
             },
             &entry,
             &id,
@@ -432,6 +449,10 @@ impl ClapPlugin {
         #[cfg(unix)]
         let posix_fd: Option<PluginPosixFd> =
             instance.access_handler(|h| h.plugin.get().and_then(|p| p.get_extension()));
+
+        let params = instance.access_handler(|h| h.plugin.get().and_then(|p| p.get_extension()));
+        let (edits, edits_in) = rtrb::RingBuffer::new(EDITS);
+        let (moves_out, moves) = rtrb::RingBuffer::new(4096);
 
         let inputs = audio_ports(&mut instance, true);
         let outputs = audio_ports(&mut instance, false);
@@ -505,10 +526,14 @@ impl ClapPlugin {
             ranged: 0,
             bent: 0,
             pedal: 0,
-            rest: midi::Rest::default(),
+            rest: crate::midi::Rest::default(),
             held: [0; 16],
             steady_time: 0,
             transport: None,
+            edits: edits_in,
+            moves: Moves(moves_out),
+            params,
+            flush: flush.clone(),
         };
         let plugin = ClapPlugin {
             instance,
@@ -517,6 +542,11 @@ impl ClapPlugin {
             gui,
             timer,
             state,
+            params,
+            watch: Watch::default(),
+            edits: Edits::new(edits),
+            moves,
+            flush,
             #[cfg(unix)]
             posix_fd,
             editor: None,
@@ -557,10 +587,71 @@ impl ClapPlugin {
         let Some(state) = self.state else {
             return false;
         };
+        self.watch.host_sets(None, 0.0, Instant::now());
+        self.instance.access_handler(|h| h.values_changed.set(true));
         let mut reader = bytes;
         state
             .load(&self.instance.plugin_handle(), &mut reader)
             .is_ok()
+    }
+
+    /// What a hand can turn in the editor, with the values now.
+    fn knobs(&mut self) -> Vec<Knob> {
+        let Some(params) = self.params else {
+            return Vec::new();
+        };
+        let plugin = &self.instance.plugin_handle();
+        let mut buffer = ParamInfoBuffer::new();
+        let hidden = ParamInfoFlags::IS_READONLY | ParamInfoFlags::IS_HIDDEN;
+        (0..params.count(plugin).min(65536))
+            .filter_map(|index| {
+                let info = params.get_info(plugin, index, &mut buffer)?;
+                if info.flags.intersects(hidden) {
+                    return None;
+                }
+                let name = String::from_utf8_lossy(info.name).into_owned();
+                let value = params.get_value(plugin, info.id)?;
+                Some((info.id.get(), name, value))
+            })
+            .collect()
+    }
+
+    /// The knobs turned in the editor that rest now.
+    pub(crate) fn take_turns(&mut self, at_once: bool) -> Vec<Turn> {
+        self.watch.take(Instant::now(), at_once)
+    }
+
+    pub(crate) fn turning(&self) -> bool {
+        !self.watch.rests()
+    }
+
+    /// Reaches the plugin with the next block, as CLAP has it.
+    pub(crate) fn set_parameter(&mut self, id: u32, value: f64) {
+        self.watch.host_sets(Some(id), value, Instant::now());
+        self.edits.send(id, value);
+    }
+
+    /// Follows the knobs: what the plugin said about them since the last call.
+    fn watch_knobs(&mut self) {
+        self.edits.send_late();
+        if self.watch.is_open() {
+            // Not every plugin asks for it when a knob is turned.
+            self.flush.store(true, Ordering::Release);
+        }
+        let now = Instant::now();
+        while let Ok(knob) = self.moves.pop() {
+            match knob {
+                Move::Begin(id) => self.watch.begin(id, now),
+                Move::Value(id, value) => self.watch.change(id, value, now),
+                Move::End(id) => self.watch.end(id, now),
+            }
+        }
+        // Not while a knob moves, whose value before is still needed.
+        let changed = |h: &MainThread<'_>| h.values_changed.replace(false);
+        if self.watch.is_open() && self.watch.rests() && self.instance.access_handler(changed) {
+            let knobs = self.knobs();
+            self.watch.know(knobs);
+        }
     }
 
     pub(crate) fn editor_window(&self) -> Option<WindowId> {
@@ -578,6 +669,16 @@ impl ClapPlugin {
     }
 
     pub(crate) fn open_editor(&mut self, windows: &mut Windows) -> Result<(), Error> {
+        let open = self.editor_is_open();
+        self.show_editor(windows)?;
+        if !open {
+            let knobs = self.knobs();
+            self.watch.open(knobs);
+        }
+        Ok(())
+    }
+
+    fn show_editor(&mut self, windows: &mut Windows) -> Result<(), Error> {
         if let Some(editor) = &self.editor {
             // Open already, perhaps behind other windows: to the front.
             if let Some(window) = editor.window {
@@ -652,6 +753,7 @@ impl ClapPlugin {
         let Some(editor) = self.editor.take() else {
             return;
         };
+        self.watch.close();
         if let Some(gui) = self.gui {
             gui.destroy(&self.instance.plugin_handle());
         }
@@ -703,6 +805,7 @@ impl ClapPlugin {
             self.instance.call_on_main_thread_callback();
         }
         self.tick_timers();
+        self.watch_knobs();
         let resize = self
             .instance
             .access_shared_handler(|s| s.gui_resize.lock().unwrap().take());
@@ -770,292 +873,5 @@ impl ClapPlugin {
             self.instance.deactivate(stopped);
         }
         // Otherwise `PluginInstance`'s drop deactivates and destroys the plugin.
-    }
-}
-
-// ---------------------------------------------------------------------------------------
-// Audio-thread side
-
-struct ClapProcessor {
-    latency: Arc<AtomicU32>,
-    name: String,
-    processor: PluginAudioProcessor<Host>,
-    input_ports: AudioPorts,
-    output_ports: AudioPorts,
-    /// Port → channel → samples, each `max_frames` long.
-    inputs: Vec<Vec<Vec<f32>>>,
-    pairs: crate::OutputPairs,
-    outputs: Vec<Vec<Vec<f32>>>,
-    main_in: Option<usize>,
-    aux: Option<usize>,
-    keyed: bool,
-    main_out: Option<usize>,
-    events: EventBuffer,
-    notes: Option<(u16, bool)>,
-    /// The note port takes MIDI, which pitch bend, expression and the pedal are sent as.
-    midi: bool,
-    /// Channels whose pitch-bend range was set (RPN 0) already.
-    ranged: u16,
-    /// Channels with a bend or expression other than the rest value.
-    bent: u16,
-    /// Channels whose sustain pedal is down.
-    pedal: u16,
-    rest: midi::Rest,
-    /// Held keys per channel, for all-notes-off.
-    held: [u128; 16],
-    steady_time: u64,
-    transport: Option<TransportEvent>,
-}
-
-impl ClapProcessor {
-    fn push_event(&mut self, event: &Event) {
-        let Some((port, clap)) = self.notes else {
-            return;
-        };
-        let time = event.frame;
-        if self.midi {
-            for channel in self.rest.before(&event.kind) {
-                let m = midi::expression_message(channel, 1.0);
-                self.events.push(&MidiEvent::new(time, port, m));
-            }
-        }
-        match event.kind {
-            EventKind::NoteOn {
-                channel,
-                key,
-                velocity,
-            } => {
-                self.held[usize::from(channel & 15)] |= 1 << (key & 127);
-                if clap {
-                    let pckn = Pckn::new(port, u16::from(channel), u16::from(key), Match::All);
-                    self.events
-                        .push(&NoteOnEvent::new(time, pckn, f64::from(velocity)));
-                } else {
-                    let v = (velocity * 127.0).round().clamp(1.0, 127.0) as u8;
-                    self.events
-                        .push(&MidiEvent::new(time, port, [0x90 | (channel & 15), key, v]));
-                }
-            }
-            EventKind::NoteOff { channel, key } => {
-                self.held[usize::from(channel & 15)] &= !(1 << (key & 127));
-                self.note_off(time, port, clap, channel, key);
-            }
-            EventKind::AllNotesOff => {
-                for channel in 0..16u8 {
-                    let mut keys = std::mem::take(&mut self.held[usize::from(channel)]);
-                    while keys != 0 {
-                        let key = keys.trailing_zeros() as u8;
-                        keys &= keys - 1;
-                        self.note_off(time, port, clap, channel, key);
-                    }
-                }
-                // Notes stopped while bent or faded must not leave the channel that way.
-                if self.midi {
-                    let pedal = std::mem::take(&mut self.pedal);
-                    for channel in (0..16u8).filter(|c| pedal & (1 << c) != 0) {
-                        let m = midi::sustain_message(channel, false);
-                        self.events.push(&MidiEvent::new(time, port, m));
-                    }
-                    let bent = std::mem::take(&mut self.bent);
-                    for channel in (0..16u8).filter(|c| bent & (1 << c) != 0) {
-                        for m in [
-                            midi::bend_message(channel, 0.0),
-                            midi::expression_message(channel, 1.0),
-                        ] {
-                            self.events.push(&MidiEvent::new(time, port, m));
-                        }
-                    }
-                }
-            }
-            EventKind::PitchBend { channel, semitones } => {
-                if !self.midi {
-                    return;
-                }
-                let bit = 1 << (channel & 15);
-                if self.ranged & bit == 0 {
-                    // The plugin bends over its own default range until told ours.
-                    self.ranged |= bit;
-                    for m in midi::bend_range_messages(channel) {
-                        self.events.push(&MidiEvent::new(time, port, m));
-                    }
-                }
-                self.bent |= bit;
-                self.events.push(&MidiEvent::new(
-                    time,
-                    port,
-                    midi::bend_message(channel, semitones),
-                ));
-            }
-            EventKind::Expression { channel, value } => {
-                if self.midi {
-                    self.bent |= 1 << (channel & 15);
-                    self.events.push(&MidiEvent::new(
-                        time,
-                        port,
-                        midi::expression_message(channel, value),
-                    ));
-                }
-            }
-            EventKind::Sustain { channel, on } => {
-                if self.midi {
-                    let bit = 1 << (channel & 15);
-                    self.pedal = if on {
-                        self.pedal | bit
-                    } else {
-                        self.pedal & !bit
-                    };
-                    let m = midi::sustain_message(channel, on);
-                    self.events.push(&MidiEvent::new(time, port, m));
-                }
-            }
-            // Built-in instruments' own events.
-            EventKind::Action { .. } | EventKind::Preset { .. } => {}
-        }
-    }
-
-    fn note_off(&mut self, time: u32, port: u16, clap: bool, channel: u8, key: u8) {
-        if clap {
-            let pckn = Pckn::new(port, u16::from(channel), u16::from(key), Match::All);
-            self.events.push(&NoteOffEvent::new(time, pckn, 0.0));
-        } else {
-            self.events
-                .push(&MidiEvent::new(time, port, [0x80 | (channel & 15), key, 0]));
-        }
-    }
-}
-
-impl Processor for ClapProcessor {
-    fn mono_outputs(&self) -> u64 {
-        self.pairs.mono_outputs(self.main_out, &self.outputs)
-    }
-    fn output_names(&self) -> &[String] {
-        &self.pairs.names
-    }
-    fn output(&self, i: usize) -> Option<(&[f32], &[f32])> {
-        self.pairs.read(i, &self.outputs)
-    }
-    fn has_sidechain(&self) -> bool {
-        self.aux.is_some()
-    }
-    fn sidechain(&mut self, l: &[f32], r: &[f32]) {
-        if let Some(port) = self.aux.and_then(|i| self.inputs.get_mut(i)) {
-            if port.len() == 1 {
-                for ((dst, a), b) in port[0].iter_mut().zip(l).zip(r) {
-                    *dst = (*a + *b) * 0.5;
-                }
-            } else if port.len() == 2 {
-                port[0][..l.len()].copy_from_slice(l);
-                port[1][..r.len()].copy_from_slice(r);
-            }
-            self.keyed = true;
-        }
-    }
-    fn set_transport(&mut self, t: audio::Transport) {
-        use TransportFlags as F;
-        let mut flags =
-            F::HAS_TEMPO | F::HAS_BEATS_TIMELINE | F::HAS_SECONDS_TIMELINE | F::HAS_TIME_SIGNATURE;
-        flags.set(F::IS_PLAYING, t.playing);
-        flags.set(F::IS_LOOP_ACTIVE, t.loop_beats[1] > t.loop_beats[0]);
-        self.transport = Some(TransportEvent {
-            header: Default::default(),
-            flags,
-            tempo: t.bpm,
-            tempo_inc: 0.,
-            song_pos_beats: t.beats.into(),
-            song_pos_seconds: t.seconds.into(),
-            loop_start_beats: t.loop_beats[0].into(),
-            loop_end_beats: t.loop_beats[1].into(),
-            loop_start_seconds: t.loop_seconds[0].into(),
-            loop_end_seconds: t.loop_seconds[1].into(),
-            bar_start: t.bar_start.into(),
-            bar_number: t.bar,
-            time_signature_numerator: t.numerator.into(),
-            time_signature_denominator: t.denominator.into(),
-        });
-    }
-    fn latency_frames(&self) -> Option<u32> {
-        Some(self.latency.load(Ordering::Relaxed))
-    }
-    fn name(&self) -> &str {
-        &self.name
-    }
-
-    fn start(&mut self) {
-        let _ = self.processor.ensure_processing_started();
-    }
-
-    fn process(&mut self, events: &[Event], left: &mut [f32], right: &mut [f32]) {
-        let n = left.len();
-        self.pairs.clear(&mut self.outputs, n);
-        let keyed = std::mem::take(&mut self.keyed);
-        for (p, port) in self.inputs.iter_mut().enumerate() {
-            if keyed && Some(p) == self.aux {
-                continue;
-            }
-            for (c, channel) in port.iter_mut().enumerate() {
-                let buf = &mut channel[..n];
-                match (Some(p) == self.main_in, c) {
-                    (true, 0) => buf.copy_from_slice(left),
-                    (true, 1) => buf.copy_from_slice(right),
-                    _ => buf.fill(0.0),
-                }
-            }
-        }
-        self.events.clear();
-        for event in events {
-            self.push_event(event);
-        }
-        let Ok(started) = self.processor.ensure_processing_started() else {
-            return;
-        };
-        let ins = self
-            .input_ports
-            .with_input_buffers(self.inputs.iter_mut().map(|port| AudioPortBuffer {
-                latency: 0,
-                channels: AudioPortBufferType::f32_input_only(port.iter_mut().map(|c| {
-                    InputChannel {
-                        buffer: &mut c[..n],
-                        is_constant: false,
-                    }
-                })),
-            }));
-        let mut outs = self
-            .output_ports
-            .with_output_buffers(self.outputs.iter_mut().map(|port| AudioPortBuffer {
-                latency: 0,
-                channels: AudioPortBufferType::f32_output_only(
-                    port.iter_mut().map(|c| &mut c[..n]),
-                ),
-            }));
-        let result = started.process(
-            &ins,
-            &mut outs,
-            &InputEvents::from_buffer(&self.events),
-            &mut OutputEvents::void(),
-            Some(self.steady_time),
-            self.transport.as_ref(),
-        );
-        self.pairs.valid = result.is_ok();
-        self.steady_time += n as u64;
-        let Some(main) = self.main_out.and_then(|m| self.outputs.get(m)) else {
-            left.fill(0.0);
-            right.fill(0.0);
-            return;
-        };
-        if result.is_err() || main.is_empty() {
-            left.fill(0.0);
-            right.fill(0.0);
-            return;
-        }
-        left.copy_from_slice(&main[0][..n]);
-        right.copy_from_slice(&main[main.len().min(2) - 1][..n]);
-    }
-
-    fn stop(&mut self) {
-        let _ = self.processor.stop_processing();
-    }
-
-    fn into_any(self: Box<Self>) -> Box<dyn Any + Send> {
-        self
     }
 }

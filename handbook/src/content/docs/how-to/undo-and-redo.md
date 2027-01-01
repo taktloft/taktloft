@@ -29,9 +29,9 @@ A new change empties the redo list.
   are gone, the cursor goes to where they were. A hidden track is shown again.
 - **A setting:** the panel you changed it in comes up, also if you closed it, with that control in
   focus. A volume or pan is shown on the control you used: beside the track's name, in the track
-  overview, in the mixer or in the Edit panel. An effect is shown in its channel's list. The Edit
-  panel's fields, such as the title or the capo, work alike. What you had selected in the score
-  stays selected.
+  overview, in the mixer or in the Edit panel. An effect, or a knob of a plugin, is shown in its
+  channel's list. The Edit panel's fields, such as the title or the capo, work alike. What you had
+  selected in the score stays selected.
 
 A ring marks the control.
 
@@ -47,8 +47,10 @@ button takes you back. The message goes with your next key or click, or after a 
 - Every other change in the mixer is one step: an effect you add, remove, move or bypass, a track's
   sound, a send, an output, a bus. **What you removed comes back as it was:** a plugin at its old
   place with its settings, a bus with its sends and effects.
+- A knob you turn in a plugin's own window is one step when you let it go, and the list names it.
+  Undo sets it back in the plugin, and the plugin's other knobs stay. Changes the plugin doesn't
+  report to Taktloft aren't steps: in many plugins that is a preset chosen from the plugin's own menu.
 - Each song has a history of its own. It goes when you close the song; the place of a change in a
   panel is known until you close the window.
 
-Mute and solo aren't steps: undo leaves them as they are. Knobs you turn in a plugin's own window
-aren't either, but are planned ([#923](https://github.com/taktloft/taktloft/issues/923)).
+Mute and solo aren't steps: undo leaves them as they are.

@@ -323,6 +323,43 @@ fn apply_transport(c: &mut ProcessContext, t: audio::Transport) {
     [c.cycleStartMusic, c.cycleEndMusic] = t.loop_beats;
 }
 
+impl Vst3Processor {
+    /// Runs `n` frames from the buffers, with the parameters that were set. None: only those, for
+    /// which VST3 has a call without buses.
+    fn run(&mut self, n: usize, events: *mut IEventList) -> i32 {
+        let param_in = self
+            .param_in
+            .as_com_ref::<IParameterChanges>()
+            .map_or(std::ptr::null_mut(), |r| r.as_ptr());
+        let param_out = self
+            .param_out
+            .as_com_ref::<IParameterChanges>()
+            .map_or(std::ptr::null_mut(), |r| r.as_ptr());
+        let (ins, outs) = if n == 0 {
+            (0, 0)
+        } else {
+            (self.in_buses.len(), self.out_buses.len())
+        };
+        let mut data = ProcessData {
+            processMode: kRealtime as i32,
+            symbolicSampleSize: kSample32 as i32,
+            numSamples: n as i32,
+            numInputs: ins as i32,
+            numOutputs: outs as i32,
+            inputs: self.in_buses.as_mut_ptr(),
+            outputs: self.out_buses.as_mut_ptr(),
+            inputParameterChanges: param_in,
+            outputParameterChanges: param_out,
+            inputEvents: events,
+            outputEvents: std::ptr::null_mut(),
+            processContext: &mut self.context,
+        };
+        // SAFETY: every pointer in `data` points into buffers and objects this struct owns (the
+        // events too), sized for `max_frames` ≥ n.
+        unsafe { self.processor.process(&mut data) }
+    }
+}
+
 impl Processor for Vst3Processor {
     fn mono_outputs(&self) -> u64 {
         self.pairs.mono_outputs(self.main_out, &self.out_buffers)
@@ -405,31 +442,7 @@ impl Processor for Vst3Processor {
             .as_ref()
             .and_then(|e| e.as_com_ref::<IEventList>())
             .map_or(std::ptr::null_mut(), |r| r.as_ptr());
-        let param_in = self
-            .param_in
-            .as_com_ref::<IParameterChanges>()
-            .map_or(std::ptr::null_mut(), |r| r.as_ptr());
-        let param_out = self
-            .param_out
-            .as_com_ref::<IParameterChanges>()
-            .map_or(std::ptr::null_mut(), |r| r.as_ptr());
-        let mut data = ProcessData {
-            processMode: kRealtime as i32,
-            symbolicSampleSize: kSample32 as i32,
-            numSamples: n as i32,
-            numInputs: self.in_buses.len() as i32,
-            numOutputs: self.out_buses.len() as i32,
-            inputs: self.in_buses.as_mut_ptr(),
-            outputs: self.out_buses.as_mut_ptr(),
-            inputParameterChanges: param_in,
-            outputParameterChanges: param_out,
-            inputEvents: events_ptr,
-            outputEvents: std::ptr::null_mut(),
-            processContext: &mut self.context,
-        };
-        // SAFETY: every pointer in `data` points into buffers and objects this struct owns,
-        // sized for `max_frames` ≥ n.
-        let result = unsafe { self.processor.process(&mut data) };
+        let result = self.run(n, events_ptr);
         self.context.projectTimeSamples += n as i64;
         self.context.continousTimeSamples += n as i64;
         self.pairs.valid = result == kResultOk;
@@ -443,6 +456,22 @@ impl Processor for Vst3Processor {
                 left.fill(0.0);
                 right.fill(0.0);
             }
+        }
+    }
+
+    fn idle(&mut self) {
+        if self.edits.is_empty() {
+            return;
+        }
+        self.param_in.clear();
+        while let Ok((id, value)) = self.edits.pop() {
+            self.param_in.set(id, value);
+        }
+        let processing = self.processing;
+        self.start();
+        self.run(0, std::ptr::null_mut());
+        if !processing {
+            self.stop();
         }
     }
 

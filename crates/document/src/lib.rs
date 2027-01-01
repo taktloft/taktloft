@@ -62,7 +62,8 @@ pub use history::StepInfo;
 pub use merge::Override;
 use ops::Action;
 pub use ops::{
-    BeatRef, NewStaff, NewTrack, NoteRef, Op, PointAt, SectionText, TrackProperty, VoiceRef,
+    BeatRef, Knob, NewStaff, NewTrack, NoteRef, Op, PointAt, SectionText, SetKnob, TrackProperty,
+    VoiceRef,
 };
 use refresh::{Dirty, collect_dirty};
 pub use step::{Replay, StepKind, Touched};
@@ -171,6 +172,8 @@ pub struct Document {
     redo_steps: Vec<Step>,
     /// What the latest undo or redo did ([`Document::take_replay`]).
     replay: Option<Replay>,
+    /// The knobs for the player to set ([`Document::take_set_knobs`]).
+    set_knobs: Vec<SetKnob>,
     /// Filled by the store's change events, emptied by `refresh`.
     dirty: Arc<Mutex<Vec<Dirty>>>,
     changes: Vec<Change>,
@@ -260,6 +263,7 @@ impl Document {
             steps_recorded: 0,
             redo_steps: Vec::new(),
             replay: None,
+            set_knobs: Vec::new(),
             dirty,
             changes: Vec::new(),
             replaced: BTreeMap::new(),
@@ -580,12 +584,17 @@ impl Document {
             volume_db,
             pan,
         };
+        self.record_back(back);
+        true
+    }
+
+    /// Notes an undo step that `back` takes back, for what has been done already.
+    fn record_back(&mut self, back: Op) {
         self.recording = Some(StepKind::of(&back));
         let mut footprint = Footprint::default();
         footprint.before(self, &back);
         self.footprint = footprint;
         self.push_undo_step(vec![Action::Op(back)]);
-        true
     }
 
     /// The number of the latest step that can be undone, 0 without one (see [`Replay::step`]).

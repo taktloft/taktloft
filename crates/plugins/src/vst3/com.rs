@@ -11,14 +11,12 @@ use std::cell::UnsafeCell;
 use std::collections::HashMap;
 use std::ffi::{CStr, CString, c_char, c_void};
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicI32, Ordering};
 
 use vst3::Steinberg::Vst::IAttributeList_::AttrID;
 use vst3::Steinberg::Vst::{
-    Event, IAttributeList, IAttributeListTrait, IComponentHandler, IComponentHandlerTrait,
-    IEventList, IEventListTrait, IHostApplication, IHostApplicationTrait, IMessage, IMessageTrait,
-    IParamValueQueue, IParamValueQueueTrait, IParameterChanges, IParameterChangesTrait, ParamID,
-    ParamValue, String128, TChar,
+    Event, IAttributeList, IAttributeListTrait, IEventList, IEventListTrait, IHostApplication,
+    IHostApplicationTrait, IMessage, IMessageTrait, IParamValueQueue, IParamValueQueueTrait,
+    IParameterChanges, IParameterChangesTrait, ParamID, ParamValue, String128, TChar,
 };
 use vst3::Steinberg::{
     FIDString, IBStream, IBStreamTrait, IPlugFrame, IPlugFrameTrait, IPlugView, TUID, ViewRect,
@@ -355,53 +353,6 @@ fn copy_terminated(src: &[TChar], dst: &mut [Uninit]) {
     }
     if let Some(last) = dst.get_mut(n.saturating_sub(1)) {
         last.write(0);
-    }
-}
-
-// ---------------------------------------------------------------------------------------
-// IComponentHandler: parameter edits from the plugin's editor
-
-pub(crate) struct ComponentHandler {
-    /// Edits for the audio thread, which hands them to the processor.
-    edits: Mutex<rtrb::Producer<(ParamID, ParamValue)>>,
-    restart_flags: AtomicI32,
-}
-
-impl ComponentHandler {
-    pub(crate) fn new(edits: rtrb::Producer<(ParamID, ParamValue)>) -> ComponentHandler {
-        ComponentHandler {
-            edits: Mutex::new(edits),
-            restart_flags: AtomicI32::new(0),
-        }
-    }
-
-    pub(crate) fn take_restart_flags(&self) -> i32 {
-        self.restart_flags.swap(0, Ordering::AcqRel)
-    }
-}
-
-impl Class for ComponentHandler {
-    type Interfaces = (IComponentHandler,);
-}
-
-impl IComponentHandlerTrait for ComponentHandler {
-    unsafe fn beginEdit(&self, _id: ParamID) -> tresult {
-        kResultOk
-    }
-
-    unsafe fn performEdit(&self, id: ParamID, value: ParamValue) -> tresult {
-        // A full queue drops the edit; the next one carries the newer value anyway.
-        let _ = self.edits.lock().unwrap().push((id, value));
-        kResultOk
-    }
-
-    unsafe fn endEdit(&self, _id: ParamID) -> tresult {
-        kResultOk
-    }
-
-    unsafe fn restartComponent(&self, flags: int32) -> tresult {
-        self.restart_flags.fetch_or(flags, Ordering::AcqRel);
-        kResultOk
     }
 }
 

@@ -7,6 +7,8 @@
 mod common;
 #[path = "any_order/content.rs"]
 mod content;
+#[path = "any_order/knobs.rs"]
+mod knobs;
 #[path = "any_order/mixer.rs"]
 mod mixer;
 

@@ -37,7 +37,7 @@ function host() {
   const moved: string[] = [];
   const writer = createRoutingWriter(
     transport,
-    { run: (work) => work(), moves: (key) => moved.push(key) },
+    { run: (work) => work(), noted: () => undefined, moves: (key) => moved.push(key) },
     async (work) => void (await work()),
   );
   const set = (key: keyof Values, value: number) => (r: object) => void Object.assign(r, { [key]: value });

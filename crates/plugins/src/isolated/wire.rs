@@ -372,6 +372,9 @@ pub fn run(
     'worker: while !quit.load(Acquire) {
         if page.submitted.load(Acquire) == seq {
             page.wait();
+            if page.submitted.load(Acquire) == seq {
+                processor.idle();
+            }
             continue;
         }
         let packet = &page.packets[seq as usize % COUNT];

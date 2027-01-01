@@ -25,7 +25,7 @@ export function UndoMenus(props: { app: AppStore; view: ScoreView; undo: HTMLBut
   function label(step: HistoryStep): string {
     const bus = step.bus === null ? null : busName(props.app, step.bus);
     const track = step.master ? m.replayMaster() : bus !== null ? bus : step.track === null ? null : props.app.state.song.tracks[step.track]?.name || null;
-    const text = stepText(step.kind, track);
+    const text = stepText(step, track);
     const place = step.bar === null ? text : m.undoMenuInBar({ what: text, bar: step.bar + 1 });
     return place.charAt(0).toLocaleUpperCase() + place.slice(1);
   }

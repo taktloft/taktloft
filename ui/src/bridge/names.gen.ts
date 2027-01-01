@@ -27,7 +27,7 @@ export const RASGUEADO_NAMES = ["ii_1", "mi_1", "mii_1", "mii_2", "pmp_1", "pmp_
 export type RasgueadoName = (typeof RASGUEADO_NAMES)[number];
 
 /** What an undo step changed, for its name (#863). */
-export const STEP_KINDS = ["beatProperties", "duration", "insertBeats", "noteEffects", "tie", "pitch", "moveNote", "removeNotes", "deleteBeats", "addNotes", "chord", "simile", "clef", "tempo", "automation", "pan", "volume", "strip", "inputGain", "polarity", "send", "output", "bypass", "amp", "moveInsert", "inserts", "bus", "sound", "songInfo", "style", "groove", "section", "barProperties", "timeSignature", "meter", "moveBars", "insertBars", "deleteBars", "capo", "tuning", "drumLanes", "trackProperty", "staves", "instrument", "moveTrack", "addTrack", "removeTrack"] as const;
+export const STEP_KINDS = ["beatProperties", "duration", "insertBeats", "noteEffects", "tie", "pitch", "moveNote", "removeNotes", "deleteBeats", "addNotes", "chord", "simile", "clef", "tempo", "automation", "pan", "volume", "strip", "inputGain", "polarity", "send", "output", "bypass", "amp", "knobs", "moveInsert", "inserts", "bus", "sound", "songInfo", "style", "groove", "section", "barProperties", "timeSignature", "meter", "moveBars", "insertBars", "deleteBars", "capo", "tuning", "drumLanes", "trackProperty", "staves", "instrument", "moveTrack", "addTrack", "removeTrack"] as const;
 export type StepKind = (typeof STEP_KINDS)[number];
 
 /** A clef. */

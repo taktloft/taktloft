@@ -75,7 +75,7 @@ pub use mix::{
 };
 pub use offline::{Rendered, Sounds, render};
 /// The window plugin editors belong to (the app's main window; issue #322).
-pub use plugins::desktop_host;
+pub use plugins::{Turn, desktop_host};
 pub use plugins::{WindowId as NativeWindowId, set_editor_owner as set_plugin_window_owner};
 
 pub use audio::{
@@ -86,8 +86,8 @@ pub use output::{Fallback, OutputChoice, OutputState};
 pub use player::Player;
 pub use saved::{SavedInsert, SavedSong, SavedSound, SongKey, hash_bytes, migrate_old_settings};
 pub use session::{
-    FONT_FILE, FONT_VARIABLE, KIT_FILE, KIT_VARIABLE, Session, find_kit, find_soundfont,
-    settings_from, status_json,
+    FONT_FILE, FONT_VARIABLE, KIT_FILE, KIT_VARIABLE, KnobSetting, Session, Turned, find_kit,
+    find_soundfont, settings_from, status_json,
 };
 pub use sounds::{KIT_COVERAGE, SoundChoice};
 pub use trainer::{Practice, SPEEDS, Trainer, TrainerPlace};
