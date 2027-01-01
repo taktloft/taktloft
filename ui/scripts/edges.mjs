@@ -366,7 +366,7 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
     // the search).
     for (const [what, open] of [
       ["print", () => page.keyboard.press("Control+p")],
-      ["audio export", () => page.keyboard.press("Control+Shift+E")],
+      ["audio export", () => page.keyboard.press("Control+E")],
       ["PDF export", async () => {
         await page.keyboard.press("Control+p");
         await page.locator("#export-format-pdf").evaluate((tab) => tab.click());
@@ -598,7 +598,7 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
       await checkPart(page, where, ".message-stack", true);
       if (shots) await page.screenshot({ path: `${shots}/${label}-messages.png` });
       await page.evaluate(() => document.getElementById("score").focus());
-      await page.keyboard.press("Control+Shift+E");
+      await page.keyboard.press("Control+E");
       await page.locator("dialog.export-window").waitFor({ state: "visible", timeout: 5000 }).catch(() => undefined);
       await page.waitForTimeout(150);
       const inDialog = await page.evaluate(() => !!document.querySelector("dialog.export-window .message-stack"));

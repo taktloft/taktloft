@@ -59,7 +59,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | – | Den Song als MusicXML für MuseScore, Dorico und andere Notenprogramme speichern ([Mehr](/how-to/print-and-export/#save-as-musicxml)) |
 | – | Den Song als Datei für Guitar Pro 7 oder 8 speichern (.gp, experimentell) ([Mehr](/how-to/print-and-export/#save-as-guitar-pro)) |
 | – | Den Song als MIDI-Datei speichern, etwa für eine DAW ([Mehr](/how-to/print-and-export/#save-as-midi)) |
-| <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>E</kbd> | Den Song als Audio exportieren: WAV, FLAC, MP3 oder Ogg Vorbis, den ganzen Song oder einige Takte, den Mix oder eine Datei pro Spur ([Mehr](/de/how-to/export-audio/)) |
+| <kbd>Strg</kbd>+<kbd>E</kbd> | Den Song als Audio exportieren: WAV, FLAC, MP3 oder Ogg Vorbis, den ganzen Song oder einige Takte, den Mix oder eine Datei pro Spur ([Mehr](/de/how-to/export-audio/)) |
 | <kbd>Strg</kbd>+<kbd>N</kbd>, <kbd>Strg</kbd>+<kbd>T</kbd> | Einen neuen Song in einem neuen Tab beginnen ([Mehr](/de/how-to/several-songs/)) |
 | <kbd>Strg</kbd>+<kbd>W</kbd>, <kbd>Strg</kbd>+<kbd>F4</kbd> | Den Song im Vordergrund schließen ([Mehr](/de/how-to/several-songs/)) |
 | <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>T</kbd> | Den zuletzt geschlossenen Song wieder öffnen ([Mehr](/de/how-to/several-songs/)) |
@@ -129,9 +129,8 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Strg</kbd>+<kbd>V</kbd> | Einfügen und überschreiben, was dort ist ([Mehr](/de/how-to/copy-and-paste/)) |
 | <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>V</kbd> | Einfügen und das Vorhandene nach rechts schieben ([Mehr](/de/how-to/copy-and-paste/)) |
 | <kbd>Strg</kbd>+<kbd>M</kbd> | Einfügen und mit dem Vorhandenen verschmelzen ([Mehr](/de/how-to/copy-and-paste/)) |
-| <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>M</kbd> | Inhalte einfügen: wählen, was eingefügt wird (Rhythmus, Tonhöhen, Effekte, Dynamik), wiederholen oder Takte füllen, in mehrere Spuren einfügen, Schlagzeug-Instrumente filtern und umbelegen, Tonhöhe oder Bünde beibehalten ([Mehr](/how-to/paste-special/)) |
+| <kbd>Strg</kbd>+<kbd>B</kbd> | Inhalte einfügen: wählen, was eingefügt wird (Rhythmus, Tonhöhen, Effekte, Dynamik), wiederholen oder Takte füllen, in mehrere Spuren einfügen, Schlagzeug-Instrumente filtern und umbelegen, Tonhöhe oder Bünde beibehalten ([Mehr](/how-to/paste-special/)) |
 | <kbd>Strg</kbd>+<kbd>D</kbd> | Die ausgewählten Takte hinter dem letzten verdoppeln, in allen Spuren ([Mehr](/de/how-to/arrange-sections/)) |
-| <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>D</kbd> | Das Schlagzeug-Raster zeigen und fokussieren ([Mehr](/de/how-to/enter-drums/)) |
 
 ## In der Spurliste (Bearbeiten, Reiter Song)
 
@@ -161,14 +160,16 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | Tasten | Was sie tun |
 |---|---|
 | <kbd>F2</kbd> | Den Bereich Bearbeiten mit dem Reiter Note zeigen und fokussieren, oder ausblenden, wenn er dort den Fokus hat ([Mehr](/de/getting-started/panels/)) |
-| <kbd>F6</kbd> | Den Bereich Bearbeiten zeigen und fokussieren, oder ausblenden, wenn er den Fokus hat ([Mehr](/de/getting-started/panels/)) |
-| <kbd>F8</kbd> | Das Mischpult zeigen und fokussieren, oder ausblenden, wenn es den Fokus hat ([Mehr](/de/getting-started/panels/)) |
-| <kbd>F9</kbd> | Die Spurübersicht zeigen und fokussieren, oder ausblenden, wenn sie den Fokus hat ([Mehr](/de/getting-started/panels/)) |
-| <kbd>Strg</kbd>+<kbd>,</kbd> | Die Einstellungen zeigen und fokussieren, oder ausblenden, wenn sie den Fokus haben ([Mehr](/de/getting-started/settings/)) |
-| <kbd>F3</kbd> | Das Instrument (Griffbrett, Klaviatur oder Schlagzeug) zeigen und fokussieren, oder ausblenden, wenn es den Fokus hat ([Mehr](/how-to/instrument-view/)) |
-| <kbd>F4</kbd> | Die Automationsspuren zeigen und fokussieren, oder ausblenden, wenn sie den Fokus haben ([Mehr](/de/how-to/automation/)) |
-| <kbd>F10</kbd> | Das Stimmgerät zeigen und fokussieren, oder ausblenden, wenn es den Fokus hat ([Mehr](/how-to/tune/)) |
-| – | Seite und Stil zeigen und den Fokus dorthin setzen, oder ausblenden, wenn der Fokus dort ist ([Mehr](/de/how-to/stylesheet/)) |
+| <kbd>F6</kbd>, <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>E</kbd> | Den Bereich Bearbeiten zeigen und fokussieren, oder ausblenden ([Mehr](/de/getting-started/panels/)) |
+| <kbd>F8</kbd>, <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>M</kbd> | Das Mischpult zeigen und fokussieren, oder ausblenden ([Mehr](/de/getting-started/panels/)) |
+| <kbd>F9</kbd>, <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>O</kbd> | Die Spurübersicht zeigen und fokussieren, oder ausblenden ([Mehr](/de/getting-started/panels/)) |
+| <kbd>Strg</kbd>+<kbd>,</kbd> | Die Einstellungen zeigen und fokussieren, oder ausblenden ([Mehr](/de/getting-started/settings/)) |
+| <kbd>F3</kbd>, <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>F</kbd> | Das Instrument (Griffbrett, Klaviatur oder Schlagzeug) zeigen und fokussieren, oder ausblenden ([Mehr](/how-to/instrument-view/)) |
+| <kbd>F4</kbd>, <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>A</kbd> | Die Automationsspuren zeigen und fokussieren, oder ausblenden ([Mehr](/de/how-to/automation/)) |
+| <kbd>F10</kbd>, <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>U</kbd> | Das Stimmgerät zeigen und fokussieren, oder ausblenden ([Mehr](/how-to/tune/)) |
+| <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>P</kbd> | Seite und Stil zeigen und den Fokus dorthin setzen, oder ausblenden ([Mehr](/de/how-to/stylesheet/)) |
+| <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>D</kbd> | Das Schlagzeug-Raster zeigen und fokussieren, oder ausblenden ([Mehr](/de/how-to/enter-drums/)) |
+| <kbd>Umschalt</kbd>+<kbd>A</kbd> | Die Automationskurven über der Partitur zeigen, oder zurück zu den Noten ([Mehr](/de/how-to/automation/)) |
 | <kbd>Umschalt</kbd>+<kbd>F1</kbd> | Den Reiter Note des Bereichs Bearbeiten zeigen ([Mehr](/de/getting-started/inspector/)) |
 | <kbd>Umschalt</kbd>+<kbd>F2</kbd> | Den Reiter Takt des Bereichs Bearbeiten zeigen ([Mehr](/de/getting-started/inspector/)) |
 | <kbd>Umschalt</kbd>+<kbd>F3</kbd> | Den Reiter Spur des Bereichs Bearbeiten zeigen ([Mehr](/de/getting-started/inspector/)) |

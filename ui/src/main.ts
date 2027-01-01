@@ -233,7 +233,7 @@ applyUiSize(loadUiSize());
 const dock = createDock(document.getElementById("dock")!, app);
 installShortcuts(dock, app, {
   // On the start page the dock is out of sight: the settings open as a dialog there.
-  toggle: (id) => (id === "settings" && document.body.dataset.landing === "true" ? toggleSettings() : dock.toggle(id)),
+  toggle: (id, from) => (id === "settings" && document.body.dataset.landing === "true" ? toggleSettings() : dock.toggle(id, from)),
 });
 
 const renderer = scoreRenderer(canvas, transport);
@@ -402,9 +402,6 @@ void refreshInserts();
 
 // ---- Input -------------------------------------------------------------------------------
 
-/** Filled in once the drum grid panel exists (see below). */
-const drumGridHooks = { show: (): void => dock.show("drumgrid", true) };
-
 /** The keys and the mouse of the score are in editor.ts (keymap.json lists the shortcuts). */
 const lyricsEntry = installLyricsEntry(canvas, showMessage);
 const textEntry = installTextEntry(view, showMessage);
@@ -428,7 +425,6 @@ const editor = installEditor(view, transport, {
   switchSong: (step) => switchStep(step),
   zoom: (factor) => view.setZoom(factor === null ? defaultZoom : view.zoom * factor),
   showMessage: (text, options) => showMessage(text, options),
-  drumGrid: () => drumGridHooks.show(),
   enterLyrics: () => lyricsEntry.open(),
   enterText: () => textEntry.open(),
   editBend: () => void openCurveEditor({ kind: "bend", showMessage }),

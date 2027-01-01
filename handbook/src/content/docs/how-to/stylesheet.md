@@ -5,8 +5,8 @@ title: Page and style
 description: Paper, margins, title, header and footer, spacing, fonts, chord diagrams and which notation the score shows; saved with the song, with your own presets and default.
 ---
 
-**Page and style** is a panel with everything about how a song looks. Open it from the view
-dropdown in the transport (**Page and style…**), the **View** menu, or the button in the Edit
+**Page and style** is a panel with everything about how a song looks. Open it with
+<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>, from the view dropdown in the transport (**Page and style…**), the **View** menu, or the button in the Edit
 panel's **Song** tab. Change something, and the score beside it changes at once; every change is
 one undo step (<kbd>Ctrl</kbd>+<kbd>Z</kbd>).
 

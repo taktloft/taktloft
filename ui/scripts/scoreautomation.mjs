@@ -28,7 +28,13 @@ try{
  await area.click({button:"right"});
  await page.locator("dialog.route-menu").waitFor();
  await page.keyboard.press("Escape");
+ // A is the accent's key, Shift+A shows the curves (#962).
+ await page.evaluate(()=>window.taktloft.app.actions.focusScore());
  await page.keyboard.press("a");
+ await page.waitForTimeout(300);
+ assert.equal(await page.locator(".score-curve").count(),0,"A leaves the notes in front");
+ await page.keyboard.press("Control+z");
+ await page.keyboard.press("Shift+A");
  const lane=page.locator(".score-curve").first();
  await lane.waitFor();
  const grid=page.locator(".au-resolution");
@@ -73,7 +79,8 @@ try{
  await page.waitForFunction(()=>window.taktloft.view.zoom>1.3);
  await aligned();
  await grid.selectOption("12");
- await page.keyboard.press("a");
+ assert.match(await page.locator(".score-tools button").last().innerText(),/Shift\+A/);
+ await page.keyboard.press("Shift+A");
  await lane.waitFor({state:"detached"});
  assert.deepEqual(errors,[]);
  console.log("Score, grid alignment, level, pan, point edits and drum strips passed");

@@ -96,7 +96,7 @@ export function createKeys(ctx: StatePart & LanesPart & WritingPart & SelectionP
     if (!cell || !g) return;
     const command = event.ctrlKey || event.metaKey;
     const letter = event.key.toLowerCase();
-    if ((command && !event.altKey && ["c", "x", "v", "a"].includes(letter)) || (!command && (event.key === "Delete" || event.key === "Backspace"))) {
+    if ((command && !event.altKey && !event.shiftKey && ["c", "x", "v", "a"].includes(letter)) || (!command && (event.key === "Delete" || event.key === "Backspace"))) {
       event.preventDefault();
       event.stopPropagation();
       if (letter === "c") void copy();

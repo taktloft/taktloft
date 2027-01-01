@@ -10,7 +10,7 @@ import { createSignal, For, onCleanup } from "solid-js";
 import type { AppStore } from "../app/store";
 import { Icon, type IconName } from "../icon";
 import type { Dock } from "./dock";
-import { shortcutLabel } from "../shortcuts";
+import { shortcutLabels } from "../shortcuts";
 import { panelDefinitions } from "./registry";
 
 const ICONS: Record<string, IconName> = {
@@ -50,7 +50,7 @@ export function Rail(props: { dock: Dock; app: AppStore }) {
           data-panel={def.id}
           aria-pressed={shown(def.id)}
           aria-label={def.title()}
-          title={def.shortcut && shortcutLabel(def.shortcut) ? `${def.title()} (${shortcutLabel(def.shortcut)})` : def.title()}
+          title={def.shortcut && shortcutLabels(def.shortcut).length > 0 ? `${def.title()} (${shortcutLabels(def.shortcut).join(", ")})` : def.title()}
           onClick={() => {
             if (shown(def.id)) {
               props.dock.hide(def.id);

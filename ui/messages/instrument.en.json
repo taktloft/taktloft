@@ -1,7 +1,7 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "panelInstrument": "Instrument",
-  "cmdPanelInstrument": "Show the instrument (fretboard, keyboard or drum kit) and focus it, or hide it if it has the focus",
+  "cmdPanelInstrument": "Show the instrument (fretboard, keyboard or drum kit) and focus it, or hide it",
   "instrumentFretboard": "Fretboard",
   "instrumentKeyboard": "Keyboard",
   "instrumentDrumKit": "Drum kit",

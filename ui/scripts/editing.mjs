@@ -414,7 +414,7 @@ check("undo brings it back", (await bars()) === n);
   };
   const dialog = page.locator("dialog.paste-special[open]");
   const openDialog = async () => {
-    await key("Control+Shift+M");
+    await key("Control+B");
     await dialog.waitFor({ timeout: 5000 });
   };
   const goTo = (track, bar) => page.evaluate(([t, b]) => window.taktloft.editorApi.goTo(t, b), [track, bar]);
@@ -436,7 +436,7 @@ check("undo brings it back", (await bars()) === n);
   const targetBefore = await tabBeats(target, 0);
   await goTo(0, target);
   await openDialog();
-  check("Ctrl+Shift+M opens the paste special dialog", (await dialog.count()) === 1);
+  check("Ctrl+B opens the paste special dialog", (await dialog.count()) === 1);
   check("the dialog's first field has the focus", await page.evaluate(() => document.activeElement?.id === "paste-special-what"));
   await page.selectOption("#paste-special-what", "1");
   check("with rhythm only the mode is off", await page.locator("input[name=paste-mode]").first().isDisabled());

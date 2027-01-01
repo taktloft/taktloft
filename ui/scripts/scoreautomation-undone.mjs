@@ -55,7 +55,7 @@ async function song() {
 
 await put([{ bar: 0, offset: [1, 2], value: 0, shape: "linear" }, { bar: 1, offset: [1, 2], value: -12, shape: "sCurve" }, { bar: 2, offset: [1, 2], value: -6, shape: "linear" }]);
 await page.evaluate(() => window.taktloft.view.canvas.focus());
-await page.keyboard.press("a");
+await page.keyboard.press("Shift+A");
 const lane = page.locator(".score-curve").first();
 const circles = lane.locator("circle");
 await until(async () => (await circles.count()) === 3);

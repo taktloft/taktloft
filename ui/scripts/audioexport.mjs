@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The audio export (#157) in a real browser, against `tools/devserver --demo` with the
-// SoundFont: the window "Print and export" at Audio (button and Ctrl+Shift+E), its choices, an export of the selected
+// SoundFont: the window "Print and export" at Audio (button and Ctrl+E), its choices, an export of the selected
 // bars as one FLAC file per track with the metronome (progress, then the files are
 // downloaded), and Cancel while an export runs.
 //
@@ -55,8 +55,8 @@ check("the toolbar has Print and export", /PDF, MusicXML, Guitar Pro, MIDI or au
 // ---- The dialog -----------------------------------------------------------------------------
 
 await page.locator("#score").focus();
-await page.keyboard.press("Control+Shift+E");
-check("Ctrl+Shift+E opens it", await waitFor(() => dialog.isVisible(), 5000));
+await page.keyboard.press("Control+E");
+check("Ctrl+E opens it", await waitFor(() => dialog.isVisible(), 5000));
 const formats = await dialog.locator("#export-audio-type option").allInnerTexts();
 check("four formats", formats.join("|") === "WAV|FLAC|MP3|Ogg Vorbis", formats);
 const qualities = () => dialog.locator("#export-audio-quality option").allInnerTexts();

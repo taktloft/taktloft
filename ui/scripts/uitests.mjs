@@ -47,6 +47,7 @@ const TESTS = {
   "automation-undone.mjs": { args: ["--demo"], seconds: 68 },
   "automation.mjs": { args: ["--demo"], seconds: 32 },
   "bussolo.mjs": { args: ["--demo"], seconds: 31 },
+  "panelkeys.mjs": { args: ["--demo"], seconds: 15 },
   "scoreautomation-undone.mjs": { args: ["--demo"], seconds: 55 },
   "scoreautomation.mjs": { args: ["--demo"], seconds: 9 },
   "bend.mjs": { args: ["--demo"], seconds: 18 },

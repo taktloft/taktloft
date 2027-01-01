@@ -1,7 +1,7 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "panelTuner": "Tuner",
-  "cmdPanelTuner": "Show the tuner and focus it, or hide it if it has the focus",
+  "cmdPanelTuner": "Show the tuner and focus it, or hide it",
   "tunerInput": "Input",
   "tunerLevel": "Level of the input",
   "tunerStrings": "Strings",

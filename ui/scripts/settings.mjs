@@ -334,9 +334,9 @@ check("a fret digit can't be taken", digit.includes("can't be changed"), digit);
 await page.keyboard.press("Escape");
 
 // A panel key: the mixer on Ctrl+Shift+F8 instead of F8.
-await row("panelMixer").locator(".shortcut-key").click();
+await row("panelMixer").locator(".shortcut-key").first().click();
 await page.keyboard.press("Control+Shift+F8");
-check("the mixer key changes", JSON.stringify(await keysOfRow("panelMixer")) === '["Ctrl+Shift+F8"]', await keysOfRow("panelMixer"));
+check("the mixer key changes", JSON.stringify(await keysOfRow("panelMixer")) === '["Ctrl+Shift+F8","Ctrl+Shift+M"]', await keysOfRow("panelMixer"));
 await page.evaluate(() => window.taktloft.dock.hide("mixer"));
 await focusScore();
 await page.keyboard.press("F8");
@@ -365,7 +365,7 @@ check("reset one", JSON.stringify(await keysOfRow("loop")) === '["L"]');
 check("the tooltip has L again", (await page.getAttribute("#loop", "title")).includes("(L)"));
 await page.click("#shortcuts-reset-all");
 check("reset all", (await page.evaluate(() => localStorage.getItem("shortcuts"))) === null && JSON.stringify(await keysOfRow("tie")) === '["T"]');
-check("the mixer has F8 again", JSON.stringify(await keysOfRow("panelMixer")) === '["F8"]');
+check("the mixer has F8 again", JSON.stringify(await keysOfRow("panelMixer")) === '["F8","Ctrl+Shift+M"]');
 
 // Export and import.
 const exported = await page.evaluate(() => JSON.stringify({ taktloftShortcuts: 1, keys: { loop: ["Shift+J"], undo: ["Ctrl+Alt+Z", "Ctrl+Z"] } }));

@@ -15,20 +15,20 @@ left edge of the window, and drag its tab to move it. Taktloft remembers the arr
 Click the panel's button at the left edge of the window, or press its key. Click the button again to hide
 the panel. You open the settings with the gear at the top right.
 
-| Panel | Key |
-|---|---|
-| [Edit](/getting-started/inspector/) | <kbd>F6</kbd> |
-| [Mixer](/getting-started/mixer/) | <kbd>F8</kbd> |
-| [Track overview](#the-track-overview) | <kbd>F9</kbd> |
-| [Instrument](/how-to/instrument-view/) | <kbd>F3</kbd> |
-| [Tuner](/how-to/tune/) | <kbd>F10</kbd> |
-| [Automation](/how-to/automation/) | <kbd>F4</kbd> |
-| [Drum grid](/how-to/enter-drums/) | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> |
-| [Settings](/getting-started/settings/) | <kbd>Ctrl</kbd>+<kbd>,</kbd> |
+| Panel | Keys | Or |
+|---|---|---|
+| [Edit](/getting-started/inspector/) | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd> | <kbd>F6</kbd> |
+| [Mixer](/getting-started/mixer/) | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> | <kbd>F8</kbd> |
+| [Track overview](#the-track-overview) | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd> | <kbd>F9</kbd> |
+| [Instrument](/how-to/instrument-view/) | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> | <kbd>F3</kbd> |
+| [Tuner](/how-to/tune/) | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd> | <kbd>F10</kbd> |
+| [Automation](/how-to/automation/) | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd> | <kbd>F4</kbd> |
+| [Drum grid](/how-to/enter-drums/) | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> |  |
+| [Page and style](/how-to/stylesheet/) | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> |  |
+| [Settings](/getting-started/settings/) | <kbd>Ctrl</kbd>+<kbd>,</kbd> | |
 
-To hide a panel with its key, press the key again while you work in it. Only the drum grid stays open:
-hide it with its button. <kbd>Esc</kbd> takes you back to the score and leaves the
-panel open.
+The same keys hide the panel again. If a panel is behind another one in the same place, the keys bring it to the
+front first. <kbd>Esc</kbd> takes you back to the score and leaves the panel open.
 
 To go from panel to panel with the keyboard, press <kbd>Ctrl</kbd>+<kbd>F6</kbd>. <kbd>F2</kbd> opens
 the Edit panel at its **Note** tab.

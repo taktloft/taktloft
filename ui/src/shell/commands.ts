@@ -3,8 +3,9 @@
 
 // Keyboard commands for the panels. By default function keys: they don't depend on the
 // keyboard layout and nothing in input.ts uses them; the user can change them in the settings
-// (shortcuts.ts). A panel's key (F8 for the mixer, ...) shows the panel and focuses it; pressed
-// again while it has the focus, it hides the panel and the focus goes back to the score.
+// (shortcuts.ts). Each panel has a letter with Ctrl+Shift too (Ctrl+Shift+M for the mixer, #962).
+// A panel's key shows the panel and focuses it; pressed again, it hides the panel, wherever the
+// focus is (Ctrl+F6 moves the focus to a shown panel).
 // Ctrl+F6 and Ctrl+Shift+F6 cycle the focus through the score and the panels that are shown.
 
 import type { AppStore } from "../app/store";
@@ -27,13 +28,13 @@ export function focusCycle(dock: Dock, app: AppStore, direction: 1 | -1): void {
 }
 
 export interface ShortcutOptions {
-  /** Shows or hides a panel (default: `dock.toggle`). */
-  toggle?: (id: string) => void;
+  /** Shows or hides a panel (default: `dock.toggle`); `from` is where the key was pressed. */
+  toggle?: (id: string, from: Element | null) => void;
 }
 
 /** Installs the panel shortcuts on the main window and every pop-out; returns the handler. */
 export function installShortcuts(dock: Dock, app: AppStore, options: ShortcutOptions = {}): (event: KeyboardEvent) => void {
-  const toggle = options.toggle ?? ((id: string) => dock.toggle(id));
+  const toggle = options.toggle ?? ((id: string, from: Element | null) => dock.toggle(id, from));
   const handle = (event: KeyboardEvent): void => {
     // The start page has no panels; a panel marked `global` (the settings) still opens.
     const landing = document.body.dataset.landing === "true";
@@ -50,7 +51,8 @@ export function installShortcuts(dock: Dock, app: AppStore, options: ShortcutOpt
     const def = panelDefinitions().find((d) => d.shortcut && (!landing || d.global) && matchesCommand(event, d.shortcut));
     if (!def) return;
     event.preventDefault();
-    toggle(def.id);
+    // A held key must not flicker.
+    if (!event.repeat) toggle(def.id, event.target as Element | null);
   };
   window.addEventListener("keydown", handle);
   popoutKeyHandlers.push(handle);

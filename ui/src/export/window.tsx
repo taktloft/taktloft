@@ -3,7 +3,7 @@
 
 // The window "Print and export" (#152, #151, #149, #157): everything that leaves Taktloft. The
 // formats (formats.tsx) are on the left, the tracks, files and options of the chosen one in the
-// middle, and its pages on the right. Ctrl+P opens it at Print, Ctrl+Shift+E at Audio, the
+// middle, and its pages on the right. Ctrl+P opens it at Print, Ctrl+E at Audio, the
 // toolbar's button where it was left. The engine writes the files (export.rs) and draws the
 // pages; this only asks. The last choices are remembered per song (choices.ts).
 //

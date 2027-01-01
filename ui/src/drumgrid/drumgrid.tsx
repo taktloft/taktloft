@@ -149,6 +149,7 @@ export const drumGridPanel: PanelDefinition = {
   defaultSize: 300,
   minimumSize: 160,
   defaultVisible: false,
+  shortcut: "drumGrid",
   component: DrumGridPanel,
 };
 

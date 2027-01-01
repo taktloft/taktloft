@@ -7,6 +7,8 @@ import type { AppStore } from "../app/store";
 import { ProblemError } from "../bridge/api";
 import { idText } from "../bridge/protocol";
 import { problemText } from "../editor";
+import { matchesKey } from "../keys";
+import { isRecording, keysOf, shortcutLabel } from "../shortcuts";
 import type { ScoreView } from "../view";
 import { changeSong, editorApi } from "../editor-api";
 import { changeOf, lanePoints, type UiPoint } from "./curvepoints";
@@ -42,6 +44,9 @@ const key = (p: PluginLane) => "v:" + p.insert + ":" + p.param;
 /** A plugin's points: their time is their ID. */
 const named = (points: readonly Knot[]): UiPoint[] => points.map((p) => ({ ...p, id: String(p.time) }));
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
+
+/** Shows or hides the curves over the score (the search runs it, too). */
+export let toggleScoreAutomation = (): void => {};
 
 export function createScoreAutomation(app: AppStore, view: ScoreView) {
   const [active, toggle] = createSignal(false),
@@ -117,25 +122,26 @@ export function createScoreAutomation(app: AppStore, view: ScoreView) {
   function modify(f: (list: PluginLane[]) => void) {
     return app.inserts.editRouting<{ parameters?: PluginLane[] }>((r) => f((r.parameters ??= [])));
   }
+  /** Its own key (Shift+A unless changed), also from a list in its toolbar. */
+  const shown = (e: KeyboardEvent) => keysOf("scoreAutomation").some((spec) => matchesKey(e, spec));
   function hotkey(e: KeyboardEvent) {
     if (
-      e.altKey ||
-      e.ctrlKey ||
-      e.metaKey ||
-      e.shiftKey ||
       e.isComposing ||
+      isRecording() ||
       document.querySelector("dialog[open]") ||
       (e.target as Element)?.closest?.("textarea,input:not([type=range]),[contenteditable=true]")
     )
       return;
-    if (e.key.toLowerCase() !== "a" && !(e.key === "Escape" && active())) return;
+    const plain = !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey;
+    if (!shown(e) && !(e.key === "Escape" && plain && active())) return;
     e.stopImmediatePropagation();
     e.preventDefault();
-    if (!e.repeat) {
-      toggle((v) => !v);
-      app.actions.focusScore();
-    }
+    if (!e.repeat) toggleScoreAutomation();
   }
+  toggleScoreAutomation = () => {
+    toggle((v) => !v);
+    app.actions.focusScore();
+  };
   window.addEventListener("keydown", hotkey, true);
   const [anchors, setAnchors] = createSignal(new Map<number, [number, number][]>());
   const [resolution, setResolution] = createSignal("auto"),
@@ -421,7 +427,7 @@ export function createScoreAutomation(app: AppStore, view: ScoreView) {
           </label>
         </Show>
         <output>{tip()}</output>
-        <button onClick={() => toggle(false)}>{m.auDone()} · A</button>
+        <button onClick={() => toggle(false)}>{[m.auDone(), shortcutLabel("scoreAutomation")].filter(Boolean).join(" · ")}</button>
       </div>
     );
   }

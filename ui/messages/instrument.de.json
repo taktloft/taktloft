@@ -1,7 +1,7 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "panelInstrument": "Instrument",
-  "cmdPanelInstrument": "Das Instrument (Griffbrett, Klaviatur oder Schlagzeug) zeigen und fokussieren, oder ausblenden, wenn es den Fokus hat",
+  "cmdPanelInstrument": "Das Instrument (Griffbrett, Klaviatur oder Schlagzeug) zeigen und fokussieren, oder ausblenden",
   "instrumentFretboard": "Griffbrett",
   "instrumentKeyboard": "Klaviatur",
   "instrumentDrumKit": "Schlagzeug",

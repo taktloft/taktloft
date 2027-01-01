@@ -59,7 +59,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | – | Save the song as MusicXML for MuseScore, Dorico and other notation programs ([More](/how-to/print-and-export/#save-as-musicxml)) |
 | – | Save the song as a Guitar Pro 7 or 8 file (.gp, experimental) ([More](/how-to/print-and-export/#save-as-guitar-pro)) |
 | – | Save the song as a MIDI file, for a DAW ([More](/how-to/print-and-export/#save-as-midi)) |
-| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd> | Export the song as audio: WAV, FLAC, MP3 or Ogg Vorbis, the whole song or some bars, the mix or one file per track ([More](/how-to/export-audio/)) |
+| <kbd>Ctrl</kbd>+<kbd>E</kbd> | Export the song as audio: WAV, FLAC, MP3 or Ogg Vorbis, the whole song or some bars, the mix or one file per track ([More](/how-to/export-audio/)) |
 | <kbd>Ctrl</kbd>+<kbd>N</kbd>, <kbd>Ctrl</kbd>+<kbd>T</kbd> | Start a new song in a new tab ([More](/how-to/several-songs/)) |
 | <kbd>Ctrl</kbd>+<kbd>W</kbd>, <kbd>Ctrl</kbd>+<kbd>F4</kbd> | Close the song in front ([More](/how-to/several-songs/)) |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd> | Reopen the song closed last ([More](/how-to/several-songs/)) |
@@ -129,9 +129,8 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Ctrl</kbd>+<kbd>V</kbd> | Paste over what is there (overwrite) ([More](/how-to/copy-and-paste/#paste-modes)) |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> | Paste and push what is there to the right (insert) ([More](/how-to/copy-and-paste/#paste-modes)) |
 | <kbd>Ctrl</kbd>+<kbd>M</kbd> | Paste and combine with what is there (merge) ([More](/how-to/copy-and-paste/#paste-modes)) |
-| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> | Paste special: choose what to paste (rhythm, pitches, effects, dynamics), repeat it or fill bars, paste into several tracks, filter and remap drum pieces, keep pitch or frets ([More](/how-to/paste-special/)) |
+| <kbd>Ctrl</kbd>+<kbd>B</kbd> | Paste special: choose what to paste (rhythm, pitches, effects, dynamics), repeat it or fill bars, paste into several tracks, filter and remap drum pieces, keep pitch or frets ([More](/how-to/paste-special/)) |
 | <kbd>Ctrl</kbd>+<kbd>D</kbd> | Duplicate the selected bars after the last of them, in all tracks ([More](/how-to/arrange-sections/)) |
-| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> | Show the drum grid and focus it ([More](/how-to/enter-drums/)) |
 
 ## In the track list (Edit panel, Song tab)
 
@@ -161,14 +160,16 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | Keys | What it does |
 |---|---|
 | <kbd>F2</kbd> | Show the Edit panel on its Note tab and focus it, or hide it if it has the focus there ([More](/getting-started/panels/)) |
-| <kbd>F6</kbd> | Show the Edit panel and focus it, or hide it if it has the focus ([More](/getting-started/panels/)) |
-| <kbd>F8</kbd> | Show the mixer and focus it, or hide it if it has the focus ([More](/getting-started/panels/)) |
-| <kbd>F9</kbd> | Show the track overview and focus it, or hide it if it has the focus ([More](/getting-started/panels/)) |
-| <kbd>Ctrl</kbd>+<kbd>,</kbd> | Show the settings and focus them, or hide them if they have the focus ([More](/getting-started/settings/)) |
-| <kbd>F3</kbd> | Show the instrument (fretboard, keyboard or drum kit) and focus it, or hide it if it has the focus ([More](/how-to/instrument-view/)) |
-| <kbd>F4</kbd> | Show the automation lanes and focus them, or hide them if they have the focus ([More](/how-to/automation/)) |
-| <kbd>F10</kbd> | Show the tuner and focus it, or hide it if it has the focus ([More](/how-to/tune/)) |
-| – | Show Page and style and focus it, or hide it if it has the focus ([More](/how-to/stylesheet/)) |
+| <kbd>F6</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd> | Show the Edit panel and focus it, or hide it ([More](/getting-started/panels/)) |
+| <kbd>F8</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> | Show the mixer and focus it, or hide it ([More](/getting-started/panels/)) |
+| <kbd>F9</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd> | Show the track overview and focus it, or hide it ([More](/getting-started/panels/)) |
+| <kbd>Ctrl</kbd>+<kbd>,</kbd> | Show the settings and focus them, or hide them ([More](/getting-started/settings/)) |
+| <kbd>F3</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> | Show the instrument (fretboard, keyboard or drum kit) and focus it, or hide it ([More](/how-to/instrument-view/)) |
+| <kbd>F4</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd> | Show the automation lanes and focus them, or hide them ([More](/how-to/automation/)) |
+| <kbd>F10</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd> | Show the tuner and focus it, or hide it ([More](/how-to/tune/)) |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> | Show Page and style and focus it, or hide it ([More](/how-to/stylesheet/)) |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> | Show the drum grid and focus it, or hide it ([More](/how-to/enter-drums/)) |
+| <kbd>Shift</kbd>+<kbd>A</kbd> | Show the automation curves over the score, or go back to the notes ([More](/how-to/automation/#draw-over-the-score)) |
 | <kbd>Shift</kbd>+<kbd>F1</kbd> | Show the Edit panel's Note tab ([More](/getting-started/inspector/)) |
 | <kbd>Shift</kbd>+<kbd>F2</kbd> | Show the Edit panel's Bar tab ([More](/getting-started/inspector/)) |
 | <kbd>Shift</kbd>+<kbd>F3</kbd> | Show the Edit panel's Track tab ([More](/getting-started/inspector/)) |

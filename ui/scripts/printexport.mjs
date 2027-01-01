@@ -230,7 +230,7 @@ await close();
 
 /** What the chosen format can be asked, by the settings that are there. */
 const settings = async () => ({ audio: await dialog.locator("#export-audio-type").count(), xml: await dialog.locator("#export-musicxml-compressed").count() });
-for (const first of ["Control+Shift+E", "Control+p"]) {
+for (const first of ["Control+e", "Control+p"]) {
   await open(first);
   for (const [format, audio, xml] of [["musicxml", 0, 1], ["audio", 1, 0], ["musicxml", 0, 1], ["midi", 0, 0], ["audio", 1, 0]]) {
     await dialog.locator(`#export-format-${format}`).click();

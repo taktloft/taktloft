@@ -195,11 +195,11 @@ check(await page.evaluate(() => window.taktloft.dock.api.getPanel("score").group
 
 // ---- 2. Dock to every edge with the View menu -----------------------------------------------
 
-await page.keyboard.press("F6");
+await page.evaluate(() => window.taktloft.dock.focusPanel("inspector"));
 await settle(200);
 const focusedInPanel = () =>
   page.evaluate(() => document.activeElement?.closest?.('.tl-panel[data-panel="inspector"]') !== null && document.activeElement?.closest?.(".tl-panel") !== null);
-check(await focusedInPanel(), "F6 focuses the Edit panel");
+check(await focusedInPanel(), "the Edit panel can have the focus");
 const relative = async (edge) => {
   const t = await panelBox("inspector");
   const s = await panelBox("score");
@@ -318,11 +318,14 @@ await settle(600);
 
 await page.locator("#score").focus();
 await page.keyboard.press("F6");
-await settle(200);
-check(await focusedInPanel(), "F6 with the panel shown but not focused focuses it");
+await settle(300);
+check((await page.locator('.tl-panel[data-panel="inspector"]').count()) === 0, "F6 with the panel shown but not focused hides it (#962)");
+await page.keyboard.press("F6");
+await settle(300);
+check(await focusedInPanel(), "F6 shows it and focuses it");
 await page.keyboard.press("Escape");
 check(await page.evaluate(() => document.activeElement?.id === "score"), "Esc in the panel returns to the score");
-await page.keyboard.press("F6");
+await page.evaluate(() => window.taktloft.dock.focusPanel("inspector"));
 await settle(200);
 await page.keyboard.press("F6");
 await settle(300);
@@ -398,9 +401,10 @@ await settle(500);
 
 // The function keys: show and focus, hide, show again, for each panel.
 for (const [key, id] of [["F2", "inspector"], ["F6", "inspector"], ["F8", "mixer"]]) {
+  await page.evaluate((id) => window.taktloft.dock.hide(id), id);
   await page.locator("#score").focus();
   await page.keyboard.press(key);
-  await settle(200);
+  await settle(300);
   const focused = await page.evaluate((id) => document.activeElement?.closest?.(".tl-panel")?.dataset.panel === id, id);
   check(focused, `${key} focuses the ${id}`);
   await page.keyboard.press(key);
@@ -412,7 +416,7 @@ for (const [key, id] of [["F2", "inspector"], ["F6", "inspector"], ["F8", "mixer
 }
 // "Move to" with the keyboard, for each panel and each edge.
 for (const id of ["inspector", "mixer"]) {
-  await page.keyboard.press({ inspector: "F6", mixer: "F8" }[id]);
+  await page.evaluate((id) => window.taktloft.dock.show(id, true), id);
   await settle(200);
   for (const edge of ["right", "top", "bottom", "left"]) {
     await pickFromMenu(`[data-move="${edge}"]`);
@@ -575,8 +579,7 @@ await page.click('.edit-tabs [data-tab="track"]');
 // ---- 7. A pop-out window --------------------------------------------------------------------
 
 {
-  await page.locator("#score").focus();
-  await page.keyboard.press("F6");
+  await page.evaluate(() => window.taktloft.dock.show("inspector", true));
   await settle(200);
   // The track list is on the Edit panel's Song tab.
   await page.click('.edit-tabs [data-tab="song"]');
@@ -629,13 +632,12 @@ await page.click('.edit-tabs [data-tab="track"]');
     const popup2 = await second;
     if (popup2) {
       await popup2.waitForSelector(".track-list");
-      // The first F6 focuses the panel unless it has the focus already; the next one hides it.
-      for (let k = 0; k < 3; k++) {
+      for (let k = 0; k < 2; k++) {
         if (popup2.isClosed() || (await page.evaluate(() => window.taktloft.dock.api.getPanel("inspector") === undefined))) break;
         await popup2.keyboard.press("F6").catch(() => undefined);
         await settle(300);
       }
-      check(await page.evaluate(() => window.taktloft.dock.api.getPanel("inspector") === undefined), "F6 twice in the pop-out hides the panel");
+      check(await page.evaluate(() => window.taktloft.dock.api.getPanel("inspector") === undefined), "F6 in the pop-out hides the panel");
       await page.keyboard.press("F6");
       await settle(500);
       check((await page.locator('.tl-panel[data-panel="inspector"]').count()) === 1, "F6 in the main window shows it again");
