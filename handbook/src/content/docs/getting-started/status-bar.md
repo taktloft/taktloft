@@ -55,4 +55,4 @@ Under **Status bar** in the [settings](/getting-started/settings/), **Show tips*
 off or on, and each field has its own checkbox.
 
 The [focus layout](/getting-started/panels/#the-focus-layout) and the
-[compact layout](/getting-started/panels/#the-compact-layout) have no status bar.
+[compact layout](/reference/window/#the-compact-layout) have no status bar.

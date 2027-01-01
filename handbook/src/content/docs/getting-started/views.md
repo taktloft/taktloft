@@ -1,139 +1,88 @@
 ---
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
-title: The views of the score
-description: Show a song as one line, a continuous scroll or pages, zoom, scroll, and what the score shows.
+title: Change how the score looks
+description: Show a song as one long line, a scroll or pages, zoom in and out, and move around.
 sidebar:
   order: 5
 ---
 
-Choose how the score is shown in the dropdown at the right end of the transport, between the
-**View** menu and the zoom. It shows the current view:
+In the bar with the **Play** button, click the button between **View** and the zoom, and choose a view.
+In a narrow window the button is only an icon. To switch between the long line and the view you used
+last, press <kbd>V</kbd>. You can edit and play in every view.
 
-| View | |
-|---|---|
-| **Horizontal line** | The whole song is one long line. Every bar has the width its notes need, and nothing moves when you change a bar except the bars after it: the view for editing and playing along. |
-| **Continuous scroll** | Lines (systems) that fill the width of the window, one below the other with a grey band between them, without pages. |
-| **Pages, one below the other** | The pages as they are printed, with title, header and footer. |
-| **Pages, side by side** | The pages in one row that goes sideways. |
-| **Pages, grid** | As many pages beside each other as fit, the next ones below. |
+| View | What you see | Good for |
+|---|---|---|
+| **Horizontal line** | The whole song as one long line | Writing and playing along |
+| **Continuous scroll** | Lines as wide as the window, one below the other | Reading a whole part |
+| **Pages, one below the other** | The pages as they are printed | Checking the print |
+| **Pages, side by side** | The pages in a row | Checking the print |
+| **Pages, grid** | As many pages as fit | An overview of the song |
 
-<kbd>V</kbd> switches between the horizontal line and the view you used last. The bar you are
-working on stays in view. You can edit and play in every view.
-
-**Page and style…** in the same dropdown opens the panel for paper, margins, texts and what the
-notation shows ([Page and style](/how-to/stylesheet/)).
-
-## Every song has its own view
-
-Taktloft remembers how you left each song and opens it that way again: the view, the zoom, the
-tracks shown, the place you had scrolled to and the cursor. A song you open for the first time
-starts at its beginning as the horizontal line. None of this is part of the song: it doesn't mark
-the song as changed, and someone you send it to sees it in their own way.
-
-Songs are recognised by where their file is, like the recent songs. **Save as** takes the view
-along; a file you move or rename outside Taktloft starts as the horizontal line again.
+To change the paper, the margins or the fonts, choose **Page and style…** in the same list. See
+[Page and style](/how-to/stylesheet/).
 
 ## Zoom
 
-The buttons beside the view dropdown, <kbd>Ctrl</kbd>+<kbd>+</kbd>, <kbd>Ctrl</kbd>+<kbd>-</kbd>
-and <kbd>Ctrl</kbd>+wheel zoom; <kbd>Ctrl</kbd>+<kbd>0</kbd> goes back to your
-[score size](/getting-started/settings/). A click on the percentage opens a list of sizes; for
-pages it starts with **Page width** and **Whole page**.
+| To | Do |
+|---|---|
+| Zoom in or out | <kbd>Ctrl</kbd>+wheel, or <kbd>Ctrl</kbd>+<kbd>+</kbd> and <kbd>Ctrl</kbd>+<kbd>-</kbd> |
+| Go back to your [usual size](/getting-started/settings/) | <kbd>Ctrl</kbd>+<kbd>0</kbd> |
+| Choose a size | Click the percentage |
 
-When you choose one of the page views and its pages are larger than the window has room for,
-they are made smaller: to the window's width one below the other, to a whole page side by side,
-to two pages beside each other in the grid. When the room changes, for example because a panel
-opens beside them, or the paper changes, they are fitted again; the same goes for **Page width** and
-**Whole page**. A size you set yourself stays. The next view has the size from before again, unless you zoomed in
-between.
+For pages, the list of sizes starts with **Page width** and **Whole page**. Both adjust when you
+resize the window.
 
 ## Scrolling
 
-- **Mouse wheel:** over the score, sideways in the horizontal line and along pages side by side,
-  up and down in the other views; over the [track names](#track-names), always up and down.
-  <kbd>Shift</kbd> goes the other way (in the continuous scroll there is only up and down).
-- **Touchpad** (two fingers on a laptop): scrolling always follows your fingers, sideways or up
-  and down, over the score and the names alike, in the score, the track overview, the drum grid
-  and the automation panel. <kbd>Shift</kbd> changes nothing there; the continuous scroll goes up
-  and down only. Taktloft tells a touchpad from a mouse wheel by the size and direction of the steps,
-  so a mouse with very fine steps may be taken for a touchpad.
-- **Scrollbars** at the right and bottom edge appear when the song doesn't fit the window. Drag
-  the handle, or click beside it to move by almost a screen; a focused scrollbar takes the arrow
-  keys, <kbd>Page Up</kbd>/<kbd>Page Down</kbd>, <kbd>Home</kbd> and <kbd>End</kbd>.
-- The track overview, the drum grid and the automation panel scroll by the same rule: over their
-  names up and down, over their bars sideways.
+- **Mouse wheel:** moves along the song. To move the other way, hold <kbd>Shift</kbd>.
+- **Mouse wheel over the track names:** moves up and down through the tracks.
+- **Touchpad:** moves the way your fingers move.
+- **Scrollbars:** at the right and bottom edge, if the song doesn't fit the window.
 
-While the song plays: [Scroll while it plays](/getting-started/play/#scroll-while-it-plays).
+The track overview, the drum grid and the automation panel scroll in the same way.
 
-## Lines and pages
-
-In every view but the horizontal line, the song is broken into lines:
-
-- Each line is stretched to end at the right edge; the last line only a little. Taktloft chooses
-  the line breaks for the whole song together, so that no line is much wider spaced than its
-  neighbours and the last one isn't left with a single bar where that can be helped.
-- Each line is as high as its notes and marks need: a line with chord diagrams and lyrics takes
-  more room than one without.
-- Every line starts with the clef and the key signature; the time signature appears where it
-  changes. Endings and ties carry on into the next line.
-- The arrow keys move on into the next line; while the song plays, the view scrolls to the line
-  that plays.
-
-In the continuous scroll the lines are as wide as the window: resize it or zoom, and they are
-broken again. On pages they are as wide as the paper allows, so a zoom changes nothing on the
-page. A page takes as many lines as fit, and a line is never split between two pages. If all
-tracks together are higher than a page, the music is drawn smaller, so that a line fits; hide
-some tracks for larger notes
-([Choose which tracks to show](/how-to/show-tracks/)).
-
-To put the pages on paper or into a PDF file, press <kbd>Ctrl</kbd>+<kbd>P</kbd>
-([Print and export](/how-to/print-and-export/)).
+To look around while the song plays, see [Scroll while it plays](/getting-started/play/#scroll-while-it-plays).
 
 ## Track names
 
-A column at the left edge of the score names the track of every staff: its icon, name and kind
-(for example "Guitar, 6 strings"), with a stripe in the track's colour. A thin line in that
-colour runs across the score where a track begins.
+The column at the left of the score shows the name of each track, with **M** (mute), **S** (solo),
+volume and pan. These are the same controls as in the
+[mixer](/getting-started/mixer/#faders-and-pan-knobs).
 
-- **Click a track's name**, or anywhere in its part of the column, to go to that track: the
-  cursor moves there, in the same bar (while the song plays: where the
-  [music is](/getting-started/play/#switch-track-while-it-plays)), and the Edit panel's **Track**
-  tab shows it. A click beside the music, level with the track, does the same and leaves the
-  score where it is.
-- **Under each name** is the track's mixer: **M**, **S**, a volume slider, a pan knob and a
-  level meter ([Faders and pan knobs](/getting-started/mixer/#faders-and-pan-knobs)). Using the
-  mixer leaves the cursor where it is.
-- The names stay when you scroll sideways. Scrolling down, a track's name stays at the top of
-  the part of the track still in view. In the continuous scroll every line has its own names.
-- On pages the names stand on the paper instead, before the first line
-  ([Page and style](/how-to/stylesheet/#spacing)).
-- A track too short for its name and controls (a bass shown as tab only, or any track when you
-  zoom far out) gets room below it.
+Click a name to go to that track. The cursor stays in the same bar.
 
-To hide the column, untick **Track names** in the **View** menu or in the
-[settings](/getting-started/settings/#track-names-beside-the-score).
+To hide the column, open the **View** menu and untick **Track names**. On pages, the names are
+printed before the first line instead.
+
+## Every song has its own view
+
+Taktloft remembers the view, the zoom, the shown tracks and your place in each song. They come back
+when you open the song again.
+
+This is stored on your computer, not in the song. Other people who open the song see it in their own
+way. If you move or rename the file outside Taktloft, it starts as the horizontal line again.
+
+## Lines and pages
+
+Taktloft breaks the song into lines for you in every view but the horizontal line. In the continuous
+scroll, the lines follow the width of the window. On pages, they follow the paper.
+
+If all tracks together are higher than a page, the music gets smaller to fit. For larger notes,
+[show only some tracks](/how-to/show-tracks/).
+
+To get the pages on paper or as a PDF file, press <kbd>Ctrl</kbd>+<kbd>P</kbd>. See
+[Print and export](/how-to/print-and-export/).
 
 ## What the score shows
 
-Every track shows tab, standard notation, [slashes](/how-to/slash-notation/) or any of them together
-([Track tab](/getting-started/inspector/#the-track-tab)); drums show a drum staff, slashes or both. Most marks can be hidden in
-[Page and style](/how-to/stylesheet/#notation). Besides the notes the score draws:
+Each track can show tab, standard notation, [slashes](/how-to/slash-notation/) or several of them.
+Drum tracks have a drum staff instead of tab.
+Choose them on the [Track tab](/getting-started/inspector/#the-track-tab) of the Edit panel.
 
-- **Form:** repeat signs with "×3", endings ("1.", "2."), simile signs, Segno, Coda, D.C., D.S. and Fine,
-  section names, tempo marks, triplet feels and grooves,
-  [free time](/how-to/text-and-free-time/#free-time), fermatas, octave signs.
-- **Techniques:** tuplet brackets (also one inside another), grace notes, ties and slurs, hammer-ons and pull-offs ("H", "P"), slides, bends ("full",
-  "½") and whammy bar dips, vibrato, palm mute (P.M.), let ring, harmonics, dead notes (x), ghost
-  notes in brackets, accents, tremolo picking, trills ("tr"), slap, pop and tap ("S", "P", "T"),
-  strokes and arpeggios, the [pedal and fingering](/how-to/piano/) of a piano, and the rarer [guitar techniques](/how-to/guitar-techniques/).
-- **Dynamics:** *ppp* to *fff*, crescendo and decrescendo hairpins, [fades](/how-to/enter-tab/#fades) as filled
-  wedges.
-- **Text:** [text above a beat](/how-to/text-and-free-time/), chord names and diagrams
-  ([Chord diagrams](/how-to/chord-diagrams/)) and lyrics ([Lyrics](/how-to/lyrics/)).
+To hide signs you don't need, see [Page and style](/how-to/stylesheet/#notation).
 
-Marks keep clear of the notes and of each other: labels in one row move apart, very high and low
-notes push what is above and below them away, and a section name is shortened when the next
-section starts soon. In the horizontal line each mark stands as close to its staff as the notes
-of its bar allow, while the staves keep one distance through the whole song, as its fullest bar
-needs; they move apart when you write something that needs more room. The Guitar Pro marks still to come (a guitarist's fingering, wah and others) are on the roadmap: [Guitar Pro parity](/coming-from-guitar-pro/parity/).
+Some signs from Guitar Pro are still missing. The
+[Guitar Pro comparison](/coming-from-guitar-pro/parity/) lists them.
+
+Next: [arrange the panels](/getting-started/panels/).

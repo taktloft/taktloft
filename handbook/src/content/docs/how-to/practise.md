@@ -12,7 +12,7 @@ it is set to below its name. Click **Metronome** or **Count-in** to switch it on
 <kbd>Space</kbd>.
 
 The controls are in both layouts, Desk and [Focus](/getting-started/panels/#the-focus-layout). In
-the [compact layout](/getting-started/panels/#the-compact-layout) they are behind **⋯**.
+the [compact layout](/reference/window/#the-compact-layout) they are behind **⋯**.
 
 ## Speed
 
