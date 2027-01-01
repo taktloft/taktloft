@@ -159,10 +159,12 @@ impl Console {
         // The buses first: the others name them.
         let mut slots: HashMap<&str, usize> = HashMap::new();
         let mut used = HashSet::new();
-        for (item, values) in &items {
-            let Some(name) = item.strip_prefix("bus/") else {
-                continue;
-            };
+        let (ports, plain): (Vec<_>, Vec<_>) = (items.iter())
+            .filter_map(|(item, values)| Some((item.strip_prefix("bus/")?, values)))
+            .partition(|(name, _)| name.starts_with("p:"));
+        // An instrument's outputs before the plain ones: when an undo has brought the instrument
+        // back, the song can still hold the bus that its strip was meanwhile, in the same slot.
+        for (name, values) in ports.into_iter().chain(plain) {
             let mut port = None;
             let slot = if let Some(slot) = name.strip_prefix("b:") {
                 slot.parse().ok()
@@ -272,9 +274,20 @@ impl Console {
         ids: &[Id],
         back: &[Id],
     ) -> Console {
+        self.with_stored(stored, ids, |key| {
+            Mixer::route_tracks(key).any(|id| back.contains(&id))
+        })
+    }
+
+    /// This routing with all that `stored` has and it lacks.
+    pub(super) fn with_all_of(&self, stored: &Console, ids: &[Id]) -> Console {
+        self.with_stored(stored, ids, |_| true)
+    }
+
+    /// This routing with the settings of `stored` that `of_back` takes, where it has none.
+    fn with_stored(&self, stored: &Console, ids: &[Id], of_back: impl Fn(&str) -> bool) -> Console {
         let mut now = self.entries(ids);
         let stored = stored.entries(ids);
-        let of_back = |key: &str| Mixer::route_tracks(key).any(|id| back.contains(&id));
         // A strip with effects stayed as a bus of its own when its instrument went: it is the
         // instrument's again.
         for (key, slot) in stored.iter().filter(|(key, _)| of_back(key)) {

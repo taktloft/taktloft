@@ -109,7 +109,7 @@ pub struct Session {
     console: routing::Console,
     /// The song opened with settings from before #922, which the host is to write in the new way
     /// ([`Session::take_migrated`]).
-    migrated: bool,
+    migrated: Option<Box<SavedSong>>,
     font: Font,
     kit: KitState,
     /// How long loading the SoundFont took and when it was done, once it has loaded.
@@ -198,7 +198,7 @@ impl Session {
             missing: Vec::new(),
             saved_inserts: Vec::new(),
             console: Default::default(),
-            migrated: false,
+            migrated: None,
             sounds: Vec::new(),
             kept_sounds: Vec::new(),
             saved_sounds: Vec::new(),
@@ -250,10 +250,13 @@ impl Session {
             insert.id = crate::inserts::new_id(insert.key == crate::AMP_KEY);
         }
         let old = Session::unpack_bus_inserts(&mut inserts);
-        self.migrated = without_id || old.is_some();
+        let migrates = without_id || old.is_some();
+        let routing = old.map_or(song.routing, |mut old| {
+            old.name_inserts(&inserts);
+            old
+        });
         let ids = self.restore_inserts(score, inserts);
-        let from_old = old.is_some();
-        self.connect_console(old.unwrap_or(song.routing), from_old, &ids);
+        self.connect_console(routing.clone(), &ids);
         self.saved_inserts = self.current_inserts();
         let sounds: Vec<SavedSound> = song
             .sounds
@@ -269,13 +272,14 @@ impl Session {
         // What the song says now (and what the amps of a song without settings are migrated
         // to) isn't news to it: only a difference from this is a change.
         self.written = self.settings();
+        self.migrated = migrates.then(|| Box::new(self.migration(&routing)));
     }
 
     /// All settings, once, if the song opened with some from before #922: the host writes them
     /// into the song at once, without marking it as changed, so that what comes next can name
     /// an insert or a single setting of the routing.
     pub fn take_migrated(&mut self) -> Option<SavedSong> {
-        std::mem::take(&mut self.migrated).then(|| self.written.clone())
+        self.migrated.take().map(|settings| *settings)
     }
 
     /// The settings, if they changed since the last call: for the host to write into the

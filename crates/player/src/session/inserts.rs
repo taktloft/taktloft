@@ -364,11 +364,11 @@ impl Session {
         self.player.as_ref()?.inserts().amp(id)
     }
 
-    /// Brings the built-in amps of `chains` (`None`: the master) to what the song's mixer (after an undo or redo) has: the
-    /// n-th amp of a chain gets the n-th amp's settings there, and amps that the song has
-    /// more or fewer of than the player are added (at their place in the chain) or removed
-    /// (from the end), as when a change of instrument took the amp away or gave it (#523).
-    /// Plugin inserts stay as they are. Returns whether anything changed.
+    /// Brings the built-in amps of `chains` (`None`: the master) to what the song's mixer has
+    /// after an undo or redo: each gets its settings there, and those that the song has more or
+    /// fewer of than the player are added (at their place in the chain, with their ID) or
+    /// removed, as when a change of instrument took the amp away or gave it (#523). Plugin
+    /// inserts stay as they are. Returns whether anything changed.
     pub fn sync_amps(&mut self, score: &Score, chains: &[Option<model::Id>]) -> bool {
         let Some(player) = &mut self.player else {
             return false;
@@ -379,30 +379,32 @@ impl Session {
             .map(|t| (t, Some(score.tracks[t].id)))
             .chain([(MASTER, None)]);
         for (track, id) in channels.filter(|(_, id)| chains.contains(id)) {
-            // The wanted amps with their place in the chain.
-            let wanted: Vec<(usize, AmpSettings)> = score
+            // The wanted amps by ID, with their place in the chain.
+            let wanted: Vec<(usize, u64, AmpSettings)> = score
                 .mixer
                 .chain(id)
                 .iter()
                 .enumerate()
-                .filter_map(|(at, i)| i.amp.as_ref().map(|a| (at, AmpSettings::from_spec(a))))
+                .filter_map(|(at, i)| {
+                    (i.amp.as_ref()).map(|a| (at, i.id, AmpSettings::from_spec(a)))
+                })
                 .collect();
-            let mut have = player.inserts().amps(track);
-            // Too many: the last ones go.
-            while have.len() > wanted.len() {
-                let (amp, _) = have.pop().expect("longer than the wanted amps");
-                changed |= player.remove_insert(amp);
+            let have = player.inserts().amps(track);
+            for (amp, _) in &have {
+                if wanted.iter().all(|(_, id, _)| id != amp) {
+                    changed |= player.remove_insert(*amp);
+                }
             }
-            for (n, (at, settings)) in wanted.iter().enumerate() {
-                match have.get(n) {
-                    Some((amp, now)) => {
-                        if now != settings && player.set_amp(*amp, *settings).is_ok() {
-                            changed = true;
-                        }
+            for (at, id, settings) in wanted {
+                match have.iter().find(|(amp, _)| *amp == id) {
+                    Some((_, now)) => {
+                        changed |= *now != settings && player.set_amp(id, settings).is_ok();
                     }
+                    // What the song names by its ID (a lane, a step) is to find it again.
                     None => {
-                        let index = (*at).min(player.inserts().len(track));
-                        changed |= player.add_amp(tracks, track, index, *settings).is_ok();
+                        let index = at.min(player.inserts().len(track));
+                        let added = player.add_amp_as(tracks, track, index, settings, id);
+                        changed |= added.is_ok();
                     }
                 }
             }

@@ -5,7 +5,7 @@
 //! state blobs as track inserts.
 use super::Session;
 use crate::MixUpdate;
-use crate::saved::SavedInsert;
+use crate::saved::{SavedInsert, SavedSong};
 use audio::{BUS_BASE, BUS_COUNT, MASTER, is_bus};
 use serde::{Deserialize, Serialize};
 mod stored;
@@ -366,7 +366,37 @@ impl Console {
         });
     }
 }
+impl Console {
+    /// The routing of a song from before #922 names inserts by their position in the chain:
+    /// from here on by the ID they have among `inserts`.
+    pub(super) fn name_inserts(&mut self, inserts: &[SavedInsert]) {
+        let find = |place: u64, on: usize| {
+            let mut chain = inserts.iter().filter(|i| i.track == channel(on));
+            Some(chain.nth(usize::try_from(place).ok()?)?.id)
+        };
+        self.parameters.retain_mut(|a| {
+            let Some(place) = a.insert else { return true };
+            a.insert = find(place, a.track);
+            a.insert.is_some()
+        });
+        self.sends.retain_mut(|a| {
+            let Some(place) = a.key else { return true };
+            a.key = find(place, a.to);
+            a.key.is_some()
+        });
+    }
+}
 impl Session {
+    /// The settings for the song that was opened with the routing `song`, in the way they are
+    /// stored now: also what can't be heard here, because a plugin isn't installed or there is
+    /// no SoundFont.
+    pub(super) fn migration(&self, song: &Console) -> SavedSong {
+        SavedSong {
+            routing: self.console.with_all_of(song, &self.track_ids),
+            ..self.written.clone()
+        }
+    }
+
     /// Replace all direct solos as a single song edit. Bus members and their
     /// parents are opened by the routing graph, never stored as extra solos.
     pub fn solo_only(&mut self, score: &model::Score, channel: usize) -> Result<(), String> {
@@ -656,34 +686,15 @@ impl Session {
         old
     }
     /// Takes the routing of an opened song over, without what names an insert that couldn't be
-    /// loaded. `old`: it names inserts by their position among `restored`.
-    pub(super) fn connect_console(
-        &mut self,
-        mut c: Console,
-        old: bool,
-        restored: &[(usize, Option<u64>)],
-    ) {
+    /// loaded (those of `restored` that are).
+    pub(super) fn connect_console(&mut self, mut c: Console, restored: &[(usize, Option<u64>)]) {
         if c == Console::default() {
             return;
         }
-        let find = |named: u64, on: usize| {
-            let mut on = restored.iter().filter(|(track, _)| *track == on);
-            if old {
-                on.nth(usize::try_from(named).ok()?)?.1
-            } else {
-                on.find_map(|(_, id)| id.filter(|id| *id == named))
-            }
-        };
-        c.parameters.retain_mut(|a| {
-            let Some(named) = a.insert else { return true };
-            a.insert = find(named, channel(a.track));
-            a.insert.is_some()
-        });
-        c.sends.retain_mut(|a| {
-            let Some(named) = a.key else { return true };
-            a.key = find(named, channel(a.to));
-            a.key.is_some()
-        });
+        let there =
+            |id: Option<u64>, on: usize| id.is_none() || restored.contains(&(channel(on), id));
+        c.parameters.retain(|a| there(a.insert, a.track));
+        c.sends.retain(|a| there(a.key, a.to));
         if let Err(e) = self.apply_console(c.clone()) {
             self.missing.push(format!("Routing: {e}"));
             c.sends.clear();

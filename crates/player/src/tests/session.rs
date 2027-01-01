@@ -215,7 +215,7 @@ fn the_player_follows_the_song_when_an_undo_brings_back_the_sound_and_the_amp() 
         chains: vec![(
             Some(track),
             vec![model::InsertSpec {
-                id: 0,
+                id: 7,
                 plugin_key: crate::AMP_KEY.into(),
                 name: "Taktloft Amp".into(),
                 bypass: false,
@@ -283,6 +283,8 @@ fn the_player_follows_the_song_when_an_undo_brings_back_the_sound_and_the_amp() 
     assert_eq!(session.sound_choices()[0], SoundChoice::SoundFont);
     assert_eq!(back[0]["preset"], "crunch");
     assert_eq!(back[0]["gain"].as_f64().unwrap(), 7.0);
+    let listed: serde_json::Value = serde_json::from_str(&session.inserts_json(&score)).unwrap();
+    assert_eq!(listed["tracks"][0][0]["id"], 7, "the song names it by this");
     // Nothing differs now: nothing to do.
     assert!(!session.sync_sounds(&score, &|_| None, &[score.tracks[0].id]));
     assert!(!session.sync_amps(&score, &[Some(score.tracks[0].id)]));
