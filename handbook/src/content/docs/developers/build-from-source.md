@@ -42,10 +42,10 @@ options. If Windows refuses to run the script, start it with
 ## Sounds
 
 The script downloads the SoundFont (about 38 MB) from MuseScore's server and the drum kit
-(about 16 MB) from the project's releases with the GitHub CLI `gh`, checks both, and keeps them
-in `apps/desktop/sounds/` for the next builds.
+(about 16 MB) from the project's releases, checks both, and keeps them in `apps/desktop/sounds/`
+for the next builds.
 
-- **Without `gh`:** download *MuldjordKit3* from
+- **The drum kit by hand:** download *MuldjordKit3* from
   [DrumGizmo.org](https://drumgizmo.org/wiki/doku.php?id=kits:muldjordkit), build the kit with
   `cargo run --release -p kitbuild -- --zip MuldjordKit3.zip --out Taktloft_Rock_Kit.zip` and
   set `TAKTLOFT_KIT_SOURCE` to the result before running the build script. `--no-kit` skips the
