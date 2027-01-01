@@ -7,10 +7,13 @@ sidebar:
   order: 6
 ---
 
-The score is in the middle, with panels such as the mixer around it. Press a panel's key to show it,
-and drag its tab to move it. Taktloft remembers the arrangement for each song.
+The score is in the middle, with panels such as the mixer around it. Show a panel with its button at the
+left edge of the window, and drag its tab to move it. Taktloft remembers the arrangement for each song.
 
 ## Show and hide
+
+Click the panel's button at the left edge of the window, or press its key. Click the button again to hide
+the panel. You open the settings with the gear at the top right.
 
 | Panel | Key |
 |---|---|
@@ -23,18 +26,20 @@ and drag its tab to move it. Taktloft remembers the arrangement for each song.
 | [Drum grid](/how-to/enter-drums/) | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> |
 | [Settings](/getting-started/settings/) | <kbd>Ctrl</kbd>+<kbd>,</kbd> |
 
-To hide a panel, press its key again while you work in it. Hide the drum grid with its button or the
-**View** menu, because its key only opens it. <kbd>Esc</kbd> takes you back to the score and leaves the
+To hide a panel with its key, press the key again while you work in it. Only the drum grid stays open:
+hide it with its button. <kbd>Esc</kbd> takes you back to the score and leaves the
 panel open.
 
 To go from panel to panel with the keyboard, press <kbd>Ctrl</kbd>+<kbd>F6</kbd>. <kbd>F2</kbd> opens
 the Edit panel at its **Note** tab.
 
-You can also use the buttons along the left edge of the window or the **View** menu.
+All panels are also in the **View** menu. In a narrow window, use that menu, because the buttons at the
+left edge are hidden.
 
 ## The focus layout
 
-Press <kbd>F7</kbd> to hide all panels and see more of the score. Press it again to bring them back.
+To hide all panels and see more of the score, click **Focus** in the title bar (<kbd>F7</kbd>). To bring
+them back, click **Desk** or press the key again.
 
 Two small bars stay on the score:
 
@@ -50,7 +55,8 @@ colour if the track plays in that bar.
 |---|---|
 | Go to a bar | Click its tile |
 | Go to a track | Click its name |
-| Select bars | Drag across the tiles, also over several tracks |
+| Select one bar | Double-click its tile |
+| Select several bars | Drag across the tiles, also over several tracks |
 | Show or hide a track in the score | Click the eye |
 | Add a track | Click **+ Add track** |
 | Move or remove a track | Right-click its name |
@@ -68,18 +74,21 @@ Drag the panel's tab. A coloured area shows where the panel will go:
 |---|---|
 | At an edge of the score | It sits on that side |
 | On the tabs or the middle of another panel | Both share the space as tabs |
-| At an edge of another panel | Both sit next to each other |
+| At an edge of another panel, where a coloured area appears | Both share that side, two at most |
 | Outside the window | It gets a window of its own |
 
 To change the size of a panel, drag the line beside it.
 
-With the keyboard, open the **View** menu and choose where to move the panel you used last. There you
-also find **Floating in the window**: the panel then lies over the others, and you can put it anywhere.
+To let a panel float over the others, right-click its tab and choose **Floating in the window**. You can
+then put it anywhere.
+
+With the keyboard, open the **View** menu and choose where to move the panel you used last.
 
 ### Separate windows
 
-A separate window is useful on a second screen. It works like the main window and holds up to four
-panels. Close it, and its panels go back to where they were.
+A separate window is useful on a second screen. It works like the main window and has room for
+four panels, or more as tabs. Close it, and its panels go back to where they were. They also go back when
+you start Taktloft again.
 
 ### Where the areas meet
 

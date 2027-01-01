@@ -7,9 +7,9 @@ sidebar:
   order: 5
 ---
 
-Choose a view from the dropdown near the right end of the bar with the **Play** button. To switch
-between the long line and the view you used last, press <kbd>V</kbd>. You can edit and play in every
-view.
+In the bar with the **Play** button, click the button between **View** and the zoom, and choose a view.
+In a narrow window the button is only an icon. To switch between the long line and the view you used
+last, press <kbd>V</kbd>. You can edit and play in every view.
 
 | View | What you see | Good for |
 |---|---|---|
@@ -19,7 +19,7 @@ view.
 | **Pages, side by side** | The pages in a row | Checking the print |
 | **Pages, grid** | As many pages as fit | An overview of the song |
 
-To change the paper, the margins or the fonts, choose **Page and style…** in the same dropdown. See
+To change the paper, the margins or the fonts, choose **Page and style…** in the same list. See
 [Page and style](/how-to/stylesheet/).
 
 ## Zoom
@@ -77,6 +77,7 @@ To get the pages on paper or as a PDF file, press <kbd>Ctrl</kbd>+<kbd>P</kbd>. 
 ## What the score shows
 
 Each track can show tab, standard notation, [slashes](/how-to/slash-notation/) or several of them.
+Drum tracks have a drum staff instead of tab.
 Choose them on the [Track tab](/getting-started/inspector/#the-track-tab) of the Edit panel.
 
 To hide signs you don't need, see [Page and style](/how-to/stylesheet/#notation).
