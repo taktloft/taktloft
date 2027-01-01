@@ -14,9 +14,6 @@ export const COMPACT_BELOW = { width: 720, height: 540 } as const;
  *  row's labels shrink to icons, so it stays one row. */
 export const NARROW_BELOW = 900;
 export const MEDIUM_BELOW = 1500;
-/** Tight: the count-in's button is only its icon, so the transport row stays one row for longer. */
-export const TIGHT_BELOW = 1340;
-
 /** An area beside the score asks for at most this share of the dock across (a side area) or
  *  down (a top or bottom area), whatever its panel's minimum: two areas and the score fit. */
 export const AREA_SHARE = 0.25;
@@ -33,7 +30,6 @@ export interface Room {
   height: number;
   compact: boolean;
   widthClass: WidthClass;
-  tight: boolean;
 }
 
 /** The room in a window of `width` × `height` CSS px at interface size `size` (1 = 100 %). */
@@ -46,7 +42,6 @@ export function roomOf(width: number, height: number, size: number): Room {
     height: h,
     compact: w < COMPACT_BELOW.width || h < COMPACT_BELOW.height,
     widthClass: w < NARROW_BELOW ? "narrow" : w < MEDIUM_BELOW ? "medium" : "wide",
-    tight: w < TIGHT_BELOW,
   };
 }
 

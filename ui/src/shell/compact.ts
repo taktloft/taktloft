@@ -92,7 +92,6 @@ export function installCompactLayout(dock: Dock, hooks: CompactHooks): void {
   const update = () => {
     const room = roomOf(window.innerWidth, window.innerHeight, uiSize());
     body.dataset.width = room.widthClass;
-    body.toggleAttribute("data-tight", room.tight);
     if (room.compact === compact) return;
     compact = room.compact;
     setMenu(false);

@@ -87,7 +87,6 @@ import { installCursorFollow, installGhostRest } from "./main/cursor";
 import {
   canvas,
   exportButton,
-  hearBox,
   redoButton,
   saveAsButton,
   saveButton,
@@ -100,7 +99,8 @@ import { labelControls } from "./main/labels";
 import { installMessages, problemText } from "./main/messages";
 import { installMixing } from "./main/mixing";
 import { installPlayback } from "./main/playback";
-import { BeatLights, Countdown, PracticeButton } from "./main/practicemenu";
+import { PracticeCells } from "./main/practicecells";
+import { Countdown } from "./main/practicemenu";
 import { songPlace } from "./main/songdata";
 import { installSongs } from "./main/songs";
 import { installReplays } from "./main/replay";
@@ -325,12 +325,7 @@ for (const id of ["checkBars", "checkNotes"]) onSetting(id, () => void showCheck
 if (!settingValue("checkBars") || !settingValue("checkNotes")) void showChecks();
 // An edit is heard (#768); the app starts silent until told.
 const hearEdits = () => void transport.setAudition(settingValue("hearEdits"));
-hearBox.checked = settingValue("hearEdits");
-hearBox.addEventListener("change", () => setSetting("hearEdits", hearBox.checked));
-onSetting<boolean>("hearEdits", (on) => {
-  hearBox.checked = on;
-  hearEdits();
-});
+onSetting<boolean>("hearEdits", () => hearEdits());
 hearEdits();
 installTheme(app, view, renderer, dock);
 
@@ -469,7 +464,7 @@ dock.api.onDidAddPopoutGroup(({ window: popup }) => statusBar.watch(popup.docume
 installGhostRest(view);
 render(() => createComponent(Lcd, { app }), document.getElementById("lcd-holder")!);
 render(
-  () => [createComponent(PracticeButton, { app, view, transport, practice }), createComponent(BeatLights, { app })],
+  () => createComponent(PracticeCells, { app, view, transport, practice }),
   document.getElementById("practice-holder")!,
 );
 render(() => createComponent(Countdown, { app }), document.getElementById("countdown")!);

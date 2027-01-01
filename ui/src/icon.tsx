@@ -10,7 +10,6 @@ import { LUCIDE } from "./lucide";
 const OWN = {
   metronome: `<path d="M9 3h6l4 18H5z" /> <path d="M12 16l5-9" /> <path d="M7.5 16h9" />`,
   // The count-in: three taps, then the bar line (#826).
-  "count-in": `<g fill="currentColor" stroke="none"><circle cx="3.2" cy="12" r="2.1" /> <circle cx="8.6" cy="12" r="2.1" /> <circle cx="14" cy="12" r="2.1" /></g> <path d="M20.2 5v14" />`,
   // The views of the score (#144).
   "view-line": `<path d="M2 8h20" /> <path d="M2 12h20" /> <path d="M2 16h20" /> <path d="M7 8v8" /> <path d="M17 8v8" />`,
   "view-scroll": `<path d="M4 5h16" /> <path d="M4 10h16" /> <path d="M4 15h16" /> <path d="M4 20h16" />`,

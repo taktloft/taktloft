@@ -1,23 +1,20 @@
 // SPDX-FileCopyrightText: 2026 Taktloft contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The toolbar's speed button (#746, choice A): it shows the speed and the speed trainer's step,
-// and opens a menu with the speed, the trainer, the count-in and the metronome. Beside it a
-// light per beat while the song plays, and over the score the count-in's large numbers.
+// What the settings of the practice controls hold (practicecells.tsx, #746, #907): the speed and
+// the speed trainer, the count-in, the metronome; beside the controls a light per beat while the
+// song plays, and over the score the count-in's large numbers.
 
 import "./practice.css";
 import { createEffect, createSignal, For, type JSX, on, onCleanup, Show } from "solid-js";
 import { barNumber } from "../barnumbers";
-import { aboutTime, clampPercent, labelled, percentOf, speedRange, type Trainer, TRAINER_LIMITS, trainerLength, trainerSpeeds } from "../app/practice";
+import { aboutTime, labelled, percentOf, speedRange, type Trainer, TRAINER_LIMITS, trainerLength, trainerSpeeds } from "../app/practice";
 import { COUNT_INS, setSetting, settingDefinition, settingValue } from "../app/settings";
 import type { AppStore } from "../app/store";
 import type { Transport } from "../bridge/transport";
 import { editorApi } from "../editor-api";
 import { m } from "../i18n";
-import { Icon } from "../icon";
 import { VOLUME_MAX, VOLUME_MIN } from "../levels";
-import { placeMenu } from "../menuposition";
-import { useInspection } from "../widgets/edit-sections";
 import type { ScoreView } from "../view";
 import type { Practice } from "./practice";
 
@@ -34,129 +31,11 @@ interface Props {
 }
 
 /** What plays now, or null. */
-function useNow(app: AppStore) {
+export function useNow(app: AppStore) {
   return () => {
     const status = app.state.playback.status;
     return status.state === "stopped" ? null : status;
   };
-}
-
-export function PracticeButton(props: Props): JSX.Element {
-  const { app, practice } = props;
-  const now = useNow(app);
-  const [open, setOpen] = createSignal(false);
-  const [style, setStyle] = createSignal<JSX.CSSProperties>({});
-  let button!: HTMLButtonElement;
-  let menu: HTMLDivElement | undefined;
-
-  // A speed in BPM is the tempo where playing starts: the loop's first bar, else the one the
-  // display shows.
-  const inspection = useInspection(true);
-  createEffect(() => {
-    const shown = inspection()?.bar?.tempo?.beatsPerMinute ?? null;
-    const loop = app.state.playback.looping && props.view.selection ? props.view.loopSpan() : null;
-    if (!loop) return practice.setSongBpm(shown);
-    let stale = false;
-    onCleanup(() => (stale = true));
-    void editorApi()
-      .inspectTrackBar(app.state.selection.track ?? 0, loop.from.bar)
-      .then((found) => !stale && practice.setSongBpm(found?.bar?.tempo?.beatsPerMinute ?? shown))
-      .catch(() => undefined);
-  });
-
-  const percent = () => {
-    if (!practice.trainer().on) return Math.round(practice.percent());
-    const status = now();
-    return Math.round(status ? status.speed * 100 : clampPercent(practice.trainer().from));
-  };
-  const step = () => now()?.trainer;
-
-  function show(): void {
-    setOpen(true);
-    queueMicrotask(() => {
-      if (!menu) return;
-      setStyle(placeMenu(button, menu));
-      menu.focus();
-    });
-  }
-  function close(focusButton: boolean): void {
-    setOpen(false);
-    if (focusButton) button.focus();
-  }
-  const outside = (event: Event) => {
-    const target = event.target as Node | null;
-    if (open() && !menu?.contains(target) && !button.contains(target)) close(false);
-  };
-  /** Esc closes the menu wherever the focus is: a control that is switched off loses it. */
-  const escape = (event: KeyboardEvent) => {
-    if (event.key !== "Escape" || !open()) return;
-    event.preventDefault();
-    event.stopPropagation();
-    close(true);
-  };
-  const resized = () => open() && close(false);
-  document.addEventListener("pointerdown", outside);
-  window.addEventListener("resize", resized);
-  window.addEventListener("keydown", escape, true);
-  onCleanup(() => {
-    document.removeEventListener("pointerdown", outside);
-    window.removeEventListener("resize", resized);
-    window.removeEventListener("keydown", escape, true);
-  });
-
-  return (
-    <>
-      <button
-        type="button"
-        id="speed"
-        ref={button}
-        class="practice-button"
-        classList={{ changed: percent() !== 100 || practice.trainer().on }}
-        title={m.practiceTooltip()}
-        aria-label={
-          step() ? m.practiceButtonStep({ percent: percent(), step: step()!.step, steps: step()!.steps }) : m.practiceButton({ percent: percent() })
-        }
-        aria-haspopup="dialog"
-        aria-expanded={open()}
-        aria-controls="practice-menu"
-        onClick={() => (open() ? close(false) : show())}
-      >
-        <Icon name="gauge" />
-        <span class="practice-percent num">{percent()} %</span>
-        <Show when={step()}>{(s) => <small>
-              <span class="long">{m.practiceStep({ step: s().step, steps: s().steps })}</span>
-              <span class="short">
-                {s().step}/{s().steps}
-              </span>
-            </small>}</Show>
-        <Icon name="chevron-down" />
-      </button>
-      <Show when={open()}>
-        <div
-          ref={menu}
-          id="practice-menu"
-          class="practice-menu"
-          role="dialog"
-          aria-label={m.practiceMenu()}
-          tabindex="-1"
-          style={style()}
-          onKeyDown={(event) => {
-            const target = event.target as HTMLInputElement;
-            // Space plays everywhere (#112), so Enter switches.
-            if (event.key !== "Enter" || target.type !== "checkbox") return;
-            target.click();
-            event.preventDefault();
-            event.stopPropagation();
-          }}
-        >
-          <SpeedPart {...props} />
-          <TrainerPart {...props} songSeconds={() => inspection()?.timing.songSeconds ?? null} />
-          <CountInPart />
-          <MetronomePart />
-        </div>
-      </Show>
-    </>
-  );
 }
 
 /** One of a few choices, as buttons in a row: the arrow keys choose. */
@@ -236,7 +115,17 @@ function Toggle(props: { id: string; label: string; on: boolean; set: (on: boole
   );
 }
 
-function SpeedPart(props: Props) {
+/** A panel's name and the switch of its control. */
+export function Head(props: { id: string; label: string; on: boolean; set: (on: boolean) => void }) {
+  return (
+    <label class="practice-row practice-head" for={props.id}>
+      <span>{props.label}</span>
+      <input type="checkbox" class="style-switch" id={props.id} checked={props.on} onChange={(event) => props.set(event.currentTarget.checked)} />
+    </label>
+  );
+}
+
+export function SpeedPart(props: Props) {
   const { app, practice } = props;
   const now = useNow(app);
   const training = () => practice.trainer().on;
@@ -323,7 +212,7 @@ function timeText(seconds: number): string {
   return m.practiceMinutes({ minutes: `${Math.floor(time.minutes)}${time.minutes % 1 ? "½" : ""}` });
 }
 
-function TrainerPart(props: Props & { songSeconds: () => number | null }) {
+export function TrainerPart(props: Props & { songSeconds: () => number | null }) {
   const { app, practice, view, transport } = props;
   const now = useNow(app);
   const trainer = practice.trainer;
@@ -441,10 +330,9 @@ function Stairs(props: { speeds: number[]; at?: number; on: boolean }) {
   );
 }
 
-function CountInPart() {
+export function CountInPart() {
   return (
     <section>
-      <div class="practice-row practice-head">{m.practiceCountIn()}</div>
       <div class="practice-line">
         <Segments
           id="count-in"
@@ -464,11 +352,12 @@ function CountInPart() {
         />
         {m.practiceSilent()}
       </label>
+      <Toggle id="countdown-on" label={m.practiceCountdown()} on={settingValue("countdown")} set={(on) => setSetting("countdown", on)} />
     </section>
   );
 }
 
-function MetronomePart() {
+export function MetronomePart() {
   const volume = () => settingValue<number>("metronomeVolume");
   const text = () => {
     const def = settingDefinition("metronomeVolume");
@@ -476,7 +365,6 @@ function MetronomePart() {
   };
   return (
     <section>
-      <div class="practice-row practice-head">{m.practiceMetronome()}</div>
       <div class="practice-row">
         <label for="metronome-volume">{m.practiceClickVolume()}</label>
         <span class="practice-volume">
@@ -497,7 +385,6 @@ function MetronomePart() {
         </span>
       </div>
       <Toggle id="beat-lights-on" label={m.practiceBeatLights()} on={settingValue("beatLights")} set={(on) => setSetting("beatLights", on)} />
-      <Toggle id="countdown-on" label={m.practiceCountdown()} on={settingValue("countdown")} set={(on) => setSetting("countdown", on)} />
     </section>
   );
 }

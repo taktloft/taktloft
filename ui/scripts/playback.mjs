@@ -31,7 +31,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // ---- The metronome's volume -------------------------------------------------------------
 
-await page.click("#speed");
+await page.click("#metronome-more");
 const slider = page.locator("#metronome-volume");
 check((await slider.inputValue()) === "0", "the metronome volume starts at 0 dB");
 await slider.evaluate((el) => {
@@ -44,7 +44,7 @@ check((await slider.getAttribute("aria-valuetext")).includes("20"), "the slider 
 await page.reload();
 await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
 await sleep(300);
-await page.click("#speed");
+await page.click("#metronome-more");
 check((await page.locator("#metronome-volume").inputValue()) === "-20", "the level is remembered");
 check(Math.abs((await api("api/mixer")).metronome + 20) < 0.01, "and sent to the engine when the app starts");
 await page.locator("#metronome-volume").dblclick();
@@ -62,7 +62,7 @@ await page.evaluate(() => {
 });
 await page.reload();
 await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
-await page.click("#speed");
+await page.click("#metronome-more");
 check((await page.locator("#metronome-volume").inputValue()) === "-100", "an old level at the bottom stays silent");
 await page.locator("#metronome-volume").dblclick();
 await sleep(300);

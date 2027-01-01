@@ -68,9 +68,8 @@ click it or press <kbd>F</kbd> to follow the music again. Starting playback also
 
 ## Practise
 
-Next to the **Play** button, **Metronome** switches the click on, **Count-in** counts in before the music,
-and the **speed button** opens the speed (10 % to 300 %, or a tempo), the speed trainer, the bars of the
-count-in and the metronome's volume:
+In the transport, **Metronome** switches the click on, **Count-in** counts in before the music, and
+**Speed** sets how fast the song plays (10 % to 300 %, or a tempo) and has the speed trainer:
 [Practise a passage](/how-to/practise/). While the song plays, <kbd>+</kbd> and <kbd>-</kbd> make
 it faster and slower.
 

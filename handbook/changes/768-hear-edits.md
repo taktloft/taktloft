@@ -7,5 +7,5 @@ area: editing
 ---
 
 **Hear notes as you edit:** a beat you change plays once, on its track only, so typing a fret or
-setting a drum hit lets you hear it. The speaker button beside **Count-in** switches it off
+setting a drum hit lets you hear it. **Hear edits** in the transport switches it off
 ([Hear your edits](/how-to/enter-tab/#hear-your-edits)).
