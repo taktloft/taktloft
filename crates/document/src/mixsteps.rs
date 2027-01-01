@@ -447,6 +447,7 @@ mod tests {
         assert_eq!(sorted(&[3, 0, 1, 2]), [0, 1, 2]);
         assert_eq!(sorted(&[1, 2, 3, 0]), [1, 2, 3]);
         assert_eq!(sorted(&[0, 1, 2]), [0, 1, 2]);
+        assert_eq!(sorted(&[5, 5, 5, 1, 2]), [1, 2], "each place once");
 
         let insert = |id| InsertSpec {
             id,
@@ -472,6 +473,20 @@ mod tests {
         // Nothing to tell them by.
         assert!(ops(&[0], &[]).is_empty());
         assert!(ops(&[1], &[2, 2]).is_empty());
+
+        // A chain of a track that is gone, and one from before amps were inserts, stay.
+        let track = Id::parse("1.4").unwrap();
+        let next = Mixer {
+            chains: vec![(Some(track), vec![insert(1)])],
+            ..Mixer::default()
+        };
+        let old = Mixer {
+            legacy_chains: vec![Some(track)],
+            ..Mixer::default()
+        };
+        assert_eq!(steps(&Mixer::default(), &next, &|_| true).len(), 1);
+        assert!(steps(&Mixer::default(), &next, &|_| false).is_empty());
+        assert!(steps(&old, &next, &|_| true).is_empty());
     }
 
     #[test]
