@@ -95,9 +95,9 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Strg</kbd>+<kbd>2</kbd> | Stimme 2 bearbeiten ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>3</kbd> | Stimme 3 bearbeiten ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>4</kbd> | Stimme 4 bearbeiten ([Mehr](/de/how-to/enter-tab/)) |
-| <kbd>P</kbd> | Palm Mute ([Mehr](/de/how-to/enter-tab/)) |
-| <kbd>I</kbd> | Ausklingen lassen ([Mehr](/de/how-to/enter-tab/)) |
-| <kbd>Umschalt</kbd>+<kbd>I</kbd> | Ausklingen beenden ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>P</kbd> | Palm Mute ([Mehr](/how-to/techniques/)) |
+| <kbd>I</kbd> | Ausklingen lassen ([Mehr](/how-to/techniques/)) |
+| <kbd>Umschalt</kbd>+<kbd>I</kbd> | Ausklingen beenden ([Mehr](/how-to/techniques/)) |
 | <kbd>Umschalt</kbd>+<kbd>P</kbd> | Haltepedal ([Mehr](/how-to/piano/#the-sustain-pedal)) |
 | <kbd>Alt</kbd>+<kbd>1</kbd> | Finger 1 (Daumen) ([Mehr](/how-to/piano/#fingering)) |
 | <kbd>Alt</kbd>+<kbd>2</kbd> | Finger 2 ([Mehr](/how-to/piano/#fingering)) |
@@ -105,24 +105,24 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Alt</kbd>+<kbd>4</kbd> | Finger 4 ([Mehr](/how-to/piano/#fingering)) |
 | <kbd>Alt</kbd>+<kbd>5</kbd> | Finger 5 ([Mehr](/how-to/piano/#fingering)) |
 | <kbd>Umschalt</kbd>+<kbd>H</kbd> | Fermate: alle Spuren halten hier ([Mehr](/how-to/fermatas/)) |
-| <kbd>X</kbd> | Dead Note (gedämpfte Note) ([Mehr](/de/how-to/enter-tab/)) |
-| <kbd>G</kbd> | Ghost Note ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>X</kbd> | Dead Note (gedämpfte Note) ([Mehr](/how-to/techniques/)) |
+| <kbd>G</kbd> | Ghost Note ([Mehr](/how-to/techniques/)) |
 | <kbd>Umschalt</kbd>+<kbd>G</kbd> | Vorschlagsnote ([Mehr](/how-to/grace-notes/)) |
-| <kbd>W</kbd> | Vibrato ([Mehr](/de/how-to/enter-tab/)) |
-| <kbd>H</kbd> | Hammer-on oder Pull-off zur nächsten Note ([Mehr](/de/how-to/enter-tab/)) |
-| <kbd>S</kbd> | Slide: Shift-Slide, dann Legato-Slide, dann keiner ([Mehr](/de/how-to/enter-tab/)) |
-| <kbd>B</kbd> | Ganzton-Bending ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>W</kbd> | Vibrato ([Mehr](/how-to/techniques/)) |
+| <kbd>H</kbd> | Hammer-on oder Pull-off zur nächsten Note ([Mehr](/how-to/techniques/)) |
+| <kbd>S</kbd> | Slide: Shift-Slide, dann Legato-Slide, dann keiner ([Mehr](/how-to/techniques/)) |
+| <kbd>B</kbd> | Ganzton-Bending ([Mehr](/how-to/techniques/)) |
 | <kbd>Umschalt</kbd>+<kbd>B</kbd> | Bending der Note im Bending-Editor bearbeiten ([Mehr](/de/how-to/edit-bends/)) |
-| <kbd>A</kbd> | Akzent: Akzent, dann starker Akzent, dann keiner ([Mehr](/de/how-to/enter-tab/)) |
-| <kbd>O</kbd> | Natürliches Flageolett ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>A</kbd> | Akzent: Akzent, dann starker Akzent, dann keiner ([Mehr](/how-to/techniques/)) |
+| <kbd>O</kbd> | Natürliches Flageolett ([Mehr](/how-to/techniques/)) |
 | <kbd>Umschalt</kbd>+<kbd>L</kbd> | Liedtext eingeben: Silben eintippen, eine pro Note ([Mehr](/de/how-to/lyrics/)) |
 | <kbd>Umschalt</kbd>+<kbd>X</kbd> | Text über dem Schlag: auf der Partitur tippen ([Mehr](/how-to/text-and-free-time/#text-above-a-beat)) |
 | <kbd>C</kbd> | Akkord aus den Noten am Cursor (Name und Akkorddiagramm) ([Mehr](/de/how-to/chord-diagrams/)) |
-| <kbd>K</kbd> | Tremolo Picking: Achtel, Sechzehntel, Zweiunddreißigstel, keines ([Mehr](/de/how-to/enter-tab/)) |
-| <kbd>D</kbd> | Abschlag ([Mehr](/de/how-to/enter-tab/)) |
-| <kbd>U</kbd> | Aufschlag ([Mehr](/de/how-to/enter-tab/)) |
-| <kbd>Alt</kbd>+<kbd>Bild ↑</kbd> | Dynamik eine Stufe lauter (p zu mp, mf zu f, …) ([Mehr](/de/how-to/enter-tab/)) |
-| <kbd>Alt</kbd>+<kbd>Bild ↓</kbd> | Dynamik eine Stufe leiser (f zu mf, mp zu p, …) ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>K</kbd> | Tremolo Picking: Achtel, Sechzehntel, Zweiunddreißigstel, keines ([Mehr](/how-to/techniques/)) |
+| <kbd>D</kbd> | Abschlag ([Mehr](/how-to/strums-and-dynamics/#strokes)) |
+| <kbd>U</kbd> | Aufschlag ([Mehr](/how-to/strums-and-dynamics/#strokes)) |
+| <kbd>Alt</kbd>+<kbd>Bild ↑</kbd> | Dynamik eine Stufe lauter (p zu mp, mf zu f, …) ([Mehr](/how-to/strums-and-dynamics/#dynamics)) |
+| <kbd>Alt</kbd>+<kbd>Bild ↓</kbd> | Dynamik eine Stufe leiser (f zu mf, mp zu p, …) ([Mehr](/how-to/strums-and-dynamics/#dynamics)) |
 | <kbd>Strg</kbd>+<kbd>C</kbd> | Auswahl kopieren ([Mehr](/de/how-to/copy-and-paste/)) |
 | <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>C</kbd> | Die ausgewählten Takte auf allen Spuren kopieren ([Mehr](/de/how-to/copy-and-paste/)) |
 | <kbd>Strg</kbd>+<kbd>X</kbd> | Auswahl ausschneiden ([Mehr](/de/how-to/copy-and-paste/)) |

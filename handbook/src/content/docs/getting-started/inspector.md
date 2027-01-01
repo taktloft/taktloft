@@ -47,19 +47,19 @@ From top to bottom:
   [slash](/how-to/slash-notation/).
 - **Technique:** palm mute, hammer-on or pull-off, slide, bend, vibrato, let ring, dead note,
   ghost note **(g)**, harmonic, pinch harmonic, tapping, tremolo picking,
-  [fade in, fade out and volume swell](/how-to/enter-tab/#fades). **▾** has
+  [fade in, fade out and volume swell](/how-to/techniques/#fades). **▾** has
   the whammy bar and the [rarer techniques](/how-to/guitar-techniques/).
 - **Pedal** and **Fingering**, for instruments with a sustain pedal such as the piano
   ([Piano pedal and fingering](/how-to/piano/)).
-- **Strum:** pick strokes, strums and arpeggios ([Strokes](/how-to/enter-tab/#strokes)).
+- **Strum:** pick strokes, strums and arpeggios ([Strokes](/how-to/strums-and-dynamics/#strokes)).
 - **Marks:** accent, staccato, crescendo, decrescendo
-  ([Dynamics](/how-to/enter-tab/#crescendo-and-decrescendo)), [fermata](/how-to/fermatas/),
+  ([Dynamics](/how-to/strums-and-dynamics/#crescendo-and-decrescendo)), [fermata](/how-to/fermatas/),
   [8va](/how-to/clefs-and-octave-signs/#octave-signs) and trill (to the note two frets up).
 - **Dynamics:** *ppp* to *fff*. **Voice:** 1 to 4.
 - **Pitch:** a string up or down, a semitone, an octave
   ([Move and transpose notes](/how-to/enter-tab/#move-and-transpose-notes)).
 - Folded: **Strum**, with its length and position and the fingers of a rasgueado
-  ([Strokes](/how-to/enter-tab/#strokes)), **Grace note** and when it plays
+  ([Strokes](/how-to/strums-and-dynamics/#strokes)), **Grace note** and when it plays
   ([Grace notes](/how-to/grace-notes/)), **Bend and whammy** ([Edit bends](/how-to/edit-bends/)), **Text**
   ([Text above a beat](/how-to/text-and-free-time/#text-above-a-beat)), **Chord**
   ([Chord diagrams](/how-to/chord-diagrams/)) and **Lyrics** ([Lyrics](/how-to/lyrics/)).

@@ -20,7 +20,7 @@ the technique by its name. Choosing it again takes it away. **Rasgueado** is beh
 | **Pick scrape down**, **up** | the pick's edge along the string: down towards the neck, up towards the bridge | a jagged line, falling or rising |
 
 The box also has the legato slide, bend release, pre-bend, artificial harmonic,
-[ring break](/how-to/enter-tab/#stop-a-let-ring-ring-break) and whammy dip.
+[ring break](/how-to/techniques/#stop-a-let-ring-ring-break) and whammy dip.
 
 ## Legato slur
 

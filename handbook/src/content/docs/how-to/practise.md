@@ -5,75 +5,66 @@ title: Practise a passage
 description: Play slower or faster, let the speed trainer raise the speed, and use the count-in and the metronome.
 ---
 
-**Metronome**, **Count-in** and **Speed** sit beside the display in the transport, each with what
-it is set to below its name. Click **Metronome** or **Count-in** to switch it on and off; click
-**Speed**, or the **▾** of the other two, for its settings. To practise a passage, select it, press
-<kbd>L</kbd> to [loop](/getting-started/play/#loop-a-passage) it, choose a speed and press
-<kbd>Space</kbd>.
+Loop the passage, slow it down and play along. Let Taktloft raise the speed step by step as you get
+better.
 
-The controls are in both layouts, Desk and [Focus](/getting-started/panels/#the-focus-layout). In
-the [compact layout](/reference/window/#the-compact-layout) they are behind **⋯**.
+1. Select the passage and press <kbd>L</kbd> to [loop](/getting-started/play/#loop-a-passage) it.
+2. Click **Speed** and drag the slider to a speed you can play.
+3. Click **Count-in** to hear a bar of clicks before the music starts.
+4. Press <kbd>Space</kbd> and play along.
+
+**Metronome**, **Count-in** and **Speed** are in the bar with the **Play** button. In a very small
+window, click **⋯** to find them.
 
 ## Speed
 
 | To | Do |
 | --- | --- |
-| Go 5 % slower or faster | **−** and **+** in the settings of **Speed**, or while the song plays the keys <kbd>-</kbd> and <kbd>+</kbd> |
-| Set any speed from 10 % to 300 % | Drag the slider, or type over the large number |
-| Set a tempo | Choose **BPM**, then the same controls set beats per minute |
+| Change the speed while the song plays | Press <kbd>-</kbd> or <kbd>+</kbd> for 5 % |
+| Set a speed from 10 % to 300 % | Click **Speed** and drag the slider |
+| Set a tempo in beats per minute | Click **Speed** and choose **BPM** |
 | Go back to 100 % | Double-click the slider |
 
-- The pitch stays the same at every speed.
-- A change is heard at once, without stopping the music. Notes that ring at that moment start
-  again.
-- **BPM** is the tempo at the place where the music starts: the start of the loop, or the cursor.
-  The song's own tempo changes stay in proportion.
-- While the song is stopped, <kbd>+</kbd> and <kbd>-</kbd> change the
-  [note value](/how-to/enter-tab/#note-values-dots-and-tuplets).
+The pitch stays the same at every speed. If the song changes its tempo, it still does so at the new
+speed.
+
+While the song is stopped, <kbd>+</kbd> and <kbd>-</kbd> change the
+[note value](/how-to/enter-tab/#note-values-dots-and-tuplets) instead.
 
 ## Speed trainer
 
-The speed trainer repeats the loop and changes the speed by a step after every few times.
+The speed trainer repeats your loop and gets faster by itself.
 
-1. Loop the passage. Without a selection, the whole song repeats.
-2. Click **Speed** and set the first and the last speed, the step and how many times each
-   speed plays, such as *from 60 to 100 %, 5 % faster every 2 times*. The stairs show the speeds;
-   the line below says how many times the passage plays and how long that takes.
-3. Switch on **Speed trainer** and press <kbd>Space</kbd>.
+1. Loop the passage.
+2. Click **Speed**. Set the first speed, the last speed, the step and how often each speed repeats, such
+   as 60 to 100 %, 5 % faster every 2 times.
+3. Switch on **Speed trainer**.
+4. Press <kbd>Space</kbd>. At the last speed, the loop goes on until you stop.
 
-The next speed starts exactly where the loop starts again, without a gap. **Speed** shows the
-step beside its name (**3/9**) and the speed below. At the last speed the
-loop goes on until you stop.
-
-- **−** and **+** (also the keys, while it plays) go one step back or ahead.
-- **Pause** (<kbd>Space</kbd>) and play again goes on at the step you reached; **Stop**
-  (<kbd>Ctrl</kbd>+<kbd>Space</kbd>) goes back to the first.
-- Set a last speed below the first to get slower instead.
-- While the trainer is on, it sets the speed; the slider is dimmed.
+- To go one step back or ahead, press <kbd>-</kbd> or <kbd>+</kbd>.
+- If you pause, the trainer goes on at the same step. If you stop, it starts again from the first.
+- To get slower instead, set a last speed below the first.
 
 ## Count-in
 
-Click **Count-in** to switch it on and off. Its **▾** has:
+Click **Count-in** to switch it on or off. Click the **▾** beside it to change it:
 
-- **Bars:** how many it counts, **1** to **4**. The clicks have the meter and the speed of the bar
-  where the music starts. Before a [pickup bar](/how-to/pickup-bars/#how-it-is-played) the count
-  goes on until the pickup's beat.
-- **Silent (only shown):** you see the beats and hear nothing.
-- **Countdown in large numbers:** each beat, and the bar of the count-in, large over the score.
+- **Bars:** how many bars it counts, from 1 to 4.
+- **Silent (only shown):** you see the beats but don't hear them.
+- **Countdown in large numbers:** the beats show large over the score.
+
+If the song starts with a [pickup bar](/how-to/pickup-bars/#how-it-is-played), the count goes on until
+the first note.
 
 ## Metronome
 
-Click **Metronome** to switch the click on and off: on every beat, louder on the first of each
-bar. Switching it while the song plays is heard at once. Its **▾** has:
+Click **Metronome** to switch the click on or off, also while the song plays. Click the **▾** beside it to
+change it:
 
-- **Click, volume:** from silent to +6 dB; double-click for 0 dB.
-- **Beat lights:** while the song plays, a light per beat along the lower edge of **Metronome**,
-  also with the click off. In a bar of more than 12 beats, one light that blinks. If your system
-  asks for reduced motion, the lights only change their colour.
+- **Click, volume:** how loud the click is.
+- **Beat lights:** a row of small lights shows the beat, even if the click is off.
 
 ## What Taktloft remembers
 
-- **With each song:** the speed and the speed trainer. They are kept on this computer, not in the
-  song's file. A song where you haven't set a speed plays at the one in the
-  [settings](/getting-started/settings/#playback).
-- **For all songs:** the metronome, its volume, the count-in, the beat lights and the countdown.
+Taktloft remembers the speed and the speed trainer for each song, on your computer. The metronome and the
+count-in stay the same for all songs.

@@ -7,4 +7,4 @@ area: notation
 ---
 
 **Fade in**, **Fade out** and **Volume swell** have buttons under **Technique** in the Edit panel. In the
-score they are filled wedges, so nobody takes them for a crescendo ([Fades](/how-to/enter-tab/#fades)).
+score they are filled wedges, so nobody takes them for a crescendo ([Fades](/how-to/techniques/#fades)).
