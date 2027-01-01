@@ -113,8 +113,9 @@ the page that owns it, and link there.
 **The reader** programs and wants to build, change or contribute to Taktloft. They know Git, a
 terminal and general programming terms, but not this project. All rules above hold, except:
 
-- **Explain only Taktloft's own terms** (a crate layer, the corpus, a change entry) and the tools
-  few people know. Git, a branch, CI, a crate or Markdown need no explanation.
+- **Don't explain general programming terms** such as Git, a branch, CI, a crate or Markdown. Do
+  explain Taktloft's own terms (a crate layer, the corpus, a change entry), tools few people know,
+  and music and audio words: a programmer may not play an instrument.
 - **Commands, file paths and how things work inside belong here,** and so does the reason for a
   decision, in a sentence, with a link to its ADR or issue.
 - **Try it** means: run every command on the page, in the order a reader would, and compare the
@@ -145,13 +146,13 @@ After:
 
 ## Check
 
-- [ ] `node scripts/prose.mjs <page>` for both languages. It finds long sentences,
-      long paragraphs and words to avoid. Fix each, or have a reason.
+- [ ] `node scripts/prose.mjs <page>` for each language the page has. It finds long
+      sentences, long paragraphs and words to avoid. Fix each, or have a reason.
 - [ ] Follow your own steps in the app (developer pages: in a terminal), word by word. Every name
       matches the screen.
 - [ ] Read only the title, first paragraph and headings. Do they answer the question?
 - [ ] Read each sentence as someone who opened Taktloft for the first time today. Is there a word
       they don't know?
-- [ ] English and German say the same, in the same order, with the same headings and links.
-      `cargo run -p docgen -- mark <page>` records it for the German page.
+- [ ] English and German say the same, in the same order, with the same headings and links (not
+      for developer pages). `cargo run -p docgen -- mark <page>` records it for the German page.
 - [ ] `./build.sh handbook docgen` (links, anchors, generated pages, German pages that are behind).
