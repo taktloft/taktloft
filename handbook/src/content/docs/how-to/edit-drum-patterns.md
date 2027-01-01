@@ -40,6 +40,9 @@ Use **Select** or **Single** to drag a selection. You see where the hits land be
 If you move triplets onto a beat that already has hits, two hits may need the same place. Taktloft
 then leaves everything where it was and tells you.
 
+To add a pattern to the hits that are already there, or to paste only the kick and snare, copy and
+paste [in the score](/how-to/copy-and-paste/#paste-modes).
+
 ## Fill and shape
 
 1. Select a part of a lane. A bar with buttons appears next to the selection.

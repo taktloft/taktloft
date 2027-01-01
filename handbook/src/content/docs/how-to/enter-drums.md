@@ -49,6 +49,8 @@ The larger the diamond, the louder the hit.
 **Resolution** sets how long a step is. **Auto** follows the zoom: zoom in with
 <kbd>Ctrl</kbd>+wheel for finer steps. Your notes stay as they are when you change it.
 
+If you are zoomed far out, one tile can hold several hits. A click removes them all, so zoom in first.
+
 ### Triplet beats
 
 1. Click the number of a beat at the top of the grid. The beat is selected.
@@ -98,9 +100,16 @@ If the drum kit doesn't have the number, a message says so. All other keys work 
 - Notes in quintuplets and other rare tuplets don't show in the grid. The grid tells you how many
   there are. Edit them in the score.
 
-## Songs with several drum tracks
+## Choose the sound of the drums
 
-Choose the track from the menu at the left of the grid. The cursor moves there too.
+The menu beside the track name at the top left chooses what plays the drums: **Taktloft Rock
+Kit**, the **SoundFont** or a [drum plugin](/how-to/choose-a-sound/). The SoundFont is a collection of
+sampled instruments that comes with Taktloft.
+
+To set the volume of single drums, see
+[Mix single drums](/how-to/buses-and-sends/#mix-single-drums).
+
+If the song has several drum tracks, a second menu chooses the track. The cursor moves there too.
 
 Next: [copy and change drum patterns](/how-to/edit-drum-patterns/) or
 [arrange the lanes of the grid](/how-to/drum-grid-lanes/).
