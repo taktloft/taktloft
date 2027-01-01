@@ -279,6 +279,51 @@ fn a_strip_that_stayed_as_a_bus_is_the_instruments_again() {
     let both = Console::from_entries(both.iter().map(|(k, v)| (k.as_str(), v.as_str())), &ids);
     assert_eq!(both.buses[0].port, stored.buses[0].port);
     assert_eq!(now.with_returned(&both, &ids, &[ids[1]]), expected);
+
+    // Another instrument has the slot by now, whichever of the two the song names first.
+    for (gone, other) in [(0, 1), (1, 0)] {
+        let strip = |track: usize, db: f32| {
+            console(json!({"track": track, "pair": 3, "label": "Snare"}), db, 2)
+        };
+        let back = strip(other, -8.0).with_returned(&strip(gone, -4.0), &ids, &[ids[gone]]);
+        assert_eq!((back.buses.len(), back.buses[0].db), (1, -8.0));
+        assert_eq!(back.buses[0].port, strip(other, 0.0).buses[0].port);
+    }
+}
+
+/// A sidechain that can't be heard goes with its bus: a new bus in the same slot has none.
+#[test]
+fn a_new_bus_gets_nothing_of_the_one_that_had_its_slot() {
+    let score = engine::demo::score();
+    let mut s = Session::new(None, Default::default());
+    s.font = Font::Ready(crate::tests::swells::sine_font());
+    s.open_song(&score, None);
+    let with_bus: Console = serde_json::from_value(json!({
+        "buses": [{"id": BUS_BASE, "name": "FX", "db": -2.0, "pan": 0.0, "mute": false}],
+        "sends": [],
+    }))
+    .unwrap();
+    s.apply_console(with_bus.clone()).unwrap();
+    s.kept.push(SavedInsert {
+        id: 5,
+        track: 1,
+        name: "P".into(),
+        key: "clap:not-installed".into(),
+        bypass: false,
+        state: None,
+        amp: None,
+    });
+    let sidechain: Console = serde_json::from_value(json!({
+        "buses": [],
+        "sends": [{"from": BUS_BASE, "to": 1, "key": 5, "db": 0.0, "group": false}],
+    }))
+    .unwrap();
+    s.unheard.add_unheard(sidechain);
+    assert_eq!(s.song_routing().sends.len(), 1);
+    s.apply_console(Console::default()).unwrap();
+    assert!(s.song_routing().sends.is_empty());
+    s.apply_console(with_bus).unwrap();
+    assert!(s.song_routing().sends.is_empty());
 }
 
 /// A song from before #922: one value for all, by position. It means the same, and the host is
