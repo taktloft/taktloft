@@ -24,7 +24,7 @@ The choice is heard at once and saved with the song; <kbd>Ctrl</kbd>+<kbd>Z</kbd
   it is:
   - An **electric guitar** or a **bass** plays from its pickup, which follows the Guitar Pro
     file: a plain DI signal into the track's amp,
-    [**Taktloft Amp**](/getting-started/mixer/#the-amp).
+    [**Taktloft Amp**](/how-to/effect-plugins/#the-amp).
   - A **steel-string** or **nylon-string guitar** has no pickup and no amp: its strings drive a
     simulated wooden body, the steel-string guitar's bright and full, the nylon-string guitar's
     softer and darker, played with fingers and nails.
@@ -101,4 +101,4 @@ aren't sent: General MIDI has no notes for them.
 To play a guitar or bass through an amp plugin such as *Neural Amp Modeler* with a capture of
 your amp: bypass or remove the track's **Taktloft Amp** in the mixer, add the plugin to the
 track's inserts and load the capture in its window
-([Add effect plugins](/getting-started/mixer/#add-effect-plugins)).
+([Add effect plugins](/how-to/effect-plugins/)).

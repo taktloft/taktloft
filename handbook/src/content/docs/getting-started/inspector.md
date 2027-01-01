@@ -100,7 +100,7 @@ track overview.
 - **Level and pan:** the track's channel from the [mixer](/getting-started/mixer/#a-channel): input,
   effects, volume, pan, mute, solo, sends and output.
 - **Sound:** what the track plays on ([Choose a sound for a track](/how-to/choose-a-sound/)).
-- **Effects (inserts):** the track's plugins ([Add effect plugins](/getting-started/mixer/#add-effect-plugins)).
+- **Effects (inserts):** the track's plugins ([Add effect plugins](/how-to/effect-plugins/)).
 - **Notation:** **Standard notation**, **Tab** (guitars and basses) and
   **Slashes** ([Slash notation](/how-to/slash-notation/)); at least one stays on.
   For instruments other than drums, guitars and basses, **Staves**: **Single staff** or **Grand
