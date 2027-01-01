@@ -1,57 +1,56 @@
 ---
 # SPDX-FileCopyrightText: 2026 Taktloft contributors
 # SPDX-License-Identifier: CC-BY-4.0
-title: Change the strings and the tuning
-description: Turn a 6-string guitar into a 7-string with a low B in one click, pick a tuning preset, type a tuning, and set the capo.
+title: Change the tuning
+description: Choose a tuning such as drop D, type your own, add a seventh string and set the capo.
 ---
 
-To give a guitar a seventh string, open the **Track** tab of the [Edit panel](/getting-started/inspector/)
-(<kbd>Shift</kbd>+<kbd>F3</kbd>), open **Tuning** and press **+ String below (B1)**. The track
-has a low B string now, and every note stays on the string it was on, at the same fret: the
-tab grows a line under the notes, nothing is re-fingered. One <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes
-it back.
+1. Click the name of the track.
+2. In the **Edit** panel (<kbd>F6</kbd>), open the **Track** tab (<kbd>Shift</kbd>+<kbd>F3</kbd>) and then
+   **Tuning**.
+3. If the track has notes, choose [what they keep](#keep-the-pitches-or-the-frets) under **When a string's pitch
+   changes, keep**.
+4. Choose a tuning under **Preset**, such as **Drop D**.
 
-## Add or remove a string
+To go back, press <kbd>Ctrl</kbd>+<kbd>Z</kbd>.
 
-- **+ String below** and **+ String above** add a string at that end of the list. The new string
-  is a fourth from the string next to it: a low B under a guitar's E, a high C over a bass's G.
-  A track has at most 12 strings.
-- **×** removes the lowest or the highest string. The notes on the removed string are deleted
-  (Taktloft says how many); the others stay where they are. Only the two ends have a ×, because
-  every other string would move the notes above it.
-- The chord diagrams of the track follow: a string that is new is marked as not played.
+The list has the common tunings for your instrument, sorted by the number of strings. If you choose one with
+more or fewer strings, Taktloft adds or removes them at the low end.
 
-Strings are numbered from the highest, as in Guitar Pro: string 1 is the high E, and a new low
-string is the last number.
+## Keep the pitches or the frets
 
-## Pick a tuning
+If you change the pitch of a string, its notes can follow in two ways:
 
-The **Preset** menu lists the tunings for the instrument, by number of strings: standard, half
-and whole step down, drop D, C, B and A, DADGAD, open G and open D for guitars, and the
-standard tunings of 4-, 5- and 6-string basses, 7- and 8-string guitars. Pick one and the
-track gets it. If the preset has more or fewer strings, the strings are added or removed at the
-low end, so a 6-string guitar given the 7-string preset gets its new string below, and the notes
-stay on their strings.
+- **the pitches:** the song sounds as before, and Taktloft finds new frets for the notes. This is the setting at
+  first.
+- **the frets:** the tab stays as it is, and the notes sound higher or lower.
 
-For any other tuning choose **Custom…** and type the open strings, lowest first:
-`B1 E2 A2 D3 G3 B3 E4`. Octaves can be left out (`E A D G B E`, `DADGAD`), and `Bb`, `F#` and
-`F♯` all work. A note name typed into a single string, or the **−** and **+** buttons next to it,
-changes only that string.
+Choose **the frets** if you have typed a tab and then notice that the song is in drop D.
 
-## What happens to the notes when a pitch changes
+## Type your own tuning
 
-Changing a string's pitch (drop D, a half step down) asks what the notes do. **When a string's
-pitch changes, keep** …
+Under **Preset**, choose **Custom…** and type the open strings, the lowest first: `B1 E2 A2 D3 G3 B3 E4`. The
+number is the octave, and you can leave it out: `E A D G B E` or `DADGAD`. For sharps and flats, write `F#` and
+`Bb`.
 
-- **the pitches** fingers the notes again so that they sound as before (the default);
-- **the frets** leaves every note on its string and fret, so it sounds higher or lower.
+To change only one string, type its note in its row, or click **−** and **+** beside it.
 
-Adding or removing a string leaves the other notes on their strings and frets, whichever you choose.
+## Add a string
 
-## The capo
+To turn a 6-string guitar into a 7-string, click **+ String below (B1)**. For a higher string, click
+**+ String above**. All notes stay on their strings and frets.
 
-**Capo** sets the fret of the capo (0 to 30). The same choice, **the pitches** or **the frets**,
-applies to the notes.
+A track has at most 12 strings. Strings are counted from the highest, so string 1 of a guitar is the high E.
 
-The Tuning section is about the first staff of the track; a piano's lower staff can't be
-retuned yet ([#554](https://github.com/taktloft/taktloft/issues/554)).
+## Remove a string
+
+Click **×** beside the lowest or the highest string. The notes on it are deleted, and Taktloft says how many.
+All other notes stay where they are.
+
+## Set the capo
+
+Under **Capo**, type the fret, from 0 (no capo) to 30. The choice between **the pitches** and **the frets** counts
+here too.
+
+If a track has two staves, such as a piano, **Tuning** changes only the first
+one ([#554](https://github.com/taktloft/taktloft/issues/554)).
