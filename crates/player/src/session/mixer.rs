@@ -15,7 +15,8 @@ impl Session {
     pub fn reset_mixer(&mut self) {
         self.mix = None;
         self.console = Default::default();
-        self.migrated = None;
+        self.unheard = Default::default();
+        self.migrated = false;
         self.mix_set = false;
         self.early.clear();
         self.sounds.clear();

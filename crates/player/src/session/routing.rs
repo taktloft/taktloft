@@ -5,7 +5,7 @@
 //! state blobs as track inserts.
 use super::Session;
 use crate::MixUpdate;
-use crate::saved::{SavedInsert, SavedSong};
+use crate::saved::SavedInsert;
 use audio::{BUS_BASE, BUS_COUNT, MASTER, is_bus};
 use serde::{Deserialize, Serialize};
 mod stored;
@@ -387,14 +387,52 @@ impl Console {
     }
 }
 impl Session {
-    /// The settings for the song that was opened with the routing `song`, in the way they are
-    /// stored now: also what can't be heard here, because a plugin isn't installed or there is
-    /// no SoundFont.
-    pub(super) fn migration(&self, song: &Console) -> SavedSong {
-        SavedSong {
-            routing: self.console.with_all_of(song, &self.track_ids),
-            ..self.written.clone()
+    /// The routing for the song: what plays, and what can't be heard here as far as its strips
+    /// and inserts are still there.
+    pub(super) fn song_routing(&self) -> Console {
+        let mut all = if self.console == Console::default() {
+            Console {
+                parameters: Vec::new(),
+                sends: Vec::new(),
+                ..self.unheard.clone()
+            }
+        } else {
+            self.console.clone()
+        };
+        let strips: Vec<usize> = all.buses.iter().map(|b| b.id).collect();
+        let strip = |id: usize| id < self.tracks || channel(id) == MASTER || strips.contains(&id);
+        let inserts = self.player.as_ref().map(|p| p.inserts());
+        let insert = |id: Option<u64>| {
+            id.is_none_or(|id| {
+                self.kept.iter().any(|i| i.id == id)
+                    || inserts.is_some_and(|i| i.find(id).is_some())
+            })
+        };
+        for lane in &self.unheard.parameters {
+            let key = |l: &ParameterLane| (l.track, l.insert, l.plugin.clone(), l.param);
+            if strip(lane.track)
+                && insert(lane.insert)
+                && all.parameters.iter().all(|l| key(l) != key(lane))
+            {
+                all.parameters.push(lane.clone());
+            }
         }
+        for send in &self.unheard.sends {
+            // A strip has one output: the one it has now.
+            let there = |s: &Link| {
+                let same = (s.to, s.key) == (send.to, send.key);
+                s.from == send.from && (same || s.group && send.group)
+            };
+            if strip(send.from)
+                && strip(send.to)
+                && insert(send.key)
+                && !all.sends.iter().any(there)
+            {
+                all.sends.push(send.clone());
+            }
+        }
+        all.sort();
+        all
     }
 
     /// Replace all direct solos as a single song edit. Bus members and their
@@ -686,19 +724,19 @@ impl Session {
         old
     }
     /// Takes the routing of an opened song over, without what names an insert that couldn't be
-    /// loaded (those of `restored` that are).
+    /// loaded (`restored`: those that were), which is only remembered.
     pub(super) fn connect_console(&mut self, mut c: Console, restored: &[(usize, Option<u64>)]) {
         if c == Console::default() {
             return;
         }
-        let there =
-            |id: Option<u64>, on: usize| id.is_none() || restored.contains(&(channel(on), id));
-        c.parameters.retain(|a| there(a.insert, a.track));
-        c.sends.retain(|a| there(a.key, a.to));
+        self.unheard = c.split_off_unheard(|id, on| restored.contains(&(on, Some(id))));
         if let Err(e) = self.apply_console(c.clone()) {
             self.missing.push(format!("Routing: {e}"));
-            c.sends.clear();
-            let _ = self.apply_console(c);
+            self.unheard.sends.append(&mut c.sends);
+            if self.apply_console(c.clone()).is_err() {
+                let unheard = std::mem::replace(&mut self.unheard, c);
+                self.unheard.add_unheard(unheard);
+            }
         }
     }
 }

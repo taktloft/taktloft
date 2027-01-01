@@ -107,9 +107,12 @@ enum KitState {
 /// A player whose SoundFont and drum kit load in the background.
 pub struct Session {
     console: routing::Console,
+    /// The song's routing that can't be heard here: of inserts that couldn't be loaded, or all of
+    /// it without a SoundFont. The song keeps it ([`Session::song_routing`]).
+    unheard: routing::Console,
     /// The song opened with settings from before #922, which the host is to write in the new way
     /// ([`Session::take_migrated`]).
-    migrated: Option<Box<SavedSong>>,
+    migrated: bool,
     font: Font,
     kit: KitState,
     /// How long loading the SoundFont took and when it was done, once it has loaded.
@@ -198,7 +201,8 @@ impl Session {
             missing: Vec::new(),
             saved_inserts: Vec::new(),
             console: Default::default(),
-            migrated: None,
+            migrated: false,
+            unheard: Default::default(),
             sounds: Vec::new(),
             kept_sounds: Vec::new(),
             saved_sounds: Vec::new(),
@@ -250,13 +254,13 @@ impl Session {
             insert.id = crate::inserts::new_id(insert.key == crate::AMP_KEY);
         }
         let old = Session::unpack_bus_inserts(&mut inserts);
-        let migrates = without_id || old.is_some();
+        self.migrated = without_id || old.is_some();
         let routing = old.map_or(song.routing, |mut old| {
             old.name_inserts(&inserts);
             old
         });
         let ids = self.restore_inserts(score, inserts);
-        self.connect_console(routing.clone(), &ids);
+        self.connect_console(routing, &ids);
         self.saved_inserts = self.current_inserts();
         let sounds: Vec<SavedSound> = song
             .sounds
@@ -272,14 +276,13 @@ impl Session {
         // What the song says now (and what the amps of a song without settings are migrated
         // to) isn't news to it: only a difference from this is a change.
         self.written = self.settings();
-        self.migrated = migrates.then(|| Box::new(self.migration(&routing)));
     }
 
     /// All settings, once, if the song opened with some from before #922: the host writes them
     /// into the song at once, without marking it as changed, so that what comes next can name
     /// an insert or a single setting of the routing.
     pub fn take_migrated(&mut self) -> Option<SavedSong> {
-        self.migrated.take().map(|settings| *settings)
+        std::mem::take(&mut self.migrated).then(|| self.written.clone())
     }
 
     /// The settings, if they changed since the last call: for the host to write into the
@@ -319,7 +322,7 @@ impl Session {
                 Session::pack_bus_inserts(&mut data);
                 data
             },
-            routing: self.console.clone(),
+            routing: self.song_routing(),
             sounds: self.saved_sounds.clone(),
             amp_chains: (0..self.tracks).chain([MASTER]).collect(),
         }

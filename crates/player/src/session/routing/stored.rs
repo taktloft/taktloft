@@ -246,11 +246,26 @@ impl Console {
         console
     }
 
-    /// Leaves out what names an insert that isn't there (its plugin couldn't be loaded).
-    pub(in crate::session) fn only_loaded(&mut self, inserts: &crate::inserts::Inserts) {
-        let there = |id: Option<u64>| id.is_none_or(|id| inserts.find(id).is_some());
-        self.parameters.retain(|lane| there(lane.insert));
-        self.sends.retain(|send| there(send.key));
+    /// Takes out what names an insert on a channel where it isn't `there` (its plugin couldn't
+    /// be loaded).
+    pub(in crate::session) fn split_off_unheard(
+        &mut self,
+        there: impl Fn(u64, usize) -> bool,
+    ) -> Console {
+        let gone = |id: Option<u64>, on| id.is_some_and(|id| !there(id, super::channel(on)));
+        let lanes = (self.parameters).extract_if(.., |lane| gone(lane.insert, lane.track));
+        let sends = (self.sends).extract_if(.., |send| gone(send.key, send.to));
+        Console {
+            parameters: lanes.collect(),
+            sends: sends.collect(),
+            ..Console::default()
+        }
+    }
+
+    /// Adds what [`Console::split_off_unheard`] took out of another.
+    pub(in crate::session) fn add_unheard(&mut self, more: Console) {
+        self.parameters.extend(more.parameters);
+        self.sends.extend(more.sends);
     }
 
     /// Puts everything into the order the song gives it back in.
@@ -274,20 +289,9 @@ impl Console {
         ids: &[Id],
         back: &[Id],
     ) -> Console {
-        self.with_stored(stored, ids, |key| {
-            Mixer::route_tracks(key).any(|id| back.contains(&id))
-        })
-    }
-
-    /// This routing with all that `stored` has and it lacks.
-    pub(super) fn with_all_of(&self, stored: &Console, ids: &[Id]) -> Console {
-        self.with_stored(stored, ids, |_| true)
-    }
-
-    /// This routing with the settings of `stored` that `of_back` takes, where it has none.
-    fn with_stored(&self, stored: &Console, ids: &[Id], of_back: impl Fn(&str) -> bool) -> Console {
         let mut now = self.entries(ids);
         let stored = stored.entries(ids);
+        let of_back = |key: &str| Mixer::route_tracks(key).any(|id| back.contains(&id));
         // A strip with effects stayed as a bus of its own when its instrument went: it is the
         // instrument's again.
         for (key, slot) in stored.iter().filter(|(key, _)| of_back(key)) {

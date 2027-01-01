@@ -406,7 +406,36 @@ fn an_older_song_keeps_the_routing_that_cant_be_heard_here() {
             .iter_mut()
             .for_each(|lane| lane.binary = None);
         assert_eq!(routing, expected, "font: {font}");
-        // That the player has less is no change to the song.
+        // That the player has less is no change to the song, also when the user changes another
+        // setting.
         assert!(s.take_changed().is_none());
+        let update = crate::MixUpdate {
+            volume_db: Some(-3.0),
+            ..Default::default()
+        };
+        s.set_mixer(&score, Some(0), &update);
+        s.save_settings();
+        assert_eq!(s.take_changed().unwrap().routing, settings.routing);
+        // A removed track brings its part back.
+        let (mixer, _) = saved::to_mixer(&score, &s.full_state());
+        let mut song = score.clone();
+        song.mixer = mixer;
+        let mut fewer = song.clone();
+        fewer.tracks.remove(0);
+        let load = |song: &Score| saved::from_mixer(song, &|_| None);
+        assert!(s.follow_tracks(&fewer, load(&fewer)));
+        assert!(s.song_routing().parameters.is_empty());
+        assert!(s.follow_tracks(&song, load(&song)));
+        assert_eq!(s.song_routing(), settings.routing, "font: {font}");
+        // It follows its track, and goes with its insert.
+        let mut turned = score.clone();
+        turned.tracks.swap(0, 1);
+        assert!(s.follow_tracks(&turned, None));
+        let moved = s.song_routing();
+        assert_eq!(moved.parameters.len(), 2);
+        assert!(moved.parameters.iter().all(|lane| lane.track == 1));
+        s.kept.retain(|i| i.id != missing);
+        let left = s.song_routing();
+        assert_eq!((left.parameters.len(), left.sends.len()), (1, 1));
     }
 }
