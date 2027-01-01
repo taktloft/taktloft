@@ -26,6 +26,7 @@ Where the rules come from: `knowledge/handbook-writing.md`.
 4. **Write the English page.** Rework the whole page if it breaks these rules, not only your part.
 5. **Write the German page** in the same pull request, by `german.md` in this folder. Read that
    file first, every time.
+   Until #944 closes, skip this step unless the German page is already rewritten.
 6. **Check** (last section).
 
 ## One page, one type
@@ -132,4 +133,5 @@ After:
 - [ ] Read each sentence as someone who opened Taktloft for the first time today. Is there a word
       they don't know?
 - [ ] English and German say the same, in the same order, with the same headings and links.
+      `cargo run -p docgen -- mark <page>` records it for the German page.
 - [ ] `./build.sh handbook docgen` (links, anchors, generated pages, German pages that are behind).

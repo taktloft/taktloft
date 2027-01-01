@@ -3,9 +3,8 @@
 
 //! Which German handbook pages are behind their English page (plan §18.1, check 6; #407).
 //!
-//! German pages are not edited with every feature: they are translated in one batch before 1.0.
-//! Each German page records the English version it was translated from in a `source:` front
-//! matter line, the (abbreviated) commit of the English page. `docgen check` lists the pages
+//! A German page changes in the same pull request as its English page (#941). Each German page
+//! records the English version it was written from in a `source:` front matter line, the (abbreviated) commit of the English page. `docgen check` lists the pages
 //! whose English page changed since, with those commits, and `docgen mark` records a new source
 //! once a page has been brought up to date.
 
