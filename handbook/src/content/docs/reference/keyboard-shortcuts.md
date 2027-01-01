@@ -51,7 +51,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | – | Zoom to the page width (on pages) ([More](/getting-started/views/)) |
 | – | Zoom to the whole page (on pages) ([More](/getting-started/views/)) |
 | <kbd>F</kbd> | While the song plays: jump back to the play cursor and scroll along with it again ([More](/getting-started/play/#scroll-while-it-plays)) |
-| <kbd>Ctrl</kbd>+<kbd>O</kbd> | Open a song ([More](/getting-started/first-song/)) |
+| <kbd>Ctrl</kbd>+<kbd>O</kbd> | Open a song ([More](/how-to/open-a-song/)) |
 | <kbd>Ctrl</kbd>+<kbd>S</kbd> | Save the song ([More](/how-to/save-and-restore/)) |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> | Save the song under a new name ([More](/how-to/save-and-restore/)) |
 | <kbd>Ctrl</kbd>+<kbd>P</kbd> | Print the song or some of its tracks, or see the pages first ([More](/how-to/print-and-export/)) |

@@ -9,6 +9,8 @@ Press <kbd>Ctrl</kbd>+<kbd>O</kbd> and choose a file. You can also drop a file o
 Taktloft opens its own songs (`.tlft`) and [files from other programs](/reference/file-formats/),
 such as Guitar Pro. Every song opens in [its own tab](/how-to/several-songs/).
 
+To open a song you used before, click **Recent** next to the folder button.
+
 ## The start page
 
 You see the start page when you start Taktloft and when you close the last song. To get back to
@@ -34,7 +36,7 @@ places first.
 - **MIDI** files contain only keys and times. Taktloft chooses the note values, strings and frets.
   If someone played the file by hand, check the rhythms.
 - **MuseScore** files must come from MuseScore 3 or 4. Open an older file in MuseScore and save it
-  there again. Notes without tab get strings and frets that are easy to play.
+  there again. Volume and pan from MuseScore 4's mixer don't come along, so check the mix.
 - **TuxGuitar** files keep volume, pan, mute and solo. Chorus, reverb, phaser and tremolo are left
   out.
 

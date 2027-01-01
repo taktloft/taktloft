@@ -34,7 +34,7 @@ For a fret above 9, type both digits quickly: <kbd>1</kbd> <kbd>2</kbd> is fret 
 ## Save your copy
 
 1. Press <kbd>Ctrl</kbd>+<kbd>S</kbd>. Taktloft asks for a file name.
-2. Choose a folder and a name, and save.
+2. Choose a folder and a name, and save. The song is now a file of your own.
 
 The demo song itself stays as it is. It opens fresh every time.
 

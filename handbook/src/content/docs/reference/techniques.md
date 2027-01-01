@@ -20,6 +20,7 @@ collection of sampled instruments. For plugins, see
 | Whammy bar | Moves all notes of the beat together |
 | Shift slide | Glides to the next note and strikes it |
 | Legato slide | Glides to the next note without striking it |
+| Legato slur | The next notes sound softer, without a new stroke |
 | Slide in | Starts a little below or above the note |
 | Slide out | Leaves the note and fades |
 | Vibrato | Starts a moment after the note, about a quarter of a semitone each way |

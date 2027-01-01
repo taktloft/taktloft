@@ -41,10 +41,13 @@ Click **Loop** again to play on normally. Without a selection, **Loop** repeats 
 
 To play slower, count in or use the metronome, see [Practise a passage](/how-to/practise/).
 
+If a long note already rings where you start, you hear the rest of it, quieter the longer it has
+been ringing.
+
 ## Jump while it plays
 
 Click a note, or a bar in the [track overview](/getting-started/panels/#the-track-overview). The
-music goes on from there.
+music goes on from there. **Stop** then takes you back to that place.
 
 To jump to the next bar, press <kbd>Ctrl</kbd>+<kbd>→</kbd>. To go back, press
 <kbd>Ctrl</kbd>+<kbd>←</kbd>: once for the start of the bar, again for the bar before.
