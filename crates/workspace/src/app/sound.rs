@@ -325,6 +325,9 @@ impl App {
         if let Some(state) = session.take_unsaid() {
             self.write_settings(&mut session, &state);
         }
+        // Nor is what was set in the plugins' own windows since the last time: a plugin that goes
+        // is to come back with it, also once another song was open.
+        session.save_settings();
         self.tell_song(&mut session);
         self.take_knobs(&mut session);
         let done = f(&mut session, &score).map(|()| answer(&mut session, &score));
