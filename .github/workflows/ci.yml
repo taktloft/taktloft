@@ -314,14 +314,12 @@ jobs:
           name: uitest-build
       # The artifact doesn't keep the executable bit.
       - run: chmod +x target/release/devserver
-      # The SoundFont and the drum kit, as for the programs below (the kit needs the token).
+      # The SoundFont and the drum kit, as for the programs below.
       - uses: actions/cache@v6
         with:
           path: apps/desktop/sounds
           key: sounds-${{ runner.os }}-${{ hashFiles('apps/desktop/scripts/fetch-sounds.sh') }}
       - name: Sounds
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: bash apps/desktop/scripts/fetch-sounds.sh
       # Playback needs an audio device: a PulseAudio null sink, which ALSA's default device
       # reaches through the pulse plugin.
@@ -459,8 +457,6 @@ jobs:
           key: sounds-${{ runner.os }}-${{ hashFiles('apps/desktop/scripts/fetch-sounds.sh') }}
       - name: Sounds
         if: ${{ steps.plan.outputs.measure == 'true' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: bash apps/desktop/scripts/fetch-sounds.sh
       - name: Compare with the base
         if: ${{ steps.plan.outputs.measure == 'true' }}
@@ -589,8 +585,6 @@ jobs:
           key: sounds-${{ runner.os }}-${{ hashFiles('apps/desktop/scripts/fetch-sounds.sh') }}
       - name: Sounds
         shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: bash apps/desktop/scripts/fetch-sounds.sh
       # A failed browser test runs once more, as on Linux. Wall-clock limits that measure the
       # machine (editing.mjs; a debug build here) skip instead of failing (#651).
@@ -625,16 +619,13 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: ui/package-lock.json
-      # MuseScore General (~38 MB) and the drum kit, cached so they are downloaded once
-      # (the kit is a release asset of this repository: gh needs the token).
+      # MuseScore General (~38 MB) and the drum kit, cached so they are downloaded once.
       - uses: actions/cache@v6
         with:
           path: apps/desktop/sounds
           key: sounds-${{ runner.os }}-${{ hashFiles('apps/desktop/scripts/fetch-sounds.sh') }}
       # The UI, the sounds (checked against the SHA-256 pinned in fetch-sounds.sh), then the app.
       - name: Build the app
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: ./build.ps1 --ci desktop
       - name: Put the app and its sounds in one folder
         shell: bash
@@ -693,8 +684,6 @@ jobs:
           key: sounds-${{ runner.os }}-${{ hashFiles('apps/desktop/scripts/fetch-sounds.sh') }}
       # The UI and sounds, then the AppImage with the sounds inside.
       - name: Build the AppImage
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: ./build.sh --ci --bundles appimage installer
       - uses: actions/upload-artifact@v7
         with:
