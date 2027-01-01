@@ -35,7 +35,7 @@ While the song is stopped, <kbd>+</kbd> and <kbd>-</kbd> change the
 
 The speed trainer repeats your loop and gets faster by itself.
 
-1. Loop the passage.
+1. Loop the passage. Without a loop, the whole song repeats.
 2. Click **Speed**. Set the first speed, the last speed, the step and how often each speed repeats, such
    as 60 to 100 %, 5 % faster every 2 times.
 3. Switch on **Speed trainer**.
