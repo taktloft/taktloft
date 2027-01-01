@@ -338,7 +338,7 @@ AppImage to try) and merge (#893), nightly on `main` (#536; slow checks
 only there, #869).
 
 ### 18.1 Documentation (decided 2026-11-09)
-**A user-facing change is not done until the handbook describes it**, in the same commit or pull
+**A user-facing change is not done until the handbook describes it**, in the same pull
 request (CLAUDE.md). Starlight in `handbook/`; reference pages are **generated from the code**
 (`tools/docgen`); what's new comes from `handbook/changes/` and the release tags (#408,
 #665). **0.1.0 ships in English and German**, every UI string through Paraglide, and **a change
