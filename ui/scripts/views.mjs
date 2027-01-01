@@ -323,6 +323,12 @@ const leaveAt = async (bar, tracks, zoom) => {
     v.placeCursor(bar, v.columns.get(bar).beats[1].id);
     v.setCursor({ ...v.cursor, string: 2 });
   }, bar);
+  // The zoom cuts the systems again a moment later (a timer), which moves the view: on a slow
+  // machine that is after `settle`.
+  await page.waitForFunction(() => {
+    const v = window.taktloft.view;
+    return !v.isPage || Math.abs(v.requestWidth() - v.pageWidth) < 0.5;
+  });
   await settle();
   return place();
 };
