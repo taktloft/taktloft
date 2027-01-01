@@ -10,4 +10,4 @@ area: songs
 and the next start offers those two, no matter how many times you started it before without
 restoring; close the tabs yourself first and there is nothing to restore. After a crash, every
 tab that was open comes back with its unsaved changes
-([save and restore](/how-to/save-and-restore/#after-a-crash-or-a-restart)).
+([save and restore](/how-to/save-and-restore/#get-your-work-back)).

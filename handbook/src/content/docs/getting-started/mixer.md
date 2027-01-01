@@ -77,7 +77,7 @@ names and in the track overview have no fine steps.
 Examples of values are `-6.5` or `-inf` (silence) for the volume, and `30 L`, `45 R` or `centre` for
 pan.
 
-With the keyboard:
+With the keyboard, <kbd>Tab</kbd> goes from control to control and <kbd>Esc</kbd> back to the score:
 
 | Key | Fader | Pan |
 | --- | --- | --- |
@@ -85,6 +85,7 @@ With the keyboard:
 | <kbd>Shift</kbd>+<kbd>↑</kbd> <kbd>↓</kbd> | 0.1 dB | 1 % |
 | <kbd>Page up</kbd> <kbd>Page down</kbd> | 3 dB | |
 | <kbd>Home</kbd>, <kbd>End</kbd> | +10 dB, silence | |
+| <kbd>←</kbd> <kbd>→</kbd> | | To the left or right |
 | <kbd>Delete</kbd> | | Centre |
 
 An **A** on a control means that [automation](/how-to/automation/), a curve you draw over the

@@ -136,11 +136,11 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 
 | Keys | What it does |
 |---|---|
-| <kbd>↑</kbd>, <kbd>↓</kbd>, <kbd>Home</kbd>, <kbd>End</kbd> | Move through the tracks ([More](/getting-started/inspector/#the-song-tab)) |
-| <kbd>Enter</kbd> | Show only this track ([More](/getting-started/inspector/#the-song-tab)) |
-| <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Add or remove this track ([More](/getting-started/inspector/#the-song-tab)) |
-| <kbd>Shift</kbd>+<kbd>Enter</kbd> | Add the tracks from the last chosen one ([More](/getting-started/inspector/#the-song-tab)) |
-| <kbd>Esc</kbd> | Leave the track list and go back to the score ([More](/getting-started/inspector/#the-song-tab)) |
+| <kbd>↑</kbd>, <kbd>↓</kbd>, <kbd>Home</kbd>, <kbd>End</kbd> | Move through the tracks ([More](/how-to/show-tracks/#show-one-track-or-a-few)) |
+| <kbd>Enter</kbd> | Show only this track ([More](/how-to/show-tracks/#show-one-track-or-a-few)) |
+| <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Add or remove this track ([More](/how-to/show-tracks/#show-one-track-or-a-few)) |
+| <kbd>Shift</kbd>+<kbd>Enter</kbd> | Add the tracks from the last chosen one ([More](/how-to/show-tracks/#show-one-track-or-a-few)) |
+| <kbd>Esc</kbd> | Leave the track list and go back to the score ([More](/how-to/show-tracks/#show-one-track-or-a-few)) |
 
 ## In the mixer
 
@@ -184,10 +184,10 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 
 | Keys | What it does |
 |---|---|
-| <kbd>Tab</kbd>, <kbd>Shift</kbd>+<kbd>Tab</kbd> | Move to the next or previous group of buttons ([More](/getting-started/inspector/#the-note-tab)) |
-| <kbd>←</kbd>, <kbd>→</kbd>, <kbd>↑</kbd>, <kbd>↓</kbd>, <kbd>Home</kbd>, <kbd>End</kbd> | Move between the buttons of a group ([More](/getting-started/inspector/#the-note-tab)) |
-| <kbd>Enter</kbd> | Press the focused button ([More](/getting-started/inspector/#the-note-tab)) |
-| <kbd>Esc</kbd> | Leave the Edit panel's buttons and go back to the score ([More](/getting-started/inspector/#the-note-tab)) |
+| <kbd>Tab</kbd>, <kbd>Shift</kbd>+<kbd>Tab</kbd> | Move to the next or previous group of buttons ([More](/getting-started/inspector/#with-the-keyboard)) |
+| <kbd>←</kbd>, <kbd>→</kbd>, <kbd>↑</kbd>, <kbd>↓</kbd>, <kbd>Home</kbd>, <kbd>End</kbd> | Move between the buttons of a group ([More](/getting-started/inspector/#with-the-keyboard)) |
+| <kbd>Enter</kbd> | Press the focused button ([More](/getting-started/inspector/#with-the-keyboard)) |
+| <kbd>Esc</kbd> | Leave the Edit panel's buttons and go back to the score ([More](/getting-started/inspector/#with-the-keyboard)) |
 
 ## In the drum grid
 

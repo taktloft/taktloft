@@ -10,4 +10,4 @@ area: release
 version is downloaded; Taktloft restarts only when you click **Restart and reopen … songs**. The
 panel lists your open songs and which have unsaved changes. Nothing is asked and nothing is lost:
 the new version opens every song again by itself, with its unsaved changes
-([After an update](/how-to/save-and-restore/#after-an-update)).
+([After an update](/how-to/save-and-restore/#get-your-work-back)).
