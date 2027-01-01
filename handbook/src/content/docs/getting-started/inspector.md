@@ -7,8 +7,9 @@ sidebar:
   order: 7
 ---
 
-The **Edit** panel has a button for everything you can do with a note, a bar, a track or the song. To open
-it, click the pen at the left edge (<kbd>F6</kbd> or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd>). It has four tabs:
+The **Edit** panel has a button for everything you can do with a note, a bar, a track or the song. It is on
+the left of the score. To close or open it, click the pen at the left edge (<kbd>F6</kbd> or
+<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd>). It has four tabs:
 
 | Tab | What it is for | Keys |
 |---|---|---|
@@ -73,10 +74,18 @@ This tab shows the track with the cursor. To see another one, click its name bes
 | **Track** | Name, colour, [**Change instrument…**](/how-to/change-the-instrument/), [**Humanize**](/how-to/humanize/), **Remove track** |
 | **Level and pan** | The controls of the track from the [mixer](/getting-started/mixer/) |
 | **Sound** | [What you hear on this track](/how-to/choose-a-sound/) |
+| **Plugin chain** | Save all effects of the track to a file, or load them from one |
 | **Notation** | Show or hide standard notation, tab and [slashes](/how-to/slash-notation/). One of them always stays on |
 | **Tuning** | [Strings, tuning and capo](/how-to/change-the-tuning/) |
 
-A piano can have one staff or two. Under **Staves**, choose **Single staff** or **Grand staff**.
+### One staff or two
+
+A piano, an organ and other instruments without frets can have two staves, as in piano music. Under **Staves**, choose
+**Single staff** or **Grand staff**. Drums, guitars and basses don't have this setting.
+
+If you go back to **Single staff**, the notes of the lower staff move into the upper one. They become another
+[voice](/how-to/enter-tab/#voices), a part that plays at the same time. If a bar has no room for them, Taktloft tells
+you and changes nothing.
 
 ## The Song tab
 
@@ -85,7 +94,7 @@ A piano can have one staff or two. Under **Staves**, choose **Single staff** or 
 | **Information** | Title, artist, album, and who wrote the song and the tab |
 | **Page and style…** | [Paper, fonts and spacing](/how-to/stylesheet/) |
 | **Tracks** | [The tracks you see in the score](/how-to/show-tracks/), and [**Add track…**](/how-to/add-a-track/) |
-| **Master plugin chain** | [Effects](/how-to/effect-plugins/) for the whole song, from a file or saved to one |
+| **Master plugin chain** | Save the [effects](/how-to/effect-plugins/) for the whole song to a file, or load them from one |
 
 ## Beside, above or below the score
 
@@ -99,7 +108,10 @@ Press <kbd>F2</kbd> to go to the **Note** tab from the score.
 
 | Key | In the tabs | In a group of buttons | In the list of tracks |
 |---|---|---|---|
-| Arrow keys | Go to the next tab | Go to the next button | Go to the next track |
+| <kbd>←</kbd> <kbd>→</kbd> | Go to the next tab | Go to the next button | |
+| <kbd>↑</kbd> <kbd>↓</kbd> | | Go to the button above or below | Go to the next track |
+| <kbd>Home</kbd> <kbd>End</kbd> | Go to the first or last tab | Go to the first or last button | Go to the first or last track |
 | <kbd>Tab</kbd> | Go into the panel | Go to the next group | Go on |
+| <kbd>Shift</kbd>+<kbd>Tab</kbd> | | Go to the group before | Go back |
 | <kbd>Enter</kbd> | | Press the button | Show only this track |
 | <kbd>Esc</kbd> | Back to the score | Back to the score | Back to the score |

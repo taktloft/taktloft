@@ -63,8 +63,8 @@ Click **Play a test sound** to check if you hear Taktloft.
 
 Taktloft marks possible mistakes in red. Under **Notation** you can switch each check off.
 
-- **Bars that are too full or too short:** the bar line after the bar is red. [Pickup
-  bars](/how-to/pickup-bars/) and empty bars are never marked.
+- **Bars that are too full or too short:** the bar line after the bar is red. Empty bars,
+  [pickup bars](/how-to/pickup-bars/) and bars in [free time](/how-to/text-and-free-time/#free-time) may be too short.
 - **Notes the instrument can't play:** a fret above 24 on a guitar, for example, or a note that is too low for
   a violin.
 

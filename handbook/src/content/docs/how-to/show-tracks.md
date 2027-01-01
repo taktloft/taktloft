@@ -21,5 +21,5 @@ Hidden tracks still play. To silence one, mute it in the [mixer](/getting-starte
 Click **Show all** to see every track again.
 
 With the keyboard, move through the list with <kbd>↑</kbd> <kbd>↓</kbd> and choose with
-<kbd>Enter</kbd>. <kbd>Ctrl</kbd> and <kbd>Shift</kbd> work as with the mouse. <kbd>Esc</kbd> goes
+<kbd>Enter</kbd>. <kbd>Home</kbd> and <kbd>End</kbd> go to the first and last track. <kbd>Ctrl</kbd> and <kbd>Shift</kbd> work as with the mouse. <kbd>Esc</kbd> goes
 back to the score.

@@ -5,12 +5,15 @@ title: Save and restore
 description: Save a song, and get your work back after a crash or a restart.
 ---
 
+Save a song to keep it in a file. If Taktloft closes before you save, you can still get your changes back.
+
 ## Save a song
 
 1. Click **Save** (<kbd>Ctrl</kbd>+<kbd>S</kbd>).
 2. The first time, choose a folder and a name. The file ends in `.tlft`.
 
-The file holds the notes, the mix, the sounds and the settings of your plugins. To save a copy under another
+The file holds the notes, the mix, the sounds and the settings of your [plugins](/how-to/effect-plugins/) (effects and
+instruments that you install). To save a copy under another
 name, click **Save as…** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>).
 
 A dot after the song's name means that it has changes you haven't saved.

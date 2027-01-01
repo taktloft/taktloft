@@ -88,6 +88,9 @@ With the keyboard, <kbd>Tab</kbd> goes from control to control and <kbd>Esc</kbd
 | <kbd>←</kbd> <kbd>→</kbd> | | To the left or right |
 | <kbd>Delete</kbd> | | Centre |
 
+<kbd>Enter</kbd> presses the button you are on, such as **M** or **S**. On the number of a fader, it lets you type the
+level.
+
 An **A** on a control means that [automation](/how-to/automation/), a curve you draw over the
 bars, changes it while the song plays. The fader then makes the whole track louder or softer on top of that. Automated pan replaces the position of
 the knob.
