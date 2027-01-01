@@ -5,11 +5,12 @@ title: Export audio
 description: Save the song, a part of it or each track as a WAV, FLAC, MP3 or Ogg Vorbis file.
 ---
 
-The file sounds like the song when you press **Play**, with the mixer, the effects and your plugins.
+The file sounds like the song when you press **Play**, with the mixer and all effects.
 
 1. Press <kbd>Ctrl</kbd>+<kbd>E</kbd>.
-2. Choose the **File type**, for example **MP3** to share the song.
-3. Click **Export…** and choose a folder and a name.
+2. Under **What to export**, choose **The whole song**. If a loop is on, **The loop** is chosen at first.
+3. Choose the **File type**, for example **MP3** to share the song.
+4. Click **Export…** and choose a folder and a name.
 
 The window shows when the file is done. To stop the export, click **Cancel**.
 
@@ -37,9 +38,11 @@ To mix the song in another program, choose **One file per track**. Each file has
 `Song - 02 Bass.wav`.
 
 - A track that you can't hear, because of mute or solo, gets no file.
-- The files have the sound, the effects, the volume and the pan of each track.
-- They don't have the effects of [buses](/how-to/buses-and-sends/) and of the master channel. So together they
-  can sound different from the mix.
+- The files have the sound, the effects, the volume, the pan and the [automation](/how-to/automation/) of each
+  track, and the volume of the master channel.
+- They don't have what [buses and FX channels](/how-to/buses-and-sends/) add, such as a shared reverb or the
+  fader of a bus. The effects of the master channel are missing too. So together they can sound different from
+  the mix.
 
 ## Add a click
 

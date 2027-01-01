@@ -11,7 +11,7 @@ example. A guitar can fade in over four bars that way.
 There are two places to draw:
 
 - **Over the score** you see the notes and the curve together. Use it for volume, pan and the settings of
-  plugins.
+  **plugins** (extra instruments and effects you install yourself).
 - **In the Automation panel** you can also change the tempo and the volume of the whole song, and type exact
   values.
 
@@ -28,7 +28,7 @@ The dashed line is 0 dB, and the bottom is silence. To take the curve back, pres
 
 ## Draw over the score
 
-- **Tools:** the **Pencil** draws freely. **Line**, **Step** and **S-Curve** connect two points. **Sine**,
+- **Tools:** the **Pencil** draws freely. **Line**, **Step**, **Exp**, **Log** and **S-Curve** connect two points. **Sine**,
   **Saw**, **Triangle** and **Square** make waves, and **Erase** removes points.
 - **Grid:** while **Snap** is on, points go to the grid. Choose the grid in the list beside it.
 - **Exact value:** right-click a point and type the value.
@@ -42,13 +42,14 @@ middle line is the centre.
 2. Open the plugin and choose the setting.
 3. Click **← Add**, then **Done**.
 
-This works with effect plugins in the VST3 format. If the setting is a switch, the curve jumps between off and
+This works with instruments and effects in the VST3 format. If the setting is a switch, the curve jumps between off and
 on.
 
 ## Use the Automation panel
 
-Press <kbd>F4</kbd> or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd> to open the panel. It shows a **lane**, a
-row with a curve, for everything that changes in the song.
+In the **View** menu, choose **Automation** (<kbd>F4</kbd> or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd>). Each
+volume, pan or tempo that changes has a **lane**, a row with its curve. The curves of plugins are only over the
+score.
 
 1. To add a lane, open **Add lane…** and choose the track and **Volume** or **Pan**. For the whole song, choose
    **Master volume**.
@@ -60,7 +61,7 @@ The lane for the tempo is always the first. To remove another lane with all its 
 | To | Do this |
 |---|---|
 | Place a point between the grid lines | Hold <kbd>Shift</kbd>, or set **Snap to** to **Off** |
-| Change the value in fine steps | Hold <kbd>Ctrl</kbd> and drag |
+| Change the value in fine steps | Hold <kbd>Alt</kbd> and drag |
 | Select several points | <kbd>Ctrl</kbd>+click them |
 | Remove the selected points | <kbd>Delete</kbd> |
 | Zoom | **+** and **−**, or <kbd>Ctrl</kbd> and the mouse wheel |
@@ -81,7 +82,10 @@ Right-click a point to choose how the value gets to the next point:
 
 ## Change the tempo
 
-In the **Tempo** lane, click where the tempo should change and type the tempo in **BPM**.
+1. In the **Tempo** lane, click where the tempo should change.
+2. At the top of the panel, type the new tempo under **BPM** (beats per minute).
+
+Then choose how the tempo changes:
 
 - **Jump to the new tempo:** choose **Step** for the point.
 - **Slow down or speed up bit by bit:** choose **Linear**. The tempo then moves to the next point.
@@ -111,3 +115,5 @@ A control with a curve has an **A** in the [mixer](/getting-started/mixer/) and 
 When you copy whole bars, their curves come along. This is also true when you move or duplicate a
 [section](/how-to/arrange-sections/). If you copy only a part of a bar, or use
 [Paste special](/how-to/paste-special/), you get the notes without the curves.
+
+The curves of plugins don't move with the bars. Draw them again at the new place.

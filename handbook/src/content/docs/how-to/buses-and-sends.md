@@ -11,20 +11,27 @@ share, such as a reverb.
 
 ## Group tracks on a bus
 
-1. Press <kbd>F8</kbd> to open the mixer.
-2. Hold <kbd>Ctrl</kbd> and click the names of the tracks.
-3. Right-click one of the names.
-4. Type a name for the bus, such as *Guitars*, and click **Route to new bus**.
+1. Click the mixer button at the left edge (<kbd>F8</kbd>).
+2. Click the name of the first track.
+3. Hold <kbd>Ctrl</kbd> and click the names of the other tracks.
+4. Right-click one of the names.
+5. Under **Bus name**, type a name such as *Guitars*.
+6. Click **Route to new bus**.
 
 The fader, **M**, **S** and the effects of the bus now work on all its tracks. To hide the tracks in the mixer,
 click the arrow beside the name of the bus. You still hear them.
 
 To add a track later, or to take it off the bus, click its name and change its **Output**.
 
+- **Solo:** **S** on the bus plays all its tracks. **S** on one of them plays only that track, with the effects of
+  the bus.
+- **An empty bus:** click **+ Bus** at the top of the mixer.
+- **A bus into a bus:** click the name of the first bus and choose the second one as its **Output**.
+
 ## Share a reverb
 
 One reverb for several tracks sounds like one room, and your computer has less to do. You need a reverb
-[plugin](/how-to/effect-plugins/), because Taktloft has none of its own yet.
+as a [plugin](/how-to/effect-plugins/) (an extra effect you install yourself), because Taktloft has none of its own yet.
 
 1. Select the tracks as above, right-click one of the names and click **New FX channel with sends**.
 2. Click the name of the new channel, click **Add insert** and choose your reverb. Set the reverb to *wet* only, because the tracks
@@ -51,7 +58,8 @@ Every time the kick plays, the compressor now turns the bass down. This is calle
 ## Mix single drums
 
 Click the arrow beside the name of a drum track. Each drum of the [drum grid](/how-to/enter-drums/) gets its
-own channel, with a fader, pan, effects and sends. This works with **Taktloft Rock Kit** and **SoundFont**.
+own channel, with a fader, pan, effects and sends. This works with the sounds that come
+with Taktloft: **Taktloft Rock Kit** and **SoundFont** (a collection of sampled instruments).
 
 If a plugin plays the drums, mix them in the plugin's window or use its separate outputs.
 
