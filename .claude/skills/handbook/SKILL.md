@@ -110,12 +110,12 @@ the page that owns it, and link there.
 
 ## Developer pages (`developers/`, #952)
 
-**The reader** programs and wants to build, change or contribute to Taktloft. They know Git, a
-terminal and general programming terms, but not this project. All rules above hold, except:
+**The reader** programs, plays an instrument, and wants to build, change or contribute to Taktloft.
+They know Git, a terminal, and general programming and musical terms, but not this project. All rules above hold, except:
 
-- **Don't explain general programming terms** such as Git, a branch, CI, a crate or Markdown. Do
-  explain Taktloft's own terms (a crate layer, the corpus, a change entry), tools few people know,
-  and music and audio words: a programmer may not play an instrument.
+- **Don't explain general programming or musical terms** such as a branch, CI, a crate, a voice or a
+  time signature. Do explain Taktloft's own terms (a crate layer, the corpus, a change entry) and
+  tools few people know.
 - **Commands, file paths and how things work inside belong here,** and so does the reason for a
   decision, in a sentence, with a link to its ADR or issue.
 - **Try it** means: run every command on the page, in the order a reader would, and compare the
