@@ -113,7 +113,8 @@ an amp such as Neural Amp Modeler) in their **Inserts**:
 - **+** under **Inserts** opens a search over the plugins on your computer. Type part of a name and press
   <kbd>Enter</kbd> for the first match, or pick one. A track has room for eight.
 - **Click a plugin's name** to show or hide its own window with its knobs. Plugin windows stay
-  in front of Taktloft; close one with its own close button.
+  in front of Taktloft; close one with its own close button. [Undo](/how-to/undo-and-redo/#what-is-one-step)
+  takes back a knob you turned there.
 - The **light** in front of the name (in the column the power button **⏻**) bypasses a plugin,
   **×** removes it. Drag a row, or press <kbd>Alt</kbd>+<kbd>↑</kbd> or
   <kbd>Alt</kbd>+<kbd>↓</kbd> on it, to change the order; you can also drag it to another

@@ -9,7 +9,7 @@ use crate::{Engine, Error, JournalEvent, NativeExtras};
 
 /// Which sounds, chains and levels of the mixer changed ([`Engine::take_mixer_changed`]); a track can
 /// be named twice.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct MixerChanges {
     /// The tracks with another sound.
     pub sounds: Vec<model::Id>,
@@ -19,6 +19,8 @@ pub struct MixerChanges {
     pub levels: Vec<Option<model::Id>>,
     /// The settings of the routing with another value, by key.
     pub routing: Vec<String>,
+    /// What is to be set in the plugins themselves (#923), in this order.
+    pub knobs: Vec<document::SetKnob>,
 }
 
 /// A channel's volume and pan.
@@ -185,6 +187,22 @@ impl Engine {
         let written = self.write_rest(mixer)?;
         self.song_state_written(made || written, false);
         Ok(made.then(|| self.document.latest_step()))
+    }
+
+    /// The user turned knobs in a plugin's own window: one undo step (#923). `insert` names the
+    /// insert, `None` the sound of `track`. Answers with the number of the step made.
+    pub fn record_knobs(
+        &mut self,
+        track: Option<model::Id>,
+        insert: Option<u64>,
+        knobs: Vec<document::Knob>,
+    ) -> Option<u64> {
+        if !self.document.record_knobs(track, insert, knobs) {
+            return None;
+        }
+        // The plugin's state is another one now, which the player tells before the song is saved.
+        self.song_state_written(true, false);
+        Some(self.document.latest_step())
     }
 
     /// A bus's fader or an input's trim starts to move: what [`Engine::set_song_state`] writes
@@ -366,6 +384,7 @@ impl Engine {
                 .filter(|id| levels(&before, *id) != levels(now, *id))
                 .collect(),
             routing: routes(&before, now),
+            knobs: self.document.take_set_knobs(),
         })
     }
 

@@ -41,20 +41,20 @@
 //!
 //! The Windows desktop isolates external plugins. A shared fault flag lets the UI report a failed worker.
 
-use std::any::Any;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
-use std::sync::mpsc::{Receiver, Sender, channel};
-use std::thread::JoinHandle;
-use std::time::Duration;
+use std::sync::mpsc::channel;
 
-use audio::{Insert, MASTER, MAX_BLOCK, MAX_INSERTS, Processor, is_bus};
-use plugins::{AudioSetup, Format, HostInfo, MainLoop, Plugin, PluginInfo};
+use audio::{Insert, MASTER, MAX_INSERTS, Processor, is_bus};
+use plugins::{Format, PluginInfo, Turn};
+
+mod host;
 
 use crate::SoundChoice;
 use crate::ampinsert::{AMP_FORMAT, AMP_KEY, AMP_NAME, AmpHandle, AmpSettings};
 use crate::saved::{SavedInsert, SavedSound};
+use host::{Host, Request};
 
 /// IDs of built-in amps have this bit, those of plugins don't; all are below 2^53, which a
 /// number in the UI holds exactly. Songs keep them (#922), so they are drawn at random: no two
@@ -66,307 +66,6 @@ pub(crate) fn new_id(amp: bool) -> u64 {
     use std::hash::{BuildHasher, RandomState};
     let random = RandomState::new().hash_one(0u64) % FIRST_AMP_ID;
     if amp { random | FIRST_AMP_ID } else { random }
-}
-
-/// What the plugin host thread is asked to do.
-enum Request {
-    Load {
-        id: u64,
-        info: PluginInfo,
-        rate: f64,
-        reply: Sender<Result<Loaded, String>>,
-    },
-    /// Deactivates plugin `id`, with its processor back from the audio side if there is one.
-    Unload {
-        id: u64,
-        processor: Option<Box<dyn Any + Send>>,
-    },
-    OpenEditor {
-        id: u64,
-        reply: Sender<Result<(), String>>,
-    },
-    CloseEditor {
-        id: u64,
-    },
-    /// The ids of the plugins whose editor is open.
-    OpenEditors {
-        reply: Sender<Vec<u64>>,
-    },
-    /// The state of plugin `id` (none if it has none).
-    Parameters {
-        id: u64,
-        reply: Sender<Vec<(u32, String, f64, bool)>>,
-    },
-    SaveState {
-        id: u64,
-        reply: Sender<Option<Vec<u8>>>,
-    },
-    /// Restores a state into plugin `id`; whether the plugin took it.
-    LoadState {
-        id: u64,
-        state: Vec<u8>,
-        reply: Sender<bool>,
-    },
-}
-
-/// A plugin the host thread has loaded: its processor goes to the audio side.
-struct Loaded {
-    id: u64,
-    processor: Box<dyn Processor>,
-    name: String,
-    latency: u32,
-    has_editor: bool,
-    sidechain: bool,
-    fault: Option<Arc<AtomicBool>>,
-}
-
-/// The plugin host thread.
-struct Host {
-    requests: Option<Sender<Request>>,
-    thread: Option<JoinHandle<()>>,
-}
-
-fn host_info() -> HostInfo {
-    HostInfo {
-        name: "Taktloft".into(),
-        vendor: "Taktloft".into(),
-        url: "https://github.com/taktloft/taktloft".into(),
-        version: env!("CARGO_PKG_VERSION").into(),
-    }
-}
-
-impl Host {
-    fn start() -> Host {
-        let (requests, receiver) = channel();
-        let thread = std::thread::Builder::new()
-            .name("plugin host".into())
-            .spawn(move || host_thread(receiver))
-            .expect("the plugin host thread starts");
-        Host {
-            requests: Some(requests),
-            thread: Some(thread),
-        }
-    }
-
-    fn send(&self, request: Request) -> bool {
-        self.requests
-            .as_ref()
-            .is_some_and(|requests| requests.send(request).is_ok())
-    }
-
-    fn load(&self, id: u64, info: &PluginInfo, rate: f64) -> Result<Loaded, String> {
-        let (reply, answer) = channel();
-        let sent = self.send(Request::Load {
-            id,
-            info: info.clone(),
-            rate,
-            reply,
-        });
-        if !sent {
-            return Err("the plugin host stopped".into());
-        }
-        answer
-            .recv()
-            .unwrap_or_else(|_| Err("the plugin host stopped".into()))
-    }
-
-    fn unload(&self, id: u64, processor: Option<Box<dyn Processor>>) {
-        self.send(Request::Unload {
-            id,
-            processor: processor.map(|p| p.into_any()),
-        });
-    }
-
-    fn open_editor(&self, id: u64) -> Result<(), String> {
-        let (reply, answer) = channel();
-        if !self.send(Request::OpenEditor { id, reply }) {
-            return Err("the plugin host stopped".into());
-        }
-        answer
-            .recv()
-            .unwrap_or_else(|_| Err("the plugin host stopped".into()))
-    }
-
-    fn save_state(&self, id: u64) -> Option<Vec<u8>> {
-        let (reply, answer) = channel();
-        if !self.send(Request::SaveState { id, reply }) {
-            return None;
-        }
-        answer.recv().ok().flatten()
-    }
-
-    fn load_state(&self, id: u64, state: Vec<u8>) -> bool {
-        let (reply, answer) = channel();
-        if !self.send(Request::LoadState { id, state, reply }) {
-            return false;
-        }
-        answer.recv().unwrap_or(false)
-    }
-
-    fn open_editors(&self) -> Vec<u64> {
-        let (reply, answer) = channel();
-        if self.send(Request::OpenEditors { reply }) {
-            answer.recv().unwrap_or_default()
-        } else {
-            Vec::new()
-        }
-    }
-}
-
-impl Drop for Host {
-    fn drop(&mut self) {
-        // Closing the channel ends the thread's loop, which shuts down what is left.
-        self.requests = None;
-        if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
-        }
-    }
-}
-
-/// How often the host thread services editors and plugin timers while plugins are loaded.
-const TICK: Duration = Duration::from_millis(10);
-
-/// What the host thread owns: the plugins, in the order of `ids`.
-struct HostState {
-    main_loop: MainLoop,
-    ids: Vec<u64>,
-    plugins: Vec<Plugin>,
-}
-
-impl HostState {
-    fn index(&self, id: u64) -> Option<usize> {
-        self.ids.iter().position(|&x| x == id)
-    }
-
-    fn handle(&mut self, request: Request) {
-        match request {
-            Request::Load {
-                id,
-                info,
-                rate,
-                reply,
-            } => {
-                let setup = AudioSetup {
-                    sample_rate: rate,
-                    max_frames: MAX_BLOCK as u32,
-                };
-                let result = Plugin::load(&info, &host_info(), setup)
-                    .map(|(plugin, processor)| {
-                        let loaded = Loaded {
-                            sidechain: processor.has_sidechain(),
-                            id,
-                            processor,
-                            name: plugin.name().to_string(),
-                            latency: plugin.latency(),
-                            has_editor: plugin.has_editor(),
-                            fault: plugin.fault_flag(),
-                        };
-                        self.ids.push(id);
-                        self.plugins.push(plugin);
-                        loaded
-                    })
-                    .map_err(|e| e.to_string());
-                let _ = reply.send(result);
-            }
-            Request::Parameters { id, reply } => {
-                let params = self
-                    .index(id)
-                    .map(|i| self.plugins[i].parameters())
-                    .unwrap_or_default();
-                let _ = reply.send(params);
-            }
-            Request::Unload { id, processor } => {
-                if let Some(i) = self.index(id) {
-                    self.ids.remove(i);
-                    self.plugins
-                        .remove(i)
-                        .shutdown(&mut self.main_loop, processor);
-                }
-            }
-            Request::OpenEditor { id, reply } => {
-                let result = match self.index(id) {
-                    Some(i) if self.plugins[i].editor_is_open() => Ok(()),
-                    Some(i) => self
-                        .main_loop
-                        .open_editor(&mut self.plugins[i])
-                        .map_err(|e| e.to_string()),
-                    None => Err("no such plugin".into()),
-                };
-                let _ = reply.send(result);
-            }
-            Request::CloseEditor { id } => {
-                if let Some(i) = self.index(id) {
-                    self.main_loop.close_editor(&mut self.plugins[i]);
-                }
-            }
-            Request::SaveState { id, reply } => {
-                let state = self.index(id).and_then(|i| self.plugins[i].save_state());
-                let _ = reply.send(state);
-            }
-            Request::LoadState { id, state, reply } => {
-                let taken = self
-                    .index(id)
-                    .is_some_and(|i| self.plugins[i].load_state(&state));
-                let _ = reply.send(taken);
-            }
-            Request::OpenEditors { reply } => {
-                let open = self
-                    .ids
-                    .iter()
-                    .zip(&self.plugins)
-                    .filter(|(_, p)| p.editor_is_open())
-                    .map(|(id, _)| *id)
-                    .collect();
-                let _ = reply.send(open);
-            }
-        }
-    }
-}
-
-fn host_thread(receiver: Receiver<Request>) {
-    let mut state = HostState {
-        main_loop: MainLoop::new(),
-        ids: Vec::new(),
-        plugins: Vec::new(),
-    };
-    loop {
-        if state.plugins.is_empty() {
-            // Nothing to service: sleep until asked.
-            match receiver.recv() {
-                Ok(request) => state.handle(request),
-                Err(_) => break,
-            }
-        }
-        loop {
-            match receiver.try_recv() {
-                Ok(request) => state.handle(request),
-                Err(std::sync::mpsc::TryRecvError::Empty) => break,
-                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                    state.shutdown();
-                    return;
-                }
-            }
-        }
-        if !state.plugins.is_empty() {
-            state.main_loop.run_once(&mut state.plugins, TICK);
-        }
-    }
-    state.shutdown();
-}
-
-impl HostState {
-    /// The player went away: its processors are gone with the engine, so plugins shut down
-    /// without them.
-    fn shutdown(self) {
-        let HostState {
-            mut main_loop,
-            plugins,
-            ..
-        } = self;
-        for plugin in plugins {
-            plugin.shutdown(&mut main_loop, None);
-        }
-    }
 }
 
 /// One insert as the UI sees it.
@@ -447,6 +146,7 @@ impl Inserts {
         Inserts {
             host: Host {
                 requests: None,
+                turned: None,
                 thread: None,
             },
             chains: BTreeMap::new(),
@@ -559,6 +259,17 @@ impl Inserts {
     /// Restore state saved by the plugin.
     pub fn load_state(&self, id: u64, state: &[u8]) -> bool {
         self.has(id) && self.host.load_state(id, state.to_vec())
+    }
+
+    /// The knobs turned in the plugins' own windows since the last call (#923).
+    pub fn take_turned(&self) -> Vec<(u64, Vec<Turn>)> {
+        let turned = self.host.turned.as_ref();
+        turned.map_or_else(Vec::new, |t| t.try_iter().collect())
+    }
+
+    /// Sets a parameter of insert or instrument `id`; false if the song doesn't have it.
+    pub fn set_parameter(&self, id: u64, param: u32, value: f64) -> bool {
+        self.has(id) && self.host.send(Request::SetParameter { id, param, value })
     }
 
     /// Whether `id` is an insert or an instrument of the song.

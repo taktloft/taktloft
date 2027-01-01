@@ -230,6 +230,7 @@ fn tracks(app: &Arc<App>, request: &Request) -> Answer {
 /// the amps take the song's settings; while music plays, the edit is heard from the play
 /// position on.
 fn edit(app: &Arc<App>, request: &Request) -> Answer {
+    app.take_knobs_now();
     let (update, heard) =
         app.with_engine(|engine| (engine.edit(request.body()), engine.take_audition()))?;
     let update = update.map_err(|e| Failure::Invalid(e.to_string()))?;
@@ -353,6 +354,7 @@ fn automation_set(app: &Arc<App>, request: &Request) -> Answer {
 
 /// The latest changes that can be undone and redone.
 fn history(app: &Arc<App>, _: &Request) -> Answer {
+    app.take_knobs_now();
     Ok(Reply::JsonText(app.with_engine(|e| e.history())?))
 }
 

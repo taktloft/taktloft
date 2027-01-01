@@ -3,7 +3,7 @@
 
 [package]
 name = "testplugin"
-description = "CLAP plugins for tests: a gain effect to insert and an instrument with separate outputs"
+description = "CLAP plugins for tests: a gain effect to insert and an instrument with separate outputs, and one of each with knobs"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -15,7 +15,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 clack-plugin = "0.2"
-clack-extensions = { version = "0.2", features = ["clack-plugin", "audio-ports", "note-ports"] }
+clack-extensions = { version = "0.2", features = ["clack-plugin", "audio-ports", "gui", "note-ports", "params", "state"] }
 
 [dev-dependencies]
 audio.workspace = true
@@ -24,6 +24,10 @@ clack-extensions = { version = "0.2", features = ["clack-plugin", "latency"] }
 
 [[example]]
 name = "testdelay"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "testknobs"
 crate-type = ["cdylib"]
 
 [lints]

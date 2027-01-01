@@ -13,6 +13,7 @@
 #![allow(clippy::unnecessary_cast)]
 
 mod com;
+mod handler;
 mod module;
 mod processor;
 
@@ -20,6 +21,7 @@ use std::any::Any;
 use std::ffi::{c_char, c_void};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::Instant;
 
 use audio::Processor;
 use vst3::Steinberg::Vst::BusDirections_::{kInput, kOutput};
@@ -40,10 +42,12 @@ use vst3::Steinberg::{
 use vst3::{ComPtr, ComWrapper, Interface};
 
 use crate::midi::MidiMap;
+use crate::turns::{Knob, Turn};
 use crate::window::{WindowId, Windows, no_editor};
 use crate::{AudioSetup, Error, HostInfo, PluginInfo};
 
-use com::{ComponentHandler, HostApplication, MemoryStream, PlugFrame};
+use com::{HostApplication, MemoryStream, PlugFrame};
+use handler::ComponentHandler;
 
 #[cfg(target_os = "linux")]
 pub(crate) use com::run_loop;
@@ -85,6 +89,8 @@ pub(crate) struct Vst3Plugin {
     connections: Option<(ComPtr<IConnectionPoint>, ComPtr<IConnectionPoint>)>,
     audio_processor: ComPtr<IAudioProcessor>,
     handler: ComWrapper<ComponentHandler>,
+    /// The plugin has other values than its knobs are known to have.
+    values_changed: bool,
     editor: Option<Editor>,
     _host: ComWrapper<HostApplication>,
     _module: Arc<Module>,
@@ -367,6 +373,7 @@ impl Vst3Plugin {
                 connections,
                 audio_processor: processor,
                 handler,
+                values_changed: false,
                 editor: None,
                 _host: host_app,
                 _module: module,
@@ -391,40 +398,36 @@ impl Vst3Plugin {
         self.controller.is_some()
     }
 
-    /// VST3 counts intervals, so one step means exactly two legal states.
+    /// The parameters that can be automated and are shown.
     pub(crate) fn parameters(&self) -> Vec<(u32, String, f64, bool)> {
         let Some(c) = &self.controller else {
             return vec![];
         };
-        // SAFETY: host main thread, live controller, output structure owned by us.
-        unsafe {
-            (0..c.getParameterCount().clamp(0, 65536))
-                .filter_map(|index| {
-                    let mut p: vst3::Steinberg::Vst::ParameterInfo = std::mem::zeroed();
-                    if c.getParameterInfo(index, &mut p) != kResultOk
-                        || p.flags & 1 == 0
-                        || p.flags & 0x12 != 0
-                    {
-                        return None;
-                    }
-                    let name = String::from_utf16_lossy(
-                        &p.title[..p
-                            .title
-                            .iter()
-                            .position(|v| *v == 0)
-                            .unwrap_or(p.title.len())],
-                    );
-                    let v = c.getParamNormalized(p.id);
-                    Some((
-                        p.id,
-                        name,
-                        if v.is_finite() { v.clamp(0., 1.) } else { 0. },
-                        p.stepCount == 1,
-                    ))
-                })
-                .collect()
+        let list = handler::parameters(c, |flags| flags & 1 != 0 && flags & 0x12 == 0);
+        list.into_iter()
+            .map(|((id, name, value), switch)| (id, name, value, switch))
+            .collect()
+    }
+
+    /// What a hand can turn in the editor: all but what is read-only or hidden.
+    fn knobs(&self) -> Vec<Knob> {
+        let list = self.controller.as_ref();
+        let list = list.map(|c| handler::parameters(c, |flags| flags & 0x12 == 0));
+        let list = list.unwrap_or_default().into_iter();
+        list.map(|(knob, _)| knob).collect()
+    }
+
+    /// The knobs turned in the editor that rest now.
+    pub(crate) fn take_turns(&mut self) -> Vec<Turn> {
+        self.handler.watch().take(Instant::now())
+    }
+
+    pub(crate) fn set_parameter(&mut self, id: u32, value: f64) {
+        if let Some(controller) = &self.controller {
+            self.handler.set(controller, id, value);
         }
     }
+
     pub(crate) fn save_state(&mut self) -> Option<Vec<u8>> {
         let stream = ComWrapper::new(MemoryStream::default());
         let s = stream.as_com_ref::<IBStream>()?;
@@ -440,6 +443,8 @@ impl Vst3Plugin {
         let Some(s) = stream.as_com_ref::<IBStream>() else {
             return false;
         };
+        self.handler.watch().host_sets(None, 0.0, Instant::now());
+        self.values_changed = true;
         // SAFETY: as in `save_state`.
         unsafe {
             if self.component.setState(s.as_ptr()) != kResultOk {
@@ -532,6 +537,8 @@ impl Vst3Plugin {
                 can_resize,
             });
         }
+        let knobs = self.knobs();
+        self.handler.watch().open(knobs);
         Ok(())
     }
 
@@ -539,6 +546,7 @@ impl Vst3Plugin {
         let Some(editor) = self.editor.take() else {
             return;
         };
+        self.handler.watch().close();
         // SAFETY: detach while the window still exists, then drop our references.
         unsafe {
             editor.view.removed();
@@ -582,7 +590,16 @@ impl Vst3Plugin {
             let frames = unsafe { self.audio_processor.getLatencySamples() };
             self.latency.store(frames, Ordering::Relaxed);
         }
+        let values = vst3::Steinberg::Vst::RestartFlags_::kParamValuesChanged as i32;
+        self.values_changed |= flags & values != 0;
+        self.handler.edits().send_late();
         let Some(editor) = &self.editor else { return };
+        // Not while a knob moves, whose value before is still needed.
+        if self.values_changed && self.handler.watch().rests() {
+            self.values_changed = false;
+            let knobs = self.knobs();
+            self.handler.watch().know(knobs);
+        }
         let requested = editor.frame.requested.lock().unwrap().take();
         if let Some((w, h)) = requested.filter(|&(w, h)| w > 0 && h > 0) {
             windows.resize(editor.window, w as u32, h as u32);

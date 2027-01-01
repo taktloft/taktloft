@@ -6,13 +6,15 @@
 //! and no plugin may be assumed on a test machine. Build it with
 //! `cargo build -p testplugin`, then copy `target/debug/libtestplugin.so` to a folder named
 //! in `CLAP_PATH` as `Taktloft Test Gain.clap`. The same file has an instrument with separate
-//! outputs, "Taktloft Test Scenes" (`synth.rs`).
+//! outputs, "Taktloft Test Scenes" (`synth.rs`), and an effect and an instrument whose window
+//! turns their knobs by itself, "Taktloft Test Knobs" and "Taktloft Test Knob Synth" (`knobs.rs`).
 
 use std::ffi::CStr;
 
 use clack_plugin::entry::prelude::*;
 use clack_plugin::prelude::*;
 
+mod knobs;
 mod synth;
 
 pub struct TestGain;
@@ -76,8 +78,8 @@ impl<'a> PluginAudioProcessor<'a, (), ()> for Processor {
     }
 }
 
-/// Both plugins of the file.
-struct Factory([PluginDescriptor; 2]);
+/// The plugins of the file.
+struct Factory([PluginDescriptor; 4]);
 
 impl PluginFactoryImpl for Factory {
     fn plugin_count(&self) -> u32 {
@@ -89,7 +91,7 @@ impl PluginFactoryImpl for Factory {
     }
 
     fn create_plugin<'a>(&'a self, host: HostInfo<'a>, id: &CStr) -> Option<PluginInstance<'a>> {
-        let [gain, scenes] = &self.0;
+        let [gain, scenes, effect, synth] = &self.0;
         if Some(id) == gain.id() {
             Some(PluginInstance::new::<TestGain>(
                 host,
@@ -105,7 +107,14 @@ impl PluginFactoryImpl for Factory {
                 |_, _| Ok(synth::Main),
             ))
         } else {
-            None
+            let knobs = [effect, synth].into_iter().find(|d| Some(id) == d.id())?;
+            let is_synth = Some(id) == synth.id();
+            Some(PluginInstance::new::<knobs::TestKnobs>(
+                host,
+                knobs,
+                move |_| Ok(knobs::Knobs::new(is_synth)),
+                |_, shared| Ok(knobs::Main { shared }),
+            ))
         }
     }
 }
@@ -114,7 +123,8 @@ struct TestEntry(PluginFactoryWrapper<Factory>);
 
 impl Entry for TestEntry {
     fn new(_: Option<&CStr>) -> Result<Self, EntryLoadError> {
-        let plugins = [gain_descriptor(), synth::descriptor()];
+        let [effect, synth] = knobs::descriptors();
+        let plugins = [gain_descriptor(), synth::descriptor(), effect, synth];
         Ok(TestEntry(PluginFactoryWrapper::new(Factory(plugins))))
     }
 

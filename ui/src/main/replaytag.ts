@@ -43,6 +43,7 @@ const WHAT: Record<StepKind, () => string> = {
   output: m.replayWhatOutput,
   bypass: m.replayWhatBypass,
   amp: m.replayWhatAmp,
+  knobs: m.replayWhatKnobs,
   moveInsert: m.replayWhatMoveInsert,
   inserts: m.replayWhatInserts,
   bus: m.replayWhatBus,
@@ -69,8 +70,8 @@ const WHAT: Record<StepKind, () => string> = {
 };
 
 /** What a step changed and where: "new notes, Guitar". */
-export function stepText(kind: StepKind, track: string | null): string {
-  const what = WHAT[kind]();
+export function stepText({ kind, knobs }: { kind: StepKind; knobs: string[] }, track: string | null): string {
+  const what = knobs.length === 1 && knobs[0] ? m.replayWhatKnob({ name: knobs[0] }) : WHAT[kind]();
   return track === null ? what : m.replayOnTrack({ what, track });
 }
 
@@ -117,7 +118,7 @@ export function createReplayMarks() {
     text.className = "replay-text";
     const done = doc.createElement("b");
     done.textContent = replay.undone ? m.replayUndone() : m.replayRedone();
-    text.append(done, ` ${stepText(replay.kind, track)}`);
+    text.append(done, ` ${stepText(replay, track)}`);
     if (replay.also > 0) text.append(` ${replay.also === 1 ? m.replayAndOne() : m.replayAndMore({ count: replay.also })}`);
     tag.append(icon, text);
     const both = values(replay);

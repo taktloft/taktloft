@@ -85,6 +85,7 @@ pub fn run(id: &str) -> Result<(), Error> {
     page.latency.store(plugin.latency(), Relaxed);
     reply(&page, serde_json::to_vec(&details).map_err(error));
     let mut parts = Parts::default();
+    let mut turns: Vec<Vec<Turn>> = Vec::new();
     loop {
         pump.run_once(std::slice::from_mut(&mut plugin), Duration::from_millis(5));
         if dsp.is_finished() {
@@ -101,6 +102,8 @@ pub fn run(id: &str) -> Result<(), Error> {
         }
         page.latency.store(plugin.latency(), Relaxed);
         page.editor.store(plugin.editor_is_open() as u32, Release);
+        turns.extend(plugin.take_turns());
+        page.turned.store(u32::from(!turns.is_empty()), Release);
         let result = match page.control.load(Acquire) {
             OPEN => pump.open_editor(&mut plugin).map(|_| vec![]),
             CLOSE => {
@@ -108,6 +111,16 @@ pub fn run(id: &str) -> Result<(), Error> {
                 Ok(vec![])
             }
             PARAMETERS => serde_json::to_vec(&plugin.parameters()).map_err(error),
+            TURNS => {
+                page.turned.store(0, Release);
+                serde_json::to_vec(&std::mem::take(&mut turns)).map_err(error)
+            }
+            SET => serde_json::from_slice(&parts.request(page.get()))
+                .map(|(id, value): (u32, f64)| {
+                    plugin.set_parameter(id, value);
+                    vec![]
+                })
+                .map_err(error),
             SAVE => Ok(plugin.save_state().unwrap_or_default()),
             PART => {
                 parts.add(&page.get());

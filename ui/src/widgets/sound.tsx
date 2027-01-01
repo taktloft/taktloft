@@ -49,7 +49,7 @@ export interface SoundController {
 
 export function createSoundController(
   transport: Transport,
-  recorded: Recorder["run"],
+  recorder: Pick<Recorder, "run" | "noted">,
   refreshOutputs?: () => Promise<void>,
 ): SoundController {
   const [state, setLoaded] = createSignal<SoundState>(NO_SOUNDS, {
@@ -82,6 +82,7 @@ export function createSoundController(
       try {
         const next = await transport.sounds();
         setState(next);
+        if (next.step !== undefined) recorder.noted(next.step);
         if (next.kit.state === "loading" || next.scanning) polling = setTimeout(() => void refresh(), 600);
       } catch {
         // Without a player the state stays as it was.
@@ -111,7 +112,7 @@ export function createSoundController(
     set: async (track, kind, plugin) => {
       setLoading(plugin?.name ?? null);
       try {
-        await run(() => recorded(() => transport.setSound(track, kind, plugin?.key), true));
+        await run(() => recorder.run(() => transport.setSound(track, kind, plugin?.key), true));
         await refreshOutputs?.();
       } finally {
         setLoading(null);
@@ -135,7 +136,7 @@ const controllers = new WeakMap<AppStore, SoundController>();
 export function controllerFor(app: AppStore): SoundController {
   let controller = controllers.get(app);
   if (!controller) {
-    controller = createSoundController(app.transport, app.actions.recorded, () => app.inserts.refresh());
+    controller = createSoundController(app.transport, { run: app.actions.recorded, noted: app.actions.noted }, () => app.inserts.refresh());
     controllers.set(app, controller);
   }
   return controller;

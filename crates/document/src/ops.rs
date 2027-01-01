@@ -441,12 +441,43 @@ pub enum Op {
         insert: u64,
         settings: AmpSpec,
     },
+    /// Sets knobs of a plugin, an insert or (`None`) the track's sound, that were turned in its
+    /// own window (#923). The song has them only in the plugin's state, which the player tells;
+    /// so this changes nothing here and is for the player to do ([`Document::take_set_knobs`]).
+    /// Made by [`Document::record_knobs`].
+    SetKnobs {
+        track: Option<Id>,
+        insert: Option<u64>,
+        knobs: Vec<Knob>,
+    },
     /// Sets a setting of the stylesheet; `None` takes it back to its default. The value
     /// must suit the field (`model::Stylesheet::set`).
     SetStyle {
         field: StyleField,
         value: Option<StyleValue>,
     },
+}
+
+/// A knob of a plugin, by the number and the name the plugin gives it, with the value it goes to
+/// and the one it comes from.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Knob {
+    pub param: u32,
+    pub name: String,
+    pub from: f64,
+    pub to: f64,
+}
+
+/// What undo and redo set in a running plugin: the parameter of an insert or (`None`) of the
+/// track's sound, and its value.
+#[derive(Clone, PartialEq, Debug)]
+pub struct SetKnob {
+    pub track: Option<Id>,
+    pub insert: Option<u64>,
+    /// The catalog key of the plugin: the track can have another sound by now.
+    pub plugin: String,
+    pub param: u32,
+    pub value: f64,
 }
 
 impl Op {
@@ -463,6 +494,7 @@ impl Op {
                 | Op::MoveInsert { .. }
                 | Op::SetBypass { .. }
                 | Op::SetAmp { .. }
+                | Op::SetKnobs { .. }
         )
     }
 }
@@ -931,7 +963,8 @@ impl Document {
             | Op::RemoveInsert { .. }
             | Op::MoveInsert { .. }
             | Op::SetBypass { .. }
-            | Op::SetAmp { .. }) => self.perform_sound(op),
+            | Op::SetAmp { .. }
+            | Op::SetKnobs { .. }) => self.perform_sound(op),
             op @ (Op::SetStyle { .. } | Op::SetMeta { .. }) => self.perform_info(op),
             op @ (Op::AddTrack { .. }
             | Op::RemoveTrack { .. }

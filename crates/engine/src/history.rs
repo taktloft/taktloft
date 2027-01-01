@@ -58,6 +58,7 @@ impl Engine {
             track: place.track,
             master: place.master,
             bus: place.bus,
+            knobs: replay.touched.knobs,
             also: replay.also,
         }
     }

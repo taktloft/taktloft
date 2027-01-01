@@ -538,6 +538,8 @@ pub struct ReplayInfo {
     /// The insert it is about, if that is there now: its ID.
     #[ts(type = "number | null")]
     pub insert: Option<u64>,
+    /// The names of the plugin's knobs it set (kind `knobs`).
+    pub knobs: Vec<String>,
     /// How many other steps went with it, because they build on it (#865).
     pub also: usize,
     /// The notes it selects one by one; empty: the selection's beats or bars.
@@ -577,6 +579,8 @@ pub struct HistoryStep {
     pub master: bool,
     /// The bus of the mixer it is about, or the output of an instrument: its channel's number.
     pub bus: Option<usize>,
+    /// The names of the plugin's knobs it turned (kind `knobs`).
+    pub knobs: Vec<String>,
     /// How many other steps go with it, because they build on it (undo) or it builds on them
     /// (redo).
     pub also: usize,

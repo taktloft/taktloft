@@ -5,7 +5,7 @@
 
 use model::{ChannelMix, Id, InsertSpec};
 
-use super::{Action, Op};
+use super::{Action, Knob, Op, SetKnob};
 use crate::mixer;
 use crate::order::{List, insert_id};
 use crate::{Document, Error};
@@ -173,8 +173,67 @@ impl Document {
                 };
                 Ok((None, Action::Op(undo)))
             }
+            Op::SetKnobs {
+                track,
+                insert,
+                knobs,
+            } => {
+                let plugin = self.find_plugin(track, insert)?;
+                let set = knobs.iter().map(|knob| SetKnob {
+                    track,
+                    insert,
+                    plugin: plugin.clone(),
+                    param: knob.param,
+                    value: knob.to,
+                });
+                self.set_knobs.extend(set);
+                self.changes.push(crate::Change::Mixer);
+                let undo = Op::SetKnobs {
+                    track,
+                    insert,
+                    knobs: back(knobs),
+                };
+                Ok((None, Action::Op(undo)))
+            }
             _ => unreachable!("`perform_op` sends only sound operations here"),
         }
+    }
+
+    /// Notes knobs that the user turned in a plugin's own window as an undo step: the plugin has
+    /// them already. `insert` is the insert, `None` the sound of `track`. Returns `false`, and
+    /// notes nothing, without knobs or if the song doesn't have the plugin (any more).
+    pub fn record_knobs(
+        &mut self,
+        track: Option<Id>,
+        insert: Option<u64>,
+        knobs: Vec<Knob>,
+    ) -> bool {
+        if knobs.is_empty() || self.find_plugin(track, insert).is_err() {
+            return false;
+        }
+        self.record_back(Op::SetKnobs {
+            track,
+            insert,
+            knobs: back(knobs),
+        });
+        true
+    }
+
+    /// The knobs that undo and redo set since the last call, in this order: for the player.
+    pub fn take_set_knobs(&mut self) -> Vec<SetKnob> {
+        std::mem::take(&mut self.set_knobs)
+    }
+
+    /// The key of a channel's plugin: of an insert, or the track's sound.
+    fn find_plugin(&self, track: Option<Id>, insert: Option<u64>) -> Result<String, Error> {
+        if let Some(insert) = insert {
+            let (mut chain, at) = self.find_insert(track, insert)?;
+            return Ok(chain.swap_remove(at).plugin_key);
+        }
+        let sound = track.and_then(|track| self.score.mixer.sound(track));
+        let missing = Error::NotFound("sound", track.unwrap_or(NO_TRACK));
+        let plugin = sound.map(|s| &s.plugin_key).filter(|key| !key.is_empty());
+        plugin.cloned().ok_or(missing)
     }
 
     /// The chain of `track` and where `insert` is in it.
@@ -188,6 +247,15 @@ impl Document {
         let at = at.ok_or(Error::NotFound("insert", insert_id(insert)))?;
         Ok((chain, at))
     }
+}
+
+/// What takes `knobs` back.
+fn back(mut knobs: Vec<Knob>) -> Vec<Knob> {
+    knobs.reverse();
+    for knob in &mut knobs {
+        std::mem::swap(&mut knob.from, &mut knob.to);
+    }
+    knobs
 }
 
 fn ids(chain: &[InsertSpec]) -> Vec<Id> {

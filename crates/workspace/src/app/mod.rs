@@ -22,6 +22,7 @@ use crate::{LastSession, RecentFiles, SessionDir, SongData, Tabs, Workspace};
 
 mod audition;
 mod export;
+mod knobs;
 mod request;
 mod songs;
 mod sound;
@@ -483,6 +484,7 @@ impl App {
     /// The plugins' state and all other settings of the player go into the song. Also with the
     /// tabs held.
     fn save_player(&self, player: &mut player::Session) {
+        self.take_knobs(player);
         // An edit just before can have changed the tracks or the mixer, and so can one while
         // the plugins say their state: then it is told again. (Not without end, if edits come
         // faster than that.)
@@ -651,6 +653,7 @@ impl App {
                     let saved = player::saved::from_mixer(&score, &blob);
                     player.sync_mixer(&score, saved, &changes.chains, &changes.routing);
                     player.sync_levels(&score, &changes.levels);
+                    player.set_knobs(knobs::settings(changes.knobs));
                 }
             }
         }

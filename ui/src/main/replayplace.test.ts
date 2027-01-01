@@ -28,6 +28,8 @@ test("a setting is shown where it was made, else at home", () => {
   }
   expect(destination({ kind: "tempo" }, origin("automation"))?.panel).toBe("automation");
   expect(destination({ kind: "volume" }, null)).toEqual({ panel: "mixer", tab: null, origin: null });
+  // Turned in the plugin's own window: what was in hand in Taktloft's has nothing to do with it.
+  expect(destination({ kind: "knobs" }, origin("inspector"))).toEqual({ panel: "mixer", tab: null, origin: null });
   expect(destination({ kind: "capo" }, origin("score"))).toEqual({ panel: "inspector", tab: "track", origin: null });
 });
 

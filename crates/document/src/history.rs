@@ -145,7 +145,14 @@ impl Document {
             all = Some(match all {
                 None => replay,
                 Some(mut all) => {
+                    // The names are those of the step that the others went with.
+                    let knobs = if named {
+                        replay.touched.knobs.clone()
+                    } else {
+                        std::mem::take(&mut all.touched.knobs)
+                    };
                     all.touched.append(replay.touched);
+                    all.touched.knobs = knobs;
                     all.values = None;
                     all.also += 1;
                     if named {

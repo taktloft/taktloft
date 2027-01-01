@@ -117,6 +117,7 @@ impl Engine {
             master: place.master,
             bus: place.bus,
             insert: place.insert,
+            knobs: replay.touched.knobs.clone(),
             also: replay.also,
             notes: notes
                 .iter()

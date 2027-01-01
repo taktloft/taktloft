@@ -24,6 +24,8 @@
   "replayWhatSound": "Klang",
   "replayWhatInserts": "Inserts",
   "replayWhatAmp": "Verstärker",
+  "replayWhatKnob": "Regler „{name}“",
+  "replayWhatKnobs": "Plugin-Regler",
   "replayWhatInputGain": "Eingangspegel",
   "replayWhatPolarity": "Polarität",
   "replayWhatSend": "Send",

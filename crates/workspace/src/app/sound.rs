@@ -286,6 +286,20 @@ impl App {
         text.map_err(Failure::Invalid)
     }
 
+    /// [`App::player_read`] of what the plugins' windows belong to: knobs turned there become
+    /// steps (#923), and the answer has the number of the latest.
+    fn player_look(
+        &self,
+        read: impl FnOnce(&mut player::Session, &model::Score) -> String,
+    ) -> Answer {
+        let mut step = None;
+        let json = self.player_read(|session, score| {
+            step = self.take_knobs(session);
+            Ok(read(session, score))
+        })?;
+        Ok(Reply::JsonText(with_step(json, step)))
+    }
+
     /// Runs `f` on the player with the song's score, then writes what the player changed into
     /// the song. Answers with `answer`'s JSON.
     fn player_change(
@@ -312,6 +326,7 @@ impl App {
             self.write_settings(&mut session, &state);
         }
         self.tell_song(&mut session);
+        self.take_knobs(&mut session);
         let done = f(&mut session, &score).map(|()| answer(&mut session, &score));
         let step = self.tell_step(&mut session);
         Ok(Reply::JsonText(with_step(done?, step)))
@@ -642,8 +657,7 @@ pub fn rescan_plugins(app: &Arc<App>, _: &Request) -> Answer {
 
 /// The plugin inserts of the open song as JSON (`player::Session::inserts_json`).
 pub fn inserts(app: &Arc<App>, _: &Request) -> Answer {
-    app.player_read(|session, score| Ok(session.inserts_json(score)))
-        .map(Reply::JsonText)
+    app.player_look(|session, score| session.inserts_json(score))
 }
 
 /// Puts the plugin with catalog key `plugin` (`builtin:amp`: the built-in amp, with the
@@ -775,8 +789,7 @@ fn amp_change(app: &Arc<App>, request: &Request, id: u64) -> Answer {
 /// What each track of the open song plays on, and the instruments and the kit that are there
 /// to choose from, as JSON (`player::Session::sounds_json`).
 pub fn sounds(app: &Arc<App>, _: &Request) -> Answer {
-    app.player_read(|session, score| Ok(session.sounds_json(score)))
-        .map(Reply::JsonText)
+    app.player_look(|session, score| session.sounds_json(score))
 }
 
 /// The SoundFont's presets that a track can be given, by bank and program, with their names

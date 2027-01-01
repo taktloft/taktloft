@@ -52,6 +52,7 @@ mod tracks;
 pub mod typescript;
 mod view;
 
+pub use document::{Knob, SetKnob};
 pub use edit::MAX_FRET;
 pub use layout::Checks;
 pub use session::MixerChanges;
