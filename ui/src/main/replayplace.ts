@@ -87,8 +87,18 @@ export function findOrigin(origin: Origin, root: Element): HTMLElement | null {
 
 /** The sections of the Edit panel that hold a setting, and the controls of the mixer. */
 const CONTROLS: Partial<Record<StepKind, string>> = {
-  volume: '[role="slider"]:not(.knob), input[type="range"]',
-  pan: ".knob",
+  volume: '.fader-block [role="slider"]:not(.knob), [role="slider"]:not(.knob), input[type="range"]',
+  pan: ".fader-block .knob, .knob",
+  inputGain: ".input-stage .knob",
+  polarity: ".input-stage .phase",
+  send: ".send-open, .send-wide input",
+  output: '[data-flow="output"] button, [data-flow="output"] select',
+  bypass: ".rack-power, .insert-rack",
+  amp: ".rack-name, .insert-rack",
+  moveInsert: ".rack-name, .insert-rack",
+  inserts: ".rack-add, .rack-more",
+  bus: ".scribble",
+  strip: ".scribble",
   songInfo: '[data-section="song.info"] input',
   capo: '[data-section="track.tuning"]',
   tuning: '[data-section="track.tuning"]',
@@ -96,14 +106,46 @@ const CONTROLS: Partial<Record<StepKind, string>> = {
   instrument: '[data-section="track.info"]',
 };
 
+/** What is changed on a channel of the mixer, in a strip or a row with its number. */
+export const IN_MIXER: ReadonlySet<StepKind> = new Set([
+  "volume",
+  "pan",
+  "strip",
+  "inputGain",
+  "polarity",
+  "send",
+  "output",
+  "bypass",
+  "amp",
+  "moveInsert",
+  "inserts",
+  "bus",
+]);
+
 /** The control in `panel` that stands for what a replay changed, if there is one. */
-export function homeControl(panel: Element, replay: Pick<ReplayInfo, "kind" | "track" | "master">): HTMLElement | null {
+export function homeControl(panel: Element, replay: Pick<ReplayInfo, "kind" | "track" | "master" | "bus">): HTMLElement | null {
   const selector = CONTROLS[replay.kind];
   if (!selector) return null;
-  const mix = replay.kind === "volume" || replay.kind === "pan";
-  const row = !mix || replay.track === null ? null : panel.querySelector(`[data-track="${replay.track}"]`);
-  const found = (replay.master ? panel.querySelector(".master-strip") : (row ?? panel))?.querySelector<HTMLElement>(selector);
-  return found && drawn(found) ? found : null;
+  const channel = IN_MIXER.has(replay.kind) ? (replay.bus ?? replay.track) : null;
+  const row = channel === null ? null : panel.querySelector(`[data-track="${channel}"]`);
+  // A bus that is gone again has no strip; the Edit panel has one channel, without its number.
+  const home = replay.master ? panel.querySelector(".master-strip") : (row ?? (replay.bus === null ? panel : null));
+  if (!home) return null;
+  // The first that is drawn of those meant: what stands for it in a narrow strip comes last.
+  for (const wanted of [...selector.split(", "), ".scribble"]) {
+    const found = [...home.querySelectorAll<HTMLElement>(wanted)].find(drawn);
+    if (found) return found;
+    if (!IN_MIXER.has(replay.kind)) break;
+  }
+  return null;
+}
+
+/** What stands for the insert a replay changed, in the rack on its strip. */
+export function insertControl(panel: Element, replay: Pick<ReplayInfo, "kind" | "insert">): HTMLElement | null {
+  if (replay.insert === null || !IN_MIXER.has(replay.kind)) return null;
+  const control = replay.kind === "bypass" ? ".rack-power" : ".rack-name";
+  const found = [...panel.querySelectorAll<HTMLElement>(`[data-insert="${replay.insert}"] ${control}`)].find(drawn);
+  return found ?? null;
 }
 
 /** Where changes that can't be seen in the score are made, if it isn't known where one was: a
@@ -111,9 +153,17 @@ export function homeControl(panel: Element, replay: Pick<ReplayInfo, "kind" | "t
 const HOME: Partial<Record<StepKind, { panel: string; tab?: EditTab }>> = {
   volume: { panel: "mixer" },
   pan: { panel: "mixer" },
-  sound: { panel: "inspector", tab: "track" },
-  inserts: { panel: "mixer" },
+  strip: { panel: "mixer" },
+  inputGain: { panel: "mixer" },
+  polarity: { panel: "mixer" },
+  send: { panel: "mixer" },
+  output: { panel: "mixer" },
+  bypass: { panel: "mixer" },
   amp: { panel: "mixer" },
+  moveInsert: { panel: "mixer" },
+  inserts: { panel: "mixer" },
+  bus: { panel: "mixer" },
+  sound: { panel: "inspector", tab: "track" },
   songInfo: { panel: "inspector", tab: "song" },
   style: { panel: "pagestyle" },
   automation: { panel: "automation" },

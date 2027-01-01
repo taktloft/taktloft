@@ -36,6 +36,7 @@ import { nextFrame } from "./latency";
 import { decodeAtlas, EditCode, type Id, idText } from "./bridge/protocol";
 import { scoreRenderer } from "./nowebgl";
 import { benchIpc, benchKeys, startKeyboardTest } from "./bench";
+import { controllerFor } from "./widgets/sound";
 import { createInsertsController } from "./inserts";
 import { showEditTab } from "./app/edit-tab";
 import { goToTrack, selectTrack } from "./app/go-to-track";
@@ -146,10 +147,14 @@ exportButton.addEventListener("click", () => void exportWindow.open());
 // ---- The app store and the dock ------------------------------------------------------------
 
 /** The plugin inserts of the open song. */
-const inserts = createInsertsController(transport);
+const inserts = createInsertsController(transport, {
+  run: (work, slow) => mixing.recorder.run(work, slow),
+  moves: (key) => mixing.recorder.moves(key),
+});
 
 const actions: AppActions = {
   setMix: (track, change) => changeMix(track, change),
+  recorded: (work, slow) => mixing.recorder.run(work, slow),
   showTracks: (shown) => view.showTracks(shown),
   selectTrack: (track) => void selectTrack(app, track),
   togglePlay: () => togglePlay(),
@@ -174,8 +179,7 @@ const app = createAppStore(transport, actions, inserts, {
 });
 const mixing = installMixing(transport, app, inserts, (text, options) => showMessage(text, options), {
   inHand: () => replays.inHand(),
-  // Through the queue of the edits, which records it first.
-  settle: () => void view.queued(() => Promise.resolve()),
+  queued: (work) => view.queued(work),
   made: (step, origin) => {
     replays.made(step, origin);
     view.canUndo = true;
@@ -479,7 +483,12 @@ render(() => createComponent(FocusTools, { app, layout }), document.getElementBy
 
 installCursorFollow(view, app, actions, dock);
 // Undo and redo go to what they changed (#863).
-const replays = installReplays({ view, app, dock, refreshMixer });
+const replays = installReplays({
+  view,
+  app,
+  dock,
+  refreshMixer: () => Promise.all([refreshMixer(), inserts.refresh(), controllerFor(app).refresh()]),
+});
 view.beforeEdit = mixing.commitLevels;
 dock.api.onDidAddPopoutGroup(({ window: popup }) => mixing.watchPointer(popup));
 

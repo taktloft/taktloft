@@ -381,3 +381,95 @@ fn the_history_lists_the_steps_and_any_of_them_can_be_undone() {
     assert_eq!(a_note(&engine), (at, string, fret + 2));
     assert_eq!(history(&engine)["redo"], serde_json::json!([]));
 }
+
+/// A change of the mixer names the channel and the insert it is about, and leaves the cursor
+/// (#867).
+#[test]
+fn a_change_of_the_mixer_is_on_its_channel() {
+    let mut engine = engine();
+    let track = score(&engine).tracks[1].id;
+    let insert = |id: u64, bus: Option<usize>| model::InsertSpec {
+        id,
+        plugin_key: bus.map_or("clap:x".into(), |bus| {
+            format!("{}{}/clap:x", model::BUS_KEY, model::BUS_BASE + bus)
+        }),
+        name: "X".into(),
+        bypass: false,
+        state: None,
+        amp: None,
+    };
+    let mut mixer = score(&engine).mixer.clone();
+    let mut change = |engine: &mut Engine, change: &dyn Fn(&mut model::Mixer)| {
+        change(&mut mixer);
+        mixer.routing.sort();
+        let step = engine.set_song_state_as_step(&mixer, Vec::new()).unwrap();
+        assert_eq!(step, Some(engine.document().latest_step()));
+        let mut infos = [EditCode::Undo, EditCode::Redo].map(|code| {
+            let (update, outcome) = far(engine, code);
+            assert!(outcome.selection.is_none(), "nothing in the score");
+            info(&update)
+        });
+        let [undone, redone] = &mut infos;
+        for info in [&undone, &redone] {
+            assert_eq!(info["inScore"], false);
+        }
+        let place = |info: &serde_json::Value| {
+            serde_json::json!([
+                info["kind"],
+                info["track"],
+                info["bus"],
+                info["master"],
+                info["insert"]
+            ])
+        };
+        [place(undone), place(redone)]
+    };
+    let bus = model::BUS_BASE;
+    let route = |key: &'static str, value: &'static str| {
+        move |m: &mut model::Mixer| {
+            m.routing.retain(|(k, _)| k != key);
+            m.routing.push((key.into(), value.into()));
+        }
+    };
+    use serde_json::json;
+    assert_eq!(
+        change(&mut engine, &|m| m
+            .chains
+            .push((Some(track), vec![insert(7, None)]))),
+        [
+            json!(["inserts", 1, null, false, null]),
+            json!(["inserts", 1, null, false, 7])
+        ]
+    );
+    assert_eq!(
+        change(&mut engine, &route("bus/b:0/name", "\"A\"")),
+        [
+            json!(["bus", null, bus, false, null]),
+            json!(["bus", null, bus, false, null])
+        ]
+    );
+    assert_eq!(
+        change(&mut engine, &route("bus/b:0/db", "-3.0"))[0],
+        json!(["volume", null, bus, false, null])
+    );
+    assert_eq!(
+        change(&mut engine, &|m| m
+            .chains
+            .push((None, vec![insert(8, None), insert(9, Some(0))])))[1][0],
+        "inserts"
+    );
+    for (at, place) in [(0, json!([null, true, 8])), (1, json!([bus, false, 9]))] {
+        let on = change(&mut engine, &|m| {
+            let chain = m.chains.iter_mut().find(|(t, _)| t.is_none()).unwrap();
+            chain.1[at].bypass = true;
+        });
+        for info in on {
+            assert_eq!(info[0], "bypass");
+            assert_eq!(json!([info[2], info[3], info[4]]), place);
+        }
+    }
+    assert_eq!(
+        change(&mut engine, &route("input/master/db", "2.0"))[0],
+        json!(["inputGain", null, null, true, null])
+    );
+}

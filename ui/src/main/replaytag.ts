@@ -36,9 +36,17 @@ const WHAT: Record<StepKind, () => string> = {
   automation: m.replayWhatAutomation,
   pan: m.replayWhatPan,
   volume: m.replayWhatVolume,
-  sound: m.replayWhatSound,
-  inserts: m.replayWhatInserts,
+  strip: m.replayWhatStrip,
+  inputGain: m.replayWhatInputGain,
+  polarity: m.replayWhatPolarity,
+  send: m.replayWhatSend,
+  output: m.replayWhatOutput,
+  bypass: m.replayWhatBypass,
   amp: m.replayWhatAmp,
+  moveInsert: m.replayWhatMoveInsert,
+  inserts: m.replayWhatInserts,
+  bus: m.replayWhatBus,
+  sound: m.replayWhatSound,
   songInfo: m.replayWhatSongInfo,
   style: m.replayWhatStyle,
   groove: m.replayWhatGroove,
@@ -69,7 +77,7 @@ export function stepText(kind: StepKind, track: string | null): string {
 /** The values of a replay for people, or null if it isn't one value. */
 function values(replay: ReplayInfo): [string, string] | null {
   if (!replay.values) return null;
-  const text = replay.kind === "volume" ? dbText : replay.kind === "pan" ? panText : String;
+  const text = ["volume", "inputGain", "send"].includes(replay.kind) ? dbText : replay.kind === "pan" ? panText : String;
   return [text(replay.values[0]), text(replay.values[1])];
 }
 

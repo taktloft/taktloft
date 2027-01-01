@@ -203,6 +203,7 @@ impl Session {
             mono.extend(self.console.mono_buses(v));
         }
         api::to_json(&api::InsertState {
+            step: None,
             mono: (!mono.is_empty()).then_some(mono),
             max: audio::MAX_INSERTS,
             missing: self.missing.clone(),

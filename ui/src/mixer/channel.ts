@@ -4,7 +4,7 @@
 // One channel as the mixer shows it, whatever it is: a track, a bus, an FX channel, a drum or a
 // separate output of an instrument, or the master. The strip and the column are drawn from this.
 
-import { createMemo, createSignal, onCleanup } from "solid-js";
+import { createMemo, createSignal } from "solid-js";
 import type { AppStore } from "../app/store";
 import { m } from "../i18n";
 import type { IconName } from "../icon";
@@ -102,19 +102,14 @@ const GONE: Bus = { id: -1, name: "", db: 0, pan: 0, mute: false };
 function busChannel(app: AppStore, followed: Followed, id: number): Channel {
   const c = routing();
   const bus = () => c.data().buses.find((b) => b.id === id) ?? GONE;
-  // Shown at once, sent when the hand rests: a drag is one change of the song.
+  // Shown at once, until the song has it.
   const [draft, setDraft] = createSignal<{ db?: number; pan?: number }>({});
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  onCleanup(() => clearTimeout(timer));
-  function update(patch: { db?: number; pan?: number }): void {
-    const next = { ...draft(), ...patch };
+  function update(field: "db" | "pan", value: number): void {
+    const next = { ...draft(), [field]: value };
     setDraft(next);
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      void c.changeBus(id, next).then(() => {
-        if (draft() === next) setDraft({});
-      });
-    }, 80);
+    void c.moveBus(id, field, value).then(() => {
+      if (draft() === next) setDraft({});
+    });
   }
   const { port, fx } = bus();
   const kind = !port ? (fx ? "fx" : "bus") : port.pair >= DRUM_PAIR ? "drum" : "output";
@@ -135,10 +130,10 @@ function busChannel(app: AppStore, followed: Followed, id: number): Channel {
     shownVolume: createMemo(() =>
       kind === "drum" && port ? followed.volume(port.track, volume(), port.pair - DRUM_PAIR) : null,
     ),
-    setVolume: (db) => update({ db }),
+    setVolume: (db) => update("db", db),
     pan: () => draft().pan ?? bus().pan,
     shownPan: createMemo(() => followed.busPan(id)),
-    setPan: (pan) => update({ pan }),
+    setPan: (pan) => update("pan", pan),
     mute: () => bus().mute,
     setMute: (mute) => void c.changeBus(id, { mute }),
     setSolo: (solo) => void c.changeBus(id, { solo }),

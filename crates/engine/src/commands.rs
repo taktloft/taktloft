@@ -116,6 +116,7 @@ impl Engine {
             track: place.track,
             master: place.master,
             bus: place.bus,
+            insert: place.insert,
             also: replay.also,
             notes: notes
                 .iter()

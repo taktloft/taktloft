@@ -204,6 +204,48 @@ fn mixer_steps_that_stand_alone_stay() {
     }
 }
 
+/// A bus's fader that was dragged: written without a step as it moved, then noted as one.
+#[test]
+fn a_fader_that_was_let_go_is_a_step() {
+    let mut document = document();
+    document.apply(bus(0, true)).unwrap();
+    let before = document.score().mixer.routing.clone();
+    assert!(!document.record_routing(&before));
+    for db in ["-1.0", "-2.0"] {
+        document
+            .apply_untracked(route(&[("bus/b:0/db", Some(db))]))
+            .unwrap();
+    }
+    let made = document.latest_step();
+    assert!(document.record_routing(&before));
+    assert!(document.latest_step() > made);
+    assert_eq!(document.steps(true, 1)[0].kind, document::StepKind::Volume);
+    document.undo().unwrap();
+    assert_eq!(document.score().mixer.route("bus/b:0/db"), Some("0.0"));
+    document.redo().unwrap();
+    assert_eq!(document.score().mixer.route("bus/b:0/db"), Some("-2.0"));
+    // It goes with the bus.
+    document.undo_step(made).unwrap();
+    assert_eq!(document.score().mixer.route("bus/b:0/db"), None);
+}
+
+/// The song keeps what belongs to a track that was removed, for its undo; the player no longer
+/// has it, which is no change.
+#[test]
+fn a_removed_track_keeps_its_part_of_the_mixer() {
+    let mut document = document();
+    let track = guitar(document.score());
+    let mut next = document.score().mixer.clone();
+    document.apply(Op::RemoveTrack { track }).unwrap();
+    next.chains.retain(|(t, _)| *t != Some(track));
+    next.sounds.retain(|(t, _)| *t != track);
+    assert_eq!(document.mixer_steps(&next), []);
+    let others = document.score().tracks.iter().map(|t| t.id);
+    let other = others.into_iter().next().unwrap();
+    next.chains.push((Some(other), vec![insert(50, None)]));
+    assert_eq!(document.mixer_steps(&next).len(), 1);
+}
+
 /// Undoing the older of two steps can find its place taken since: then it stays undone, and
 /// nothing breaks.
 #[test]

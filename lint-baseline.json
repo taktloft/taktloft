@@ -122,9 +122,6 @@
   "crates/player/src/player.rs": {
     "expect_used": 1
   },
-  "crates/player/src/session/inserts.rs": {
-    "expect_used": 1
-  },
   "crates/plugins/src/clap.rs": {
     "unwrap_used": 2
   },

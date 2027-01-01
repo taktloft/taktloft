@@ -84,16 +84,13 @@ impl<'a> Route<'a> {
 }
 
 /// What an undo step that sets `entries` is called after. A send and an output are stored
-/// alike, and a new bus brings all its settings.
+/// alike, and a new bus brings all its settings: its name is the weightiest.
 pub(crate) fn kind_of(entries: &[(String, Option<String>)]) -> StepKind {
     let routes = || {
         entries
             .iter()
             .filter_map(|(k, v)| Some((Route::parse(k)?, v)))
     };
-    if routes().any(|(r, _)| r.item == "bus" && r.field == "name") {
-        return StepKind::Bus;
-    }
     let group = |r: &Route| {
         routes().any(|(o, v)| {
             (o.strip, o.rest, o.field) == (r.strip, r.rest, "group")
@@ -312,7 +309,10 @@ pub(crate) fn makes_a_loop(mixer: &Mixer, entries: &[(String, Option<String>)]) 
 mod tests {
     use super::*;
 
-    fn entries(list: &[(&str, Option<&str>)]) -> Vec<(String, Option<String>)> {
+    /// Settings by key; `None`: removed.
+    type Entries<'a> = &'a [(&'a str, Option<&'a str>)];
+
+    fn entries(list: Entries) -> Vec<(String, Option<String>)> {
         list.iter()
             .map(|(k, v)| (k.to_string(), v.map(str::to_string)))
             .collect()
@@ -332,7 +332,7 @@ mod tests {
         let on = Some("true");
         let off = Some("false");
         let db = Some("-3.0");
-        let cases: [(&[(&str, Option<&str>)], StepKind); 15] = [
+        let cases: [(Entries, StepKind); 15] = [
             (&[("bus/b:0/db", db)], StepKind::Volume),
             (&[("drum/t:1/0/db", db)], StepKind::Volume),
             (&[("bus/b:0/pan", db)], StepKind::Pan),
@@ -375,7 +375,7 @@ mod tests {
 
     #[test]
     fn a_step_is_about_the_strip_that_was_changed() {
-        let strips = |list: &[(&str, Option<&str>)]| {
+        let strips = |list: Entries| {
             let mut all: Vec<String> = about(&entries(list)).collect();
             all.dedup();
             all
@@ -424,6 +424,12 @@ mod tests {
         }
         assert!(changed(&with(("style/b:0/collapsed", "true"))).is_empty());
         assert_eq!(changed(&with(("input/b:0/db", "1.0"))), ["input/b:0/db"]);
+        // Another bus stays: the muted one goes as a whole.
+        let two = with(("bus/b:1/name", "\"B\""));
+        let gone: Vec<_> = routes(&mixer(&two), &mixer(&two[3..]))
+            .into_iter()
+            .collect();
+        assert_eq!(gone.len(), 3);
         // A bus that has lost one of its settings has changed, whatever it was.
         assert_eq!(changed(&bus[1..]), ["bus/b:0/db"]);
         let back = routes_back(&mixer(&bus).routing, &mixer(&next));
@@ -474,7 +480,7 @@ mod tests {
             ("send/b:0/b:1/-/group", "false"),
             ("send/b:1/b:2/-/group", "true"),
         ]);
-        let adds = |list: &[(&str, Option<&str>)]| makes_a_loop(&sends, &entries(list));
+        let adds = |list: Entries| makes_a_loop(&sends, &entries(list));
         assert!(adds(&[("send/b:2/b:0/-/group", Some("false"))]));
         assert!(adds(&[("send/b:2/b:2/-/group", Some("false"))]));
         assert!(!adds(&[("send/b:2/b:3/-/group", Some("false"))]));

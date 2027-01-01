@@ -32,6 +32,8 @@ pub struct Place {
     /// It is about the master's channel, or about this bus (the player's number).
     pub master: bool,
     pub bus: Option<usize>,
+    /// The insert it is about, if that is there now.
+    pub insert: Option<u64>,
 }
 
 /// Where a voice's beats are: the staff's place in the song, the bar's in the staff.
@@ -135,6 +137,10 @@ pub(crate) fn place(score: &Score, replay: &Replay, cursor: &CursorRef) -> Place
             None => staff(score, touched, cursor).unwrap_or_default(),
         }
     };
+    place.insert = touched.inserts.iter().copied().find(|id| {
+        let mut all = score.mixer.chains.iter().flat_map(|(_, chain)| chain);
+        all.any(|i| i.id == *id)
+    });
     let strip = strip(score, touched);
     (place.master, place.bus) = (strip == Some(Strip::Master), strip.and_then(Strip::bus));
     if let Some(Strip::Track(track)) = strip {

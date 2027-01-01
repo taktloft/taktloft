@@ -450,6 +450,7 @@ impl Session {
             })
             .collect();
         api::to_json(&api::SoundState {
+            step: None,
             kit: api::KitInfo { state: kit_state },
             scanning: catalog.is_scanning(),
             instruments,

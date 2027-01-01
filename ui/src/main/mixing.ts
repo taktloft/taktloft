@@ -11,6 +11,7 @@ import type { MixChange, Transport } from "../bridge/transport";
 import { m } from "../i18n";
 import type { createInsertsController } from "../inserts";
 import type { ShowMessage } from "../messagestackview";
+import type { Recorder } from "../mixsteps";
 import { createLevelSteps, type Level } from "./levelsteps";
 import type { Origin } from "./replayplace";
 
@@ -23,17 +24,31 @@ export function installMixing(
    * changes in another way, and a step that was made. */
   history: {
     inHand(): Origin | null;
-    settle(): void;
+    queued<T>(work: () => Promise<T>): Promise<T>;
     made(step: number, origin: Origin | null): void;
   },
 ) {
   /** The changes on their way to the engine. */
   const sending = new Set<Promise<void>>();
-  const levelSteps = createLevelSteps<Origin | null>(async ({ track, field, before, origin }) => {
-    await Promise.all(sending);
-    const step = await transport.mixerStep(track, { [field]: before });
-    if (step !== null) history.made(step, origin);
-  }, history.settle);
+  const levelSteps = createLevelSteps<Origin | null>(
+    async ({ track, field, key, before, origin }) => {
+      await Promise.all(sending);
+      const routing = field === "routing" && key !== undefined;
+      const step = await (routing ? inserts.routingRested(key) : transport.mixerStep(track, { [field]: before }));
+      if (step !== null) history.made(step, origin);
+    },
+    // Through the queue of the edits, which records it first.
+    () => void history.queued(() => Promise.resolve()),
+  );
+  const recorder: Recorder = {
+    async run(work, slow = false) {
+      const origin = history.inHand();
+      const answer = await (slow ? levelSteps.commit().then(work) : history.queued(work));
+      if (answer.step !== undefined) history.made(answer.step, origin);
+      return answer;
+    },
+    moves: (key) => levelSteps.moves({ track: null, field: "routing", key }, 0, history.inHand),
+  };
   const pointer = (event: PointerEvent) => levelSteps.pointer(event.type === "pointerdown");
 
   /** A change from the strips: shown at once, sent to the engine as it comes. */
@@ -91,5 +106,5 @@ export function installMixing(
     if (missing.length > 0) showMessage(m.insertsMissing({ names: missing.join(", ") }), { kind: "warn", sticky: true });
   }
 
-  return { commitLevels: levelSteps.commit, watchPointer, changeMix, refreshMixer, refreshInserts };
+  return { recorder, commitLevels: levelSteps.commit, watchPointer, changeMix, refreshMixer, refreshInserts };
 }

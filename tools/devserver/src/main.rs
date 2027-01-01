@@ -115,7 +115,7 @@
 //!                                  (the built-in amp: format "built-in", its settings in
 //!                                  "amp", see `AmpSettings::to_json`);
 //!                                  reset by /api/open (`missing`: saved plugins that are no
-//!                                  longer installed)
+//!                                  longer installed); after a change "step" is its undo step
 //! POST /api/inserts/add?track=N|master&plugin=KEY[&index=I][&preset=P]   adds a plugin
 //!                                  (`builtin:amp`: the built-in amp, starting with the preset
 //!                                  P if given: clean, crunch, high-gain, bass), heard at once

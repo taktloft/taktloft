@@ -496,7 +496,6 @@
   "mixSideTargets": "Externe Sidechains",
   "mixSends": "Sends",
   "mixRoutingHint": "Mit Strg oder Umschalt Kanäle auswählen, per Rechtsklick gruppieren.",
-  "mixBusEmpty": "Vor dem Löschen alle Inserts aus dem Bus entfernen.",
   "mixDismiss": "Schließen",
   "mixPre": "Pre-Fader",
   "mixFxTargets": "Sends an FX-Kanal",

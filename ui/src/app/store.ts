@@ -6,6 +6,7 @@
 // `app.state.*` and change things only through `app.actions` or `app.inserts`; `main.ts` owns
 // the store and fills it from the engine. The editor core fills `selection` and `inspector`.
 
+import type { Recorder } from "../mixsteps";
 import { createSoloState } from "./solo";
 import { createStore, type SetStoreFunction } from "solid-js/store";
 import type { InsertsController } from "../inserts";
@@ -58,6 +59,8 @@ export interface AppState {
 export interface AppActions {
   /** Clamps, updates the store and sends the change to the engine. Track null: the master. */
   setMix(track: number | null, change: MixChange): void;
+  /** Runs a change of the mixer that undo can take back (`Recorder.run`). */
+  recorded: Recorder["run"];
   showTracks(shown: number[] | null): Promise<void>;
   /** Selects a track by putting the cursor on it: the selected track is always the cursor's. */
   selectTrack(track: number): void;

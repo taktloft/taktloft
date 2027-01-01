@@ -357,8 +357,10 @@ export class HttpTransport implements Transport {
   async setMixer(track: number | null, change: MixChange) {
     await fetch(`api/mixer?${mixParams(track, change)}`, { method: "POST" });
   }
-  async mixerStep(track: number | null, before: MixChange): Promise<number | null> {
-    const response = await fetch(`api/mixer/step?${mixParams(track, before)}`, { method: "POST" });
+  async mixerStep(track: number | null, before: MixChange, routing = false): Promise<number | null> {
+    const params = mixParams(track, before);
+    if (routing) params.set("routing", "1");
+    const response = await fetch(`api/mixer/step?${params}`, { method: "POST" });
     if (!response.ok) throw new Error(await response.text());
     return ((await response.json()) as { step: number | null }).step;
   }
@@ -407,7 +409,7 @@ export class HttpTransport implements Transport {
   async changeInsert(id: number, change: InsertAction): Promise<InsertState> {
     if (change.action === "soloOnly") return this.insertRequest(`api/inserts/soloOnly?track=${change.track}`);
     if (change.action === "route") {
-      const response = await fetch("api/inserts/route", { method:"POST", body:change.routing });
+      const response = await fetch(`api/inserts/route${change.hold ? "?hold=1" : ""}`, { method:"POST", body:change.routing });
       if (!response.ok) throw new Error(await response.text());
       return response.json();
     }

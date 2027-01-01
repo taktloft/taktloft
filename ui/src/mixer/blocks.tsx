@@ -5,7 +5,7 @@
 // volume and pan, sends, output. On a full strip they are small; `wide` is the column's form,
 // with sliders and words.
 
-import { createSignal, For, onCleanup, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import type { AppStore } from "../app/store";
 import { m } from "../i18n";
 import { Icon } from "../icon";
@@ -32,26 +32,12 @@ export function InputBlock(props: { ch: Channel; wide?: boolean }) {
   const [preview, setPreview] = createSignal<number>();
   const db = () => preview() ?? c.input(owner()).db;
   const inverted = () => c.input(owner()).invert;
-  // Coalesce pointer events while the host applies a gain change, retaining the final value.
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let disposed = false;
-  onCleanup(() => {
-    disposed = true;
-    clearTimeout(timer);
-  });
-  async function commit() {
-    const gain = preview();
-    if (gain === undefined || disposed) return;
-    await c.setInput(owner(), { db: gain });
-    if (disposed) return;
-    if (preview() === gain) {
-      timer = undefined;
-      setPreview(undefined);
-    } else timer = setTimeout(() => void commit(), 35);
-  }
   function adjust(value: number) {
-    setPreview(Math.round(value * 10) / 10);
-    timer ??= setTimeout(() => void commit(), 25);
+    const gain = Math.round(value * 10) / 10;
+    setPreview(gain);
+    void c.trim(owner(), gain).then(() => {
+      if (preview() === gain) setPreview(undefined);
+    });
   }
   const text = () => dbText(db());
   const [typing, setTyping] = createSignal<HTMLElement>();
@@ -62,7 +48,7 @@ export function InputBlock(props: { ch: Channel; wide?: boolean }) {
       aria-pressed={inverted()}
       title={m.mixPhase()}
       aria-label={m.mixPhase()}
-      onClick={() => void c.setInput(owner(), { toggle: true })}
+      onClick={() => void c.invert([owner() ?? MAIN], !inverted())}
     >
       <Icon name="phase" />
       <Show when={props.wide}>

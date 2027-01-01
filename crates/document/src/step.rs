@@ -279,7 +279,7 @@ pub struct Touched {
     pub tracks: Vec<Id>,
     /// The master's channel.
     pub master: bool,
-    /// Inserts in the master's chain, which has those of the buses too.
+    /// Inserts that came, went, moved or were changed.
     pub inserts: Vec<u64>,
     /// Buses (the player's numbers) that an insert came to.
     pub buses: Vec<usize>,
@@ -444,17 +444,23 @@ impl Touched {
             Op::SetChannel { track, .. }
             | Op::SetLevels { track, .. }
             | Op::SetChain { track, .. } => self.channel(*track),
-            Op::PutInsert { track, insert, .. } => match insert.bus() {
-                Some(bus) => self.buses.push(bus),
-                None => self.channel(*track),
-            },
+            Op::PutInsert { track, insert, .. } => {
+                self.inserts.push(insert.id);
+                match insert.bus() {
+                    Some(bus) => self.buses.push(bus),
+                    None => self.channel(*track),
+                }
+            }
             Op::RemoveInsert { track, insert }
             | Op::MoveInsert { track, insert, .. }
             | Op::SetBypass { track, insert, .. }
-            | Op::SetAmp { track, insert, .. } => match track {
-                Some(_) => self.channel(*track),
-                None => self.inserts.push(*insert),
-            },
+            | Op::SetAmp { track, insert, .. } => {
+                self.inserts.push(*insert);
+                // The master's chain has the inserts of the buses too.
+                if track.is_some() {
+                    self.channel(*track);
+                }
+            }
             Op::SetRouting { entries } => self.routed.extend(crate::mixsteps::about(entries)),
             Op::RemoveTempoChange { .. }
             | Op::AddAutomationLane { .. }

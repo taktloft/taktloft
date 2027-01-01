@@ -279,7 +279,12 @@ function AddTrackDialog(props: { app: AppStore; close: () => void; change?: Chan
     if (shortName().trim() !== "") addTrack.shortName = shortName().trim();
     if (chosen !== null) addTrack.bank = chosen;
     if (placed) addTrack[placed.place === "above" ? "before" : "after"] = placed.id;
-    if (!(await edit({ addTrack }))) return;
+    // The track, its sound and its amp are one undo step, as with another instrument below.
+    await app.transport.joinMixer(true).catch(() => undefined);
+    if (!(await edit({ addTrack }))) {
+      await app.transport.joinMixer(false).catch(() => undefined);
+      return;
+    }
     // The new track is the last one, or where `place` put it. The cursor goes onto it, and the
     // selected track follows; a track that isn't shown can't hold it, so selecting shows it.
     const index = placed ? placed.index + (placed.place === "above" ? 0 : 1) : count;
@@ -288,11 +293,12 @@ function AddTrackDialog(props: { app: AppStore; close: () => void; change?: Chan
     try {
       // A guitar, bass or drum track plays Taktloft's own sound until the SoundFont is asked for.
       if (chosen !== null && defaultSound(item.entry) !== null) await app.transport.setSound(index, "soundfont");
-      // The amp starts with the chosen preset: the track and its amp are one undo step.
+      // The amp starts with the chosen preset.
       if (showAmp() && amp() !== "none") await app.inserts.add(index, AMP_KEY, m.ampTitle(), amp() as AmpPreset);
     } catch (error) {
       app.actions.showMessage(m.addTrackFailed({ message: error instanceof Error ? error.message : String(error) }), asError);
     }
+    await app.transport.joinMixer(false).catch(() => undefined);
     props.close();
     app.actions.focusScore();
   }
