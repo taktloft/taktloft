@@ -5,7 +5,7 @@ title: Tune your instrument
 description: The tuner listens to your guitar or bass, recognises the string you play and shows how far it is off.
 ---
 
-Press <kbd>F10</kbd> to open the **Tuner**, choose the [input](#choose-the-input) your instrument
+Press <kbd>F10</kbd> or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd> to open the **Tuner**, choose the [input](#choose-the-input) your instrument
 is plugged into, and play one open string. The tuner recognises which one it is; its row shows how
 many cents it is off:
 

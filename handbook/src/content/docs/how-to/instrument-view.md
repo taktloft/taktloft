@@ -5,7 +5,7 @@ title: Enter notes on the instrument
 description: The Instrument panel shows a fretboard, a keyboard or a drum kit; click to enter notes, or watch them while the song plays.
 ---
 
-Press <kbd>F3</kbd> to open the **Instrument** panel, and click a fret, a key or a drum: the note
+Press <kbd>F3</kbd> or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> to open the **Instrument** panel, and click a fret, a key or a drum: the note
 goes into the score at the cursor. The panel shows a fretboard for tracks with strings, a drum kit
 for drum tracks and a keyboard for all others, and changes with the track the cursor is on. The
 guitar's neck in the rail and the **View** menu open it too.

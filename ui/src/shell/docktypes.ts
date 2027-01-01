@@ -13,7 +13,7 @@ export type Place = DockEdge | "float";
 export interface Dock {
   api: DockviewApi;
   isVisible(id: string): boolean;
-  toggle(id: string): void;
+  toggle(id: string, from?: Element | null): void;
   show(id: string, focus?: boolean): void;
   hide(id: string): void;
   moveTo(id: string, edge: Place): void;

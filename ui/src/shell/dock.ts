@@ -607,18 +607,16 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     canvas,
     isVisible: (id) =>
       compact && api.getPanel(id)?.api.location.type !== "popout" ? sheetPanel === id : (api.getPanel(id)?.api.isVisible ?? false),
-    toggle(id) {
+    toggle(id, from = document.activeElement) {
       if (!api.getPanel(id) || !dock.isVisible(id)) {
         dock.show(id, true);
         return;
       }
       // Hidden wherever the focus is (#962); a focus in another panel stays there.
-      const element = elements.get(id);
-      const active = element?.ownerDocument.activeElement;
-      const elsewhere = active?.closest(".tl-panel") && !element?.contains(active);
+      const elsewhere = from?.closest?.(".tl-panel") && !elements.get(id)?.contains(from);
       dock.hide(id);
       // Taking a group away moves the others in the page, which drops the focus.
-      if (elsewhere) (active as HTMLElement).focus({ preventScroll: true });
+      if (elsewhere) (from as HTMLElement).focus({ preventScroll: true });
       else app.actions.focusScore();
     },
     show(id, focus = false) {

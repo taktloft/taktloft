@@ -28,13 +28,13 @@ export function focusCycle(dock: Dock, app: AppStore, direction: 1 | -1): void {
 }
 
 export interface ShortcutOptions {
-  /** Shows or hides a panel (default: `dock.toggle`). */
-  toggle?: (id: string) => void;
+  /** Shows or hides a panel (default: `dock.toggle`); `from` is where the key was pressed. */
+  toggle?: (id: string, from: Element | null) => void;
 }
 
 /** Installs the panel shortcuts on the main window and every pop-out; returns the handler. */
 export function installShortcuts(dock: Dock, app: AppStore, options: ShortcutOptions = {}): (event: KeyboardEvent) => void {
-  const toggle = options.toggle ?? ((id: string) => dock.toggle(id));
+  const toggle = options.toggle ?? ((id: string, from: Element | null) => dock.toggle(id, from));
   const handle = (event: KeyboardEvent): void => {
     // The start page has no panels; a panel marked `global` (the settings) still opens.
     const landing = document.body.dataset.landing === "true";
@@ -52,7 +52,7 @@ export function installShortcuts(dock: Dock, app: AppStore, options: ShortcutOpt
     if (!def) return;
     event.preventDefault();
     // A held key must not flicker.
-    if (!event.repeat) toggle(def.id);
+    if (!event.repeat) toggle(def.id, event.target as Element | null);
   };
   window.addEventListener("keydown", handle);
   popoutKeyHandlers.push(handle);

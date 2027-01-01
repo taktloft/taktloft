@@ -12,7 +12,7 @@ changes bring them along as lanes ([coming from Guitar Pro](/coming-from-guitar-
 
 ## Open the panel
 
-Press <kbd>F4</kbd>, or choose **Automation** in the **View** menu. It is tabbed with the mixer
+Press <kbd>F4</kbd> or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd>, or choose **Automation** in the **View** menu. It is tabbed with the mixer
 along the bottom ([the panels](/getting-started/panels/)). Along the top of it the bars of the
 song are numbered, with the section names above; the bar with the cursor is outlined and,
 while the song plays, a line marks the bar that sounds. The panel has its own timeline and its

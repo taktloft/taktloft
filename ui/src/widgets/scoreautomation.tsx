@@ -126,16 +126,14 @@ export function createScoreAutomation(app: AppStore, view: ScoreView) {
   const shown = (e: KeyboardEvent) => keysOf("scoreAutomation").some((spec) => matchesKey(e, spec));
   function hotkey(e: KeyboardEvent) {
     if (
-      e.altKey ||
-      e.ctrlKey ||
-      e.metaKey ||
       e.isComposing ||
       isRecording() ||
       document.querySelector("dialog[open]") ||
       (e.target as Element)?.closest?.("textarea,input:not([type=range]),[contenteditable=true]")
     )
       return;
-    if (!shown(e) && !(e.key === "Escape" && !e.shiftKey && active())) return;
+    const plain = !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey;
+    if (!shown(e) && !(e.key === "Escape" && plain && active())) return;
     e.stopImmediatePropagation();
     e.preventDefault();
     if (!e.repeat) toggleScoreAutomation();

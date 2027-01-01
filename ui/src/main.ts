@@ -233,7 +233,7 @@ applyUiSize(loadUiSize());
 const dock = createDock(document.getElementById("dock")!, app);
 installShortcuts(dock, app, {
   // On the start page the dock is out of sight: the settings open as a dialog there.
-  toggle: (id) => (id === "settings" && document.body.dataset.landing === "true" ? toggleSettings() : dock.toggle(id)),
+  toggle: (id, from) => (id === "settings" && document.body.dataset.landing === "true" ? toggleSettings() : dock.toggle(id, from)),
 });
 
 const renderer = scoreRenderer(canvas, transport);

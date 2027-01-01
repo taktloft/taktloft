@@ -68,6 +68,22 @@ check(
   await page.evaluate((el) => document.activeElement === el && el.closest(".tl-panel")?.dataset.panel === "inspector", held),
 );
 
+// Also when the closed panel is in a window of its own.
+await page.evaluate(() => window.taktloft.dock.show("tuner", false));
+const popup = page.waitForEvent("popup", { timeout: 10000 });
+await page.evaluate(() => window.taktloft.dock.popout("tuner"));
+await popup;
+await becomes("tuner", true);
+await page.evaluate(() => window.taktloft.dock.show("inspector", true));
+await page.bringToFront();
+const kept = await page.evaluateHandle(() => document.activeElement);
+await page.keyboard.press("Control+Shift+U");
+check("Ctrl+Shift+U closes the tuner's window", await becomes("tuner", false));
+check(
+  "and the focus stays in the Edit panel",
+  await page.evaluate((el) => document.activeElement === el && el.closest(".tl-panel")?.dataset.panel === "inspector", kept),
+);
+
 // Open behind another tab: the first press brings it to the front, only the second closes it.
 for (const key of KEYS.mixer) {
   await page.evaluate(() => {
@@ -116,6 +132,17 @@ check("Shift+A shows them", await curves());
 await page.keyboard.press("Shift+A");
 await page.waitForTimeout(200);
 check("and hides them", !(await curves()));
+
+// A key with Ctrl works for the curves, too.
+await page.evaluate(() => localStorage.setItem("shortcuts", JSON.stringify({ scoreAutomation: ["Ctrl+Shift+L"] })));
+await page.reload();
+await page.waitForFunction(() => window.taktloft?.ready && window.taktloft.view.cursor !== null, null, { timeout: 30000 });
+await focusScore();
+await page.keyboard.press("Control+Shift+L");
+await page.waitForTimeout(200);
+check("a changed key with Ctrl shows the curves", await curves());
+await page.keyboard.press("Escape");
+await page.evaluate(() => localStorage.removeItem("shortcuts"));
 
 const twice = await page.evaluate(() => {
   const seen = new Map();
