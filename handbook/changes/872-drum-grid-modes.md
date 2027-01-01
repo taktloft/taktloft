@@ -11,4 +11,4 @@ you drag over. A hit's diamond is as large as its velocity. <kbd>Shift</kbd>+cli
 accent, <kbd>Alt</kbd>+click a ghost note. Enter fills a selection, and <kbd>Page up</kbd>,
 <kbd>Page down</kbd>, <kbd>Alt</kbd>+wheel, <kbd>Alt</kbd>+drag or <kbd>1</kbd> to <kbd>8</kbd>
 change the velocity of all its hits. Quick clicks no longer get lost
-([Enter drums](/how-to/enter-drums/#enter-and-change-hits)).
+([Enter drums](/how-to/enter-drums/#choose-what-the-mouse-does)).

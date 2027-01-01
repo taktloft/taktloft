@@ -51,7 +51,7 @@ clicked last, for instance **closed**, **open** or **pedal** for the hi-hat: its
 changes, and the next clicks enter that sound. **More…** lists the other sounds of the track's kit,
 such as a cowbell. A sound that the track's kit doesn't have is added to it.
 
-To write a whole groove, the [drum grid](/how-to/enter-drums/#the-drum-grid) is faster.
+To write a whole groove, the [drum grid](/how-to/enter-drums/) is faster.
 
 ## In a small panel
 

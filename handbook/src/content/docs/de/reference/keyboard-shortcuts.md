@@ -201,18 +201,18 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>V</kbd> | Auswählen: Die Maus wählt nur aus (gehalten: solange die Taste gedrückt ist) ([Mehr](/de/how-to/enter-drums/)) |
 | <kbd>N</kbd> | Einzeln: Ein Klick setzt einen Schlag, Ziehen wählt aus ([Mehr](/de/how-to/enter-drums/)) |
 | <kbd>P</kbd> | Malen: Ziehen setzt einen Schlag auf jede Linie, die es kreuzt ([Mehr](/de/how-to/enter-drums/)) |
-| <kbd>Alt</kbd>+<kbd>↑</kbd>, <kbd>Alt</kbd>+<kbd>↓</kbd> | Die fokussierte Zeile innerhalb ihrer Gruppe oder die fokussierte Gruppe nach oben oder unten verschieben ([Mehr](/de/how-to/enter-drums/)) |
-| <kbd>Alt</kbd>+<kbd>←</kbd>, <kbd>Alt</kbd>+<kbd>→</kbd>, <kbd>Alt</kbd>+<kbd>↑</kbd>, <kbd>Alt</kbd>+<kbd>↓</kbd> | Die ausgewählten Schläge oder den fokussierten um eine Spur oder ein Feld verschieben ([Mehr](/de/how-to/enter-drums/)) |
-| <kbd>Strg</kbd>+<kbd>D</kbd> | Die Auswahl direkt danach wiederholen ([Mehr](/de/how-to/enter-drums/)) |
-| <kbd>F</kbd> | Die Auswahl füllen: jedes Feld oder jedes 2., 3. oder 4. ([Mehr](/de/how-to/enter-drums/)) |
-| <kbd>D</kbd> | Den Lautstärkeverlauf der Auswahl formen ([Mehr](/de/how-to/enter-drums/)) |
+| <kbd>Alt</kbd>+<kbd>↑</kbd>, <kbd>Alt</kbd>+<kbd>↓</kbd> | Die fokussierte Zeile innerhalb ihrer Gruppe oder die fokussierte Gruppe nach oben oder unten verschieben ([Mehr](/how-to/drum-grid-lanes/#move-a-lane-or-a-group)) |
+| <kbd>Alt</kbd>+<kbd>←</kbd>, <kbd>Alt</kbd>+<kbd>→</kbd>, <kbd>Alt</kbd>+<kbd>↑</kbd>, <kbd>Alt</kbd>+<kbd>↓</kbd> | Die ausgewählten Schläge oder den fokussierten um eine Spur oder ein Feld verschieben ([Mehr](/how-to/edit-drum-patterns/#move-and-copy)) |
+| <kbd>Strg</kbd>+<kbd>D</kbd> | Die Auswahl direkt danach wiederholen ([Mehr](/how-to/edit-drum-patterns/#repeat-a-beat)) |
+| <kbd>F</kbd> | Die Auswahl füllen: jedes Feld oder jedes 2., 3. oder 4. ([Mehr](/how-to/edit-drum-patterns/#fill-and-shape)) |
+| <kbd>D</kbd> | Den Lautstärkeverlauf der Auswahl formen ([Mehr](/how-to/edit-drum-patterns/#fill-and-shape)) |
 | <kbd>Strg</kbd>+<kbd>←</kbd>, <kbd>Strg</kbd>+<kbd>→</kbd>, <kbd>Strg</kbd>+<kbd>↑</kbd>, <kbd>Strg</kbd>+<kbd>↓</kbd> | Zur nächsten Kategorie oder zum nächsten Takt ([Mehr](/de/how-to/enter-drums/)) |
 | <kbd>C</kbd>, <kbd>R</kbd>, <kbd>H</kbd>, <kbd>J</kbd>, <kbd>U</kbd>, <kbd>I</kbd>, <kbd>O</kbd>, <kbd>S</kbd>, <kbd>K</kbd> | Einen Schlag einer Trommel zur Zeit des fokussierten Felds setzen: Crash, Ride, Hi-Hat, offene Hi-Hat, Toms, Snare, Kick ([Mehr](/de/how-to/enter-drums/)) |
-| <kbd>Umschalt</kbd>+<kbd>←</kbd>, <kbd>Umschalt</kbd>+<kbd>→</kbd>, <kbd>Umschalt</kbd>+<kbd>↑</kbd>, <kbd>Umschalt</kbd>+<kbd>↓</kbd> | Zellen auswählen ([Mehr](/de/how-to/enter-drums/)) |
-| <kbd>Strg</kbd>+<kbd>A</kbd> | Das ganze Raster auswählen ([Mehr](/de/how-to/enter-drums/)) |
-| <kbd>Strg</kbd>+<kbd>C</kbd> | Die ausgewählten Schläge kopieren ([Mehr](/de/how-to/enter-drums/)) |
-| <kbd>Strg</kbd>+<kbd>X</kbd> | Die ausgewählten Schläge ausschneiden ([Mehr](/de/how-to/enter-drums/)) |
-| <kbd>Strg</kbd>+<kbd>V</kbd> | Schläge an der fokussierten Zelle einfügen ([Mehr](/de/how-to/enter-drums/)) |
-| <kbd>Entf</kbd>, <kbd>Rücktaste</kbd> | Die ausgewählten Schläge löschen ([Mehr](/de/how-to/enter-drums/)) |
+| <kbd>Umschalt</kbd>+<kbd>←</kbd>, <kbd>Umschalt</kbd>+<kbd>→</kbd>, <kbd>Umschalt</kbd>+<kbd>↑</kbd>, <kbd>Umschalt</kbd>+<kbd>↓</kbd> | Zellen auswählen ([Mehr](/how-to/edit-drum-patterns/#select-hits)) |
+| <kbd>Strg</kbd>+<kbd>A</kbd> | Das ganze Raster auswählen ([Mehr](/how-to/edit-drum-patterns/#select-hits)) |
+| <kbd>Strg</kbd>+<kbd>C</kbd> | Die ausgewählten Schläge kopieren ([Mehr](/how-to/edit-drum-patterns/#move-and-copy)) |
+| <kbd>Strg</kbd>+<kbd>X</kbd> | Die ausgewählten Schläge ausschneiden ([Mehr](/how-to/edit-drum-patterns/#move-and-copy)) |
+| <kbd>Strg</kbd>+<kbd>V</kbd> | Schläge an der fokussierten Zelle einfügen ([Mehr](/how-to/edit-drum-patterns/#move-and-copy)) |
+| <kbd>Entf</kbd>, <kbd>Rücktaste</kbd> | Die ausgewählten Schläge löschen ([Mehr](/how-to/edit-drum-patterns/#move-and-copy)) |
 | <kbd>Esc</kbd> | Das Schlagzeugraster verlassen und zurück zur Partitur gehen ([Mehr](/de/how-to/enter-drums/)) |
 | <kbd>T</kbd> | Den fokussierten oder gewählten Schlag in Achteltriolen teilen, oder zurück auf gerade ([Mehr](/de/how-to/enter-drums/)) |

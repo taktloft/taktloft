@@ -16,4 +16,4 @@ setup is saved with the song. A first click focuses a tile, a click on the focus
 or clears its hit. Drag or <kbd>Shift</kbd>+click to select, then copy, cut, paste or delete
 hits (one undo step each). The wheel scrolls as in the score (<kbd>Shift</kbd>: up and down;
 <kbd>Alt</kbd>: a hit's velocity). Redrawn to match the track overview
-([Enter drums](/how-to/enter-drums/#the-drum-grid)).
+([Enter drums](/how-to/enter-drums/)).

@@ -14,6 +14,8 @@ Each guide here explains one task from start to finish.
 - [Copy and paste](/how-to/copy-and-paste/)
 - [Undo and redo](/how-to/undo-and-redo/)
 - [Enter drums](/how-to/enter-drums/)
+- [Copy and change drum patterns](/how-to/edit-drum-patterns/)
+- [Arrange the lanes of the drum grid](/how-to/drum-grid-lanes/)
 - [Edit bends](/how-to/edit-bends/)
 - [Chord diagrams](/how-to/chord-diagrams/)
 - [Page and style: paper, header and footer, spacing, fonts, notation switches](/how-to/stylesheet/)
