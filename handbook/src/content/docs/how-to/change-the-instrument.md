@@ -28,7 +28,7 @@ A track with notes can't change between drums and another instrument. An empty t
 ## What happens to the sound and the name
 
 - **Sound:** the track plays the usual sound of the new instrument. An
-  [instrument plugin](/how-to/choose-a-sound/#instrument-plugins) stays.
+  [instrument plugin](/how-to/instrument-plugins/) stays.
 - **Amp:** an electric guitar or bass gets an amp if it has none. Other instruments lose the Taktloft Amp.
   All other effects stay.
 - **Name:** if you named the track yourself, the name stays. Otherwise it changes with the instrument.

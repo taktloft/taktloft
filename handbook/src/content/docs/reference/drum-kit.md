@@ -56,4 +56,4 @@ therefore cut short.
 ## Using a drum plugin
 
 Drum plugins get the notes in the "General MIDI note" column, on channel 10
-([Drum plugins](/how-to/choose-a-sound/#drum-plugins)).
+([Drum plugins](/how-to/instrument-plugins/#drum-plugins)).

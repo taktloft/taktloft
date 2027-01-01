@@ -54,7 +54,7 @@ A crescendo gets louder over several beats, a decrescendo gets softer.
 If you don't set a second dynamic, the volume changes by one step. Click the sign again to remove it.
 
 On drums, each hit is louder or softer than the one before. An
-[instrument plugin](/how-to/choose-a-sound/#instrument-plugins) swells long notes only if it supports
+[instrument plugin](/how-to/instrument-plugins/) swells long notes only if it supports
 MIDI expression.
 
 To hide the signs in the score, see [Page and style](/how-to/stylesheet/#notation). They still play.
