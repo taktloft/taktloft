@@ -22,7 +22,7 @@ works on a grace note:
 
 - <kbd>+</kbd> and <kbd>-</kbd> change its note value, shown by its flags. A note longer than a
   sixteenth becomes a sixteenth when you make it a grace note.
-- The [effects](/how-to/enter-tab/#effects) have their usual keys. <kbd>H</kbd> is a hammer-on or a
+- The [effects](/how-to/techniques/) have their usual keys. <kbd>H</kbd> is a hammer-on or a
   pull-off to the next note on the same string, <kbd>G</kbd> a ghost note, <kbd>S</kbd> a slide.
 - More frets on other strings make a chord.
 

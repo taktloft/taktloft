@@ -9,4 +9,4 @@ area: playback
 Held notes and chords swell or fade under a **Crescendo** or **Decrescendo** while they sound, on
 the SoundFont, on the built-in guitar and bass and on instrument plugins, and the guitar and bass
 play hairpins at all
-([Crescendo and decrescendo](/how-to/enter-tab/#crescendo-and-decrescendo)).
+([Crescendo and decrescendo](/how-to/strums-and-dynamics/#crescendo-and-decrescendo)).

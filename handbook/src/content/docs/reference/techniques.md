@@ -48,7 +48,7 @@ collection of sampled instruments. For plugins, see
 ## Loudness
 
 - **Fade in, fade out** and **volume swell** change the loudness during the beat.
-- **[Dynamics and hairpins](/how-to/enter-tab/#dynamics)** set how loud each beat plays. Long
+- **[Dynamics and hairpins](/how-to/strums-and-dynamics/#dynamics)** set how loud each beat plays. Long
   notes swell or fade under a hairpin.
 
 ## Ties

@@ -8,4 +8,4 @@ area: notation
 
 **Ring break**: <kbd>Shift</kbd>+<kbd>I</kbd> on a beat stops every note still ringing from a
 let ring and splits the let ring line there, for example at a chord change
-([Enter tab](/how-to/enter-tab/#stop-a-let-ring-ring-break)).
+([Enter tab](/how-to/techniques/#stop-a-let-ring-ring-break)).

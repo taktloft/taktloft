@@ -15,7 +15,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Space</kbd> | Play from the cursor's beat; while playing: pause, the cursor stays where the music was ([More](/getting-started/play/)) |
 | <kbd>Ctrl</kbd>+<kbd>Space</kbd> | Play from the start of the song; while playing: stop, back to where playback started ([More](/getting-started/play/)) |
 | <kbd>0</kbd> … <kbd>9</kbd> | Set the fret of the note under the cursor, or add a note there. Two digits typed quickly make a two-digit fret. On a drum staff the digits are the General MIDI drum number ([More](/how-to/enter-tab/#type-frets)) |
-| <kbd>Delete</kbd>, <kbd>Backspace</kbd> | Remove the note under the cursor, or the notes of the selection ([More](/how-to/enter-tab/#type-frets)) |
+| <kbd>Delete</kbd>, <kbd>Backspace</kbd> | Remove the note under the cursor, or the notes of the selection ([More](/how-to/enter-tab/#the-keys-you-use-most)) |
 | <kbd>←</kbd> | Move the cursor to the previous beat ([More](/how-to/enter-tab/#move-the-cursor)) |
 | <kbd>→</kbd> | Move the cursor to the next beat; after the last beat of a bar that is not full, to the end slot where typing adds a beat ([More](/how-to/enter-tab/#move-the-cursor)) |
 | <kbd>↑</kbd> | Move the cursor to the string above, then to the staff above ([More](/how-to/enter-tab/#move-the-cursor)) |
@@ -95,9 +95,9 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Ctrl</kbd>+<kbd>2</kbd> | Edit voice 2 ([More](/how-to/enter-tab/#voices)) |
 | <kbd>Ctrl</kbd>+<kbd>3</kbd> | Edit voice 3 ([More](/how-to/enter-tab/#voices)) |
 | <kbd>Ctrl</kbd>+<kbd>4</kbd> | Edit voice 4 ([More](/how-to/enter-tab/#voices)) |
-| <kbd>P</kbd> | Palm mute ([More](/how-to/enter-tab/#effects)) |
-| <kbd>I</kbd> | Let ring ([More](/how-to/enter-tab/#effects)) |
-| <kbd>Shift</kbd>+<kbd>I</kbd> | Ring break ([More](/how-to/enter-tab/#effects)) |
+| <kbd>P</kbd> | Palm mute ([More](/how-to/techniques/)) |
+| <kbd>I</kbd> | Let ring ([More](/how-to/techniques/)) |
+| <kbd>Shift</kbd>+<kbd>I</kbd> | Ring break ([More](/how-to/techniques/#stop-a-let-ring-ring-break)) |
 | <kbd>Shift</kbd>+<kbd>P</kbd> | Sustain pedal ([More](/how-to/piano/#the-sustain-pedal)) |
 | <kbd>Alt</kbd>+<kbd>1</kbd> | Finger 1 (thumb) ([More](/how-to/piano/#fingering)) |
 | <kbd>Alt</kbd>+<kbd>2</kbd> | Finger 2 ([More](/how-to/piano/#fingering)) |
@@ -105,24 +105,24 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Alt</kbd>+<kbd>4</kbd> | Finger 4 ([More](/how-to/piano/#fingering)) |
 | <kbd>Alt</kbd>+<kbd>5</kbd> | Finger 5 ([More](/how-to/piano/#fingering)) |
 | <kbd>Shift</kbd>+<kbd>H</kbd> | Fermata: all tracks hold here ([More](/how-to/fermatas/)) |
-| <kbd>X</kbd> | Dead (muted) note ([More](/how-to/enter-tab/#effects)) |
-| <kbd>G</kbd> | Ghost note ([More](/how-to/enter-tab/#effects)) |
+| <kbd>X</kbd> | Dead (muted) note ([More](/how-to/techniques/)) |
+| <kbd>G</kbd> | Ghost note ([More](/how-to/techniques/)) |
 | <kbd>Shift</kbd>+<kbd>G</kbd> | Grace note ([More](/how-to/grace-notes/)) |
-| <kbd>W</kbd> | Vibrato ([More](/how-to/enter-tab/#effects)) |
-| <kbd>H</kbd> | Hammer-on or pull-off to the next note ([More](/how-to/enter-tab/#effects)) |
-| <kbd>S</kbd> | Slide: shift slide, then legato slide, then none ([More](/how-to/enter-tab/#effects)) |
-| <kbd>B</kbd> | Full bend ([More](/how-to/enter-tab/#effects)) |
+| <kbd>W</kbd> | Vibrato ([More](/how-to/techniques/)) |
+| <kbd>H</kbd> | Hammer-on or pull-off to the next note ([More](/how-to/techniques/)) |
+| <kbd>S</kbd> | Slide: shift slide, then legato slide, then none ([More](/how-to/techniques/)) |
+| <kbd>B</kbd> | Full bend ([More](/how-to/techniques/)) |
 | <kbd>Shift</kbd>+<kbd>B</kbd> | Edit the bend of the note in the bend editor ([More](/how-to/edit-bends/)) |
-| <kbd>A</kbd> | Accent: accent, then heavy accent, then none ([More](/how-to/enter-tab/#effects)) |
-| <kbd>O</kbd> | Natural harmonic ([More](/how-to/enter-tab/#effects)) |
+| <kbd>A</kbd> | Accent: accent, then heavy accent, then none ([More](/how-to/techniques/)) |
+| <kbd>O</kbd> | Natural harmonic ([More](/how-to/techniques/)) |
 | <kbd>Shift</kbd>+<kbd>L</kbd> | Enter lyrics: type the syllables, one per note ([More](/how-to/lyrics/#type-the-syllables)) |
 | <kbd>Shift</kbd>+<kbd>X</kbd> | Text above the beat: type it on the score ([More](/how-to/text-and-free-time/#text-above-a-beat)) |
 | <kbd>C</kbd> | Chord from the notes at the cursor (name and diagram) ([More](/how-to/chord-diagrams/#from-the-notes)) |
-| <kbd>K</kbd> | Tremolo picking: eighths, sixteenths, thirty-seconds, none ([More](/how-to/enter-tab/#effects)) |
-| <kbd>D</kbd> | Down-stroke ([More](/how-to/enter-tab/#strokes)) |
-| <kbd>U</kbd> | Up-stroke ([More](/how-to/enter-tab/#strokes)) |
-| <kbd>Alt</kbd>+<kbd>Page up</kbd> | Dynamic one step louder (p to mp, mf to f, …) ([More](/how-to/enter-tab/#dynamics)) |
-| <kbd>Alt</kbd>+<kbd>Page down</kbd> | Dynamic one step softer (f to mf, mp to p, …) ([More](/how-to/enter-tab/#dynamics)) |
+| <kbd>K</kbd> | Tremolo picking: eighths, sixteenths, thirty-seconds, none ([More](/how-to/techniques/)) |
+| <kbd>D</kbd> | Down-stroke ([More](/how-to/strums-and-dynamics/#strokes)) |
+| <kbd>U</kbd> | Up-stroke ([More](/how-to/strums-and-dynamics/#strokes)) |
+| <kbd>Alt</kbd>+<kbd>Page up</kbd> | Dynamic one step louder (p to mp, mf to f, …) ([More](/how-to/strums-and-dynamics/#dynamics)) |
+| <kbd>Alt</kbd>+<kbd>Page down</kbd> | Dynamic one step softer (f to mf, mp to p, …) ([More](/how-to/strums-and-dynamics/#dynamics)) |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> | Copy the selection ([More](/how-to/copy-and-paste/#copy-cut-and-paste)) |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> | Copy the selected bars on all tracks ([More](/how-to/copy-and-paste/#copy-all-tracks)) |
 | <kbd>Ctrl</kbd>+<kbd>X</kbd> | Cut the selection ([More](/how-to/copy-and-paste/#copy-cut-and-paste)) |

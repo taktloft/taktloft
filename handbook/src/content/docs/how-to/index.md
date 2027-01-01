@@ -10,6 +10,8 @@ Each guide here explains one task from start to finish.
 - [Open a song](/how-to/open-a-song/)
 - [Show only some tracks](/how-to/show-tracks/)
 - [Enter tab with the keyboard](/how-to/enter-tab/)
+- [Add techniques](/how-to/techniques/)
+- [Strums and dynamics](/how-to/strums-and-dynamics/)
 - [Edit with the mouse](/how-to/edit-with-the-mouse/)
 - [Copy and paste](/how-to/copy-and-paste/)
 - [Undo and redo](/how-to/undo-and-redo/)

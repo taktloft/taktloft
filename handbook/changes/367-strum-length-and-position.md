@@ -6,4 +6,4 @@ added: 2026-12-24
 ---
 
 **Strum length and position:** two sliders set how long a strum takes and whether it starts on the
-beat or ends on it ([Strokes](/how-to/enter-tab/#strokes)).
+beat or ends on it ([Strokes](/how-to/strums-and-dynamics/#strokes)).

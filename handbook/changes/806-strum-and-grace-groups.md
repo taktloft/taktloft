@@ -8,4 +8,4 @@ area: editing
 
 **Strum** and **Grace note** are groups in the Note tab's **Details**, like **Bend and whammy**: always
 there, with their value in the line, and they set the effect too
-([Strokes](/how-to/enter-tab/#strokes), [Grace notes](/how-to/grace-notes/)).
+([Strokes](/how-to/strums-and-dynamics/#strokes), [Grace notes](/how-to/grace-notes/)).
