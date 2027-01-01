@@ -169,7 +169,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>F10</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd> | Show the tuner and focus it, or hide it ([More](/how-to/tune/)) |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> | Show Page and style and focus it, or hide it ([More](/how-to/stylesheet/)) |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> | Show the drum grid and focus it, or hide it ([More](/how-to/enter-drums/)) |
-| <kbd>Shift</kbd>+<kbd>A</kbd> | Show the automation curves over the score, or go back to the notes ([More](/how-to/automation/#draw-over-the-score)) |
+| <kbd>Shift</kbd>+<kbd>A</kbd> | Show the automation curves over the score, or go back to the notes ([More](/how-to/automation/#fade-a-track-in)) |
 | <kbd>Shift</kbd>+<kbd>F1</kbd> | Show the Edit panel's Note tab ([More](/getting-started/inspector/)) |
 | <kbd>Shift</kbd>+<kbd>F2</kbd> | Show the Edit panel's Bar tab ([More](/getting-started/inspector/)) |
 | <kbd>Shift</kbd>+<kbd>F3</kbd> | Show the Edit panel's Track tab ([More](/getting-started/inspector/)) |

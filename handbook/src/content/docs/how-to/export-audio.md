@@ -2,66 +2,57 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: Export audio
-description: Save the song, some bars or each track as a WAV, FLAC, MP3 or Ogg Vorbis file.
+description: Save the song, a part of it or each track as a WAV, FLAC, MP3 or Ogg Vorbis file.
 ---
 
-Taktloft turns a song into an audio file that sounds as it does when you press Play: with the
-mixer (volume, pan, mute and solo), the sound of each track, the amps, your plugins and the
-automation. It renders the song faster than it plays, without the audio device.
+The file sounds like the song when you press **Play**, with the mixer, the effects and your plugins.
 
-## Export the song
+1. Press <kbd>Ctrl</kbd>+<kbd>E</kbd>.
+2. Choose the **File type**, for example **MP3** to share the song.
+3. Click **Export…** and choose a folder and a name.
 
-1. Press <kbd>Ctrl</kbd>+<kbd>E</kbd>, or choose **Audio** in the window
-   [Print and export](/how-to/print-and-export/).
-2. Choose the **File type** and its **Quality**:
+The window shows when the file is done. To stop the export, click **Cancel**.
 
-   | File type | Quality | What it is for |
-   |---|---|---|
-   | WAV | 16-bit (CD), 24-bit, 32-bit float | Uncompressed; for other music programs and further work |
-   | FLAC | 16-bit (CD), 24-bit | Lossless and about half the size of WAV |
-   | MP3 | 128 to 320 kbit/s | Plays everywhere; for sharing |
-   | Ogg Vorbis | Quality 4 to 10 (about 128 to 500 kbit/s) | Smaller than MP3 at the same quality |
+## Choose the file type
 
-3. Choose **What to export**: **The whole song**, **The selected bars** (select them in the score
-   first) or **The loop** (when looping is on). Selected bars and the loop are played once,
-   from the first bar to the last, with repeats as they come in between.
-4. Choose the **Files**: **One file: the mix**, or **One file per track**.
-5. Tick **Metronome** and **Count-in** to hear the clicks in the file; both are off by default.
-6. Click **Export…**, and choose where to save the file and its name. The format's
-   ending (such as `.wav`) is added if you leave it out.
+| File type | Good for |
+|---|---|
+| **WAV** | Working on in another music program. Large files |
+| **FLAC** | The same quality as WAV in about half the size |
+| **MP3** | Sharing. Plays everywhere |
+| **Ogg Vorbis** | Sharing. Better quality than an MP3 of the same size |
 
-A progress bar shows how far it is; **Cancel** (or <kbd>Esc</kbd>) stops the export. When it is
-done, the window lists the files; **Close** goes back to the score. Music that was playing stops
-when the export starts. Your choices are remembered for the song.
+**Quality** sets the size of the file. For WAV and FLAC, choose **24-bit** if you want to mix or master the song
+later.
 
-If files of the same names are there already, with **One file per track** too, the window names
-them and asks before it replaces them. Each is replaced only when the new one is complete: after a
-cancelled or failed export it is still there. Until then the export writes to `taktloft-….tmp` in the same
-folder; if Taktloft is closed in the middle, that file stays, and you can delete it.
+## Export a part of the song
 
-The file goes on for as long as the last notes ring: two seconds after the last bar, and longer
-while a reverb or delay still sounds (up to ten seconds more).
+1. Select the bars in the score, or [loop](/getting-started/play/#loop-a-passage) them.
+2. Press <kbd>Ctrl</kbd>+<kbd>E</kbd>.
+3. Under **What to export**, choose **The selected bars** or **The loop**. They play once.
 
 ## One file per track
 
-With **One file per track**, every track you hear in the mix gets a file of its own, named after
-the file you chose and the track: `Song - 01 Lead guitar.wav`, `Song - 02 Bass.wav`, and so on.
-With the metronome or the count-in on, the clicks get a file too (`Song - Metronome.wav`).
-Muted tracks, and tracks that a solo silences, get no file.
+To mix the song in another program, choose **One file per track**. Each file has the name of its track, such as
+`Song - 02 Bass.wav`.
 
-Each track's file is the track as it goes into the mix: its sound, its inserts, its volume, pan
-and automation, and the master volume. The master's inserts only shape the mix, so with plugins
-on the master the track files don't add up to the mix exactly.
+- A track that you can't hear, because of mute or solo, gets no file.
+- The files have the sound, the effects, the volume and the pan of each track.
+- They don't have the effects of [buses](/how-to/buses-and-sends/) and of the master channel. So together they
+  can sound different from the mix.
+
+## Add a click
+
+Check **Metronome** or **Count-in** to hear the click in the file. With **One file per track**, the click gets
+a file of its own.
 
 ## Good to know
 
-- The sample rate is the one your audio device runs at (usually 44.1 or 48 kHz), so that every
-  plugin keeps its settings; MP3 goes up to 48 kHz. Choosing the rate is on the roadmap
-  ([#396](https://github.com/taktloft/taktloft/issues/396)).
-- A 16-bit file gets a little dither, the usual noise that keeps quiet passages clean.
-- The file holds the song as it is when the export begins, after you have chosen where to save it.
-  If another song is in front by then, or the first or last bar you chose is gone, nothing is
-  exported and the window says so.
-- The playback speed of the transport is not used: the export plays at the written tempo.
-- MP3 files are made with LAME and Ogg Vorbis files with libvorbis (aoTuV); WAV and FLAC with
-  Taktloft's own Rust libraries ([credits](/reference/credits/)).
+- **Speed:** the file has the tempo of the score, even if you practise at another speed.
+- **End:** the file goes on for a few seconds after the last bar, so that notes and reverb can fade away.
+- **Files with the same name:** Taktloft asks before it replaces them. If you cancel the export, the old files
+  stay.
+- **Sample rate:** the file has the sample rate of your audio device, usually 44.1 or 48 kHz. You
+  [can't choose it yet](https://github.com/taktloft/taktloft/issues/396).
+- **Leftover file:** if Taktloft closes during an export, a file named `taktloft-….tmp` can stay in the folder.
+  You can delete it.

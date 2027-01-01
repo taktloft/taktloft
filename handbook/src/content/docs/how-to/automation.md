@@ -1,144 +1,113 @@
 ---
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
-title: "Automation: volume, pan and tempo over time"
-description: "Fade a track in, swing the pan, slow down at the end: draw volume, pan and tempo as curves along the song."
+title: Automation
+description: Fade a track in, move it from left to right, or slow the song down, with curves over the bars.
 ---
 
-**Automation** changes a setting while the song plays: a guitar that fades in over four bars,
-a keyboard that sweeps from left to right, a ritardando at the end. You draw it as a curve in
-the **Automation panel**, a lane per setting. Guitar Pro files that already contain such
-changes bring them along as lanes ([coming from Guitar Pro](/coming-from-guitar-pro/)).
+**Automation** moves a control for you while the song plays. You draw a curve, and the volume follows it, for
+example. A guitar can fade in over four bars that way.
 
-## Open the panel
+There are two places to draw:
 
-Press <kbd>F4</kbd> or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd>, or choose **Automation** in the **View** menu. It is tabbed with the mixer
-along the bottom ([the panels](/getting-started/panels/)). Along the top of it the bars of the
-song are numbered, with the section names above; the bar with the cursor is outlined and,
-while the song plays, a line marks the bar that sounds. The panel has its own timeline and its
-own zoom: use the **+** and **−** buttons or <kbd>Ctrl</kbd>+mouse wheel. It scrolls to follow the
-cursor. The mouse wheel scrolls it sideways over the bars and up and down over the lane names
-(<kbd>Shift</kbd> inverts it). (Its bars are not lined up with the columns of the score.)
+- **Over the score** you see the notes and the curve together. Use it for volume, pan and the settings of
+  plugins.
+- **In the Automation panel** you can also change the tempo and the volume of the whole song, and type exact
+  values.
+
+## Fade a track in
+
+1. Press <kbd>Shift</kbd>+<kbd>A</kbd>. The notes turn grey, and each track shows its volume over the bars.
+2. At the top, choose **Line** instead of **Pencil**.
+3. On the track, drag from the bottom of the first bar up to the dashed line, a few bars later.
+4. Press <kbd>Shift</kbd>+<kbd>A</kbd> again to go back to the notes.
+5. Press <kbd>Space</kbd> to listen.
+
+The dashed line is 0 dB, and the bottom is silence. To take the curve back, press
+<kbd>Ctrl</kbd>+<kbd>Z</kbd>.
 
 ## Draw over the score
 
-Press <kbd>Shift</kbd>+<kbd>A</kbd> in the score to dim the notes and show automation over the bars.
-Choose volume or pan from the track menu. To add a VST3 parameter, open the parameter
-chooser, expand an insert, select its parameter and add it to the track menu.
+- **Tools:** the **Pencil** draws freely. **Line**, **Step** and **S-Curve** connect two points. **Sine**,
+  **Saw**, **Triangle** and **Square** make waves, and **Erase** removes points.
+- **Grid:** while **Snap** is on, points go to the grid. Choose the grid in the list beside it.
+- **Exact value:** right-click a point and type the value.
 
-Choose a grid and turn on snapping to place points on subdivisions of the beat.
-Draw a ramp, an S-curve or a repeating wave. Right-click a point to enter its value.
-Pan is centred on the middle line. Volume runs from silence to +10 dB, with a guide
-at 0 dB. A switch such as a low cut jumps between 0 and 1.
+Under the name of the track, choose what the curve changes: **Volume fader** or **Pan**. For pan, the
+middle line is the centre.
 
-Press <kbd>Shift</kbd>+<kbd>A</kbd> again to return to the notes. The separate Automation panel below
-has its own zoom and timeline.
+### Change a plugin's setting
 
-## The lanes
+1. Open the list under the name of the track and choose **+ Add new …**.
+2. Open the plugin and choose the setting.
+3. Click **← Add**, then **Done**.
 
-The panel shows a lane only when it has something to show:
+This works with effect plugins in the VST3 format. If the setting is a switch, the curve jumps between off and
+on.
 
-- **Tempo**, when the song has a tempo.
-- **Master volume**, the volume of the whole song.
-- **Volume** and **Pan** of each track.
+## Use the Automation panel
 
-Choose **Lane** → **Add lane…** and pick a lane to show it; it appears empty. The lane is only
-stored with the song once it has a point. The **×** at the left end of a lane removes it with
-its points (and undo brings it back).
+Press <kbd>F4</kbd> or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd> to open the panel. It shows a **lane**, a
+row with a curve, for everything that changes in the song.
 
-A volume lane is in decibels (−60 is silent, +6 is the most) and is **added** to the track's
-fader in the mixer: 0 dB in the lane means "as the fader says", so the fader stays your overall
-trim. A pan lane (−100 left … 100 right) **replaces** the fader's pan while the song plays. Before
-a lane's first point and after its last the value holds.
+1. To add a lane, open **Add lane…** and choose the track and **Volume** or **Pan**. For the whole song, choose
+   **Master volume**.
+2. Click in the lane to add a point. Drag it to move it.
+3. Click a point to select it. You can now type its value, bar and beat at the top of the panel.
 
-## Draw points
+The lane for the tempo is always the first. To remove another lane with all its points, click **×**.
 
-- **Click empty space** in a lane to add a point. It snaps to the grid you chose under **Snap
-  to** (bar, beat, 1/8, 1/16, or off); hold <kbd>Shift</kbd> to place it freely.
-- **Drag** a point to move it in time and in value. The value and bar show while you drag; the
-  change is written when you let go, so it is one undo step. Hold <kbd>Ctrl</kbd> or <kbd>Alt</kbd>
-  for fine steps in value; hold <kbd>Shift</kbd> to ignore the grid. Select several points with
-  <kbd>Ctrl</kbd>+click or <kbd>Shift</kbd>+click and they move together.
-- <kbd>Delete</kbd> or <kbd>Backspace</kbd> removes the selected points.
-- To type numbers instead, select a point: its value, bar and beat appear in the toolbar.
-  Double-click a point to jump to the value field.
-
-Every change is one undo step: <kbd>Ctrl</kbd>+<kbd>Z</kbd> works in the panel too.
-
-## The curve between points
-
-Each point has a **shape**: the curve **from this point to the next**. Select a point and
-choose the shape in the toolbar, or right-click the point:
-
-| Shape | What it does |
+| To | Do this |
 |---|---|
-| **Step** | Holds the value, then jumps at the next point. |
-| **Linear** | A straight line. For volume this is an even fade: the same number of decibels per second. |
-| **Exponential** | Slow at first, fast at the end. |
-| **S-curve** | Smooth at both ends. |
+| Place a point between the grid lines | Hold <kbd>Shift</kbd>, or set **Snap to** to **Off** |
+| Change the value in fine steps | Hold <kbd>Ctrl</kbd> and drag |
+| Select several points | <kbd>Ctrl</kbd>+click them |
+| Remove the selected points | <kbd>Delete</kbd> |
+| Zoom | **+** and **−**, or <kbd>Ctrl</kbd> and the mouse wheel |
 
-The last point's shape does nothing. If two points sit at the same place, the value jumps there.
+With the keyboard, <kbd>Tab</kbd> goes from point to point, and the arrow keys move the point.
+<kbd>Enter</kbd> on a lane adds a point at the cursor's bar. <kbd>Esc</kbd> goes back to the score.
 
-## The tempo lane
+### Choose the curve
 
-The tempo lane shows the song's tempo changes and uses only **Step** (the tempo changes at the
-next point) and **Linear** (a gradual change, **accelerando** or **ritardando**, up to the next
-point). Click to add a tempo change; the BPM field is the tempo in beats per minute. The first
-tempo change, at the start of the song, can change its value but not its place. Tempo points can be
-selected and edited together like those of the other lanes (see below). It is the same tempo you can type in the [Edit panel's Bar tab](/getting-started/inspector/#the-bar-tab)
-for a bar, which only reaches the start of a bar; the lane also reaches into a bar.
+Right-click a point to choose how the value gets to the next point:
 
-## Tempo marks in the score
+| Curve | What it does |
+|---|---|
+| **Step** | Stays the same, then jumps |
+| **Linear** | Changes evenly. This is the usual fade |
+| **Exponential** | Starts slowly and ends fast |
+| **S-curve** | Starts and ends gently |
 
-Every tempo change is written above the system at its bar or beat: the beat
-as a note and how many per minute (♩ = 120, ♩. = 80 for dotted quarters), after the tempo's
-text if it has one ("Moderate ♩ = 120"). A gradual change says **accel.** when the next tempo
-is faster and **rit.** when it is slower.
+## Change the tempo
 
-The text is the second field after **Tempo** in the [Edit panel's Bar tab](/getting-started/inspector/#the-bar-tab):
-it belongs to the tempo change at the start of the cursor's bar, and typing a text at a bar
-without one starts a tempo change there, at the tempo in force. Guitar Pro files bring their
-tempo texts along (Guitar Pro 5 to 8). **Tempo** in
-[Page and style](/how-to/stylesheet/#notation) hides the marks.
+In the **Tempo** lane, click where the tempo should change and type the tempo in **BPM**.
 
-## Select several points
+- **Jump to the new tempo:** choose **Step** for the point.
+- **Slow down or speed up bit by bit:** choose **Linear**. The tempo then moves to the next point.
 
-In every lane, including the tempo lane, <kbd>Shift</kbd>+click or <kbd>Ctrl</kbd>+click adds a
-point to the selection or takes it out. Dragging one of the selected points moves them all, in
-time and value; the arrow keys and the shape buttons work on all of them and <kbd>Delete</kbd>
-removes them all. A move or a delete of several points is one undo step. In the tempo lane the
-first tempo change stays at the start of the song when the selection moves, and the song keeps at
-least one tempo change.
+You can also set the tempo of a bar on the [Bar tab](/getting-started/inspector/#the-bar-tab) of the
+**Edit** panel.
 
-## With the keyboard
+### Tempo marks in the score
 
-Press <kbd>Tab</kbd> to move from point to point, and from lane to lane. On a point,
-<kbd>←</kbd> and <kbd>→</kbd> move it by one grid step, <kbd>↑</kbd> and <kbd>↓</kbd> change the value
-by a step (with <kbd>Ctrl</kbd> by a fine step), <kbd>Delete</kbd> removes it. On a lane (not on a
-point), <kbd>Enter</kbd> adds a point at the cursor's bar. <kbd>Esc</kbd> returns to the score.
+The score shows each tempo change as a note and a number, such as ♩ = 120. A change bit by bit shows
+*accel.* if it gets faster and *rit.* if it gets slower.
+
+To add a word such as *Moderate*, type it beside **Tempo** on the
+[Bar tab](/getting-started/inspector/#the-bar-tab). To hide the marks, see
+[Page and style](/how-to/stylesheet/#notation).
+
+## Automation and the mixer
+
+A control with a curve has an **A** in the [mixer](/getting-started/mixer/) and moves while the song plays.
+
+- **Volume:** the curve is added to the fader. So you can still make the whole track louder or softer with the
+  fader.
+- **Pan:** the curve replaces the pan knob. The knob works again when you remove the curve.
 
 ## Copy, paste and arrange
 
-Automation travels with the music. Copying **whole bars** takes the points inside them along:
-those of the copied tracks and of the master volume. Pasting writes them into the lanes of the
-tracks you paste into: **overwrite** replaces the points in the pasted bars (only in the lanes
-the copy has points for), **insert** adds them and moves the points after them along with their
-bars, **merge** keeps what is there and adds. Copying part of a bar takes none, nor does a paste
-special. [Duplicating a section](/how-to/arrange-sections/) copies its points too, and moving
-one moves them. Deleting bars hides the points in them; undo brings them back.
-
-## Good to know
-
-- While the song plays, the volume and pan change about every 20 milliseconds, which sounds
-  smooth; a step takes about 10 milliseconds. It is not sample-accurate, which a fader does not
-  need.
-- The faders and pan knobs in the [mixer](/getting-started/mixer/) follow the
-  lanes (marked **A**). A bar that plays twice (a repeat) shows the lane's value at its place,
-  which differs from what you hear only in the stretch where a fade runs from one pass into the
-  next.
-- You can move such a fader or knob at any time, also while the song plays. While you hold the
-  fader it shows your trim; when you let go, it shows the lane added to the new trim again. The
-  pan knob sets the track's own pan, which counts again once the pan lane is removed. The lane
-  itself stays as it is.
-- Automating plugin parameters is on the roadmap
-  ([#243](https://github.com/taktloft/taktloft/issues/243)).
+When you copy whole bars, their curves come along. This is also true when you move or duplicate a
+[section](/how-to/arrange-sections/). If you copy only a part of a bar, or use
+[Paste special](/how-to/paste-special/), you get the notes without the curves.

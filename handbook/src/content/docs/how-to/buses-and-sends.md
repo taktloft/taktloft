@@ -1,74 +1,73 @@
 ---
-# SPDX-FileCopyrightText: 2026 Taktloft contributors
+# SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: Group tracks with buses and sends
-description: Mix several tracks with one fader, share a reverb, mix single drums, and give a plugin's separate outputs strips of their own.
+description: Control several tracks with one fader, share one reverb, and mix single drums.
 ---
 
-A **bus** is a channel that other channels play into, so one fader, one mute and one set of
-effects work on all of them. An **FX channel** gets a copy of a signal, for a reverb that several
-tracks share. Both are strips in the [mixer](/getting-started/mixer/).
+A **bus** is a channel in the [mixer](/getting-started/mixer/) that several tracks play into. With one fader you
+can then turn all guitars down, for example. An **FX channel** is a channel for an effect that several tracks
+share, such as a reverb.
 
 ## Group tracks on a bus
 
-1. In the mixer click the first track's name, then <kbd>Shift</kbd>+click the last one
-   (<kbd>Ctrl</kbd>+click adds single ones).
-2. Right-click one of them, type a name for the bus and choose **Route to new bus**.
+1. Press <kbd>F8</kbd> to open the mixer.
+2. Hold <kbd>Ctrl</kbd> and click the names of the tracks.
+3. Right-click one of the names.
+4. Type a name for the bus, such as *Guitars*, and click **Route to new bus**.
 
-The tracks stand next to their bus, tinted in its colour. The arrow beside the bus's name (or a
-double-click on the name or a free part of the strip) hides them and shows them again; they stay audible.
+The fader, **M**, **S** and the effects of the bus now work on all its tracks. To hide the tracks in the mixer,
+click the arrow beside the name of the bus. You still hear them.
 
-For a single track choose the bus under **Output**. A bus can play into another bus; a choice
-that would make a loop can't be picked. **+ Bus** in the panel's header makes an empty bus.
-
-**Solo** on a bus plays all of its tracks; solo on one of its tracks plays that one through the
-bus, with the bus's effects.
+To add a track later, or to take it off the bus, click its name and change its **Output**.
 
 ## Share a reverb
 
-1. Select the tracks as above, right-click one and choose **New FX channel with sends**.
-2. Add the reverb to the FX channel's inserts, and set it to its wet signal only.
-3. Set how much each track sends: the slider under **Sends**, in the channel's column.
+One reverb for several tracks sounds like one room, and your computer has less to do. You need a reverb
+[plugin](/how-to/effect-plugins/), because Taktloft has none of its own yet.
 
-The tracks keep their own way to the master. For another track click **+** under **Sends** and choose the FX
-channel. **Post** sends what comes after the fader, so the reverb gets quieter with the track;
-**Pre** sends the signal before the fader and pan. On a full strip **P** in front of the send
-switches between the two; it is lit for **Pre**.
+1. Select the tracks as above, right-click one of the names and click **New FX channel with sends**.
+2. Click the name of the new channel, click **Add insert** and choose your reverb. Set the reverb to *wet* only, because the tracks
+   already play the dry sound.
+3. Click the name of a track. Under **Sends**, drag the slider to set how much reverb it gets.
 
-**Duck the bass under the kick:** put a compressor on the bass and send the kick to it; **+** under **Sends**
-lists the plugins with a sidechain input too. On a Taktloft compressor choose **External** or
-leave **Auto** on.
+A **send** is a copy of the track's sound that goes to the FX channel. To give another track reverb, click
+**Add send** and choose the channel.
+
+**Post** and **Pre** set where the copy is taken. With **Post**, a softer track also gets less reverb. With
+**Pre**, the reverb stays the same when you move the fader.
+
+## Lower the bass when the kick plays
+
+You need a compressor [plugin](/how-to/effect-plugins/) with a sidechain input.
+
+1. Add the compressor to the bass.
+2. Click the name of the kick's channel. If you have one drum track, [open its drums](#mix-single-drums) first.
+3. Under **Sends**, click **Add send** and choose the compressor of the bass.
+4. In the compressor's window, switch on the external sidechain if it has a switch for it.
+
+Every time the kick plays, the compressor now turns the bass down. This is called a **sidechain**.
 
 ## Mix single drums
 
-The arrow beside a drum track's name shows a strip for each lane of its
-[drum grid](/how-to/enter-drums/): the same drums in the same order. A lane you add, move or
-remove in the grid changes the strips too. Each has its own effects, sends, pan, fader and meter,
-with the Taktloft Rock Kit and with the SoundFont, and all of them play into the drum track's
-strip.
+Click the arrow beside the name of a drum track. Each drum of the [drum grid](/how-to/enter-drums/) gets its
+own channel, with a fader, pan, effects and sends. This works with **Taktloft Rock Kit** and **SoundFont**.
 
-A drum plugin mixes its drums itself, or through its separate outputs.
+If a plugin plays the drums, mix them in the plugin's window or use its separate outputs.
 
-## A plugin's separate outputs
+## Use a plugin's separate outputs
 
-Some instrument plugins have more than one audio output, for example one per drum. Right-click
-the track's strip and choose **Use the separate outputs**: each gets a strip beside the track,
-with its own effects, sends, fader and meter, and plays into the track's strip. So the track's
-volume, mute and solo always work on the whole instrument, and mute also silences what these
-strips send to other channels. **Leave the separate outputs out**
-goes back to the main output alone, which many plugins play the full sound on.
+Some drum plugins can send every drum to its own channel.
 
-If some of a plugin's drums are silent, it plays them on a separate output only: choose **Use the
-separate outputs**.
+1. In the plugin's window, choose which drum goes to which output.
+2. In the mixer, right-click the name of the track and click **Use the separate outputs**.
 
-Which sound goes to which output is set inside the plugin.
+Each output now has its own channel. The fader, **M** and **S** of the track still work on all of them. To go
+back to one channel, click **Leave the separate outputs out**.
 
-An output with effects that the next instrument doesn't have stays as a bus, so its effects
-aren't lost.
+If you don't hear some drums of a plugin, they may play only on a separate output. Follow the steps above.
 
-## In an export
+## Limits
 
-An [export of the mix](/how-to/export-audio/) has all of this in it. The files of single tracks
-are taken before the buses.
-
-There is room for 16 buses, 128 strips of drums and separate outputs, and 256 sends and outputs.
+A song can have 16 buses, 128 channels for drums and separate outputs, and 256 sends and outputs.
+When you [export each track as a file](/how-to/export-audio/#one-file-per-track), the buses are not in the files.
