@@ -2,156 +2,67 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: Add a track
-description: Add a track of any General MIDI instrument or drum kit, with strings and tab to enter its notes, the SoundFont's variation and, for guitars and basses, the amp; or give a track that exists another instrument and keep its notes.
+description: Add a guitar, a bass, drums or any other instrument, and move or remove tracks.
 ---
 
-Click **+ Add track** above the track names in the
-[track overview](/getting-started/panels/#the-track-overview), choose an instrument and press
-<kbd>Enter</kbd>. The new track goes to the end of the song, with the cursor on it.
+1. In the [track overview](/getting-started/panels/#the-track-overview), click **+ Add track**.
+2. Type a part of the instrument's name, such as *violin*. Or choose a family on the left and an
+   instrument on the right.
+3. Click **Add** (<kbd>Enter</kbd>). The track is at the end of the song, with the cursor on it.
 
-The **Add track** dialog lists all 128 General MIDI instruments and the drum kit by family, from
-pianos and violins to a gunshot. It also opens from **Add track…** in the Edit panel's
-[Song tab](/getting-started/inspector/#the-song-tab), and from the search
-(<kbd>Ctrl</kbd>+<kbd>K</kbd>, *add track*).
+You can choose from 128 instruments and the drum kit. To take the track away again, press
+<kbd>Ctrl</kbd>+<kbd>Z</kbd>.
 
-## Choose the instrument
+## Choose the sound and the name
 
-The families are on the left (*Piano*, *Guitar*, *Strings*, *Brass*, *Synth pad*, … and
-*Drums*), the instruments of the chosen family on the right. A new track starts on the electric
-guitar.
+Everything under the list is optional. You can change it later, too.
 
-The **search** field has the focus when the dialog opens. Type part of a name: the list shows
-every instrument that matches in any family. The search also knows the SoundFont's names for
-variations and kits, so *violins pizz* finds the *Pizzicato strings* with the *Violins
-Pizzicato* variation, and *jazz* finds the *Drum kit* with the *Jazz* kit.
+| Field | What it is for |
+|---|---|
+| **Variation** | Another sound of the same instrument, such as a slow violin. For drums it is called **Kit** |
+| **Amp** | The [amp](/how-to/effect-plugins/#the-amp) of an electric guitar or bass, from **Clean** to **High gain** |
+| **Name** | The name beside the score and in the mixer |
+| **Short name** | The abbreviation in print, such as *E.Gtr.* |
 
-Under the lists:
+Guitars, basses and drums start with Taktloft's own sounds. The acoustic bass and all other instruments
+use the **SoundFont**, the built-in collection of sampled instruments. To change the sound later, see
+[Choose a sound for a track](/how-to/choose-a-sound/).
 
-- **Variation** (or **Kit**, for the drums) names the sound the new track plays. For most
-  instruments it offers the SoundFont's own sound and its variations, such as *Slow Violin* next
-  to the violin or *Mellow Grand Piano* next to the grand piano. Drums offer **Taktloft Rock
-  Kit**, the default, and the SoundFont's 37 kits, such as *Jazz*, *Brush* and *TR-808*.
-  Guitars and basses offer **Taktloft Guitar** or **Taktloft Bass**, the default, and the
-  SoundFont's sounds; only the acoustic bass starts on the SoundFont. The sound can be changed any
-  time in the track's [Sound section](/how-to/choose-a-sound/).
-- **Amp**, for guitars and basses that play Taktloft Guitar or Taktloft Bass: **Clean**, **Crunch**,
-  **High gain**, **Bass** or **No amp**. It starts on the preset that suits the instrument
-  (an overdriven guitar *Crunch*, a distortion guitar *High gain*, the basses *Bass*, the
-  others *Clean*). Acoustic and nylon-string guitars have no amp, and neither has a track that
-  plays the SoundFont, so the picker isn't there for them. The amp is the track's first insert
-  ([The amp](/how-to/effect-plugins/#the-amp)); you can change it any time in the mixer.
-- **Name** starts with the instrument's name; type another.
-- **Short name** starts with the usual abbreviation of the instrument, as a score prints it:
-  *Vln.* for the violin, *Vc.* for the cello, *Cb.* for the contrabass, *Tpt.* for the trumpet,
-  *E.Gtr.* for the electric guitars, *Bs.* for the basses, *Pno.* for the pianos, *Dr.* for the
-  drum kit. It follows the instrument you choose until you type your own. The short name of a
-  track can also be changed in the [Track tab](/getting-started/inspector/#the-track-tab).
-
-**Add** (or <kbd>Enter</kbd>) adds the track at the end of the song (or where you asked for it, see above), puts the cursor on it and
-shows it in the Edit panel. **Cancel** or <kbd>Esc</kbd> closes the dialog and changes nothing.
-
-Adding a track is one undo step; undo takes the track away with its amp.
-
-## With the keyboard
-
-Everything works without the mouse. The search field has the focus at first: <kbd>↑</kbd> and
-<kbd>↓</kbd> choose an instrument of the list (<kbd>Page&nbsp;up</kbd> and
-<kbd>Page&nbsp;down</kbd> jump by eight), <kbd>Enter</kbd> adds it, <kbd>Esc</kbd> closes the
-dialog. <kbd>Tab</kbd> goes on to the families (<kbd>↑</kbd> and <kbd>↓</kbd> choose a family,
-<kbd>→</kbd> goes to its instruments), the instruments, the variation, the amp, the name, the short name and
-the buttons. What you type in the dialog never reaches the score: a space doesn't play.
+The search also finds variations and kits. Type *jazz* to find the jazz drum kit, for example.
 
 ## Strings and tab for every instrument
 
-Notes are entered as frets on tab ([Enter tab](/how-to/enter-tab/)), so every instrument but
-the drums gets strings and shows tab, with standard notation above it. A
-piano, a trumpet or a synthesizer is written like a guitar:
+In Taktloft you write every instrument except the drums as frets on strings, also a piano or a trumpet.
+The strings only help you enter the notes. You still hear a piano or a trumpet.
 
-- **Six strings in guitar tuning** (E A D G B E) for most instruments.
-- **Four strings in bass tuning** (E A D G, an octave lower) for the low ones: timpani,
-  trombone, tuba, baritone saxophone and bassoon.
-- **Their own strings** for string instruments: violin and fiddle G D A E, viola C G D A, cello
-  C G D A (an octave below the viola), contrabass like a bass, and the banjo in open G with its
-  short fifth string.
-- **A piano's grand staff** (and an organ's or a harp's) has two tab staves: the right hand on
-  guitar strings, the left hand on bass strings.
+| Instrument | Strings |
+|---|---|
+| Most instruments | Six, tuned like a guitar |
+| Low instruments, such as trombone, tuba and timpani | Four, tuned like a bass |
+| Violin, viola, cello, contrabass and banjo | Their own |
+| Piano, organ and harp | Guitar strings for the right hand, bass strings for the left |
 
-The strings only help to enter notes: the sound is still the instrument's, and only guitars and
-basses play Taktloft Guitar or Taktloft Bass. The strings and the tuning can be changed in the
-[Track tab](/how-to/change-the-tuning/), and its **Notation** can hide the tab or
-the standard notation. Drums have no strings: they are written in the
-[drum grid](/how-to/enter-drums/). Entering notes by pitch on a staff without tab is on the
-roadmap ([#552](https://github.com/taktloft/taktloft/issues/552)).
+You can [change the tuning](/how-to/change-the-tuning/) of each track. To hide the tab or the standard
+notation, use **Notation** on the [Track tab](/getting-started/inspector/#the-track-tab). Drums have a
+grid instead, see [Enter drums](/how-to/enter-drums/).
 
-## Add above or below, move and remove
+Entering notes by pitch, without tab, is [not possible yet](https://github.com/taktloft/taktloft/issues/552).
 
-A new track goes to the end of the song, unless you ask for another place. Right-click the name
-of a track in the [track overview](/getting-started/panels/#the-track-overview) and choose **Add
-track below this track** or **Add track above this track**: the same dialog opens, and the new
-track goes right there. The overview's **+ Add track** button adds one at the end.
+## Move, insert and remove tracks
 
-The same menu moves a track (**Move track up**, **Move track down**, one place each), gives it
-another instrument (**Change instrument…**, see [below](#change-the-instrument-of-a-track)) and
-removes it (**Remove track**; the last track of a song stays). Each is one change that
-<kbd>Ctrl</kbd>+<kbd>Z</kbd> takes back.
+Right-click the name of a track in the [track overview](/getting-started/panels/#the-track-overview):
 
-A track keeps its volume, pan, mute and solo, its sound, its amp and its plugins when it moves,
-and when tracks are added above it or removed above it; undo gives them back too. The music
-stops when the order of the tracks changes: press <kbd>Space</kbd> to play it again.
+| To | Choose |
+|---|---|
+| Add a track at this place | **Add track below this track** or **Add track above this track** |
+| Move the track by one place | **Move track up** or **Move track down** |
+| Remove the track | **Remove track** |
 
-All of them are also in the search (<kbd>Ctrl</kbd>+<kbd>K</kbd>): type *add track below*, *move
-track up*, *remove track* and press <kbd>Enter</kbd>. There they act on the track at the cursor.
-They have no key of their own, but you can give each one in the
-[settings](/getting-started/settings/) (*Keyboard shortcuts*).
+A track keeps its sound, its volume and its effects when it moves. If the song is playing, it stops. Press
+<kbd>Space</kbd> to play it again. The last track of a song can't be removed.
 
-## Change the instrument of a track
+These commands have no keys. You can set your own in the
+[settings](/getting-started/settings/) under *Keyboard shortcuts*.
 
-A track can be given another instrument later, say a synthesizer that becomes a piano, a guitar
-that becomes a bass, or a piano that becomes a violin. Choose the track (click one of its notes
-or its name), open the Edit panel's **Track** tab and press **Change instrument…**, or press
-<kbd>Ctrl</kbd>+<kbd>K</kbd>, type *change instrument* and press <kbd>Enter</kbd>.
-
-It is the same dialog as above, titled **Change instrument**, and it starts on the instrument,
-the variation, the name and the short name the track has now. Choose an instrument, and the variation or kit and
-the amp as for a new track, and press **Change** (or <kbd>Enter</kbd>). **Cancel** or
-<kbd>Esc</kbd> changes nothing.
-
-- **The notes stay.** They keep their pitch.
-  - Every instrument but the drums has strings ([Strings and tab for every
-    instrument](#strings-and-tab-for-every-instrument)), so each note gets a string and a fret,
-    chords on different strings and close together. A note the strings can't reach (a guitar's
-    high notes on a bass, a bass's low notes on a violin) moves by whole octaves into the
-    instrument's range. A note that finds no free string, such as one of ten notes of a piano
-    chord on a four-string bass, is left out. Taktloft tells you how many notes were left out,
-    or else how many were moved.
-  - A track keeps its tuning, its capo and every fret where the new instrument has the same
-    strings as the old one: a guitar in drop D that becomes another guitar or a piano stays in
-    drop D. Otherwise the instrument you change to brings its own strings: a bass that becomes a
-    violin gets a violin's.
-  - A track that showed no tab (a piano from a file, say) shows it now.
-- **Staves and clefs follow the instrument**, as for a new track of it: a piano has a grand
-  staff, a violin one staff, a cello or a trombone a bass clef. Going from a grand staff to
-  one staff moves the second staff's notes onto the first, as **Single staff** in the
-  [Notation section](/getting-started/inspector/#the-track-tab) does; if a bar has no voice
-  left for them, Taktloft says which bar and changes nothing.
-- **The sound follows too.** A variation or kit chosen in the dialog makes the track play the
-  SoundFont. Otherwise it plays the new instrument's own sound: Taktloft Guitar for a guitar,
-  Taktloft Bass for an electric bass, the Taktloft Rock Kit for drums, the SoundFont for
-  everything else. An electric guitar or bass that gets Taktloft's sound and has no amp gets
-  one, with the preset you choose; a track that keeps its amp keeps its settings. A track that
-  leaves Taktloft Guitar or Taktloft Bass loses the Taktloft amp. Its other
-  inserts stay, and so does an instrument plugin the track plays
-  ([Choose a sound for a track](/how-to/choose-a-sound/)).
-- **The name** changes with the instrument if it was still the old instrument's name; a name
-  you chose stays, unless you type another in the dialog. The **short name** works the same
-  way: it changes to the new instrument's abbreviation if it was still the old one's, and a
-  short name you chose stays.
-- **Drums are different.** Drum notes are the pieces of a kit, not pitches, so a track with
-  notes can't change between drums and another instrument; Taktloft says so and changes
-  nothing. A track without notes can become anything.
-
-Changing the instrument is one change: <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes back the instrument,
-the notes, the staves, the strings, the name, the sound and the amp together, and
-<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> does it all again. An amp that the change took
-away comes back with its settings. An instrument plugin the track plays is not touched by the
-change, so undo leaves it as it is too.
+Next: [enter tab](/how-to/enter-tab/), or
+[give a track another instrument](/how-to/change-the-instrument/).

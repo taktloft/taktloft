@@ -36,6 +36,7 @@ Each guide here explains one task from start to finish.
 - [Piano pedal and fingering](/how-to/piano/)
 - [Repeats, endings and jumps](/how-to/repeats-and-jumps/)
 - [Add a track](/how-to/add-a-track/)
+- [Change the instrument of a track](/how-to/change-the-instrument/)
 - [Change the strings and the tuning](/how-to/change-the-tuning/)
 - [Choose a sound for a track](/how-to/choose-a-sound/)
 - [Add effects and set the amp](/how-to/effect-plugins/)

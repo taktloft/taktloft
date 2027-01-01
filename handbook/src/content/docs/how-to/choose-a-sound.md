@@ -56,7 +56,7 @@ When a track plays the **SoundFont**, a list under the option names the sound:
 
 A variation or kit takes over without stopping the music. To give a track another instrument
 altogether, use **Change instrument…**; its notes stay
-([Change the instrument of a track](/how-to/add-a-track/#change-the-instrument-of-a-track)).
+([Change the instrument of a track](/how-to/change-the-instrument/)).
 
 ## Instrument plugins
 

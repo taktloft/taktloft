@@ -95,7 +95,7 @@ its staff, or click the track in the Song tab's list, beside the score, in the m
 track overview.
 
 - **Track:** name, short name, colour, **Change instrument…**
-  ([Change the instrument](/how-to/add-a-track/#change-the-instrument-of-a-track)), remove the
+  ([Change the instrument](/how-to/change-the-instrument/)), remove the
   track, and **Humanize** ([Humanize a track](/how-to/humanize/)).
 - **Level and pan:** the track's channel from the [mixer](/getting-started/mixer/#a-channel): input,
   effects, volume, pan, mute, solo, sends and output.
