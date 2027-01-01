@@ -61,7 +61,8 @@ Right-click the name of a track in the [track overview](/getting-started/panels/
 A track keeps its sound, its volume and its effects when it moves. If the song is playing, it stops. Press
 <kbd>Space</kbd> to play it again. The last track of a song can't be removed.
 
-These commands have no keys. You can set your own in the
+You can also press <kbd>Ctrl</kbd>+<kbd>K</kbd> and type the name of the command, such as *move track up*. It
+then works on the track with the cursor. The commands have no keys, but you can set your own in the
 [settings](/getting-started/settings/) under *Keyboard shortcuts*.
 
 Next: [enter tab](/how-to/enter-tab/), or

@@ -34,7 +34,7 @@ can set how much with [Humanize](/how-to/humanize/).
 
 ### Taktloft Rock Kit
 
-The kit doesn't have every drum. If your track uses others, a message shows how many of them you can hear.
+The kit doesn't have every drum. If your track uses others, a message shows how many percent of them you can hear.
 See [the drum kit](/reference/drum-kit/).
 
 ## Variations and drum kits of the SoundFont

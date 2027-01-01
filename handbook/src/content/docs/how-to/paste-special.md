@@ -26,7 +26,14 @@ Under **What to paste**, choose what the copy gives to the notes that are there:
 | **Effects and articulations only** | Palm mutes, bends, slides, strokes and so on | Your notes, rhythm and dynamics |
 | **Dynamics only** | How loud the notes are | Everything else |
 
-If the copy is shorter than your passage, its notes start again from the first.
+The change reaches as far as the copy is long. For a longer passage, [repeat the copy](#repeat-the-copy).
+
+- **Different number of notes:** with **Rhythm only**, your notes start again from the first if the copy has
+  more notes. With **Pitches and frets only**, the copied notes do.
+- **Different rhythm:** effects and dynamics reach only the notes that start at the same moment as a copied
+  note.
+
+**Mode** works only with **Everything**.
 
 ## Repeat the copy
 
