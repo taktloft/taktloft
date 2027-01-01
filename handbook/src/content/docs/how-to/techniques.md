@@ -21,8 +21,8 @@ several notes at once, select them first.
 
 Tremolo picking and grace notes change the whole beat.
 
-You find all of them in the **Technique** group of the
-[Edit panel](/getting-started/inspector/#the-note-tab). Click **▾** there for the
+In the [Edit panel](/getting-started/inspector/#the-note-tab) they are in the **Technique** group, the accent
+is under **Marks**. In the **Technique** group, click **▾** for the
 [rarer techniques](/how-to/guitar-techniques/), such as rasgueado.
 
 To find out what each one does to the sound, see [How techniques sound](/reference/techniques/).

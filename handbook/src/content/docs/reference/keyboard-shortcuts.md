@@ -15,7 +15,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Space</kbd> | Play from the cursor's beat; while playing: pause, the cursor stays where the music was ([More](/getting-started/play/)) |
 | <kbd>Ctrl</kbd>+<kbd>Space</kbd> | Play from the start of the song; while playing: stop, back to where playback started ([More](/getting-started/play/)) |
 | <kbd>0</kbd> … <kbd>9</kbd> | Set the fret of the note under the cursor, or add a note there. Two digits typed quickly make a two-digit fret. On a drum staff the digits are the General MIDI drum number ([More](/how-to/enter-tab/#type-frets)) |
-| <kbd>Delete</kbd>, <kbd>Backspace</kbd> | Remove the note under the cursor, or the notes of the selection ([More](/how-to/enter-tab/#type-frets)) |
+| <kbd>Delete</kbd>, <kbd>Backspace</kbd> | Remove the note under the cursor, or the notes of the selection ([More](/how-to/enter-tab/#the-keys-you-use-most)) |
 | <kbd>←</kbd> | Move the cursor to the previous beat ([More](/how-to/enter-tab/#move-the-cursor)) |
 | <kbd>→</kbd> | Move the cursor to the next beat; after the last beat of a bar that is not full, to the end slot where typing adds a beat ([More](/how-to/enter-tab/#move-the-cursor)) |
 | <kbd>↑</kbd> | Move the cursor to the string above, then to the staff above ([More](/how-to/enter-tab/#move-the-cursor)) |
@@ -97,7 +97,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Ctrl</kbd>+<kbd>4</kbd> | Edit voice 4 ([More](/how-to/enter-tab/#voices)) |
 | <kbd>P</kbd> | Palm mute ([More](/how-to/techniques/)) |
 | <kbd>I</kbd> | Let ring ([More](/how-to/techniques/)) |
-| <kbd>Shift</kbd>+<kbd>I</kbd> | Ring break ([More](/how-to/techniques/)) |
+| <kbd>Shift</kbd>+<kbd>I</kbd> | Ring break ([More](/how-to/techniques/#stop-a-let-ring-ring-break)) |
 | <kbd>Shift</kbd>+<kbd>P</kbd> | Sustain pedal ([More](/how-to/piano/#the-sustain-pedal)) |
 | <kbd>Alt</kbd>+<kbd>1</kbd> | Finger 1 (thumb) ([More](/how-to/piano/#fingering)) |
 | <kbd>Alt</kbd>+<kbd>2</kbd> | Finger 2 ([More](/how-to/piano/#fingering)) |

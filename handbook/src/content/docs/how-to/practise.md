@@ -21,8 +21,8 @@ window, click **⋯** to find them.
 | To | Do |
 | --- | --- |
 | Change the speed while the song plays | Press <kbd>-</kbd> or <kbd>+</kbd> for 5 % |
-| Set a speed from 10 % to 300 % | Click **Speed** and drag the slider |
-| Set a tempo in beats per minute | Click **Speed** and choose **BPM** |
+| Set a speed from 10 % to 300 % | Click **Speed** and drag the slider, or type the number |
+| Set a tempo in beats per minute | Click **Speed**, choose **BPM** and type the number |
 | Go back to 100 % | Double-click the slider |
 
 The pitch stays the same at every speed. If the song changes its tempo, it still does so at the new

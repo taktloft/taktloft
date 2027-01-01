@@ -15,7 +15,7 @@ instrument except [drums](/how-to/enter-drums/), also for a piano or a violin.
 3. Press <kbd>+</kbd>. The next note will be an eighth instead of a quarter.
 4. Press <kbd>0</kbd>. You have an open low E.
 5. Press <kbd>→</kbd> and type the next fret. It is an eighth too.
-6. Press <kbd>Space</kbd> to listen.
+6. Press <kbd>Home</kbd> to go back to the first note, then <kbd>Space</kbd> to listen.
 
 Made a mistake? Press <kbd>Ctrl</kbd>+<kbd>Z</kbd>.
 
@@ -30,8 +30,8 @@ Made a mistake? Press <kbd>Ctrl</kbd>+<kbd>Z</kbd>.
 | <kbd>.</kbd> | Adds a dot |
 | <kbd>R</kbd> | Makes a rest |
 | <kbd>T</kbd> | Ties the note to the one before |
-| <kbd>Delete</kbd> | Removes the note, or the beat if it is a rest |
-| <kbd>Ctrl</kbd>+<kbd>Z</kbd> | Undoes the last change |
+| <kbd>Delete</kbd>, <kbd>Backspace</kbd> | Removes the note, or the beat if it is a rest |
+| <kbd>Ctrl</kbd>+<kbd>Z</kbd> | Undoes the last change. <kbd>Ctrl</kbd>+<kbd>Y</kbd> does it again |
 
 Every key is in the [list of keyboard shortcuts](/reference/keyboard-shortcuts/). If you prefer
 buttons, use the [Edit panel](/getting-started/inspector/#the-note-tab).
@@ -55,7 +55,8 @@ If you have selected several notes, a digit sets all of them to that fret.
 | The start or end of the bar | <kbd>Home</kbd>, <kbd>End</kbd> |
 | The start or end of the song | <kbd>Ctrl</kbd>+<kbd>Home</kbd>, <kbd>Ctrl</kbd>+<kbd>End</kbd> |
 
-If a bar isn't full, a grey rest after the last beat shows where the next one goes. At the end of the
+If a bar isn't full, a grey rest after the last beat shows where the next one goes. Press
+<kbd>Enter</kbd> to keep it as a rest. At the end of the
 song, press <kbd>→</kbd> in a full bar to add a new bar.
 
 ## Note values, dots and tuplets
@@ -80,7 +81,7 @@ choose **Tuplet in a tuplet…**.
 | To | Press |
 |---|---|
 | Turn a beat into a rest | <kbd>R</kbd> |
-| Fill a bar with rests | <kbd>R</kbd> several times at the end of the bar |
+| Fill a bar with rests | <kbd>R</kbd> or <kbd>Enter</kbd> several times at the end of the bar |
 | Tie a note to the one before | <kbd>T</kbd>. On an empty string it copies that note too |
 | Insert a rest before the cursor | <kbd>Insert</kbd> |
 | Insert a rest after the cursor | <kbd>Alt</kbd>+<kbd>Insert</kbd> |

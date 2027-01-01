@@ -97,7 +97,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Strg</kbd>+<kbd>4</kbd> | Stimme 4 bearbeiten ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>P</kbd> | Palm Mute ([Mehr](/how-to/techniques/)) |
 | <kbd>I</kbd> | Ausklingen lassen ([Mehr](/how-to/techniques/)) |
-| <kbd>Umschalt</kbd>+<kbd>I</kbd> | Ausklingen beenden ([Mehr](/how-to/techniques/)) |
+| <kbd>Umschalt</kbd>+<kbd>I</kbd> | Ausklingen beenden ([Mehr](/how-to/techniques/#stop-a-let-ring-ring-break)) |
 | <kbd>Umschalt</kbd>+<kbd>P</kbd> | Haltepedal ([Mehr](/how-to/piano/#the-sustain-pedal)) |
 | <kbd>Alt</kbd>+<kbd>1</kbd> | Finger 1 (Daumen) ([Mehr](/how-to/piano/#fingering)) |
 | <kbd>Alt</kbd>+<kbd>2</kbd> | Finger 2 ([Mehr](/how-to/piano/#fingering)) |

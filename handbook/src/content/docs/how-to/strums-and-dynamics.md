@@ -13,7 +13,7 @@ several beats at once, select them first.
 
 | Sign | What it does |
 |---|---|
-| Pick stroke down (<kbd>D</kbd>), up (<kbd>U</kbd>) | Shows the direction of the pick |
+| Down-stroke (<kbd>D</kbd>), up-stroke (<kbd>U</kbd>) | Shows the direction of the pick |
 | Strum down, up | Plays the strings of the chord quickly one after another |
 | Arpeggio down, up | Rolls the chord slowly |
 
@@ -31,8 +31,11 @@ Double-click a slider to reset it.
 
 ## Dynamics
 
-Dynamics set how loud a beat plays, from *ppp*, very soft, to *fff*, very loud. A dynamic counts until
-the next one in the score. A new song starts at *mf*, medium loud.
+Dynamics set how loud a beat plays, from *ppp*, very soft, to *fff*, very loud. A new
+song starts at *mf*, medium loud.
+
+A dynamic changes only the beats you have selected. To make a whole verse soft, select the verse first.
+The score shows a sign only where the dynamic changes.
 
 - **Set a dynamic:** click it in the **Dynamics** group.
 - **Go one step louder or softer:** press <kbd>Alt</kbd>+<kbd>Page up</kbd> or
@@ -43,7 +46,7 @@ the next one in the score. A new song starts at *mf*, medium loud.
 A crescendo gets louder over several beats, a decrescendo gets softer.
 
 1. Set a dynamic on the first beat, such as *p*.
-2. Set a dynamic on the beat after the passage, such as *f*.
+2. Select the notes after the passage and set their dynamic, such as *f*.
 3. Select the beats of the passage.
 4. Click the crescendo or the decrescendo sign in the **Marks** group. The volume now moves from the
    first dynamic to the second.
