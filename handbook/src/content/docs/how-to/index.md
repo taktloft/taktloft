@@ -36,6 +36,7 @@ Each guide here explains one task from start to finish.
 - [Add a track](/how-to/add-a-track/)
 - [Change the strings and the tuning](/how-to/change-the-tuning/)
 - [Choose a sound for a track](/how-to/choose-a-sound/)
+- [Add effects and set the amp](/how-to/effect-plugins/)
 - [Humanize a track](/how-to/humanize/)
 - [Tune your instrument](/how-to/tune/)
 - [Practise a passage: speed, speed trainer, count-in, metronome](/how-to/practise/)

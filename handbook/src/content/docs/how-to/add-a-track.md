@@ -39,7 +39,7 @@ Under the lists:
   (an overdriven guitar *Crunch*, a distortion guitar *High gain*, the basses *Bass*, the
   others *Clean*). Acoustic and nylon-string guitars have no amp, and neither has a track that
   plays the SoundFont, so the picker isn't there for them. The amp is the track's first insert
-  ([The amp](/getting-started/mixer/#the-amp)); you can change it any time in the mixer.
+  ([The amp](/how-to/effect-plugins/#the-amp)); you can change it any time in the mixer.
 - **Name** starts with the instrument's name; type another.
 - **Short name** starts with the usual abbreviation of the instrument, as a score prints it:
   *Vln.* for the violin, *Vc.* for the cello, *Cb.* for the contrabass, *Tpt.* for the trumpet,

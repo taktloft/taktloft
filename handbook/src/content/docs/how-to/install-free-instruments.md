@@ -73,7 +73,7 @@ folder, then press **Scan again** in the instrument picker:
   and `/usr/lib/clap` for a distribution's package.
 
 All the folders Taktloft scans, and how to add others:
-[Add effect plugins](/getting-started/mixer/#add-effect-plugins).
+[Add effect plugins](/how-to/effect-plugins/).
 
 Free and open-source instruments for Windows and Linux (check each project's page for its
 formats):
