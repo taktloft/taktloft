@@ -27,12 +27,13 @@ To repeat it several times, drag the right edge of the selection as far as you l
 | --- | --- | --- |
 | Move hits | Drag the selection | <kbd>Alt</kbd>+arrows |
 | Copy hits | <kbd>Ctrl</kbd>+drag | <kbd>Ctrl</kbd>+<kbd>C</kbd>, then <kbd>Ctrl</kbd>+<kbd>V</kbd> |
+| Cut hits | | <kbd>Ctrl</kbd>+<kbd>X</kbd> |
 | Remove hits | | <kbd>Delete</kbd> |
 
 Use **Select** or **Single** to drag a selection. You see where the hits land before you let go, and
 <kbd>Esc</kbd> cancels the move.
 
-- **Pasting replaces** the hits in that area.
+- **Moved or copied hits replace** a hit they land on. Pasting replaces all hits in that area.
 - **Change the drum:** copy hits from one lane only and paste them in another. A hi-hat pattern
   becomes a ride pattern.
 - **Another track or song:** the hits go to the drums with the same names.
@@ -40,8 +41,9 @@ Use **Select** or **Single** to drag a selection. You see where the hits land be
 If you move triplets onto a beat that already has hits, two hits may need the same place. Taktloft
 then leaves everything where it was and tells you.
 
-To add a pattern to the hits that are already there, or to paste only the kick and snare, copy and
-paste [in the score](/how-to/copy-and-paste/#paste-modes).
+To add a pattern to the hits that are already there, copy it
+in the score and [merge](/how-to/copy-and-paste/#paste-modes) it. To paste only the kick and snare, use
+[paste special](/how-to/copy-and-paste/#paste-special).
 
 ## Fill and shape
 
@@ -60,10 +62,13 @@ paste [in the score](/how-to/copy-and-paste/#paste-modes).
 
 The buttons **ppp** to **fff** in the same bar give all selected hits one velocity.
 
+In a narrow panel the bar is shorter: **Fill** and **Shape** are menus, and **−** and **+** change the
+velocity.
+
 ## Draw the velocity
 
-1. Click the name of a drum.
-2. Click **Velocity lane**. A bar for each hit shows under the grid, higher for louder.
+1. Click **Velocity lane**. A bar for each hit shows under the grid, higher for louder.
+2. Click the name of a drum to see its hits.
 3. Drag across the bars to draw a crescendo or an accent pattern.
 
 If you selected hits in several lanes, you draw them all at once.

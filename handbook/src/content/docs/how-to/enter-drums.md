@@ -40,7 +40,7 @@ To use a mode only for a moment, hold its key.
   <kbd>Alt</kbd>+click itself, press <kbd>Alt</kbd>+<kbd>Enter</kbd>.
 - **New hits:** choose their **velocity** (how hard the drum is hit) with the buttons **ppp**, very
   soft, to **fff**, very loud.
-- **Existing hits:** hold <kbd>Alt</kbd> and drag the hit up or down.
+- **Existing hits:** in **Single** or **Select**, hold <kbd>Alt</kbd> and drag the hit up or down.
 
 The larger the diamond, the louder the hit.
 
@@ -54,13 +54,14 @@ If you are zoomed far out, one tile can hold several hits. A click removes them 
 ### Triplet beats
 
 1. Click the number of a beat at the top of the grid. The beat is selected.
-2. Click **Triplet** (<kbd>T</kbd>). The beat has three tiles.
+2. Press <kbd>T</kbd>, or click **Triplet** and choose **Eighth triplets (3)**. The beat has three
+   tiles.
 3. Set a hit in the beat. Without one, the triplet is gone the next time you open the song.
 
 Press <kbd>T</kbd> again to go back. Hits between the beats move to the nearest tile.
 
-- For six tiles in a beat, right-click it and choose **16th triplets (6)**.
-- For a whole song in triplets, such as a shuffle, set **Resolution** to **1/12** or **1/24**.
+- For six tiles in a beat, click **Triplet** and choose **16th triplets (6)**.
+- For a whole song in triplets, such as a shuffle, set **Resolution** to **1/8t** or **1/16t**.
 - Triplet beats work in bars counted in quarters, such as 4/4, but not in 6/8 or 12/8.
 
 ## Enter drums with the keyboard
