@@ -61,10 +61,9 @@ cd handbook && npm ci && npm run dev
   the same path.
 - **Generated pages** say so at the top: change the code's metadata and run
   `cargo run -p docgen -- write`, never the page.
-- **How a page is written:** what most readers came for first, details after; each thing
-  explained on one page and linked from the others; only what Taktloft does now (history goes
-  in *What's new*, missing features only as a link to their roadmap issue); users and
-  developers apart.
+- **How a page is written:** the rules for both languages are in
+  [`.claude/skills/handbook/`](https://github.com/taktloft/taktloft/blob/main/.claude/skills/handbook/SKILL.md).
+  `node scripts/prose.mjs <page>` finds long sentences and words to avoid.
 - **Checks:** `./build.sh check` (and CI on every pull request) fails when a generated page is
   out of date, a link is broken, or a change to the app comes without a handbook change or a
   `Docs:` commit trailer.

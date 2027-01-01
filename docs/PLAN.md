@@ -50,7 +50,7 @@ The decisions in force. Superseded ones are in git history.
 | 11-09 | Repository | **Private** until the name was cleared; **public 12-12** | #253, #254 |
 | 11-09 | Name | **Taktloft**; extension **`.tlft`** (11-20) | §4.5; #252 |
 | 11-09 | Documentation | **Extensive handbook, always current**; no feature without its docs | §18.1 |
-| 11-09 | Languages | English first; **1.0 ships in English and German** | Message catalog from M01; #255 |
+| 11-09 | Languages | English first; **0.1.0 ships in English and German** (2027-01-01) | Message catalog from M01; #255, #941 |
 | 11-11 | NAM | **NAM's C++ core** vendored, built with `cc`; `nam-rs` only for the web | C++20 compiler in every desktop build (ADR 0005) |
 | 11-15 | Learned guitar sound | **Dropped** (12-18); the waveguide engine is the guitar sound | #294 |
 | 11-16 | Guitar sound | The **physical model** is the default guitar and bass sound; MuseScore General SF3 and the Taktloft Rock Kit ship in the installer | Tuning in M07 (#213); §12.6 |
@@ -341,8 +341,8 @@ only there, #869).
 **A user-facing change is not done until the handbook describes it**, in the same commit or pull
 request (CLAUDE.md). Starlight in `handbook/`; reference pages are **generated from the code**
 (`tools/docgen`); what's new comes from `handbook/changes/` and the release tags (#408,
-#665). **1.0 ships in English and German**, every UI string through Paraglide; before 1.0 **a
-feature changes only the English handbook** and one batch updates German (#255, #407). Checks
+#665). **0.1.0 ships in English and German**, every UI string through Paraglide, and **a change
+updates both languages** (#941). Writing rules: the `handbook` skill. Checks
 and contents: [`plan/process.md`](plan/process.md).
 
 ## 19. Repository layout

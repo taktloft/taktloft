@@ -1,19 +1,18 @@
 ---
-updated: 2026-12-13
+updated: 2027-01-01
 area: notation
 ---
 
 # German music terminology (UI and handbook glossary)
 
-**Summary:** The agreed German terms for `ui/messages/de.json` and the German handbook. Issue #100
-found literal translations such as "Tote Note" for Dead Note. Rule: use what German guitarists and
-German Wikipedia use; keep English technique names that Germans use as they are (Dead Note, Palm
-Mute, Hammer-on, Bending, Slide, Vibrato), translate notation terms with an established German
-word (Haltebogen, Volta, Punktierung, Notensystem).
+**Summary:** The agreed German terms for `ui/messages/de.json` and the German handbook. Rule: the
+word German musicians say in the rehearsal room and read in workshops and DAW manuals. That is
+English for techniques, sound and mixing (Palm Mute, Let Ring, Bending, Mixer, Loop, Sound,
+Tuning) and German for notation and basics (Takt, Schlag, Spur, Saite, Bund, Haltebogen).
 
-**Used by:** `ui/README.md` (translator glossary), issue #100
+**Used by:** `ui/README.md` (translator glossary), `.claude/skills/handbook/german.md`, issues #100, #944
 
-**Related:** [guitar-pro-8-interface](guitar-pro-8-interface.md) (English GP8 names); [instrument-abbreviations](instrument-abbreviations.md) (short names of instruments)
+**Related:** [guitar-pro-8-interface](guitar-pro-8-interface.md) (English GP8 names); [instrument-abbreviations](instrument-abbreviations.md) (short names of instruments); [handbook-writing](handbook-writing.md) (how the German text is written)
 
 ## Findings
 
@@ -27,17 +26,36 @@ word (Haltebogen, Volta, Punktierung, Notensystem).
 - Guitar Pro 8's own documentation is English only; English GP names (Dead/Ghost Note, Palm Mute,
   Let Ring, Whammy Bar) are the ones German players use. **reported**:
   [GP8 docs](https://www.guitar-pro.com/docs/gp8/playeffects/dynamic-tone-effects/dead-ghost-notes), 2026-11-25
-- Other terms (Haltebogen vs Bindebogen, Volta, Punktierung, N-tole, Notensystem, Zählzeit) come
+- DAW manuals in German say **Mixer**, never Mischpult: Ableton's mixing chapter 46 to 0, Logic's
+  table of contents 25 to 0. Both say Spur, Loop, Preset, Plug-in, Groove, Automation, Sound.
+  Ableton calls the count-in **Vorzähler** and writes Velocity 78 times, Anschlagstärke 12 times,
+  in its MIDI chapter. **verified** (own word counts):
+  [Mischen](https://www.ableton.com/de/manual/mixing/), [Clips aufnehmen](https://www.ableton.com/de/manual/recording-new-clips/),
+  [MIDI-Bearbeitung](https://www.ableton.com/de/manual/editing-midi/), [Logic Pro](https://support.apple.com/de-de/guide/logicpro/welcome/mac), 2027-01-01
+- German guitar workshops (5 bonedo articles, delamar) say **Tuning** 29 times and Stimmung 9
+  times, and use Riff, Bending, Hammer-on, Pull-off, Slide, Palm Mute and Dead Note as they are,
+  next to Saite, Bund, Takt, Zählzeit and Noten. "Flageolett" 5 times, "Harmonics" twice.
+  **verified** (own word counts): [Drop D riffs](https://www.bonedo.de/artikel/die-10-besten-drop-d-tuning-riffs-gitarren-workshop/),
+  [Metal-Riffing](https://www.bonedo.de/artikel/metal-riffing-2/), [delamar](https://www.delamar.de/gitarre/gitarren-tabs-lesen-49773/), 2027-01-01
+- A German drum workshop says Fill, Groove, Shuffle, Snare, Hi-Hat and **Bassdrum** (not Kick).
+  **verified**: [bonedo](https://www.bonedo.de/artikel/5-fill-ins-die-jeder-schlagzeuger-kennen-sollte), 2027-01-01
+- German Wikipedia's article is "Kapodaster" and uses "Capo" as well (27 and 12 times).
+  **verified**: [Kapodaster](https://de.wikipedia.org/wiki/Kapodaster), 2027-01-01
+- Let Ring, Downstroke, Songtext, Klammer, Humanize and Drum-Grid rest on usage, not on a source
+  found. **unverified**
+- Other terms (Haltebogen vs Bindebogen, Punktierung, N-tole, Notensystem, Zählzeit) come
   from standard German notation vocabulary, not from a looked-up source. **unverified**
 
 ### Glossary (English UI term, German term)
 
+"was" names the older German app text; #944 changes the app to this list.
+
 | English | German | Note |
 |---|---|---|
-| Dead note | Dead Note (gedämpfte Note); short "Dead" | never "Tote Note" |
+| Dead note | Dead Note; short "Dead" | never "Tote Note" |
 | Ghost note | Ghost Note | |
 | Palm mute | Palm Mute | |
-| Let ring | Ausklingen lassen; short "Ausklingen" | |
+| Let ring | Let Ring | was Ausklingen lassen |
 | Hammer-on / pull-off | Hammer-on / Pull-off | |
 | Bend / pre-bend / release | Bending / Pre-Bend / Release | |
 | Slide (shift, legato) | Slide (Shift-Slide, Legato-Slide) | |
@@ -45,29 +63,39 @@ word (Haltebogen, Volta, Punktierung, Notensystem).
 | Whammy bar, dive, dip | Whammy Bar, Dive, Dip | |
 | Harmonic | Flageolett (natürliches, künstliches), Pinch Harmonic | |
 | Tremolo picking | Tremolo Picking | |
-| Down-/up-stroke | Abschlag / Aufschlag | strum direction |
+| Down-/up-stroke, strum | Downstroke / Upstroke, Strumming | was Abschlag / Aufschlag, Anschlag |
 | Tie | Haltebogen | same pitch; slur = Bindebogen |
 | Dot, double dot | Punktierung, doppelte Punktierung | not "Punkt" |
 | Triplet, tuplet | Triole, N-tole (Quintole, Septole) | |
 | Rest | Pause | |
 | Bar / measure | Takt | |
-| Beat | Schlag | rhythmic position; numerator = Schläge pro Takt |
+| Beat | Schlag | rhythmic position; never for a drum hit |
+| Hit (drums) | Hit | was Schlag |
 | Time signature | Taktart | |
 | Key signature / key | Tonart | |
 | Staff | Notensystem | "Zeile" only for a line of systems in page view or lyrics |
 | Score | Partitur | panel and view name |
 | Double bar line | Doppelstrich | |
 | Repeat start/end | Wiederholungsanfang / -ende | |
-| Alternate ending | Volta | |
+| Alternate ending | Klammer (1. Klammer, 2. Klammer) | was Volta |
 | To Coda, Double Coda | Zur Coda, Doppel-Coda | D.C., D.S., Segno, Fine unchanged |
 | Chord diagram | Akkorddiagramm | |
-| Count-in | Einzähler | |
+| Count-in | Vorzähler | was Einzähler |
+| Loop | Loop | was Schleife |
+| Mute, solo | Mute, Solo | was Stummschalten |
 | Speed (playback) | Geschwindigkeit | "Tempo" is the written tempo |
-| Mixer | Mischpult | |
+| Mixer, pan, send, bus | Mixer, Pan, Send, Bus | was Mischpult, Panorama |
+| Preset | Preset | was also Voreinstellung |
+| Sound | Sound | was Klang |
+| Velocity | Velocity | |
+| Humanize | Humanize | was Humanisieren |
+| Drum grid, kick | Drum-Grid, Bassdrum | was Schlagzeug-Raster |
 | Track / voice | Spur / Stimme | |
-| Tuning, capo | Stimmung, Kapodaster | |
+| Tuning, capo | Tuning, Capo | was Stimmung, Kapodaster; the verb is "stimmen" |
 | Accent, staccato, tenuto | Akzent, Staccato, Tenuto | |
-| Lyrics | Liedtext | |
+| Lyrics | Songtext | was Liedtext |
+| Tab | Tab (die Tabs); first use "Tabulatur (Tab)" | a tab of the screen is "Reiter" |
+| Panel | Bereich | |
 | Song | Song | not "Lied" or "Stück" in new text |
 
 ## Dead ends
@@ -79,8 +107,11 @@ word (Haltebogen, Volta, Punktierung, Notensystem).
 
 - Check the German names in a real German GP8 UI (Haltebogen, Mixer vs Mischpult, Whammy Bar vs
   Tremolohebel).
+- Ask two or three German band musicians about the unverified terms above.
 
 ## Changelog
 
 - 2026-11-25: created for issue #100 (glossary and sources).
+- 2027-01-01: reworked for #942: checked against German DAW manuals and workshops; more English
+  terms (Mixer, Loop, Sound, Tuning, Let Ring …); "Hit" split from "Schlag".
 - 2026-12-13: linked to instrument-abbreviations (related note only; facts unchanged).

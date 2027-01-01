@@ -132,8 +132,10 @@ one task per page; reference (commands, shortcuts, settings, techniques, formats
 only, **generated at build time from one file per change** in `handbook/changes/` and the
 release tags (#408, #665; format: `handbook/README.md`).
 
-**How a page is written** (owner, 2026-12-17, #644; the working rule is in `CLAUDE.md`): answers
-first, details after; each thing explained once and linked from elsewhere; only what Taktloft
+**How a page is written** (#644, #942): the rules are the `handbook` skill
+(`.claude/skills/handbook/`), based on [`handbook-writing`](../../knowledge/handbook-writing.md).
+In short: for someone new to Taktloft; one page, one purpose; answers first, details after; short
+sentences, numbered steps, every term explained; each thing explained once and linked from elsewhere; only what Taktloft
 does now (history only in what's new; missing features only as a link to their roadmap issue);
 user and developer content apart. Guitar Pro parity gaps are collected on one page that links
 to the open `gp-parity` issues, so users can vote and comment.
@@ -142,12 +144,12 @@ to the open `gp-parity` issues, so users can vote and comment.
 docs.taktloft.com (#256), one folder per release plus `/next/` for `main` (`handbook.yml`, #595);
 pricing and sign-up pages are on the service's own site.
 
-**Languages:** English first; **1.0 ships in English and German**, app and
-handbook. Every UI string goes through Paraglide (`ui/messages/<locale>.json`); Rust reports
+**Languages:** **0.1.0 ships in English and German**, app and handbook (owner, 2027-01-01, #941). Every UI string goes through Paraglide (`ui/messages/<locale>.json`); Rust reports
 what happened and the UI words it; numbers and dates follow the locale; layouts leave room for
-German. Before 1.0 German may lag (#255): **a feature changes only the English handbook**; one
-batch updates the German pages (#407), each recording the English commit it follows
-(`source:`); `docgen check` lists those behind.
+German. **A change updates both languages in the same pull request**, as soon as the German
+handbook is written new (#944). German is written from the finished English page, not translated
+word by word. Each German page records the English version it follows (`source:`), and `docgen
+check` lists those behind.
 
 **CI checks:**
 1. The handbook builds with links and anchors checked (`starlight-links-validator`); lychee
@@ -157,8 +159,10 @@ batch updates the German pages (#407), each recording the English commit it foll
 4. Docs trailer: a change to user-facing code without `handbook/` changes needs
    `Docs: none needed (<reason>)` (`docgen trailers`). ✔
 5. Example songs in `handbook/examples/` open in tests (#257).
-6. Translations: `docgen check` lists gaps; `--strict` fails on them (release builds from 1.0). ✔
-7. Demo-song screenshots (`ui/scripts/screenshots.mjs`), prose linter (#257).
+6. Translations: `docgen check` lists gaps; `--strict` fails on them (on every pull request from
+   #944 on). ✔
+7. Demo-song screenshots (`ui/scripts/screenshots.mjs`), prose linter (`scripts/prose.mjs` measures
+   pages; not in CI, #257).
 
 CI can't judge whether text is good and still true: pull requests that change behaviour
 are read against their handbook page.

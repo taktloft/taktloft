@@ -59,8 +59,8 @@ From the repository root, you can run `npm --prefix handbook run preview`.
 - `src/content/docs/`: the pages, in Markdown or MDX. The sidebar follows the folders (see
   `astro.config.mjs`).
 - `src/content/docs/de/`: German pages, at the same paths as the English ones. A page that
-  isn't translated yet shows the English text with a "not translated yet" note. A feature
-  changes the English pages only; see "German pages" below.
+  isn't translated yet shows the English text with a "not translated yet" note. See "German
+  pages" below.
 - `examples/`: example songs the handbook offers. A test checks that each one opens.
 - `changes/`: the entries of the *What's new* page, one file per change (see below).
 
@@ -73,25 +73,33 @@ cargo run -p docgen -- write   # rewrite the generated pages
 cargo run -p docgen -- check   # also part of `./build.sh check` and every CI run: fails if a generated page is out of date
 ```
 
-## German pages: one batch before 1.0
+## German pages
 
-German pages are not edited with each feature (plan §18.1, #407). Each one says which English
-version it was translated from, in a `source:` line in its front matter: the abbreviated commit
-of the English page.
+Every page exists in English and German, and a change updates both in the same pull request
+(#941). While the German pages are being written new (#944), a feature changes the English page
+only, unless its German page is already rewritten. The writing rules for both languages are in
+[`.claude/skills/handbook/`](../.claude/skills/handbook/SKILL.md).
+
+Each German page says which English version it follows, in a `source:` line in its front matter:
+the abbreviated commit of the English page.
 
 ```md
 ---
-title: Tabulatur mit der Tastatur eingeben
+title: Tabs mit der Tastatur eingeben
 source: ba7dcbfdbd0c
 ---
 ```
 
-`cargo run -p docgen -- check` (part of `./build.sh check`, where it is information only) lists
-the German pages that are missing, have no `source:` or are behind, with the English commits
-since. To bring a page up to date, translate what changed (`git diff <source>..HEAD -- <English
-page>`), commit, then run `cargo run -p docgen -- mark <page>` (for example `how-to/enter-tab.md`)
-to record the new source. `check --strict` fails on any gap; release builds from 1.0 use it. The
-generated reference pages are German too and always current.
+`cargo run -p docgen -- check` (part of `./build.sh check`) lists the German pages that are
+missing, have no `source:` or are behind, with the English commits since. It needs the whole git
+history: in a shallow clone it reports unknown commits. After updating a page, commit, then run
+`cargo run -p docgen -- mark <page>` (for example `how-to/enter-tab.md`) to record the new source.
+`check --strict` fails on any gap. The generated reference pages are German too and always current.
+
+## Measure the text
+
+`node scripts/prose.mjs <page>` lists long sentences, long paragraphs and words to avoid;
+without a page it counts the findings of every page.
 
 ## What's new: one file per change
 
