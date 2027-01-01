@@ -103,8 +103,7 @@ jobs:
             ui/package-lock.json
             apps/desktop/package-lock.json
       # MuseScore General (~38 MB) and the Taktloft Rock Kit (see ADR 0006), cached so they
-      # are downloaded once, not on every run. The kit is a release asset of this repository:
-      # gh needs the token.
+      # are downloaded once, not on every run.
       - uses: actions/cache@v6
         with:
           path: apps/desktop/sounds
@@ -113,7 +112,6 @@ jobs:
       # the SHA-256 pinned in fetch-sounds.sh), builds the UI, then the installers with them.
       - name: Installers
         env:
-          GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           version=()

@@ -28,7 +28,7 @@ Every setting, by its topic in the [settings](/getting-started/settings/)
 
 | Setting | Default | What it does |
 |---|---|---|
-| Say what was undone | On | A small message at the place of the change, with the values before and after. Off: the place is only highlighted. |
+| Say what was undone | Off | A small message at the place of the change, with the values before and after. Off: the place is only highlighted. |
 
 ## Appearance
 

@@ -30,8 +30,8 @@ Targets (each builds what it needs first):
               ui\lint-baseline.json), import rules, unit tests and build of ui\ (ui\dist)
   handbook    the user handbook (handbook\dist), with every link checked
   sounds      download the SoundFont and drum kit into apps\desktop\sounds when missing
-              (checked against their SHA-256; needs Git Bash, the kit needs gh), and
-              copy them next to the app in target\<profile>\sounds
+              (checked against their SHA-256; needs Git Bash), and copy them next to
+              the app in target\<profile>\sounds
   desktop     the desktop app, target\<profile>\taktloft-desktop.exe      needs: ui
   installer   the setup program for Windows (NSIS), with the SoundFont and
               drum kit inside                                               needs: ui, sounds
