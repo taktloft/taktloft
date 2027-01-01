@@ -12,7 +12,7 @@ use crate::mix::{MixState, initial_mix};
 use crate::saved::{SavedInsert, SavedSong, SavedSound};
 use audio::MASTER;
 
-use super::Session;
+use super::{Font, Session};
 
 impl Session {
     /// Whether the tracks of the song (their IDs in order) are not the ones the player holds
@@ -123,6 +123,7 @@ impl Session {
         self.sounds = sounds;
         self.tracks = count;
         self.console.remap(&went);
+        self.unheard.remap(&went);
 
         // The tracks that are new to the player take what the document has for them.
         let inserts: Vec<SavedInsert> = saved
@@ -141,9 +142,17 @@ impl Session {
             .filter(|&t| new_here(t))
             .map(|t| ids[t])
             .collect();
-        let mut full = self.console.with_returned(&saved.routing, &ids, &back);
+        // Without a SoundFont nothing plays, and all of the routing is only remembered.
+        let silent = matches!(self.font, Font::Failed(_));
+        let now = if silent { &self.unheard } else { &self.console };
+        let mut full = now.with_returned(&saved.routing, &ids, &back);
+        if silent {
+            self.unheard = std::mem::take(&mut full);
+        }
         if let Some(player) = &self.player {
-            full.only_loaded(player.inserts());
+            let there = |id, on| player.inserts().find(id).is_some_and(|(t, _)| t == on);
+            let unheard = full.split_off_unheard(there);
+            self.unheard.add_unheard(unheard);
         }
         let without = std::mem::replace(&mut self.console, full);
         if self.sync_returns(score).is_err() {

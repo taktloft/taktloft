@@ -159,10 +159,12 @@ impl Console {
         // The buses first: the others name them.
         let mut slots: HashMap<&str, usize> = HashMap::new();
         let mut used = HashSet::new();
-        for (item, values) in &items {
-            let Some(name) = item.strip_prefix("bus/") else {
-                continue;
-            };
+        let (ports, plain): (Vec<_>, Vec<_>) = (items.iter())
+            .filter_map(|(item, values)| Some((item.strip_prefix("bus/")?, values)))
+            .partition(|(name, _)| name.starts_with("p:"));
+        // An instrument's outputs before the plain ones: when an undo has brought the instrument
+        // back, the song can still hold the bus that its strip was meanwhile, in the same slot.
+        for (name, values) in ports.into_iter().chain(plain) {
             let mut port = None;
             let slot = if let Some(slot) = name.strip_prefix("b:") {
                 slot.parse().ok()
@@ -244,11 +246,26 @@ impl Console {
         console
     }
 
-    /// Leaves out what names an insert that isn't there (its plugin couldn't be loaded).
-    pub(in crate::session) fn only_loaded(&mut self, inserts: &crate::inserts::Inserts) {
-        let there = |id: Option<u64>| id.is_none_or(|id| inserts.find(id).is_some());
-        self.parameters.retain(|lane| there(lane.insert));
-        self.sends.retain(|send| there(send.key));
+    /// Takes out what names an insert on a channel where it isn't `there` (its plugin couldn't
+    /// be loaded).
+    pub(in crate::session) fn split_off_unheard(
+        &mut self,
+        there: impl Fn(u64, usize) -> bool,
+    ) -> Console {
+        let gone = |id: Option<u64>, on| id.is_some_and(|id| !there(id, super::channel(on)));
+        let lanes = (self.parameters).extract_if(.., |lane| gone(lane.insert, lane.track));
+        let sends = (self.sends).extract_if(.., |send| gone(send.key, send.to));
+        Console {
+            parameters: lanes.collect(),
+            sends: sends.collect(),
+            ..Console::default()
+        }
+    }
+
+    /// Adds what [`Console::split_off_unheard`] took out of another.
+    pub(in crate::session) fn add_unheard(&mut self, more: Console) {
+        self.parameters.extend(more.parameters);
+        self.sends.extend(more.sends);
     }
 
     /// Puts everything into the order the song gives it back in.

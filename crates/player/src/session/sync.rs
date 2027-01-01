@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use audio::{BUS_BASE, BUS_COUNT, MASTER};
 use model::{Id, Score};
 
-use super::{Console, Session};
+use super::{Console, Font, Session};
 use crate::ampinsert::AmpSettings;
 use crate::saved::{SavedInsert, SavedSong, SavedSound};
 
@@ -195,7 +195,8 @@ impl Session {
             return false;
         }
         let ids: Vec<Id> = score.tracks.iter().map(|t| t.id).collect();
-        let mut entries: BTreeMap<String, String> = self.console.entries(&ids);
+        let before = self.song_routing();
+        let mut entries: BTreeMap<String, String> = before.entries(&ids);
         for key in keys {
             match score.mixer.route(key) {
                 Some(value) => entries.insert(key.clone(), value.to_string()),
@@ -204,11 +205,17 @@ impl Session {
         }
         let entries = entries.iter().map(|(k, v)| (k.as_str(), v.as_str()));
         let mut next = Console::from_entries(entries, &ids);
+        if matches!(self.font, Font::Failed(_)) {
+            // Nothing plays: the song's routing is only remembered.
+            self.unheard = next;
+            return self.song_routing() != before;
+        }
         if let Some(player) = &self.player {
-            next.only_loaded(player.inserts());
+            let there = |id, on| player.inserts().find(id).is_some_and(|(t, _)| t == on);
+            self.unheard = next.split_off_unheard(there);
         }
         if next == self.console {
-            return false;
+            return self.song_routing() != before;
         }
         if self.apply_console(next.clone()).is_ok() {
             return true;

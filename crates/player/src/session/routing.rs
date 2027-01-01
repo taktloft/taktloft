@@ -368,7 +368,75 @@ impl Console {
         });
     }
 }
+impl Console {
+    /// The routing of a song from before #922 names inserts by their position in the chain:
+    /// from here on by the ID they have among `inserts`.
+    pub(super) fn name_inserts(&mut self, inserts: &[SavedInsert]) {
+        let find = |place: u64, on: usize| {
+            let mut chain = inserts.iter().filter(|i| i.track == channel(on));
+            Some(chain.nth(usize::try_from(place).ok()?)?.id)
+        };
+        self.parameters.retain_mut(|a| {
+            let Some(place) = a.insert else { return true };
+            a.insert = find(place, a.track);
+            a.insert.is_some()
+        });
+        self.sends.retain_mut(|a| {
+            let Some(place) = a.key else { return true };
+            a.key = find(place, a.to);
+            a.key.is_some()
+        });
+    }
+}
 impl Session {
+    /// The routing for the song: what plays, and what can't be heard here as far as its strips
+    /// and inserts are still there.
+    pub(super) fn song_routing(&self) -> Console {
+        let mut all = if self.console == Console::default() {
+            Console {
+                parameters: Vec::new(),
+                sends: Vec::new(),
+                ..self.unheard.clone()
+            }
+        } else {
+            self.console.clone()
+        };
+        let strips: Vec<usize> = all.buses.iter().map(|b| b.id).collect();
+        let strip = |id: usize| id < self.tracks || channel(id) == MASTER || strips.contains(&id);
+        let inserts = self.player.as_ref().map(|p| p.inserts());
+        let insert = |id: Option<u64>| {
+            id.is_none_or(|id| {
+                self.kept.iter().any(|i| i.id == id)
+                    || inserts.is_some_and(|i| i.find(id).is_some())
+            })
+        };
+        for lane in &self.unheard.parameters {
+            let key = |l: &ParameterLane| (l.track, l.insert, l.plugin.clone(), l.param);
+            if strip(lane.track)
+                && insert(lane.insert)
+                && all.parameters.iter().all(|l| key(l) != key(lane))
+            {
+                all.parameters.push(lane.clone());
+            }
+        }
+        for send in &self.unheard.sends {
+            // A strip has one output: the one it has now.
+            let there = |s: &Link| {
+                let same = (s.to, s.key) == (send.to, send.key);
+                s.from == send.from && (same || s.group && send.group)
+            };
+            if strip(send.from)
+                && strip(send.to)
+                && insert(send.key)
+                && !all.sends.iter().any(there)
+            {
+                all.sends.push(send.clone());
+            }
+        }
+        all.sort();
+        all
+    }
+
     /// Replace all direct solos as a single song edit. Bus members and their
     /// parents are opened by the routing graph, never stored as extra solos.
     pub fn solo_only(&mut self, score: &model::Score, channel: usize) -> Result<(), String> {
@@ -670,38 +738,19 @@ impl Session {
         old
     }
     /// Takes the routing of an opened song over, without what names an insert that couldn't be
-    /// loaded. `old`: it names inserts by their position among `restored`.
-    pub(super) fn connect_console(
-        &mut self,
-        mut c: Console,
-        old: bool,
-        restored: &[(usize, Option<u64>)],
-    ) {
+    /// loaded (`restored`: those that were), which is only remembered.
+    pub(super) fn connect_console(&mut self, mut c: Console, restored: &[(usize, Option<u64>)]) {
         if c == Console::default() {
             return;
         }
-        let find = |named: u64, on: usize| {
-            let mut on = restored.iter().filter(|(track, _)| *track == on);
-            if old {
-                on.nth(usize::try_from(named).ok()?)?.1
-            } else {
-                on.find_map(|(_, id)| id.filter(|id| *id == named))
-            }
-        };
-        c.parameters.retain_mut(|a| {
-            let Some(named) = a.insert else { return true };
-            a.insert = find(named, channel(a.track));
-            a.insert.is_some()
-        });
-        c.sends.retain_mut(|a| {
-            let Some(named) = a.key else { return true };
-            a.key = find(named, channel(a.to));
-            a.key.is_some()
-        });
+        self.unheard = c.split_off_unheard(|id, on| restored.contains(&(on, Some(id))));
         if let Err(e) = self.apply_console(c.clone()) {
             self.missing.push(format!("Routing: {e}"));
-            c.sends.clear();
-            let _ = self.apply_console(c);
+            self.unheard.sends.append(&mut c.sends);
+            if self.apply_console(c.clone()).is_err() {
+                let unheard = std::mem::replace(&mut self.unheard, c);
+                self.unheard.add_unheard(unheard);
+            }
         }
     }
 }

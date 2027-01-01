@@ -108,6 +108,9 @@ enum KitState {
 /// A player whose SoundFont and drum kit load in the background.
 pub struct Session {
     console: routing::Console,
+    /// The song's routing that can't be heard here: of inserts that couldn't be loaded, or all of
+    /// it without a SoundFont. The song keeps it ([`Session::song_routing`]).
+    unheard: routing::Console,
     /// The song opened with settings from before #922, which the host is to write in the new way
     /// ([`Session::take_migrated`]).
     migrated: bool,
@@ -204,6 +207,7 @@ impl Session {
             saved_inserts: Vec::new(),
             console: Default::default(),
             migrated: false,
+            unheard: Default::default(),
             sounds: Vec::new(),
             kept_sounds: Vec::new(),
             saved_sounds: Vec::new(),
@@ -259,9 +263,12 @@ impl Session {
         }
         let old = Session::unpack_bus_inserts(&mut inserts);
         self.migrated = without_id || old.is_some();
+        let routing = old.map_or(song.routing, |mut old| {
+            old.name_inserts(&inserts);
+            old
+        });
         let ids = self.restore_inserts(score, inserts);
-        let from_old = old.is_some();
-        self.connect_console(old.unwrap_or(song.routing), from_old, &ids);
+        self.connect_console(routing, &ids);
         self.saved_inserts = self.current_inserts();
         let sounds: Vec<SavedSound> = song
             .sounds
@@ -331,7 +338,7 @@ impl Session {
                 Session::pack_bus_inserts(&mut data);
                 data
             },
-            routing: self.console.clone(),
+            routing: self.song_routing(),
             sounds: self.saved_sounds.clone(),
             amp_chains: (0..self.tracks).chain([MASTER]).collect(),
         }

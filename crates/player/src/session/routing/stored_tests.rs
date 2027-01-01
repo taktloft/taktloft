@@ -272,6 +272,13 @@ fn a_strip_that_stayed_as_a_bus_is_the_instruments_again() {
     let mut expected = console(port, -8.0, 2);
     expected.sort();
     assert_eq!(back, expected);
+
+    // The song holds both by then: the strip, and the bus it was meanwhile.
+    let mut both = stored.entries(&ids);
+    both.extend(now.entries(&ids));
+    let both = Console::from_entries(both.iter().map(|(k, v)| (k.as_str(), v.as_str())), &ids);
+    assert_eq!(both.buses[0].port, stored.buses[0].port);
+    assert_eq!(now.with_returned(&both, &ids, &[ids[1]]), expected);
 }
 
 /// A song from before #922: one value for all, by position. It means the same, and the host is
@@ -333,4 +340,130 @@ fn the_routing_of_an_older_song_is_read() {
     assert_eq!(s.console, console);
     assert_eq!(chain(&s, 0)[1].id, second);
     assert!(s.take_migrated().is_none());
+}
+
+/// An older song that can't be heard as it is here, because a plugin isn't installed or there is
+/// no SoundFont, is stored in the new way with all its routing.
+#[test]
+fn an_older_song_keeps_the_routing_that_cant_be_heard_here() {
+    let score = engine::demo::score();
+    let insert = |key: &str, state: Option<String>| SavedInsert {
+        id: 0,
+        track: if state.is_some() { MASTER } else { 0 },
+        name: "P".into(),
+        key: key.into(),
+        bypass: false,
+        state: state.map(String::into_bytes),
+        amp: None,
+    };
+    let lane = |insert: usize, param: u32| {
+        json!({"track": 0, "insert": insert, "plugin": "p", "param": param, "name": "Gain",
+            "points": [{"time": 0.0, "value": 0.5, "shape": "step"}]})
+    };
+    let old = json!({
+        "parameters": [lane(0, 1), lane(1, 2)],
+        "inputs": [{"id": 0, "db": 3.0, "invert": true}],
+        "buses": [{"id": BUS_BASE, "name": "FX", "db": -2.0, "pan": 0.0, "mute": false}],
+        "sends": [{"from": 1, "to": 0, "key": 1, "db": -6.0, "group": false},
+            {"from": 0, "to": BUS_BASE, "key": null, "db": -3.0, "group": false}],
+    });
+    for font in [true, false] {
+        let mut s = Session::new(None, Default::default());
+        s.font = if font {
+            Font::Ready(crate::tests::swells::sine_font())
+        } else {
+            Font::Failed("no SoundFont".into())
+        };
+        let song = crate::SavedSong {
+            inserts: vec![
+                insert(crate::AMP_KEY, None),
+                insert("clap:not-installed", None),
+                insert("builtin:routing-v1", Some(old.to_string())),
+            ],
+            amp_chains: vec![0, MASTER],
+            ..Default::default()
+        };
+        s.open_song(&score, Some(song));
+        assert!(!s.console.sends.iter().any(|send| send.key.is_some()));
+        let settings = s.take_migrated().unwrap();
+        let on_track = |i: &&SavedInsert| i.track == 0;
+        let id = |key: &str| {
+            (settings.inserts.iter().filter(on_track))
+                .find(|i| i.key == key)
+                .unwrap()
+                .id
+        };
+        let (amp, missing) = (id(crate::AMP_KEY), id("clap:not-installed"));
+        let mut expected: Console = serde_json::from_value(old.clone()).unwrap();
+        expected.parameters[0].insert = Some(amp);
+        expected.parameters[1].insert = Some(missing);
+        expected.sends[0].key = Some(missing);
+        expected.sort();
+        let mut routing = settings.routing.clone();
+        // The player has asked the amp what its knob is.
+        routing
+            .parameters
+            .iter_mut()
+            .for_each(|lane| lane.binary = None);
+        assert_eq!(routing, expected, "font: {font}");
+        // That the player has less is no change to the song, also when the user changes another
+        // setting.
+        assert!(s.take_changed().is_none());
+        let update = crate::MixUpdate {
+            volume_db: Some(-3.0),
+            ..Default::default()
+        };
+        s.set_mixer(&score, Some(0), &update);
+        s.save_settings();
+        assert_eq!(s.take_changed().unwrap().routing, settings.routing);
+        // An undo or redo takes a setting away and brings it back, and leaves the others.
+        let song_with = |routing: &Console| {
+            let mut song = score.clone();
+            let state = crate::SavedSong {
+                routing: routing.clone(),
+                ..settings.clone()
+            };
+            song.mixer = saved::to_mixer(&score, &state).0;
+            song
+        };
+        let all = song_with(&settings.routing);
+        let mut fewer = settings.routing.clone();
+        fewer.sends.retain(|send| send.key.is_none());
+        let mut without = song_with(&fewer);
+        let keys: Vec<String> = (all.mixer.routing.iter().map(|(key, _)| key.clone()))
+            .filter(|key| without.mixer.route(key).is_none())
+            .collect();
+        assert!(!keys.is_empty());
+        // The song's other settings don't count: only what the step names.
+        without
+            .mixer
+            .routing
+            .retain(|(key, _)| !key.starts_with("lane/"));
+        assert!(s.sync_mixer(&without, None, &[], &keys));
+        assert_eq!(s.song_routing(), fewer, "font: {font}");
+        assert!(s.sync_mixer(&all, None, &[], &keys));
+        assert_eq!(s.song_routing(), settings.routing, "font: {font}");
+        assert!(!s.sync_mixer(&all, None, &[], &keys));
+        // A removed track brings its part back.
+        let (mixer, _) = saved::to_mixer(&score, &s.full_state());
+        let mut song = score.clone();
+        song.mixer = mixer;
+        let mut fewer = song.clone();
+        fewer.tracks.remove(0);
+        let load = |song: &Score| saved::from_mixer(song, &|_| None);
+        assert!(s.follow_tracks(&fewer, load(&fewer)));
+        assert!(s.song_routing().parameters.is_empty());
+        assert!(s.follow_tracks(&song, load(&song)));
+        assert_eq!(s.song_routing(), settings.routing, "font: {font}");
+        // It follows its track, and goes with its insert.
+        let mut turned = score.clone();
+        turned.tracks.swap(0, 1);
+        assert!(s.follow_tracks(&turned, None));
+        let moved = s.song_routing();
+        assert_eq!(moved.parameters.len(), 2);
+        assert!(moved.parameters.iter().all(|lane| lane.track == 1));
+        s.kept.retain(|i| i.id != missing);
+        let left = s.song_routing();
+        assert_eq!((left.parameters.len(), left.sends.len()), (1, 1));
+    }
 }

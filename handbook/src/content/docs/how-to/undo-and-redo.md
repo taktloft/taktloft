@@ -44,7 +44,7 @@ and the selection stay.
 
 - Each command and each typed number is one step, for all the notes it changed.
 - A drag of a fader or a knob is one step, however far you moved it. So are arrow keys pressed
-  one after another.
+  one after another; only on the amp's knobs each press is a step.
 - Every other change in the mixer is one step: an effect you add, remove, move or bypass, a track's
   sound, a send, an output, a bus. **What you removed comes back as it was:** a plugin at its old
   place with its settings, a bus with its sends and effects.
