@@ -30,7 +30,7 @@ Every strip in the mixer is a **channel**. The sound runs through it in this ord
 
 | Part | What it does |
 | --- | --- |
-| **Input** | **Trim** makes the track up to 18 dB louder or softer before its effects. **Ø** inverts the signal, which can help if two similar tracks sound thin together |
+| **Input** | **Trim** makes the track up to 18 dB louder or softer before its effects. **Ø Invert** flips the signal, which can help if two similar tracks sound thin together |
 | **Inserts** | The [effects](/how-to/effect-plugins/) of the track, from top to bottom |
 | Pan | The place between left and right |
 | **M**, **S** | Mute and solo |
@@ -47,8 +47,9 @@ Every strip in the mixer is a **channel**. The sound runs through it in this ord
 A low panel shows small strips. Click the name of a channel to see its other parts in the column
 beside them.
 
-To see everything on every strip, drag the upper edge of the panel up and click **Full strips**. To
-fold a part away on all strips, click its name at the left, such as **Sends**.
+To see everything on every strip, drag the upper edge of the panel up until the strips change. To go back
+to small strips in a tall panel, click **Full strips**. To fold a part away on all strips, click its name
+at the left, such as **Sends**.
 
 ## Order, colours and names
 
