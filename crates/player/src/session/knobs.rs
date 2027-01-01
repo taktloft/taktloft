@@ -33,14 +33,16 @@ pub struct KnobSetting {
 }
 
 impl Session {
-    /// The knobs that the user turned since the last call. Doesn't wait for a plugin.
-    pub fn take_turned(&mut self) -> Vec<Turned> {
+    /// The knobs that the user turned since the last call, as far as they rest; `at_once`: also
+    /// those that moved just now (an edit comes after them). Doesn't wait for a plugin.
+    pub fn take_turned(&mut self, at_once: bool) -> Vec<Turned> {
         let mut all = std::mem::take(&mut self.turned);
-        let Some(player) = &self.player else {
+        let Some(player) = &mut self.player else {
             return all;
         };
+        player.inserts_mut().idle();
         let inserts = player.inserts();
-        for (id, turns) in inserts.take_turned() {
+        for (id, turns) in inserts.take_turned(at_once) {
             let sound = (inserts.instrument_tracks().into_iter())
                 .find(|t| inserts.instrument(*t, &[]).is_some_and(|i| i.id == id));
             let channel = sound.or_else(|| inserts.find(id).map(|(channel, _)| channel));
@@ -67,8 +69,18 @@ impl Session {
     /// it: it comes back with what was last set in it.
     pub fn set_knobs(&mut self, knobs: impl IntoIterator<Item = KnobSetting>) {
         let mut waiting = std::mem::take(&mut self.waiting_knobs);
+        let before = waiting.len();
         waiting.extend(knobs);
+        let any = waiting.len() > before;
         waiting.retain(|knob| !self.set_knob(knob));
+        if any
+            && let Some(player) = &mut self.player
+            && player.inserts().any_parked()
+        {
+            // Once the host thread answers something else, it has passed them on.
+            player.inserts().open_editors();
+            player.inserts_mut().idle();
+        }
         waiting.drain(..waiting.len().saturating_sub(MOST_WAITING));
         self.waiting_knobs = waiting;
     }

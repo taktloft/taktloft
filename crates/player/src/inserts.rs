@@ -147,6 +147,7 @@ impl Inserts {
             host: Host {
                 requests: None,
                 turned: None,
+                turning: Default::default(),
                 thread: None,
             },
             chains: BTreeMap::new(),
@@ -261,10 +262,33 @@ impl Inserts {
         self.has(id) && self.host.load_state(id, state.to_vec())
     }
 
-    /// The knobs turned in the plugins' own windows since the last call (#923).
-    pub fn take_turned(&self) -> Vec<(u64, Vec<Turn>)> {
+    /// The knobs turned in the plugins' own windows since the last call (#923); `at_once`: also
+    /// those that haven't rested yet.
+    pub fn take_turned(&self, at_once: bool) -> Vec<(u64, Vec<Turn>)> {
+        if at_once {
+            self.host.rest();
+        }
         let turned = self.host.turned.as_ref();
         turned.map_or_else(Vec::new, |t| t.try_iter().collect())
+    }
+
+    /// Has the plugins that no graph plays take the values that were set, and tell theirs.
+    pub(crate) fn idle(&mut self) {
+        let chains = self.chains.values_mut().flatten();
+        let instruments = self.instruments.values_mut();
+        // No audio thread has them, so this one is it for the moment.
+        audio::set_audio_thread(true);
+        (chains.filter_map(|e| e.parked.as_mut())).for_each(|p| p.idle());
+        (instruments.filter_map(|e| e.parked.as_mut())).for_each(|p| p.idle());
+        audio::set_audio_thread(false);
+    }
+
+    /// Whether a plugin waits without a graph that plays it.
+    pub(crate) fn any_parked(&self) -> bool {
+        let chains = self.chains.values().flatten();
+        (chains.map(|e| &e.parked))
+            .chain(self.instruments.values().map(|e| &e.parked))
+            .any(Option::is_some)
     }
 
     /// Sets a parameter of insert or instrument `id`; false if the song doesn't have it.

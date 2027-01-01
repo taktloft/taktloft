@@ -20,6 +20,60 @@ fn ids(g: &Graph, track: usize) -> Vec<u64> {
     g.slots[track].track.inserts.iter().map(|i| i.id).collect()
 }
 
+/// Silences the signal; counts how often it was idle.
+struct Counter(Arc<std::sync::atomic::AtomicUsize>);
+
+impl Processor for Counter {
+    fn name(&self) -> &str {
+        "counter"
+    }
+    fn process(&mut self, _: &[Event], left: &mut [f32], right: &mut [f32]) {
+        left.fill(0.0);
+        right.fill(0.0);
+    }
+    fn idle(&mut self) {
+        self.0.fetch_add(1, Relaxed);
+    }
+    fn into_any(self: Box<Self>) -> Box<dyn Any + Send> {
+        self
+    }
+}
+
+#[test]
+fn a_bypassed_insert_is_idle_in_every_block() {
+    for routed in [false, true] {
+        let mut g = mixed(Arc::new(Mixer::new(3)));
+        if routed {
+            g.set_routes(crate::Routing::default().compile(3).unwrap());
+        }
+        g.set_playing(true);
+        g.start();
+        let (mut l, mut r) = (vec![0.0; 64], vec![0.0; 64]);
+        for track in [0, MASTER] {
+            let idle = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            let insert = Insert::new(20, Box::new(Counter(idle.clone())));
+            let bypass = insert.bypass.clone();
+            let index = 0;
+            let insert = Some(insert);
+            change(
+                &mut g,
+                InsertChange::Add {
+                    track,
+                    index,
+                    insert,
+                },
+            );
+            g.render(&mut l, &mut r);
+            assert_eq!(idle.load(Relaxed), 0, "{routed} {track}");
+            bypass.store(true, Relaxed);
+            g.render(&mut l, &mut r);
+            g.render(&mut l, &mut r);
+            assert_eq!(idle.load(Relaxed), 2, "{routed} {track}");
+            assert_eq!(l[63], 3.0, "{routed} {track}");
+        }
+    }
+}
+
 #[test]
 fn inserts_come_and_go_while_the_graph_runs() {
     let mut g = mixed(Arc::new(Mixer::new(3)));

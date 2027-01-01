@@ -327,5 +327,6 @@ impl PluginAudioProcessorParams for Sound<'_> {
     fn flush(&mut self, input: &InputEvents, output: &mut OutputEvents) {
         self.knobs.take(input);
         self.knobs.turn(output);
+        self.tell();
     }
 }

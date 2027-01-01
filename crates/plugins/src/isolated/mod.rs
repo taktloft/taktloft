@@ -45,6 +45,9 @@ const PART: u32 = 9;
 const MORE: u32 = 10;
 const TURNS: u32 = 11;
 const SET: u32 = 12;
+/// What [`mapping::Page::turned`] says: a movement is over, or one is still going on.
+const TURNED: u32 = 1;
+const TURNING: u32 = 2;
 const OK: u32 = 100;
 const FAILED: u32 = 101;
 
@@ -285,11 +288,15 @@ impl Worker {
             .and_then(|d| serde_json::from_slice(&d).ok())
             .unwrap_or_default()
     }
-    pub fn take_turns(&mut self) -> Vec<Vec<Turn>> {
-        if self.process.page.turned.load(Acquire) == 0 || self.fault.load(Acquire) {
+    pub fn turning(&self) -> bool {
+        self.process.page.turned.load(Acquire) == TURNING && !self.fault.load(Acquire)
+    }
+    pub fn take_turns(&mut self, at_once: bool) -> Vec<Vec<Turn>> {
+        let turned = self.process.page.turned.load(Acquire);
+        if !(turned == TURNED || at_once && turned == TURNING) || self.fault.load(Acquire) {
             return Vec::new();
         }
-        let answer = self.process.call(TURNS, &[]).ok();
+        let answer = self.process.call(TURNS, &[at_once.into()]).ok();
         let turns = answer.and_then(|d| serde_json::from_slice(&d).ok());
         turns.unwrap_or_default()
     }

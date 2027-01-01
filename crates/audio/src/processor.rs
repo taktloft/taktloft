@@ -141,6 +141,10 @@ pub trait Processor: Send + 'static {
         self.process(events, left, right);
     }
 
+    /// Instead of [`Processor::process`] while nothing is to be heard of it (it is bypassed, or no
+    /// graph runs): takes over values that wait and tells what it has to tell, without sound.
+    fn idle(&mut self) {}
+
     /// Called once after the last [`Processor::process`].
     fn stop(&mut self) {}
 

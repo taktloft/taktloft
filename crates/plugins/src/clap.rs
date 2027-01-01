@@ -136,6 +136,8 @@ struct Shared {
     callback_requested: AtomicBool,
     gui_closed: AtomicBool,
     gui_resize: Mutex<Option<GuiSize>>,
+    /// The plugin has values to tell or to take, also while it doesn't process.
+    flush: Arc<AtomicBool>,
 }
 
 impl<'a> SharedHandler<'a> for Shared {
@@ -185,7 +187,8 @@ impl HostGuiImpl for Shared {
 
 impl HostParamsImplShared for Shared {
     fn request_flush(&self) {
-        // We never stop processing while a plugin is loaded, so its next process call flushes.
+        // Its next process call does it, or while it is bypassed the processor's `idle`.
+        self.flush.store(true, Ordering::Release);
     }
 }
 
@@ -326,6 +329,8 @@ pub(crate) struct ClapPlugin {
     edits: Edits,
     /// What the plugin says about its knobs while it processes.
     moves: rtrb::Consumer<Move>,
+    /// [`Shared::flush`].
+    flush: Arc<AtomicBool>,
     #[cfg(unix)]
     posix_fd: Option<PluginPosixFd>,
     editor: Option<Editor>,
@@ -402,6 +407,7 @@ impl ClapPlugin {
         let id = CString::new(info.id.as_str()).map_err(err)?;
         let name = info.name.clone();
         let main_thread = std::thread::current().id();
+        let flush = Arc::new(AtomicBool::new(false));
         let mut instance = PluginInstance::<Host>::new(
             |_| Shared {
                 name: name.clone(),
@@ -409,6 +415,7 @@ impl ClapPlugin {
                 callback_requested: AtomicBool::new(false),
                 gui_closed: AtomicBool::new(false),
                 gui_resize: Mutex::new(None),
+                flush: flush.clone(),
             },
             |shared| MainThread {
                 shared,
@@ -525,6 +532,8 @@ impl ClapPlugin {
             transport: None,
             edits: edits_in,
             moves: Moves(moves_out),
+            params,
+            flush: flush.clone(),
         };
         let plugin = ClapPlugin {
             instance,
@@ -537,6 +546,7 @@ impl ClapPlugin {
             watch: Watch::default(),
             edits: Edits::new(edits),
             moves,
+            flush,
             #[cfg(unix)]
             posix_fd,
             editor: None,
@@ -607,8 +617,12 @@ impl ClapPlugin {
     }
 
     /// The knobs turned in the editor that rest now.
-    pub(crate) fn take_turns(&mut self) -> Vec<Turn> {
-        self.watch.take(Instant::now())
+    pub(crate) fn take_turns(&mut self, at_once: bool) -> Vec<Turn> {
+        self.watch.take(Instant::now(), at_once)
+    }
+
+    pub(crate) fn turning(&self) -> bool {
+        !self.watch.rests()
     }
 
     /// Reaches the plugin with the next block, as CLAP has it.
@@ -620,6 +634,10 @@ impl ClapPlugin {
     /// Follows the knobs: what the plugin said about them since the last call.
     fn watch_knobs(&mut self) {
         self.edits.send_late();
+        if self.watch.is_open() {
+            // Not every plugin asks for it when a knob is turned.
+            self.flush.store(true, Ordering::Release);
+        }
         let now = Instant::now();
         while let Ok(knob) = self.moves.pop() {
             match knob {

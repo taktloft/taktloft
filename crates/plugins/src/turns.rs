@@ -134,13 +134,13 @@ impl Watch {
     }
 
     /// The knobs that have come to rest, with those that moved together with them; empty while
-    /// none has.
-    pub fn take(&mut self, now: Instant) -> Vec<Turn> {
+    /// none has. `at_once`: those too that nobody holds but that moved just now.
+    pub fn take(&mut self, now: Instant, at_once: bool) -> Vec<Turn> {
         self.moving.sort_by_key(|k| (k.held, k.last));
         let mut end: Option<Instant> = None;
         let count = (self.moving.iter())
             .take_while(|k| {
-                let rests = now.duration_since(k.last) >= REST;
+                let rests = at_once || now.duration_since(k.last) >= REST;
                 let along = end.is_some_and(|end| k.last.duration_since(end) <= TOGETHER);
                 end = Some(k.last);
                 !k.held && (rests || along)
@@ -232,15 +232,15 @@ mod tests {
         w.begin(1, t);
         w.change(1, 0.6, t + ms(10));
         w.change(1, 0.8, t + ms(5000));
-        assert!(w.take(t + ms(9000)).is_empty(), "still held");
+        assert!(w.take(t + ms(9000), false).is_empty(), "still held");
         w.end(1, t + ms(9000));
-        assert!(w.take(t + ms(9299)).is_empty(), "just let go");
+        assert!(w.take(t + ms(9299), false).is_empty(), "just let go");
         assert!(!w.rests());
-        assert_eq!(w.take(t + ms(9300)), [turn(1, "Cutoff", 0.5, 0.8)]);
+        assert_eq!(w.take(t + ms(9300), false), [turn(1, "Cutoff", 0.5, 0.8)]);
         assert!(w.rests());
         // The next one starts where this ended.
         w.change(1, 0.2, t + ms(10_000));
-        assert_eq!(w.take(t + ms(10_300)), [turn(1, "Cutoff", 0.8, 0.2)]);
+        assert_eq!(w.take(t + ms(10_300), false), [turn(1, "Cutoff", 0.8, 0.2)]);
     }
 
     #[test]
@@ -251,9 +251,9 @@ mod tests {
             w.begin(2, at);
             w.change(2, n as f64 / 10.0, at);
             w.end(2, at);
-            assert!(w.take(at + ms(199)).is_empty());
+            assert!(w.take(at + ms(199), false).is_empty());
         }
-        assert_eq!(w.take(t + ms(1300)), [turn(2, "Drive", 0.0, 0.5)]);
+        assert_eq!(w.take(t + ms(1300), false), [turn(2, "Drive", 0.0, 0.5)]);
     }
 
     #[test]
@@ -263,8 +263,19 @@ mod tests {
         w.change(2, 0.2, t + ms(40));
         w.change(3, 0.3, t + ms(200));
         let both = [turn(1, "Cutoff", 0.5, 0.1), turn(2, "Drive", 0.0, 0.2)];
-        assert_eq!(w.take(t + ms(300)), both);
-        assert_eq!(w.take(t + ms(500)), [turn(3, "Mix", 1.0, 0.3)]);
+        assert_eq!(w.take(t + ms(300), false), both);
+        assert_eq!(w.take(t + ms(500), false), [turn(3, "Mix", 1.0, 0.3)]);
+    }
+
+    #[test]
+    fn a_knob_that_just_moved_can_be_taken_at_once_but_not_out_of_the_hand() {
+        let (mut w, t) = watch();
+        w.begin(1, t);
+        w.change(1, 0.1, t);
+        w.change(2, 0.2, t + ms(200));
+        assert!(w.take(t + ms(201), false).is_empty());
+        assert_eq!(w.take(t + ms(201), true), [turn(2, "Drive", 0.0, 0.2)]);
+        assert!(!w.rests(), "the other is held");
     }
 
     #[test]
@@ -273,11 +284,11 @@ mod tests {
         w.begin(1, t);
         w.change(1, 0.1, t);
         w.change(2, 0.2, t + ms(10));
-        assert_eq!(w.take(t + ms(310)), [turn(2, "Drive", 0.0, 0.2)]);
+        assert_eq!(w.take(t + ms(310), false), [turn(2, "Drive", 0.0, 0.2)]);
         // The window closes with the knob in the hand.
         w.close();
         assert!(!w.is_open());
-        assert_eq!(w.take(t + ms(320)), [turn(1, "Cutoff", 0.5, 0.1)]);
+        assert_eq!(w.take(t + ms(320), false), [turn(1, "Cutoff", 0.5, 0.1)]);
     }
 
     #[test]
@@ -289,10 +300,10 @@ mod tests {
         w.end(1, t);
         w.change(2, f64::NAN, t);
         w.change(77, 0.5, t);
-        assert!(w.take(t + ms(400)).is_empty() && w.rests());
+        assert!(w.take(t + ms(400), false).is_empty() && w.rests());
         w.close();
         w.change(1, 0.9, t + ms(500));
-        assert!(w.take(t + ms(1000)).is_empty());
+        assert!(w.take(t + ms(1000), false).is_empty());
     }
 
     #[test]
@@ -302,26 +313,26 @@ mod tests {
         w.host_sets(Some(1), 0.5, t + ms(10));
         // The plugin repeats it, rounded.
         w.change(1, 0.505, t + ms(20));
-        assert!(w.take(t + ms(400)).is_empty());
+        assert!(w.take(t + ms(400), false).is_empty());
         // Another knob is free, and this one too when a hand takes it.
         w.change(2, 0.4, t + ms(30));
         w.begin(1, t + ms(30));
         w.change(1, 0.7, t + ms(30));
         w.end(1, t + ms(30));
         let both = [turn(1, "Cutoff", 0.505, 0.7), turn(2, "Drive", 0.0, 0.4)];
-        let mut turns = w.take(t + ms(400));
+        let mut turns = w.take(t + ms(400), false);
         turns.sort_by_key(|t| t.param);
         assert_eq!(turns, both);
         // A preset right after it moves it too.
         w.host_sets(Some(1), 0.5, t + ms(500));
         w.change(1, 0.8, t + ms(510));
-        assert_eq!(w.take(t + ms(810)), [turn(1, "Cutoff", 0.5, 0.8)]);
+        assert_eq!(w.take(t + ms(810), false), [turn(1, "Cutoff", 0.5, 0.8)]);
         // A state sets them all.
         w.host_sets(None, 0.0, t + ms(1000));
         w.change(3, 0.1, t + ms(1499));
-        assert!(w.take(t + ms(2000)).is_empty());
+        assert!(w.take(t + ms(2000), false).is_empty());
         w.change(3, 0.2, t + ms(2000));
-        assert_eq!(w.take(t + ms(2300)), [turn(3, "Mix", 0.1, 0.2)]);
+        assert_eq!(w.take(t + ms(2300), false), [turn(3, "Mix", 0.1, 0.2)]);
     }
 
     #[test]

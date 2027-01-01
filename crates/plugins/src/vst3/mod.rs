@@ -418,8 +418,12 @@ impl Vst3Plugin {
     }
 
     /// The knobs turned in the editor that rest now.
-    pub(crate) fn take_turns(&mut self) -> Vec<Turn> {
-        self.handler.watch().take(Instant::now())
+    pub(crate) fn take_turns(&mut self, at_once: bool) -> Vec<Turn> {
+        self.handler.watch().take(Instant::now(), at_once)
+    }
+
+    pub(crate) fn turning(&self) -> bool {
+        !self.handler.watch().rests()
     }
 
     pub(crate) fn set_parameter(&mut self, id: u32, value: f64) {

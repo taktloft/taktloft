@@ -14,6 +14,8 @@ struct Running {
     plugin: Plugin,
     processor: Box<dyn Processor>,
     main_loop: MainLoop,
+    /// Nothing is to be heard of it: it gets no sound, as in a graph.
+    bypassed: bool,
 }
 
 impl Running {
@@ -35,10 +37,14 @@ impl Running {
     fn wait(&mut self, most: Duration) -> Vec<Vec<Turn>> {
         let end = Instant::now() + most;
         while Instant::now() < end {
-            self.level();
+            if self.bypassed {
+                self.processor.idle();
+            } else {
+                self.level();
+            }
             let plugins = std::slice::from_mut(&mut self.plugin);
             self.main_loop.run_once(plugins, Duration::from_millis(5));
-            let turns = self.plugin.take_turns();
+            let turns = self.plugin.take_turns(false);
             if !turns.is_empty() {
                 return turns;
             }
@@ -78,6 +84,7 @@ pub fn are_told_and_set_back(path: PathBuf) {
         plugin,
         processor,
         main_loop: MainLoop::new(),
+        bypassed: false,
     };
     assert_eq!(running.level(), 0.5);
     let start = running.plugin.save_state().unwrap();
@@ -105,10 +112,24 @@ pub fn are_told_and_set_back(path: PathBuf) {
     assert!(running.wait(Duration::from_millis(600)).is_empty());
     assert_eq!(running.open(), [again]);
 
+    // Bypassed it tells of its knobs all the same, and has what is set in it, to be saved.
+    running.bypassed = true;
+    running.plugin.set_parameter(0, 0.5);
+    running.plugin.set_parameter(1, 1.0);
+    running.processor.idle();
+    let set: Vec<u8> = [0.5f64, 1.0]
+        .into_iter()
+        .flat_map(f64::to_le_bytes)
+        .collect();
+    assert_eq!(running.plugin.save_state(), Some(set));
+    assert!(running.wait(Duration::from_millis(600)).is_empty());
+    assert_eq!(running.open(), [[turn(0, 0.5, 0.75), turn(1, 1.0, 10.0)]]);
+
     let Running {
         plugin,
         processor,
         mut main_loop,
+        ..
     } = running;
     plugin.shutdown(&mut main_loop, Some(processor.into_any()));
 }

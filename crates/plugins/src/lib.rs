@@ -221,18 +221,29 @@ impl Plugin {
         }
     }
     /// The knobs turned in the plugin's own window since the last call (#923): each entry is what
-    /// one movement of the hand turned. Main thread, after [`MainLoop::run_once`].
-    pub fn take_turns(&mut self) -> Vec<Vec<Turn>> {
+    /// one movement of the hand turned. A movement is over when the knob rests for a moment;
+    /// with `at_once` as soon as nobody holds it. Main thread, after [`MainLoop::run_once`].
+    pub fn take_turns(&mut self, at_once: bool) -> Vec<Vec<Turn>> {
         let turns = match &mut self.inner {
-            Inner::Vst3(p) => p.take_turns(),
-            Inner::Clap(p) => p.take_turns(),
+            Inner::Vst3(p) => p.take_turns(at_once),
+            Inner::Clap(p) => p.take_turns(at_once),
             #[cfg(windows)]
-            Inner::Worker(p) => return p.take_turns(),
+            Inner::Worker(p) => return p.take_turns(at_once),
         };
         if turns.is_empty() {
             return Vec::new();
         }
         vec![turns]
+    }
+
+    /// Whether [`Plugin::take_turns`] holds something back that moved just now.
+    pub fn turning(&self) -> bool {
+        match &self.inner {
+            Inner::Vst3(p) => p.turning(),
+            Inner::Clap(p) => p.turning(),
+            #[cfg(windows)]
+            Inner::Worker(p) => p.turning(),
+        }
     }
 
     /// Sets a parameter to a value of a [`Turn`]; the window, if it is open, shows it. Main

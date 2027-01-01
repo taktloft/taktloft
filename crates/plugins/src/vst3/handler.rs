@@ -233,7 +233,7 @@ mod tests {
             host.endEdit(10);
         }
         let later = Instant::now() + Duration::from_secs(1);
-        let turns = handler.watch().take(later);
+        let turns = handler.watch().take(later, false);
         let [turn] = turns.as_slice() else {
             panic!("{turns:?}");
         };
@@ -246,6 +246,6 @@ mod tests {
         handler.set(&controller, 10, turn.from);
         assert_eq!(*plugin.values.lock().unwrap(), [0.5, 0.0, 1.0]);
         assert_eq!(rx.pop(), Ok((10, 0.5)));
-        assert!(handler.watch().take(later).is_empty());
+        assert!(handler.watch().take(later, false).is_empty());
     }
 }

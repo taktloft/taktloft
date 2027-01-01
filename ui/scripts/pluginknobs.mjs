@@ -111,10 +111,6 @@ await page.locator(".insert-popover .picker-search").press("Enter");
 const row = strip.locator(".rack-effect").last();
 await until(() => row.innerText(), (t) => t.includes("Test Knobs"));
 const insert = await row.evaluate((e) => e.closest("[data-insert]").dataset.insert);
-// The engine runs once something has played.
-await page.evaluate(() => window.taktloft.app.actions.togglePlay());
-await reaches("the plugin plays", "effect", "0.5 0");
-await page.evaluate(() => window.taktloft.app.actions.togglePlay());
 const windowOf = () => page.evaluate((id) => window.taktloft.app.transport.inserts().then((i) => i.tracks[0].find((x) => String(x.id) === id).editorOpen), insert);
 const name = row.locator(".rack-name");
 /** Opens the plugin's window (again). */
@@ -126,10 +122,19 @@ const open = async () => {
   await name.click();
 };
 
+// Nothing has played yet, so no engine has the plugin.
 let noted = await turned("a knob turned in the plugin's window is a step", ["Gain"]);
 await open();
 await noted();
 await reaches("the knob was turned", "effect", "0.25 0");
+await page.evaluate(() => window.taktloft.app.actions.focusScore());
+await key("Control+z");
+await reaches("undo sets it back before anything has played", "effect", "0.5 0");
+await key("Control+Shift+z");
+await reaches("redo turns it again", "effect", "0.25 0");
+// The engine runs once something has played.
+await page.evaluate(() => window.taktloft.app.actions.togglePlay());
+await page.evaluate(() => window.taktloft.app.actions.togglePlay());
 check("the undo button is ready", await page.locator("#undo").isEnabled());
 noted = await turned("so is the next", ["Tone"]);
 await open();
@@ -160,6 +165,37 @@ await noted();
 await reaches("the preset is there", "effect", "0.75 10");
 await key("Control+z");
 await reaches("undo takes the whole preset back", "effect", "0.5 5");
+
+// Undone before the knob has come to rest: that is what is undone, and can be redone.
+rmSync(join(knobs, "effect"));
+await open();
+await until(async () => at("effect"), Boolean);
+await page.evaluate(() => window.taktloft.app.actions.focusScore());
+await key("Control+z");
+await reaches("undo right after a turn takes that turn back", "effect", "0.5 5");
+await new Promise((done) => setTimeout(done, 600));
+await key("Control+Shift+z");
+await reaches("... and redo brings it back", "effect", "0.75 10");
+await key("Control+z");
+await reaches("... and undo takes it again", "effect", "0.5 5");
+
+// Bypassed, it isn't heard, but its knobs are steps all the same.
+await row.locator(".rack-power[aria-pressed=true]").first().click();
+await row.locator(".rack-power[aria-pressed=false]").first().waitFor();
+noted = await turned("a knob of a bypassed plugin is a step", ["Gain", "Tone"]);
+await open();
+await noted();
+await reaches("the bypassed plugin's knobs were turned", "effect", "0.75 10");
+await page.evaluate(() => window.taktloft.app.actions.focusScore());
+await key("Control+z");
+await reaches("undo sets them back in the bypassed plugin", "effect", "0.5 5");
+await key("Control+Shift+z");
+await reaches("redo turns them again in the bypassed plugin", "effect", "0.75 10");
+await key("Control+z");
+await reaches("... and undo sets them back again", "effect", "0.5 5");
+// Bypassing was a step too: undone, the plugin plays again.
+await key("Control+z");
+await row.locator(".rack-power[aria-pressed=true]").first().waitFor();
 
 // Removed and brought back, it still has its knobs, and the steps before go on.
 await row.hover();
@@ -201,9 +237,6 @@ await page.evaluate((k) => window.taktloft.app.transport.setSound(0, "plugin", k
 await page.evaluate(() => window.taktloft.dock.hide("mixer"));
 await showMixer();
 await strip.locator(".rack-instrument .rack-name").waitFor();
-await page.evaluate(() => window.taktloft.app.actions.togglePlay());
-await reaches("the synth plays", "synth", "0.5 0");
-await page.evaluate(() => window.taktloft.app.actions.togglePlay());
 noted = await turned("a knob of an instrument is a step", ["Gain"]);
 await strip.locator(".rack-instrument .rack-name").click();
 await noted();

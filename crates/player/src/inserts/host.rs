@@ -1,11 +1,11 @@
-// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-FileCopyrightText: 2026 Taktloft contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The plugin host thread: the "main thread" the plugins see (see [`super`]).
 
 use std::any::Any;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread::JoinHandle;
 use std::time::Duration;
@@ -57,6 +57,10 @@ pub(super) enum Request {
         param: u32,
         value: f64,
     },
+    /// Tells of the knobs that moved just now without waiting until they rest.
+    Turns {
+        reply: Sender<()>,
+    },
 }
 
 /// Knobs that were turned in the window of plugin `.0`, in one movement.
@@ -77,6 +81,8 @@ pub(super) struct Loaded {
 pub(super) struct Host {
     pub(super) requests: Option<Sender<Request>>,
     pub(super) turned: Option<Receiver<Turned>>,
+    /// Whether a knob moved just now that `turned` doesn't have yet.
+    pub(super) turning: Arc<AtomicBool>,
     pub(super) thread: Option<JoinHandle<()>>,
 }
 
@@ -93,17 +99,20 @@ impl Host {
     pub(super) fn start() -> Host {
         let (requests, receiver) = channel();
         let (turns, turned) = channel();
+        let turning = Arc::new(AtomicBool::new(false));
+        let moving = turning.clone();
         #[expect(
             clippy::expect_used,
             reason = "without this thread there is no plugin at all"
         )]
         let thread = std::thread::Builder::new()
             .name("plugin host".into())
-            .spawn(move || host_thread(receiver, turns))
+            .spawn(move || host_thread(receiver, turns, moving))
             .expect("the plugin host thread starts");
         Host {
             requests: Some(requests),
             turned: Some(turned),
+            turning,
             thread: Some(thread),
         }
     }
@@ -145,6 +154,15 @@ impl Host {
         answer
             .recv()
             .unwrap_or_else(|_| Err("the plugin host stopped".into()))
+    }
+
+    /// Has the knobs that moved just now told. Waits for the thread only if there are some, and
+    /// only for a moment: a plugin can keep it busy.
+    pub(super) fn rest(&self) {
+        let (reply, answer) = channel();
+        if self.turning.load(Relaxed) && self.send(Request::Turns { reply }) {
+            let _ = answer.recv_timeout(5 * TICK);
+        }
     }
 
     pub(super) fn save_state(&self, id: u64) -> Option<Vec<u8>> {
@@ -191,9 +209,18 @@ struct HostState {
     main_loop: MainLoop,
     ids: Vec<u64>,
     plugins: Vec<Plugin>,
+    turned: Sender<Turned>,
 }
 
 impl HostState {
+    fn tell_turns(&mut self, at_once: bool) {
+        for (id, plugin) in self.ids.iter().zip(&mut self.plugins) {
+            for turns in plugin.take_turns(at_once) {
+                let _ = self.turned.send((*id, turns));
+            }
+        }
+    }
+
     fn index(&self, id: u64) -> Option<usize> {
         self.ids.iter().position(|&x| x == id)
     }
@@ -274,6 +301,10 @@ impl HostState {
                     self.plugins[i].set_parameter(param, value);
                 }
             }
+            Request::Turns { reply } => {
+                self.tell_turns(true);
+                let _ = reply.send(());
+            }
             Request::OpenEditors { reply } => {
                 let open = self
                     .ids
@@ -288,11 +319,12 @@ impl HostState {
     }
 }
 
-fn host_thread(receiver: Receiver<Request>, turned: Sender<Turned>) {
+fn host_thread(receiver: Receiver<Request>, turned: Sender<Turned>, turning: Arc<AtomicBool>) {
     let mut state = HostState {
         main_loop: MainLoop::new(),
         ids: Vec::new(),
         plugins: Vec::new(),
+        turned,
     };
     loop {
         if state.plugins.is_empty() {
@@ -314,12 +346,9 @@ fn host_thread(receiver: Receiver<Request>, turned: Sender<Turned>) {
         }
         if !state.plugins.is_empty() {
             state.main_loop.run_once(&mut state.plugins, TICK);
-            for (id, plugin) in state.ids.iter().zip(&mut state.plugins) {
-                for turns in plugin.take_turns() {
-                    let _ = turned.send((*id, turns));
-                }
-            }
+            state.tell_turns(false);
         }
+        turning.store(state.plugins.iter().any(Plugin::turning), Relaxed);
     }
     state.shutdown();
 }

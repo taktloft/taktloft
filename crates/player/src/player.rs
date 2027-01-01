@@ -194,6 +194,10 @@ impl Player {
         &self.inserts
     }
 
+    pub(crate) fn inserts_mut(&mut self) -> &mut Inserts {
+        &mut self.inserts
+    }
+
     /// Takes in the inserts the audio thread has handed back (removed ones, whose plugins
     /// are shut down here).
     pub(crate) fn reclaim(&mut self) {

@@ -1,13 +1,14 @@
-// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-FileCopyrightText: 2026 Taktloft contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! A CLAP plugin on the audio thread.
 
 use std::any::Any;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 use audio::{Event, EventKind, Processor};
+use clack_extensions::params::PluginParams;
 use clack_host::events::event_types::{
     MidiEvent, NoteOffEvent, NoteOnEvent, ParamValueEvent, TransportEvent, TransportFlags,
 };
@@ -81,9 +82,24 @@ pub(super) struct ClapProcessor {
     pub(super) transport: Option<TransportEvent>,
     pub(super) edits: rtrb::Consumer<(u32, f64)>,
     pub(super) moves: Moves,
+    pub(super) params: Option<PluginParams>,
+    /// [`super::Shared::flush`].
+    pub(super) flush: Arc<AtomicBool>,
 }
 
 impl ClapProcessor {
+    /// Puts the values that wait among the events, before all others.
+    fn take_edits(&mut self) {
+        self.events.clear();
+        while let Ok((id, value)) = self.edits.pop() {
+            if let Some(id) = ClapId::from_raw(id) {
+                let all = Pckn::match_all();
+                let event = ParamValueEvent::new(0, id, all, value);
+                self.events.push(&event);
+            }
+        }
+    }
+
     fn push_event(&mut self, event: &Event) {
         let Some((port, clap)) = self.notes else {
             return;
@@ -277,14 +293,7 @@ impl Processor for ClapProcessor {
                 }
             }
         }
-        self.events.clear();
-        while let Ok((id, value)) = self.edits.pop() {
-            if let Some(id) = ClapId::from_raw(id) {
-                let all = Pckn::match_all();
-                let event = ParamValueEvent::new(0, id, all, value);
-                self.events.push(&event);
-            }
-        }
+        self.take_edits();
         for event in events {
             self.push_event(event);
         }
@@ -332,6 +341,19 @@ impl Processor for ClapProcessor {
         }
         left.copy_from_slice(&main[0][..n]);
         right.copy_from_slice(&main[main.len().min(2) - 1][..n]);
+    }
+
+    fn idle(&mut self) {
+        let asked = self.flush.swap(false, Ordering::AcqRel);
+        let Some(params) = self.params.filter(|_| asked || !self.edits.is_empty()) else {
+            return;
+        };
+        self.take_edits();
+        params.flush_active(
+            &mut self.processor.plugin_handle(),
+            &InputEvents::from_buffer(&self.events),
+            &mut OutputEvents::from_buffer(&mut self.moves),
+        );
     }
 
     fn stop(&mut self) {

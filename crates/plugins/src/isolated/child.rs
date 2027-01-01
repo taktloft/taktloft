@@ -102,8 +102,13 @@ pub fn run(id: &str) -> Result<(), Error> {
         }
         page.latency.store(plugin.latency(), Relaxed);
         page.editor.store(plugin.editor_is_open() as u32, Release);
-        turns.extend(plugin.take_turns());
-        page.turned.store(u32::from(!turns.is_empty()), Release);
+        turns.extend(plugin.take_turns(false));
+        let turned = match (turns.is_empty(), plugin.turning()) {
+            (false, _) => TURNED,
+            (true, true) => TURNING,
+            (true, false) => 0,
+        };
+        page.turned.store(turned, Release);
         let result = match page.control.load(Acquire) {
             OPEN => pump.open_editor(&mut plugin).map(|_| vec![]),
             CLOSE => {
@@ -113,11 +118,14 @@ pub fn run(id: &str) -> Result<(), Error> {
             PARAMETERS => serde_json::to_vec(&plugin.parameters()).map_err(error),
             TURNS => {
                 page.turned.store(0, Release);
+                turns.extend(plugin.take_turns(page.get() == [1]));
                 serde_json::to_vec(&std::mem::take(&mut turns)).map_err(error)
             }
             SET => serde_json::from_slice(&parts.request(page.get()))
                 .map(|(id, value): (u32, f64)| {
                     plugin.set_parameter(id, value);
+                    // The DSP thread takes it also while nothing is to be played.
+                    page.wake();
                     vec![]
                 })
                 .map_err(error),

@@ -355,6 +355,7 @@ impl RoutePlan {
     ) -> u32 {
         for fx in chain {
             if fx.bypass.load(Relaxed) {
+                fx.processor.idle();
                 continue;
             }
             if let Some(d) = self.detectors.iter().position(|d| d.id == fx.id) {
