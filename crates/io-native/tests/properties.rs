@@ -5,13 +5,15 @@
 //! generated scores and for songs imported from Guitar Pro (generated score XML and the
 //! alphaTab test files of `crates/io-gp/tests/alphatab`).
 
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::Path;
 
 use document::Document;
 use io_native::{NativeOut, hash_blob, read, write};
 use model::{BlobHash, Score};
-use proptest::collection::vec;
+use proptest::collection::{btree_map, vec};
+use proptest::option;
 use proptest::prelude::*;
 use proptest::sample::select;
 
@@ -60,6 +62,17 @@ proptest! {
         round_trip(score, &title, &blobs);
     }
 
+    /// The mixer's inserts with their IDs and the routing, setting by setting (#922).
+    #[test]
+    fn a_saved_mixer_loads_unchanged(score in testgen::score(), mixer in mixer()) {
+        let (chains, routing) = mixer;
+        let mut score = score;
+        let channels: Vec<_> = [None].into_iter().chain(score.tracks.iter().map(|t| Some(t.id))).collect();
+        score.mixer.chains = channels.into_iter().zip(chains).collect();
+        score.mixer.routing = routing.into_iter().collect();
+        round_trip(score, "", &[]);
+    }
+
     /// io-gp → io-native: a song imported from generated Guitar Pro score XML survives the
     /// round trip through the native format unchanged.
     #[test]
@@ -67,6 +80,43 @@ proptest! {
         let import = io_gp::import_gpif(&xml).unwrap();
         round_trip(import.score, "", &[]);
     }
+}
+
+/// The chains of the first channels, and a routing.
+fn mixer() -> impl Strategy<Value = (Vec<Vec<model::InsertSpec>>, BTreeMap<String, String>)> {
+    let amp = (0u8..=100).prop_map(|gain| model::AmpSpec {
+        preset: "clean".into(),
+        gain: f32::from(gain) / 10.0,
+        volume_db: -3.5,
+        bass: 5.0,
+        middle: 4.5,
+        treble: 6.0,
+    });
+    let insert = (
+        1u64..1 << 53,
+        "[a-z]{1,4}:[a-z/#]{0,8}",
+        testgen::text(),
+        any::<bool>(),
+        option::of(any::<[u8; 4]>()),
+        option::of(amp),
+    )
+        .prop_map(
+            |(id, plugin_key, name, bypass, state, amp)| model::InsertSpec {
+                id,
+                plugin_key,
+                name,
+                bypass,
+                state: state.map(|s| hash_blob(&s)),
+                amp,
+            },
+        );
+    let key = "(bus|send|input|style|drum|lane)/[a-z]:[0-9]{1,2}/[a-z/:-]{1,9}";
+    let value = prop_oneof![
+        Just("true".to_string()),
+        "-?[1-9][.][0-9]",
+        "\"[a-zé ]{0,5}\""
+    ];
+    (vec(vec(insert, 0..4), 0..4), btree_map(key, value, 0..12))
 }
 
 /// The same for every alphaTab test file (every feature they show, in every format we read).
