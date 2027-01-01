@@ -45,6 +45,7 @@ A let ring note sounds until the next note on the same string. At a chord change
 chord doesn't use ring on. A **ring break** stops them.
 
 1. Put the cursor on the first beat of the new chord.
-2. Press <kbd>Shift</kbd>+<kbd>I</kbd>. The notes from before stop when this beat starts.
+2. In the **Technique** group, click **▾** and choose **Ring break** (<kbd>Shift</kbd>+<kbd>I</kbd>). The
+   notes from before stop when this beat starts.
 
-Press the keys again to remove it. A ring break also works on a rest.
+Choose it again to remove it. A ring break also works on a rest.

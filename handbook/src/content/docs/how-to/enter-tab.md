@@ -30,7 +30,7 @@ Made a mistake? Press <kbd>Ctrl</kbd>+<kbd>Z</kbd>.
 | <kbd>.</kbd> | Adds a dot |
 | <kbd>R</kbd> | Makes a rest |
 | <kbd>T</kbd> | Ties the note to the one before |
-| <kbd>Delete</kbd> | Removes the note |
+| <kbd>Delete</kbd> | Removes the note, or the beat if it is a rest |
 | <kbd>Ctrl</kbd>+<kbd>Z</kbd> | Undoes the last change |
 
 Every key is in the [list of keyboard shortcuts](/reference/keyboard-shortcuts/). If you prefer
@@ -105,7 +105,7 @@ These keys change the bar in all tracks. To change the time or key signature, us
 | Move up or down a semitone | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↑</kbd> <kbd>↓</kbd> |
 | Move up or down an octave | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Page up</kbd> <kbd>Page down</kbd> |
 
-To move several notes, select them first. If a note doesn't fit on any string, nothing changes and a
+To move a whole chord, go to a string without a note first. To move several beats, select them. If a note doesn't fit on any string, nothing changes and a
 message says why.
 
 ## Voices
@@ -127,7 +127,8 @@ In a piano track with two staves, press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>�
 ## Hear your edits
 
 Taktloft plays each beat you change, even in a muted track. To switch this off, click **Hear edits** in
-the bar with the **Play** button. While the song plays, your edits don't sound on their own.
+the bar with the **Play** button. Your edits don't sound on their
+own while the song plays, and moving the cursor makes no sound.
 
 Next: [add techniques](/how-to/techniques/) or
 [strums and dynamics](/how-to/strums-and-dynamics/).
