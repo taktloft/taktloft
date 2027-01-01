@@ -206,6 +206,7 @@ fn a_removed_tracks_settings_stay_in_the_song() {
     let removed = engine.document().score().tracks[1].id;
     let chain = || {
         vec![model::InsertSpec {
+            id: 0,
             plugin_key: "builtin:amp".into(),
             name: "Taktloft Amp".into(),
             bypass: false,

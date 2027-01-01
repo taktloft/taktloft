@@ -70,6 +70,7 @@ fn a_mixer(score: &model::Score) -> (Mixer, Vec<(model::BlobHash, Vec<u8>)>) {
         chains: vec![(
             Some(track),
             vec![InsertSpec {
+                id: 77,
                 plugin_key: "clap:org.example.reverb:0001".into(),
                 name: "Reverb".into(),
                 bypass: true,
@@ -86,6 +87,7 @@ fn a_mixer(score: &model::Score) -> (Mixer, Vec<(model::BlobHash, Vec<u8>)>) {
                 state: None,
             },
         )],
+        routing: vec![("input/master/db".into(), "1.5".into())],
         legacy_chains: Vec::new(),
     };
     (mixer, vec![(hash, state)])

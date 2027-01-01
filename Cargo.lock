@@ -4536,6 +4536,7 @@ dependencies = [
  "model",
  "playback",
  "plugins",
+ "proptest",
  "rtrb",
  "sampler",
  "serde",

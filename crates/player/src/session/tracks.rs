@@ -12,7 +12,7 @@ use crate::mix::{MixState, initial_mix};
 use crate::saved::{SavedInsert, SavedSong, SavedSound};
 use audio::MASTER;
 
-use super::Session;
+use super::{Font, Session};
 
 impl Session {
     /// Whether the tracks of the song (their IDs in order) are not the ones the player holds
@@ -39,8 +39,7 @@ impl Session {
     /// instrument plugin, the way it was at its place before. A track that is new to the
     /// player (an undo brought it back) gets what the song's document holds for it, which is
     /// `saved` ([`crate::saved::from_mixer`] of `score`: by track ID, kept for a removed track
-    /// so that undoing its removal gives it back), and the routing it was removed with
-    /// ([`Session::keep_removed_routing`]). The tracks that are gone lose theirs from
+    /// so that undoing its removal gives it back). The tracks that are gone lose theirs from
     /// the player (not from the document).
     ///
     /// Playback stops: the graph is built for the old order, and the next play builds it
@@ -63,11 +62,6 @@ impl Session {
             .collect();
         let count = ids.len();
         let saved = saved.unwrap_or_default();
-        let gone: Vec<Id> = (old.iter().zip(&went))
-            .filter(|(_, new)| new.is_none())
-            .map(|(id, _)| *id)
-            .collect();
-        self.keep_removed_routing(&old, &gone);
         let new_here = |track: usize| came[track].is_none();
         // What was told is old: the settings the player holds are written again below, in the
         // new order, from the player's own state (even if they look the same by position).
@@ -129,6 +123,7 @@ impl Session {
         self.sounds = sounds;
         self.tracks = count;
         self.console.remap(&went);
+        self.unheard.remap(&went);
 
         // The tracks that are new to the player take what the document has for them.
         let inserts: Vec<SavedInsert> = saved
@@ -141,11 +136,25 @@ impl Session {
             .into_iter()
             .filter(|s| new_here(s.track))
             .collect();
-        let restored = self.restore_inserts(score, inserts);
+        self.restore_inserts(score, inserts);
         self.restore_sounds(score, choices);
-        let back: Vec<usize> = (0..count).filter(|&t| new_here(t)).collect();
-        let without = self.console.clone();
-        self.return_routing(&back, &restored);
+        let back: Vec<Id> = (0..count)
+            .filter(|&t| new_here(t))
+            .map(|t| ids[t])
+            .collect();
+        // Without a SoundFont nothing plays, and all of the routing is only remembered.
+        let silent = matches!(self.font, Font::Failed(_));
+        let now = if silent { &self.unheard } else { &self.console };
+        let mut full = now.with_returned(&saved.routing, &ids, &back);
+        if silent {
+            self.unheard = std::mem::take(&mut full);
+        }
+        if let Some(player) = &self.player {
+            let there = |id, on| player.inserts().find(id).is_some_and(|(t, _)| t == on);
+            let unheard = full.split_off_unheard(there);
+            self.unheard.add_unheard(unheard);
+        }
+        let without = std::mem::replace(&mut self.console, full);
         if self.sync_returns(score).is_err() {
             // What came back doesn't fit what the user has routed since.
             self.console = without;

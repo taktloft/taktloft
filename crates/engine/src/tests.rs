@@ -342,6 +342,41 @@ fn the_page_view_cuts_systems_and_edits_break_again_from_their_system() {
     assert!(engine.layout().systems().is_empty());
 }
 
+/// What the player's routing no longer has goes from the song, except what names a track that was
+/// removed: undoing that brings it back (#922).
+#[test]
+fn the_song_keeps_the_routing_of_a_removed_track() {
+    let mut engine = Engine::demo();
+    let ids: Vec<_> = (engine.document().score().tracks.iter())
+        .map(|t| t.id)
+        .collect();
+    let key = |id| format!("send/t:{id}/b:0/-/db");
+    let routing = |entries: &[(String, &str)]| model::Mixer {
+        routing: (entries.iter())
+            .map(|(k, v)| (k.clone(), v.to_string()))
+            .collect(),
+        ..model::Mixer::default()
+    };
+    let output = format!("bus/p:{}:3/name", ids[0]);
+    let both = routing(&[
+        ("bus/b:0/name".into(), "\"FX\""),
+        (output.clone(), "\"Out\""),
+        (key(ids[0]), "-1.0"),
+        (key(ids[1]), "-2.0"),
+    ]);
+    assert!(engine.set_song_state(&both, Vec::new(), false).unwrap());
+    assert!(!engine.set_song_state(&both, Vec::new(), false).unwrap());
+    let remove = document::Op::RemoveTrack { track: ids[0] };
+    engine.document.apply(remove).unwrap();
+    let left = routing(&[("bus/b:0/name".into(), "\"Hall\"")]);
+    assert!(engine.set_song_state(&left, Vec::new(), false).unwrap());
+    let mixer = &engine.document().score().mixer;
+    assert_eq!(mixer.route("bus/b:0/name"), Some("\"Hall\""));
+    assert_eq!(mixer.route(&key(ids[0])), Some("-1.0"));
+    assert_eq!(mixer.route(&output), Some("\"Out\""));
+    assert_eq!(mixer.route(&key(ids[1])), None);
+}
+
 /// Turning an amp's knob is one undo step; undo by the edit command takes back only the
 /// amp's settings and says that the mixer changed, for the host to tell the player (#382).
 #[test]
@@ -360,6 +395,7 @@ fn an_amp_setting_is_one_undo_step() {
         chains: vec![(
             Some(track),
             vec![model::InsertSpec {
+                id: 0,
                 plugin_key: "builtin:amp".into(),
                 name: "Taktloft Amp".into(),
                 bypass: false,

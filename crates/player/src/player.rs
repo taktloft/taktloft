@@ -227,6 +227,18 @@ impl Player {
         index: usize,
         info: &plugins::PluginInfo,
     ) -> Result<u64, Error> {
+        self.add_insert_as(tracks, track, index, info, 0)
+    }
+
+    /// [`Player::add_insert`] with the `id` the song knows the insert by (0: a new one).
+    pub(crate) fn add_insert_as(
+        &mut self,
+        tracks: usize,
+        track: usize,
+        index: usize,
+        info: &plugins::PluginInfo,
+        id: u64,
+    ) -> Result<u64, Error> {
         if track != MASTER && !audio::is_bus(track) && track >= tracks {
             return Err(Error::Plugin(format!("the song has no track {track}")));
         }
@@ -237,7 +249,7 @@ impl Player {
         }
         let insert = self
             .inserts
-            .load(track, index, info, rate)
+            .load(track, index, info, rate, id)
             .map_err(Error::Plugin)?;
         self.place(track, index, insert)
     }
@@ -251,6 +263,18 @@ impl Player {
         index: usize,
         settings: AmpSettings,
     ) -> Result<u64, Error> {
+        self.add_amp_as(tracks, track, index, settings, 0)
+    }
+
+    /// [`Player::add_amp`] with the `id` the song knows the insert by (0: a new one).
+    pub(crate) fn add_amp_as(
+        &mut self,
+        tracks: usize,
+        track: usize,
+        index: usize,
+        settings: AmpSettings,
+        id: u64,
+    ) -> Result<u64, Error> {
         if track != MASTER && !audio::is_bus(track) && track >= tracks {
             return Err(Error::Plugin(format!("the song has no track {track}")));
         }
@@ -261,7 +285,7 @@ impl Player {
         }
         let insert = self
             .inserts
-            .load_amp(track, index, settings, rate)
+            .load_amp(track, index, settings, rate, id)
             .map_err(Error::Plugin)?;
         self.place(track, index, insert)
     }

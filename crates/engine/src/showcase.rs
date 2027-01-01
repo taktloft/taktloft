@@ -298,6 +298,7 @@ fn channel(volume_db: f32, pan: f32) -> ChannelMix {
 
 fn amp(preset: &str, [gain, volume_db, bass, middle, treble]: [f32; 5]) -> InsertSpec {
     InsertSpec {
+        id: 0,
         plugin_key: "builtin:amp".into(),
         name: "Taktloft Amp".into(),
         bypass: false,

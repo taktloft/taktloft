@@ -402,6 +402,11 @@ pub enum Op {
         track: Option<Id>,
         inserts: Vec<InsertSpec>,
     },
+    /// Sets settings of the routing (`model::Mixer::routing`) by their keys; `None` removes one.
+    /// Written with [`Document::apply_untracked`].
+    SetRouting {
+        entries: Vec<(String, Option<String>)>,
+    },
     /// Sets what a track plays on; `None` leaves it to the player. Written with
     /// [`Document::apply_untracked`].
     SetSound {
@@ -430,7 +435,10 @@ impl Op {
     pub fn is_mixer(&self) -> bool {
         matches!(
             self,
-            Op::SetChannel { .. } | Op::SetChain { .. } | Op::SetSound { .. }
+            Op::SetChannel { .. }
+                | Op::SetChain { .. }
+                | Op::SetRouting { .. }
+                | Op::SetSound { .. }
         )
     }
 }
@@ -892,6 +900,7 @@ impl Document {
             op @ (Op::SetChannel { .. }
             | Op::SetLevels { .. }
             | Op::SetChain { .. }
+            | Op::SetRouting { .. }
             | Op::SetSound { .. }
             | Op::SetAmp { .. }) => self.perform_sound(op),
             op @ (Op::SetStyle { .. } | Op::SetMeta { .. }) => self.perform_info(op),

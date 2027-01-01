@@ -175,7 +175,7 @@ pub(crate) enum Container {
     Automation,
     Tracks,
     Format,
-    /// The mixer, chains or sounds map (see `mixer.rs`).
+    /// The mixer, chains, sounds or routing map (see `mixer.rs`).
     Mixer,
     /// The stylesheet (see `style.rs`).
     Style,
@@ -196,9 +196,10 @@ pub(crate) fn parse_container_name(name: &str) -> Option<Container> {
         AUTOMATION => return Some(Container::Automation),
         TRACKS => return Some(Container::Tracks),
         FORMAT => return Some(Container::Format),
-        crate::mixer::MIXER | crate::mixer::CHAINS | crate::mixer::SOUNDS => {
-            return Some(Container::Mixer);
-        }
+        crate::mixer::MIXER
+        | crate::mixer::CHAINS
+        | crate::mixer::SOUNDS
+        | crate::mixer::ROUTING => return Some(Container::Mixer),
         crate::style::STYLE => return Some(Container::Style),
         _ => {}
     }

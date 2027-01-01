@@ -12,8 +12,10 @@
 //!                                                        u8 has_amp, [amp]
 //!                                                amp: text preset, u8 m, m × (text name, f32)
 //!                                                     names: gain, volume, bass, middle, treble
+//!                                                then, if there are more bytes: n × u64 insert ID
 //! "sounds"   map   "t:<track id>"             →  binary {u8 v=1, text kind, text plugin key,
 //!                                                        text name, u8 has_state, [32] hash}
+//! "routing"  map   <setting>                  →  string, the setting's value as JSON
 //! ```
 //!
 //! (`text` is a u16 length and UTF-8 bytes; numbers are little-endian.) One value per channel
@@ -40,6 +42,13 @@
 //! add the default one). An older Taktloft skips version 2 chains, so it shows such a song
 //! without inserts but doesn't change them.
 
+//!
+//! **Insert IDs and routing** (issue #922): an insert's ID is behind the chain, where a version
+//! that doesn't know it doesn't look. The routing was one JSON value in the master's chain
+//! before (plugin key `builtin:routing-v1`, by track position); the player still reads that and
+//! writes it here, one entry per setting, by track, bus and insert ID. An older Taktloft shows
+//! such a song without its buses and sends.
+
 use loro::{LoroDoc, LoroValue, ValueOrContainer};
 use model::{AmpSpec, BlobHash, ChannelMix, Id, InsertSpec, Mixer, SoundSpec};
 
@@ -48,6 +57,7 @@ use crate::Error;
 pub(crate) const MIXER: &str = "mixer";
 pub(crate) const CHAINS: &str = "chains";
 pub(crate) const SOUNDS: &str = "sounds";
+pub(crate) const ROUTING: &str = "routing";
 
 const VERSION: u8 = 1;
 /// The version channels are written in (see the module documentation).
@@ -87,6 +97,9 @@ impl Reader<'_> {
     }
     fn u16(&mut self) -> Option<u16> {
         Some(u16::from_le_bytes(self.take(2)?.try_into().ok()?))
+    }
+    fn u64(&mut self) -> Option<u64> {
+        Some(u64::from_le_bytes(self.take(8)?.try_into().ok()?))
     }
     fn f32(&mut self) -> Option<f32> {
         Some(f32::from_le_bytes(self.take(4)?.try_into().ok()?))
@@ -164,6 +177,9 @@ pub(crate) fn encode_chain(inserts: &[InsertSpec]) -> Vec<u8> {
             }
         }
     }
+    for insert in inserts.iter().take(usize::from(u16::MAX)) {
+        out.extend_from_slice(&insert.id.to_le_bytes());
+    }
     out
 }
 
@@ -201,6 +217,7 @@ fn decode_chain(bytes: &[u8]) -> Option<(u8, Vec<InsertSpec>)> {
     let mut inserts = Vec::new();
     for _ in 0..n {
         let mut insert = InsertSpec {
+            id: 0,
             plugin_key: r.text()?,
             name: r.text()?,
             bypass: r.u8()? == 1,
@@ -232,6 +249,9 @@ fn decode_chain(bytes: &[u8]) -> Option<(u8, Vec<InsertSpec>)> {
             insert.amp = Some(amp);
         }
         inserts.push(insert);
+    }
+    for insert in &mut inserts {
+        insert.id = r.u64().unwrap_or(0);
     }
     Some((version, inserts))
 }
@@ -275,7 +295,7 @@ fn decode_sound(bytes: &[u8]) -> Option<SoundSpec> {
 
 // ---- The store ------------------------------------------------------------------------------
 
-/// Reads the three maps. Entries that can't be read (a version from a later app, a damaged
+/// Reads the four maps. Entries that can't be read (a version from a later app, a damaged
 /// value) are skipped.
 pub(crate) fn read_mixer(doc: &LoroDoc) -> Mixer {
     fn entries(doc: &LoroDoc, name: &str) -> Vec<(String, Vec<u8>)> {
@@ -309,6 +329,12 @@ pub(crate) fn read_mixer(doc: &LoroDoc) -> Mixer {
             mixer.sounds.push((track, sound));
         }
     }
+    doc.get_map(ROUTING).for_each(|k, v| {
+        if let ValueOrContainer::Value(LoroValue::String(value)) = v {
+            mixer.routing.push((k.to_string(), value.to_string()));
+        }
+    });
+    mixer.routing.sort();
     mixer.channels.sort_by_key(|e| e.0);
     mixer.chains.sort_by_key(|e| e.0);
     mixer.sounds.sort_by_key(|e| e.0);
@@ -354,6 +380,16 @@ pub(crate) fn write_sound(
     Ok(())
 }
 
+/// Writes one setting of the routing; `None` removes it.
+pub(crate) fn write_route(doc: &LoroDoc, key: &str, value: Option<&str>) -> Result<(), Error> {
+    let map = doc.get_map(ROUTING);
+    match value {
+        Some(value) => map.insert(key, value)?,
+        None => map.delete(key)?,
+    }
+    Ok(())
+}
+
 /// Writes a whole mixer into an empty store.
 pub(crate) fn write_mixer(doc: &LoroDoc, mixer: &Mixer) -> Result<(), Error> {
     for (track, mix) in &mixer.channels {
@@ -371,6 +407,9 @@ pub(crate) fn write_mixer(doc: &LoroDoc, mixer: &Mixer) -> Result<(), Error> {
     }
     for (track, sound) in &mixer.sounds {
         write_sound(doc, *track, Some(sound))?;
+    }
+    for (key, value) in &mixer.routing {
+        write_route(doc, key, Some(value))?;
     }
     Ok(())
 }
@@ -390,6 +429,7 @@ mod tests {
         assert_eq!(decode_channel(&encode_channel(&mix)), Some(mix));
         let chain = vec![
             InsertSpec {
+                id: 7,
                 plugin_key: "clap:x:1".into(),
                 name: "Reverb ä".into(),
                 bypass: true,
@@ -397,6 +437,7 @@ mod tests {
                 amp: None,
             },
             InsertSpec {
+                id: (1 << 53) - 1,
                 plugin_key: "builtin:amp".into(),
                 name: "Taktloft Amp".into(),
                 bypass: false,
@@ -411,6 +452,7 @@ mod tests {
                 }),
             },
             InsertSpec {
+                id: 9,
                 plugin_key: String::new(),
                 name: String::new(),
                 bypass: false,
@@ -437,7 +479,10 @@ mod tests {
         // A knob from a later version is skipped; one that is missing reads as not a number
         // (the player takes the preset's own setting).
         let mut amp_only = chain[1..2].to_vec();
+        amp_only[0].id = 0;
+        // As it was written before inserts had an ID: without the eight bytes at the end.
         let mut bytes = encode_chain(&amp_only);
+        bytes.truncate(bytes.len() - 8);
         // The count of values comes before five (name, value) pairs: 56 bytes.
         let at = bytes.len() - 56 - 1;
         bytes[at] = 6;

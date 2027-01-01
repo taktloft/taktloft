@@ -61,6 +61,15 @@ impl Document {
                     }),
                 ))
             }
+            Op::SetRouting { entries } => {
+                let mut before = Vec::with_capacity(entries.len());
+                for (key, value) in entries {
+                    let old = self.score.mixer.route(&key).map(str::to_string);
+                    mixer::write_route(&self.store, &key, value.as_deref())?;
+                    before.push((key, old));
+                }
+                Ok((None, Action::Op(Op::SetRouting { entries: before })))
+            }
             Op::SetSound { track, sound } => {
                 let before = self.score.mixer.sound(track).cloned();
                 mixer::write_sound(&self.store, track, sound.as_ref())?;

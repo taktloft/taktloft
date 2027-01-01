@@ -184,6 +184,16 @@ impl Engine {
                 });
             }
         }
+        let gone = (current.routing.iter().map(|(key, _)| key)).filter(|key| {
+            mixer.route(key).is_none() && model::Mixer::route_tracks(key).all(|id| live(&Some(id)))
+        });
+        let set = (mixer.routing.iter())
+            .filter(|(key, value)| current.route(key) != Some(value))
+            .map(|(key, value)| (key.clone(), Some(value.clone())));
+        let entries: Vec<_> = gone.map(|key| (key.clone(), None)).chain(set).collect();
+        if !entries.is_empty() {
+            ops.push(Op::SetRouting { entries });
+        }
         for (track, sound) in &mixer.sounds {
             if current.sound(*track) != Some(sound) {
                 ops.push(Op::SetSound {

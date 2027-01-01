@@ -406,7 +406,9 @@ pub(super) fn channels(score: &mut Score, issues: &mut Issues) -> HashMap<Id, Ch
         .iter()
         .any(|(t, chain)| written(*t) && !chain.is_empty());
     let sounds = mixer.sounds.iter().any(|(t, _)| written(Some(*t)));
-    issues.add(ExportIssue::Sounds, chains || sounds);
+    let routing = (mixer.routing.iter())
+        .any(|(key, _)| model::Mixer::route_tracks(key).all(|id| written(Some(id))));
+    issues.add(ExportIssue::Sounds, chains || sounds || routing);
     let master = mixer.channel(None);
     issues.add(
         ExportIssue::MasterVolume,

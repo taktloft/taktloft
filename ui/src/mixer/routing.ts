@@ -290,7 +290,13 @@ export function createRouting(app: AppStore) {
   const setSend = (send: Link, patch: { db?: number; pre?: boolean }) =>
     changeSend(send, (sends, at) => sends[at] && Object.assign(sends[at], patch));
   const removeSend = (send: Link) => changeSend(send, (sends, at) => void sends.splice(at, 1));
-  const free = () => Array.from({ length: 16 }, (_, i) => BUS + i).find((i) => !data().buses.some((b) => b.id === i));
+  /** A place for a new bus: after the others, as the song keeps them in this order. */
+  const free = () => {
+    const used = data().buses.map((b) => b.id);
+    const places = Array.from({ length: 16 }, (_, i) => BUS + i).filter((id) => !used.includes(id));
+    const last = Math.max(BUS - 1, ...used.filter((id) => id < BUS + 16));
+    return places.find((id) => id > last) ?? places[0];
+  };
   function add(text: string, output: boolean) {
     const id = free();
     if (id === undefined) return;

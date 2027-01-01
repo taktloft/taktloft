@@ -97,6 +97,7 @@ fn the_old_settings_file_is_read_and_becomes_a_mixer() {
             metronome_db: 0.0,
         }),
         inserts: vec![SavedInsert {
+            id: 0,
             track: audio::MASTER,
             name: "Limiter".into(),
             key: "vst3:AABB:00000001".into(),
@@ -105,6 +106,7 @@ fn the_old_settings_file_is_read_and_becomes_a_mixer() {
             amp: None,
         }],
         amp_chains: Vec::new(),
+        routing: Default::default(),
         sounds: vec![SavedSound {
             track: 0,
             choice: SoundChoice::SoundFont,
@@ -163,7 +165,7 @@ fn a_plugins_state_is_saved_and_restored_in_both_formats() {
             continue;
         };
         let mut inserts = Inserts::new();
-        let insert = inserts.load(0, 0, info, 48_000).unwrap();
+        let insert = inserts.load(0, 0, info, 48_000, 0).unwrap();
         let id = insert.id;
         inserts.park(insert);
         let saved = inserts.export();
@@ -199,6 +201,8 @@ fn a_new_amp_insert_needs_a_preset_the_amp_has() {
 /// song chose is chosen again. Redo takes them away again.
 #[test]
 fn the_player_follows_the_song_when_an_undo_brings_back_the_sound_and_the_amp() {
+    // The IDs of amps have this bit.
+    const AMP_ID: u64 = (1 << 52) + 7;
     let mut score = score("gp/notes.gp");
     let track = score.tracks[0].id;
     let amp = model::AmpSpec {
@@ -213,6 +217,7 @@ fn the_player_follows_the_song_when_an_undo_brings_back_the_sound_and_the_amp() 
         chains: vec![(
             Some(track),
             vec![model::InsertSpec {
+                id: AMP_ID,
                 plugin_key: crate::AMP_KEY.into(),
                 name: "Taktloft Amp".into(),
                 bypass: false,
@@ -280,6 +285,11 @@ fn the_player_follows_the_song_when_an_undo_brings_back_the_sound_and_the_amp() 
     assert_eq!(session.sound_choices()[0], SoundChoice::SoundFont);
     assert_eq!(back[0]["preset"], "crunch");
     assert_eq!(back[0]["gain"].as_f64().unwrap(), 7.0);
+    let listed: serde_json::Value = serde_json::from_str(&session.inserts_json(&score)).unwrap();
+    assert_eq!(
+        listed["tracks"][0][0]["id"], AMP_ID,
+        "the song names it by this"
+    );
     // Nothing differs now: nothing to do.
     assert!(!session.sync_sounds(&score, &|_| None, &[score.tracks[0].id]));
     assert!(!session.sync_amps(&score, &[Some(score.tracks[0].id)]));

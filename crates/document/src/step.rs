@@ -192,7 +192,7 @@ impl StepKind {
             Op::SetChannel { .. } => StepKind::Volume,
             Op::SetLevels { volume_db, .. } if volume_db.is_none() => StepKind::Pan,
             Op::SetLevels { .. } => StepKind::Volume,
-            Op::SetChain { .. } => StepKind::Inserts,
+            Op::SetChain { .. } | Op::SetRouting { .. } => StepKind::Inserts,
             Op::SetSound { .. } => StepKind::Sound,
             Op::SetAmp { .. } => StepKind::Amp,
             Op::SetStyle { .. } => StepKind::Style,
@@ -403,7 +403,8 @@ impl Touched {
                 Some(track) => self.tracks.push(*track),
                 None => self.master = true,
             },
-            Op::RemoveTempoChange { .. }
+            Op::SetRouting { .. }
+            | Op::RemoveTempoChange { .. }
             | Op::AddAutomationLane { .. }
             | Op::RemoveAutomationLane { .. }
             | Op::SetAutomationPoints { .. }

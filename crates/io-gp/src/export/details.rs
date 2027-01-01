@@ -584,6 +584,7 @@ fn what_the_format_cannot_hold_is_noted() {
             &[
                 |s| {
                     let insert = InsertSpec {
+                        id: 0,
                         plugin_key: "x".to_string(),
                         name: "x".to_string(),
                         bypass: false,

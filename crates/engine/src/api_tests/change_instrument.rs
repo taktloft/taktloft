@@ -414,6 +414,7 @@ fn the_bank_goes_with_the_new_instrument_and_names_stay_the_uis_business() {
 fn mixer_of(track: model::Id, sound: Option<&str>, amp: bool) -> model::Mixer {
     let chain = if amp {
         vec![model::InsertSpec {
+            id: 0,
             plugin_key: "builtin:amp".into(),
             name: "Taktloft Amp".into(),
             bypass: false,

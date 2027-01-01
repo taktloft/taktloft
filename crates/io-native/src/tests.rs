@@ -30,6 +30,7 @@ fn a_file_round_trips_with_its_blobs() {
     doc.apply_untracked(document::Op::SetChain {
         track: None,
         inserts: vec![InsertSpec {
+            id: 0,
             plugin_key: "clap:x".into(),
             name: "X".into(),
             bypass: false,
