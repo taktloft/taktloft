@@ -83,11 +83,14 @@ async function stroke(from, to) {
 }
 /** Between the first two points and at a height of the lane. */
 const between = (part, level) => [spots[0][0] + (spots[1][0] - spots[0][0]) * part, frame.y + frame.height * level];
+/** The middle of a point as it shows now (-1: the last). Asked in one go, and again until it is
+ * there: a redraw makes the points anew, and on a slow machine that comes between two questions. */
+const middle = (index) => poll(() => page.evaluate((index) => {
+  const r = [...document.querySelector(".score-curve")?.querySelectorAll("circle") ?? []].at(index)?.getBoundingClientRect();
+  return r && r.width > 0 ? [r.x + r.width / 2, r.y + r.height / 2] : null;
+}, index), { timeout: 5000, every: 10 });
 /** The third point, which shows elsewhere (louder) after `before`. */
-const third = async () => {
-  const r = await circles.last().boundingBox();
-  return [r.x + r.width / 2, r.y + r.height / 2];
-};
+const third = () => middle(-1);
 
 /** One step that changes two points, done and undone before each edit. */
 const before = () => put([{ ...a, value: -20 }, { ...b, value: -30, shape: "step" }, { ...c, value: 3 }]);
@@ -146,10 +149,10 @@ await put([a, b, c, { bar: 1, offset: [0, 1], value: -40, shape: "linear" }].map
 await until(async () => (await circles.count()) === 4);
 await quiet();
 {
-  const r = await circles.nth(1).boundingBox();
+  const gone = await middle(1);
   late = 500;
   await undo();
-  await stroke([r.x + r.width / 2, r.y + r.height / 2], [r.x + r.width / 2, frame.y + frame.height * 0.3]);
+  await stroke(gone, [gone[0], frame.y + frame.height * 0.3]);
   await page.waitForTimeout(50);
   check("dragging a point that is gone writes nothing", (await song()) === base, await song());
   late = 0;
@@ -167,6 +170,14 @@ await quiet();
     const x = (view.columnX(bar) + view.columns.get(bar).width / 2 - view.x) * view.scale;
     return [canvas.x + x, lane.y + lane.height * level];
   }, [bar, level]);
+  /** The grid lines in the first three bars. The lane asks the engine for them after the score is
+   * drawn; until they are there, a click goes by the grid of the layout before. */
+  const grid = () => page.evaluate(() => {
+    const view = window.taktloft.view;
+    const end = (view.columnX(3) - view.x) * view.scale - 1;
+    return [...document.querySelectorAll(".score-curve")[0].querySelectorAll(".au-grid")].map((e) => Number(e.getAttribute("x1"))).filter((x) => x < end).map((x) => x.toFixed(1)).join(" ");
+  });
+  const baseGrid = await grid();
   const last = async () => (await points()).at(-1).id;
   const edits = {
     "a new point": async () => page.mouse.click(...(await inBar(2, 0.3))),
@@ -195,6 +206,7 @@ await quiet();
           await until(async () => (await shown()) === baseShown);
           await quiet();
         }
+        check(`${command}: the grid is there`, await until(async () => (await grid()) === baseGrid));
         await edit();
         await page.waitForTimeout(50);
         const is = await song();
