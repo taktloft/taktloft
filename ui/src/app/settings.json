@@ -34,7 +34,7 @@
     {"id": "language", "group": "language", "label": "settingsLanguage", "hint": "settingsLanguageHint", "default": "system", "shown": "languageSystem"},
     {"id": "checkUpdates", "group": "updates", "label": "settingsCheckUpdates", "hint": "settingsCheckUpdatesHint", "default": true},
     {"id": "prereleases", "group": "updates", "label": "settingsPrereleases", "hint": "settingsPrereleasesHint", "default": false},
-    {"id": "undoMessage", "group": "undo", "label": "settingsUndoMessage", "hint": "settingsUndoMessageHint", "default": true},
+    {"id": "undoMessage", "group": "undo", "label": "settingsUndoMessage", "hint": "settingsUndoMessageHint", "default": false},
     {"id": "theme", "group": "interface", "label": "settingsTheme", "default": "system", "shown": "themeSystem"},
     {"id": "accent", "group": "interface", "label": "settingsAccent", "hint": "settingsAccentHint", "default": "red", "shown": "accentRed"},
     {"id": "uiSize", "group": "interface", "label": "settingsUiSize", "hint": "settingsUiSizeHint", "default": 100, "unit": "%"},
