@@ -24,11 +24,11 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Strg</kbd>+<kbd>→</kbd> | Den Cursor zum nächsten Takt bewegen ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>↑</kbd> | Den Cursor zur vorigen Spur bewegen, im selben Takt und am selben Schlag ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>↓</kbd> | Den Cursor zur nächsten Spur bewegen, im selben Takt und am selben Schlag ([Mehr](/de/how-to/enter-tab/)) |
-| – | Spur unter der Spur am Cursor hinzufügen: öffnet den Dialog „Spur hinzufügen“ ([Mehr](/how-to/add-a-track/#add-above-or-below-move-and-remove)) |
-| – | Spur über der Spur am Cursor hinzufügen: öffnet den Dialog „Spur hinzufügen“ ([Mehr](/how-to/add-a-track/#add-above-or-below-move-and-remove)) |
-| – | Die Spur am Cursor um einen Platz nach oben verschieben ([Mehr](/how-to/add-a-track/#add-above-or-below-move-and-remove)) |
-| – | Die Spur am Cursor um einen Platz nach unten verschieben ([Mehr](/how-to/add-a-track/#add-above-or-below-move-and-remove)) |
-| – | Die Spur am Cursor entfernen (Rückgängig holt sie zurück) ([Mehr](/how-to/add-a-track/#add-above-or-below-move-and-remove)) |
+| – | Spur unter der Spur am Cursor hinzufügen: öffnet den Dialog „Spur hinzufügen“ ([Mehr](/how-to/add-a-track/#move-insert-and-remove-tracks)) |
+| – | Spur über der Spur am Cursor hinzufügen: öffnet den Dialog „Spur hinzufügen“ ([Mehr](/how-to/add-a-track/#move-insert-and-remove-tracks)) |
+| – | Die Spur am Cursor um einen Platz nach oben verschieben ([Mehr](/how-to/add-a-track/#move-insert-and-remove-tracks)) |
+| – | Die Spur am Cursor um einen Platz nach unten verschieben ([Mehr](/how-to/add-a-track/#move-insert-and-remove-tracks)) |
+| – | Die Spur am Cursor entfernen (Rückgängig holt sie zurück) ([Mehr](/how-to/add-a-track/#move-insert-and-remove-tracks)) |
 | <kbd>Pos1</kbd> | Den Cursor zum ersten Schlag des Takts bewegen ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Ende</kbd> | Den Cursor zum Endplatz des Takts bewegen ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>Pos1</kbd> | Den Cursor zum Anfang des Songs bewegen ([Mehr](/de/how-to/enter-tab/)) |
@@ -129,7 +129,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Strg</kbd>+<kbd>V</kbd> | Einfügen und überschreiben, was dort ist ([Mehr](/de/how-to/copy-and-paste/)) |
 | <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>V</kbd> | Einfügen und das Vorhandene nach rechts schieben ([Mehr](/de/how-to/copy-and-paste/)) |
 | <kbd>Strg</kbd>+<kbd>M</kbd> | Einfügen und mit dem Vorhandenen verschmelzen ([Mehr](/de/how-to/copy-and-paste/)) |
-| <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>M</kbd> | Inhalte einfügen: wählen, was eingefügt wird (Rhythmus, Tonhöhen, Effekte, Dynamik), wiederholen oder Takte füllen, in mehrere Spuren einfügen, Schlagzeug-Instrumente filtern und umbelegen, Tonhöhe oder Bünde beibehalten ([Mehr](/de/how-to/copy-and-paste/)) |
+| <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>M</kbd> | Inhalte einfügen: wählen, was eingefügt wird (Rhythmus, Tonhöhen, Effekte, Dynamik), wiederholen oder Takte füllen, in mehrere Spuren einfügen, Schlagzeug-Instrumente filtern und umbelegen, Tonhöhe oder Bünde beibehalten ([Mehr](/how-to/paste-special/)) |
 | <kbd>Strg</kbd>+<kbd>D</kbd> | Die ausgewählten Takte hinter dem letzten verdoppeln, in allen Spuren ([Mehr](/de/how-to/arrange-sections/)) |
 | <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>D</kbd> | Das Schlagzeug-Raster zeigen und fokussieren ([Mehr](/de/how-to/enter-drums/)) |
 

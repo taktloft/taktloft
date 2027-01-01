@@ -7,7 +7,7 @@ description: Let Taktloft download Surge XT into your plugin folder, or install 
 
 For synthesizers, organs, pianos and other drum kits beyond the built-in sounds, install a VST3
 or CLAP instrument and choose it as the track's sound
-([Instrument plugins](/how-to/choose-a-sound/#instrument-plugins)). Taktloft downloads one free
+([Instrument plugins](/how-to/instrument-plugins/)). Taktloft downloads one free
 synthesizer for you, Surge XT.
 
 ## Surge XT, downloaded by Taktloft
@@ -85,7 +85,7 @@ formats):
 - **Odin 2**, a polyphonic synthesizer.
 
 **Drum plugins** such as EZdrummer, Superior Drummer or Addictive Drums install the same way;
-set them to their General MIDI map ([Drum plugins](/how-to/choose-a-sound/#drum-plugins)).
+set them to their General MIDI map ([Drum plugins](/how-to/instrument-plugins/#drum-plugins)).
 
 Taktloft doesn't bundle these instruments: their licences, names and libraries are the makers'
 to give. Surge XT is downloaded from the Surge team's own release when you ask.

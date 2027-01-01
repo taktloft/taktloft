@@ -8,7 +8,7 @@ description: What Taktloft plays for bends, slides, harmonics, trills, ties and 
 Taktloft plays the techniques you write. This applies to
 [Taktloft Guitar and Taktloft Bass](/how-to/choose-a-sound/) and to the **SoundFont**, the built-in
 collection of sampled instruments. For plugins, see
-[Instrument plugins](/how-to/choose-a-sound/#instrument-plugins).
+[Instrument plugins](/how-to/instrument-plugins/).
 
 ## Bends, slides and vibrato
 

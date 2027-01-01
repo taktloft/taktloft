@@ -56,7 +56,7 @@ high gain or bass), then adjust the knobs:
 Double-click a knob to go back to the value of the preset.
 
 You can remove the amp, or add it to any other track with **Add insert**. To play through a different one,
-see [Use your own amp plugin](/how-to/choose-a-sound/#use-your-own-amp-plugin-nam).
+see [Use your own amp plugin](/how-to/choose-a-sound/#use-your-own-amp-plugin).
 
 ## If a plugin is missing from the list
 

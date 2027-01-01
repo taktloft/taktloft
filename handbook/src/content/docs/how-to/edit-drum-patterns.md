@@ -43,7 +43,7 @@ then leaves everything where it was and tells you.
 
 To add a pattern to the hits that are already there, copy it
 in the score and [merge](/how-to/copy-and-paste/#paste-modes) it. To paste only the kick and snare, use
-[paste special](/how-to/copy-and-paste/#paste-special).
+[paste special](/how-to/paste-special/).
 
 ## Fill and shape
 

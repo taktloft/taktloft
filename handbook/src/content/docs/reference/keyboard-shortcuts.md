@@ -24,11 +24,11 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Ctrl</kbd>+<kbd>→</kbd> | Move the cursor to the next bar ([More](/how-to/enter-tab/#move-the-cursor)) |
 | <kbd>Ctrl</kbd>+<kbd>↑</kbd> | Move the cursor to the previous track, at the same bar and beat ([More](/how-to/enter-tab/#move-the-cursor)) |
 | <kbd>Ctrl</kbd>+<kbd>↓</kbd> | Move the cursor to the next track, at the same bar and beat ([More](/how-to/enter-tab/#move-the-cursor)) |
-| – | Add track below the track at the cursor: opens the Add track dialog ([More](/how-to/add-a-track/#add-above-or-below-move-and-remove)) |
-| – | Add track above the track at the cursor: opens the Add track dialog ([More](/how-to/add-a-track/#add-above-or-below-move-and-remove)) |
-| – | Move the track at the cursor up, one place ([More](/how-to/add-a-track/#add-above-or-below-move-and-remove)) |
-| – | Move the track at the cursor down, one place ([More](/how-to/add-a-track/#add-above-or-below-move-and-remove)) |
-| – | Remove (delete) the track at the cursor (undo brings it back) ([More](/how-to/add-a-track/#add-above-or-below-move-and-remove)) |
+| – | Add track below the track at the cursor: opens the Add track dialog ([More](/how-to/add-a-track/#move-insert-and-remove-tracks)) |
+| – | Add track above the track at the cursor: opens the Add track dialog ([More](/how-to/add-a-track/#move-insert-and-remove-tracks)) |
+| – | Move the track at the cursor up, one place ([More](/how-to/add-a-track/#move-insert-and-remove-tracks)) |
+| – | Move the track at the cursor down, one place ([More](/how-to/add-a-track/#move-insert-and-remove-tracks)) |
+| – | Remove (delete) the track at the cursor (undo brings it back) ([More](/how-to/add-a-track/#move-insert-and-remove-tracks)) |
 | <kbd>Home</kbd> | Move the cursor to the first beat of the bar ([More](/how-to/enter-tab/#move-the-cursor)) |
 | <kbd>End</kbd> | Move the cursor to the end slot of the bar ([More](/how-to/enter-tab/#move-the-cursor)) |
 | <kbd>Ctrl</kbd>+<kbd>Home</kbd> | Move the cursor to the start of the song ([More](/how-to/enter-tab/#move-the-cursor)) |
@@ -129,7 +129,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Ctrl</kbd>+<kbd>V</kbd> | Paste over what is there (overwrite) ([More](/how-to/copy-and-paste/#paste-modes)) |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> | Paste and push what is there to the right (insert) ([More](/how-to/copy-and-paste/#paste-modes)) |
 | <kbd>Ctrl</kbd>+<kbd>M</kbd> | Paste and combine with what is there (merge) ([More](/how-to/copy-and-paste/#paste-modes)) |
-| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> | Paste special: choose what to paste (rhythm, pitches, effects, dynamics), repeat it or fill bars, paste into several tracks, filter and remap drum pieces, keep pitch or frets ([More](/how-to/copy-and-paste/#paste-special)) |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> | Paste special: choose what to paste (rhythm, pitches, effects, dynamics), repeat it or fill bars, paste into several tracks, filter and remap drum pieces, keep pitch or frets ([More](/how-to/paste-special/)) |
 | <kbd>Ctrl</kbd>+<kbd>D</kbd> | Duplicate the selected bars after the last of them, in all tracks ([More](/how-to/arrange-sections/)) |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> | Show the drum grid and focus it ([More](/how-to/enter-drums/)) |
 

@@ -12,4 +12,4 @@ overwrites, and remaps pieces (hi-hat to ride). Between fretted staves of differ
 between strings and keys you can keep the pitch (Taktloft finds strings and frets, and moves
 notes by octaves into range) or the fret shape; notes on strings the target lacks are left out
 with a message instead of landing on strings that don't exist
-([Paste special](/how-to/copy-and-paste/#paste-special)).
+([Paste special](/how-to/paste-special/)).
