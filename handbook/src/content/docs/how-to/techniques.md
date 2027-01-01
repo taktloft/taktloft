@@ -15,14 +15,18 @@ several notes at once, select them first.
 | <kbd>P</kbd> | Palm mute | <kbd>H</kbd> | Hammer-on or pull-off |
 | <kbd>I</kbd> | Let ring | <kbd>S</kbd> | Slide |
 | <kbd>X</kbd> | Dead note | <kbd>B</kbd> | [Bend](/how-to/edit-bends/) |
-| <kbd>G</kbd> | Ghost note | <kbd>A</kbd> | Accent |
+| <kbd>G</kbd> | Ghost note | – | Accent |
 | <kbd>W</kbd> | Vibrato | <kbd>O</kbd> | Harmonic |
 | <kbd>K</kbd> | Tremolo picking | <kbd>Shift</kbd>+<kbd>G</kbd> | [Grace note](/how-to/grace-notes/) |
 
 Tremolo picking and grace notes change the whole beat.
 
-In the [Edit panel](/getting-started/inspector/#the-note-tab) they are in the **Technique** group, the accent
-is under **Marks**. In the **Technique** group, click **▾** for the
+In the [Edit panel](/getting-started/inspector/#the-note-tab) they are in the **Technique** group. The accent
+is under **Marks**. Its key <kbd>A</kbd> [doesn't work at the
+moment](https://github.com/taktloft/taktloft/issues/962), because it opens the
+[automation](/how-to/automation/).
+
+In the **Technique** group, click **▾** for the
 [rarer techniques](/how-to/guitar-techniques/), such as rasgueado.
 
 To find out what each one does to the sound, see [How techniques sound](/reference/techniques/).
