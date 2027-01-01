@@ -170,6 +170,14 @@ await quiet();
     const x = (view.columnX(bar) + view.columns.get(bar).width / 2 - view.x) * view.scale;
     return [canvas.x + x, lane.y + lane.height * level];
   }, [bar, level]);
+  /** The grid lines in the first three bars. The lane asks the engine for them after the score is
+   * drawn; until they are there, a click goes by the grid of the layout before. */
+  const grid = () => page.evaluate(() => {
+    const view = window.taktloft.view;
+    const end = (view.columnX(3) - view.x) * view.scale - 1;
+    return [...document.querySelectorAll(".score-curve")[0].querySelectorAll(".au-grid")].map((e) => Number(e.getAttribute("x1"))).filter((x) => x < end).map((x) => x.toFixed(1)).join(" ");
+  });
+  const baseGrid = await grid();
   const last = async () => (await points()).at(-1).id;
   const edits = {
     "a new point": async () => page.mouse.click(...(await inBar(2, 0.3))),
@@ -198,6 +206,7 @@ await quiet();
           await until(async () => (await shown()) === baseShown);
           await quiet();
         }
+        check(`${command}: the grid is there`, await until(async () => (await grid()) === baseGrid));
         await edit();
         await page.waitForTimeout(50);
         const is = await song();
