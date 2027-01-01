@@ -617,7 +617,9 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
       const active = element?.ownerDocument.activeElement;
       const elsewhere = active?.closest(".tl-panel") && !element?.contains(active);
       dock.hide(id);
-      if (!elsewhere) app.actions.focusScore();
+      // Taking a group away moves the others in the page, which drops the focus.
+      if (elsewhere) (active as HTMLElement).focus({ preventScroll: true });
+      else app.actions.focusScore();
     },
     show(id, focus = false) {
       endFocusLayout();

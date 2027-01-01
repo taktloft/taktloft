@@ -55,6 +55,19 @@ for (const [id, keys] of Object.entries(KEYS)) {
   }
 }
 
+// The focus in another panel stays there when a panel is closed beside it.
+await page.evaluate(() => {
+  window.taktloft.dock.show("mixer", false);
+  window.taktloft.dock.show("inspector", true);
+});
+const held = await page.evaluateHandle(() => document.activeElement);
+await page.keyboard.press("Control+Shift+M");
+await becomes("mixer", false);
+check(
+  "closing the mixer leaves the focus in the Edit panel",
+  await page.evaluate((el) => document.activeElement === el && el.closest(".tl-panel")?.dataset.panel === "inspector", held),
+);
+
 // Open behind another tab: the first press brings it to the front, only the second closes it.
 for (const key of KEYS.mixer) {
   await page.evaluate(() => {
