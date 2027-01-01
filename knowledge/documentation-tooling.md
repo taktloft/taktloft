@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-16
+updated: 2027-01-01
 area: tooling
 ---
 
@@ -17,6 +17,7 @@ translations. **lychee** (MIT/Apache-2.0) checks links, **Vale** (MIT) lints pro
 **Related:** [open-source-licences](open-source-licences.md) (tool licences must fit the policy;
 docs are CC-BY-4.0),
 [ui-tooling](ui-tooling.md) (the UI's npm toolchain),
+[handbook-writing](handbook-writing.md) (how pages are written),
 [github-actions](github-actions.md) (CI on GitHub-hosted runners)
 
 ## Findings
@@ -99,3 +100,4 @@ docs are CC-BY-4.0),
 - 2026-11-11: links to the notes of spike S2
 - 2026-11-16: versions and behaviour of the handbook set up for M1 (Starlight sidebar groups,
   fallback pages, links validator, lychee-action)
+- 2027-01-01: linked to handbook-writing (versions and licences not checked again)

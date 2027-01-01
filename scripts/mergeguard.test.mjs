@@ -164,12 +164,7 @@ test("every commit is signed off by its author, a person (#634)", () => {
   }
 });
 
-test("German handbook pages change only in the translation batch (#634, #407)", () => {
+test("German handbook pages change with a feature (#941)", () => {
   const de = { path: "handbook/src/content/docs/de/how-to/enter-tab.md", added: 3, deleted: 1 };
-  const v = assess({ ...ok, files: [...small, de] });
-  assert.equal(v.ok, false);
-  assert.match(v.blocking.join(), /German handbook pages/);
-  assert.equal(assess({ ...ok, files: [de], body: "Closes #700, part of the translation batch #255" }).ok, true);
-  // Generated pages follow the code, with any feature.
-  assert.equal(assess({ ...ok, files: [{ ...de, path: "handbook/src/content/docs/de/reference/keyboard-shortcuts.md", generated: true }] }).ok, true);
+  assert.equal(assess({ ...ok, files: [...small, de] }).ok, true);
 });

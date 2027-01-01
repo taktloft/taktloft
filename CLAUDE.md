@@ -221,53 +221,34 @@ pushes from the owner's.
   --branch main --limit 3`, `gh run view`) and, if one failed, fix it on a branch like any other change
   (or file an issue if it is more than a small fix).
 
-## Documentation: every user-facing change updates the handbook
+## Documentation: every user-facing change updates the handbook, in English and German
 
-Taktloft is for people who don't know it yet, so the user handbook (`handbook/`, set up at the
-start of M01) is part of every feature. Details in `docs/PLAN.md` §18.1.
+Taktloft is for people who don't know it yet, so the user handbook (`handbook/`) is part of every
+feature. Details in `docs/PLAN.md` §18.1.
 
-- A change that users can see or feel (command, shortcut, setting, behaviour, file format,
-  server API, self-hosting) is not done until the handbook describes it, in the same commit.
-- **How a handbook page is written** (owner, 2026-12-17, #644). Every time you edit a page,
-  check the whole page against these rules, not just your change, and rework it if it breaks
-  one:
-  - **Answers first.** The page opens with what most readers came for (what it is, the
-    common task, the key to press); details, special cases and options come after.
-  - **Say each thing once.** A feature is explained on one page; other pages link there
-    instead of repeating it.
-  - **Only what is.** Describe Taktloft as it is now: no history ("now", "no longer", "since
-    version …", "older versions", "a new version changed …") and nothing it doesn't do. The one
-    exception is a feature on the roadmap: name it briefly and link its issue. History belongs
-    in *What's new* alone.
-  - **Users and developers apart.** User pages are for people who install and use Taktloft;
-    building from source, the code, architecture and how the handbook is made go in the
-    *Developers* section.
-- Reference pages are generated (`tools/docgen`); change the code's metadata, not the
-  generated page.
-- **What's new: one small file per change** (#408). Add `handbook/changes/<issue>-<slug>.md`
-  with the front matter `issue:`, `added:` (today, `YYYY-MM-DD`; add `THH:MM` UTC to order
-  entries of one day) and optionally `area:`, then the entry's text as it should read on the
-  page (no leading `- `), written like the entries on the page. The page
-  `whats-new/index.md` is not in the repository (git-ignored): every handbook build writes it
-  (`scripts/whats-new.mjs`, #665) from the entries and the release tags, so never edit or read
-  it, and never move, rename or delete an entry when releasing. A fragment counts as a handbook
-  change for the `Docs:` trailer check. Publishing a release in GitHub is all a release needs
-  for the page: the new version becomes its first section.
-- **A feature changes the English handbook only** (#407). Don't edit the German pages
-  (`handbook/src/content/docs/de/`) with a feature, and don't ask for German in the `Docs:`
-  trailer: they are brought up to date in one batch before 1.0 (M09, #255). Each German page's
-  `source:` front matter line names the commit of the English page it follows; `docgen check`
-  lists German pages that are missing or behind, with the English commits since (information in
-  `build.sh check`; `--strict` fails on gaps, for release builds). After translating a page,
-  `cargo run -p docgen -- mark <page>` records the new source. The app's messages
-  (`ui/messages/de.json`) are separate: see the last bullet of this section.
+- **Use the `handbook` skill** (`.claude/skills/handbook/`) before you touch a handbook page, a
+  What's new entry or a German app text. It holds the writing rules (#942): who the reader is,
+  page types, steps, sentences, words, and how the German text is written. They apply to the
+  **whole page** you edit, not only to your change.
+- **A change that users can see or feel** (command, shortcut, setting, behaviour, file format,
+  server API, self-hosting) is not done until the handbook describes it **in both languages, in
+  the same pull request** (owner, 2027-01-01, #941). Search the handbook for the old behaviour and
+  correct every place.
+  - The German page is written from the finished English one, not translated word by word. Then
+    `cargo run -p docgen -- mark <page>` records which English version it follows, and
+    `docgen check` lists pages that are missing or behind.
+  - Until #944 closes, the German pages are being written new: a feature changes the English page
+    only, unless its German page is already rewritten.
+- **App texts:** every user-visible string goes through the message catalog (`ui/messages/`,
+  Paraglide), in English and German, in the same pull request. The handbook names things exactly
+  as the catalog does; the German words are in `knowledge/german-music-terminology.md`.
+- **Generated reference pages** (`tools/docgen`): change the code's metadata, not the page.
+- **What's new: one small file per change** (#408), in English only:
+  `handbook/changes/<issue>-<slug>.md`, format in `handbook/README.md`. Never edit or read the
+  page `whats-new/index.md` (every build writes it, #665), and never move, rename or delete an
+  entry when releasing. An entry counts as a handbook change for the `Docs:` trailer check.
 - If a user-facing change really needs no docs, say why in a commit trailer:
   `Docs: none needed (<reason>)`.
-- Never leave the handbook describing old behaviour: when you change behaviour, search the
-  handbook for the old one.
-- No hard-coded user-visible text in the app: every string goes through the message catalog
-  (`ui/messages/`, Paraglide; English is the source; German is required from 1.0). Write English first; add German when
-  you can, but never block on it before 1.0.
 
 ## Knowledge vault: update it whenever you do research
 
@@ -325,7 +306,7 @@ gets a row here. `guard` is the merge guard (`scripts/mergeguard.mjs`), `check` 
 | Pull request closes an issue that has a "Done when" | guard |
 | `owner-approved` for risky paths, `unsafe`, over 800 lines | guard; `unsafe.yml` (#683) |
 | Sign-off and author are the operator, not the agent | guard; DCO app (trailer present) |
-| German pages only in the translation batch (#255) | guard |
+| German pages and app texts complete and up to date | check `docgen` (lists gaps; fails on them from #944 on) |
 | Only through pull requests, squash, no force-push to `main` | ruleset "Protect main" |
 | No corpus file names in changes (local only) | check `corpusnames` |
 | SPDX lines | check `reuse` |
@@ -343,5 +324,5 @@ first and the issue workflow, mock-ups, issues as ground truth, seeing the pull 
 through, the verifier, never setting `owner-approved`, releases, no force-push to branches,
 the product name, corpus track and section names and screenshots, no personal names in new
 copyright lines, a property for a touched invariant, `build.sh`/`build.ps1` in step, how
-handbook pages are written, the message catalog, the knowledge vault (a hook reminds), the
+handbook pages are written (`scripts/prose.mjs` counts what can be counted), the message catalog, the knowledge vault (a hook reminds), the
 nightly run.

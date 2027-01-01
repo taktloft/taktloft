@@ -44,7 +44,8 @@ you checked and how sure you are.
      (file:line, test name, CI job);
    - each confirmed assumption: does the change follow it, and does it still look right?
    - CLAUDE.md rules the change touches: issue first, handbook and `handbook/changes/` for
-     user-facing changes (or a `Docs:` trailer), messages through `ui/messages/`, SPDX lines in
+     user-facing changes (or a `Docs:` trailer), handbook pages by the `handbook` skill and in both
+     languages, messages through `ui/messages/`, SPDX lines in
      new files, no private material, file size limits, UI changes with three mock-ups and the
      owner's choice in the issue, edge cases in `ui/scripts/edges.mjs`;
    - risks the author may have missed: behaviour changed elsewhere, tests weakened or

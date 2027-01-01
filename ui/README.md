@@ -71,14 +71,10 @@ Two panels that need the same thing don't import each other: the shared part mov
 
 ### German glossary for translators
 
-Use the music terms German guitarists use; the full table with sources is in
-[`knowledge/german-music-terminology.md`](../knowledge/german-music-terminology.md). Short form:
-Dead Note (gedämpfte Note, never "Tote Note"), Ghost Note, Palm Mute, Ausklingen lassen,
-Bending, Slide, Tapping, Flageolett (natürlich, künstlich), Pinch Harmonic, Haltebogen (tie),
-Punktierung (dot), Triole and N-tole (tuplet), Pause (rest), Takt, Schlag (beat), Taktart,
-Tonart, Notensystem (staff), Partitur (score), Volta (alternate ending), Zur Coda, Akkorddiagramm,
-Einzähler, Spur, Stimme, Stimmung, Kapodaster. The handbook must name buttons exactly as the
-catalog does.
+Use the words German band musicians use. The list with sources is in
+[`knowledge/german-music-terminology.md`](../knowledge/german-music-terminology.md); where
+`messages/de.json` still has an older word, #944 changes it. The handbook must name buttons
+exactly as the catalog does.
 
 ## Scripts (Chromium via Playwright)
 

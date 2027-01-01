@@ -15,7 +15,7 @@ Closes #
 
 ## Handbook
 
-<!-- A change users can see or feel: the English handbook describes it, with a `handbook/changes/<issue>-<slug>.md` file. Otherwise say why none is needed (`Docs: none needed (<reason>)` in a commit trailer). -->
+<!-- A change users can see or feel: the handbook describes it in English and German, with a `handbook/changes/<issue>-<slug>.md` file. Otherwise say why none is needed (`Docs: none needed (<reason>)` in a commit trailer). -->
 
 ## Checklist
 
