@@ -601,3 +601,37 @@ fn an_edit_in_a_bar_that_the_other_deleted_is_reported() {
         assert_eq!(report.lost_here, lost_here);
     }
 }
+
+/// The autosave's first snapshot is taken on another thread while the song can already be
+/// edited (#939).
+#[test]
+fn the_read_model_has_every_edit_made_while_another_thread_takes_snapshots() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    let mut doc = Document::from_score(fixture()).unwrap();
+    let (mut first, mut second) = (doc.score().tracks[0].id, doc.score().tracks[1].id);
+    let handle = doc.store_handle();
+    let done = AtomicBool::new(false);
+    let missed = std::thread::scope(|scope| {
+        scope.spawn(|| {
+            while !done.load(Ordering::Relaxed) {
+                handle.snapshot().unwrap();
+                // Lets the edits have their turn, too.
+                std::thread::sleep(std::time::Duration::from_micros(50));
+            }
+        });
+        let mut missed = 0;
+        for _ in 0..5000 {
+            let moved = doc.apply(Op::MoveTrack {
+                track: second,
+                before: Some(first),
+            });
+            missed += usize::from(moved.is_err() || doc.score().tracks[0].id != second);
+            (first, second) = (second, first);
+        }
+        done.store(true, Ordering::Relaxed);
+        missed
+    });
+    assert_eq!(missed, 0);
+    assert_read_model_is_current(&doc);
+}

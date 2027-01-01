@@ -3,6 +3,8 @@
 
 //! The store without a read model: `Store`, for the autosave's thread.
 
+use std::sync::{Arc, Mutex, PoisonError};
+
 use crate::{Document, Error, check_level};
 use loro::{ExportMode, LoroDoc};
 
@@ -11,6 +13,8 @@ use loro::{ExportMode, LoroDoc};
 /// the document that is being edited.
 pub struct Store {
     store: LoroDoc,
+    /// The document's, if this shares its store (`Document::turn`).
+    turn: Arc<Mutex<()>>,
 }
 
 impl Store {
@@ -18,7 +22,10 @@ impl Store {
     pub fn from_snapshot(snapshot: &[u8]) -> Result<Store, Error> {
         let store = LoroDoc::from_snapshot(snapshot)?;
         check_level(&store)?;
-        Ok(Store { store })
+        Ok(Store {
+            store,
+            turn: Arc::default(),
+        })
     }
 
     /// Merges updates from [`Document::take_updates`].
@@ -29,17 +36,19 @@ impl Store {
 
     /// The whole store with its history, like [`Document::snapshot`].
     pub fn snapshot(&self) -> Result<Vec<u8>, Error> {
+        let _turn = self.turn.lock().unwrap_or_else(PoisonError::into_inner);
         Ok(self.store.export(ExportMode::Snapshot)?)
     }
 }
 
 impl Document {
     /// A handle on this document's store that another thread can export a snapshot from (it
-    /// shares the store: the export waits for a moment where nothing is being written). The
+    /// shares the store: an export and an edit wait for each other). The
     /// autosave takes its first snapshot this way, so that opening a song doesn't wait for it.
     pub fn store_handle(&self) -> Store {
         Store {
             store: self.store.clone(),
+            turn: self.turn.clone(),
         }
     }
 }

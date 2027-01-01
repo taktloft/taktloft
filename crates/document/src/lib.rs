@@ -34,7 +34,7 @@
 //! down.
 
 use std::collections::{BTreeMap, HashMap};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use loro::{ExportMode, LoroDoc, Subscription, VersionVector};
 use model::{Bar, Beat, Id, IdGen, Score, Staff};
@@ -158,6 +158,11 @@ pub enum Change {
 /// One replica of a score.
 pub struct Document {
     store: LoroDoc,
+    /// Held from an edit's first write until the read model has it, and by another thread's
+    /// export ([`Document::store_handle`]). An export commits what has been written so far and
+    /// then reports the change on its own thread: without taking turns, that can be after
+    /// `refresh` has looked, and the edit would be missing from the read model (#939).
+    turn: Arc<Mutex<()>>,
     score: Score,
     /// Master bar ID → index in `score.master_bars`.
     bar_index: HashMap<Id, usize>,
@@ -258,6 +263,7 @@ impl Document {
             ids: IdGen::new(store.peer_id()),
             bar_index: schema::index_master_bars(&score.master_bars),
             store,
+            turn: Arc::default(),
             score,
             undo_steps: Vec::new(),
             steps_recorded: 0,
@@ -450,6 +456,8 @@ impl Document {
     /// Performs one action, commits it and brings the read model up to date, so that the
     /// next action sees its effect.
     fn perform_and_refresh(&mut self, action: Action) -> Result<(Option<Id>, Action), Error> {
+        let turn = self.turn.clone();
+        let _turn = turn.lock().unwrap_or_else(PoisonError::into_inner);
         self.ensure_format_level()?;
         let outcome = self.perform(action)?;
         self.store.commit();
@@ -716,6 +724,8 @@ impl Document {
     /// other; where one changed a beat the other deleted, the change is gone (see
     /// [`Override`]). Empty when the sender had seen everything here.
     pub fn apply_updates(&mut self, updates: &[u8]) -> Result<Vec<Override>, Error> {
+        let turn = self.turn.clone();
+        let _turn = turn.lock().unwrap_or_else(PoisonError::into_inner);
         let before = self.before_merge();
         self.store.import(updates)?;
         // The read model still shows the state before the merge here; the overrides are
