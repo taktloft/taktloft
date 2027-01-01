@@ -171,6 +171,28 @@ await reaches("a removed plugin comes back with its knobs", "effect", "0.5 5");
 await key("Control+z");
 await reaches("... and the step before still sets one back", "effect", "0.5 0");
 
+// The same when another song was open in between: the song itself has the knobs by then.
+noted = await turned("another turn is a step", ["Gain"]);
+await open();
+await noted();
+const before = await until(async () => at("effect"), (v) => v !== "0.5 0");
+await row.hover();
+await row.locator(".rack-remove").click();
+await until(steps, (l) => l[0].kind === "inserts");
+const active = () => page.evaluate(() => document.querySelector("#song-tabs [aria-selected=true]")?.dataset.song);
+const first = await active();
+await page.locator("#new-song").click();
+await until(active, (id) => id !== first);
+await page.locator(`#song-tabs [data-song="${first}"]`).click();
+await until(active, (id) => id === first);
+await page.evaluate(() => window.taktloft.view.settled());
+rmSync(join(knobs, "effect"));
+await page.evaluate(() => window.taktloft.app.actions.focusScore());
+await key("Control+z");
+await page.evaluate(() => window.taktloft.app.actions.togglePlay());
+await reaches("a removed plugin comes back with its knobs after another song", "effect", before);
+await page.evaluate(() => window.taktloft.app.actions.togglePlay());
+
 // ---- An instrument --------------------------------------------------------------------------------
 const sounds = await page.evaluate(() => fetch("api/sounds").then((r) => r.json()));
 const synth = sounds.instruments.find((p) => p.name === "Taktloft Test Knob Synth");
