@@ -20,6 +20,8 @@ plays.
 5. Click **M** (mute) to silence a track.
 6. Press <kbd>Ctrl</kbd>+<kbd>S</kbd>. The mix is saved with the song.
 
+A Guitar Pro file opens with its own volume and pan. To keep your changes, save it as a Taktloft song.
+
 If a number above a meter comes close to 0, lower the faders. Above that the sound can distort.
 
 ## A channel
@@ -82,7 +84,9 @@ With the keyboard:
 | <kbd>Home</kbd>, <kbd>End</kbd> | +10 dB, silence | |
 | <kbd>Delete</kbd> | | Centre |
 
-An **A** on a control means that [automation](/how-to/automation/) changes it while the song plays.
+An **A** on a control means that [automation](/how-to/automation/) changes it while the song plays. The
+fader then makes the whole track louder or softer on top of that. Automated pan replaces the position of
+the knob.
 
 ## Level meters
 
