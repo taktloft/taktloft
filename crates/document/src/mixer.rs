@@ -385,8 +385,7 @@ pub(crate) fn write_route(doc: &LoroDoc, key: &str, value: Option<&str>) -> Resu
     let map = doc.get_map(ROUTING);
     match value {
         Some(value) => map.insert(key, value)?,
-        None if map.get(key).is_some() => map.delete(key)?,
-        None => {}
+        None => map.delete(key)?,
     }
     Ok(())
 }
