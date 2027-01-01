@@ -21,7 +21,7 @@ use crate::{Document, patch};
 
 /// Something a step can change. An object's own key (`Track`, `Beat`, …) is for its coming and
 /// going: whoever changes something in it relies on it.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 enum Key {
     /// The order of the bars, and of the tracks.
     BarOrder,
@@ -70,6 +70,8 @@ enum Key {
     Pan(Option<Id>),
     Chain(Option<Id>),
     Amp(Option<Id>, u16),
+    /// A setting of the routing, by its key.
+    Route(String),
     Sound(Id),
     Meta(MetaField),
     Style(StyleField),
@@ -716,6 +718,11 @@ impl Footprint {
             Op::SetChain { track, .. } => {
                 self.channel(*track);
                 self.change(Key::Chain(*track));
+            }
+            Op::SetRouting { entries } => {
+                for (key, _) in entries {
+                    self.change(Key::Route(key.clone()));
+                }
             }
             Op::SetSound { track, .. } => {
                 self.rely(Key::Track(*track));

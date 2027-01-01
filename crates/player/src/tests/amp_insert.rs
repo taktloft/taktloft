@@ -276,6 +276,7 @@ fn old_sound_choices_become_the_amp_insert() {
         score.tracks.iter().position(|t| t.name == "Bass").unwrap(),
     );
     let reverb = |track| SavedInsert {
+        id: 0,
         track,
         name: "Reverb".into(),
         key: "clap:reverb:1".into(),
@@ -330,6 +331,7 @@ fn old_sound_choices_become_the_amp_insert() {
         chains: vec![(
             Some(id(guitar)),
             vec![model::InsertSpec {
+                id: 0,
                 plugin_key: "clap:reverb:1".into(),
                 name: "Reverb".into(),
                 bypass: false,
@@ -367,6 +369,7 @@ fn amp_settings_round_trip_through_the_song() {
     };
     let song = SavedSong {
         inserts: vec![SavedInsert {
+            id: 0,
             track: 1,
             name: crate::AMP_NAME.into(),
             key: crate::AMP_KEY.into(),

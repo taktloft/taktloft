@@ -56,12 +56,22 @@ use crate::SoundChoice;
 use crate::ampinsert::{AMP_FORMAT, AMP_KEY, AMP_NAME, AmpHandle, AmpSettings};
 use crate::saved::{SavedInsert, SavedSound};
 
-/// Ids of built-in amp inserts start here, far above the plugin host's.
-const FIRST_AMP_ID: u64 = 1 << 40;
+/// IDs of built-in amps have this bit, those of plugins don't; all are below 2^53, which a
+/// number in the UI holds exactly. Songs keep them (#922), so they are drawn at random: no two
+/// inserts of a song get the same, whenever they were added.
+const FIRST_AMP_ID: u64 = 1 << 52;
+
+/// A new ID for an insert: the built-in amp or a plugin.
+pub(crate) fn new_id(amp: bool) -> u64 {
+    use std::hash::{BuildHasher, RandomState};
+    let random = RandomState::new().hash_one(0u64) % FIRST_AMP_ID;
+    if amp { random | FIRST_AMP_ID } else { random }
+}
 
 /// What the plugin host thread is asked to do.
 enum Request {
     Load {
+        id: u64,
         info: PluginInfo,
         rate: f64,
         reply: Sender<Result<Loaded, String>>,
@@ -144,9 +154,10 @@ impl Host {
             .is_some_and(|requests| requests.send(request).is_ok())
     }
 
-    fn load(&self, info: &PluginInfo, rate: f64) -> Result<Loaded, String> {
+    fn load(&self, id: u64, info: &PluginInfo, rate: f64) -> Result<Loaded, String> {
         let (reply, answer) = channel();
         let sent = self.send(Request::Load {
+            id,
             info: info.clone(),
             rate,
             reply,
@@ -220,7 +231,6 @@ struct HostState {
     main_loop: MainLoop,
     ids: Vec<u64>,
     plugins: Vec<Plugin>,
-    next_id: u64,
 }
 
 impl HostState {
@@ -230,15 +240,18 @@ impl HostState {
 
     fn handle(&mut self, request: Request) {
         match request {
-            Request::Load { info, rate, reply } => {
+            Request::Load {
+                id,
+                info,
+                rate,
+                reply,
+            } => {
                 let setup = AudioSetup {
                     sample_rate: rate,
                     max_frames: MAX_BLOCK as u32,
                 };
                 let result = Plugin::load(&info, &host_info(), setup)
                     .map(|(plugin, processor)| {
-                        let id = self.next_id;
-                        self.next_id += 1;
                         let loaded = Loaded {
                             sidechain: processor.has_sidechain(),
                             id,
@@ -315,7 +328,6 @@ fn host_thread(receiver: Receiver<Request>) {
         main_loop: MainLoop::new(),
         ids: Vec::new(),
         plugins: Vec::new(),
-        next_id: 1,
     };
     loop {
         if state.plugins.is_empty() {
@@ -421,7 +433,6 @@ pub struct Inserts {
     rate: Option<u32>,
     /// Inserts removed from the running graph that haven't come back yet.
     leaving: Vec<u64>,
-    next_amp: u64,
 }
 
 impl Default for Inserts {
@@ -442,7 +453,6 @@ impl Inserts {
             instruments: BTreeMap::new(),
             rate: None,
             leaving: Vec::new(),
-            next_amp: FIRST_AMP_ID,
         }
     }
 
@@ -517,6 +527,7 @@ impl Inserts {
             .flat_map(|track| self.chains[&track].iter().map(move |e| (track, e)))
             .filter(|(_, e)| only.is_none_or(|id| e.id == id))
             .map(|(track, e)| SavedInsert {
+                id: e.id,
                 track,
                 name: e.name.clone(),
                 key: e.key(),
@@ -616,7 +627,8 @@ impl Inserts {
     ) -> Result<u64, String> {
         self.remove_instrument(track);
         self.rate = Some(rate);
-        let loaded = self.host().load(info, f64::from(rate))?;
+        let id = self.free_id(0, false);
+        let loaded = self.host().load(id, info, f64::from(rate))?;
         self.instruments.insert(
             track,
             Entry {
@@ -697,6 +709,18 @@ impl Inserts {
     }
 
     /// Where insert `id` is: its track and position in the chain.
+    /// `wanted` if it is an ID of its kind (an amp's or a plugin's) and not taken, else a new one.
+    fn free_id(&self, wanted: u64, amp: bool) -> u64 {
+        let free = |id: u64| {
+            id != 0 && id < 2 * FIRST_AMP_ID && (id >= FIRST_AMP_ID) == amp && !self.has(id)
+        };
+        let mut id = wanted;
+        while !free(id) {
+            id = new_id(amp);
+        }
+        id
+    }
+
     pub fn find(&self, id: u64) -> Option<(usize, usize)> {
         self.chains
             .iter()
@@ -704,19 +728,22 @@ impl Inserts {
     }
 
     /// Loads `info` for `rate` and returns the insert (still to be put in a graph, or parked
-    /// by [`Inserts::park_new`]) and its place at `index` in the chain of `track`.
+    /// by [`Inserts::park_new`]) and its place at `index` in the chain of `track`. `id` is the
+    /// one the song knows it by, 0 for a new insert.
     pub(crate) fn load(
         &mut self,
         track: usize,
         index: usize,
         info: &PluginInfo,
         rate: u32,
+        id: u64,
     ) -> Result<Insert, String> {
         if self.len(track) >= MAX_INSERTS {
             return Err(format!("at most {MAX_INSERTS} inserts per track"));
         }
         self.rate = Some(rate);
-        let loaded = self.host().load(info, f64::from(rate))?;
+        let id = self.free_id(id, false);
+        let loaded = self.host().load(id, info, f64::from(rate))?;
         let mono_outputs = loaded.processor.mono_outputs();
         let mut insert = Insert::new(loaded.id, loaded.processor);
         insert.latency = loaded.latency;
@@ -742,36 +769,21 @@ impl Inserts {
     }
 
     /// Makes a built-in amp with `settings` for `rate` and returns the insert (still to be put
-    /// in a graph, or parked) at `index` in the chain of `track`.
+    /// in a graph, or parked) at `index` in the chain of `track`; `id` as in [`Inserts::load`].
     pub(crate) fn load_amp(
         &mut self,
         track: usize,
         index: usize,
         settings: AmpSettings,
         rate: u32,
-    ) -> Result<Insert, String> {
-        self.load_amp_as(track, index, settings, rate, None)
-    }
-
-    /// [`Inserts::load_amp`], keeping the id `keep` of an amp being built again (the UI
-    /// knows it by that id).
-    fn load_amp_as(
-        &mut self,
-        track: usize,
-        index: usize,
-        settings: AmpSettings,
-        rate: u32,
-        keep: Option<u64>,
+        id: u64,
     ) -> Result<Insert, String> {
         if self.len(track) >= MAX_INSERTS {
             return Err(format!("at most {MAX_INSERTS} inserts per track"));
         }
         self.rate = Some(rate);
         let (handle, processor) = AmpHandle::new(settings, rate, is_bus(track) || track == MASTER)?;
-        let id = keep.unwrap_or_else(|| {
-            self.next_amp += 1;
-            self.next_amp - 1
-        });
+        let id = self.free_id(id, true);
         let mut insert = Insert::new(id, Box::new(processor));
         insert.latency = handle.latency() as u32;
         let chain = self.chains.entry(track).or_default();
@@ -1045,9 +1057,9 @@ impl Inserts {
                 self.release(entry.id, entry.parked);
                 let bypass = entry.bypass.load(Relaxed);
                 let loaded = match &entry.source {
-                    Source::Plugin(info) => self.load(track, usize::MAX, info, rate),
+                    Source::Plugin(info) => self.load(track, usize::MAX, info, rate, entry.id),
                     Source::Amp(handle) => {
-                        self.load_amp_as(track, usize::MAX, handle.settings(), rate, Some(entry.id))
+                        self.load_amp(track, usize::MAX, handle.settings(), rate, entry.id)
                     }
                 };
                 if let Ok(insert) = loaded {

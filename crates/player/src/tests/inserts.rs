@@ -113,7 +113,7 @@ fn the_inserts_go_with_their_tracks_when_tracks_change_places() {
     ];
     for (track, preset) in presets.into_iter().enumerate() {
         let insert = inserts
-            .load_amp(track, usize::MAX, AmpSettings::preset(preset), 48_000)
+            .load_amp(track, usize::MAX, AmpSettings::preset(preset), 48_000, 0)
             .unwrap();
         inserts.park(insert);
     }
@@ -123,6 +123,7 @@ fn the_inserts_go_with_their_tracks_when_tracks_change_places() {
             usize::MAX,
             AmpSettings::preset(amp::Preset::Bass),
             48_000,
+            0,
         )
         .unwrap();
     inserts.park(insert);
@@ -161,7 +162,7 @@ fn an_amp_on_a_bus_or_the_master_tells_the_graph_its_delay() {
     let mut inserts = Inserts::new();
     let mut reported = |channel| {
         let amp = AmpSettings::preset(amp::Preset::Crunch);
-        let insert = inserts.load_amp(channel, 0, amp, 48_000).unwrap();
+        let insert = inserts.load_amp(channel, 0, amp, 48_000, 0).unwrap();
         let frames = insert.processor.latency_frames();
         (frames, insert.latency, inserts.latency(channel))
     };

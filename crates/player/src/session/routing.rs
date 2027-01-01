@@ -1,21 +1,22 @@
 // SPDX-FileCopyrightText: 2026 Taktloft contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Routing lives with the song. Bus chains use the same state blobs as track
-//! inserts. Convert runtime insert IDs to stable chain positions on save.
+//! Routing lives with the song, one entry per setting ([`stored`]). Bus chains use the same
+//! state blobs as track inserts.
 use super::Session;
 use crate::MixUpdate;
 use crate::saved::SavedInsert;
 use audio::{BUS_BASE, BUS_COUNT, MASTER, is_bus};
 use serde::{Deserialize, Serialize};
-mod returning;
-pub(super) use returning::Removed;
+mod stored;
 
+/// Where a song from before #922 holds its routing: as the state of this insert of the master,
+/// by the position of tracks and inserts.
 const META: &str = "builtin:routing-v1";
 const BUS: &str = "builtin:bus/";
 const MAIN: usize = BUS_BASE - 1;
-#[derive(Clone, Debug, Serialize, Deserialize, Default)]
-pub(super) struct Console {
+#[derive(Clone, Debug, Serialize, Deserialize, Default, PartialEq)]
+pub(crate) struct Console {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     parameters: Vec<ParameterLane>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -27,7 +28,7 @@ pub(super) struct Console {
     buses: Vec<Bus>,
     sends: Vec<Link>,
 }
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 struct StripStyle {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     rank: Option<usize>,
@@ -504,6 +505,7 @@ impl Session {
             }
         }
         self.player()?.set_drums(&new.drums);
+        new.sort();
         self.console = new;
         Ok(())
     }
@@ -623,50 +625,23 @@ impl Session {
             }
         }
     }
-    pub(super) fn pack_console(&self, inserts: &mut Vec<SavedInsert>) {
-        let mut stored = self.console.clone();
-        if let Some(p) = &self.player {
-            for a in &mut stored.parameters {
-                if let Some(id) = a.insert {
-                    a.insert = Some(p.inserts().find(id).map_or(u64::MAX, |(_, i)| i as u64));
-                }
-            }
-            for a in &mut stored.sends {
-                if let Some(id) = a.key {
-                    a.key = Some(p.inserts().find(id).map_or(u64::MAX, |(_, i)| i as u64));
-                }
-            }
-        }
+    /// The inserts of the buses go into the master's chain, where the song holds them.
+    pub(super) fn pack_bus_inserts(inserts: &mut [SavedInsert]) {
         for i in inserts.iter_mut().filter(|i| is_bus(i.track)) {
             i.key = format!("{BUS}{}/{}", i.track, i.key);
             i.track = MASTER;
         }
-        if !stored.parameters.is_empty()
-            || !stored.drums.is_empty()
-            || !stored.styles.is_empty()
-            || !stored.inputs.is_empty()
-            || !stored.buses.is_empty()
-            || !stored.sends.is_empty()
-        {
-            inserts.push(SavedInsert {
-                track: MASTER,
-                name: "Mixer routing".into(),
-                key: META.into(),
-                bypass: false,
-                state: Some(stored.json().into_bytes()),
-                amp: None,
-            });
-        }
     }
-    pub(super) fn unpack_console(&mut self, inserts: &mut Vec<SavedInsert>) {
+    /// The other way round. If the song holds its routing in the old way, that is the answer,
+    /// with the inserts it names by their position.
+    pub(super) fn unpack_bus_inserts(inserts: &mut Vec<SavedInsert>) -> Option<Console> {
+        let mut old = None;
         inserts.retain_mut(|i| {
             if i.track != MASTER {
                 return true;
             }
             if i.key == META {
-                if let Some(data) = &i.state {
-                    self.console = serde_json::from_slice(data).unwrap_or_default();
-                }
+                old = (i.state.as_deref()).and_then(|data| serde_json::from_slice(data).ok());
                 return false;
             }
             if let Some((id, key)) = i.key.strip_prefix(BUS).and_then(|k| k.split_once('/'))
@@ -678,39 +653,36 @@ impl Session {
             }
             true
         });
+        old
     }
-    pub(super) fn connect_console(&mut self, restored: &[(usize, Option<u64>)]) {
-        let mut c = std::mem::take(&mut self.console);
-        if c.parameters.is_empty()
-            && c.inputs.is_empty()
-            && c.drums.is_empty()
-            && c.styles.is_empty()
-            && c.buses.is_empty()
-            && c.sends.is_empty()
-        {
+    /// Takes the routing of an opened song over, without what names an insert that couldn't be
+    /// loaded. `old`: it names inserts by their position among `restored`.
+    pub(super) fn connect_console(
+        &mut self,
+        mut c: Console,
+        old: bool,
+        restored: &[(usize, Option<u64>)],
+    ) {
+        if c == Console::default() {
             return;
         }
-        c.parameters.retain_mut(|a| {
-            if let Some(pos) = a.insert {
-                a.insert = restored
-                    .iter()
-                    .filter(|(t, _)| *t == a.track)
-                    .nth(pos as usize)
-                    .and_then(|x| x.1);
-                return a.insert.is_some();
+        let find = |named: u64, on: usize| {
+            let mut on = restored.iter().filter(|(track, _)| *track == on);
+            if old {
+                on.nth(usize::try_from(named).ok()?)?.1
+            } else {
+                on.find_map(|(_, id)| id.filter(|id| *id == named))
             }
-            true
+        };
+        c.parameters.retain_mut(|a| {
+            let Some(named) = a.insert else { return true };
+            a.insert = find(named, channel(a.track));
+            a.insert.is_some()
         });
         c.sends.retain_mut(|a| {
-            if let Some(position) = a.key {
-                a.key = restored
-                    .iter()
-                    .filter(|(track, _)| *track == channel(a.to))
-                    .nth(position as usize)
-                    .and_then(|x| x.1);
-                return a.key.is_some();
-            }
-            true
+            let Some(named) = a.key else { return true };
+            a.key = find(named, channel(a.to));
+            a.key.is_some()
         });
         if let Err(e) = self.apply_console(c.clone()) {
             self.missing.push(format!("Routing: {e}"));

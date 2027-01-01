@@ -52,6 +52,7 @@ fn document() -> Document {
     document.apply(add).unwrap();
     let track = document.score().tracks[0].id;
     let insert = InsertSpec {
+        id: 0,
         plugin_key: "builtin:amp".into(),
         name: "Amp".into(),
         bypass: false,

@@ -14,6 +14,7 @@ mod kit;
 mod mixer;
 mod output;
 mod routing;
+pub(crate) use routing::Console;
 mod sounds;
 mod tracks;
 
@@ -106,8 +107,9 @@ enum KitState {
 /// A player whose SoundFont and drum kit load in the background.
 pub struct Session {
     console: routing::Console,
-    /// The routing of the tracks removed since the song opened, for an undo.
-    removed: routing::Removed,
+    /// The song opened with settings from before #922, which the host is to write in the new way
+    /// ([`Session::take_migrated`]).
+    migrated: bool,
     font: Font,
     kit: KitState,
     /// How long loading the SoundFont took and when it was done, once it has loaded.
@@ -196,7 +198,7 @@ impl Session {
             missing: Vec::new(),
             saved_inserts: Vec::new(),
             console: Default::default(),
-            removed: Default::default(),
+            migrated: false,
             sounds: Vec::new(),
             kept_sounds: Vec::new(),
             saved_sounds: Vec::new(),
@@ -232,6 +234,7 @@ impl Session {
         self.tracks = score.tracks.len();
         self.track_ids = score.tracks.iter().map(|t| t.id).collect();
         let mut song = saved.unwrap_or_default();
+        let without_id = song.inserts.iter().any(|i| i.id == 0);
         crate::saved::migrate_amps(score, &mut song);
         if let Some(mix) = song.mix.filter(|m| m.tracks.len() == score.tracks.len()) {
             self.mix = Some(mix);
@@ -243,9 +246,14 @@ impl Session {
             .filter(|i| i.track == MASTER || i.track < score.tracks.len())
             .collect();
         let mut inserts = inserts;
-        self.unpack_console(&mut inserts);
+        for insert in inserts.iter_mut().filter(|i| i.id == 0) {
+            insert.id = crate::inserts::new_id(insert.key == crate::AMP_KEY);
+        }
+        let old = Session::unpack_bus_inserts(&mut inserts);
+        self.migrated = without_id || old.is_some();
         let ids = self.restore_inserts(score, inserts);
-        self.connect_console(&ids);
+        let from_old = old.is_some();
+        self.connect_console(old.unwrap_or(song.routing), from_old, &ids);
         self.saved_inserts = self.current_inserts();
         let sounds: Vec<SavedSound> = song
             .sounds
@@ -261,6 +269,13 @@ impl Session {
         // What the song says now (and what the amps of a song without settings are migrated
         // to) isn't news to it: only a difference from this is a change.
         self.written = self.settings();
+    }
+
+    /// All settings, once, if the song opened with some from before #922: the host writes them
+    /// into the song at once, without marking it as changed, so that what comes next can name
+    /// an insert or a single setting of the routing.
+    pub fn take_migrated(&mut self) -> Option<SavedSong> {
+        std::mem::take(&mut self.migrated).then(|| self.written.clone())
     }
 
     /// The settings, if they changed since the last call: for the host to write into the
@@ -297,9 +312,10 @@ impl Session {
             mix: if self.mix_set { self.mix.clone() } else { None },
             inserts: {
                 let mut data = self.saved_inserts.clone();
-                self.pack_console(&mut data);
+                Session::pack_bus_inserts(&mut data);
                 data
             },
+            routing: self.console.clone(),
             sounds: self.saved_sounds.clone(),
             amp_chains: (0..self.tracks).chain([MASTER]).collect(),
         }

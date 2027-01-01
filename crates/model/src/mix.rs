@@ -22,6 +22,10 @@ pub type BlobHash = [u8; 32];
 /// One plugin insert on a channel's chain.
 #[derive(Clone, Debug, PartialEq)]
 pub struct InsertSpec {
+    /// Names this insert for good, also after it has moved or an undo has brought it back
+    /// (#922); below 2^53, so the UI can hold it. 0: an insert from before inserts had one; the
+    /// player gives it one.
+    pub id: u64,
     /// The plugin's catalog key (format, id, ...), to find it again.
     pub plugin_key: String,
     /// The plugin's name, to say which one is missing.
@@ -70,6 +74,11 @@ pub struct Mixer {
     pub chains: Vec<(Option<Id>, Vec<InsertSpec>)>,
     /// Tracks that don't play on automatic.
     pub sounds: Vec<(Id, SoundSpec)>,
+    /// The routing: buses, sends, outputs, input trims, strip styles, drum faders and plugin
+    /// automation, one setting per entry (#922). The player reads and writes the values (JSON);
+    /// a key's parts are divided by `/`, and the track, bus and insert it is about are parts of
+    /// their own (`player::session::routing::stored`).
+    pub routing: Vec<(String, String)>,
     /// Chains written before the built-in amp was an insert (entry version 1): their track's
     /// amp is still implied by its sound (`guitar`, `guitar-clean`, automatic) and gets
     /// migrated when the song opens (issue #382).
@@ -79,7 +88,10 @@ pub struct Mixer {
 impl Mixer {
     /// Whether nothing is set.
     pub fn is_empty(&self) -> bool {
-        self.channels.is_empty() && self.chains.is_empty() && self.sounds.is_empty()
+        self.channels.is_empty()
+            && self.chains.is_empty()
+            && self.sounds.is_empty()
+            && self.routing.is_empty()
     }
 
     pub fn channel(&self, track: Option<Id>) -> Option<&ChannelMix> {
@@ -99,6 +111,27 @@ impl Mixer {
             .iter()
             .find(|(t, _)| *t == track)
             .map_or(&[], |(_, c)| c)
+    }
+
+    /// The tracks the key of a routing setting names: as a strip (`t:<ID>`) or by an output of
+    /// its instrument (`p:<ID>:<pair>`).
+    pub fn route_tracks(key: &str) -> impl Iterator<Item = Id> + '_ {
+        key.split('/').filter_map(|part| {
+            let id = part.strip_prefix("t:").or_else(|| {
+                let (id, _) = part.strip_prefix("p:")?.split_once(':')?;
+                Some(id)
+            })?;
+            Id::parse(id)
+        })
+    }
+
+    /// A setting of the routing.
+    pub fn route(&self, key: &str) -> Option<&str> {
+        self.routing
+            .binary_search_by(|(k, _)| k.as_str().cmp(key))
+            .ok()
+            .and_then(|at| self.routing.get(at))
+            .map(|(_, value)| value.as_str())
     }
 
     pub fn sound(&self, track: Id) -> Option<&SoundSpec> {

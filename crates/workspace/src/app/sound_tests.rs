@@ -849,3 +849,39 @@ fn an_edit_is_cued_into_the_music() {
         std::thread::sleep(Duration::from_millis(5));
     }
 }
+
+/// A song from before #922 holds its routing as one value in the master's chain and inserts
+/// without an ID. Opening it stores both in the new way, and that is no change to save.
+#[test]
+fn an_older_songs_routing_is_stored_anew_when_it_opens() {
+    let app = app_with_sounds("old-routing");
+    let bus = 1_000_000;
+    let old = json!({"buses": [{"id": bus, "name": "FX", "db": -2.0, "pan": 0.0, "mute": false}],
+        "sends": [{"from": 0, "to": bus, "key": null, "db": -6.0, "group": false}]});
+    let state = old.to_string().into_bytes();
+    let hash = player::saved::hash_state(&state);
+    let insert = model::InsertSpec {
+        id: 0,
+        plugin_key: "builtin:routing-v1".into(),
+        name: "Mixer routing".into(),
+        bypass: false,
+        state: Some(hash),
+        amp: None,
+    };
+    let track = app.score().unwrap().tracks[0].id;
+    let mixer = model::Mixer {
+        chains: vec![(None, vec![insert])],
+        ..Default::default()
+    };
+    app.with_engine(|e| e.set_song_state(&mixer, vec![(hash, state)], true).unwrap())
+        .unwrap();
+    let mut player = lock(&app.player);
+    app.put_in_player(&mut player).unwrap();
+    assert!(player.take_changed().is_none());
+    drop(player);
+    let now = app.score().unwrap().mixer;
+    assert_eq!(now.route("bus/b:0/db"), Some("-2.0"));
+    assert_eq!(now.route(&format!("send/t:{track}/b:0/-/db")), Some("-6.0"));
+    assert!(now.chain(None).is_empty());
+    assert!(!app.with_engine(|e| e.is_dirty()).unwrap());
+}

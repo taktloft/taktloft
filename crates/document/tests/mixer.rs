@@ -20,6 +20,7 @@ fn channel(volume_db: f32) -> ChannelMix {
 
 fn insert(name: &str) -> InsertSpec {
     InsertSpec {
+        id: u64::from(name.as_bytes()[0]),
         plugin_key: format!("clap:{name}:1"),
         name: name.into(),
         bypass: false,
@@ -41,6 +42,7 @@ fn amp(preset: &str, gain: f32) -> AmpSpec {
 
 fn amp_insert(preset: &str, gain: f32) -> InsertSpec {
     InsertSpec {
+        id: 0,
         plugin_key: "builtin:amp".into(),
         name: "Taktloft Amp".into(),
         bypass: false,
@@ -76,6 +78,13 @@ fn mixer_ops(doc: &mut Document) {
         }),
     })
     .unwrap();
+    doc.apply_untracked(Op::SetRouting {
+        entries: vec![
+            ("bus/b:0/name".into(), Some("\"FX\"".into())),
+            ("bus/b:0/db".into(), Some("-3.0".into())),
+        ],
+    })
+    .unwrap();
 }
 
 #[test]
@@ -89,6 +98,9 @@ fn mixer_settings_round_trip_through_a_snapshot() {
     assert_eq!(mixer.channel(None), Some(&channel(-1.0)));
     assert_eq!(mixer.chain(Some(track)).len(), 2);
     assert_eq!(mixer.sound(track).unwrap().kind, "plugin");
+    assert_eq!(mixer.chain(Some(track))[1].id, u64::from(b'b'));
+    assert_eq!(mixer.route("bus/b:0/db"), Some("-3.0"));
+    assert_eq!(mixer.route("bus/b:0/pan"), None);
 
     let reopened = Document::open(&doc.snapshot().unwrap()).unwrap();
     assert_eq!(reopened.score(), doc.score());
@@ -108,6 +120,11 @@ fn mixer_settings_round_trip_through_a_snapshot() {
         .unwrap();
     assert!(doc.score().mixer.chain(Some(track)).is_empty());
     assert!(doc.score().mixer.sound(track).is_none());
+    doc.apply_untracked(Op::SetRouting {
+        entries: vec![("bus/b:0/db".into(), None), ("bus/b:1/db".into(), None)],
+    })
+    .unwrap();
+    assert_eq!(doc.score().mixer.routing.len(), 1);
     assert_read_model_is_current(&doc);
 }
 

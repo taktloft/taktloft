@@ -43,7 +43,7 @@ impl Session {
                 let tracks = score.tracks.len();
                 let added = self.player().and_then(|p| {
                     let id = p
-                        .add_amp(tracks, item.track, usize::MAX, settings)
+                        .add_amp_as(tracks, item.track, usize::MAX, settings, item.id)
                         .map_err(|e| e.to_string())?;
                     p.set_insert_bypass(id, item.bypass);
                     Ok(id)
@@ -60,7 +60,7 @@ impl Session {
                 continue;
             };
             let track = (item.track != MASTER).then_some(item.track);
-            let added = self.add_insert_info(score, track, None, &info);
+            let added = self.add_insert_info(score, track, None, &info, item.id);
             match added {
                 Ok(id) => {
                     ids[at].1 = Some(id);
@@ -259,7 +259,7 @@ impl Session {
             .catalog()
             .find(key)
             .ok_or_else(|| "that plugin is not in the list (scan again?)".to_string())?;
-        let id = self.add_insert_info(score, track, index, &info)?;
+        let id = self.add_insert_info(score, track, index, &info, 0)?;
         self.save_settings();
         Ok(id)
     }
@@ -270,14 +270,16 @@ impl Session {
         track: Option<usize>,
         index: Option<usize>,
         info: &plugins::PluginInfo,
+        id: u64,
     ) -> Result<u64, String> {
         let tracks = score.tracks.len();
         self.player()?
-            .add_insert(
+            .add_insert_as(
                 tracks,
                 track.unwrap_or(MASTER),
                 index.unwrap_or(usize::MAX),
                 info,
+                id,
             )
             .map_err(|e| format!("{}: {e}", info.name))
     }
@@ -460,7 +462,7 @@ impl Session {
         let mut added = 0;
         for track in 0..score.tracks.len() {
             for info in &chain {
-                self.add_insert_info(score, Some(track), None, info)?;
+                self.add_insert_info(score, Some(track), None, info, 0)?;
                 added += 1;
             }
         }

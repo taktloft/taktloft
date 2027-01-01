@@ -42,6 +42,7 @@ use sha2::{Digest, Sha256};
 use crate::SoundChoice;
 use crate::ampinsert::{AMP_KEY, AMP_NAME, AmpSettings};
 use crate::mix::{MixState, TrackMix, initial_mix};
+use crate::session::Console;
 
 const HEADER: &str = "taktloft-song 1";
 
@@ -67,6 +68,8 @@ pub fn hash_bytes(bytes: &[u8]) -> u64 {
 /// One saved plugin insert.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SavedInsert {
+    /// The insert's ID in the song, for good; 0 if it has none yet.
+    pub id: u64,
     /// The track (0-based), or [`MASTER`].
     pub track: usize,
     /// The plugin's name, to say which one is missing.
@@ -98,6 +101,8 @@ pub struct SavedSong {
     pub mix: Option<MixState>,
     /// In chain order, tracks one after the other.
     pub inserts: Vec<SavedInsert>,
+    /// Buses, sends and the like.
+    pub(crate) routing: Console,
     /// What the tracks play on, if not left to the player; by track.
     pub sounds: Vec<SavedSound>,
     /// The tracks (and [`MASTER`]) whose chain the song holds as it is now, with the built-in
@@ -220,6 +225,7 @@ impl SavedSong {
                     let plugin = String::from_utf8(unhex(fields.next()?)?).ok()?;
                     let state = unhex(fields.next()?)?;
                     song.inserts.push(SavedInsert {
+                        id: 0,
                         track,
                         name,
                         key: plugin,
@@ -323,6 +329,7 @@ pub fn from_mixer(score: &Score, blob: &dyn Fn(&BlobHash) -> Option<Vec<u8>>) ->
     for (track, chain) in chains {
         for insert in chain {
             inserts.push(SavedInsert {
+                id: insert.id,
                 track,
                 name: insert.name.clone(),
                 key: insert.plugin_key.clone(),
@@ -358,9 +365,12 @@ pub fn from_mixer(score: &Score, blob: &dyn Fn(&BlobHash) -> Option<Vec<u8>>) ->
         });
     }
     sounds.sort_by_key(|s| s.track);
+    let ids: Vec<_> = score.tracks.iter().map(|t| t.id).collect();
+    let entries = mixer.routing.iter().map(|(k, v)| (k.as_str(), v.as_str()));
     Some(SavedSong {
         mix,
         inserts,
+        routing: Console::from_entries(entries, &ids),
         sounds,
         amp_chains,
     })
@@ -408,6 +418,7 @@ pub fn to_mixer(score: &Score, song: &SavedSong) -> (Mixer, Blobs) {
             continue;
         };
         let spec = InsertSpec {
+            id: insert.id,
             plugin_key: insert.key.clone(),
             name: insert.name.clone(),
             bypass: insert.bypass,
@@ -450,6 +461,8 @@ pub fn to_mixer(score: &Score, song: &SavedSong) -> (Mixer, Blobs) {
             },
         ));
     }
+    let ids: Vec<_> = score.tracks.iter().map(|t| t.id).collect();
+    mixer.routing = song.routing.entries(&ids).into_iter().collect();
     mixer.channels.sort_by_key(|e| e.0);
     mixer.chains.sort_by_key(|e| e.0);
     mixer.sounds.sort_by_key(|e| e.0);
@@ -488,6 +501,7 @@ pub fn migrate_amps(score: &Score, song: &mut SavedSong) {
                 song.inserts.insert(
                     at,
                     SavedInsert {
+                        id: 0,
                         track,
                         name: AMP_NAME.into(),
                         key: AMP_KEY.into(),
@@ -545,6 +559,7 @@ mod tests {
             }),
             inserts: vec![
                 SavedInsert {
+                    id: 0,
                     track: 1,
                     name: "Reverb ä".into(),
                     key: "clap:com.example.reverb:0123abcd".into(),
@@ -553,6 +568,7 @@ mod tests {
                     amp: None,
                 },
                 SavedInsert {
+                    id: 0,
                     track: MASTER,
                     name: "Limiter".into(),
                     key: "vst3:AABB:00000001".into(),
@@ -562,6 +578,7 @@ mod tests {
                 },
             ],
             amp_chains: Vec::new(),
+            routing: Console::default(),
             sounds: vec![
                 SavedSound {
                     track: 0,

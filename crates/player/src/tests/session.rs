@@ -97,6 +97,7 @@ fn the_old_settings_file_is_read_and_becomes_a_mixer() {
             metronome_db: 0.0,
         }),
         inserts: vec![SavedInsert {
+            id: 0,
             track: audio::MASTER,
             name: "Limiter".into(),
             key: "vst3:AABB:00000001".into(),
@@ -105,6 +106,7 @@ fn the_old_settings_file_is_read_and_becomes_a_mixer() {
             amp: None,
         }],
         amp_chains: Vec::new(),
+        routing: Default::default(),
         sounds: vec![SavedSound {
             track: 0,
             choice: SoundChoice::SoundFont,
@@ -163,7 +165,7 @@ fn a_plugins_state_is_saved_and_restored_in_both_formats() {
             continue;
         };
         let mut inserts = Inserts::new();
-        let insert = inserts.load(0, 0, info, 48_000).unwrap();
+        let insert = inserts.load(0, 0, info, 48_000, 0).unwrap();
         let id = insert.id;
         inserts.park(insert);
         let saved = inserts.export();
@@ -213,6 +215,7 @@ fn the_player_follows_the_song_when_an_undo_brings_back_the_sound_and_the_amp() 
         chains: vec![(
             Some(track),
             vec![model::InsertSpec {
+                id: 0,
                 plugin_key: crate::AMP_KEY.into(),
                 name: "Taktloft Amp".into(),
                 bypass: false,

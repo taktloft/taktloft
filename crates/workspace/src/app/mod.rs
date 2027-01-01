@@ -651,6 +651,9 @@ impl App {
         })?;
         player.open_song(&score, saved);
         self.set_in_player(&id);
+        if let Some(settings) = player.take_migrated() {
+            self.with_song(|song| song.take_migrated(&settings))?;
+        }
         Ok(())
     }
 

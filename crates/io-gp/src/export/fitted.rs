@@ -383,6 +383,7 @@ fn a_barre_is_a_finger_on_several_strings() {
 #[test]
 fn sounds_count_only_if_the_track_is_written() {
     let insert = InsertSpec {
+        id: 0,
         plugin_key: "x".to_string(),
         name: "x".to_string(),
         bypass: false,
@@ -409,7 +410,11 @@ fn sounds_count_only_if_the_track_is_written() {
         };
         s.mixer.sounds.push((s.tracks[1].id, sound));
     };
-    for change in [&chain as &dyn Fn(&mut Score), &sound] {
+    let route = |s: &mut Score| {
+        let key = format!("send/t:{}/b:0/-/db", s.tracks[1].id);
+        s.mixer.routing.push((key, "-6.0".to_string()));
+    };
+    for change in [&chain as &dyn Fn(&mut Score), &sound, &route] {
         assert!(with(change, None));
         assert!(with(change, Some(&[1])));
         assert!(!with(change, Some(&[0])));

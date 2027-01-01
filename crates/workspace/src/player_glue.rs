@@ -72,6 +72,15 @@ impl Workspace {
         (score, saved)
     }
 
+    /// Writes the settings of a song from before #922 in the way they are stored now, without
+    /// marking the song as changed (see [`Session::take_migrated`]).
+    pub fn take_migrated(&mut self, settings: &SavedSong) {
+        let (mixer, blobs) = player::saved::to_mixer(self.engine.document().score(), settings);
+        if let Err(error) = self.engine.set_song_state(&mixer, blobs, true) {
+            eprintln!("storing the mixer in the new way: {error}");
+        }
+    }
+
     /// Writes what the player changed into the song (see [`Session::take_changed`]). Returns
     /// whether the song changed.
     pub fn take_player_changes(&mut self, changed: &SavedSong) -> bool {
