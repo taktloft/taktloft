@@ -266,7 +266,8 @@ impl Inserts {
     /// those that haven't rested yet.
     pub fn take_turned(&self, at_once: bool) -> Vec<(u64, Vec<Turn>)> {
         if at_once {
-            self.host.rest();
+            // Parked plugins were asked only just now.
+            self.host.rest(self.any_parked());
         }
         let turned = self.host.turned.as_ref();
         turned.map_or_else(Vec::new, |t| t.try_iter().collect())
@@ -281,6 +282,11 @@ impl Inserts {
         (chains.filter_map(|e| e.parked.as_mut())).for_each(|p| p.idle());
         (instruments.filter_map(|e| e.parked.as_mut())).for_each(|p| p.idle());
         audio::set_audio_thread(false);
+    }
+
+    /// Waits a moment until the plugins have got what they were sent.
+    pub(crate) fn settle(&self) {
+        self.host.settle();
     }
 
     /// Whether a plugin waits without a graph that plays it.

@@ -355,7 +355,7 @@ fn automation_set(app: &Arc<App>, request: &Request) -> Answer {
 
 /// The latest changes that can be undone and redone.
 fn history(app: &Arc<App>, _: &Request) -> Answer {
-    app.take_knobs_now(Before::Look);
+    app.take_knobs_now(Before::Other);
     Ok(Reply::JsonText(app.with_engine(|e| e.history())?))
 }
 

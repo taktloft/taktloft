@@ -22,9 +22,9 @@ impl Session {
         self.sounds.clear();
         if let Some(player) = &mut self.player {
             player.reset_inserts();
-            // What was turned in them belongs to the song that closes. Once the host thread
-            // answers, they are unloaded and no more comes.
-            player.inserts().open_editors();
+            // What was turned in them belongs to the song that closes. Once they
+            // are unloaded no more comes.
+            player.inserts().settle();
             player.inserts().take_turned(false);
         }
     }

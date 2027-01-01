@@ -156,12 +156,20 @@ impl Host {
             .unwrap_or_else(|_| Err("the plugin host stopped".into()))
     }
 
-    /// Has the knobs that moved just now told. Waits for the thread only if there are some, and
-    /// only for a moment: a plugin can keep it busy.
-    pub(super) fn rest(&self) {
+    /// Has the knobs that moved just now told. Waits for the thread only if there are some, or
+    /// with `ask` if there can be, and only for a moment: a plugin can keep it busy.
+    pub(super) fn rest(&self, ask: bool) {
         let (reply, answer) = channel();
-        if self.turning.load(Relaxed) && self.send(Request::Turns { reply }) {
+        if (ask || self.turning.load(Relaxed)) && self.send(Request::Turns { reply }) {
             let _ = answer.recv_timeout(5 * TICK);
+        }
+    }
+
+    /// Waits until the thread has done what it was asked so far, but not for a plugin that hangs.
+    pub(super) fn settle(&self) {
+        let (reply, answer) = channel();
+        if self.send(Request::OpenEditors { reply }) {
+            let _ = answer.recv_timeout(Duration::from_secs(1));
         }
     }
 
@@ -302,6 +310,8 @@ impl HostState {
                 }
             }
             Request::Turns { reply } => {
+                // What the audio side has just handed over counts too.
+                self.main_loop.run_once(&mut self.plugins, Duration::ZERO);
                 self.tell_turns(true);
                 let _ = reply.send(());
             }

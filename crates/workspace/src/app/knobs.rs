@@ -14,9 +14,8 @@ use engine::edit::EditCode;
 /// What [`App::take_knobs_now`] comes before.
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Before {
-    /// Only a look at the history: a knob that moves may go on.
-    Look,
-    Edit,
+    /// An edit or a look at the history: a knob that moves may go on.
+    Other,
     Undo,
 }
 
@@ -25,7 +24,7 @@ impl Before {
     pub(super) fn command(body: &[u8]) -> Before {
         match body.get(1).and_then(|code| EditCode::from_u8(*code)) {
             Some(EditCode::Undo | EditCode::Redo) => Before::Undo,
-            _ => Before::Edit,
+            _ => Before::Other,
         }
     }
 }
@@ -65,16 +64,17 @@ impl App {
 
     /// [`App::take_knobs`] before something that comes after them in the history. It doesn't wait
     /// for the player (#336): while that is busy they come later. Only an undo or redo waits a
-    /// moment, because a step that comes after it leaves nothing to redo.
+    /// moment, for the player and for knobs that moved just now, because a step that comes after it
+    /// leaves nothing to redo.
     pub(super) fn take_knobs_now(&self, before: Before) {
         let most = match before {
-            Before::Look | Before::Edit => Duration::ZERO,
+            Before::Other => Duration::ZERO,
             Before::Undo => Duration::from_millis(100),
         };
         let start = Instant::now();
         loop {
             if let Ok(mut session) = self.player.try_lock() {
-                self.knobs_into_song(&mut session, before != Before::Look, false);
+                self.knobs_into_song(&mut session, before == Before::Undo, false);
                 return;
             }
             if start.elapsed() >= most {

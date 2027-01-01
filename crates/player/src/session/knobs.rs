@@ -77,8 +77,7 @@ impl Session {
             && let Some(player) = &mut self.player
             && player.inserts().any_parked()
         {
-            // Once the host thread answers something else, it has passed them on.
-            player.inserts().open_editors();
+            player.inserts().settle();
             player.inserts_mut().idle();
         }
         waiting.drain(..waiting.len().saturating_sub(MOST_WAITING));
