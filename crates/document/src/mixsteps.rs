@@ -506,5 +506,17 @@ mod tests {
             ("send/b:0/b:1/-/group", None),
             ("send/b:2/b:0/-/group", Some("false")),
         ]));
+        // Another one that goes doesn't open it.
+        assert!(adds(&[
+            ("send/b:5/b:6/-/group", None),
+            ("send/b:2/b:0/-/group", Some("false")),
+        ]));
+        // Only what comes can close a circle.
+        let circle = mixer(&[
+            ("send/b:0/b:1/-/group", "false"),
+            ("send/b:1/b:0/-/group", "false"),
+        ]);
+        let change = entries(&[("send/b:0/b:1/-/group", Some("true"))]);
+        assert!(!makes_a_loop(&circle, &change));
     }
 }

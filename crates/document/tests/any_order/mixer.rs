@@ -229,6 +229,49 @@ fn a_fader_that_was_let_go_is_a_step() {
     assert_eq!(document.score().mixer.route("bus/b:0/db"), None);
 }
 
+/// The step says the value it set; one that is gone is as by default.
+#[test]
+fn a_changed_setting_says_from_what_to_what() {
+    let mut document = document();
+    let trim = |value| route(&[("input/master/db", value)]);
+    document.apply(trim(Some("3.0"))).unwrap();
+    document.apply(trim(Some("4.5"))).unwrap();
+    for values in [(4.5, 3.0), (3.0, 0.0)] {
+        document.undo().unwrap();
+        assert_eq!(document.take_replay().unwrap().values, Some(values));
+    }
+    document.apply(bus(0, true)).unwrap();
+    document.undo().unwrap();
+    assert_eq!(document.take_replay().unwrap().values, None);
+}
+
+/// A chain that was rearranged and put back knows the places it had before.
+#[test]
+fn a_removed_insert_finds_its_place_after_a_move_was_undone() {
+    let mut document = document();
+    let track = Some(guitar(document.score()));
+    for id in [11, 12, 13, 14] {
+        document.apply(put(track, id, None)).unwrap();
+    }
+    let ids = |document: &Document| -> Vec<u64> {
+        let chain = document.score().mixer.chain(track);
+        chain.iter().map(|i| i.id).filter(|id| *id > 10).collect()
+    };
+    let remove = |insert| Op::RemoveInsert { track, insert };
+    document.apply(remove(12)).unwrap();
+    let first = document.latest_step();
+    document.apply(remove(13)).unwrap();
+    let to_the_end = Op::MoveInsert {
+        track,
+        insert: 11,
+        before: None,
+    };
+    document.apply(to_the_end).unwrap();
+    assert!(document.undo().unwrap());
+    assert!(document.undo_step(first).unwrap());
+    assert_eq!(ids(&document), [11, 12, 14]);
+}
+
 /// The song keeps what belongs to a track that was removed, for its undo; the player no longer
 /// has it, which is no change.
 #[test]

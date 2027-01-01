@@ -176,6 +176,26 @@ mod tests {
     use super::*;
 
     #[test]
+    fn buses_and_outputs_of_instruments_have_a_number() {
+        let output = |id: &str, slot: &str| (format!("bus/p:{id}:1/slot"), slot.to_string());
+        let mixer = Mixer {
+            // A track has no number, even if the routing says so.
+            routing: vec![
+                output("1.2", "7"),
+                output("1.3", "x"),
+                ("bus/t:1.2/slot".into(), "5".into()),
+            ],
+            ..Mixer::default()
+        };
+        let number = |strip| mixer.bus_number(strip);
+        assert_eq!(number("b:3"), Some(BUS_BASE + 3));
+        assert_eq!(number("p:1.2:1"), Some(BUS_BASE + 7));
+        for none in ["p:1.3:1", "p:1.4:1", "b:x", "t:1.2", "master"] {
+            assert_eq!(number(none), None, "{none}");
+        }
+    }
+
+    #[test]
     fn a_mixer_with_anything_in_it_is_not_empty() {
         let empty = Mixer::default;
         assert!(empty().is_empty());
