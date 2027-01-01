@@ -7,13 +7,16 @@ description: Use the built-in amp and your own VST3 and CLAP effect plugins on a
 
 Add a reverb, a compressor or another effect to a track in the [mixer](/getting-started/mixer/).
 Electric guitars and basses that play [Taktloft's own guitar or bass sound](/how-to/choose-a-sound/)
-already have an amp, **Taktloft Amp**. Other effects are **plugins**: small programs by other makers
-that run inside Taktloft. It uses plugins in the formats VST3 and CLAP.
+already have an amp, **Taktloft Amp**.
+
+Other effects are **plugins**: small programs by other makers that run inside Taktloft. It uses
+plugins in the formats VST3 and CLAP. An effect on a track is called an **insert**.
 
 ## Add an effect
 
 1. Open the **Mixer** (<kbd>F8</kbd>) and click the name of the track.
-2. In the column at the left, under **Inserts**, click **Add insert**.
+2. In the column at the left, under **Inserts**, click **Add insert**. In a tall mixer without the
+   column, click **+** under **Inserts** on the strip of the track.
 3. Type a part of the plugin's name and press <kbd>Enter</kbd>. The effect is on the track.
 4. Click the plugin's name to open its window.
 
@@ -27,11 +30,17 @@ Synthesizers and drum plugins aren't effects. [Choose them as the sound of a tra
 | --- | --- |
 | Switch an effect off for a moment | Click **⏻** in front of its name |
 | Change the order | Drag it up or down, or press <kbd>Alt</kbd>+<kbd>↑</kbd> <kbd>↓</kbd> |
-| Move it to another track | Drag it there |
+| Copy it to another track | In a tall mixer, drag it to the strip of that track |
 | Remove it | Click **×** |
-| Use the same effects in another song | Click **⋯** and choose **Save chain**, then **Load chain** in the other song |
+| Undo | <kbd>Ctrl</kbd>+<kbd>Z</kbd>, also for a knob in the plugin's own window |
 
-Only load chains from people you trust.
+### Use the same effects in another song
+
+1. Under **Inserts**, click **⋯** and choose **Save chain**. This saves all effects of the track in a file.
+2. Open the other song and click the name of the track.
+3. Click **⋯**, choose **Load chain** and open the file.
+
+The effects are added to those already on the track. If the track now has two amps, remove one. Only load chains from people you trust.
 
 ## The amp
 

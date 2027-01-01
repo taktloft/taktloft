@@ -31,7 +31,7 @@ Every strip in the mixer is a **channel**. The sound runs through it in this ord
 | Part | What it does |
 | --- | --- |
 | **Input** | **Trim** makes the track up to 18 dB louder or softer before its effects. **Ø Invert** flips the signal, which can help if two similar tracks sound thin together |
-| **Inserts** | The [effects](/how-to/effect-plugins/) of the track, from top to bottom |
+| **Inserts** | The [effects](/how-to/effect-plugins/) of the track, from top to bottom. Each one is an **insert** |
 | Pan | The place between left and right |
 | **M**, **S** | Mute and solo |
 | Fader | The volume, from silence to +10 dB |
@@ -45,7 +45,8 @@ Every strip in the mixer is a **channel**. The sound runs through it in this ord
 ## See all parts of a channel
 
 A low panel shows small strips. Click the name of a channel to see its other parts in the column
-beside them.
+beside them. If the column stays closed, click the button with the name of the channel at the top right
+of the panel.
 
 To see everything on every strip, drag the upper edge of the panel up until the strips change. To go back
 to small strips in a tall panel, click **Full strips**. To fold a part away on all strips, click its name
@@ -63,13 +64,14 @@ at the left, such as **Sends**.
 
 You find the same controls beside the [track names](/getting-started/views/#track-names), in the
 [track overview](/getting-started/panels/#the-track-overview) and in the
-[Edit panel](/getting-started/inspector/#the-track-tab). They work the same everywhere.
+[Edit panel](/getting-started/inspector/#the-track-tab). The small volume sliders beside the track
+names and in the track overview have no fine steps.
 
 | To | Do |
 | --- | --- |
 | Change in fine steps | Hold <kbd>Shift</kbd> and drag |
 | Go back to 0 dB or the centre | Double-click |
-| Type a value | Right-click, type it and press <kbd>Enter</kbd> |
+| Type a value | Click the number, or right-click the control. Type it and press <kbd>Enter</kbd> |
 | Undo | <kbd>Ctrl</kbd>+<kbd>Z</kbd>, except for mute and solo |
 
 Examples of values are `-6.5` or `-inf` (silence) for the volume, and `30 L`, `45 R` or `centre` for
@@ -85,8 +87,8 @@ With the keyboard:
 | <kbd>Home</kbd>, <kbd>End</kbd> | +10 dB, silence | |
 | <kbd>Delete</kbd> | | Centre |
 
-An **A** on a control means that [automation](/how-to/automation/) changes it while the song plays. The
-fader then makes the whole track louder or softer on top of that. Automated pan replaces the position of
+An **A** on a control means that [automation](/how-to/automation/), a curve you draw over the
+bars, changes it while the song plays. The fader then makes the whole track louder or softer on top of that. Automated pan replaces the position of
 the knob.
 
 ## Level meters
