@@ -141,7 +141,7 @@
   {"id": "panelTuner", "context": "panels", "keys": ["F10", "Ctrl+Shift+U"], "handledBy": "shell/commands.ts", "docs": "/how-to/tune/"},
   {"id": "panelPageStyle", "context": "panels", "keys": ["Ctrl+Shift+P"], "handledBy": "shell/commands.ts", "docs": "/how-to/stylesheet/"},
   {"id": "drumGrid", "context": "panels", "keys": ["Ctrl+Shift+D"], "handledBy": "shell/commands.ts", "docs": "/how-to/enter-drums/"},
-  {"id": "scoreAutomation", "context": "panels", "keys": ["Shift+A"], "handledBy": "widgets/scoreautomation.tsx", "docs": "/how-to/automation/#draw-over-the-score"},
+  {"id": "scoreAutomation", "context": "panels", "keys": ["Shift+A"], "handledBy": "widgets/scoreautomation.tsx", "docs": "/how-to/automation/#fade-a-track-in"},
   {"id": "editTabNote", "context": "panels", "keys": ["Shift+F1"], "handledBy": "inspector/inspector.tsx", "docs": "/getting-started/inspector/"},
   {"id": "editTabBar", "context": "panels", "keys": ["Shift+F2"], "handledBy": "inspector/inspector.tsx", "docs": "/getting-started/inspector/"},
   {"id": "editTabTrack", "context": "panels", "keys": ["Shift+F3"], "handledBy": "inspector/inspector.tsx", "docs": "/getting-started/inspector/"},
