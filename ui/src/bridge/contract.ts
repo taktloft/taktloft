@@ -165,8 +165,9 @@ export interface Transport {
   /** Changes the mixer; heard at once while playing. `track` is null for the master. */
   setMixer(track: number | null, change: MixChange): Promise<void>;
   /** A volume or pan was let go: its change since `before` (one value) becomes an undo step.
-   * The answer is the step's number, null if nothing changed (#863). */
-  mixerStep(track: number | null, before: MixChange): Promise<number | null>;
+   * The answer is the step's number, null if nothing changed (#863). `routing`: what was
+   * changed with `hold` instead (`InsertAction`, #867). */
+  mixerStep(track: number | null, before: MixChange, routing?: boolean): Promise<number | null>;
   /** The installed plugins; the first call starts a scan if there is no list yet. */
   plugins(): Promise<PluginList>;
   /** Scans for plugins again, in the background. */

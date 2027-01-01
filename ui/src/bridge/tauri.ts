@@ -272,8 +272,8 @@ export class TauriTransport implements Transport {
       metronome: change.metronome ?? null,
     });
   }
-  async mixerStep(track: number | null, before: MixChange): Promise<number | null> {
-    const args = { track, volume: before.volume ?? null, pan: before.pan ?? null, master: before.master ?? null };
+  async mixerStep(track: number | null, before: MixChange, routing = false): Promise<number | null> {
+    const args = { track, routing, volume: before.volume ?? null, pan: before.pan ?? null, master: before.master ?? null };
     return ((await this.tauri.core.invoke("mixer_step", args)) as { step: number | null }).step;
   }
   async plugins(): Promise<PluginList> {
@@ -303,7 +303,7 @@ export class TauriTransport implements Transport {
     const amp =
       change.action === "amp" ? { preset: change.preset ?? null, knobs: change.knobs ?? null, commit: change.commit } : {};
     return JSON.parse(
-      (await this.tauri.core.invoke("insert_change", { id, track: change.action === "copy" || change.action === "soloOnly" ? change.track : null, action: change.action, to, on, routing: change.action==="route"?change.routing:null, ...amp })) as string,
+      (await this.tauri.core.invoke("insert_change", { id, track: change.action === "copy" || change.action === "soloOnly" ? change.track : null, action: change.action, to, on, routing: change.action==="route"?change.routing:null, hold: change.action === "route" && change.hold === true, ...amp })) as string,
     ) as InsertState;
   }
   async sounds(): Promise<SoundState> {

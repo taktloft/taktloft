@@ -310,6 +310,16 @@ impl Console {
                     .collect();
             }
         }
+        // Where another instrument's strip has its slot by now, that one stays.
+        let strip = |key: &str| Some(key.strip_prefix("bus/")?.strip_suffix("/slot")?.to_string());
+        let taken: HashSet<String> = (stored.iter())
+            .filter_map(|(key, slot)| Some((strip(key)?, slot)))
+            .filter(|(name, slot)| {
+                now.iter()
+                    .any(|(key, of)| of == *slot && strip(key).is_some_and(|other| other != *name))
+            })
+            .map(|(name, _)| name)
+            .collect();
         let have: HashSet<String> = now.keys().map(|key| item(key).to_string()).collect();
         // A strip has one output: the one it has now.
         let routed: HashSet<String> = (now.iter())
@@ -320,7 +330,8 @@ impl Console {
             .filter(|(key, value)| output(key, value).is_some_and(|from| routed.contains(from)))
             .map(|(key, _)| item(key))
             .collect();
-        for (key, value) in stored.iter().filter(|(key, _)| of_back(key)) {
+        let fits = |key: &str| !key.split('/').any(|part| taken.contains(part));
+        for (key, value) in stored.iter().filter(|(key, _)| of_back(key) && fits(key)) {
             let of_port = key.ends_with("/label") || key.ends_with("/slot");
             if (!have.contains(item(key)) || of_port) && !second.contains(item(key)) {
                 now.entry(key.clone()).or_insert_with(|| value.clone());

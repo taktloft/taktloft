@@ -771,7 +771,6 @@
   "mixSideTargets": "External sidechains",
   "mixSends": "Sends",
   "mixRoutingHint": "Ctrl or Shift selects channels. Right-click to group them.",
-  "mixBusEmpty": "Remove all inserts before deleting the bus.",
   "mixDismiss": "Close",
   "mixPre": "Pre-fader",
   "mixFxTargets": "Send to FX channel",

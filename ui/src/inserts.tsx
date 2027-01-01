@@ -7,6 +7,7 @@
 import "./inserts.css";
 import { batch, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { m } from "./i18n";
+import { createRoutingWriter, type Recorder } from "./mixsteps";
 import { watchPluginWindows } from "./pluginwindows";
 import type { AmpPreset, InsertAction, InsertInfo, InsertState, PluginList, Transport } from "./bridge/transport";
 
@@ -25,6 +26,10 @@ export interface InsertsController {
   of: (track: number | null) => InsertInfo[];
   soloOnly: (track: number, applied: () => void) => Promise<void>;
   editRouting: <T extends object>(update: (routing: T) => void) => Promise<void>;
+  /** A fader or knob of the routing moves (`key` names it); one undo step once it rests. */
+  moveRouting: <T extends object>(key: string, update: (routing: T) => void) => Promise<void>;
+  /** The fader or knob `key` rests: the number of its undo step. */
+  routingRested: (key: string) => Promise<number | null>;
   refresh: () => Promise<void>;
   /** Loads the plugin list (and keeps asking while a scan runs). */
   loadPlugins: () => Promise<void>;
@@ -35,7 +40,7 @@ export interface InsertsController {
   change: (id: number, change: InsertAction) => Promise<void>;
 }
 
-export function createInsertsController(transport: Transport): InsertsController {
+export function createInsertsController(transport: Transport, recorder: Recorder): InsertsController {
   const [state, setLoaded] = createSignal<InsertState>(NO_INSERTS, {
     equals: (a, b) => JSON.stringify(a) === JSON.stringify(b),
   });
@@ -43,7 +48,9 @@ export function createInsertsController(transport: Transport): InsertsController
   const windows = watchPluginWindows(() => void refresh());
   onCleanup(() => windows.dispose());
   const setState = (next: InsertState) => {
-    setLoaded(next);
+    // The number of the undo step belongs to the answer, not to what is shown.
+    const { step: _, ...shown } = next;
+    setLoaded(shown);
     const all = [next.master, ...next.tracks, ...next.buses].flat();
     windows.update(
       all.some((i) => i.editorOpen),
@@ -91,28 +98,14 @@ export function createInsertsController(transport: Transport): InsertsController
     }
   }
 
-  let queue = Promise.resolve();
-  function editRouting<T extends object>(update: (routing: T) => void) {
-    queue = queue
-      .catch(() => {})
-      .then(async () => {
-        const r = JSON.parse(state().routing || '{"buses":[],"sends":[]}') as T;
-        const before = JSON.stringify(r);
-        update(r);
-        const routing = JSON.stringify(r);
-        if (routing !== before) await run(() => transport.changeInsert(0, { action: "route", routing }));
-      });
-    return queue;
-  }
+  const routing = createRoutingWriter(transport, recorder, run);
   return {
-    editRouting,
-    soloOnly(track, applied) {
-      // Serialize with the bus edits so an older routing snapshot can't restore a solo.
-      queue = queue
-        .catch(() => {})
-        .then(() => run(() => transport.changeInsert(0, { action: "soloOnly", track }), applied));
-      return queue;
-    },
+    editRouting: (update) => routing.edit(update as (routing: object) => void),
+    moveRouting: (key, update) => routing.move(key, update as (routing: object) => void),
+    routingRested: routing.rested,
+    // After the edits of the routing, so that an older one can't restore a solo.
+    soloOnly: (track, applied) =>
+      run(() => routing.alone(() => transport.changeInsert(0, { action: "soloOnly", track })), applied),
     state,
     plugins,
     problem,
@@ -134,7 +127,7 @@ export function createInsertsController(transport: Transport): InsertsController
       if (busy()) return;
       setLoading({ track, name });
       try {
-        await run(() => transport.addInsert(track, key, preset));
+        await run(() => recorder.run(() => transport.addInsert(track, key, preset), true));
       } finally {
         setLoading(null);
       }
@@ -146,7 +139,8 @@ export function createInsertsController(transport: Transport): InsertsController
       try {
         if (file) {
           if (file.size > 64 * 1024 * 1024) throw new Error(m.mixChainSize());
-          setState(await transport.loadChain(track, await file.text()));
+          const chain = await file.text();
+          setState(await recorder.run(() => transport.loadChain(track, chain), true));
         } else await transport.saveChain(track);
       } catch (error) {
         setProblem(m.insertError({ message: error instanceof Error ? error.message : String(error) }));
@@ -156,14 +150,16 @@ export function createInsertsController(transport: Transport): InsertsController
       }
     },
     change: async (id, change) => {
-      if (change.action !== "copy") return run(() => transport.changeInsert(id, change));
+      const plain = change.action === "editor" || (change.action === "amp" && !change.commit);
+      if (plain) return run(() => transport.changeInsert(id, change));
+      if (change.action !== "copy") return run(() => recorder.run(() => transport.changeInsert(id, change)));
       if (busy()) return;
       const s = state();
       const entry = [...s.master, ...s.tracks.flat(), ...s.buses.flat()].find((e) => e.id === id);
       if (!entry) return;
       setLoading({ track: change.track, name: entry.name });
       try {
-        await run(() => transport.changeInsert(id, change));
+        await run(() => recorder.run(() => transport.changeInsert(id, change), true));
       } finally {
         setLoading(null);
       }

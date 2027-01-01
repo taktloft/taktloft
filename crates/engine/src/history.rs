@@ -56,7 +56,8 @@ impl Engine {
                 .filter(|_| place.in_score)
                 .map(|c| self.column_of(c.bar)),
             track: place.track,
-            master: replay.touched.master,
+            master: place.master,
+            bus: place.bus,
             also: replay.also,
         }
     }

@@ -19,6 +19,15 @@ pub struct ChannelMix {
 /// A hash of a blob (plugin state; later audio): SHA-256.
 pub type BlobHash = [u8; 32];
 
+/// What the plugin key of a bus's insert starts with ([`InsertSpec::bus`]).
+pub const BUS_KEY: &str = "builtin:bus/";
+
+/// The player's number for the first bus; a strip's is its slot behind it.
+pub const BUS_BASE: usize = 1_000_000;
+
+/// How many inserts a track, a bus or the master takes.
+pub const MAX_INSERTS: usize = 8;
+
 /// One plugin insert on a channel's chain.
 #[derive(Clone, Debug, PartialEq)]
 pub struct InsertSpec {
@@ -36,6 +45,15 @@ pub struct InsertSpec {
     /// The settings of Taktloft's built-in amp, for an insert that is the amp (plugin key
     /// `builtin:amp`): structured values, not a blob (plan §9, issue #382).
     pub amp: Option<AmpSpec>,
+}
+
+impl InsertSpec {
+    /// The bus an insert in the master's chain belongs to (the player's number for it), if it
+    /// isn't the master's own: the buses' inserts are there as well, with the bus in the key.
+    pub fn bus(&self) -> Option<usize> {
+        let (bus, _) = self.plugin_key.strip_prefix(BUS_KEY)?.split_once('/')?;
+        bus.parse().ok()
+    }
 }
 
 /// The settings of the built-in amp insert. Dials go from 0 to 10.
@@ -125,6 +143,17 @@ impl Mixer {
         })
     }
 
+    /// The player's number for the strip of a bus (`b:<slot>`) or of an instrument's output
+    /// (`p:<ID>:<pair>`), if `strip` is one.
+    pub fn bus_number(&self, strip: &str) -> Option<usize> {
+        let slot = match strip.strip_prefix("b:") {
+            Some(slot) => slot,
+            None if strip.starts_with("p:") => self.route(&format!("bus/{strip}/slot"))?,
+            None => return None,
+        };
+        slot.parse::<usize>().ok()?.checked_add(BUS_BASE)
+    }
+
     /// A setting of the routing.
     pub fn route(&self, key: &str) -> Option<&str> {
         self.routing
@@ -145,6 +174,26 @@ impl Mixer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn buses_and_outputs_of_instruments_have_a_number() {
+        let output = |id: &str, slot: &str| (format!("bus/p:{id}:1/slot"), slot.to_string());
+        let mixer = Mixer {
+            // A track has no number, even if the routing says so.
+            routing: vec![
+                output("1.2", "7"),
+                output("1.3", "x"),
+                ("bus/t:1.2/slot".into(), "5".into()),
+            ],
+            ..Mixer::default()
+        };
+        let number = |strip| mixer.bus_number(strip);
+        assert_eq!(number("b:3"), Some(BUS_BASE + 3));
+        assert_eq!(number("p:1.2:1"), Some(BUS_BASE + 7));
+        for none in ["p:1.3:1", "p:1.4:1", "b:x", "t:1.2", "master"] {
+            assert_eq!(number(none), None, "{none}");
+        }
+    }
 
     #[test]
     fn a_mixer_with_anything_in_it_is_not_empty() {

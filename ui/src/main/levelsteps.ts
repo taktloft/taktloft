@@ -6,10 +6,12 @@
 // when the hand rests: a moment after the pointer is let go or the last key, when another
 // control moves, or when anything else is about to change the song (`commit`).
 
-/** The channel (null: the master) and what of it moves. */
+/** The channel (null: the master) and what of it moves; `routing`: a setting of a bus or an
+ * input, which `key` names. */
 export interface Level {
   track: number | null;
-  field: "volume" | "pan" | "master";
+  field: "volume" | "pan" | "master" | "routing";
+  key?: string;
 }
 
 /** A movement that is over: `before` is the value it started from. */
@@ -46,7 +48,7 @@ export function createLevelSteps<Origin>(record: (step: LevelStep<Origin>) => Pr
     commit,
     /** A level is about to change from `before`; `origin` is asked for when a movement starts. */
     moves(level: Level, before: number, origin: () => Origin): void {
-      if (moving && (moving.track !== level.track || moving.field !== level.field)) void commit();
+      if (moving && (moving.track !== level.track || moving.field !== level.field || moving.key !== level.key)) void commit();
       moving ??= { ...level, before, origin: origin() };
       rest();
     },

@@ -413,13 +413,32 @@ pub enum Op {
         track: Id,
         sound: Option<SoundSpec>,
     },
-    /// Sets the knobs of the `amp`-th built-in amp of a channel's chain (counting only the
-    /// amps; `None` is the master). Unlike the other mixer settings this is an undo step
-    /// (issue #382), and it changes only that amp's settings, whatever else happened to the
-    /// chain since. A chain without that amp is left alone.
+    /// Puts an insert into a channel's chain, in front of the insert `before` (or at the end).
+    PutInsert {
+        track: Option<Id>,
+        insert: Box<InsertSpec>,
+        before: Option<u64>,
+    },
+    RemoveInsert {
+        track: Option<Id>,
+        insert: u64,
+    },
+    /// Moves an insert within its chain, in front of the insert `before` (or to the end).
+    MoveInsert {
+        track: Option<Id>,
+        insert: u64,
+        before: Option<u64>,
+    },
+    SetBypass {
+        track: Option<Id>,
+        insert: u64,
+        bypass: bool,
+    },
+    /// Sets the knobs of a built-in amp of a channel's chain (`None` is the master) and leaves
+    /// the rest of the chain alone (#382). A chain without that amp is left alone.
     SetAmp {
         track: Option<Id>,
-        amp: u16,
+        insert: u64,
         settings: AmpSpec,
     },
     /// Sets a setting of the stylesheet; `None` takes it back to its default. The value
@@ -439,6 +458,11 @@ impl Op {
                 | Op::SetChain { .. }
                 | Op::SetRouting { .. }
                 | Op::SetSound { .. }
+                | Op::PutInsert { .. }
+                | Op::RemoveInsert { .. }
+                | Op::MoveInsert { .. }
+                | Op::SetBypass { .. }
+                | Op::SetAmp { .. }
         )
     }
 }
@@ -845,6 +869,7 @@ impl Document {
             Action::MoveBack { back, arrangement } => {
                 let list = match back {
                     Op::MoveTrack { .. } => List::Tracks,
+                    Op::MoveInsert { track, .. } => List::Chain(track),
                     _ => List::MasterBars,
                 };
                 let done = self.perform_op(back)?;
@@ -902,6 +927,10 @@ impl Document {
             | Op::SetChain { .. }
             | Op::SetRouting { .. }
             | Op::SetSound { .. }
+            | Op::PutInsert { .. }
+            | Op::RemoveInsert { .. }
+            | Op::MoveInsert { .. }
+            | Op::SetBypass { .. }
             | Op::SetAmp { .. }) => self.perform_sound(op),
             op @ (Op::SetStyle { .. } | Op::SetMeta { .. }) => self.perform_info(op),
             op @ (Op::AddTrack { .. }
@@ -924,7 +953,7 @@ impl Document {
     /// Where something that was in a list goes back to, among what it has `now`: where it was,
     /// also if its neighbours went or came meanwhile; in front of `before` (or at the end) if
     /// that isn't known.
-    fn place_in(&mut self, list: List, id: Id, now: &[Id], before: Option<Id>) -> usize {
+    pub(crate) fn place_in(&mut self, list: List, id: Id, now: &[Id], before: Option<Id>) -> usize {
         self.orders.note(list, now);
         let next = self.orders.next(list, id, now).unwrap_or(before);
         next.and_then(|next| now.iter().position(|n| *n == next))

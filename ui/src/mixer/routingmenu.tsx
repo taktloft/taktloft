@@ -201,7 +201,7 @@ export function RoutingMenu() {
                         value={c.input(info.source).db}
                         onChange={(e) => {
                           const db = e.currentTarget.valueAsNumber;
-                          if (Number.isFinite(db)) void c.setInput(info.source, { db: Math.min(18, Math.max(-18, db)) });
+                          if (Number.isFinite(db)) void c.trim(info.source, Math.min(18, Math.max(-18, db)));
                         }}
                       />
                     </label>
@@ -237,10 +237,9 @@ export function RoutingMenu() {
                                 return;
                               }
                               const value = !active();
-                              for (const id of valid()) {
-                                if (field === "invert") {
-                                  if (c.input(id).invert !== value) void c.setInput(id, { toggle: true });
-                                } else if (id < MAIN) c.app.actions.setMix(id, { [field]: value });
+                              if (field === "invert") void c.invert(valid(), value);
+                              else for (const id of valid()) {
+                                if (id < MAIN) c.app.actions.setMix(id, { [field]: value });
                                 else void c.changeBus(id, { [field]: value });
                               }
                               c.open(undefined);
@@ -277,8 +276,6 @@ export function RoutingMenu() {
                         />
                         <Show when={!b().port}>
                           <button
-                            disabled={c.list(info.source).length > 0}
-                            title={c.list(info.source).length ? m.mixBusEmpty() : m.mixBusRemove()}
                             onClick={() => {
                               c.edit((r) => {
                                 r.inputs = r.inputs?.filter((i) => i.id !== info.source);

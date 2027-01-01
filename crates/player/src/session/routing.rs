@@ -7,13 +7,13 @@ use super::Session;
 use crate::MixUpdate;
 use crate::saved::SavedInsert;
 use audio::{BUS_BASE, BUS_COUNT, MASTER, is_bus};
+use model::BUS_KEY;
 use serde::{Deserialize, Serialize};
 mod stored;
 
 /// Where a song from before #922 holds its routing: as the state of this insert of the master,
 /// by the position of tracks and inserts.
 const META: &str = "builtin:routing-v1";
-const BUS: &str = "builtin:bus/";
 const MAIN: usize = BUS_BASE - 1;
 #[derive(Clone, Debug, Serialize, Deserialize, Default, PartialEq)]
 pub(crate) struct Console {
@@ -49,7 +49,9 @@ struct StripStyle {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 struct Input {
     id: usize,
+    #[serde(default)]
     db: f32,
+    #[serde(default)]
     invert: bool,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -502,11 +504,23 @@ impl Session {
         if ports(&new) != ports(&self.console) {
             return Err("Instrument outputs changed, refresh the mixer".into());
         }
-        if let Some(p) = &self.player {
-            for b in &self.console.buses {
-                if !new.has(b.id) && !p.inserts().view(b.id, &[]).is_empty() {
-                    return Err("Remove bus inserts first".into());
-                }
+        // A bus goes with its inserts.
+        let left: Vec<usize> = (self.console.buses.iter().map(|b| b.id))
+            .filter(|id| !new.has(*id))
+            .collect();
+        self.kept.retain(|i| !left.contains(&i.track));
+        if let Some(player) = &mut self.player {
+            let mut inserts = Vec::new();
+            for bus in left {
+                inserts.extend(player.inserts().export_tracks(Some(bus)));
+            }
+            let any = !inserts.is_empty();
+            for insert in inserts {
+                player.remove_insert(insert.id);
+                self.left.note_insert(insert);
+            }
+            if any {
+                self.saved_inserts = self.current_inserts();
             }
         }
         let routing_changed = new.parameters != self.console.parameters
@@ -574,6 +588,10 @@ impl Session {
         }
         self.player()?.set_drums(&new.drums);
         new.sort();
+        // What can't be heard goes with its bus: the next one in the slot is another.
+        let gone = |id: usize| is_bus(id) && !new.has(id);
+        self.unheard.parameters.retain(|lane| !gone(lane.track));
+        (self.unheard.sends).retain(|send| !gone(send.from) && !gone(send.to));
         self.console = new;
         Ok(())
     }
@@ -696,7 +714,7 @@ impl Session {
     /// The inserts of the buses go into the master's chain, where the song holds them.
     pub(super) fn pack_bus_inserts(inserts: &mut [SavedInsert]) {
         for i in inserts.iter_mut().filter(|i| is_bus(i.track)) {
-            i.key = format!("{BUS}{}/{}", i.track, i.key);
+            i.key = format!("{BUS_KEY}{}/{}", i.track, i.key);
             i.track = MASTER;
         }
     }
@@ -712,7 +730,7 @@ impl Session {
                 old = (i.state.as_deref()).and_then(|data| serde_json::from_slice(data).ok());
                 return false;
             }
-            if let Some((id, key)) = i.key.strip_prefix(BUS).and_then(|k| k.split_once('/'))
+            if let Some((id, key)) = i.key.strip_prefix(BUS_KEY).and_then(|k| k.split_once('/'))
                 && let Ok(id) = id.parse()
                 && is_bus(id)
             {

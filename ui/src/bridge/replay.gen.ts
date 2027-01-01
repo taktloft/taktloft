@@ -40,6 +40,10 @@ export type ReplayInfo = {
   track: number | null;
   /** It is about the master's channel. */
   master: boolean;
+  /** The bus of the mixer it is about, or the output of an instrument: its channel's number. */
+  bus: number | null;
+  /** The insert it is about, if that is there now: its ID. */
+  insert: number | null;
   /** How many other steps went with it, because they build on it (#865). */
   also: number;
   /** The notes it selects one by one; empty: the selection's beats or bars. */
@@ -56,6 +60,8 @@ export type HistoryStep = {
   track: number | null;
   /** It is about the master's channel. */
   master: boolean;
+  /** The bus of the mixer it is about, or the output of an instrument: its channel's number. */
+  bus: number | null;
   /**
    * How many other steps go with it, because they build on it (undo) or it builds on them
    * (redo).

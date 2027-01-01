@@ -15,6 +15,7 @@
 
 import "./sound.css";
 import { createEffect, createMemo, createSignal, For, on, onCleanup, Show, onMount } from "solid-js";
+import type { Recorder } from "../mixsteps";
 import type { AppStore } from "../app/store";
 import { DownloadEntries, MissingDownload, offeredInPicker } from "../downloads";
 import { openHandbook } from "../help";
@@ -46,7 +47,11 @@ export interface SoundController {
   dispose: () => void;
 }
 
-export function createSoundController(transport: Transport, refreshOutputs?: () => Promise<void>): SoundController {
+export function createSoundController(
+  transport: Transport,
+  recorded: Recorder["run"],
+  refreshOutputs?: () => Promise<void>,
+): SoundController {
   const [state, setLoaded] = createSignal<SoundState>(NO_SOUNDS, {
     equals: (a, b) => JSON.stringify(a) === JSON.stringify(b),
   });
@@ -56,7 +61,9 @@ export function createSoundController(transport: Transport, refreshOutputs?: () 
   // A window closed by its own close button (#318) is noticed while one is open.
   const windows = watchPluginWindows(() => void refresh());
   const setState = (next: SoundState) => {
-    setLoaded(next);
+    // The number of the undo step belongs to the answer, not to what is shown.
+    const { step: _, ...shown } = next;
+    setLoaded(shown);
     windows.update(
       next.tracks.some((t) => t.plugin?.editorOpen === true),
       next.tracks.some((t) => t.plugin?.crashed === false),
@@ -104,7 +111,7 @@ export function createSoundController(transport: Transport, refreshOutputs?: () 
     set: async (track, kind, plugin) => {
       setLoading(plugin?.name ?? null);
       try {
-        await run(() => transport.setSound(track, kind, plugin?.key));
+        await run(() => recorded(() => transport.setSound(track, kind, plugin?.key), true));
         await refreshOutputs?.();
       } finally {
         setLoading(null);
@@ -128,7 +135,7 @@ const controllers = new WeakMap<AppStore, SoundController>();
 export function controllerFor(app: AppStore): SoundController {
   let controller = controllers.get(app);
   if (!controller) {
-    controller = createSoundController(app.transport, () => app.inserts.refresh());
+    controller = createSoundController(app.transport, app.actions.recorded, () => app.inserts.refresh());
     controllers.set(app, controller);
   }
   return controller;

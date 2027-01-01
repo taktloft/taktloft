@@ -173,6 +173,7 @@ export function InsertRack(props: { app: AppStore; track: number | null; label: 
             {(insert, index) => (
               <li
                 class="rack-slot rack-effect"
+                data-insert={insert.id}
                 classList={{ bypassed: insert.bypass, "rack-origin": c.drag()?.id === insert.id }}
                 draggable={!insert.crashed}
                 onDragStart={(e) => {

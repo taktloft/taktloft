@@ -252,6 +252,11 @@ fn the_player_follows_the_song_when_an_undo_brings_back_the_sound_and_the_amp() 
             .collect()
     };
 
+    let sync = |session: &mut Session, score: &model::Score| {
+        let saved = crate::saved::from_mixer(score, &|_| None);
+        session.sync_mixer(score, saved, &[Some(score.tracks[0].id)], &[])
+    };
+
     // The song has the amp and the sound; the session opens on them.
     score.mixer = with_amp.clone();
     // The amp is part of the audio graph, which needs the SoundFont.
@@ -269,7 +274,7 @@ fn the_player_follows_the_song_when_an_undo_brings_back_the_sound_and_the_amp() 
     // The change of instrument took both away; the player followed (redo).
     score.mixer = without;
     assert!(session.sync_sounds(&score, &|_| None, &[score.tracks[0].id]));
-    assert!(session.sync_amps(&score, &[Some(score.tracks[0].id)]));
+    assert!(sync(&mut session, &score));
     assert!(amps(&mut session, &score).is_empty());
     assert_eq!(
         session.sound_choices().first().cloned().unwrap_or_default(),
@@ -279,7 +284,7 @@ fn the_player_follows_the_song_when_an_undo_brings_back_the_sound_and_the_amp() 
     // Undo: both are back, the amp with its knobs.
     score.mixer = with_amp;
     assert!(session.sync_sounds(&score, &|_| None, &[score.tracks[0].id]));
-    assert!(session.sync_amps(&score, &[Some(score.tracks[0].id)]));
+    assert!(sync(&mut session, &score));
     let back = amps(&mut session, &score);
     assert_eq!(back.len(), 1);
     assert_eq!(session.sound_choices()[0], SoundChoice::SoundFont);
@@ -292,7 +297,7 @@ fn the_player_follows_the_song_when_an_undo_brings_back_the_sound_and_the_amp() 
     );
     // Nothing differs now: nothing to do.
     assert!(!session.sync_sounds(&score, &|_| None, &[score.tracks[0].id]));
-    assert!(!session.sync_amps(&score, &[Some(score.tracks[0].id)]));
+    assert!(!sync(&mut session, &score));
 }
 
 // ---- Tracks that change places keep their settings (#579) ------------------------------------

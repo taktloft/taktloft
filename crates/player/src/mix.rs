@@ -27,8 +27,12 @@ pub(crate) struct DrumFader {
     pub color: Option<String>,
     pub track: usize,
     pub key: u8,
+    // The song can have a part of the settings, when the others are as they are by default.
+    #[serde(default)]
     pub db: f32,
+    #[serde(default)]
     pub mute: bool,
+    #[serde(default)]
     pub solo: bool,
 }
 pub(crate) fn apply_drums(mixer: &Mixer, faders: &[DrumFader]) {

@@ -196,6 +196,8 @@ pub struct Engine {
     audition: Option<model::BeatPlace>,
     /// The mixer as the player knew it before that: what differs from it is what changed.
     player_mixer: model::Mixer,
+    /// The routing before a fader of a bus or a trim moved ([`Engine::hold_routing`]).
+    held_routing: Option<Vec<(String, String)>>,
     /// While set ([`Engine::join_mixer_to_next_step`]): the number of undo steps recorded when
     /// it was set. The sound and amp the player writes into the song then go into the one
     /// step made after that, so undo takes them back with the edit.

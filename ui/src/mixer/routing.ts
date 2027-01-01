@@ -36,18 +36,25 @@ export function createRouting(app: AppStore) {
       if (b) Object.assign(b, patch);
     });
   }
+  /** The bus's fader or pan moves: heard at once, one undo step when it rests. */
+  const moveBus = (id: number, field: "db" | "pan", value: number): Promise<void> =>
+    app.inserts.moveRouting<Routes>(`bus/${id}/${field}`, (r) => {
+      const b = r.buses.find((b) => b.id === id);
+      if (b) b[field] = value;
+    });
   const input = (id: number | null) =>
     data().inputs?.find((v) => v.id === (id ?? MAIN)) ?? { id: id ?? MAIN, db: 0, invert: false };
-  function setInput(channel: number | null, change: { db?: number; toggle?: boolean }) {
-    const id = channel ?? MAIN;
-    return app.inserts.editRouting<Routes>((r) => {
-      const current = r.inputs?.find((v) => v.id === id);
-      const db = change.db ?? current?.db ?? 0;
-      const invert = change.toggle ? !current?.invert : (current?.invert ?? false);
-      r.inputs = (r.inputs ?? []).filter((v) => v.id !== id);
-      if (db !== 0 || invert) r.inputs.push({ id, db, invert });
-    });
+  function changeInput(r: Routes, id: number, change: { db?: number; invert?: boolean }): void {
+    const next = { id, db: 0, invert: false, ...r.inputs?.find((v) => v.id === id), ...change };
+    r.inputs = (r.inputs ?? []).filter((v) => v.id !== id);
+    if (next.db !== 0 || next.invert) r.inputs.push(next);
   }
+  /** The trim of a channel's input moves (null: the master's). */
+  const trim = (channel: number | null, db: number): Promise<void> =>
+    app.inserts.moveRouting<Routes>(`input/${channel ?? MAIN}/db`, (r) => changeInput(r, channel ?? MAIN, { db }));
+  /** Inverts the polarity of the channels' inputs, or sets it right again: one change. */
+  const invert = (ids: number[], on: boolean): Promise<void> =>
+    app.inserts.editRouting<Routes>((r) => ids.forEach((id) => changeInput(r, id, { invert: on })));
   const outputs = (id: number) =>
     data()
       .buses.filter((b) => b.port?.track === id)
@@ -339,12 +346,14 @@ export function createRouting(app: AppStore) {
     style,
     drums,
     input,
-    setInput,
+    trim,
+    invert,
     blocked,
     output,
     group,
     edit,
     changeBus,
+    moveBus,
     menu,
     open,
     name,

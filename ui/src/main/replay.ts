@@ -20,8 +20,9 @@ import { resolve } from "../input";
 import { popoutCaptureHandlers } from "../popoutkeys";
 import type { createDock } from "../shell/dock";
 import type { ScoreView } from "../view";
+import { busName } from "./busname";
 import { canvas } from "./elements";
-import { type Box, destination, findOrigin, HEADERS, homeControl, inDialog, type Origin, originOf } from "./replayplace";
+import { type Box, destination, findOrigin, HEADERS, homeControl, IN_MIXER, inDialog, insertControl, type Origin, originOf } from "./replayplace";
 import { createReplayMarks, type ReplayMark } from "./replaytag";
 
 /** As many steps as the document keeps (`MAX_UNDO_STEPS`). */
@@ -38,7 +39,8 @@ export function installReplays(deps: {
   view: ScoreView;
   app: AppStore;
   dock: ReturnType<typeof createDock>;
-  refreshMixer(): Promise<void>;
+  /** Reads the levels, the inserts with the routing, and the sounds again. */
+  refreshMixer(): Promise<unknown>;
 }) {
   const { view, app, dock } = deps;
   const marks = createReplayMarks();
@@ -143,7 +145,7 @@ export function installReplays(deps: {
         const section = panel.querySelector(`details[data-section="${CSS.escape(to.origin.section)}"]`);
         if (section instanceof HTMLElement && !section.hasAttribute("open")) section.setAttribute("open", "");
       }
-      found = to.origin ? findOrigin(to.origin, panel) : null;
+      found = insertControl(panel, replay) ?? (to.origin ? findOrigin(to.origin, panel) : null);
       // Drawn in another way now (a narrow strip): the control that stands for it.
       if (!found && (!to.origin || n > FRAMES / 2)) found = homeControl(panel, replay);
     }
@@ -154,6 +156,12 @@ export function installReplays(deps: {
       return panel ? { doc: panel.ownerDocument, box: boxOf(panel), ring: true } : null;
     }
     found.scrollIntoView({ block: "nearest", inline: "nearest" });
+    // The amp's knobs are open beside it: whoever turns them stays there.
+    const knobs = found.ownerDocument.querySelector(".amp-panel");
+    const working = knobs?.contains(found.ownerDocument.activeElement) ?? false;
+    if (knobs && working && replay.kind === "amp" && found.getAttribute("aria-pressed") === "true") {
+      return { doc: found.ownerDocument, box: boxOf(knobs), ring: true };
+    }
     found.ownerDocument.defaultView?.focus();
     found.focus({ preventScroll: true });
     given = found;
@@ -211,11 +219,15 @@ export function installReplays(deps: {
     const still = () => mine === turn;
     marks.clear();
     const origin = origins.get(replay.step) ?? null;
-    if (replay.kind === "volume" || replay.kind === "pan") await deps.refreshMixer();
+    const before = replay.bus === null ? null : busName(app, replay.bus);
+    // Also what went with it, and a track's sound and amp.
+    const mixer = IN_MIXER.has(replay.kind) || ["sound", "automation", "instrument", "addTrack", "removeTrack"].includes(replay.kind);
+    if (mixer || replay.also > 0) await deps.refreshMixer();
     const place = (await showControl(replay, origin, still)) ?? (still() ? await showScore(update, replay, origin, still) : null);
     if (!place || !still()) return;
     const named = replay.inScore ? undefined : replay.track === null ? undefined : app.state.song.tracks[replay.track]?.name;
-    const track = replay.master ? m.replayMaster() : named || null;
+    const bus = replay.bus === null ? null : (busName(app, replay.bus) ?? before);
+    const track = replay.master ? m.replayMaster() : (bus ?? (named || null));
     const onBack = () => void view.history(replay.undone ? EditCode.Redo : EditCode.Undo, performance.now());
     marks.show({ ...place, tag: settingValue<boolean>("undoMessage") ? { replay, track, onBack } : null });
   }

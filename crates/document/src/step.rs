@@ -32,9 +32,17 @@ pub enum StepKind {
     Automation,
     Pan,
     Volume,
-    Sound,
-    Inserts,
+    Strip,
+    InputGain,
+    Polarity,
+    Send,
+    Output,
+    Bypass,
     Amp,
+    MoveInsert,
+    Inserts,
+    Bus,
+    Sound,
     SongInfo,
     Style,
     Groove,
@@ -57,7 +65,7 @@ pub enum StepKind {
 }
 
 impl StepKind {
-    pub const ALL: [StepKind; 39] = [
+    pub const ALL: [StepKind; 47] = [
         StepKind::BeatProperties,
         StepKind::Duration,
         StepKind::InsertBeats,
@@ -75,9 +83,17 @@ impl StepKind {
         StepKind::Automation,
         StepKind::Pan,
         StepKind::Volume,
-        StepKind::Sound,
-        StepKind::Inserts,
+        StepKind::Strip,
+        StepKind::InputGain,
+        StepKind::Polarity,
+        StepKind::Send,
+        StepKind::Output,
+        StepKind::Bypass,
         StepKind::Amp,
+        StepKind::MoveInsert,
+        StepKind::Inserts,
+        StepKind::Bus,
+        StepKind::Sound,
         StepKind::SongInfo,
         StepKind::Style,
         StepKind::Groove,
@@ -119,9 +135,17 @@ impl StepKind {
             StepKind::Automation => "automation",
             StepKind::Pan => "pan",
             StepKind::Volume => "volume",
-            StepKind::Sound => "sound",
-            StepKind::Inserts => "inserts",
+            StepKind::Strip => "strip",
+            StepKind::InputGain => "inputGain",
+            StepKind::Polarity => "polarity",
+            StepKind::Send => "send",
+            StepKind::Output => "output",
+            StepKind::Bypass => "bypass",
             StepKind::Amp => "amp",
+            StepKind::MoveInsert => "moveInsert",
+            StepKind::Inserts => "inserts",
+            StepKind::Bus => "bus",
+            StepKind::Sound => "sound",
             StepKind::SongInfo => "songInfo",
             StepKind::Style => "style",
             StepKind::Groove => "groove",
@@ -192,7 +216,12 @@ impl StepKind {
             Op::SetChannel { .. } => StepKind::Volume,
             Op::SetLevels { volume_db, .. } if volume_db.is_none() => StepKind::Pan,
             Op::SetLevels { .. } => StepKind::Volume,
-            Op::SetChain { .. } | Op::SetRouting { .. } => StepKind::Inserts,
+            Op::SetChain { .. } | Op::PutInsert { .. } | Op::RemoveInsert { .. } => {
+                StepKind::Inserts
+            }
+            Op::MoveInsert { .. } => StepKind::MoveInsert,
+            Op::SetBypass { .. } => StepKind::Bypass,
+            Op::SetRouting { entries } => crate::mixsteps::kind_of(entries),
             Op::SetSound { .. } => StepKind::Sound,
             Op::SetAmp { .. } => StepKind::Amp,
             Op::SetStyle { .. } => StepKind::Style,
@@ -250,6 +279,12 @@ pub struct Touched {
     pub tracks: Vec<Id>,
     /// The master's channel.
     pub master: bool,
+    /// Inserts that came, went, moved or were changed.
+    pub inserts: Vec<u64>,
+    /// Buses (the player's numbers) that an insert came to.
+    pub buses: Vec<usize>,
+    /// The strips whose routing changed, as `model::Mixer::routing` names them.
+    pub routed: Vec<String>,
 }
 
 impl Touched {
@@ -264,6 +299,9 @@ impl Touched {
         self.staves.extend(other.staves);
         self.tracks.extend(other.tracks);
         self.master |= other.master;
+        self.inserts.extend(other.inserts);
+        self.buses.extend(other.buses);
+        self.routed.extend(other.routed);
     }
 
     /// Notes what `action` names. Called with each action performed and with its inverse, so
@@ -339,6 +377,13 @@ impl Touched {
         }
     }
 
+    fn channel(&mut self, track: Option<Id>) {
+        match track {
+            Some(track) => self.tracks.push(track),
+            None => self.master = true,
+        }
+    }
+
     fn add_op(&mut self, op: &Op) {
         match op {
             Op::SetPitch { note, .. }
@@ -398,13 +443,26 @@ impl Touched {
             | Op::SetSound { track, .. } => self.tracks.push(*track),
             Op::SetChannel { track, .. }
             | Op::SetLevels { track, .. }
-            | Op::SetChain { track, .. }
-            | Op::SetAmp { track, .. } => match track {
-                Some(track) => self.tracks.push(*track),
-                None => self.master = true,
-            },
-            Op::SetRouting { .. }
-            | Op::RemoveTempoChange { .. }
+            | Op::SetChain { track, .. } => self.channel(*track),
+            Op::PutInsert { track, insert, .. } => {
+                self.inserts.push(insert.id);
+                match insert.bus() {
+                    Some(bus) => self.buses.push(bus),
+                    None => self.channel(*track),
+                }
+            }
+            Op::RemoveInsert { track, insert }
+            | Op::MoveInsert { track, insert, .. }
+            | Op::SetBypass { track, insert, .. }
+            | Op::SetAmp { track, insert, .. } => {
+                self.inserts.push(*insert);
+                // The master's chain has the inserts of the buses too.
+                if track.is_some() {
+                    self.channel(*track);
+                }
+            }
+            Op::SetRouting { entries } => self.routed.extend(crate::mixsteps::about(entries)),
+            Op::RemoveTempoChange { .. }
             | Op::AddAutomationLane { .. }
             | Op::RemoveAutomationLane { .. }
             | Op::SetAutomationPoints { .. }
@@ -427,6 +485,10 @@ pub(crate) fn value_of(action: &Action) -> Option<f64> {
             pan: Some(v),
             ..
         }) => Some(f64::from(*v)),
+        Action::Op(Op::SetRouting { entries }) => match entries.as_slice() {
+            [(_, value)] => value.as_deref().map_or(Some(0.0), |v| v.parse().ok()),
+            _ => None,
+        },
         Action::Op(Op::SetCapo { fret, .. }) => Some(f64::from(*fret)),
         Action::Op(Op::SetPitch {
             pitch: model::NotePitch::Fretted { fret, .. },

@@ -214,7 +214,7 @@ fn in_step(app: &App) -> bool {
 }
 
 /// The demo song with a SoundFont, which the effects and the routing need.
-fn app_with_sounds(name: &str) -> Arc<App> {
+pub(super) fn app_with_sounds(name: &str) -> Arc<App> {
     app_with_sounds_and(name, Box::new(Quiet))
 }
 

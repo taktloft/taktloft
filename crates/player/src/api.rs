@@ -299,6 +299,10 @@ pub struct InsertInfo {
 /// The inserts of the open song: per track and on the master, in processing order.
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 pub struct InsertState {
+    /// The answer to a change that undo can take back: the number of its step.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
+    pub step: Option<u64>,
     /// Mono channel ids, including instrument returns. Other strips are stereo.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
@@ -395,6 +399,10 @@ pub struct KitInfo {
 /// The sounds of the open song's tracks, and what could play them.
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 pub struct SoundState {
+    /// The answer to a change that undo can take back: the number of its step.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
+    pub step: Option<u64>,
     pub kit: KitInfo,
     /// A plugin scan is running.
     pub scanning: bool,

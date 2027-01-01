@@ -391,34 +391,34 @@ fn an_amp_setting_is_one_undo_step() {
         middle: 6.0,
         treble: 6.0,
     };
-    let mixer = model::Mixer {
+    let mixer = |gain: f32| model::Mixer {
         chains: vec![(
             Some(track),
             vec![model::InsertSpec {
-                id: 0,
+                id: 1,
                 plugin_key: "builtin:amp".into(),
                 name: "Taktloft Amp".into(),
                 bypass: false,
                 state: None,
-                amp: Some(amp(6.0)),
+                amp: Some(amp(gain)),
             }],
         )],
         ..model::Mixer::default()
     };
-    engine.set_song_state(&mixer, Vec::new(), false).unwrap();
+    engine
+        .set_song_state(&mixer(6.0), Vec::new(), false)
+        .unwrap();
     assert!(
         engine.take_mixer_changed().is_none(),
         "the player wrote it, nothing to hand back"
     );
-    assert!(engine.set_amp(Some(track), 0, amp(8.0)).unwrap());
-    assert!(
-        !engine.set_amp(Some(track), 0, amp(8.0)).unwrap(),
-        "no change, no step"
-    );
-    assert!(
-        !engine.set_amp(Some(track), 1, amp(8.0)).unwrap(),
-        "no such amp"
-    );
+    let mut turn = || {
+        engine
+            .set_song_state_as_step(&mixer(8.0), Vec::new())
+            .unwrap()
+    };
+    assert!(turn().is_some());
+    assert_eq!(turn(), None, "no change, no step");
     let chain = |e: &Engine| e.document().score().mixer.chain(Some(track))[0].amp.clone();
     assert_eq!(chain(&engine), Some(amp(8.0)));
     let undo = Command {

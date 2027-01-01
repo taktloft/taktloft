@@ -82,8 +82,8 @@ They all work alike:
   <kbd>Home</kbd> to +10 dB and <kbd>End</kbd> to −∞. The arrows move
   the trim by half a decibel too (<kbd>Shift</kbd>: a tenth), and a pan knob by 5 %
   (<kbd>Shift</kbd>: 1 %).
-- **Undo:** <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes back a change of a track's or the master's volume
-  or a track's pan, a whole drag at once ([Undo and redo](/how-to/undo-and-redo/)).
+- **Undo:** <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes back a whole drag at once, as it does every other
+  change in the mixer but mute and solo ([Undo and redo](/how-to/undo-and-redo/)).
 
 **Automated controls** show an **A**: the track has an [automation](/how-to/automation/) lane for
 them. While the song plays they follow the lane; stopped, they show its value at the cursor's
@@ -171,8 +171,7 @@ Click **Taktloft Amp** in the rack to open its settings:
 
 Drag a knob up or down (<kbd>Shift</kbd> for fine steps), or use the arrow keys,
 <kbd>Page&nbsp;up</kbd>/<kbd>Page&nbsp;down</kbd>, <kbd>Home</kbd> and <kbd>End</kbd>; a
-double-click or <kbd>Delete</kbd> returns to the preset's value. Changes are heard at once, and
-each is one undo step.
+double-click or <kbd>Delete</kbd> returns to the preset's value. Changes are heard at once.
 
 The amp is an insert like any other: bypass it, remove it, move it, or add it to any track or
 the master (**+**, vendor *Taktloft*). To use your own amp plugin instead:

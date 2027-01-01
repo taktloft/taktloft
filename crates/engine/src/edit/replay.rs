@@ -29,6 +29,11 @@ pub struct Place {
     pub in_score: bool,
     /// The track it is about, by its position in the song.
     pub track: Option<usize>,
+    /// It is about the master's channel, or about this bus (the player's number).
+    pub master: bool,
+    pub bus: Option<usize>,
+    /// The insert it is about, if that is there now.
+    pub insert: Option<u64>,
 }
 
 /// Where a voice's beats are: the staff's place in the song, the bar's in the staff.
@@ -106,7 +111,7 @@ fn on_all_staves(kind: StepKind) -> bool {
 pub(crate) fn place(score: &Score, replay: &Replay, cursor: &CursorRef) -> Place {
     let touched = &replay.touched;
     let kind = replay.kind;
-    let mut place = if (StepKind::Pan..=StepKind::Amp).contains(&kind) {
+    let mut place = if (StepKind::Pan..=StepKind::Sound).contains(&kind) {
         // The mixer's: the score has nothing to show.
         Place::default()
     } else if kind >= StepKind::Instrument {
@@ -132,12 +137,65 @@ pub(crate) fn place(score: &Score, replay: &Replay, cursor: &CursorRef) -> Place
             None => staff(score, touched, cursor).unwrap_or_default(),
         }
     };
-    let about = touched.tracks.iter().find_map(|&id| track_at(score, id));
-    place.track = about.or_else(|| {
+    place.insert = touched.inserts.iter().copied().find(|id| {
+        let mut all = score.mixer.chains.iter().flat_map(|(_, chain)| chain);
+        all.any(|i| i.id == *id)
+    });
+    let strip = strip(score, touched);
+    (place.master, place.bus) = (strip == Some(Strip::Master), strip.and_then(Strip::bus));
+    if let Some(Strip::Track(track)) = strip {
+        place.track = Some(track);
+        return place;
+    }
+    place.track = (|| {
         let staff = place.cursor.as_ref()?.staff;
         track_at(score, staff_of(score, staff)?.0.id)
-    });
+    })();
     place
+}
+
+/// A strip of the mixer.
+#[derive(Clone, Copy, PartialEq)]
+enum Strip {
+    Track(usize),
+    Bus(usize),
+    Master,
+}
+
+impl Strip {
+    fn bus(self) -> Option<usize> {
+        match self {
+            Strip::Bus(bus) => Some(bus),
+            _ => None,
+        }
+    }
+}
+
+/// The strip a replay is about: that of the sound, the insert or the level, and only then one
+/// whose routing changed (a send that went with an insert).
+fn strip(score: &Score, touched: &Touched) -> Option<Strip> {
+    let tracks = touched.tracks.iter().filter_map(|&id| track_at(score, id));
+    let buses = touched.buses.iter().copied();
+    let inserts = touched.inserts.iter().filter_map(|id| {
+        let insert = score.mixer.chain(None).iter().find(|i| i.id == *id)?;
+        Some(insert.bus().map_or(Strip::Master, Strip::Bus))
+    });
+    let routed = touched.routed.iter().filter_map(|strip| {
+        if strip == "master" {
+            return Some(Strip::Master);
+        }
+        if let Some(id) = strip.strip_prefix("t:").and_then(Id::parse) {
+            return track_at(score, id).map(Strip::Track);
+        }
+        score.mixer.bus_number(strip).map(Strip::Bus)
+    });
+    tracks
+        .map(Strip::Track)
+        .chain(buses.map(Strip::Bus))
+        .chain(inserts)
+        .chain(touched.master.then_some(Strip::Master))
+        .chain(routed)
+        .next()
 }
 
 fn track_at(score: &Score, track: Id) -> Option<usize> {

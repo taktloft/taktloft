@@ -223,6 +223,8 @@ export type InsertInfo = {
 
 /** The inserts of the open song: per track and on the master, in processing order. */
 export type InsertState = {
+  /** The answer to a change that undo can take back: the number of its step. */
+  step?: number;
   /** Mono channel ids, including instrument returns. Other strips are stereo. */
   mono?: Array<number>;
   /** How many inserts a track has room for. */
@@ -314,6 +316,8 @@ export type KitInfo = {
 
 /** The sounds of the open song's tracks, and what could play them. */
 export type SoundState = {
+  /** The answer to a change that undo can take back: the number of its step. */
+  step?: number;
   kit: KitInfo;
   /** A plugin scan is running. */
   scanning: boolean;

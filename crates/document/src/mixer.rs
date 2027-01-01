@@ -256,13 +256,6 @@ fn decode_chain(bytes: &[u8]) -> Option<(u8, Vec<InsertSpec>)> {
     Some((version, inserts))
 }
 
-/// Gives the `ordinal`-th built-in amp of `chain` (counting only amps) the settings `amp`;
-/// returns the settings it had, or `None` if the chain has no such amp.
-pub(crate) fn set_amp(chain: &mut [InsertSpec], ordinal: usize, amp: AmpSpec) -> Option<AmpSpec> {
-    let insert = chain.iter_mut().filter(|i| i.amp.is_some()).nth(ordinal)?;
-    insert.amp.replace(amp)
-}
-
 /// The chain of `track` as the store has it now (empty if it has none).
 pub(crate) fn read_chain(doc: &LoroDoc, track: Option<Id>) -> Vec<InsertSpec> {
     match doc.get_map(CHAINS).get(&key(track)) {
@@ -489,11 +482,7 @@ mod tests {
         bytes.extend_from_slice(&3u16.to_le_bytes());
         bytes.extend_from_slice(b"air");
         bytes.extend_from_slice(&1.0f32.to_le_bytes());
-        assert_eq!(decode_chain(&bytes), Some((2, amp_only.clone())));
-        assert_eq!(
-            set_amp(&mut amp_only, 1, chain[1].amp.clone().unwrap()),
-            None
-        );
+        assert_eq!(decode_chain(&bytes), Some((2, amp_only)));
         let sound = SoundSpec {
             kind: "plugin".into(),
             plugin_key: "vst3:a".into(),
