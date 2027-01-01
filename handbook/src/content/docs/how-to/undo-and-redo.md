@@ -29,9 +29,9 @@ A new change empties the redo list.
   are gone, the cursor goes to where they were. A hidden track is shown again.
 - **A setting:** the panel you changed it in comes up, also if you closed it, with that control in
   focus. A volume or pan is shown on the control you used: beside the track's name, in the track
-  overview, in the mixer or in the Edit panel. An effect, or a knob of a plugin, is shown in its channel's list. The Edit
-  panel's fields, such as the title or the capo, work alike. What you had selected in the score
-  stays selected.
+  overview, in the mixer or in the Edit panel. An effect, or a knob of a plugin, is shown in its
+  channel's list. The Edit panel's fields, such as the title or the capo, work alike. What you had
+  selected in the score stays selected.
 
 A ring marks the control.
 
