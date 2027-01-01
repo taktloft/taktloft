@@ -298,7 +298,8 @@ fn a_new_track_takes_the_short_name_it_is_given() {
 /// catalogue, and no `gm…` key is left over for an entry that is gone.
 #[test]
 fn the_message_catalog_names_every_instrument_and_family() {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/messages/en.json");
+    let path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/messages/gm.en.json");
     let text = std::fs::read_to_string(path).unwrap();
     let catalog: serde_json::Map<String, Value> = serde_json::from_str(&text).unwrap();
     let mut expected: Vec<String> = instruments::entries().map(|e| e.message_key()).collect();
@@ -309,7 +310,7 @@ fn the_message_catalog_names_every_instrument_and_family() {
         let name = catalog.get(key).and_then(Value::as_str);
         assert!(
             name.is_some_and(|n| !n.is_empty()),
-            "ui/messages/en.json has no {key}"
+            "ui/messages/gm.en.json has no {key}"
         );
     }
     let known: HashSet<&String> = expected.iter().collect();

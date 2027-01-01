@@ -11,7 +11,7 @@ score. They are lowercase, without a full stop and Italian-derived, and they hav
 most General MIDI sounds. Taktloft's default short names therefore follow the usual orchestral
 and band abbreviations (*Vln.*, *Vc.*, *Tpt.*, *E.Gtr.*); RISM was only cross-checked.
 
-**Used by:** issue #573 (Add Track dialog: short name), `ui/messages/en.json` (`gmShort…` keys)
+**Used by:** issue #573 (Add Track dialog: short name), `ui/messages/gm.en.json` (`gmShort…` keys)
 
 **Related:** [german-music-terminology](german-music-terminology.md) (German terms for the UI;
 German abbreviations are still to come, #407)
