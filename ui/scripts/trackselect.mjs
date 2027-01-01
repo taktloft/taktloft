@@ -9,7 +9,7 @@
 //
 //   node scripts/trackselect.mjs [URL]
 
-import { launchBrowser } from "./browser.mjs";
+import { launchBrowser, poll } from "./browser.mjs";
 
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
 const browser = await launchBrowser({
@@ -82,10 +82,17 @@ async function on(track, what) {
 }
 
 const header = (track) => page.locator(`.track-header[data-track="${track}"]`).first();
-/** A click on the empty area of a header, under its mixer. */
+/** A click on the empty area of a header, under its mixer. While a changed layout isn't drawn yet,
+ * the headers are elsewhere for a moment, even out of the window: wait until it can be clicked. */
 async function clickEmpty(track) {
-  const box = await header(track).boundingBox();
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height - 3);
+  const place = await poll(() => page.evaluate((track) => {
+    const header = document.querySelector(`.track-header[data-track="${track}"]`);
+    const r = header?.getBoundingClientRect();
+    const at = r && [r.x + r.width / 2, r.y + r.height - 3];
+    return at && document.elementFromPoint(...at) === header ? at : null;
+  }, track), { timeout: 10000, every: 20 });
+  if (!place) throw new Error(`the header of track ${track} can't be clicked`);
+  await page.mouse.click(...place);
 }
 
 await page.evaluate(() => window.taktloft.dock.show("inspector"));
