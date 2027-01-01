@@ -23,8 +23,12 @@ and drag its tab to move it. Taktloft remembers the arrangement for each song.
 | [Drum grid](/how-to/enter-drums/) | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> |
 | [Settings](/getting-started/settings/) | <kbd>Ctrl</kbd>+<kbd>,</kbd> |
 
-To hide a panel, press its key again while you work in it. <kbd>Esc</kbd> takes you back to the score
-and leaves the panel open.
+To hide a panel, press its key again while you work in it. Hide the drum grid with its button or the
+**View** menu, because its key only opens it. <kbd>Esc</kbd> takes you back to the score and leaves the
+panel open.
+
+To go from panel to panel with the keyboard, press <kbd>Ctrl</kbd>+<kbd>F6</kbd>. <kbd>F2</kbd> opens
+the Edit panel at its **Note** tab.
 
 You can also use the buttons along the left edge of the window or the **View** menu.
 
@@ -69,7 +73,8 @@ Drag the panel's tab. A coloured area shows where the panel will go:
 
 To change the size of a panel, drag the line beside it.
 
-With the keyboard, open the **View** menu and choose where to move the panel you used last.
+With the keyboard, open the **View** menu and choose where to move the panel you used last. There you
+also find **Floating in the window**: the panel then lies over the others, and you can put it anywhere.
 
 ### Separate windows
 
