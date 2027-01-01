@@ -81,6 +81,8 @@ async function open(width, height, size) {
     if (!sessionStorage.getItem("edges-test")) {
       localStorage.clear();
       localStorage.setItem("uiSize", String(p));
+      // The message of what was undone is off by default (#920).
+      localStorage.setItem("undoMessage", "true");
       localStorage.setItem("sizeUnit", "2");
       const presets = [name, ...Array.from({ length: 15 }, (_, k) => `Preset ${k + 1}`)];
       localStorage.setItem("stylesheetPresets", JSON.stringify(presets.map((n) => ({ name: n, style: {} }))));

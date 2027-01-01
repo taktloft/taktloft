@@ -17,6 +17,7 @@ const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 await page.goto(url.href);
 await page.waitForFunction(() => window.taktloft?.ready && window.taktloft.view.allColumnsAt > 0, null, { timeout: 60000 });
+await page.evaluate(() => window.taktloft.settings.setSetting("undoMessage", true));
 
 let failed = 0;
 function check(name, ok, detail) {

@@ -19,6 +19,9 @@ page.on("pageerror", (e) => errors.push(e.message));
 await page.goto(url.href);
 await page.waitForFunction(() => window.taktloft?.ready && window.taktloft.view.allColumnsAt > 0, null, { timeout: 60000 });
 await page.waitForSelector(".track-header-mix input.track-volume");
+// The message is off unless switched on.
+const atFirst = await page.evaluate(() => window.taktloft.settings.SETTINGS.find((s) => s.id === "undoMessage").load());
+await page.evaluate(() => window.taktloft.settings.setSetting("undoMessage", true));
 
 let failed = 0;
 function check(name, ok, detail) {
@@ -35,6 +38,7 @@ async function until(read, want, arg) {
   }
   return last;
 }
+check("the message is off at first", atFirst === false, atFirst);
 const settle = () => page.evaluate(() => window.taktloft.view.settled());
 const goTo = (track, bar) =>
   page.evaluate(([t, b]) => {
@@ -291,7 +295,6 @@ await goTo(3, 20);
 await press("Control+y");
 await until(() => document.querySelector(".replay-ring") !== null, (v) => v);
 check("without the message the place is still marked", (await tag()) === null && (await page.evaluate(() => document.querySelector(".replay-ring") !== null)));
-await page.evaluate(() => window.taktloft.settings.setSetting("undoMessage", true));
 
 check("no page errors", errors.length === 0, errors);
 await browser.close();
