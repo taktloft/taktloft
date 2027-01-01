@@ -192,27 +192,27 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 
 | Keys | What it does |
 |---|---|
-| <kbd>←</kbd>, <kbd>→</kbd>, <kbd>↑</kbd>, <kbd>↓</kbd> | Move between the cells of the grid; on a group's header: ← collapses, → expands the group ([More](/how-to/enter-drums/#the-drum-grid)) |
-| <kbd>Enter</kbd> | Set or clear a hit, or fill the selection; on a group's header: collapse or expand the group ([More](/how-to/enter-drums/#the-drum-grid)) |
-| <kbd>Shift</kbd>+<kbd>Enter</kbd> | Accented hit, or back to a normal one ([More](/how-to/enter-drums/#the-drum-grid)) |
-| <kbd>Alt</kbd>+<kbd>Enter</kbd> | Ghost note, or back to a normal hit ([More](/how-to/enter-drums/#the-drum-grid)) |
-| <kbd>Page up</kbd>, <kbd>Page down</kbd> | Louder or softer hit ([More](/how-to/enter-drums/#the-drum-grid)) |
-| <kbd>1</kbd>, <kbd>…</kbd>, <kbd>8</kbd> | Velocity of new hits, and of the focused or selected ones: ppp to fff ([More](/how-to/enter-drums/#the-drum-grid)) |
-| <kbd>V</kbd> | Select mode: the mouse only selects (hold: for as long as it is held) ([More](/how-to/enter-drums/#the-drum-grid)) |
-| <kbd>N</kbd> | Single mode: a click enters a hit, a drag selects ([More](/how-to/enter-drums/#the-drum-grid)) |
-| <kbd>P</kbd> | Paint mode: a drag enters a hit at every line it crosses ([More](/how-to/enter-drums/#the-drum-grid)) |
-| <kbd>Alt</kbd>+<kbd>↑</kbd>, <kbd>Alt</kbd>+<kbd>↓</kbd> | Move the focused lane up or down within its group, or the focused group ([More](/how-to/enter-drums/#the-drum-grid)) |
-| <kbd>Alt</kbd>+<kbd>←</kbd>, <kbd>Alt</kbd>+<kbd>→</kbd>, <kbd>Alt</kbd>+<kbd>↑</kbd>, <kbd>Alt</kbd>+<kbd>↓</kbd> | Move the selected hits, or the focused one, by a lane or a tile ([More](/how-to/enter-drums/#move-copy-and-repeat)) |
-| <kbd>Ctrl</kbd>+<kbd>D</kbd> | Repeat the selection right after itself ([More](/how-to/enter-drums/#move-copy-and-repeat)) |
-| <kbd>F</kbd> | Fill the selection: every tile, or every 2nd, 3rd or 4th ([More](/how-to/enter-drums/#fill-and-shape)) |
-| <kbd>D</kbd> | Shape the velocities of the selection ([More](/how-to/enter-drums/#fill-and-shape)) |
-| <kbd>Ctrl</kbd>+<kbd>←</kbd>, <kbd>Ctrl</kbd>+<kbd>→</kbd>, <kbd>Ctrl</kbd>+<kbd>↑</kbd>, <kbd>Ctrl</kbd>+<kbd>↓</kbd> | Go to the next category or bar ([More](/how-to/enter-drums/#fast-with-the-keyboard)) |
-| <kbd>C</kbd>, <kbd>R</kbd>, <kbd>H</kbd>, <kbd>J</kbd>, <kbd>U</kbd>, <kbd>I</kbd>, <kbd>O</kbd>, <kbd>S</kbd>, <kbd>K</kbd> | Enter a hit of a drum at the focused tile's time: crash, ride, hi-hat, open hi-hat, toms, snare, kick ([More](/how-to/enter-drums/#fast-with-the-keyboard)) |
-| <kbd>Shift</kbd>+<kbd>←</kbd>, <kbd>Shift</kbd>+<kbd>→</kbd>, <kbd>Shift</kbd>+<kbd>↑</kbd>, <kbd>Shift</kbd>+<kbd>↓</kbd> | Select cells ([More](/how-to/enter-drums/#select-copy-and-paste)) |
-| <kbd>Ctrl</kbd>+<kbd>A</kbd> | Select the whole grid ([More](/how-to/enter-drums/#select-copy-and-paste)) |
-| <kbd>Ctrl</kbd>+<kbd>C</kbd> | Copy the selected hits ([More](/how-to/enter-drums/#select-copy-and-paste)) |
-| <kbd>Ctrl</kbd>+<kbd>X</kbd> | Cut the selected hits ([More](/how-to/enter-drums/#select-copy-and-paste)) |
-| <kbd>Ctrl</kbd>+<kbd>V</kbd> | Paste hits at the focused cell ([More](/how-to/enter-drums/#select-copy-and-paste)) |
-| <kbd>Delete</kbd>, <kbd>Backspace</kbd> | Clear the selected hits ([More](/how-to/enter-drums/#select-copy-and-paste)) |
-| <kbd>Esc</kbd> | Leave the drum grid and go back to the score ([More](/how-to/enter-drums/#the-drum-grid)) |
+| <kbd>←</kbd>, <kbd>→</kbd>, <kbd>↑</kbd>, <kbd>↓</kbd> | Move between the cells of the grid; on a group's header: ← collapses, → expands the group ([More](/how-to/enter-drums/)) |
+| <kbd>Enter</kbd> | Set or clear a hit, or fill the selection; on a group's header: collapse or expand the group ([More](/how-to/enter-drums/)) |
+| <kbd>Shift</kbd>+<kbd>Enter</kbd> | Accented hit, or back to a normal one ([More](/how-to/enter-drums/)) |
+| <kbd>Alt</kbd>+<kbd>Enter</kbd> | Ghost note, or back to a normal hit ([More](/how-to/enter-drums/)) |
+| <kbd>Page up</kbd>, <kbd>Page down</kbd> | Louder or softer hit ([More](/how-to/enter-drums/)) |
+| <kbd>1</kbd>, <kbd>…</kbd>, <kbd>8</kbd> | Velocity of new hits, and of the focused or selected ones: ppp to fff ([More](/how-to/enter-drums/)) |
+| <kbd>V</kbd> | Select mode: the mouse only selects (hold: for as long as it is held) ([More](/how-to/enter-drums/)) |
+| <kbd>N</kbd> | Single mode: a click enters a hit, a drag selects ([More](/how-to/enter-drums/)) |
+| <kbd>P</kbd> | Paint mode: a drag enters a hit at every line it crosses ([More](/how-to/enter-drums/)) |
+| <kbd>Alt</kbd>+<kbd>↑</kbd>, <kbd>Alt</kbd>+<kbd>↓</kbd> | Move the focused lane up or down within its group, or the focused group ([More](/how-to/enter-drums/)) |
+| <kbd>Alt</kbd>+<kbd>←</kbd>, <kbd>Alt</kbd>+<kbd>→</kbd>, <kbd>Alt</kbd>+<kbd>↑</kbd>, <kbd>Alt</kbd>+<kbd>↓</kbd> | Move the selected hits, or the focused one, by a lane or a tile ([More](/how-to/edit-drum-patterns/#move-and-copy)) |
+| <kbd>Ctrl</kbd>+<kbd>D</kbd> | Repeat the selection right after itself ([More](/how-to/edit-drum-patterns/#move-and-copy)) |
+| <kbd>F</kbd> | Fill the selection: every tile, or every 2nd, 3rd or 4th ([More](/how-to/edit-drum-patterns/#fill-and-shape)) |
+| <kbd>D</kbd> | Shape the velocities of the selection ([More](/how-to/edit-drum-patterns/#fill-and-shape)) |
+| <kbd>Ctrl</kbd>+<kbd>←</kbd>, <kbd>Ctrl</kbd>+<kbd>→</kbd>, <kbd>Ctrl</kbd>+<kbd>↑</kbd>, <kbd>Ctrl</kbd>+<kbd>↓</kbd> | Go to the next category or bar ([More](/how-to/enter-drums/#enter-drums-with-the-keyboard)) |
+| <kbd>C</kbd>, <kbd>R</kbd>, <kbd>H</kbd>, <kbd>J</kbd>, <kbd>U</kbd>, <kbd>I</kbd>, <kbd>O</kbd>, <kbd>S</kbd>, <kbd>K</kbd> | Enter a hit of a drum at the focused tile's time: crash, ride, hi-hat, open hi-hat, toms, snare, kick ([More](/how-to/enter-drums/#enter-drums-with-the-keyboard)) |
+| <kbd>Shift</kbd>+<kbd>←</kbd>, <kbd>Shift</kbd>+<kbd>→</kbd>, <kbd>Shift</kbd>+<kbd>↑</kbd>, <kbd>Shift</kbd>+<kbd>↓</kbd> | Select cells ([More](/how-to/edit-drum-patterns/#select-hits)) |
+| <kbd>Ctrl</kbd>+<kbd>A</kbd> | Select the whole grid ([More](/how-to/edit-drum-patterns/#select-hits)) |
+| <kbd>Ctrl</kbd>+<kbd>C</kbd> | Copy the selected hits ([More](/how-to/edit-drum-patterns/#select-hits)) |
+| <kbd>Ctrl</kbd>+<kbd>X</kbd> | Cut the selected hits ([More](/how-to/edit-drum-patterns/#select-hits)) |
+| <kbd>Ctrl</kbd>+<kbd>V</kbd> | Paste hits at the focused cell ([More](/how-to/edit-drum-patterns/#select-hits)) |
+| <kbd>Delete</kbd>, <kbd>Backspace</kbd> | Clear the selected hits ([More](/how-to/edit-drum-patterns/#select-hits)) |
+| <kbd>Esc</kbd> | Leave the drum grid and go back to the score ([More](/how-to/enter-drums/)) |
 | <kbd>T</kbd> | Divide the focused or selected beats in eighth triplets, or back to straight ([More](/how-to/enter-drums/#triplet-beats)) |

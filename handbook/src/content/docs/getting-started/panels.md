@@ -21,7 +21,7 @@ song](#your-default-and-a-layout-for-each-song).
 | Instrument: fretboard, keyboard or drum kit ([Enter notes on the instrument](/how-to/instrument-view/)) | <kbd>F3</kbd> |
 | Tuner ([Tune your instrument](/how-to/tune/)) | <kbd>F10</kbd> |
 | Automation ([Automation](/how-to/automation/)) | <kbd>F4</kbd> |
-| Drum grid ([Enter drums](/how-to/enter-drums/#the-drum-grid)) | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> |
+| Drum grid ([Enter drums](/how-to/enter-drums/)) | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> |
 | Settings ([Settings](/getting-started/settings/)) | <kbd>Ctrl</kbd>+<kbd>,</kbd> |
 
 A key shows its panel and moves the focus into it; pressed again in the panel, it hides the
