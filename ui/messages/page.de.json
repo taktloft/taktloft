@@ -25,7 +25,7 @@
   "cmdViewGrid": "Ansicht: Seiten als Raster",
   "cmdZoomWidth": "Auf Seitenbreite zoomen (auf Seiten)",
   "cmdZoomPage": "Auf die ganze Seite zoomen (auf Seiten)",
-  "cmdPanelPageStyle": "Seite und Stil zeigen und den Fokus dorthin setzen, oder ausblenden, wenn der Fokus dort ist",
+  "cmdPanelPageStyle": "Seite und Stil zeigen und den Fokus dorthin setzen, oder ausblenden",
   "stylePanel": "Seite und Stil",
   "styleSearch": "Seite und Stil durchsuchen",
   "styleSubject": "Thema",

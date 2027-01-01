@@ -25,7 +25,7 @@
   "cmdViewGrid": "View: pages in a grid",
   "cmdZoomWidth": "Zoom to the page width (on pages)",
   "cmdZoomPage": "Zoom to the whole page (on pages)",
-  "cmdPanelPageStyle": "Show Page and style and focus it, or hide it if it has the focus",
+  "cmdPanelPageStyle": "Show Page and style and focus it, or hide it",
   "stylePanel": "Page and style",
   "styleSearch": "Search page and style",
   "styleSubject": "Subject",

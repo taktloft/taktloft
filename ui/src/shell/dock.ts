@@ -608,15 +608,16 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     isVisible: (id) =>
       compact && api.getPanel(id)?.api.location.type !== "popout" ? sheetPanel === id : (api.getPanel(id)?.api.isVisible ?? false),
     toggle(id) {
-      const element = elements.get(id);
       if (!api.getPanel(id) || !dock.isVisible(id)) {
         dock.show(id, true);
-      } else if (element && !element.contains(element.ownerDocument.activeElement)) {
-        dock.focusPanel(id);
-      } else {
-        dock.hide(id);
-        app.actions.focusScore();
+        return;
       }
+      // Hidden wherever the focus is (#962); a focus in another panel stays there.
+      const element = elements.get(id);
+      const active = element?.ownerDocument.activeElement;
+      const elsewhere = active?.closest(".tl-panel") && !element?.contains(active);
+      dock.hide(id);
+      if (!elsewhere) app.actions.focusScore();
     },
     show(id, focus = false) {
       endFocusLayout();

@@ -50,8 +50,6 @@ export interface EditorHooks {
   /** Zooms the score by a factor, or back to the default size (null). */
   zoom(factor: number | null): void;
   showMessage: ShowMessage;
-  /** Shows the drum grid and focuses it. */
-  drumGrid(): void;
   /** Names a chord from the notes at the cursor and puts it on the beat. */
   chordFromNotes(): void;
   /** Opens the lyrics entry at the cursor. */
@@ -479,8 +477,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
         hooks.switchSong(action.step);
         break;
       case "command":
-        if (action.id === "drumGrid") hooks.drumGrid();
-        else if (action.id === "chordFromNotes") hooks.chordFromNotes();
+        if (action.id === "chordFromNotes") hooks.chordFromNotes();
         else if (action.id === "enterLyrics") hooks.enterLyrics();
         else if (action.id === "enterText") hooks.enterText();
         else if (action.id === "editBend") hooks.editBend();

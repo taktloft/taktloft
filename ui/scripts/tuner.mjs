@@ -154,8 +154,6 @@ await cents(6);
 
 await page.evaluate(() => window.taktloft.app.actions.focusScore());
 await page.keyboard.press("F10");
-await page.waitForTimeout(200);
-await page.keyboard.press("F10");
 await panel.waitFor({ state: "detached" }).catch(() => {});
 await poll(async () => !(await devices()));
 check(!(await devices()), "closed: the input is closed");

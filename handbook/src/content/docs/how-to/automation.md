@@ -22,7 +22,7 @@ cursor. The mouse wheel scrolls it sideways over the bars and up and down over t
 
 ## Draw over the score
 
-Press <kbd>A</kbd> in the score to dim the notes and show automation over the bars.
+Press <kbd>Shift</kbd>+<kbd>A</kbd> in the score to dim the notes and show automation over the bars.
 Choose volume or pan from the track menu. To add a VST3 parameter, open the parameter
 chooser, expand an insert, select its parameter and add it to the track menu.
 
@@ -31,7 +31,7 @@ Draw a ramp, an S-curve or a repeating wave. Right-click a point to enter its va
 Pan is centred on the middle line. Volume runs from silence to +10 dB, with a guide
 at 0 dB. A switch such as a low cut jumps between 0 and 1.
 
-Press <kbd>A</kbd> again to return to the notes. The separate Automation panel below
+Press <kbd>Shift</kbd>+<kbd>A</kbd> again to return to the notes. The separate Automation panel below
 has its own zoom and timeline.
 
 ## The lanes

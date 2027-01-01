@@ -20,6 +20,7 @@ import type { createDock } from "../shell/dock";
 import { panelDefinitions } from "../shell/registry";
 import type { ScoreView } from "../view";
 import { openAddTrack, openChangeInstrument } from "../widgets/edit/addtrack";
+import { toggleScoreAutomation } from "../widgets/scoreautomation";
 import { canvas } from "./elements";
 
 export function installTitleSearch(
@@ -38,7 +39,7 @@ export function installTitleSearch(
   installSearch(document.getElementById("search-open")!, {
     app,
     canRun: (id) =>
-      PANEL_COMMANDS.has(id) || id in EDIT_TAB_COMMANDS || ["focusLayout", "panelNext", "panelPrevious"].includes(id) || (commandById(id)?.kind ?? "digit") !== "digit",
+      PANEL_COMMANDS.has(id) || id in EDIT_TAB_COMMANDS || ["focusLayout", "scoreAutomation", "panelNext", "panelPrevious"].includes(id) || (commandById(id)?.kind ?? "digit") !== "digit",
     runCommand: (id) => {
       const tab = EDIT_TAB_COMMANDS[id];
       if (tab) {
@@ -46,6 +47,7 @@ export function installTitleSearch(
         dock.show("inspector", true);
       } else if (PANEL_COMMANDS.has(id)) dock.show(PANEL_COMMANDS.get(id)!, true);
       else if (id === "focusLayout") layout.toggle();
+      else if (id === "scoreAutomation") toggleScoreAutomation();
       else if (id === "panelNext" || id === "panelPrevious") focusCycle(dock, app, id === "panelNext" ? 1 : -1);
       else {
         canvas.focus();

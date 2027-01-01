@@ -1,7 +1,7 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "panelTuner": "Stimmgerät",
-  "cmdPanelTuner": "Das Stimmgerät zeigen und fokussieren, oder ausblenden, wenn es den Fokus hat",
+  "cmdPanelTuner": "Das Stimmgerät zeigen und fokussieren, oder ausblenden",
   "tunerInput": "Eingang",
   "tunerLevel": "Pegel des Eingangs",
   "tunerStrings": "Saiten",

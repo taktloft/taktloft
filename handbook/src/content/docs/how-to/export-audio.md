@@ -11,7 +11,7 @@ automation. It renders the song faster than it plays, without the audio device.
 
 ## Export the song
 
-1. Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd>, or choose **Audio** in the window
+1. Press <kbd>Ctrl</kbd>+<kbd>E</kbd>, or choose **Audio** in the window
    [Print and export](/how-to/print-and-export/).
 2. Choose the **File type** and its **Quality**:
 
