@@ -7,8 +7,8 @@ sidebar:
   order: 7
 ---
 
-The **Edit** panel has a button for everything you can do with a note, a bar, a track or the song. Press
-<kbd>F6</kbd> to open it. It has four tabs:
+The **Edit** panel has a button for everything you can do with a note, a bar, a track or the song. To open
+it, click the pen at the left edge (<kbd>F6</kbd> or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd>). It has four tabs:
 
 | Tab | What it is for | Keys |
 |---|---|---|
