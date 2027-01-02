@@ -71,7 +71,7 @@ Ein neuer Schlag bekommt den Notenwert des Schlags davor.
 Eine **N-tole** teilt eine Zeit anders als üblich, zum Beispiel in fünf statt vier Noten. Dafür nimmst du die Notenwerte im
 [Bereich „Bearbeiten“](/de/getting-started/inspector/#der-reiter-note):
 
-1. Klicke auf die Kachel für 5 oder 6. Für jede andere klicke auf **7:4**.
+1. Klicke auf den Knopf für 5 oder 6. Für jede andere klicke auf **7:4**.
 2. Tippe, wie viele Noten in der Zeit von wie vielen spielen, zum Beispiel 7 und 5.
 3. Klicke auf **Setzen**.
 
@@ -106,7 +106,7 @@ Diese Tasten ändern den Takt in allen Spuren. Taktart und Tonart änderst du im
 |---|---|
 | Denselben Ton auf einer anderen Saite spielen | <kbd>Alt</kbd>+<kbd>↑</kbd> <kbd>↓</kbd> |
 | Einen Halbton höher oder tiefer | <kbd>Alt</kbd>+<kbd>Umschalt</kbd>+<kbd>↑</kbd> <kbd>↓</kbd> |
-| Eine Oktave höher oder tiefer | <kbd>Alt</kbd>+<kbd>Umschalt</kbd>+<kbd>Bild auf</kbd> <kbd>Bild ab</kbd> |
+| Eine Oktave höher oder tiefer | <kbd>Alt</kbd>+<kbd>Umschalt</kbd>+<kbd>Bild ↑</kbd> <kbd>Bild ↓</kbd> |
 
 Um einen ganzen Akkord zu verschieben, geh zuerst auf eine Saite ohne Note. Um mehrere Schläge zu verschieben, wähle sie aus. Wenn eine
 Note auf keine Saite passt, ändert sich nichts, und eine Meldung sagt dir den Grund.

@@ -6,8 +6,8 @@ title: Alle Einstellungen
 description: Jede Einstellung von Taktloft mit ihrem Standardwert.
 ---
 
-Hier steht jede Einstellung nach ihrem Thema in den [Einstellungen](/de/getting-started/settings/)
-(<kbd>Strg</kbd>+<kbd>,</kbd>). Der Standard gilt, bis du ihn änderst.
+Hier stehen alle [Einstellungen](/de/getting-started/settings/), nach denselben Themen geordnet wie in der App.
+Der Standard gilt, bis du ihn änderst.
 
 ## Allgemein
 
@@ -22,7 +22,7 @@ Hier steht jede Einstellung nach ihrem Thema in den [Einstellungen](/de/getting-
 | Einstellung | Standard | Was sie macht |
 |---|---|---|
 | Automatisch nach Updates suchen | An | Taktloft sucht beim Start und alle paar Stunden nach einer neuen Version und sagt nur Bescheid. Installiert wird erst, wenn du es willst. |
-| Auch Vorabversionen anbieten | Aus | Neue Funktionen früher bekommen. Vorabversionen heißen etwa 1.2.0-rc.1 und können noch Ecken haben. Folgt die offizielle Version, bekommst du diese. |
+| Auch Vorabversionen anbieten | Aus | Neue Funktionen früher bekommen. Vorabversionen heißen etwa 1.2.0-rc.1 und können noch Ecken und Kanten haben. Folgt die offizielle Version, bekommst du diese. |
 
 **[Rückgängig und Wiederholen](/de/how-to/undo-and-redo/)**
 
@@ -67,7 +67,7 @@ Hier steht jede Einstellung nach ihrem Thema in den [Einstellungen](/de/getting-
 
 | Einstellung | Standard | Was sie macht |
 |---|---|---|
-| Kammerton | 440 Hz | Das a′ (A4), nach dem das Stimmgerät stimmt |
+| Kammerton | 440 Hz | Das a′ (A4), nach dem sich das Stimmgerät richtet |
 | Eine Saite nach der anderen | An | Das Stimmgerät hört auf die Saite, die du spielst. Aus: auf alle Saiten, die du zusammen anschlägst. |
 
 ## Wiedergabe

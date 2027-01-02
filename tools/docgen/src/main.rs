@@ -8,8 +8,8 @@
 //!                              # UI's generated TypeScript (engine::typescript, #376) and the
 //!                              # architecture map docs/architecture.md (#380) and the diagram of
 //!                              # the developers page (#456)
-//! docgen check [--strict]      # fail if they are out of date or a crate breaks its layer
-//!                              # rules (ADR 0009); list German pages missing or behind
+//! docgen check                 # fail if they are out of date, a crate breaks its layer rules
+//!                              # (ADR 0009), or a German page or message is missing or behind
 //! docgen mark PAGE...          # German PAGE follows its English page as of now (`source:`)
 //! docgen trailers BASE [HEAD]  # fail if a commit changes the app without handbook or Docs: trailer
 //! ```
@@ -48,13 +48,9 @@ enum Cmd {
     /// Rewrite the generated pages and the UI's generated TypeScript files.
     Write,
     /// Fail if a generated page or TypeScript file is out of date or a crate breaks the layer rules of ADR 0009.
-    /// Also list the German handbook pages that are missing or behind their English page, and
-    /// the app messages without a German text.
-    Check {
-        /// Fail on any of those gaps as well (for release builds, plan §18.1 check 6).
-        #[arg(long)]
-        strict: bool,
-    },
+    /// Also fail if a German handbook page is missing or behind its English page, or an app
+    /// message has no German text (plan §18.1 check 6, #944).
+    Check,
     /// Record that German pages follow their English page as it is now: sets their
     /// `source:` front matter line. Run it after bringing a page up to date.
     Mark {
@@ -84,7 +80,7 @@ fn main() -> Result<()> {
                 println!("{line}");
             }
         }
-        Cmd::Check { strict } => {
+        Cmd::Check => {
             let mut stale = Vec::new();
             for page in pages::generated() {
                 let path = docs.join(&page.path);
@@ -104,7 +100,7 @@ fn main() -> Result<()> {
             }
             let mut gaps = 0;
             for page in pages::untranslated(&docs)? {
-                println!("not translated into German yet: {page}");
+                println!("no German page: {page}");
                 gaps += 1;
             }
             let german = pages::german_pages(&docs)?;
@@ -113,7 +109,7 @@ fn main() -> Result<()> {
                 gaps += 1;
             }
             for message in pages::untranslated_messages(&root.join("ui"))? {
-                println!("app message not translated into German yet: {message}");
+                println!("no German app message: {message}");
                 gaps += 1;
             }
             let layer_problems = layers::check(&metadata);
@@ -132,8 +128,11 @@ fn main() -> Result<()> {
                 );
             }
             println!("generated pages and TypeScript files are up to date");
-            if strict && gaps > 0 {
-                bail!("{gaps} German translation gaps (listed above); `--strict` fails on them");
+            if gaps > 0 {
+                bail!(
+                    "{gaps} gaps in the German handbook or app texts (listed above): write the \
+                     German text, then run `cargo run -p docgen -- mark <page>` for a page"
+                );
             }
         }
         Cmd::Trailers { base, head } => {

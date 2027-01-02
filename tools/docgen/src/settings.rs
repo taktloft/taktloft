@@ -32,8 +32,8 @@ fn intro(lang: Lang) -> &'static str {
             "title: Alle Einstellungen\n\
              description: Jede Einstellung von Taktloft mit ihrem Standardwert.\n\
              ---\n\n\
-             Hier steht jede Einstellung nach ihrem Thema in den [Einstellungen](/de/getting-started/settings/)\n\
-             (<kbd>Strg</kbd>+<kbd>,</kbd>). Der Standard gilt, bis du ihn änderst.\n"
+             Hier stehen alle [Einstellungen](/de/getting-started/settings/), nach denselben Themen geordnet wie in der App.\n\
+             Der Standard gilt, bis du ihn änderst.\n"
         }
     }
 }

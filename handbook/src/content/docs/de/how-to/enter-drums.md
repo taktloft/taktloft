@@ -79,7 +79,7 @@ Zeile du bist:
 
 - Mit <kbd>Umschalt</kbd> bekommst du einen Akzent, mit <kbd>Alt</kbd> eine Ghost Note.
 - <kbd>Eingabe</kbd> setzt oder löscht einen Hit in der Zeile, in der du bist.
-- <kbd>1</kbd> bis <kbd>8</kbd> setzen die Velocity von ppp bis fff. <kbd>Bild auf</kbd> und <kbd>Bild ab</kbd> ändern sie um
+- <kbd>1</kbd> bis <kbd>8</kbd> setzen die Velocity von ppp bis fff. <kbd>Bild ↑</kbd> und <kbd>Bild ↓</kbd> ändern sie um
   eine Stufe.
 - <kbd>Strg</kbd>+<kbd>←</kbd> <kbd>→</kbd> springen um einen Takt.
 - <kbd>Esc</kbd> geht zurück zur Partitur.

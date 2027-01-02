@@ -47,7 +47,7 @@ Das geht mit Instrumenten und Effekten im Format VST3. Wenn die Einstellung ein 
 Wähle im Menü **Ansicht** den Eintrag **Automation** (<kbd>F4</kbd> oder <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>A</kbd>). Jede Lautstärke, jeder Pan und
 jedes Tempo, das sich ändert, hat eine **Zeile** mit seiner Kurve. Kurven von Plugins gibt es nur über der Partitur.
 
-1. Öffne für eine neue Zeile **Spur hinzufügen …** und wähle die Spur und **Lautstärke** oder **Pan**. Für den ganzen Song wähle **Gesamtlautstärke**.
+1. Öffne für eine neue Zeile **Zeile hinzufügen …** und wähle die Spur und **Lautstärke** oder **Pan**. Für den ganzen Song wähle **Gesamtlautstärke**.
 2. Klicke in die Zeile, um einen Punkt zu setzen. Zieh ihn, um ihn zu verschieben.
 3. Klicke auf einen Punkt, um ihn auszuwählen. Oben im Bereich kannst du jetzt Wert, Takt und Schlag tippen.
 

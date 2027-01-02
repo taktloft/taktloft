@@ -1,5 +1,5 @@
 ---
-updated: 2027-01-01
+updated: 2027-01-02
 area: notation
 ---
 
@@ -63,7 +63,7 @@ Tuning) and German for notation and basics (Takt, Schlag, Spur, Saite, Bund, Hal
 | Bend / pre-bend / release | Bending / Pre-Bend / Release | |
 | Slide (shift, legato) | Slide (Shift-Slide, Legato-Slide) | |
 | Tapped | Tapping | |
-| Whammy bar, dive, dip | Whammy Bar, Dive, Dip | |
+| Whammy bar, dive, dip | die Whammy Bar, Dive, Dip | |
 | Harmonic | Flageolett (natürliches, künstliches), Pinch Harmonic | |
 | Tremolo picking | Tremolo Picking | |
 | Down-/up-stroke | Abschlag / Aufschlag | not Downstroke / Upstroke (owner) |
@@ -87,7 +87,7 @@ Tuning) and German for notation and basics (Takt, Schlag, Spur, Saite, Bund, Hal
 | Chord diagram | Akkorddiagramm | |
 | Count-in | Vorzähler | was Einzähler |
 | Loop | Loop | was Schleife |
-| Mute, solo | Mute, Solo | was Stummschalten |
+| Mute, solo | Mute, Solo | was Stummschalten; the verb "stummschalten" is fine in a sentence |
 | Speed (playback) | Geschwindigkeit; "Geschw." in the transport bar | "Tempo" is the written tempo; Tempotrainer stays |
 | Fade in, fade out, volume swell | Fade-in, Fade-out, Volume Swell | was Einblenden, Ausblenden, Anschwellen |
 | Slash (notation) | Slash, die Slashes | was Schrägstrich |
@@ -100,13 +100,17 @@ Tuning) and German for notation and basics (Takt, Schlag, Spur, Saite, Bund, Hal
 | Sound | Sound | was Klang |
 | Velocity | Velocity | |
 | Humanize | Humanize | was Humanisieren |
-| Drum grid, kick | Drum-Grid, Bassdrum | was Schlagzeug-Raster |
+| Drum grid, kick | Drum-Grid, Bassdrum | was Schlagzeug-Raster; never "Kick" for the drum itself |
+| Lane (automation, drum grid) | Zeile | never "Spur", which is a track |
+| Tile, cell (drum grid) | Kachel | was Feld, Zelle |
+| Button; key | Knopf; Taste | "Taste" only for the computer keyboard and a piano |
 | Track / voice | Spur / Stimme | |
 | Tuning, capo | Tuning, Capo | was Stimmung, Kapodaster; the verb is "stimmen" |
 | Accent, staccato, tenuto | Akzent, Staccato, Tenuto | |
 | Lyrics | Songtext | was Liedtext |
 | Tab | Tab (die Tabs); first use "Tabulatur (Tab)" | a tab of the screen is "Reiter" |
 | Panel | Bereich | |
+| Title bar, transport bar, side bar, status bar | Titelleiste, Transportleiste, Seitenleiste, Statusleiste | outside *Das Fenster*, say "die Leiste mit dem Knopf **Abspielen**" |
 | Song | Song | not "Lied" or "Stück" in new text |
 
 ## Dead ends
@@ -126,4 +130,6 @@ Tuning) and German for notation and basics (Takt, Schlag, Spur, Saite, Bund, Hal
 - 2027-01-01: reworked for #942: checked against German DAW manuals and workshops; more English
   terms (Mixer, Loop, Sound, Tuning, Let Ring …); "Hit" split from "Schlag".
 - 2027-01-01: the app texts follow the list (#944).
+- 2027-01-02: added Zeile (lane), Kachel, Knopf and Taste, the bars, and "die" Whammy Bar; the app
+  texts follow (#944).
 - 2026-12-13: linked to instrument-abbreviations (related note only; facts unchanged).

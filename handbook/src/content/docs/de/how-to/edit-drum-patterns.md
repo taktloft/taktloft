@@ -50,7 +50,7 @@ Um ein Pattern zu vorhandenen Hits dazuzulegen, kopiere es in der Partitur und w
 ## Füllen und formen
 
 1. Wähle einen Teil einer Zeile aus. Neben der Auswahl erscheint eine Leiste mit Knöpfen.
-2. Klicke neben **Füllen** auf **alle** für einen Hit auf jeder Kachel, oder auf **jedes 2.**, **3.** oder **4.** Vorhandene
+2. Klicke neben **Füllen** auf **alle** für einen Hit auf jeder Kachel, oder auf **jede 2.**, **3.** oder **4.** Vorhandene
    Hits bleiben. Mit der Tastatur drückst du <kbd>F</kbd> und wählst dann.
 3. Optional: Klicke neben **Verlauf** auf einen Knopf, um die **Velocity** zu ändern. Sie sagt, wie hart die Trommel
    angeschlagen wird. Mit der Tastatur drückst du <kbd>D</kbd> und wählst dann.

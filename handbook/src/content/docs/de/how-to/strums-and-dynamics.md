@@ -38,7 +38,7 @@ Ein Dynamikzeichen ändert nur die ausgewählten Schläge. Wenn eine ganze Strop
 Partitur steht nur dort ein Zeichen, wo sich die Dynamik ändert.
 
 - **Ein Dynamikzeichen setzen:** Klicke in der Gruppe **Dynamik** darauf.
-- **Eine Stufe lauter oder leiser:** Drücke <kbd>Alt</kbd>+<kbd>Bild auf</kbd> oder <kbd>Alt</kbd>+<kbd>Bild ab</kbd>.
+- **Eine Stufe lauter oder leiser:** Drücke <kbd>Alt</kbd>+<kbd>Bild ↑</kbd> oder <kbd>Alt</kbd>+<kbd>Bild ↓</kbd>.
 
 ## Crescendo und Decrescendo
 
