@@ -184,7 +184,7 @@ jobs:
           retention-days: 14
       # build.sh builds the UI first (the workspace embeds it), then: cargo fmt, the file size
       # limits, clippy and test; the generated handbook pages are current (check 2), untranslated
-      # pages reported (check 6), app changes come with handbook changes or a Docs: trailer
+      # pages fail (check 6), app changes come with handbook changes or a Docs: trailer
       # (check 4). With the two actions below and the browser tests (the uitest jobs), this is
       # `./build.sh check`.
       - name: Build and check

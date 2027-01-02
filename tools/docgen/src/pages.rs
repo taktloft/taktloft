@@ -258,7 +258,7 @@ fn keyboard_shortcuts(lang: Lang) -> Page {
                 ("trackList", "In der Spurliste (Bearbeiten, Reiter Song)"),
                 ("mixer", "Im Mixer"),
                 ("panels", "Bereiche"),
-                ("palette", "In den Kacheln des Bereichs Bearbeiten"),
+                ("palette", "Auf den Knöpfen des Bereichs Bearbeiten"),
                 ("drumGrid", "Im Drum-Grid"),
             ],
         ),

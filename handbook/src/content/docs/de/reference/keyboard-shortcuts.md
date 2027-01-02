@@ -180,7 +180,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>F6</kbd> | Den Fokus zum vorigen Bereich verschieben ([Mehr](/de/getting-started/panels/)) |
 | <kbd>Esc</kbd> | Den Bereich mit dem Fokus verlassen und zurück zur Partitur gehen ([Mehr](/de/getting-started/panels/)) |
 
-## In den Kacheln des Bereichs Bearbeiten
+## Auf den Knöpfen des Bereichs Bearbeiten
 
 | Tasten | Was sie tun |
 |---|---|
