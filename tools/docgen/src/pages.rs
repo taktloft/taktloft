@@ -22,18 +22,28 @@ pub fn generated() -> Vec<Page> {
         file_formats(Lang::De),
         keyboard_shortcuts(Lang::En),
         keyboard_shortcuts(Lang::De),
-        crate::settings::reference(),
+        crate::settings::reference(Lang::En),
+        crate::settings::reference(Lang::De),
     ]
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Lang {
+pub(crate) enum Lang {
     En,
     De,
 }
 
 impl Lang {
-    fn prefix(self) -> &'static str {
+    /// The name of its message files.
+    pub(crate) fn locale(self) -> &'static str {
+        match self {
+            Lang::En => "en",
+            Lang::De => "de",
+        }
+    }
+
+    /// The folder of its pages in the docs folder.
+    pub(crate) fn prefix(self) -> &'static str {
         match self {
             Lang::En => "",
             Lang::De => "de/",
@@ -53,25 +63,29 @@ fn file_formats(lang: Lang) -> Page {
         Lang::En => (
             "File formats",
             "Which files Taktloft opens and saves.",
-            "Taktloft saves songs in its own format and opens it again with everything in it. It \
-             also opens the other formats below, and never changes such a file: it saves the song as a Taktloft file next to it. Newer Guitar Pro versions \
-             can also save in the older formats, so the extension tells you the format, not the \
-             version that saved it.",
+            "Taktloft saves songs in its own format, `.tlft`. It can also open the other files in \
+             this table. It never changes them, but saves the song as a new Taktloft file.\n\n\
+             To save a song for another program, see \
+             [Print and export]({print}).\n\n\
+             Newer versions of Guitar Pro can also save in the formats of older ones. So the \
+             extension shows the format, not the version of Guitar Pro that saved the file.",
             "| Format | Extension | Taktloft |\n|---|---|---|\n",
         ),
         Lang::De => (
             "Dateiformate",
             "Welche Dateien Taktloft öffnet und speichert.",
-            "Taktloft speichert Songs in einem eigenen Format und öffnet sie mit allem, was \
-             darin steckt, wieder. Außerdem öffnet es die anderen Formate unten und \
-             ändert eine solche Datei nie: Es speichert den Song als \
-             Taktloft-Datei daneben. Neuere Guitar-Pro-Versionen können auch in den älteren \
-             Formaten speichern: Die Endung verrät das Format, nicht die Version, die gespeichert \
-             hat.",
+            "Taktloft speichert Songs in einem eigenen Format, `.tlft`. Es öffnet auch die anderen \
+             Dateien in dieser Tabelle. Es ändert sie nie, sondern speichert den Song als neue \
+             Taktloft-Datei.\n\n\
+             Wie du einen Song für ein anderes Programm speicherst, steht unter \
+             [Drucken und exportieren]({print}).\n\n\
+             Neuere Versionen von Guitar Pro speichern auch in älteren Formaten. Die Endung zeigt \
+             also das Format und nicht die Version von Guitar Pro.",
             "| Format | Endung | Taktloft |\n|---|---|---|\n",
         ),
     };
     let mut text = format!("---\n{HEADER}title: {title}\ndescription: {description}\n---\n\n");
+    let intro = intro.replace("{print}", &docs_link("/how-to/print-and-export/", lang));
     writeln!(text, "{intro}\n\n{head}").unwrap();
     text.pop();
     // Our own format first.
@@ -139,7 +153,7 @@ fn file_formats(lang: Lang) -> Page {
 // ---- Keyboard shortcuts, from ui/src/keymap.json -----------------------------------------------
 
 /// The key as a person reads it (`Alt+`, `Ctrl+` and `Shift+` in any order): `Ctrl+Shift+Z` becomes `<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd>`.
-fn key_html(spec: &str, lang: Lang) -> String {
+pub(crate) fn key_html(spec: &str, lang: Lang) -> String {
     let mut modifiers = Vec::new();
     let mut rest = spec;
     loop {
@@ -189,11 +203,6 @@ fn key_html(spec: &str, lang: Lang) -> String {
         .join("+")
 }
 
-/// A key as the English pages show it.
-pub(crate) fn key_html_en(spec: &str) -> String {
-    key_html(spec, Lang::En)
-}
-
 /// A `show` entry such as `0 … 9` keeps its ellipsis between two keys.
 fn shown_html(entry: &str, lang: Lang) -> String {
     entry
@@ -214,7 +223,7 @@ fn keyboard_shortcuts(lang: Lang) -> Page {
     let catalog = |locale| {
         serde_json::Value::from(catalog(&ui, locale).unwrap_or_else(|e| panic!("ui/messages: {e}")))
     };
-    let messages = catalog(if lang == Lang::En { "en" } else { "de" });
+    let messages = catalog(lang.locale());
     let english = catalog("en");
     let (title, description, intro, columns, more, contexts) = match lang {
         Lang::En => (
@@ -239,7 +248,7 @@ fn keyboard_shortcuts(lang: Lang) -> Page {
             "Tastenkürzel",
             "Alle Tastenkürzel in Taktloft.",
             "Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktionieren \
-             daher bei jedem Tastaturlayout ([warum](/de/coming-from-guitar-pro/#was-anders-funktioniert)). \
+             daher bei jedem Tastaturlayout ([warum](/de/coming-from-guitar-pro/)). \
              Auf einem Mac gilt <kbd>Cmd</kbd> überall, wo <kbd>Strg</kbd> steht. Das sind die \
              Standardtasten: Du kannst sie in den [Einstellungen](/de/getting-started/settings/#tastenkürzel) ändern.",
             "| Tasten | Was sie tun |\n|---|---|\n",
@@ -291,14 +300,7 @@ fn keyboard_shortcuts(lang: Lang) -> Page {
             if keys.is_empty() {
                 keys.push("–".to_string());
             }
-            // German headings have German anchors: the German links go to the page. A page
-            // that isn't translated yet is linked in English, not as a dead link.
-            let page = docs.split('#').next().unwrap_or(docs);
-            let link = if lang == Lang::De && german_page_exists(page) {
-                format!("/de{page}")
-            } else {
-                docs.to_string()
-            };
+            let link = docs_link(docs, lang);
             writeln!(
                 text,
                 "| {} | {description} ([{more}]({link})) |",
@@ -310,6 +312,17 @@ fn keyboard_shortcuts(lang: Lang) -> Page {
     Page {
         path: format!("{}reference/keyboard-shortcuts.md", lang.prefix()),
         text,
+    }
+}
+
+/// The link to an explanation in the handbook. German headings have German anchors, so the German
+/// links go to the page. A page that isn't translated is linked in English, not as a dead link.
+pub(crate) fn docs_link(docs: &str, lang: Lang) -> String {
+    let page = docs.split('#').next().unwrap_or(docs);
+    if lang == Lang::De && german_page_exists(page) {
+        format!("/de{page}")
+    } else {
+        docs.to_string()
     }
 }
 
@@ -335,8 +348,8 @@ pub fn german_pages(docs: &Path) -> Result<Vec<String>> {
 }
 
 /// Sections in English only: whoever works on the code reads English, as the code, the issues
-/// and `CONTRIBUTING.md` are (#952).
-const ENGLISH_ONLY: [&str; 1] = ["developers/"];
+/// and `CONTRIBUTING.md` are (#952), and the What's new entries are one file per change (#408).
+const ENGLISH_ONLY: [&str; 2] = ["developers/", "whats-new/"];
 
 /// English pages without a German counterpart, as paths relative to the docs folder, without the
 /// [`ENGLISH_ONLY`] sections.

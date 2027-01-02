@@ -6,7 +6,11 @@ title: Dateiformate
 description: Welche Dateien Taktloft öffnet und speichert.
 ---
 
-Taktloft speichert Songs in einem eigenen Format und öffnet sie mit allem, was darin steckt, wieder. Außerdem öffnet es die anderen Formate unten und ändert eine solche Datei nie: Es speichert den Song als Taktloft-Datei daneben. Neuere Guitar-Pro-Versionen können auch in den älteren Formaten speichern: Die Endung verrät das Format, nicht die Version, die gespeichert hat.
+Taktloft speichert Songs in einem eigenen Format, `.tlft`. Es öffnet auch die anderen Dateien in dieser Tabelle. Es ändert sie nie, sondern speichert den Song als neue Taktloft-Datei.
+
+Wie du einen Song für ein anderes Programm speicherst, steht unter [Drucken und exportieren](/how-to/print-and-export/).
+
+Neuere Versionen von Guitar Pro speichern auch in älteren Formaten. Die Endung zeigt also das Format und nicht die Version von Guitar Pro.
 
 | Format | Endung | Taktloft |
 |---|---|---|
