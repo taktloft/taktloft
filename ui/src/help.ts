@@ -23,11 +23,12 @@ export function setAppVersion(version: string): void {
 }
 
 /** The address of a handbook page, `how-to/lyrics` or `/how-to/lyrics/`, for `version` (the
- *  app's by default); nothing for the home page. */
+ *  app's by default); nothing for the home page. A section after `#` (`how-to/lyrics#keys`). */
 export function handbookUrl(page = "", version = appVersion): string {
   const folder = RELEASE.test(version) ? `v${version}` : "next";
-  const path = page.replace(/^\/+|\/+$/g, "");
-  return `${HANDBOOK}/${folder}/${path ? `${path}/` : ""}`;
+  const [name = "", section] = page.split("#");
+  const path = name.replace(/^\/+|\/+$/g, "");
+  return `${HANDBOOK}/${folder}/${path ? `${path}/` : ""}${section ? `#${section}` : ""}`;
 }
 
 /** Opens a handbook page: in a tab of the browser, in the desktop app in the system browser

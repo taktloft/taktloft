@@ -16,7 +16,7 @@ From left to right:
 |---|---|
 | Logo | Opens the [start page](/how-to/open-a-song/#the-start-page) |
 | Tabs | [Your open songs](/how-to/several-songs/) |
-| Search | [Finds commands, settings, bars and tracks](/getting-started/search/) (<kbd>Ctrl</kbd>+<kbd>K</kbd>) |
+| Search | [Finds commands, settings, bars, tracks and handbook pages](/getting-started/search/) (<kbd>Ctrl</kbd>+<kbd>K</kbd>) |
 | **Focus**, **Desk** | Hides or shows all panels (<kbd>F7</kbd>) |
 | **Studio** | Not available yet. It will be for [recording](https://github.com/taktloft/taktloft/milestone/10) |
 | Moon or sun | Switches between light and dark |

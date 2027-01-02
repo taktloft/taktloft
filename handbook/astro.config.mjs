@@ -8,6 +8,7 @@ import starlight from "@astrojs/starlight";
 import starlightLinksValidator from "starlight-links-validator";
 import baseLinks from "./src/plugins/base-links.mjs";
 import installerNames from "./src/plugins/installer-names.mjs";
+import appSearch from "./src/plugins/app-search.mjs";
 
 // Where this build is served (#594, #595): "" for the site root (the latest stable version),
 // "/next" for main, "/v1.2.3" for a release. The deploy workflow and the release workflow set it.
@@ -21,6 +22,8 @@ export default defineConfig({
   integrations: [
     baseLinks(base),
     installerNames(process.env.HANDBOOK_VERSION),
+    // The pages and sections the app's search links to exist (#990).
+    appSearch(),
     starlight({
       title: "Taktloft",
       description: "The Taktloft handbook",

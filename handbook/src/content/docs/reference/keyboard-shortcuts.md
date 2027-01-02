@@ -174,7 +174,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Shift</kbd>+<kbd>F2</kbd> | Show the Edit panel's Bar tab ([More](/getting-started/inspector/)) |
 | <kbd>Shift</kbd>+<kbd>F3</kbd> | Show the Edit panel's Track tab ([More](/getting-started/inspector/)) |
 | <kbd>Shift</kbd>+<kbd>F4</kbd> | Show the Edit panel's Song tab ([More](/getting-started/inspector/)) |
-| <kbd>Ctrl</kbd>+<kbd>K</kbd> | Search commands, settings, bars, sections, tracks and lyrics ([More](/getting-started/search/)) |
+| <kbd>Ctrl</kbd>+<kbd>K</kbd> | Search commands, settings, bars, sections, tracks, lyrics and the handbook ([More](/getting-started/search/)) |
 | <kbd>F7</kbd> | Switch between the Desk layout and the focus layout ([More](/getting-started/panels/#the-focus-layout)) |
 | <kbd>Ctrl</kbd>+<kbd>F6</kbd> | Move the focus to the next panel, the score included ([More](/getting-started/panels/)) |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F6</kbd> | Move the focus to the previous panel ([More](/getting-started/panels/)) |

@@ -37,7 +37,7 @@ Needs Node ≥ 22.12 (Vite 8). The packages and their licences:
 | `src/export/` | The window Print and export (#152): `window.tsx`, with the list of formats in `formats.tsx` (a new format is one entry there and one in the engine's `FORMATS`), the audio options, the preview, printing, and what is remembered per song (`choices.ts`) |
 | `src/pagestyle/` | The panel Page and style (#146): `pagestyle.tsx` with its subjects and search, `controls.tsx` with a row per kind of setting. The settings themselves are listed in `src/app/stylesheet.ts` |
 | `src/widgets/` | What several panels use: the fields of the Edit panel (`edit-sections.tsx`, with its parts in `edit/`), the edit tiles the Note and Bar tabs and the focus layout's edit bar are made of, with what the selection has (pressed, mixed) (`edit-tiles.tsx`, `palette.tsx`), the sound picker, the bend editor, fader and knob, the curve helpers |
-| `src/search/` | The search in the title bar (Ctrl+K, #99): one index of bars, sections, lyrics, commands, settings, preferences, panels and tracks |
+| `src/search/` | The search in the title bar (Ctrl+K, #99): one index of bars, sections, lyrics, commands, settings, preferences, panels, tracks and the handbook's pages (`plugins/handbook-index.mjs` reads them from `../handbook` when the UI is built) |
 | `src/trackheaders.tsx` | The track names in a column left of the score, sticky while scrolling, and a line per track boundary (#95) |
 | `src/view.ts`, `src/view/` | The score view: system, column offsets and columns from the engine, camera, cursor, hit-testing, the queue of edits, background loading of columns. `view.ts` is what other files import; `view/` has one part per topic (`core` state and listeners, `geometry`, `lookup`, `scroll`, `playhead`, `selection`, `cursor`, `updates`, `loading`, `tabs`, `relayout`, `draw`, `edits`), each a class extending the one before it |
 | `src/renderer.ts` | WebGL2: MSDF glyphs and smoothed quads, one buffer pair per column, drawn by staff band; its colours come from `theme.ts` |
@@ -88,7 +88,7 @@ Run `tools/devserver` first (the demo song unless a file is given; with
 | `npm run measure -- --keys 1000` | First page, time until all columns are in, and the keystroke benchmark |
 | `npm run frames` | Frame times while scrolling |
 | `npm run test:edit` | The Edit panel: tabs, F2 and Shift+F1…F4, the Note tab's state and mixed tiles, More/Less, the tab following the cursor, the focus layout's More… popover |
-| `npm run test:search` | The search (Ctrl+K): bars, sections and lyrics, commands with keys, settings and preferences, tracks, prefixes, Tab between groups, Esc, the recent list |
+| `npm run test:search` | The search (Ctrl+K): bars, sections and lyrics, commands with keys, settings and preferences, tracks, handbook pages, prefixes, Tab between groups, Esc, the recent list |
 | `npm run test:layout` | The Desk and focus layouts (switch, F7, panel keys, View menu, remembered), the focus layout's bars, the rail, the accent colours with a contrast sweep over the whole colour space, the theme button, the display |
 | `node scripts/screenshots.mjs DIR` | Screenshots of the demo song for documentation (refuses other songs: corpus songs are private) |
 | `node scripts/tabs.mjs` | Several songs in tabs: New, switching, copy between songs, moving and closing tabs, restore after a restart (starts its own devserver) |

@@ -2,10 +2,10 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: Suchen
-description: Takte, Abschnitte, Befehle, Einstellungen und Songtext mit einem Suchfeld finden.
+description: Takte, Befehle, Einstellungen, Songtext und Handbuchseiten mit einem Suchfeld finden.
 sidebar:
   order: 8
-source: c41f7bd7ab20
+source: f9dd0c91eaeb
 ---
 
 Wenn du nicht weißt, wo etwas ist, such danach:
@@ -26,11 +26,22 @@ Wenn du nicht weißt, wo etwas ist, such danach:
 | `tempo` | Die Einstellung im Bereich **Bearbeiten**, und wo sie steht |
 | `mixer` | Den Bereich |
 | Den Namen einer Spur | Die Spur |
+| `songtext kopieren` | Seiten und Abschnitte aus diesem [Handbuch](#im-handbuch-suchen) |
 
 Du findest hier auch die [Einstellungen](/de/getting-started/settings/) von Taktloft und Befehle, die keine Taste haben.
 
 Andere Wörter für dieselbe Sache gehen auch, auf Deutsch und Englisch. Mit `swing` findest du zum Beispiel **Groove** und
 mit `bpm` **Tempo**.
+
+## Im Handbuch suchen
+
+Tippe, was du machen willst, zum Beispiel `songtext`. Die passenden Seiten und Abschnitte aus diesem Handbuch stehen
+unter **Handbuch**, unter den anderen Ergebnissen.
+
+Drücke <kbd>Eingabe</kbd> oder klicke auf ein Ergebnis. Taktloft öffnet es in deinem Browser.
+
+Die Suche schaut in die Titel der Seiten, ihre kurzen Beschreibungen und die Überschriften, nicht in den übrigen Text.
+Die Ergebnisse siehst du auch ohne Internet. Zum Öffnen einer Seite brauchst du es.
 
 ## Nur eine Sorte suchen
 
@@ -42,6 +53,7 @@ Klicke auf einen Knopf unter dem Suchfeld oder tippe zuerst sein Zeichen:
 | `@` | Einstellungen |
 | `:` | Takte, Abschnitte und Songtext |
 | `#` | Spuren |
+| `?` | Seiten und Abschnitte im Handbuch |
 
 ## Mit der Tastatur
 

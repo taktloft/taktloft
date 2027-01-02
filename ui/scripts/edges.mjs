@@ -386,6 +386,13 @@ for (const [width, height, sizes, what, stress] of WINDOWS) {
       await page.keyboard.press("Shift+F4");
       await page.locator("#add-track-open").click({ timeout: 3000 });
     });
+    // The search, with results of several groups, long ones from the handbook among them (#990).
+    await page.evaluate(() => document.getElementById("score").focus());
+    await checkDialog(page, `${label} search`, ".search-dialog", async () => {
+      await page.keyboard.press("Control+k");
+      await page.keyboard.type("lyrics");
+      await page.locator('.search-result[data-key^="handbook:"]').first().waitFor({ timeout: 5000 });
+    });
     // The field for a text on the score (#138), at the last beat in the window.
     await checkDialog(page, `${label} text on the score`, ".text-entry", async () => {
       await page.evaluate(() => {

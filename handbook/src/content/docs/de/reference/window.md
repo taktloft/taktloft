@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: CC-BY-4.0
 title: Das Fenster
 description: Wofür die Leisten und Knöpfe um die Partitur da sind, und was sich in einem kleinen Fenster ändert.
-source: f8ca29adc881
+source: 24760fdb50a7
 ---
 
 Um die Partitur herum liegen die Titelleiste, die Transportleiste und die Seitenleiste. Wie du Bereiche zeigst und verschiebst, steht unter
@@ -17,7 +17,7 @@ Von links nach rechts:
 |---|---|
 | Logo | Öffnet die [Startseite](/de/how-to/open-a-song/#die-startseite) |
 | Reiter | [Deine offenen Songs](/de/how-to/several-songs/) |
-| Suche | [Findet Befehle, Einstellungen, Takte und Spuren](/de/getting-started/search/) (<kbd>Strg</kbd>+<kbd>K</kbd>) |
+| Suche | [Findet Befehle, Einstellungen, Takte, Spuren und Handbuchseiten](/de/getting-started/search/) (<kbd>Strg</kbd>+<kbd>K</kbd>) |
 | **Fokus**, **Desk** | Blendet alle Bereiche aus oder ein (<kbd>F7</kbd>) |
 | **Studio** | Gibt es noch nicht. Hier kommt das [Aufnehmen](https://github.com/taktloft/taktloft/milestone/10) hin |
 | Mond oder Sonne | Wechselt zwischen hell und dunkel |
