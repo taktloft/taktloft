@@ -6,7 +6,7 @@ title: Tastenkürzel
 description: Alle Tastenkürzel in Taktloft.
 ---
 
-Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktionieren daher bei jedem Tastaturlayout ([warum](/de/coming-from-guitar-pro/#was-anders-funktioniert)). Auf einem Mac gilt <kbd>Cmd</kbd> überall, wo <kbd>Strg</kbd> steht. Das sind die Standardtasten: Du kannst sie in den [Einstellungen](/de/getting-started/settings/#tastenkürzel) ändern.
+Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktionieren daher bei jedem Tastaturlayout ([warum](/de/coming-from-guitar-pro/)). Auf einem Mac gilt <kbd>Cmd</kbd> überall, wo <kbd>Strg</kbd> steht. Das sind die Standardtasten: Du kannst sie in den [Einstellungen](/de/getting-started/settings/#tastenkürzel) ändern.
 
 ## In der Partitur
 

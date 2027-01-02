@@ -1,32 +1,28 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Which German handbook pages are behind their English page (plan §18.1, check 6; #407).
+//! Which German handbook pages are behind their English page (plan §18.1, check 6; #407, #944).
 //!
 //! A German page changes in the same pull request as its English page (#941). Each German page
-//! records the English version it was written from in a `source:` front matter line, the (abbreviated) commit of the English page. `docgen check` lists the pages
-//! whose English page changed since, with those commits, and `docgen mark` records a new source
-//! once a page has been brought up to date.
+//! records the English version it was written from in a `source:` front matter line: git's blob
+//! id of the English page's text (abbreviated). A blob id depends on the text only, so it
+//! survives a squash merge and needs no history. `docgen check` lists the pages whose English
+//! page has another text now, and `docgen mark` records the new one once a page has been brought
+//! up to date.
 
+use std::io::Write as _;
 use std::path::Path;
+use std::process::{Command, Stdio};
 
 use anyhow::{Context as _, Result, bail};
-
-use crate::git;
 
 /// Where a German page stands against its English page.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Gap {
     /// The German page has no `source:` line, so nothing says which English version it follows.
     NoSource,
-    /// `source:` names a commit this repository doesn't have (a shallow clone, or a typo).
-    UnknownSource(String),
-    /// The English page changed after `source`: the commits since, newest first, as
-    /// `<short id> <subject>`.
-    Behind {
-        source: String,
-        commits: Vec<String>,
-    },
+    /// The English page's text isn't the one `source` names any more.
+    Behind { source: String, english: String },
     /// There is no English page at the same path.
     NoEnglishPage,
 }
@@ -36,33 +32,42 @@ impl Gap {
     pub fn describe(&self, page: &str) -> String {
         match self {
             Gap::NoSource => format!("German page has no `source:` line: {page}"),
-            Gap::UnknownSource(id) => {
-                format!("German page names an unknown source commit {id}: {page}")
-            }
             Gap::NoEnglishPage => format!("German page without an English page: {page}"),
-            Gap::Behind { source, commits } => {
-                let mut text = format!(
-                    "German page is behind its English page: {page} (translated from {source}; \
-                     English changed in {} commit{} since)",
-                    commits.len(),
-                    if commits.len() == 1 { "" } else { "s" }
-                );
-                for commit in commits {
-                    text.push_str("\n    ");
-                    text.push_str(commit);
-                }
-                text
-            }
+            Gap::Behind { source, english } => format!(
+                "German page is behind its English page: {page} (see what changed: \
+                 git diff {source} HEAD:{english})"
+            ),
         }
     }
 }
 
-/// The docs folder as a path inside the repository, for `git log -- <path>`.
+/// The docs folder as a path inside the repository, for the `git diff` a report names.
 fn docs_in_repo(root: &Path, docs: &Path) -> String {
     docs.strip_prefix(root).map_or_else(
         |_| "handbook/src/content/docs".into(),
         |p| p.to_string_lossy().replace('\\', "/"),
     )
+}
+
+/// Git's blob id of `text`, abbreviated to 12 digits. The same for LF and CRLF line endings.
+fn version_of(root: &Path, text: &str) -> Result<String> {
+    let mut git = Command::new("git")
+        .current_dir(root)
+        .args(["hash-object", "--no-filters", "--stdin"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .context("running git hash-object")?;
+    git.stdin
+        .take()
+        .context("git's input")?
+        .write_all(text.replace("\r\n", "\n").as_bytes())?;
+    let out = git.wait_with_output()?;
+    let id = String::from_utf8(out.stdout)?;
+    match id.get(..12) {
+        Some(short) if out.status.success() => Ok(short.to_string()),
+        _ => bail!("git hash-object failed"),
+    }
 }
 
 /// The value of the `source:` front matter line, if the page has one.
@@ -114,29 +119,13 @@ pub fn gaps(root: &Path, docs: &Path, german: &[String]) -> Result<Vec<(String, 
             out.push((page.clone(), Gap::NoSource));
             continue;
         };
-        let known = git(
-            root,
-            &[
-                "rev-parse",
-                "--verify",
-                "--quiet",
-                &format!("{source}^{{commit}}"),
-            ],
-        );
-        if known.is_err() {
-            out.push((page.clone(), Gap::UnknownSource(source.to_string())));
-            continue;
-        }
-        let range = format!("{source}..HEAD");
-        let path = format!("{docs_rel}/{english}");
-        let log = git(root, &["log", "--format=%h %s", &range, "--", &path])?;
-        let commits: Vec<String> = log.lines().map(str::to_string).collect();
-        if !commits.is_empty() {
+        let now = version_of(root, &std::fs::read_to_string(docs.join(english))?)?;
+        if source != now {
             out.push((
                 page.clone(),
                 Gap::Behind {
                     source: source.to_string(),
-                    commits,
+                    english: format!("{docs_rel}/{english}"),
                 },
             ));
         }
@@ -144,10 +133,9 @@ pub fn gaps(root: &Path, docs: &Path, german: &[String]) -> Result<Vec<(String, 
     Ok(out)
 }
 
-/// Record on each of `pages` that it follows the English page as of its last commit. A page is
+/// Record on each of `pages` that it follows the English page as it is now. A page is
 /// named relative to the docs folder, with or without the leading `de/`.
 pub fn mark(root: &Path, docs: &Path, pages: &[String]) -> Result<Vec<String>> {
-    let docs_rel = docs_in_repo(root, docs);
     let mut marked = Vec::new();
     for page in pages {
         let english = page.strip_prefix("de/").unwrap_or(page);
@@ -155,16 +143,9 @@ pub fn mark(root: &Path, docs: &Path, pages: &[String]) -> Result<Vec<String>> {
         if !german.is_file() {
             bail!("no German page de/{english}");
         }
-        let path = format!("{docs_rel}/{english}");
-        let id = git(
-            root,
-            &["log", "-1", "--format=%h", "--abbrev=12", "--", &path],
-        )?
-        .trim()
-        .to_string();
-        if id.is_empty() {
-            bail!("the English page {english} has no commit yet: commit it first");
-        }
+        let english_text = std::fs::read_to_string(docs.join(english))
+            .with_context(|| format!("reading the English page {english}"))?;
+        let id = version_of(root, &english_text)?;
         let text = std::fs::read_to_string(&german)?.replace("\r\n", "\n");
         std::fs::write(&german, with_source(&text, &id)?)?;
         marked.push(format!("de/{english}: source {id}"));
@@ -175,7 +156,6 @@ pub fn mark(root: &Path, docs: &Path, pages: &[String]) -> Result<Vec<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::process::Command;
 
     #[test]
     fn reads_and_sets_the_source_line() {
@@ -200,86 +180,61 @@ mod tests {
         assert!(with_source("no front matter\n", "x").is_err());
     }
 
-    fn run(dir: &Path, args: &[&str]) -> String {
-        let out = Command::new("git")
-            .current_dir(dir)
-            .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
-            .args(["-c", "commit.gpgsign=false"])
-            .args(args)
-            .output()
-            .unwrap();
-        assert!(
-            out.status.success(),
-            "git {args:?}: {}",
-            String::from_utf8_lossy(&out.stderr)
-        );
-        String::from_utf8(out.stdout).unwrap().trim().to_string()
-    }
-
-    /// A page changes in English: the German page is behind with that commit, until `mark`.
+    /// A page changes in English: the German page is behind until `mark`, whatever git's history.
     #[test]
     fn lists_pages_that_are_behind_and_mark_catches_them_up() {
         let root = std::env::temp_dir().join(format!("docgen-translations-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let docs = root.join("handbook/src/content/docs");
         std::fs::create_dir_all(docs.join("de")).unwrap();
-        run(&root, &["init", "-q"]);
         let write = |path: &str, text: &str| std::fs::write(docs.join(path), text).unwrap();
 
         write("a.md", "---\ntitle: A\n---\n\nOne\n");
         write("b.md", "---\ntitle: B\n---\n\nOne\n");
-        run(&root, &["add", "."]);
-        run(&root, &["commit", "-q", "-m", "English pages"]);
-        let first = run(&root, &["rev-parse", "--short=12", "HEAD"]);
-        write(
-            "de/a.md",
-            &format!("---\ntitle: A\nsource: {first}\n---\n\nEins\n"),
-        );
+        write("de/a.md", "---\ntitle: A\n---\n\nEins\n");
         write("de/b.md", "---\ntitle: B\n---\n\nEins\n");
-        write("de/c.md", "---\ntitle: C\nsource: abc\n---\n\nEins\n");
-        write("c.md", "---\ntitle: C\n---\n\nOne\n");
-        write(
-            "de/d.md",
-            &format!("---\ntitle: D\nsource: {first}\n---\n\nEins\n"),
-        );
-        run(&root, &["add", "."]);
-        run(&root, &["commit", "-q", "-m", "German pages"]);
+        write("de/d.md", "---\ntitle: D\nsource: abc\n---\n\nEins\n");
+        mark(&root, &docs, &["a.md".into()]).unwrap();
 
-        let german: Vec<String> = ["a", "b", "c", "d"]
+        let german: Vec<String> = ["a", "b", "d"]
             .iter()
             .map(|n| format!("de/{n}.md"))
             .collect();
-        let found = gaps(&root, &docs, &german).unwrap();
-        assert_eq!(
-            found,
-            [
-                ("de/b.md".into(), Gap::NoSource),
-                ("de/c.md".into(), Gap::UnknownSource("abc".into())),
-                ("de/d.md".into(), Gap::NoEnglishPage),
-            ]
-        );
+        let others = [
+            ("de/b.md".to_string(), Gap::NoSource),
+            ("de/d.md".to_string(), Gap::NoEnglishPage),
+        ];
+        assert_eq!(gaps(&root, &docs, &german).unwrap(), others);
+
+        // Line endings don't count as a change (Git on Windows).
+        write("a.md", "---\r\ntitle: A\r\n---\r\n\r\nOne\r\n");
+        assert_eq!(gaps(&root, &docs, &german).unwrap(), others);
 
         write("a.md", "---\ntitle: A\n---\n\nOne, changed\n");
-        run(&root, &["add", "."]);
-        run(&root, &["commit", "-q", "-m", "Change page A"]);
         let found = gaps(&root, &docs, &german).unwrap();
         let (page, gap) = &found[0];
         assert_eq!(page, "de/a.md");
-        let Gap::Behind { source, commits } = gap else {
-            panic!("{gap:?}")
-        };
-        assert_eq!(source, &first);
-        assert_eq!(commits.len(), 1);
-        assert!(commits[0].ends_with(" Change page A"), "{commits:?}");
+        // The blob id git itself gives the first text.
+        let first = version_of(&root, "---\ntitle: A\n---\n\nOne\n").unwrap();
         assert!(
+            gap.describe(page).contains(&format!(
+                "git diff {first} HEAD:handbook/src/content/docs/a.md"
+            )),
+            "{}",
             gap.describe(page)
-                .contains("English changed in 1 commit since")
         );
 
-        mark(&root, &docs, &["a.md".into()]).unwrap();
-        let after = gaps(&root, &docs, &german).unwrap();
-        assert!(after.iter().all(|(page, _)| page != "de/a.md"), "{after:?}");
+        mark(&root, &docs, &["de/a.md".into()]).unwrap();
+        assert_eq!(gaps(&root, &docs, &german).unwrap(), others);
         assert!(mark(&root, &docs, &["nope.md".into()]).is_err());
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    /// The recorded id is git's own, so `git diff <id>` finds the text.
+    #[test]
+    fn a_version_is_gits_blob_id() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        assert_eq!(version_of(root, "hello\n").unwrap(), "ce013625030b");
+        assert_eq!(version_of(root, "hello\r\n").unwrap(), "ce013625030b");
     }
 }
