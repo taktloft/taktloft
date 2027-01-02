@@ -9,7 +9,7 @@
   "settingsGroupScore": "Partitur",
   "settingsGroupEditing": "Beim Bearbeiten",
   "settingsHearEdits": "Noten beim Bearbeiten hören",
-  "settingsHearEditsHint": "Ein geänderter Schlag erklingt einmal, nur auf seiner Spur. Stumm, während das Stück läuft.",
+  "settingsHearEditsHint": "Ein geänderter Schlag erklingt einmal, nur auf seiner Spur. Stumm, während der Song läuft.",
   "settingsGroupMetronome": "Metronom",
   "settingsGroupTips": "Tipps",
   "settingsGroupCursorFields": "Felder für den Cursor",
@@ -47,9 +47,9 @@
   "settingsInputDevice": "Gerät",
   "settingsInputDeviceHint": "Darauf hört das Stimmgerät, und nur, solange es offen ist.",
   "settingsTunerReference": "Kammerton",
-  "settingsTunerReferenceHint": "Das a′ (A4), nach dem das Stimmgerät stimmt",
+  "settingsTunerReferenceHint": "Das a′ (A4), nach dem sich das Stimmgerät richtet",
   "settingsTunerOneString": "Eine Saite nach der anderen",
-  "settingsTunerOneStringHint": "Das Stimmgerät hört auf die Saite, die du spielst. Aus: auf alle Saiten eines Anschlags zugleich.",
+  "settingsTunerOneStringHint": "Das Stimmgerät hört auf die Saite, die du spielst. Aus: auf alle Saiten, die du zusammen anschlägst.",
   "audioNoInput": "Kein Eingang",
   "audioInputChannel": "{device}, Eingang {channel}"
 }

@@ -26,9 +26,7 @@ Where the rules come from: `knowledge/handbook-writing.md`.
 3. **Decide the page type** (below) and what the reader wants to get done.
 4. **Write the English page.** Rework the whole page if it breaks these rules, not only your part.
 5. **Write the German page** in the same pull request, by `german.md` in this folder. Read that
-   file first, every time.
-   Until #944 closes, skip this step unless the German page is already rewritten. Skip it for
-   developer pages: they are in English only.
+   file first, every time. Skip this step for developer pages: they are in English only.
 6. **Check** (last section).
 
 ## One page, one type

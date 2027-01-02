@@ -2,153 +2,129 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: Taktloft installieren
-description: Taktloft unter Windows oder Linux installieren oder aus dem Quellcode bauen.
+description: Taktloft unter Windows oder Linux installieren, aktuell halten und entfernen.
 sidebar:
   order: 1
-source: 366b580db7e9
+source: 3c975ab78170
 ---
 
-Taktloft gibt es als Installer für Windows und als `.deb`-Paket oder AppImage für Linux. Die
-Klänge sind dabei: Jeder Installer enthält die SoundFont *MuseScore General* und das *Taktloft
-Rock Kit*, ein gesampeltes Schlagzeug, Songs spielen also gleich nach der Installation. Eine öffentliche Download-Seite gibt es noch nicht; bis zur
-ersten Version werden die Installer nur zum Testen weitergegeben. Du kannst Taktloft jederzeit
-[aus dem Quellcode bauen](#aus-dem-quellcode-bauen).
+Taktloft läuft unter Windows und Linux. Alle Sounds sind schon dabei. Für macOS gibt es
+[noch keine Version](https://github.com/taktloft/taktloft/issues/292).
+
+Taktloft ist noch nicht veröffentlicht. Im Moment bekommen nur Tester den Installer.
 
 ## Windows
 
-Starte das Setup-Programm (`Taktloft_…_x64-setup.exe`). Es installiert Taktloft nur für dein
-Benutzerkonto, fragt deshalb nicht nach Administratorrechten, und trägt Taktloft ins
-Startmenü ein. Fehlt die WebView2-Laufzeit (sie ist Teil von Windows 10 und 11), lädt das
-Setup-Programm sie herunter. Seine Willkommensseite hat ein Kästchen **Surge XT herunterladen
-(Synthesizer, etwa 300 MB)**, angehakt: Dann wird der kostenlose Synthesizer Surge XT am Ende der
-Installation in Taktlofts eigenen Plugin-Ordner geladen. Nimm den Haken weg, um das auszulassen
-([Kostenlose Instrumente installieren](/de/how-to/install-free-instruments/)).
+1. Doppelklicke auf die Datei `Taktloft_…_x64-setup.exe`.
+2. Wenn Windows „Der Computer wurde durch Windows geschützt“ meldet, klicke auf **Weitere Informationen** und dann
+   auf **Trotzdem ausführen**. Windows zeigt das, weil der Installer
+   [noch nicht signiert ist](https://github.com/taktloft/taktloft/issues/251).
+3. Folge den Schritten des Installers.
+4. Öffne Taktloft über das Startmenü.
 
-Die Installer sind noch nicht signiert, deshalb warnt Windows eventuell, es habe „den PC
-geschützt“. Klicke auf **Weitere Informationen** und dann auf **Trotzdem ausführen**.
-Entfernen kannst du Taktloft unter **Einstellungen → Apps → Installierte Apps**. Das
-Deinstallationsprogramm fragt, ob es auch die Anwendungsdaten löschen soll: deine zuletzt
-geöffneten Dateien, was Taktloft sich für jeden Song merkt (Mixer, Plugins und ihre
-Einstellungen) und die Instrumente, die es heruntergeladen hat (Surge XT). Lass das Häkchen weg,
-um sie für eine spätere Installation zu behalten.
+Administratorrechte brauchst du nicht.
 
 ## Linux
 
-**Debian, Ubuntu und Verwandte:** Installiere das `.deb`-Paket mit apt, das auch die nötigen
-Bibliotheken mitinstalliert:
+Auf Debian, Ubuntu und ähnlichen Systemen nimmst du das `.deb`-Paket:
 
-```sh
-sudo apt install ./Taktloft_…_amd64.deb
-```
+1. Öffne ein Terminal in dem Ordner mit dem Download.
+2. Gib diesen Befehl ein:
 
-Starte Taktloft über das Anwendungsmenü oder mit `taktloft-desktop` im Terminal. Es
-öffnet sich mit seiner [Startseite](/de/getting-started/first-song/#die-startseite).
-Das Paket macht Taktloft außerdem zur App für `.tlft`-Dateien: Ein Doppelklick auf einen Song im
-Dateimanager öffnet ihn. `sudo apt remove taktloft` entfernt es wieder.
+   ```sh
+   sudo apt install ./Taktloft_…_amd64.deb
+   ```
 
-Beim ersten Start fragt Taktloft, ob es den kostenlosen Synthesizer Surge XT (etwa 350 MB) in
-seinen eigenen Plugin-Ordner laden soll: **Herunterladen**, **Jetzt nicht** oder **Nicht mehr
-fragen** ([Kostenlose Instrumente installieren](/de/how-to/install-free-instruments/)). Das
-AppImage fragt genauso.
+3. Öffne Taktloft über dein Anwendungsmenü.
 
-**Andere Distributionen:** Das AppImage läuft ohne Installation. Mach es ausführbar und
-starte es:
+Auf anderen Systemen nimmst du das AppImage. Es läuft ohne Installation:
 
 ```sh
 chmod +x Taktloft_…_amd64.AppImage
 ./Taktloft_…_amd64.AppImage
 ```
 
-Startet es nicht, fehlt deinem System vielleicht FUSE 2 (unter Ubuntu 22.04 und neuer: `sudo
-apt install libfuse2`).
+Wenn das AppImage nicht startet, installiere FUSE 2. Auf Ubuntu geht das mit `sudo apt install libfuse2`.
 
-**Ton unter Linux:** Taktloft spielt über ALSA, das auf den meisten Desktops in PipeWire oder
-PulseAudio mündet, in Blöcken von 1024 Frames (etwa 21 ms bei 48 kHz). Damit nichts aussetzt,
-bittet es über *rtkit* (Paket `rtkit`), das die meisten Desktops schon laufen haben, um
-Echtzeit-Priorität für seine Audio-Threads; du musst dafür keiner Gruppe beitreten und keine
-Grenzen ändern. Lehnt das System ab, spielt Taktloft trotzdem, mit normaler Priorität, und auf
-einem ausgelasteten Rechner kann der Ton dann aussetzen.
+## Nach der Installation
 
-## Klänge prüfen
+Schreib [deinen ersten Song](/de/getting-started/first-song/). Später kannst du einen Taktloft-Song (eine
+`.tlft`-Datei) auch mit einem Doppelklick öffnen.
 
-Starte Taktloft mit `--check-sounds`, um zu sehen, welche SoundFont und welches Schlagzeug-Kit
-es verwendet und ob sie sich laden lassen: Es gibt die Dateien, die Ladezeiten und die Größe
-des Kits aus und beendet sich, ohne ein Fenster zu öffnen (fehlt eines von beiden, meldet es
-einen Fehler).
+## Taktloft aktualisieren
+
+Wenn es eine neue Version gibt, erscheint oben rechts **Update verfügbar**.
+
+1. Klicke auf **Update verfügbar** und dann auf **Update herunterladen**. Du kannst solange weiterarbeiten.
+2. Warte, bis der Download fertig ist. Wenn du das Fenster geschlossen hast, öffnest du es oben rechts mit **Zum Aktualisieren
+   neu starten** wieder.
+3. Klicke im Fenster auf **Jetzt neu starten** oder **Neu starten und … Songs wieder öffnen**. In der neuen Version
+   sind deine Songs wieder offen, auch mit Änderungen, die du nicht gespeichert hast.
+
+Unter Linux fragt das `.deb`-Paket nach deinem Passwort. Das AppImage muss in einem Ordner liegen, in dem du Dateien
+ändern darfst.
+
+### Selbst nach einem Update suchen
+
+1. Öffne die [Einstellungen](/de/getting-started/settings/) und wähle **Allgemein**.
+2. Klicke unter **Updates** auf **Nach Updates suchen**.
+
+Hier kannst du auch **Auch Vorabversionen anbieten** einschalten. Das sind Testversionen mit neuen Funktionen und mehr
+Fehlern. Wenn du es wieder ausschaltest, behältst du deine Version bis zur nächsten normalen.
+
+## Taktloft entfernen
+
+- **Windows:** Öffne die Windows-Einstellungen, wähle **Apps** und dann **Installierte Apps**, und deinstalliere
+  Taktloft.
+- **Linux:** Gib `sudo apt remove taktloft` ein oder lösche das AppImage.
+
+Unter Windows fragt dich das Deinstallationsprogramm, ob auch die Daten von Taktloft weg sollen. Das sind zum Beispiel die Liste der letzten
+Songs und Änderungen, die du nicht gespeichert hast. Deine Songdateien bleiben.
+
+[Kostenlose Instrumente](/de/how-to/install-free-instruments/), die du mit Taktloft heruntergeladen hast, bleiben auf
+deinem Computer, weil andere Programme sie vielleicht nutzen. Unter Windows kannst du sie beim Deinstallieren auch
+entfernen.
+
+## Wenn etwas nicht funktioniert
+
+### Du hörst nichts
+
+Sieh zuerst in den Einstellungen nach dem [Audiogerät](/de/getting-started/settings/#audio). Wenn das nicht hilft, gib
+in einem Terminal `taktloft-desktop --check-sounds` ein. Dann siehst du, ob die Sounds fehlen oder beschädigt sind. Beim
+AppImage lautet der Befehl `./Taktloft_…_amd64.AppImage --check-sounds`.
+
+Unter Windows hängst du `--report sounds.txt` an und öffnest danach die Datei `sounds.txt`.
+
+### Es knackst
+
+Wähle in den [Einstellungen](/de/getting-started/settings/#audio) eine größere **Puffergröße**. Unter Linux prüfst du
+außerdem, ob das Paket `rtkit` installiert ist. Damit bekommt Taktloft Vorrang vor anderen Programmen.
+
+### Unter Linux ist die Partitur leer oder langsam
+
+Aktualisiere den Treiber deiner Grafikkarte. Wenn der Treiber nicht mit Taktloft funktioniert, zeichnet Taktloft die
+Partitur ohne ihn. Das ist bei langen Songs langsamer. Du kannst Taktloft auch selbst so starten:
 
 ```sh
-taktloft-desktop --check-sounds
+MESA_LOADER_DRIVER_OVERRIDE=llvmpipe taktloft-desktop
 ```
 
-Beim AppImage schreibst du `--check-sounds` hinter seinen Namen. Unter Windows hat Taktloft
-kein Konsolenfenster für die Ausgabe: Hänge `--report klaenge.txt` an und lies danach diese
-Datei.
+### Etwas anderes
 
-Um mit einer anderen SoundFont zu spielen, starte Taktloft mit `--soundfont
-pfad/zur/datei.sf3` oder setze die Umgebungsvariable `TAKTLOFT_SOUNDFONT` auf die Datei.
-Lizenz und Danksagungen von *MuseScore General* (frei, MIT-Lizenz) liegen daneben, in
-`sounds/MuseScore_General_License.md`.
+[Öffne ein Issue auf GitHub](https://github.com/taktloft/taktloft/issues). Beschreibe, was du gemacht hast, was du erwartet
+hast und was passiert ist.
 
-Das Schlagzeug-Kit, `Taktloft_Rock_Kit.zip`, wird genauso gesucht: `--kit pfad/zum/kit.zip`,
-die Umgebungsvariable `TAKTLOFT_KIT` oder der Ordner `sounds`. Es ist aus *MuldjordKit3* von
-Lars Muldjord gemacht und steht unter der Lizenz CC BY 4.0, siehe
-[Danksagungen und Lizenzen](/de/reference/credits/). In dieser Version spielt das Schlagzeug
-noch die SoundFont; das Kit wird geladen und liegt für die nächste Version bereit.
+## Einen Download prüfen
 
-## Aus dem Quellcode bauen
+Zu jedem Installer gehört eine Datei, die auf `.sha256` endet. Damit prüfst du, ob der Download vollständig ist.
+Lege beide Dateien in denselben Ordner und gib diesen Befehl ein:
 
-### Was du brauchst
-
-- Eine aktuelle stabile [Rust](https://rustup.rs/)-Toolchain.
-- [Node.js](https://nodejs.org/) 22.12 oder neuer, mit npm.
-- **Unter Windows:** die C++-Build-Tools von Visual Studio (der Rust-Installer bietet sie an).
-  Die WebView2-Laufzeit ist in Windows 10 und 11 schon enthalten.
-- **Unter Linux:** die Entwicklungspakete für ALSA, D-Bus, WebKitGTK und GTK 3. Unter Debian und
-  Ubuntu:
-
-  ```sh
-  sudo apt install libasound2-dev libdbus-1-dev libwebkit2gtk-4.1-dev libxdo-dev libssl-dev librsvg2-dev
-  ```
-
-### Bauen
-
-Im Ordner mit dem Quellcode von Taktloft erledigt das Build-Skript alle Schritte in der
-richtigen Reihenfolge: Es baut die Oberfläche, lädt die SoundFont und das Schlagzeug-Kit, falls
-sie fehlen, und baut dann die App.
+```powershell
+# Windows (PowerShell): zeigt True, wenn die Datei stimmt
+(Get-FileHash .\Taktloft_…_x64-setup.exe).Hash -eq (Get-Content .\Taktloft_…_x64-setup.exe.sha256).Split(' ')[0]
+```
 
 ```sh
-./build.sh desktop          # Linux
-.\build.ps1 desktop         # Windows (PowerShell)
+# Linux: zeigt OK, wenn die Datei stimmt
+sha256sum -c Taktloft_…_amd64.deb.sha256
 ```
-
-Die App liegt dann in `target/release/`: `taktloft-desktop` (unter Windows
-`taktloft-desktop.exe`), mit ihren Klängen daneben in `target/release/sounds/`. Weiter geht es
-mit [deinem ersten Song](/de/getting-started/first-song/).
-
-`./build.sh --help` zeigt, was es sonst noch bauen kann, zum Beispiel `installer` (die
-Installer, mit den Klängen darin) oder `handbook` (dieses Handbuch). Wenn Windows das Skript
-nicht ausführen will, starte es mit `powershell -ExecutionPolicy Bypass -File build.ps1 desktop`.
-
-### Klänge
-
-Das Skript lädt die SoundFont, etwa 38 MB, vom Server von MuseScore und das Schlagzeug-Kit,
-etwa 16 MB, mit der GitHub-CLI `gh` aus den Releases des Projekts und prüft beide Dateien. Das
-passiert nur einmal; danach nimmt es die Kopien in `apps/desktop/sounds/`. Unter Windows
-braucht es Git Bash, das mit Git für Windows kommt.
-
-Ohne `gh` (oder ohne Zugriff) baust du das Kit selbst: Lade *MuldjordKit3* von
-[DrumGizmo.org](https://drumgizmo.org/wiki/doku.php?id=kits:muldjordkit), führe dann
-`cargo run --release -p kitbuild -- --zip MuldjordKit3.zip --out Taktloft_Rock_Kit.zip` aus und
-setze `TAKTLOFT_KIT_SOURCE` auf das Ergebnis, bevor du das Build-Skript startest. `--no-kit`
-überspringt das Kit; die App läuft dann ohne.
-
-Du kannst `MuseScore_General.sf3` auch von Hand vom
-[Download-Server von MuseScore](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/)
-laden und in einen Ordner `sounds` neben der App legen oder sie mit `--soundfont` bzw.
-`TAKTLOFT_SOUNDFONT` angeben.
-
-### Installer
-
-`./build.sh installer` (Linux: `.deb` und AppImage) oder `.\build.ps1 installer` (Windows:
-Setup-Programm) baut Installer, die die App und ihre Klänge enthalten. Sie landen in
-`target/release/bundle/`. Mehr dazu in `apps/desktop/README.md` im Quellcode.

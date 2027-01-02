@@ -6,7 +6,11 @@ title: File formats
 description: Which files Taktloft opens and saves.
 ---
 
-Taktloft saves songs in its own format and opens it again with everything in it. It also opens the other formats below, and never changes such a file: it saves the song as a Taktloft file next to it. Newer Guitar Pro versions can also save in the older formats, so the extension tells you the format, not the version that saved it.
+Taktloft saves songs in its own format, `.tlft`. It can also open the other files in this table. It never changes them, but saves the song as a new Taktloft file.
+
+To save a song for another program, see [Print and export](/how-to/print-and-export/).
+
+Newer versions of Guitar Pro can also save in the formats of older ones. So the extension shows the format, not the version of Guitar Pro that saved the file.
 
 | Format | Extension | Taktloft |
 |---|---|---|

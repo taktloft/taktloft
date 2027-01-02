@@ -30,7 +30,7 @@ Every strip in the mixer is a **channel**. The sound runs through it in this ord
 
 | Part | What it does |
 | --- | --- |
-| **Input** | **Trim** makes the track up to 18 dB louder or softer before its effects. **Ø Invert** flips the signal, which can help if two similar tracks sound thin together |
+| **Input** | **Input trim** makes the track up to 18 dB louder or softer before its effects. **Ø Invert** flips the signal, which can help if two similar tracks sound thin together |
 | **Inserts** | The [effects](/how-to/effect-plugins/) of the track, from top to bottom. Each one is an **insert** |
 | Pan | The place between left and right |
 | **M**, **S** | Mute and solo |

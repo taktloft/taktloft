@@ -76,12 +76,11 @@ cargo run -p docgen -- check   # also part of `./build.sh check` and every CI ru
 ## German pages
 
 Every page but the *Developers* section (English only, #952) exists in English and German, and a
-change updates both in the same pull request (#941). While the German pages are being written new (#944), a feature changes the English page
-only, unless its German page is already rewritten. The writing rules for both languages are in
+change updates both in the same pull request (#941). The writing rules for both languages are in
 [`.claude/skills/handbook/`](../.claude/skills/handbook/SKILL.md).
 
 Each German page says which English version it follows, in a `source:` line in its front matter:
-the abbreviated commit of the English page.
+git's id of the English page's text.
 
 ```md
 ---
@@ -90,11 +89,12 @@ source: ba7dcbfdbd0c
 ---
 ```
 
-`cargo run -p docgen -- check` (part of `./build.sh check`) lists the German pages that are
-missing, have no `source:` or are behind, with the English commits since. It needs the whole git
-history: in a shallow clone it reports unknown commits. After updating a page, commit, then run
-`cargo run -p docgen -- mark <page>` (for example `how-to/enter-tab.md`) to record the new source.
-`check --strict` fails on any gap. The generated reference pages are German too and always current.
+`cargo run -p docgen -- check` (part of `./build.sh check`) fails if a German page is
+missing, has no `source:` or is behind, and prints the `git diff` that shows what changed in English. It
+also fails on an app text without German.
+After updating a page, run `cargo run -p docgen -- mark <page>` (for example
+`how-to/enter-tab.md`) to record the new source.
+The generated reference pages are German too and always current.
 
 ## Measure the text
 

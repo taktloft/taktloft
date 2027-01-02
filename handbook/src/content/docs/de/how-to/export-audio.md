@@ -2,61 +2,54 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: Audio exportieren
-description: Den Song, einige Takte oder jede Spur als WAV-, FLAC-, MP3- oder Ogg-Vorbis-Datei speichern.
-source: 79d6aaa87f03
+description: Den Song, einen Teil davon oder jede Spur als WAV, FLAC, MP3 oder Ogg Vorbis speichern.
+source: d3048abb24bc
 ---
 
-Taktloft macht aus einem Song eine Audiodatei, die so klingt wie beim Abspielen: mit dem Mixer
-(Lautstärke, Panorama, Stumm und Solo), dem Klang jeder Spur, den Amps, deinen Plugins und der
-Automation. Der Song wird schneller gerendert, als er spielt, ohne das Audiogerät.
+Die Datei klingt wie der Song beim **Abspielen**, mit dem Mixer und allen Effekten.
 
-## Den Song exportieren
+1. Drücke <kbd>Strg</kbd>+<kbd>E</kbd>.
+2. Wähle unter **Was exportiert wird** den Eintrag **Der ganze Song**. Wenn ein Loop an ist, ist zuerst **Der Loop** gewählt.
+3. Wähle den **Dateityp**, zum Beispiel **MP3** zum Verschicken.
+4. Klicke auf **Exportieren…** und wähle einen Ordner und einen Namen.
 
-1. Klicke auf **Audio exportieren** (die Schaltfläche mit Datei und Kopfhörer neben
-   **Speichern unter…**) oder drücke <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>E</kbd>. Die Suche
-   findet es auch: tippe „exportieren“.
-2. Wähle das **Format** und seine **Qualität**:
+Im Fenster siehst du, wann die Datei fertig ist. Um den Export zu stoppen, klicke auf **Abbrechen**.
 
-   | Format | Qualität | Wofür |
-   |---|---|---|
-   | WAV | 16 Bit (CD), 24 Bit, 32 Bit Gleitkomma | Unkomprimiert; für andere Musikprogramme |
-   | FLAC | 16 Bit (CD), 24 Bit | Verlustfrei und etwa halb so groß wie WAV |
-   | MP3 | 128 bis 320 kbit/s | Spielt überall; zum Teilen |
-   | Ogg Vorbis | Qualität 4 bis 10 (etwa 128 bis 500 kbit/s) | Kleiner als MP3 bei gleicher Qualität |
+## Den Dateityp wählen
 
-3. Wähle, **was exportiert wird**: **Der ganze Song**, **Die ausgewählten Takte** (vorher in der
-   Partitur auswählen) oder **Die Schleife** (wenn die Schleife an ist). Ausgewählte Takte und
-   die Schleife spielen einmal, vom ersten bis zum letzten Takt.
-4. Wähle die **Dateien**: **Eine Datei: der Mix** oder **Eine Datei pro Spur**.
-5. Hake **Metronom** und **Einzähler** an, um die Klicks in der Datei zu hören; beide sind
-   zunächst aus.
-6. Klicke auf **Exportieren…** und wähle, wo die Datei gespeichert wird und wie sie heißt.
+| Dateityp | Gut für |
+|---|---|
+| **WAV** | Weiterarbeiten in einem anderen Musikprogramm. Große Dateien |
+| **FLAC** | Dieselbe Qualität wie WAV, etwa halb so groß |
+| **MP3** | Verschicken. Läuft überall |
+| **Ogg Vorbis** | Verschicken. Bessere Qualität als ein gleich großes MP3 |
 
-Ein Fortschrittsbalken zeigt, wie weit der Export ist; **Abbrechen** (oder <kbd>Esc</kbd>)
-hält ihn an und entfernt, was schon geschrieben war. Danach listet der Dialog die Dateien;
-**Schließen** führt zurück zur Partitur. Musik, die gerade spielt, hält beim Start an.
+Mit **Qualität** bestimmst du, wie groß die Datei ist. Nimm bei WAV und FLAC **24 Bit**, wenn du den Song später mischen oder mastern willst.
 
-Die Datei geht so lange weiter, wie die letzten Töne klingen: zwei Sekunden nach dem letzten
-Takt und länger, solange ein Hall oder Delay noch klingt (bis zu zehn Sekunden mehr).
+## Einen Teil des Songs exportieren
+
+1. Wähle die Takte in der Partitur aus oder mach einen [Loop](/de/getting-started/play/#eine-stelle-loopen) daraus.
+2. Drücke <kbd>Strg</kbd>+<kbd>E</kbd>.
+3. Wähle unter **Was exportiert wird** den Eintrag **Die ausgewählten Takte** oder **Der Loop**. In der Datei erklingt beides nur einmal.
 
 ## Eine Datei pro Spur
 
-Mit **Eine Datei pro Spur** bekommt jede Spur, die im Mix zu hören ist, eine eigene Datei, benannt
-nach der gewählten Datei und der Spur: `Song - 01 Lead guitar.wav`, `Song - 02 Bass.wav` und so
-weiter. Mit Metronom oder Einzähler bekommen die Klicks auch eine Datei (`Song - Metronom.wav`).
-Stummgeschaltete Spuren und Spuren, die ein Solo verstummen lässt, bekommen keine Datei.
+Um den Song in einem anderen Programm zu mischen, wähle **Eine Datei pro Spur**. Jede Datei hat den Namen ihrer Spur, zum Beispiel `Song - 02 Bass.wav`.
 
-Die Datei einer Spur ist die Spur, wie sie in den Mix geht: ihr Klang, ihre Inserts, Lautstärke,
-Panorama und Automation sowie die Master-Lautstärke. Die Inserts des Masters formen nur den Mix;
-mit Plugins im Master ergeben die Spurdateien zusammen also nicht mehr genau den Mix.
+- Eine Spur, die du wegen Mute oder Solo nicht hörst, bekommt keine Datei.
+- In den Dateien stecken Sound, Effekte, Lautstärke, Pan und [Automation](/de/how-to/automation/) jeder Spur, dazu die Lautstärke des Masters.
+- Es fehlt, was [Busse und FX-Kanäle](/de/how-to/buses-and-sends/) hinzufügen, zum Beispiel ein gemeinsamer Reverb oder der Fader eines Busses. Auch die Effekte des Masters fehlen.
+  Zusammen können die Dateien also anders klingen als dein Mix.
+
+## Einen Klick hinzufügen
+
+Hake **Metronom** oder **Vorzähler** an, um den Klick in der Datei zu hören. Bei **Eine Datei pro Spur** bekommt der Klick eine eigene Datei.
 
 ## Gut zu wissen
 
-- Die Abtastrate ist die deines Audiogeräts (meist 44,1 oder 48 kHz), damit jedes Plugin seine
-  Einstellungen behält. MP3 kennt nichts über 48 kHz: Audio eines schnelleren Geräts wird auf
-  48 kHz umgerechnet.
-- Eine 16-Bit-Datei bekommt ein wenig Dither, das übliche Rauschen, das leise Stellen sauber hält.
-- Die Abspielgeschwindigkeit des Transports gilt nicht: der Export spielt im notierten Tempo.
-- In einem Browser (dem Entwickler-Server) werden die Dateien stattdessen heruntergeladen.
-- MP3-Dateien macht LAME, Ogg-Vorbis-Dateien libvorbis (aoTuV), WAV und FLAC Taktloft mit
-  eigenen Rust-Bibliotheken ([Danksagungen](/de/reference/credits/)).
+- **Geschwindigkeit:** Die Datei hat das Tempo der Partitur, auch wenn du gerade langsamer übst.
+- **Ende:** Die Datei geht nach dem letzten Takt noch ein paar Sekunden weiter, damit Noten und Reverb ausklingen.
+- **Dateien mit demselben Namen:** Taktloft fragt, bevor es sie ersetzt. Wenn du den Export abbrichst, bleiben die alten Dateien.
+- **Samplerate:** Die Datei hat die Samplerate deines Audiogeräts, meistens 44,1 oder 48&nbsp;kHz. Du
+  [kannst sie noch nicht wählen](https://github.com/taktloft/taktloft/issues/396).
+- **Übrige Datei:** Wenn Taktloft sich während eines Exports schließt, bleibt manchmal eine Datei `taktloft-….tmp` im Ordner. Du kannst sie löschen.

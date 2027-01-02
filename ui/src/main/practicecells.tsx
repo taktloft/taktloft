@@ -175,7 +175,7 @@ export function PracticeCells(props: Props): JSX.Element {
             {...opens("speed")}
           >
             <small>
-              {m.speed()}
+              {m.practiceSpeedShort()}
               <Show when={step()}>
                 {(s) => (
                   <span class="practice-step">
