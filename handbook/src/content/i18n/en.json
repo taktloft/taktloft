@@ -7,5 +7,19 @@
   "version.banner.old": "This is the handbook of Taktloft v{version}, an older version.",
   "version.banner.prerelease": "This is the handbook of the release candidate v{version}. It isn't final.",
   "version.banner.next": "This is the handbook of the next version, which isn't released yet. It describes changes that are in no release so far.",
-  "version.banner.link": "Go to the latest version (v{version})"
+  "version.banner.link": "Go to the latest version (v{version})",
+  "install.systems": "System",
+  "install.choose": "Choose the system of the computer you want to install Taktloft on.",
+  "install.linux": "Your Linux:",
+  "install.linux.deb": "Debian, Ubuntu, Mint …",
+  "install.linux.other": "Other",
+  "install.button.windows": "Download for Windows",
+  "install.button.deb": "Download .deb",
+  "install.button.appimage": "Download AppImage",
+  "install.link.windows": "Windows",
+  "install.link.deb": "Linux .deb",
+  "install.link.appimage": "Linux AppImage",
+  "install.version": "Version {version} ·",
+  "install.all": "All downloads:",
+  "install.checksums": "Checksums"
 }

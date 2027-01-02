@@ -7,42 +7,87 @@ sidebar:
   order: 1
 ---
 
-Taktloft runs on Windows and Linux. All sounds are included. There is
-[no version for macOS yet](https://github.com/taktloft/taktloft/issues/292).
+import Download from '../../../components/Download.astro';
+import InstallGuide from '../../../components/InstallGuide.astro';
 
-Taktloft is not released yet. At the moment, only testers get the installer.
+Taktloft runs on Windows and Linux, on computers with a 64-bit processor from Intel or AMD. All sounds are included.
+
+<InstallGuide checksums="#check-a-download">
+
+<section data-system="windows">
 
 ## Windows
 
-1. Double-click the file `Taktloft_…_x64-setup.exe`.
-2. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**. Windows shows this
+1. Download the installer:
+
+   <Download file="windows" />
+
+2. Double-click the file.
+3. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**. Windows shows this
    because the installer [isn't signed yet](https://github.com/taktloft/taktloft/issues/251).
-3. Follow the steps of the installer.
-4. Open Taktloft from the Start menu.
+4. Follow the steps of the installer.
+5. Open Taktloft from the Start menu.
 
 You don't need administrator rights.
 
+</section>
+
+<section data-system="linux">
+
 ## Linux
 
-On Debian, Ubuntu and similar systems, use the `.deb` package:
+<div data-linux="deb">
 
-1. Open a terminal in the folder with the download.
-2. Run this command:
+### Debian, Ubuntu, Mint and similar
+
+1. Download the package:
+
+   <Download file="deb" />
+
+2. Open a terminal in the folder with the download.
+3. Run this command:
 
    ```sh
    sudo apt install ./Taktloft_…_amd64.deb
    ```
 
-3. Open Taktloft from your applications menu.
+4. Open Taktloft from your applications menu.
 
-On other systems, use the AppImage. It runs without installing:
+</div>
 
-```sh
-chmod +x Taktloft_…_amd64.AppImage
-./Taktloft_…_amd64.AppImage
-```
+<div data-linux="appimage">
+
+### Other Linux systems
+
+The AppImage runs without installing.
+
+1. Download the AppImage:
+
+   <Download file="appimage" />
+
+2. Open a terminal in the folder with the download.
+3. Run these commands:
+
+   ```sh
+   chmod +x Taktloft_…_amd64.AppImage
+   ./Taktloft_…_amd64.AppImage
+   ```
 
 If the AppImage doesn't start, install FUSE 2. On Ubuntu, the command is `sudo apt install libfuse2`.
+
+</div>
+
+</section>
+
+<section data-system="macos">
+
+## macOS
+
+There is no version for macOS yet. You can follow [the plan for it](https://github.com/taktloft/taktloft/issues/292) on GitHub.
+
+</section>
+
+</InstallGuide>
 
 ## After installing
 
@@ -110,7 +155,11 @@ and what happened.
 ## Check a download
 
 With each installer comes a file that ends in `.sha256`. With it you can check that the download is complete.
-Put both files in the same folder and run:
+
+1. Download the file for your installer: <Download file="windows" checksum />, <Download file="deb" checksum /> or
+   <Download file="appimage" checksum />.
+2. Put it in the same folder as the installer.
+3. Open a terminal in this folder and run the command for your system:
 
 ```powershell
 # Windows (PowerShell): prints True if the file is right
@@ -118,6 +167,11 @@ Put both files in the same folder and run:
 ```
 
 ```sh
-# Linux: prints OK if the file is right
+# Linux, .deb package: prints OK if the file is right
 sha256sum -c Taktloft_…_amd64.deb.sha256
+```
+
+```sh
+# Linux, AppImage: prints OK if the file is right
+sha256sum -c Taktloft_…_amd64.AppImage.sha256
 ```

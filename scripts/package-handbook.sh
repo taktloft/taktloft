@@ -6,7 +6,8 @@
 #
 #   scripts/package-handbook.sh <tag> <prerelease|stable> [output folder]
 #
-# <tag> is the release's tag (v1.2.3 or v1.3.0-rc1; the leading v is optional). The result,
+# <tag> is the release's tag (v1.2.3 or v1.3.0-rc1). The installation page links to the
+# installers at this tag, so it needs its leading v (#958). The result,
 # <output folder>/handbook-v<version>.zip (default: target/handbook), holds:
 #
 #   manifest.json   {"version", "folder", "prerelease", "root"}: what the deploy workflow reads
@@ -29,8 +30,8 @@ kind="${2:?usage: package-handbook.sh <tag> <prerelease|stable> [output folder]}
 out="${3:-target/handbook}"
 
 version="${tag#v}"
-if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
-    echo "package-handbook: '$tag' is not a version number (v1.2.3 or v1.3.0-rc1)" >&2
+if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+    echo "package-handbook: '$tag' is not a release tag (v1.2.3 or v1.3.0-rc1)" >&2
     exit 1
 fi
 case "$kind" in

@@ -5,46 +5,92 @@ title: Taktloft installieren
 description: Taktloft unter Windows oder Linux installieren, aktuell halten und entfernen.
 sidebar:
   order: 1
-source: 3c975ab78170
+source: 46bf59d1c7df
 ---
 
-Taktloft läuft unter Windows und Linux. Alle Sounds sind schon dabei. Für macOS gibt es
-[noch keine Version](https://github.com/taktloft/taktloft/issues/292).
+import Download from '../../../../components/Download.astro';
+import InstallGuide from '../../../../components/InstallGuide.astro';
 
-Taktloft ist noch nicht veröffentlicht. Im Moment bekommen nur Tester den Installer.
+Taktloft läuft unter Windows und Linux, auf Computern mit einem 64-Bit-Prozessor von Intel oder AMD. Alle Sounds sind schon dabei.
+
+<InstallGuide checksums="#einen-download-prüfen">
+
+<section data-system="windows">
 
 ## Windows
 
-1. Doppelklicke auf die Datei `Taktloft_…_x64-setup.exe`.
-2. Wenn Windows „Der Computer wurde durch Windows geschützt“ meldet, klicke auf **Weitere Informationen** und dann
+1. Lade den Installer herunter:
+
+   <Download file="windows" />
+
+2. Doppelklicke auf die Datei.
+3. Wenn Windows „Der Computer wurde durch Windows geschützt“ meldet, klicke auf **Weitere Informationen** und dann
    auf **Trotzdem ausführen**. Windows zeigt das, weil der Installer
    [noch nicht signiert ist](https://github.com/taktloft/taktloft/issues/251).
-3. Folge den Schritten des Installers.
-4. Öffne Taktloft über das Startmenü.
+4. Folge den Schritten des Installers.
+5. Öffne Taktloft über das Startmenü.
 
 Administratorrechte brauchst du nicht.
 
+</section>
+
+<section data-system="linux">
+
 ## Linux
 
-Auf Debian, Ubuntu und ähnlichen Systemen nimmst du das `.deb`-Paket:
+<div data-linux="deb">
 
-1. Öffne ein Terminal in dem Ordner mit dem Download.
-2. Gib diesen Befehl ein:
+### Debian, Ubuntu, Mint und ähnliche
+
+1. Lade das Paket herunter:
+
+   <Download file="deb" />
+
+2. Öffne ein Terminal in dem Ordner mit dem Download.
+3. Gib diesen Befehl ein:
 
    ```sh
    sudo apt install ./Taktloft_…_amd64.deb
    ```
 
-3. Öffne Taktloft über dein Anwendungsmenü.
+4. Öffne Taktloft über dein Anwendungsmenü.
 
-Auf anderen Systemen nimmst du das AppImage. Es läuft ohne Installation:
+</div>
 
-```sh
-chmod +x Taktloft_…_amd64.AppImage
-./Taktloft_…_amd64.AppImage
-```
+<div data-linux="appimage">
+
+### Andere Linux-Systeme
+
+Das AppImage läuft ohne Installation.
+
+1. Lade das AppImage herunter:
+
+   <Download file="appimage" />
+
+2. Öffne ein Terminal in dem Ordner mit dem Download.
+3. Gib diese Befehle ein:
+
+   ```sh
+   chmod +x Taktloft_…_amd64.AppImage
+   ./Taktloft_…_amd64.AppImage
+   ```
 
 Wenn das AppImage nicht startet, installiere FUSE 2. Auf Ubuntu geht das mit `sudo apt install libfuse2`.
+
+</div>
+
+</section>
+
+<section data-system="macos">
+
+## macOS
+
+Für macOS gibt es noch keine Version. Den [Plan dafür](https://github.com/taktloft/taktloft/issues/292) findest du
+auf GitHub.
+
+</section>
+
+</InstallGuide>
 
 ## Nach der Installation
 
@@ -117,7 +163,11 @@ hast und was passiert ist.
 ## Einen Download prüfen
 
 Zu jedem Installer gehört eine Datei, die auf `.sha256` endet. Damit prüfst du, ob der Download vollständig ist.
-Lege beide Dateien in denselben Ordner und gib diesen Befehl ein:
+
+1. Lade die Datei für deinen Installer herunter: <Download file="windows" checksum />, <Download file="deb" checksum />
+   oder <Download file="appimage" checksum />.
+2. Lege sie in denselben Ordner wie den Installer.
+3. Öffne ein Terminal in diesem Ordner und gib den Befehl für dein System ein:
 
 ```powershell
 # Windows (PowerShell): zeigt True, wenn die Datei stimmt
@@ -125,6 +175,11 @@ Lege beide Dateien in denselben Ordner und gib diesen Befehl ein:
 ```
 
 ```sh
-# Linux: zeigt OK, wenn die Datei stimmt
+# Linux, .deb-Paket: zeigt OK, wenn die Datei stimmt
 sha256sum -c Taktloft_…_amd64.deb.sha256
+```
+
+```sh
+# Linux, AppImage: zeigt OK, wenn die Datei stimmt
+sha256sum -c Taktloft_…_amd64.AppImage.sha256
 ```
