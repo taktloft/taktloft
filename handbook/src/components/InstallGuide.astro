@@ -161,25 +161,41 @@ const version = process.env.HANDBOOK_VERSION;
 <style is:global>
   install-guide {
     display: block;
+    position: relative;
     border: 1px solid var(--sl-color-gray-5);
     border-radius: 0.75rem;
   }
   install-guide [hidden] {
     display: none !important;
   }
-  /* Until the script has chosen a tab, don't flash the steps of every system. */
+  /* Until the script has chosen a tab, don't flash the steps of every system. If it doesn't come
+     (blocked, a lost connection), they all show after three seconds. */
   @media (scripting: enabled) {
     install-guide:not([data-ready]) [data-system] {
-      display: none;
+      animation: install-guide-wait 3s step-end;
     }
   }
-  /* The tabs say what these headings say; links and screen readers still find them. */
+  @keyframes install-guide-wait {
+    from {
+      visibility: hidden;
+      max-height: 0;
+      overflow: hidden;
+    }
+  }
+  /* The tabs say what these headings say; links and screen readers still find them. They sit at
+     the top of the guide, so the browser's own jump to one shows the tabs. */
   install-guide[data-ready] .sl-heading-wrapper {
     position: absolute;
+    top: 0;
+    left: 0;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
+  }
+  /* Nobody sees these links, so the keyboard shouldn't stop at them. */
+  install-guide[data-ready] .sl-anchor-link {
+    display: none;
   }
   install-guide .tabs,
   install-guide .steps,

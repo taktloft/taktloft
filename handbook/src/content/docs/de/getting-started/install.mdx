@@ -5,13 +5,13 @@ title: Taktloft installieren
 description: Taktloft unter Windows oder Linux installieren, aktuell halten und entfernen.
 sidebar:
   order: 1
-source: 75bace969508
+source: 46bf59d1c7df
 ---
 
 import Download from '../../../../components/Download.astro';
 import InstallGuide from '../../../../components/InstallGuide.astro';
 
-Taktloft läuft unter Windows und Linux. Alle Sounds sind schon dabei.
+Taktloft läuft unter Windows und Linux, auf Computern mit einem 64-Bit-Prozessor von Intel oder AMD. Alle Sounds sind schon dabei.
 
 <InstallGuide checksums="#einen-download-prüfen">
 
@@ -175,6 +175,11 @@ Zu jedem Installer gehört eine Datei, die auf `.sha256` endet. Damit prüfst du
 ```
 
 ```sh
-# Linux: zeigt OK, wenn die Datei stimmt
+# Linux, .deb-Paket: zeigt OK, wenn die Datei stimmt
 sha256sum -c Taktloft_…_amd64.deb.sha256
+```
+
+```sh
+# Linux, AppImage: zeigt OK, wenn die Datei stimmt
+sha256sum -c Taktloft_…_amd64.AppImage.sha256
 ```

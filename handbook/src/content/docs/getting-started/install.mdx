@@ -10,7 +10,7 @@ sidebar:
 import Download from '../../../components/Download.astro';
 import InstallGuide from '../../../components/InstallGuide.astro';
 
-Taktloft runs on Windows and Linux. All sounds are included.
+Taktloft runs on Windows and Linux, on computers with a 64-bit processor from Intel or AMD. All sounds are included.
 
 <InstallGuide checksums="#check-a-download">
 
@@ -167,6 +167,11 @@ With each installer comes a file that ends in `.sha256`. With it you can check t
 ```
 
 ```sh
-# Linux: prints OK if the file is right
+# Linux, .deb package: prints OK if the file is right
 sha256sum -c Taktloft_…_amd64.deb.sha256
+```
+
+```sh
+# Linux, AppImage: prints OK if the file is right
+sha256sum -c Taktloft_…_amd64.AppImage.sha256
 ```
