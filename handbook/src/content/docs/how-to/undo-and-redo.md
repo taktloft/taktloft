@@ -32,14 +32,16 @@ The redo arrow has the same list. With the keyboard, press <kbd>↓</kbd> while 
 - **In a panel,** a ring marks the control. If you had closed the panel, it opens again.
 
 To read what has changed, open **Settings → General** and switch on **Say what was undone**. A small message then
-names the change, with the value before and after. Its button takes you back to where you were.
+names the change, with the value before and after. After an undo, its button
+**Redo** brings the change back.
 
 ## What is one step
 
 - A command or a typed number is one step, for all notes it changed.
 - Dragging a fader or a knob is one step, however far you move it.
 - Pressing the arrow keys several times on a fader is one step too. On the knobs of the amp, each press is a step.
-- In the mixer, every change is a step, such as adding an effect or removing a bus. What you removed comes back
+- In the mixer, every change is a step, such as adding an effect or removing a bus (a channel that several
+  tracks share). What you removed comes back
   with all its settings.
 
 Mute and solo aren't steps, so undo leaves them as they are.
@@ -48,5 +50,5 @@ Each song has its own steps. They are gone when you close the song.
 
 ### Plugins
 
-If you turn a knob in the window of a plugin, undo sets it back. This works only if the plugin tells Taktloft
+A **plugin** is a program that runs inside Taktloft, such as a synthesizer. If you turn a knob in its window, undo sets it back. This works only if the plugin tells Taktloft
 about the change. Many plugins don't do that when you choose a preset from their own menu.

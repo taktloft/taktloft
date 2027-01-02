@@ -28,8 +28,11 @@ Choose **the frets** if you have typed a tab and then notice that the song is in
 
 ## Type your own tuning
 
-Under **Preset**, choose **Custom…** and type the open strings, the lowest first: `B1 E2 A2 D3 G3 B3 E4`. The
-number is the octave, and you can leave it out: `E A D G B E` or `DADGAD`. For sharps and flats, write `F#` and
+1. Under **Preset**, choose **Custom…**. A field with the open strings appears.
+2. Click the field and type your strings, the lowest first: `B1 E2 A2 D3 G3 B3 E4`.
+3. Press <kbd>Enter</kbd>.
+
+The number is the octave, and you can leave it out: `E A D G B E` or `DADGAD`. For sharps and flats, write `F#` and
 `Bb`.
 
 To change only one string, type its note in its row, or click **−** and **+** beside it.

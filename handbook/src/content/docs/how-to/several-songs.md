@@ -21,7 +21,8 @@ The tab says **Untitled** until you save the song or give it a title on the **So
 [Open a song](/how-to/open-a-song/) as usual (<kbd>Ctrl</kbd>+<kbd>O</kbd>). It gets a new tab, and your other
 songs stay open. This also works if you double-click a song file while Taktloft is open.
 
-If the song is open already, its tab comes to the front.
+If the song is open already, its tab comes to the front. If the tab in front is a new song or the demo and you haven't
+changed it, the song you open takes its place.
 
 ## Switch between songs
 
@@ -30,8 +31,8 @@ Click a tab. With the keyboard, go to the next one with <kbd>Ctrl</kbd>+<kbd>Tab
 <kbd>Ctrl</kbd>+<kbd>Page up</kbd> do the same.
 
 Playback stops when you switch. Each song keeps its own view, cursor, mixer, sounds and undo steps. It can also have
-its own [panel layout](/getting-started/panels/#your-default-and-a-layout-for-each-song). If a song uses plugins,
-they load again, which can take a moment.
+its own [panel layout](/getting-started/panels/#your-default-and-a-layout-for-each-song). If a song uses plugins
+(instruments and effects from other companies), they load again, which can take a moment.
 
 To take notes from one song to another, copy them, switch to the other song and paste.
 

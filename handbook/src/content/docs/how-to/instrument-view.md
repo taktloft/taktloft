@@ -14,10 +14,12 @@ notes, or watch it to see what is played.
    <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>). The panel opens.
 2. Put the cursor on a beat in the score.
 3. Click a fret, a key or a drum. The note appears in the score.
-4. To write a chord, click more notes.
+4. To write a chord, click notes on other strings.
 5. Press <kbd>→</kbd> to go to the next beat.
 
-To remove a note, click it again. After the last beat, a click makes a new beat with the
+To remove a note, click it again. Each string plays one note at a time, so a click on another fret moves the note there.
+
+After the last beat, a click makes a new beat with the
 [note value](/how-to/enter-tab/) that is set.
 
 Paler notes belong to another [voice](/how-to/enter-tab/#voices) (a second line of notes in the same staff) or to the other

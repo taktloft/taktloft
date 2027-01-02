@@ -21,6 +21,9 @@ The tuner listens to your guitar or bass and shows how far each string is off.
 
 If the track has a capo, take yours off before you tune.
 
+After you change strings, watch which row moves. If a string is far off, the tuner can take it for the string next to it.
+Tune it close to the right note first, for example by ear.
+
 ## One string or all at once
 
 At first, **One string** is on. The tuner then listens for one string at a time and ignores others that ring

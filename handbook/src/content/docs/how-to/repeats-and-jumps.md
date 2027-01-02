@@ -38,7 +38,10 @@ others jump there. More signs are under **▾**.
 | … **al Fine** | After the jump, the song stops at **Fine** |
 | … **al Coda** | After the jump, the song goes on from **To Coda** to the **Coda** |
 
-There are also a **Segno Segno** and a **Double Coda**, for a second pair. Each bar can have one jump.
+For a second pair there are **Segno Segno** and **Double Coda**. **D.S.S.** jumps back to the **Segno Segno**. Jumps with
+… **al Double Coda** go on from **To Double Coda** to the **Double Coda**.
+
+Each bar can have one jump.
 
 ### Example
 
@@ -58,13 +61,17 @@ Put a Segno in bar 2, **To Coda** in bar 4, **D.S. al Coda** in bar 6 and the Co
 A **simile sign** (𝄎) stands in a bar instead of notes and means: play the bar before again. To write one:
 
 1. Put the cursor in the bar, or select several bars.
-2. On the **Bar** tab, under **Repeats**, click the sign. The button beside it repeats the two bars before (𝄏), and
+2. On the **Bar** tab, under **Repeats**, click the simile sign. The button beside it repeats the two bars before (𝄏), and
    its sign stands between two bars.
 
-The sign replaces the notes of the bar in this staff. To remove it, click the button again. The bar is then empty, or
-press <kbd>Ctrl</kbd>+<kbd>Z</kbd> to get the notes back. If you type a note into the bar, the sign goes away too.
+The sign replaces the notes of the bar in this staff. To get the notes back, press <kbd>Ctrl</kbd>+<kbd>Z</kbd> right
+after you set the sign.
 
-If you change the bar that is repeated, the signs after it play the new notes.
+To remove a sign later, click the button again. The bar is then empty. If you type a note into the bar, the sign goes
+away too.
+
+If you change the bar that is repeated, the signs after it play the new notes. If you copy a bar with a sign, you copy
+the notes it plays.
 
 A bar with [its own meter](/how-to/polymeter/) can't have a simile sign.
 

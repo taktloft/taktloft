@@ -49,7 +49,7 @@ To draw a chord without writing notes, click **New empty chord** and fill in the
 ## Change how diagrams look
 
 Open [Page and style](/how-to/stylesheet/#chords) and choose **Chords**. You can choose the size of the diagrams, or
-hide them all. They stand above the score, in a list on page 1, or both.
+hide them all. You also choose where they stand: above the score, in a list on page 1, or both.
 
 ## Copy chords
 
