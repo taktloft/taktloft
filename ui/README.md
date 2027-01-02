@@ -47,7 +47,7 @@ Needs Node ≥ 22.12 (Vite 8). The packages and their licences:
 | `src/bridge/transport.ts` and its parts | Tauri IPC in the app, HTTP in a browser. `transport.ts` is what other files import; `contract.ts` has the `Transport` interface, `songs.ts` and `sound.ts` what it carries, `tauri.ts` and `http.ts` the two implementations |
 | `src/latency.ts` | Keystroke latency log |
 | `src/messagestack.ts`, `src/messagestackview.ts`, `src/messagestack.css` | The message pop-ups (#715): `messagestack.ts` holds the rules (what is stacked, the times, repeats, what stops a timer; unit-tested), `messagestackview.ts` draws one stack per window in the top right corner of the score (a popover in the top layer, moved into an open modal dialog), and `main/messages.ts` tells it where the score is |
-| `messages/en.json`, `messages/de.json` | The message catalog: English is the source, German follows. No user-visible text outside it (plan §18.1). Paraglide compiles it into `src/paraglide/` (generated, git-ignored) on every build; `npm run i18n` does it alone |
+| `messages/en.json`, `messages/de.json` | The message catalog: English is the source, German follows. No user-visible text outside it (plan §18.1). Single topics have files of their own (`gm.en.json`: the General MIDI instrument names). Paraglide compiles it into `src/paraglide/` (generated, git-ignored) on every build; `npm run i18n` does it alone |
 | `src/i18n.ts` | `m.<message>(…)` for the UI code, and choosing the language from the browser's |
 
 ### Folders
@@ -72,9 +72,8 @@ Two panels that need the same thing don't import each other: the shared part mov
 ### German glossary for translators
 
 Use the words German band musicians use. The list with sources is in
-[`knowledge/german-music-terminology.md`](../knowledge/german-music-terminology.md); where
-`messages/de.json` still has an older word, #944 changes it. The handbook must name buttons
-exactly as the catalog does.
+[`knowledge/german-music-terminology.md`](../knowledge/german-music-terminology.md). The handbook
+must name buttons exactly as the catalog does.
 
 ## Scripts (Chromium via Playwright)
 
