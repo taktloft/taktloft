@@ -22,7 +22,12 @@ pub enum Gap {
     /// The German page has no `source:` line, so nothing says which English version it follows.
     NoSource,
     /// The English page's text isn't the one `source` names any more.
-    Behind { source: String, english: String },
+    /// `readable`: this clone has that text, so git can show what changed.
+    Behind {
+        source: String,
+        english: String,
+        readable: bool,
+    },
     /// There is no English page at the same path.
     NoEnglishPage,
 }
@@ -33,9 +38,17 @@ impl Gap {
         match self {
             Gap::NoSource => format!("German page has no `source:` line: {page}"),
             Gap::NoEnglishPage => format!("German page without an English page: {page}"),
-            Gap::Behind { source, english } => format!(
+            Gap::Behind {
+                source,
+                english,
+                readable: true,
+            } => format!(
                 "German page is behind its English page: {page} (see what changed: \
-                 git diff {source} HEAD:{english})"
+                 git diff {source} {english})"
+            ),
+            Gap::Behind { source, .. } => format!(
+                "German page is behind its English page: {page} (git doesn't have the English \
+                 text {source} here: compare the two pages)"
             ),
         }
     }
@@ -68,6 +81,18 @@ fn version_of(root: &Path, text: &str) -> Result<String> {
         Some(short) if out.status.success() => Ok(short.to_string()),
         _ => bail!("git hash-object failed"),
     }
+}
+
+/// Whether `id` names a file's text in this clone. Not for the id of a commit (older `source:`
+/// lines), or a text that was never committed or that a shallow clone left out.
+fn has_text(root: &Path, id: &str) -> bool {
+    Command::new("git")
+        .current_dir(root)
+        .args(["cat-file", "blob", id])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|status| status.success())
 }
 
 /// The value of the `source:` front matter line, if the page has one.
@@ -126,6 +151,7 @@ pub fn gaps(root: &Path, docs: &Path, german: &[String]) -> Result<Vec<(String, 
                 Gap::Behind {
                     source: source.to_string(),
                     english: format!("{docs_rel}/{english}"),
+                    readable: has_text(root, source),
                 },
             ));
         }
@@ -214,12 +240,25 @@ mod tests {
         let found = gaps(&root, &docs, &german).unwrap();
         let (page, gap) = &found[0];
         assert_eq!(page, "de/a.md");
+        // Nothing is committed, so git can't show the first text.
+        assert!(
+            !gap.describe(page).contains("git diff"),
+            "{}",
+            gap.describe(page)
+        );
         // The blob id git itself gives the first text.
         let first = version_of(&root, "---\ntitle: A\n---\n\nOne\n").unwrap();
+        let git = |args: &[&str]| {
+            let status = Command::new("git").current_dir(&root).args(args).status();
+            assert!(status.unwrap().success());
+        };
+        git(&["init", "-q"]);
+        write("first.md", "---\ntitle: A\n---\n\nOne\n");
+        git(&["add", "handbook/src/content/docs/first.md"]);
+        let (_, gap) = &gaps(&root, &docs, &german).unwrap()[0];
         assert!(
-            gap.describe(page).contains(&format!(
-                "git diff {first} HEAD:handbook/src/content/docs/a.md"
-            )),
+            gap.describe(page)
+                .contains(&format!("git diff {first} handbook/src/content/docs/a.md")),
             "{}",
             gap.describe(page)
         );

@@ -55,7 +55,7 @@ enum Cmd {
         #[arg(long)]
         strict: bool,
     },
-    /// Record that German pages follow their English page as of its last commit: sets their
+    /// Record that German pages follow their English page as it is now: sets their
     /// `source:` front matter line. Run it after bringing a page up to date.
     Mark {
         /// Pages relative to the docs folder, such as how-to/enter-tab.md.

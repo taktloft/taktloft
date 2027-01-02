@@ -66,7 +66,7 @@ fn file_formats(lang: Lang) -> Page {
             "Taktloft saves songs in its own format, `.tlft`. It can also open the other files in \
              this table. It never changes them, but saves the song as a new Taktloft file.\n\n\
              To save a song for another program, see \
-             [Print and export](/how-to/print-and-export/).\n\n\
+             [Print and export]({print}).\n\n\
              Newer versions of Guitar Pro can also save in the formats of older ones. So the \
              extension shows the format, not the version of Guitar Pro that saved the file.",
             "| Format | Extension | Taktloft |\n|---|---|---|\n",
@@ -78,13 +78,14 @@ fn file_formats(lang: Lang) -> Page {
              Dateien in dieser Tabelle. Es ändert sie nie, sondern speichert den Song als neue \
              Taktloft-Datei.\n\n\
              Wie du einen Song für ein anderes Programm speicherst, steht unter \
-             **Drucken und exportieren**.\n\n\
+             [Drucken und exportieren]({print}).\n\n\
              Neuere Versionen von Guitar Pro speichern auch in älteren Formaten. Die Endung zeigt \
              also das Format und nicht die Version von Guitar Pro.",
             "| Format | Endung | Taktloft |\n|---|---|---|\n",
         ),
     };
     let mut text = format!("---\n{HEADER}title: {title}\ndescription: {description}\n---\n\n");
+    let intro = intro.replace("{print}", &docs_link("/how-to/print-and-export/", lang));
     writeln!(text, "{intro}\n\n{head}").unwrap();
     text.pop();
     // Our own format first.
