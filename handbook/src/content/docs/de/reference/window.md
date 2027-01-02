@@ -51,7 +51,7 @@ Die [Statusleiste](/de/getting-started/status-bar/) am unteren Rand zeigt, wo du
 
 ## Die kompakte Ansicht
 
-Ein Fenster unter 720&nbsp;Pixeln Breite oder 540 Höhe zeigt nur die Partitur und einen Bereich auf einmal. In einem größeren Fenster hast du
+Ein Fenster, das schmaler als 720 oder niedriger als 540&nbsp;Pixel ist, zeigt nur die Partitur und einen Bereich. In einem größeren Fenster hast du
 wieder deine gewohnte Anordnung.
 
 Mit einer [größeren Oberfläche](/de/getting-started/settings/#größe-der-oberfläche) kommt der Wechsel früher, bei 200&nbsp;% unter 1440&nbsp;×&nbsp;1080&nbsp;Pixeln.

@@ -16,14 +16,14 @@ Computer installiert sind. Wenn du noch keins hast, [installiere zuerst ein kost
 
 Wenn ein installiertes Plugin in der Liste fehlt, klicke auf **Erneut suchen**.
 
-Wenn der Song gerade spielt, während du ein Plugin wählst, fängt die Musik beim selben Takt neu an.
+Wenn du ein Plugin wählst, während der Song spielt, fängt die Musik beim selben Takt neu an.
 
 Das Plugin und seine Einstellungen sind mit dem Song gespeichert. Auf einem Computer ohne das Plugin spielt die Spur ihren normalen Sound. Die
 Einstellungen bleiben im Song.
 
 ## Drum-Plugins
 
-Plugins wie EZdrummer, Superior Drummer oder Addictive Drums gehen auf einer Drumspur. Wenn du die falschen Trommeln hörst:
+Plugins wie EZdrummer, Superior Drummer oder Addictive Drums funktionieren auf einer Drumspur. Wenn du die falschen Trommeln hörst:
 
 1. Öffne im Fenster des Plugins die Liste der MIDI-Maps. Eine Map sagt, welche Note welche Trommel spielt.
 2. Wähle die Map, die **General MIDI** oder **GM** heißt.

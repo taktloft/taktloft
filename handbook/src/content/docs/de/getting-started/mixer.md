@@ -5,7 +5,7 @@ title: Die Spuren mischen
 description: Lautstärke und Pan einstellen, Spuren stummschalten, und was ein Mixer-Kanal enthält.
 sidebar:
   order: 4
-source: a31e91b352a4
+source: bf935191e795
 ---
 
 Öffne den **Mixer** mit <kbd>F8</kbd>. Jede Spur hat dort einen Kanal mit ihren Reglern. Der **Master** rechts regelt
@@ -27,11 +27,11 @@ Wenn eine Zahl über einer Pegelanzeige fast bei 0 ist, zieh die Fader herunter.
 
 ## Ein Kanal
 
-Jeder Streifen im Mixer ist ein **Kanal**. Der Sound läuft in dieser Reihenfolge durch:
+Jeder Streifen im Mixer ist ein **Kanal**. Der Sound durchläuft ihn in dieser Reihenfolge:
 
 | Teil | Was er macht |
 | --- | --- |
-| **Eingang** | **Trim** macht die Spur vor den Effekten bis zu 18&nbsp;dB lauter oder leiser. **Ø Umkehren** dreht das Signal um. Das hilft, wenn zwei ähnliche Spuren zusammen dünn klingen |
+| **Eingang** | **Eingangstrim** macht die Spur vor den Effekten bis zu 18&nbsp;dB lauter oder leiser. **Ø Umkehren** dreht das Signal um. Das hilft, wenn zwei ähnliche Spuren zusammen dünn klingen |
 | **Inserts** | Die [Effekte](/de/how-to/effect-plugins/) der Spur, von oben nach unten. Jeder davon ist ein **Insert** |
 | Pan | Der Platz zwischen links und rechts |
 | **M**, **S** | Mute und Solo |
@@ -39,7 +39,7 @@ Jeder Streifen im Mixer ist ein **Kanal**. Der Sound läuft in dieser Reihenfolg
 | **Sends**, **Ausgang** | [Wohin der Sound noch geht](/de/how-to/buses-and-sends/) |
 
 - Du kannst mehrere Spuren auf Solo schalten. <kbd>Alt</kbd>+Klick auf **S** schaltet nur diese eine auf Solo.
-- Eine Spur mit Mute und Solo spielt.
+- Wenn eine Spur Mute und Solo zugleich hat, hörst du sie.
 - Das Metronom läuft auch bei Solo weiter.
 - Der **Master** hat kein Pan, kein Mute und kein Solo.
 
@@ -48,8 +48,8 @@ Jeder Streifen im Mixer ist ein **Kanal**. Der Sound läuft in dieser Reihenfolg
 In einem niedrigen Bereich sind die Kanäle klein. Klicke auf den Namen eines Kanals, um seine anderen Teile in der
 Spalte daneben zu sehen. Wenn die Spalte zu bleibt, klicke oben rechts im Mixer auf den Knopf mit dem Namen des Kanals.
 
-Um an jedem Kanal alles zu sehen, zieh den oberen Rand des Mixers nach oben, bis die Kanäle umschalten. Zurück zu
-kleinen Kanälen kommst du mit **Volle Kanalzüge**. Um einen Teil an allen Kanälen einzuklappen, klicke links auf seinen
+Um an jedem Kanal alles zu sehen, zieh den oberen Rand des Mixers nach oben, bis die Kanäle umschalten. Um in einem hohen Bereich
+kleine Kanäle zu sehen, klicke auf **Volle Kanalzüge**. Um einen Teil an allen Kanälen einzuklappen, klicke links auf seinen
 Namen, zum Beispiel auf **Sends**.
 
 ## Reihenfolge, Farben und Namen

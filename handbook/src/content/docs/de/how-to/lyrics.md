@@ -18,7 +18,7 @@ Der Songtext steht unter den Noten, eine Silbe pro Note. Schreib zuerst die Note
 
 Für „Hallo Welt“ tippst du `Hal-lo Welt`.
 
-Pausen, Vorschlagsnoten und Noten mit Haltebogen bekommen keine Silbe. Taktloft überspringt sie.
+Pausen, Vorschlagsnoten und angebundene Noten (am Ende eines Haltebogens) bekommen keine Silbe. Taktloft überspringt sie.
 
 | Taste | Was sie macht |
 |---|---|
@@ -47,21 +47,21 @@ für die zweite Strophe.
 3. Klicke auf **Text einfügen …** und füge den Text ein.
 4. Klicke auf **Auf die Noten verteilen**.
 
-Jedes Wort kommt auf eine Note. Soll ein Wort auf mehrere Noten, schreib Bindestriche hinein, zum Beispiel `Hal-lo`. Wenn der Text
+Jedes Wort kommt auf eine Note. Wenn ein Wort auf mehrere Noten kommen soll, schreib Bindestriche hinein, zum Beispiel `Hal-lo`. Wenn der Text
 länger ist als der Song, fällt der Rest weg. Taktloft sagt dir, wie viele Silben das sind.
 
 | Im Text | Was passiert |
 |---|---|
 | `[Refrain]` | Text in eckigen Klammern fällt weg |
 | Zwei Leerzeichen | Eine Note bleibt ohne Silbe |
-| `Du___` | Die Striche am Ende fallen weg, also steht „Du“ da |
+| `Du___` | Die Unterstriche am Ende fallen weg, also steht „Du“ da |
 
 Dasselbe geht im Bereich **Bearbeiten** im Reiter **Note** (<kbd>F2</kbd>) unter **Songtext**.
 
 ## Songtext kopieren
 
-Wenn du [Schläge kopierst](/de/how-to/copy-and-paste/), kommt ihr Songtext mit. Beim Zusammenführen mit anderen Schlägen bleibt eine
-Silbe stehen, die schon da ist.
+Wenn du [Schläge kopierst](/de/how-to/copy-and-paste/), kommt ihr Songtext mit. Wenn du sie mit anderen Schlägen zusammenführst,
+bleiben vorhandene Silben stehen.
 
 ## Songtext aus Guitar Pro
 

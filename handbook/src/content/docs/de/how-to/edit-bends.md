@@ -12,7 +12,7 @@ ein Preset oder zeichnest die Kurve.
 ## Ein Preset wählen
 
 1. Setz den Cursor auf die Note oder wähle mehrere Noten aus.
-2. Öffne im Bereich **Bearbeiten** im Reiter **Note** (<kbd>F2</kbd>) den Abschnitt **Bending und Whammy**.
+2. Öffne **Bending und Whammy** im Bereich **Bearbeiten** im Reiter **Note** (<kbd>F2</kbd>).
 3. Wähle ein **Bending**.
 4. Wähle unter **Bending-Weite (Töne)**, wie weit es geht.
 
@@ -55,9 +55,9 @@ Wenn du mehrere Noten ausgewählt hast, bekommen alle dieses Bending. Zum Lösch
 | <kbd>Eingabe</kbd> | Übernimmt das Bending |
 | <kbd>Esc</kbd> | Schließt das Fenster ohne Änderung |
 
-## Der Whammy Bar
+## Die Whammy Bar
 
-Der Whammy Bar bewegt alle Noten des Schlags. Was er macht, wählst du an derselben Stelle unter **Whammy Bar**:
+Die Whammy Bar bewegt alle Noten des Schlags. Was sie macht, wählst du an derselben Stelle unter **Whammy Bar**:
 
 | Whammy Bar | Was du hörst |
 |---|---|

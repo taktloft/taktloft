@@ -16,7 +16,7 @@ Ausgeblendete Spuren spielen weiter. Um eine nicht zu hören, schalte sie im [Mi
 1. Öffne im [Bereich „Bearbeiten“](/de/getting-started/inspector/#der-reiter-song) den Reiter **Song**
    (<kbd>Umschalt</kbd>+<kbd>F4</kbd>).
 2. Klicke in der Liste **Spuren** auf die Spur, die du sehen willst. Die Partitur zeigt nur noch diese Spur.
-3. Optional: Für mehr Spuren halte <kbd>Strg</kbd> und klicke sie an. Mit <kbd>Umschalt</kbd> nimmst du alle Spuren bis zur
+3. Optional: Für mehr Spuren halte <kbd>Strg</kbd> gedrückt und klicke sie an. Mit <kbd>Umschalt</kbd> nimmst du alle Spuren bis zur
    angeklickten dazu.
 
 Klicke auf **Alle zeigen**, um wieder jede Spur zu sehen.

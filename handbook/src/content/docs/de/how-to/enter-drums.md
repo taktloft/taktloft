@@ -15,8 +15,7 @@ Kachel, und du hast einen Hit.
 2. Öffne das **Drum-Grid** (<kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>D</kbd>).
 3. Klicke in der Zeile **Bassdrum** auf die Kacheln der Schläge 1 und 3. Jeder Hit ist eine Raute.
 4. Klicke in der Zeile **Snare** auf die Schläge 2 und 4.
-5. Klicke auf **Malen** (<kbd>P</kbd>) und zieh über die Zeile **Hi-Hat**. Du bekommst einen Hit auf jeder Linie, die du
-   kreuzt.
+5. Klicke auf **Malen** (<kbd>P</kbd>) und zieh über die Zeile **Hi-Hat**. Du bekommst einen Hit an jeder Linie, über die du ziehst.
 6. Drücke die <kbd>Leertaste</kbd> zum Anhören.
 
 Klicke auf einen Hit, um ihn zu löschen, oder drücke <kbd>Strg</kbd>+<kbd>Z</kbd>.
@@ -36,12 +35,12 @@ Um einen Modus nur kurz zu benutzen, halte seine Taste gedrückt.
 
 ## Akzente, Ghost Notes und Velocity
 
-- **Akzent:** Halte <kbd>Umschalt</kbd> und klicke. Noch einmal, und der Hit ist wieder normal.
-- **Ghost Note** (ein sehr leiser Hit): Halte <kbd>Alt</kbd> und klicke. Wenn dein Linux-Desktop <kbd>Alt</kbd>+Klick selbst
+- **Akzent:** Halte <kbd>Umschalt</kbd> gedrückt und klicke. Noch einmal, und der Hit ist wieder normal.
+- **Ghost Note** (ein sehr leiser Hit): Halte <kbd>Alt</kbd> gedrückt und klicke. Wenn dein Linux-Desktop <kbd>Alt</kbd>+Klick selbst
   braucht, drücke <kbd>Alt</kbd>+<kbd>Eingabe</kbd>.
 - **Neue Hits:** Die Knöpfe **ppp** (sehr leise) bis **fff** (sehr laut) bestimmen ihre **Velocity**. Sie sagt, wie hart die
   Trommel angeschlagen wird.
-- **Vorhandene Hits:** Halte in **Einzeln** oder **Auswählen** <kbd>Alt</kbd> und zieh den Hit nach oben oder unten.
+- **Vorhandene Hits:** Halte in **Einzeln** oder **Auswählen** <kbd>Alt</kbd> gedrückt und zieh den Hit nach oben oder unten.
 
 Je größer die Raute, desto lauter der Hit.
 
@@ -72,9 +71,9 @@ Zeile du bist:
 
 | Taste | Trommel | Taste | Trommel |
 | --- | --- | --- | --- |
-| <kbd>K</kbd> | Bassdrum | <kbd>U</kbd> | High Tom |
-| <kbd>S</kbd> | Snare | <kbd>I</kbd> | Mid Tom |
-| <kbd>H</kbd> | geschlossene Hi-Hat | <kbd>O</kbd> | Floor Tom |
+| <kbd>K</kbd> | Bassdrum | <kbd>U</kbd> | Hohes Tom |
+| <kbd>S</kbd> | Snare | <kbd>I</kbd> | Mittleres Tom |
+| <kbd>H</kbd> | geschlossene Hi-Hat | <kbd>O</kbd> | Standtom |
 | <kbd>J</kbd> | offene Hi-Hat | <kbd>C</kbd> | Crash |
 | <kbd>R</kbd> | Ride | | |
 

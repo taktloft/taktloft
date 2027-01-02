@@ -15,7 +15,7 @@ source: 28c1cec8a36d
 Mit <kbd>Strg</kbd>+<kbd>Z</kbd> kommst du zurück.
 
 Die Liste zeigt die üblichen Tunings für dein Instrument, sortiert nach der Zahl der Saiten. Wenn du eins mit mehr oder weniger Saiten
-wählst, ändert Taktloft die Zahl am tiefen Ende.
+wählst, kommen Saiten am tiefen Ende dazu oder fallen dort weg.
 
 ## Tonhöhen oder Bünde behalten
 

@@ -14,7 +14,7 @@ Im Bereich **Seite und Stil** findest du alle Einstellungen für das Aussehen ei
 
 Mit <kbd>Strg</kbd>+<kbd>Z</kbd> nimmst du eine Änderung zurück.
 
-Ein Punkt neben einer Einstellung heißt, dass du sie geändert hast. Klicke darauf, um zu [deinem Standard](#dein-standard) zurückzugehen.
+Ein Punkt neben einer Einstellung heißt, dass du sie geändert hast. Klicke auf den Punkt, um zu [deinem Standard](#dein-standard) zurückzugehen.
 
 Manche Einstellungen siehst du nur auf Seiten. Klicke dann im Bereich auf **Seiten zeigen**. Die Einstellungen sind im Song gespeichert. Alle, die ihn öffnen, sehen also
 dasselbe.
@@ -23,13 +23,13 @@ dasselbe.
 
 | Einstellung | Was sie macht |
 |---|---|
-| **Format** | Das Papier, zum Beispiel A4 oder Letter. Mit **Eigenes Format** kann jede Seite 80 bis 600&nbsp;mm lang sein |
+| **Format** | Das Papier, zum Beispiel A4 oder Letter. Bei **Eigenes Format** wählst du Breite und Höhe, von 80 bis 600&nbsp;mm |
 | **Ausrichtung** | **Hochformat** oder **Querformat** |
 | **Ränder** | Der leere Platz an jeder Seite, bis 100&nbsp;mm |
 | **Titel, auf Seite 1** | Was oben auf Seite 1 steht. Titel, Interpret und den Rest tippst du im [Bereich „Bearbeiten“](/de/getting-started/inspector/#der-reiter-song) im Reiter **Song** |
 | **Höhe des Notensystems** | Die Größe der Noten, von 3 bis 12&nbsp;mm. Kleiner heißt: mehr Takte pro Seite |
 
-## Kopf- und Fußzeile
+## Kopf-, Fußzeile
 
 Die Kopfzeile steht oben auf jeder Seite, die Fußzeile unten. Beide haben einen Text links, in der Mitte und rechts.
 
@@ -57,7 +57,7 @@ Ein **System** ist hier eine Zeile der Partitur mit allen Spuren.
 | **Striche zwischen den Systemen** | Zwei schräge Striche zeigen, wo die nächste Zeile anfängt |
 | **Spurnamen** | In jeder Zeile, nur in der ersten oder nie. Die erste Zeile hat die vollen Namen, die anderen die Kurznamen |
 
-## Text und Schrift
+## Text, Schrift
 
 Unter **Alle Texte** wählst du eine Schrift für die ganze Partitur. Unter **Größen** machst du jede Art von Text kleiner oder größer, zum Beispiel Songtext oder
 Akkordnamen.
@@ -106,7 +106,7 @@ Ein **Preset** merkt sich alle diese Einstellungen unter einem Namen, zum Beispi
 Um das Preset in einem anderen Song zu nutzen, klicke dort auf den Knopf und wähle den Namen. Um ein Preset zu ändern,
 speichere es neu unter demselben Namen. Zum Löschen klicke neben dem Namen auf **✕**.
 
-Wenn du ein Preset änderst oder löschst, bleiben die Songs damit gleich. In einem niedrigen Bereich ist der Knopf das **⋯** oben.
+Wenn du ein Preset änderst oder löschst, ändern sich Songs, die es nutzen, nicht. In einem niedrigen Bereich ist der Knopf das **⋯** oben.
 
 ## Dein Standard
 

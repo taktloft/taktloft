@@ -42,7 +42,7 @@ Das löscht die Takte in allen Spuren. Ein Takt bleibt immer übrig.
 ## Was mitkommt
 
 Beim Verdoppeln kommen die Tempowechsel, der [Groove](/de/how-to/swing-and-grooves/) und
-[eigene Taktarten](/de/how-to/polymeter/) des Abschnitts mit. Auch die [Automation](/de/how-to/automation/) ist dabei. Das sind
+[eigene Taktarten](/de/how-to/polymeter/) des Abschnitts mit. Auch die [Automation](/de/how-to/automation/) kommt mit, also die
 Kurven, die die Lautstärke und andere Einstellungen ändern.
 
 Jeden dieser Schritte machst du mit <kbd>Strg</kbd>+<kbd>Z</kbd> rückgängig.

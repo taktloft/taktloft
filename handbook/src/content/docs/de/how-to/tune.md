@@ -15,13 +15,13 @@ Das Stimmgerät hört deine Gitarre oder deinen Bass und zeigt, wie weit jede Sa
 
 | Die Zeile zeigt | Deine Saite ist |
 |---|---|
-| **✓** | Gestimmt, höchstens 5 Cent daneben. Ein **Cent** ist ein Hundertstel von einem Halbton |
+| **✓** | Gestimmt, höchstens 5 Cent daneben. Ein **Cent** ist ein Hundertstel eines Halbtons |
 | **↑ höher** | Zu tief. Stimm sie höher |
 | **↓ tiefer** | Zu hoch. Stimm sie tiefer |
 
 Wenn die Spur einen Capo hat, nimm deinen vor dem Stimmen ab.
 
-Nach einem Saitenwechsel achte darauf, welche Zeile sich bewegt. Eine Saite, die weit daneben liegt, hält das Stimmgerät manchmal für die Saite daneben. Stimm
+Nach einem Saitenwechsel achte darauf, welche Zeile sich bewegt. Eine Saite, die weit daneben liegt, hält das Stimmgerät manchmal für die Nachbarsaite. Stimm
 sie dann zuerst ungefähr, zum Beispiel nach Gehör.
 
 ## Eine Saite oder alle auf einmal
@@ -37,7 +37,7 @@ In einem sehr kleinen Fenster steht **Eine Saite** im Menü **…**. Du findest 
 
 ## Welche Saiten du siehst
 
-Das Stimmgerät zeigt die Saiten deiner Spur in ihrem [Tuning](/de/how-to/change-the-tuning/). Für Drop D stell also zuerst die Spur auf Drop D.
+Das Stimmgerät zeigt die Saiten der Spur, an der du arbeitest, in ihrem [Tuning](/de/how-to/change-the-tuning/). Für Drop D stell also zuerst die Spur auf Drop D.
 
 Auf einer Spur ohne Saiten, zum Beispiel Drums, bleiben die letzten Saiten stehen. Wenn der Song weder Gitarre noch Bass hat, zeigt das Stimmgerät eine Gitarre im
 Standard-Tuning.
@@ -58,5 +58,5 @@ Taktloft hört nur zu, solange du das Stimmgerät siehst.
 
 ## Einen anderen Kammerton einstellen
 
-Das Stimmgerät nimmt A = 440&nbsp;Hz. Um das zu ändern, klicke unter den Saiten auf **Ändern**. Stell dann den **Kammerton** auf einen Wert von 415 bis 466&nbsp;Hz. Das
+Das Stimmgerät geht von A = 440&nbsp;Hz aus. Um das zu ändern, klicke unter den Saiten auf **Ändern**. Stell dann den **Kammerton** auf einen Wert von 415 bis 466&nbsp;Hz. Das
 ändert nur das Stimmgerät, nicht den Sound des Songs.

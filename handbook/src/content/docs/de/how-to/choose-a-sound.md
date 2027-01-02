@@ -10,7 +10,7 @@ source: 0e9288c77328
 2. Geh im Bereich **Bearbeiten** im Reiter **Spur** (<kbd>Umschalt</kbd>+<kbd>F3</kbd>) zu **Sound**.
 3. Wähle einen Sound. Wenn der Song gerade spielt, hörst du ihn sofort.
 
-Der Sound ist mit dem Song gespeichert. Mit <kbd>Strg</kbd>+<kbd>Z</kbd> kommst du zurück.
+Taktloft speichert den Sound mit dem Song. Mit <kbd>Strg</kbd>+<kbd>Z</kbd> kommst du zurück.
 
 ## Die Sounds
 
@@ -30,7 +30,7 @@ Akustikbass und Percussion wie Congas.
 - **E-Gitarren und E-Bässe** spielen über einen Amp, den [Taktloft Amp](/de/how-to/effect-plugins/#der-amp).
 - **Akustikgitarren** haben keinen Amp. Du hörst die Saiten und den Korpus aus Holz.
 
-Zwei Spuren mit demselben Part klingen wie zwei Aufnahmen, weil jede Spur etwas anders spielt. Wie stark, stellst du mit
+Zwei Spuren mit demselben Part klingen wie zwei Aufnahmen, weil jede Spur etwas anders spielt. Wie stark sie sich unterscheiden, stellst du mit
 [Humanize](/de/how-to/humanize/) ein.
 
 ### Taktloft Rock Kit

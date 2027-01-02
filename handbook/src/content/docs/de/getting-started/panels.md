@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: Die Bereiche anordnen
-description: Bereiche zeigen, ausblenden und verschieben, und eine Anordnung für jeden Song behalten.
+description: Die Bereiche um die Partitur zeigen, ausblenden und verschieben, und die Spurübersicht nutzen.
 sidebar:
   order: 6
 source: 03f2129cd9b5
@@ -75,12 +75,12 @@ Zieh am Reiter des Bereichs. Eine farbige Fläche zeigt, wo er landet:
 |---|---|
 | An einem Rand der Partitur | Der Bereich liegt auf dieser Seite |
 | Auf den Reitern oder in der Mitte eines anderen Bereichs | Beide teilen sich den Platz als Reiter |
-| Am Rand eines anderen Bereichs, wo eine farbige Fläche erscheint | Beide teilen sich diese Seite, höchstens zu zweit |
+| Am Rand eines anderen Bereichs, wo eine farbige Fläche erscheint | Beide teilen sich diese Seite. Mehr als zwei gehen nicht |
 | Außerhalb des Fensters | Der Bereich bekommt ein eigenes Fenster |
 
 Um die Größe eines Bereichs zu ändern, zieh an der Linie neben ihm.
 
-Ein Bereich kann auch über den anderen schweben. Klicke dazu mit rechts auf seinen Reiter und wähle **Schwebend im
+Ein Bereich kann auch über den anderen Bereichen schweben. Klicke dazu mit rechts auf seinen Reiter und wähle **Schwebend im
 Fenster**. Danach legst du ihn hin, wo du willst.
 
 Mit der Tastatur öffnest du das Menü **Ansicht** und wählst, wohin der zuletzt benutzte Bereich soll.

@@ -6,7 +6,7 @@ description: Langsamer oder schneller spielen, den Tempotrainer nutzen und mit V
 source: aa5381aadf50
 ---
 
-Spiel die Stelle im Loop, mach sie langsamer und spiel mit. Taktloft kann Schritt für Schritt schneller werden, wenn es besser klappt.
+Spiel die Stelle im Loop, mach sie langsamer und spiel mit. Während du sicherer wirst, kann Taktloft Schritt für Schritt schneller werden.
 
 1. Wähle die Stelle aus und drücke <kbd>L</kbd> für den [Loop](/de/getting-started/play/#eine-stelle-loopen).
 2. Klicke auf **Geschw.** und zieh den Regler, bis du mitspielen kannst.
@@ -59,7 +59,7 @@ Wenn der Song mit einem [Auftakt](/de/how-to/pickup-bars/#so-wird-es-gespielt) a
 Klicke auf **Metronom**, um den Klick ein- oder auszuschalten, auch beim Abspielen. Mit dem **▾** daneben änderst du ihn:
 
 - **Klick, Lautstärke:** wie laut der Klick ist.
-- **Lichter im Takt:** Eine Reihe kleiner Lichter zeigt den Beat, auch ohne Klick.
+- **Lichter im Takt:** Eine Reihe kleiner Lichter zeigt die Schläge, auch ohne Klick.
 
 ## Was Taktloft sich merkt
 

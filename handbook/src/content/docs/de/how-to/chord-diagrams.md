@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: Akkordnamen und Akkorddiagramme schreiben
-description: Einen Akkordnamen über einen Schlag schreiben, auf Wunsch mit Griffbild.
+description: Einen Akkordnamen über einen Schlag schreiben, auf Wunsch mit Akkorddiagramm.
 source: 8d2c0fbe2b12
 ---
 
@@ -16,21 +16,20 @@ Taktloft erkennt einen Akkord an seinen Noten und zeichnet das Akkorddiagramm da
 Taktloft beachtet dabei Tuning und Capo. Wenn es den Akkord nicht kennt, erscheint nur das Diagramm. Dann
 [tippst du den Namen selbst](#einen-akkord-bearbeiten).
 
-Es kennt Dur- und Mollakkorde und Powerchords (5). Dazu kommen 6, m6, 7, maj7, m7, 9, add9, sus2, sus4, dim und aug. Spielt der Bass
-einen anderen Ton als den Grundton, steht das im Namen, zum Beispiel C/E.
+Es kennt Dur- und Mollakkorde und Powerchords (5). Dazu kommen 6, m6, 7, maj7, m7, 9, add9, sus2, sus4, dim und aug. Wenn der Bass einen anderen Ton als den Grundton spielt, steht das im Namen, zum Beispiel C/E.
 
 ## Einen Akkord wieder verwenden
 
 Jede Spur hat eine Liste ihrer Akkorde. So setzt du einen davon auf einen anderen Schlag:
 
 1. Setz den Cursor auf den Schlag oder wähle mehrere Schläge aus.
-2. Öffne im Bereich **Bearbeiten** im Reiter **Note** (<kbd>F2</kbd>) den Abschnitt **Akkord**.
-3. Wähle den Akkord aus der Liste. Um den Akkord wegzunehmen, wähle **Kein Akkord**.
+2. Öffne **Akkord** im Bereich **Bearbeiten** im Reiter **Note** (<kbd>F2</kbd>).
+3. Wähle den Akkord aus der Liste. Um den Akkord vom Schlag wegzunehmen, wähle **Kein Akkord**.
 
 ## Einen Akkord bearbeiten
 
 1. Setz den Cursor auf einen Schlag mit dem Akkord.
-2. Öffne im Bereich **Bearbeiten** im Reiter **Note** (<kbd>F2</kbd>) den Abschnitt **Akkord**.
+2. Öffne **Akkord** im Bereich **Bearbeiten** im Reiter **Note** (<kbd>F2</kbd>).
 3. Ändere die Felder.
 
 Der Akkord ändert sich auf jedem Schlag der Spur, auf dem du ihn benutzt.

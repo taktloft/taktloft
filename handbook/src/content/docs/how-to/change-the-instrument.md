@@ -32,8 +32,8 @@ A track with notes can't change between drums and another instrument. An empty t
   **Kit** in the window, it plays that one from the
   [SoundFont](/how-to/choose-a-sound/#variations-and-drum-kits-of-the-soundfont) instead. An
   [instrument plugin](/how-to/instrument-plugins/) stays.
-- **Amp:** an electric guitar or bass with Taktloft's own sound gets an amp if it has none. Otherwise the
-  Taktloft Amp is removed. All other effects stay.
+- **Amp:** an electric guitar or bass with Taktloft's own sound gets an amp if it has none. For all other
+  instruments, the **Taktloft Amp** is removed. The other effects stay.
 - **Name:** if you named the track yourself, the name stays. Otherwise it changes with the instrument.
 - **Staves:** a piano gets two staves, for example. If the notes of two staves don't fit on one, a message
   names the bar and nothing changes.

@@ -6,7 +6,7 @@ description: Eine Spur einblenden, von links nach rechts bewegen oder den Song l
 source: e17016f0462b
 ---
 
-**Automation** bewegt einen Regler für dich, während der Song spielt. Du zeichnest eine Kurve, und zum Beispiel die Lautstärke folgt ihr. So blendest du
+**Automation** bewegt einen Regler für dich, während der Song spielt. Du zeichnest eine Kurve, und ein Regler folgt ihr, zum Beispiel die Lautstärke. So blendest du
 eine Gitarre über vier Takte ein.
 
 Zeichnen kannst du an zwei Stellen:
@@ -47,7 +47,7 @@ Das geht mit Instrumenten und Effekten im Format VST3. Wenn die Einstellung ein 
 Wähle im Menü **Ansicht** den Eintrag **Automation** (<kbd>F4</kbd> oder <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>A</kbd>). Jede Lautstärke, jeder Pan und
 jedes Tempo, das sich ändert, hat eine **Zeile** mit seiner Kurve. Kurven von Plugins gibt es nur über der Partitur.
 
-1. Öffne für eine neue Zeile **Zeile hinzufügen…** und wähle die Spur und **Lautstärke** oder **Pan**. Für den ganzen Song wähle **Gesamtlautstärke**.
+1. Öffne für eine neue Zeile **Spur hinzufügen …** und wähle die Spur und **Lautstärke** oder **Pan**. Für den ganzen Song wähle **Gesamtlautstärke**.
 2. Klicke in die Zeile, um einen Punkt zu setzen. Zieh ihn, um ihn zu verschieben.
 3. Klicke auf einen Punkt, um ihn auszuwählen. Oben im Bereich kannst du jetzt Wert, Takt und Schlag tippen.
 
@@ -61,7 +61,7 @@ Die Zeile für das Tempo ist immer die erste. Um eine andere Zeile mit allen Pun
 | Die ausgewählten Punkte löschen | <kbd>Entf</kbd> |
 | Zoomen | **+** und **−**, oder <kbd>Strg</kbd> und das Mausrad |
 
-Mit der Tastatur gehst du mit <kbd>Tab</kbd> von Punkt zu Punkt und verschiebst sie mit den Pfeiltasten. <kbd>Eingabe</kbd> auf einer Zeile setzt einen Punkt
+Auf der Tastatur springst du mit <kbd>Tab</kbd> von Punkt zu Punkt. Die Pfeiltasten verschieben den Punkt. <kbd>Eingabe</kbd> auf einer Zeile setzt einen Punkt
 in den Takt des Cursors. Mit <kbd>Esc</kbd> kommst du zurück zur Partitur.
 
 ### Die Kurve wählen
@@ -108,4 +108,4 @@ Wenn du ganze Takte kopierst, kommen ihre Kurven mit. Das gilt auch, wenn du ein
 verdoppelst. Wenn du nur einen Teil eines Takts kopierst oder [Inhalte einfügen](/de/how-to/paste-special/) nimmst, bekommst du die Noten ohne die
 Kurven.
 
-Die Kurven von Plugins gehen nicht mit den Takten mit. Zeichne sie an der neuen Stelle neu.
+Die Kurven von Plugins wandern nicht mit den Takten. Zeichne sie an der neuen Stelle neu.

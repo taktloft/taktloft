@@ -18,7 +18,7 @@ Nimm 0&nbsp;% für alles, was eine Maschine spielt, zum Beispiel eine Drum Machi
 
 ## Was sich ändert
 
-| Instrument | Was verschieden ist |
+| Instrument | Was variiert |
 |---|---|
 | Alle Instrumente | Timing und Lautstärke |
 | Gitarren und andere Zupfinstrumente | Auch die Länge der Noten und die Geschwindigkeit des Strummings |
@@ -35,5 +35,5 @@ Wenn zwei Spuren dasselbe spielen, klingen sie wie zwei Musiker, ein paar Millis
 
 ## Jedes Mal gleich
 
-Eine Spur spielt bei jedem Abspielen dieselben Unterschiede, auch beim [Export](/de/how-to/export-audio/). Wenn du den Wert änderst, bleiben es
-dieselben, nur kleiner oder größer.
+Eine Spur weicht bei jedem Abspielen gleich ab, auch beim [Export](/de/how-to/export-audio/). Wenn du den Wert änderst,
+werden dieselben Abweichungen nur kleiner oder größer.

@@ -27,7 +27,7 @@ there is no recording, so the kit uses a similar sound.
 | Pedal Hi-Hat | 44 | 44 | Similar: the softest closed hi-hat |
 | Hi-Hat (open) | 46 | 46 | Open hi-hat |
 | Hi-Hat (half) | 92 | 46 | Similar: a shorter open hi-hat |
-| Toms | 41, 43, 45, 47, 48, 50 | The same | Four toms. The highest and the lowest are the same drums with a higher pitch |
+| Toms | 41, 43, 45, 47, 48, 50 | The same | Four toms. 50 and 43 are the highest and the lowest tom with a higher pitch |
 | Ride (middle) | 51 | 51 | Ride |
 | Ride (edge) | 93 | 51 | Similar: the loudest ride |
 | Ride (bell) | 53 | 53 | Bell of the ride |

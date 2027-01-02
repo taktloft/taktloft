@@ -11,10 +11,10 @@ Oben rechts über der Partitur erscheinen kleine Meldungen. Darin sagt dir Taktl
 | Was du willst | So geht es |
 |---|---|
 | Eine Meldung offen halten | Klicke hinein |
-| Sie kurz aufhalten | Zeig mit der Maus darauf |
+| Sie länger stehen lassen | Zeig mit der Maus darauf |
 | Ihren Text kopieren | Klicke hinein und dann auf **Text kopieren** |
 | Sie schließen | Klicke auf ✕, oder klicke hinein und drücke <kbd>Esc</kbd> |
 
 - Kurze Meldungen verschwinden nach 4 Sekunden, längere nach 6 bis 12 Sekunden. Solange ein anderes Fenster vorn ist, läuft die Zeit nicht.
 - Fehler bleiben stehen, bis du sie schließt. Das gilt auch für die Meldung über ein fehlendes Plugin.
-- Du siehst höchstens drei Meldungen auf einmal. Kommt dieselbe noch einmal, zählt sie mit, zum Beispiel ×3.
+- Du siehst höchstens drei Meldungen auf einmal. Wenn dieselbe noch einmal kommt, zeigt sie, wie oft, zum Beispiel ×3.

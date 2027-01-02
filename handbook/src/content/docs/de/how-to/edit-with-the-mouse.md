@@ -49,7 +49,7 @@ Rechteck sind ausgewählt.
 - **Mehr Noten:** Halte <kbd>Umschalt</kbd>+<kbd>Alt</kbd> und zieh darüber. Ein Klick nimmt eine Note dazu oder heraus.
 - **Keine Noten:** Drücke <kbd>Esc</kbd>.
 
-Palm Mute, Akzente und andere Zeichen für Noten ändern jetzt nur die ausgewählten Noten. <kbd>Entf</kbd> löscht nur sie. Was
+Palm Mute, Akzente und andere Zeichen für Noten setzt du jetzt nur bei den ausgewählten Noten. <kbd>Entf</kbd> löscht nur sie. Was
 für einen Schlag gilt, zum Beispiel der Notenwert, ändert weiter den ganzen Schlag.
 
 Auf manchen Linux-Systemen verschiebt Ziehen mit <kbd>Alt</kbd> das Fenster. Wähle dafür in den Einstellungen deines Desktops
@@ -60,7 +60,7 @@ eine andere Taste, zum Beispiel <kbd>Super</kbd>.
 Doppelklicke im Tab auf eine Saite, hinter dem letzten Schlag eines Takts oder in einem leeren Takt. Die neue Note bekommt
 den Bund, den du zuletzt getippt hast.
 
-Du kannst auch zwischen die Linien der Standardnotation oder eines Drum-Systems doppelklicken. Die Höhe bestimmt die
+Du kannst auch zwischen die Linien der Standardnotation oder eines Drum-Notensystems doppelklicken. Die Höhe bestimmt die
 Note. Auf einer Gitarre wählt Taktloft die Saite mit dem tiefsten Bund.
 
 Wenn der Schlag schon da ist, klicke auf die Saite und tippe den Bund.

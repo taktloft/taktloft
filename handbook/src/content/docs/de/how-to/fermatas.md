@@ -25,8 +25,8 @@ Zum Löschen klicke noch einmal auf den Knopf. Die kurze und die lange Fermate s
 
 Alle Spuren zeigen die Fermate, und alle warten, auch das Metronom. Wenn du die Stelle wiederholst, warten sie jedes Mal.
 
-Die Musik geht mit dem nächsten Schlag irgendeiner Spur weiter. Vielleicht hat eine Spur eine halbe Note, und eine andere spielt
-darunter Achtel. Dann wird nur eine Achtel länger. Setz die Fermate also auf den letzten Schlag vor der Pause.
+Die Musik geht mit dem nächsten Schlag irgendeiner Spur weiter. Wenn eine Spur eine halbe Note hat und eine andere darunter
+Achtel spielt, wird nur eine Achtel länger. Setz die Fermate also auf den letzten Schlag vor der Pause.
 
 ## Andere Programme
 

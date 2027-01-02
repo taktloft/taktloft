@@ -68,7 +68,7 @@ Ein neuer Schlag bekommt den Notenwert des Schlags davor.
 - <kbd>.</kbd> setzt eine Punktierung oder nimmt sie weg.
 - <kbd>Umschalt</kbd>+<kbd>T</kbd> macht eine Triole oder nimmt sie weg.
 
-Eine **N-tole** teilt eine Zeit in ungewöhnlich viele Noten, zum Beispiel fünf statt vier. Dafür nimmst du die Notenwerte im
+Eine **N-tole** teilt eine Zeit anders als üblich, zum Beispiel in fünf statt vier Noten. Dafür nimmst du die Notenwerte im
 [Bereich „Bearbeiten“](/de/getting-started/inspector/#der-reiter-note):
 
 1. Klicke auf die Kachel für 5 oder 6. Für jede andere klicke auf **7:4**.
@@ -84,7 +84,7 @@ Für eine N-tole in einer anderen wählst du ihre Schläge aus. Klicke dann am E
 |---|---|
 | Aus einem Schlag eine Pause machen | <kbd>R</kbd> |
 | Einen Takt mit Pausen füllen | Am Ende des Takts mehrmals <kbd>R</kbd> oder <kbd>Eingabe</kbd> |
-| Eine Note mit der davor verbinden | <kbd>T</kbd>. Auf einer leeren Saite kopiert das auch die Note davor |
+| Eine Note mit der davor verbinden | <kbd>T</kbd>. Auf einer Saite ohne Note kopiert <kbd>T</kbd> auch die Note davor |
 | Vor dem Cursor eine Pause einfügen | <kbd>Einfg</kbd> |
 | Nach dem Cursor eine Pause einfügen | <kbd>Alt</kbd>+<kbd>Einfg</kbd> |
 | Den ganzen Schlag löschen und die Lücke schließen | <kbd>Umschalt</kbd>+<kbd>Entf</kbd> |
@@ -108,12 +108,12 @@ Diese Tasten ändern den Takt in allen Spuren. Taktart und Tonart änderst du im
 | Einen Halbton höher oder tiefer | <kbd>Alt</kbd>+<kbd>Umschalt</kbd>+<kbd>↑</kbd> <kbd>↓</kbd> |
 | Eine Oktave höher oder tiefer | <kbd>Alt</kbd>+<kbd>Umschalt</kbd>+<kbd>Bild auf</kbd> <kbd>Bild ab</kbd> |
 
-Um einen ganzen Akkord zu verschieben, geh zuerst auf eine Saite ohne Note. Für mehrere Schläge wählst du sie aus. Wenn eine
+Um einen ganzen Akkord zu verschieben, geh zuerst auf eine Saite ohne Note. Um mehrere Schläge zu verschieben, wähle sie aus. Wenn eine
 Note auf keine Saite passt, ändert sich nichts, und eine Meldung sagt dir den Grund.
 
 ## Stimmen
 
-Eine **Stimme** ist eine Linie von Noten mit eigenem Rhythmus. Zwei Stimmen brauchst du zum Beispiel für eine Basslinie unter
+Eine **Stimme** ist eine Folge von Noten mit eigenem Rhythmus. Zwei Stimmen brauchst du zum Beispiel für eine Basslinie unter
 einer Melodie. Ein Takt hat bis zu vier.
 
 1. Drücke <kbd>Strg</kbd>+<kbd>2</kbd>, um zu Stimme 2 zu gehen.
@@ -130,7 +130,7 @@ bleiben gleich.
 
 ## Deine Änderungen hören
 
-Taktloft spielt jeden Schlag, den du änderst, auch in einer stummgeschalteten Spur. Zum Ausschalten klicke in der Leiste mit
+Taktloft spielt jeden Schlag, den du änderst, auch in einer Spur mit Mute. Zum Ausschalten klicke in der Leiste mit
 dem Knopf **Abspielen** auf **Mithören**. Während der Song spielt, erklingen deine Änderungen nicht extra. Den Cursor zu
 bewegen macht kein Geräusch.
 

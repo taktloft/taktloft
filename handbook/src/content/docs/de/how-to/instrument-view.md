@@ -24,12 +24,12 @@ dorthin.
 Nach dem letzten Schlag macht ein Klick einen neuen Schlag mit dem eingestellten
 [Notenwert](/de/how-to/enter-tab/).
 
-Blassere Noten gehören zu einer anderen [Stimme](/de/how-to/enter-tab/#stimmen) (einer zweiten Notenlinie im selben System) oder beim Klavier zur
-anderen Hand. Ein Klick löscht auch sie.
+Blassere Noten gehören zu einer anderen [Stimme](/de/how-to/enter-tab/#stimmen) oder beim Klavier zur
+anderen Hand. Eine zweite Stimme ist eine zweite Folge von Noten im selben System. Ein Klick löscht auch sie.
 
 ## Dem Song zusehen
 
-Spiel den Song ab. Der Bereich zeigt die Noten deiner Spur, während sie klingen. Um wieder Noten zu schreiben, mach Pause.
+Spiel den Song ab. Der Bereich zeigt die Noten deiner Spur, während sie klingen. Um wieder Noten zu schreiben, halte den Song an.
 
 ## Das Griffbrett
 
@@ -38,8 +38,7 @@ die Bünde ab dem Capo.
 
 - **Linkshändig** dreht den Hals um. Taktloft merkt sich das für alle Songs.
 - **Noten** und **Bünde** bestimmen, was in den Kreisen steht.
-- **Klaviatur** zeigt stattdessen eine Klaviatur. Wenn du auf eine Taste klickst, kommt die Note auf eine freie Saite, so tief am Hals wie
-  möglich.
+- **Klaviatur** zeigt stattdessen eine Klaviatur. Wenn du auf eine Taste klickst, kommt die Note auf eine freie Saite, auf den niedrigsten möglichen Bund.
 
 ## Das Drumset
 

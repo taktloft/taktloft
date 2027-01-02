@@ -9,19 +9,19 @@ source: ce3672f3b0b0
 ---
 
 Öffne den Demo-Song, hör ihn dir an, ändere eine Note und speichere das Ergebnis. Dafür brauchst du nur Taktloft.
-Wenn es noch fehlt, [installiere es](/de/getting-started/install/) zuerst.
+Wenn du Taktloft noch nicht hast, [installiere es](/de/getting-started/install/) zuerst.
 
 ## Den Demo-Song öffnen und abspielen
 
 1. Starte Taktloft. Du siehst die Startseite.
 2. Klicke auf **Demo-Song**. Der Song „Burn the Quiet“ öffnet sich, ganz oben steht der Bass.
 3. Drücke die <kbd>Leertaste</kbd>. Der Song spielt, und eine orange Linie läuft mit.
-4. Drücke noch einmal die <kbd>Leertaste</kbd>. Der Song macht Pause.
+4. Drücke noch einmal die <kbd>Leertaste</kbd>. Der Song hält an.
 5. Klicke links neben dem runden Knopf **Abspielen** auf **Zurück zum Anfang**. Du bist wieder bei Takt 1.
 
 ## Eine Note ändern
 
-Die Zahlen auf den Linien sind Tabs: Jede Linie ist eine Saite, jede Zahl ein Bund.
+Die Zahlen auf den Linien sind eine Tabulatur (Tab): Jede Linie ist eine Saite, jede Zahl ein Bund.
 
 1. Klicke in Takt 1 beim Bass auf die **5**. Sie bekommt einen roten Rahmen. Das ist der **Cursor**: Hier bearbeitest
    du.

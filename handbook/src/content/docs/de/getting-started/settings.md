@@ -13,7 +13,7 @@ oder tippe unter **Einstellungen durchsuchen**, was du suchst.
 
 Jede Änderung wirkt sofort und bleibt auf diesem Computer. Zum Schließen klicke noch einmal auf das Zahnrad.
 
-Hier stehen die Einstellungen, die mehr als ihren Namen brauchen. Alle findest du in der
+Hier stehen die Einstellungen, bei denen der Name allein nicht reicht. Alle findest du in der
 [Liste der Einstellungen](/de/reference/settings/).
 
 ## Sprache
@@ -100,4 +100,4 @@ So änderst du die Tasten eines Befehls:
 Einige Tasten kannst du nicht ändern, zum Beispiel die Ziffern, weil du mit ihnen Bünde tippst. Taktloft sagt dir den
 Grund, wenn du so eine Taste drückst.
 
-Die [Liste der Tastenkürzel](/de/reference/keyboard-shortcuts/) zeigt die ursprünglichen Tasten. In der App stehen deine.
+Die [Liste der Tastenkürzel](/de/reference/keyboard-shortcuts/) zeigt die ursprünglichen Tasten. Die App selbst zeigt deine Tasten.

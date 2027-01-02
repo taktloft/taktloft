@@ -56,7 +56,7 @@ dann an den Reglern:
 
 Ein Doppelklick auf einen Regler bringt den Wert des Presets zurück.
 
-Du kannst den Amp entfernen oder ihn mit **Insert hinzufügen** auf jede andere Spur setzen. Wie du über einen anderen spielst, steht unter
+Du kannst den Amp entfernen oder ihn mit **Insert hinzufügen** auf jede andere Spur setzen. Wie du über einen anderen Amp spielst, steht unter
 [Dein eigenes Amp-Plugin nutzen](/de/how-to/choose-a-sound/#dein-eigenes-amp-plugin-nutzen).
 
 ## Wenn ein Plugin in der Liste fehlt
@@ -78,6 +78,6 @@ Für andere Ordner setz die Umgebungsvariable `TAKTLOFT_PLUGIN_PATH`, oder `CLAP
   hinzu.
 - **Ein Plugin lädt unter Windows nicht:** Taktloft wartet 12 Sekunden. Große Instrumente oder ein Lizenzfenster brauchen manchmal länger. Versuch
   es noch einmal.
-- **Du hörst den Song später, als du auf Abspielen drückst:** Unter Windows fügt jedes Plugin etwa 21&nbsp;ms hinzu. Exportiertes Audio hat diese
+- **Der Song startet erst kurz nach dem Klick auf Abspielen:** Unter Windows fügt jedes Plugin etwa 21&nbsp;ms hinzu. Exportiertes Audio hat diese
   Verzögerung nicht.
 - **Ein Echo ist nicht im Takt:** Schalte im Plugin Sync ein. Es folgt dann dem Tempo des Songs.

@@ -12,10 +12,10 @@ Strophe). Du hörst ihn in allen Spuren, und die geschriebenen Noten bleiben, wi
 ## Einem Abschnitt einen Groove geben
 
 Die Takte brauchen einen Abschnitt. Wenn sie keinen haben,
-[gib dem Abschnitt zuerst einen Namen](/de/how-to/arrange-sections/#einem-abschnitt-einen-namen-geben).
+[leg zuerst einen mit Namen an](/de/how-to/arrange-sections/#einem-abschnitt-einen-namen-geben).
 
 1. Setz den Cursor in den Abschnitt.
-2. Öffne im Bereich **Bearbeiten** im Reiter **Takt** (<kbd>Umschalt</kbd>+<kbd>F2</kbd>) den Abschnitt **Groove**.
+2. Öffne **Groove** im Bereich **Bearbeiten** im Reiter **Takt** (<kbd>Umschalt</kbd>+<kbd>F2</kbd>).
 3. Hake **Dem Abschnitt einen Groove geben** an.
 4. Wähle unter **Swing auf**, welche Noten swingen: **Achteln** oder **Sechzehnteln**.
 5. Zieh **Swing (%)**, bis es sich gut anfühlt.
@@ -60,7 +60,7 @@ Wenn der Abschnitt auch einen Groove hat, hörst du nur den Groove.
 
 ## Die Angaben in der Partitur
 
-Wo sich das Feeling ändert, zeigt es die Partitur über dem Takt neben dem Tempo. Du siehst zwei Noten und wie sie gespielt werden. Oder du
+Wo sich das Feeling ändert, zeigt die Partitur das über dem Takt neben dem Tempo. Du siehst zwei Noten und wie sie gespielt werden. Oder du
 siehst einen Text wie *Swing 62 %* oder den Namen der Vorlage.
 
 ## Einen Abschnitt mit Groove kopieren

@@ -61,7 +61,7 @@ Namen stattdessen vor der ersten Zeile.
 Taktloft merkt sich für jeden Song die Ansicht, den Zoom, die gezeigten Spuren und deine Stelle. Alles ist wieder da,
 wenn du den Song öffnest.
 
-Das steht auf deinem Computer, nicht im Song. Andere Leute sehen den Song so, wie sie es gewohnt sind. Wenn du die Datei
+Das steht auf deinem Computer, nicht im Song. Wer den Song bei sich öffnet, sieht ihn auf seine eigene Weise. Wenn du die Datei
 außerhalb von Taktloft verschiebst oder umbenennst, startet sie wieder als waagerechte Zeile.
 
 ## Zeilen und Seiten
@@ -83,7 +83,7 @@ haben statt der Tabs ein Drum-System. Das wählst du im Bereich **Bearbeiten** i
 
 Zeichen, die du nicht brauchst, blendest du unter [Seite und Stil](/de/how-to/stylesheet/#notation) aus.
 
-Einige Zeichen aus Guitar Pro fehlen noch. Sie stehen im
-[Vergleich mit Guitar Pro](/de/coming-from-guitar-pro/parity/).
+Einige Zeichen aus Guitar Pro fehlen noch. Sie stehen unter
+[Was noch fehlt](/de/coming-from-guitar-pro/parity/).
 
 Weiter: [Ordne die Bereiche an](/de/getting-started/panels/).

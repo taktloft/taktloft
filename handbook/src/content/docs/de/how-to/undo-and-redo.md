@@ -31,17 +31,16 @@ Der Pfeil zum Wiederholen hat dieselbe Liste. Mit der Tastatur öffnest du sie m
 
 - **In der Partitur** sind die Noten der Änderung ausgewählt. Du kannst gleich mit ihnen weitermachen. Wenn die Spur
   ausgeblendet war, ist sie wieder da.
-- **In einem Bereich** zeigt ein Ring den Regler. Wenn du den Bereich geschlossen hattest, öffnet er sich wieder.
+- **In einem Bereich** zeigt ein Ring, was sich geändert hat. Wenn du den Bereich geschlossen hattest, öffnet er sich wieder.
 
 Wenn du lesen willst, was sich geändert hat, öffne **Einstellungen → Allgemein** und schalte **Sagen, was rückgängig gemacht
-wurde** ein. Eine kleine Meldung nennt dann die Änderung mit dem Wert davor und danach. Nach dem Rückgängigmachen
-holt ihr Knopf **Wiederholen** die Änderung zurück.
+wurde** ein. Eine kleine Meldung nennt dann die Änderung mit dem Wert davor und danach. Mit ihrem Knopf **Wiederholen** holst du die Änderung zurück.
 
 ## Was ein Schritt ist
 
 - Ein Befehl oder eine getippte Zahl ist ein Schritt, für alle Noten, die sich dabei ändern.
 - Wenn du einen Fader oder Regler ziehst, ist das ein Schritt, egal wie weit.
-- Mehrmals die Pfeiltasten auf einem Fader sind auch nur ein Schritt. An den Reglern des Amps ist jeder Tastendruck ein
+- Wenn du auf einem Fader mehrmals eine Pfeiltaste drückst, ist auch das nur ein Schritt. An den Reglern des Amps ist jeder Tastendruck ein
   Schritt.
 - Im Mixer ist jede Änderung ein Schritt, zum Beispiel ein neuer Effekt oder ein gelöschter Bus. Ein Bus
   ist ein Kanal, den sich mehrere Spuren teilen. Was du gelöscht hast,

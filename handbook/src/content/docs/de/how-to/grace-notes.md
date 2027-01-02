@@ -27,7 +27,7 @@ Klicke auf die kleine Zahl oder geh mit den Pfeiltasten hin. Jetzt änderst du s
 
 ## Vor dem Schlag oder auf dem Schlag spielen
 
-Öffne im Reiter **Note** den Abschnitt **Vorschlagsnote** und wähle:
+Öffne **Vorschlagsnote** im Reiter **Note** und wähle:
 
 - **Vor dem Schlag:** Die Hauptnote kommt auf den Schlag. Der Hals der Vorschlagsnote ist durchgestrichen.
 - **Auf dem Schlag:** Die Vorschlagsnote kommt auf den Schlag und die Hauptnote direkt danach.
@@ -38,4 +38,4 @@ Für eine Vorschlagsnote am Ende eines Takts geh zur letzten Note des Takts und 
 ## Andere Programme
 
 Taktloft liest Vorschlagsnoten aus Dateien von Guitar Pro, TuxGuitar, MuseScore und MusicXML. Es schreibt sie in Guitar-Pro- und
-MusicXML-Dateien. Vorschlagsnoten aus einer Datei spielen sehr kurz, bis du ihren Notenwert änderst.
+MusicXML-Dateien. Vorschlagsnoten aus einer Datei spielt Taktloft sehr kurz, bis du ihren Notenwert änderst.

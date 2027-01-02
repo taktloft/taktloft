@@ -59,7 +59,7 @@ Um ein Pattern zu vorhandenen Hits dazuzulegen, kopiere es in der Partitur und w
 | --- | --- |
 | Steigender Keil | Die Hits werden lauter |
 | Fallender Keil | Die Hits werden leiser |
-| **> Zählzeiten** | Die Hits auf den Schlägen werden Akzente |
+| **> Zählzeiten** | Die Hits auf den Zählzeiten werden Akzente |
 | **variieren** | Einige Hits werden etwas lauter oder leiser. Das klingt weniger nach Maschine |
 
 Die Knöpfe **ppp** bis **fff** in derselben Leiste geben allen ausgewählten Hits dieselbe Velocity.

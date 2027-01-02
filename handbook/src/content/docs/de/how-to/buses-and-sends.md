@@ -33,26 +33,26 @@ Ein Reverb für mehrere Spuren klingt wie ein einziger Raum, und dein Computer h
 [Plugin](/de/how-to/effect-plugins/) (ein Effekt, den du selbst installierst). Taktloft hat noch keinen eigenen.
 
 1. Wähle die Spuren wie oben aus, klicke mit rechts auf einen der Namen und dann auf **Neuer FX-Kanal mit Sends**.
-2. Klicke auf den Namen des neuen Kanals, dann auf **Insert hinzufügen**, und wähle deinen Reverb. Stell ihn nur auf *wet*, denn die Spuren spielen
+2. Klicke auf den Namen des neuen Kanals, dann auf **Insert hinzufügen**, und wähle deinen Reverb. Stell ihn auf 100&nbsp;% *wet* (nur Effekt), denn die Spuren spielen
    den trockenen Sound schon selbst.
 3. Klicke auf den Namen einer Spur. Zieh unter **Sends** den Regler, bis der Reverb stark genug ist.
 
 Ein **Send** ist eine Kopie vom Sound der Spur, die an den FX-Kanal geht. Um einer anderen Spur Reverb zu geben, klicke auf **Send hinzufügen** und
 wähle den Kanal.
 
-**Post** und **Pre** bestimmen, wo die Kopie abgeht. Mit **Post** bekommt eine leisere Spur auch weniger Reverb. Mit **Pre** bleibt der Reverb gleich,
+**Post** und **Pre** bestimmen, wo die Kopie abgezweigt wird. Mit **Post** bekommt eine leisere Spur auch weniger Reverb. Mit **Pre** bleibt der Reverb gleich,
 wenn du den Fader bewegst.
 
-## Den Bass leiser machen, wenn die Kick spielt
+## Den Bass leiser machen, wenn die Bassdrum spielt
 
 Du brauchst ein Kompressor-[Plugin](/de/how-to/effect-plugins/) mit Sidechain-Eingang.
 
-1. Füge den Kompressor auf dem Bass hinzu.
-2. Klicke auf den Namen des Kanals mit der Kick. Wenn du nur eine Drumspur hast, [öffne zuerst ihre Trommeln](#einzelne-trommeln-mischen).
+1. Füge den Kompressor auf der Bassspur hinzu.
+2. Klicke auf den Namen des Kanals mit der Bassdrum. Wenn du nur eine Drumspur hast, [öffne zuerst ihre Trommeln](#einzelne-trommeln-mischen).
 3. Klicke unter **Sends** auf **Send hinzufügen** und wähle den Kompressor des Basses.
 4. Schalte im Fenster des Kompressors die externe Sidechain ein, wenn es dafür einen Schalter gibt.
 
-Jedes Mal, wenn die Kick spielt, macht der Kompressor den Bass jetzt leiser. Das heißt **Sidechain**.
+Jedes Mal, wenn die Bassdrum spielt, macht der Kompressor den Bass jetzt leiser. Das heißt **Sidechain**.
 
 ## Einzelne Trommeln mischen
 

@@ -6,7 +6,7 @@ description: Die Werke anderer, die in Taktloft stecken, und ihre Lizenzen.
 source: cc69bd11e7e1
 ---
 
-Taktloft ist freie Software unter der GNU General Public License, Version 3 oder neuer. Diese Seite nennt die Werke anderer, die mitkommen.
+Taktloft ist freie Software unter der GNU General Public License, Version 3 oder neuer. Diese Seite nennt die Werke anderer, die in Taktloft enthalten sind.
 
 Die vollständigen Lizenztexte liegen im Ordner `licenses` neben dem Programm. Die Datei `licenses/NOTICES.md` dort enthält dasselbe wie diese Seite, auf Englisch.
 
@@ -14,8 +14,8 @@ Die vollständigen Lizenztexte liegen im Ordner `licenses` neben dem Programm. D
 
 | Werk | Von | Lizenz | Was es in Taktloft macht |
 |---|---|---|---|
-| *MuseScore General*, Version 0.2 | S. Christian Collins, auf Basis von FluidR3 von Frank Wen und Michael Cowgill, mit Instrumenten von Ethan Winer und Michael Schorsch | MIT | Der SoundFont, der alle Instrumente spielt, außer Gitarren, E-Bässe und Drums. Unverändert. |
-| *Taktloft Rock Kit*, gemacht aus *MuldjordKit3*, Version 3.0 | Lars Muldjord ([muldjord.com](https://www.muldjord.com)); Samples bereitgestellt von [DrumGizmo.org](https://drumgizmo.org) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Das gesampelte Drumset, das mit den Installern kommt. Verändert, siehe unten. |
+| *MuseScore General*, Version 0.2 | S. Christian Collins, auf Basis von FluidR3 von Frank Wen und Michael Cowgill, mit Instrumenten von Ethan Winer und Michael Schorsch | MIT | Der SoundFont, der alle Instrumente spielt, außer Gitarren, E-Bässen und Drums. Unverändert. |
+| *Taktloft Rock Kit*, gemacht aus *MuldjordKit3*, Version 3.0 | Lars Muldjord ([muldjord.com](https://www.muldjord.com)); Samples bereitgestellt von [DrumGizmo.org](https://drumgizmo.org) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Das gesampelte Drumset, das in den Installern enthalten ist. Verändert, siehe unten. |
 
 ### Taktloft Rock Kit: was verändert wurde
 
@@ -23,10 +23,10 @@ Die vollständigen Lizenztexte liegen im Ordner `licenses` neben dem Programm. D
 Das sind die Änderungen:
 
 - **Stereo:** Die 16 Mikrofone sind auf Stereo gemischt. Die Polarität des Mikrofons unter der Snare ist umgedreht. Die Kick-Trigger sind weggelassen.
-- **Weniger Hits:** Jede Trommel hat eine Auswahl von Hits, sortiert nach Lautstärke. Jede Stufe hat mehrere Hits.
+- **Weniger Hits:** Jede Trommel hat eine Auswahl von Hits, sortiert nach Lautstärke. Jede Lautstärkestufe hat mehrere Hits.
 - **Kürzer:** Anfang und Ende jedes Hits sind geschnitten. Lange Becken sind ausgeblendet.
-- **Pegel und Format:** Das ganze Kit hat einen Pegel und liegt als FLAC mit 16&nbsp;Bit vor.
-- **Ersatz:** Wo es keine Aufnahme gibt, springen andere Hits ein, manche höher oder kürzer. Ein Beispiel ist die halb offene Hi-Hat.
+- **Pegel und Format:** Das ganze Kit hat einen einheitlichen Pegel und liegt als FLAC mit 16&nbsp;Bit vor.
+- **Ersatz:** Wo es keine Aufnahme gibt, springen andere Hits ein, manche mit anderer Tonhöhe oder Länge. Ein Beispiel ist die halb offene Hi-Hat.
 
 Das veränderte Kit hat dieselbe Lizenz, CC BY 4.0. In seiner Zip-Datei stehen diese Angaben (`CREDITS.md`) und eine Liste der Tasten (`KEYMAP.md`).
 
@@ -36,7 +36,7 @@ Taktloft kann [dieses Instrument herunterladen](/de/how-to/install-free-instrume
 
 | Werk | Von | Lizenz | Was es in Taktloft macht |
 |---|---|---|---|
-| *Surge XT*, Version 1.3.4: das CLAP-Plugin und seine Werksdaten (Patches, Wavetables, Skins, Stimmungen) | The Surge Synth Team ([surge-synthesizer.github.io](https://surge-synthesizer.github.io/)) | GPL-3.0 ([Quellcode](https://github.com/surge-synthesizer/surge)) | Ein Synthesizer als Instrument für eine Spur. Auf Wunsch von [ihren Releases](https://github.com/surge-synthesizer/releases-xt/releases) geladen. Taktloft behält nur das CLAP-Plugin und die Daten. |
+| *Surge XT*, Version 1.3.4: das CLAP-Plugin und seine Werksdaten (Patches, Wavetables, Skins, Tunings) | The Surge Synth Team ([surge-synthesizer.github.io](https://surge-synthesizer.github.io/)) | GPL-3.0 ([Quellcode](https://github.com/surge-synthesizer/surge)) | Ein Synthesizer als Instrument für eine Spur. Auf Wunsch von [ihren Releases](https://github.com/surge-synthesizer/releases-xt/releases) geladen. Taktloft behält nur das CLAP-Plugin und die Daten. |
 
 ## Bibliotheken im Programm
 
@@ -54,5 +54,5 @@ Taktloft kann [dieses Instrument herunterladen](/de/how-to/install-free-instrume
 
 ## Taktloft selbst
 
-Taktloft steht unter der GNU General Public License, Version 3 oder neuer. Der [Quellcode ist auf GitHub](https://github.com/taktloft/taktloft). Bevor wir eine Bibliothek aufnehmen,
+Taktloft steht unter der GNU General Public License, Version 3 oder neuer. Der [Quellcode ist auf GitHub](https://github.com/taktloft/taktloft). Bevor wir eine Bibliothek einbauen,
 prüfen wir, ob ihre Lizenz das erlaubt.

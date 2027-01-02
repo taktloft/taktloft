@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: CC-BY-4.0
 title: Inhalte einfügen
 description: Nur den Rhythmus oder die Effekte einfügen, eine Kopie wiederholen, in mehrere Spuren einfügen und die Tonhöhe auf einem anderen Instrument behalten.
-source: 5a893ef3c0f8
+source: 2b0acc34f307
 ---
 
 Mit **Inhalte einfügen** hast du mehr Auswahl als mit <kbd>Strg</kbd>+<kbd>V</kbd>.
@@ -30,8 +30,8 @@ Unter **Was eingefügt wird** wählst du, was die Noten an der Stelle von der Ko
 Die Änderung reicht so weit, wie die Kopie lang ist. Für eine längere Stelle
 [wiederholst du die Kopie](#die-kopie-wiederholen).
 
-- **Andere Anzahl von Noten:** Wenn die Kopie bei **Nur den Rhythmus** mehr Noten hat, fangen deine wieder von vorn an. Bei
-  **Nur Tonhöhen und Bünde** fangen die kopierten von vorn an.
+- **Andere Anzahl von Noten:** Wenn die Kopie bei **Nur den Rhythmus** mehr Noten hat, fangen deine wieder von vorn an. Wenn bei
+  **Nur Tonhöhen und Bünde** deine Stelle mehr Noten hat, fangen die kopierten von vorn an.
 - **Anderer Rhythmus:** Effekte und Dynamik bekommen nur Noten, die im selben Moment anfangen wie eine kopierte.
 
 **Modus** wirkt nur mit **Alles**.
@@ -39,8 +39,7 @@ Die Änderung reicht so weit, wie die Kopie lang ist. Für eine längere Stelle
 ## Die Kopie wiederholen
 
 - **So oft einfügen** setzt mehrere Kopien hintereinander.
-- **Oder so viele Takte füllen** wiederholt die Kopie, bis die Takte voll sind. Wenn die letzte Kopie nicht passt, ist sie
-  abgeschnitten.
+- **Oder so viele Takte füllen** wiederholt die Kopie, bis die Takte voll sind. Wenn die letzte Kopie nicht passt, wird sie abgeschnitten.
 
 ## In mehrere Spuren einfügen
 
@@ -53,7 +52,7 @@ Wenn du Drums kopiert hast, zeigt das Fenster unter **Trommeln**, was in der Kop
 
 - Um eine Trommel wegzulassen, nimm ihr Häkchen weg. Mit **Überschreiben** behält die Spur für diese Trommel ihre eigenen
   Noten.
-- Um aus einer Trommel eine andere zu machen, wähle sie neben dem Pfeil. So wird zum Beispiel aus einer geschlossenen Hi-Hat
+- Um aus einer Trommel eine andere zu machen, wähle neben dem Pfeil die neue Trommel. So wird zum Beispiel aus einer geschlossenen Hi-Hat
   ein Ride.
 
 ## Die Tonhöhe auf einem anderen Instrument behalten

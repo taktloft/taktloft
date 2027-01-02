@@ -36,7 +36,7 @@ Beim Wechseln stoppt die Wiedergabe. Jeder Song behält seine eigene Ansicht, se
 seine Schritte zum Rückgängigmachen. Er kann auch seine eigene
 [Anordnung der Bereiche](/de/getting-started/panels/#dein-standard-und-eine-anordnung-pro-song) haben.
 
-Wenn ein Song Plugins nutzt (Instrumente und Effekte anderer Firmen), laden sie neu. Das kann einen Moment dauern.
+Wenn ein Song Plugins nutzt (Instrumente und Effekte anderer Firmen), werden sie beim Wechseln neu geladen. Das kann einen Moment dauern.
 
 Um Noten in einen anderen Song zu bringen, kopiere sie, wechsle zum anderen Song und füge sie ein.
 

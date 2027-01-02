@@ -30,15 +30,15 @@ links auf das Logo. Deine Songs bleiben offen.
 
 Taktloft ändert nie eine Datei eines anderen Programms. Beim Speichern bekommst du daneben einen neuen Taktloft-Song.
 
-Wenn Taktloft etwas in der Datei nicht nutzen kann oder raten musste, zeigt eine Meldung die Liste. Sieh dir diese
+Wenn Taktloft etwas in der Datei nicht nutzen kann oder raten musste, listet eine Meldung das auf. Sieh dir diese
 Stellen zuerst an.
 
 - **MIDI**-Dateien enthalten nur Tasten und Zeiten. Taktloft wählt Notenwerte, Saiten und Bünde selbst. Bei Gitarren und Bässen
-  bekommen Noten, die ineinander klingen, *let ring*. Wenn jemand die
+  bekommen Noten, die ineinander klingen, *Let Ring*. Wenn jemand die
   Datei von Hand eingespielt hat, prüfe die Rhythmen.
 - **MuseScore**-Dateien müssen aus MuseScore 3 oder 4 kommen. Öffne eine ältere Datei in MuseScore und speichere sie dort
   neu. Lautstärke und Pan aus dem Mixer von MuseScore 4 kommen nicht mit. Prüfe also den Mix.
-- **TuxGuitar**-Dateien behalten Lautstärke, Pan, Mute und Solo. Chorus, Hall, Phaser und Tremolo fallen weg.
+- **TuxGuitar**-Dateien behalten Lautstärke, Pan, Mute und Solo. Chorus, Reverb, Phaser und Tremolo fallen weg.
 
 ## Wenn sich eine Datei nicht öffnet
 

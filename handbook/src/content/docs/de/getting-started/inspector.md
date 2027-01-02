@@ -25,7 +25,7 @@ du den Reiter **Takt**.
 
 ## Der Reiter Note
 
-![Der Reiter Note, daneben offen das Feld mit allen Spieltechniken: das Zeichen jeder Technik mit ihrem Namen.](../../getting-started/edit-note.png)
+![Der Reiter Note, daneben das geöffnete Feld mit allen Spieltechniken: das Zeichen jeder Technik mit ihrem Namen.](../../getting-started/edit-note.png)
 
 Wähle eine oder mehrere Noten aus und klicke auf einen Knopf, zum Beispiel Palm Mute. Ein zweiter Klick nimmt das Palm
 Mute wieder weg. Um Name und Taste eines Knopfs zu sehen, halte die Maus darüber.

@@ -18,8 +18,8 @@ Taktloft spielt die Techniken, die du schreibst. Das gilt für
 | Pre-Bend | Die Saite ist von Anfang an gezogen |
 | Release | Der Ton geht wieder zurück |
 | Whammy Bar | Bewegt alle Noten des Schlags zusammen |
-| Shift Slide | Rutscht zur nächsten Note und schlägt sie an |
-| Legato Slide | Rutscht zur nächsten Note, ohne sie anzuschlagen |
+| Shift-Slide | Rutscht zur nächsten Note und schlägt sie an |
+| Legato-Slide | Rutscht zur nächsten Note, ohne sie anzuschlagen |
 | Legatobogen | Die nächsten Noten klingen weicher, ohne neuen Anschlag |
 | Slide in die Note | Fängt etwas unter oder über der Note an |
 | Slide aus der Note | Verlässt die Note und wird leiser |
@@ -31,7 +31,7 @@ Taktloft spielt die Techniken, die du schreibst. Das gilt für
 | Technik | Was du hörst |
 |---|---|
 | Triller | Wechselt in Sechzehnteln zwischen zwei Bünden. Bei Noten, die kürzer als eine Viertel sind, in Zweiunddreißigsteln |
-| Tremolo Picking | Ein Strich am Hals wiederholt die Note in Achteln, zwei in Sechzehnteln, drei in Zweiunddreißigsteln |
+| Tremolo Picking | Ein Querstrich am Notenhals wiederholt die Note in Achteln, zwei in Sechzehnteln, drei in Zweiunddreißigsteln |
 | Rasgueado, Golpe, Pick Scrape | Siehe [Besondere Gitarrentechniken](/de/how-to/guitar-techniques/) |
 
 ## Flageoletts
@@ -48,7 +48,7 @@ Taktloft spielt die Techniken, die du schreibst. Das gilt für
 ## Lautstärke
 
 - **Fade-in, Fade-out** und **Volume Swell** ändern die Lautstärke während des Schlags.
-- **[Dynamik und Crescendos](/de/how-to/strums-and-dynamics/#dynamik)** bestimmen, wie laut jeder Schlag ist. Lange Noten werden dabei auch lauter oder leiser.
+- **[Dynamik, Crescendo und Decrescendo](/de/how-to/strums-and-dynamics/#dynamik)** bestimmen, wie laut jeder Schlag ist. Unter einem Crescendo oder Decrescendo werden auch lange Noten lauter oder leiser.
 
 ## Haltebögen
 
@@ -57,4 +57,4 @@ Dynamik. Was du an der angehängten Note selbst einstellst, geht vor.
 
 ## Viele Bendings auf einmal
 
-Beim SoundFont reicht der Platz einer Spur nicht für sehr viele Bendings auf einmal. Die letzten bewegen dann alle Noten der Spur.
+Beim SoundFont schafft eine Spur nicht beliebig viele Bendings auf einmal. Die letzten bewegen dann alle Noten der Spur.

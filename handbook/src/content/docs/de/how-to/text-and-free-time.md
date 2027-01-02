@@ -27,8 +27,8 @@ Wenn es im Song schon einen ähnlichen Text gibt, schlägt das Feld ihn vor. Kli
 | <kbd>Umschalt</kbd>+<kbd>Tab</kbd> | Behält den Text und geht zum Schlag davor |
 | <kbd>Esc</kbd> | Schließt das Feld ohne Änderung |
 
-Um denselben Text auf mehrere Schläge zu schreiben, wähle sie aus. Öffne dann im Bereich **Bearbeiten** im Reiter **Note**
-(<kbd>F2</kbd>) den Abschnitt **Text**.
+Um denselben Text auf mehrere Schläge zu schreiben, wähle sie aus. Öffne dann **Text** im Bereich **Bearbeiten** im Reiter **Note**
+(<kbd>F2</kbd>).
 
 ### Andere Stellen für Text
 

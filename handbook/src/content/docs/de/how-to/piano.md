@@ -37,7 +37,7 @@ wechselst du es zuerst und hebst es beim nächsten Drücken. Noch einmal drücke
 ## Fingersatz
 
 1. Setz den Cursor auf eine Note.
-2. Drücke <kbd>Alt</kbd>+<kbd>1</kbd> für den Daumen, bis <kbd>Alt</kbd>+<kbd>5</kbd> für den kleinen Finger. Die Knöpfe
+2. Drücke <kbd>Alt</kbd>+<kbd>1</kbd> (Daumen) bis <kbd>Alt</kbd>+<kbd>5</kbd> (kleiner Finger). Die Knöpfe
    stehen unter **Fingersatz**.
 
 Um die Zahl zu löschen, drücke dieselben Tasten noch einmal.

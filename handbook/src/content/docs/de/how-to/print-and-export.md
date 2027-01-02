@@ -6,7 +6,7 @@ description: Einen Song drucken oder als PDF, MusicXML, Guitar Pro oder MIDI spe
 source: db5f0180d9ea
 ---
 
-Hier druckst du einen Song oder speicherst ihn für ein anderes Programm. Klicke auf den Knopf mit dem Pfeil nach oben (<kbd>Strg</kbd>+<kbd>P</kbd>) und wähle links ein Format:
+Um einen Song zu drucken oder für ein anderes Programm zu speichern, drücke <kbd>Strg</kbd>+<kbd>P</kbd>. Oder klicke auf den Knopf mit dem Pfeil nach oben. Wähle dann links ein Format:
 
 | Format | Wofür |
 |---|---|
@@ -57,7 +57,7 @@ Die Spuren, die du hier anhakst, müssen nicht die sein, die du in der Partitur 
 
 1. Drücke <kbd>Strg</kbd>+<kbd>P</kbd> und wähle **MusicXML**.
 2. Wähle die Spuren und die Dateien.
-3. Wähle unter **Systeme von Gitarre und Bass**, was in die Datei kommt: Standardnotation, Tabs oder das, was der Song zeigt.
+3. Wähle unter **Systeme von Gitarre und Bass**, was in die Datei kommt: **Noten**, **Tabulatur** oder **Wie im Song**.
 4. Klicke auf **MusicXML speichern…**.
 
 **Komprimiert (.mxl)** macht eine kleinere Datei. Die meisten Programme können sie öffnen.
@@ -69,10 +69,10 @@ etwas aus deinem Song nicht in die Datei passt, sagt dir das Fenster das vorher:
 |---|---|
 | [Eine eigene Taktart für eine Spur](/de/how-to/polymeter/) | Die Noten sind an den Taktstrichen des Songs geteilt |
 | Pinch Harmonics, getappte und andere künstliche Flageoletts | Künstliche Flageoletts |
-| Triller, die weiter als ein Ganzton sind | Triller mit einem Ganzton |
-| Langsame Tempowechsel | Das Tempo am Anfang und am Ende |
+| Triller über mehr als einen Ganzton | Triller mit einem Ganzton |
+| Allmähliche Tempowechsel | Das Tempo am Anfang und am Ende |
 | Noten nach dem Ende eines vollen Takts | Fehlen |
-| Grooves, das Ende von Let Ring, die Dauer des Strummings, Kurven für Lautstärke und Pan | Fehlen |
+| Grooves, **Let Ring beenden**, die Dauer des Strummings, Kurven für Lautstärke und Pan | Fehlen |
 | Oktavzeichen einer Spur, die nur Tabs zeigt | Fehlen |
 
 ## Als Guitar-Pro-Datei speichern
@@ -95,7 +95,7 @@ das Fenster das vorher:
 | Mehr Lautstärke, als Guitar Pro kennt | Das Maximum von Guitar Pro |
 | Manche Akkorddiagramme | Ein anderer erster Bund oder andere Finger |
 | Plugins, gewählte Sounds und die Gesamtlautstärke | Fehlen |
-| Grooves, das Ende von Let Ring, Klavierpedal und Fingersätze fürs Klavier | Fehlen |
+| Grooves, **Let Ring beenden**, Klavierpedal und Fingersätze fürs Klavier | Fehlen |
 | Noten nach dem Ende eines vollen Takts oder ohne Saite oder Trommel | Fehlen |
 
 Der Stil der Seiten, **Humanize** und deine Reihenfolge der Zeilen im Drum-Grid sind nie in der Datei. Eine Spur ohne Saiten, zum Beispiel ein Klavier, bekommt ein Tuning, weil
@@ -107,7 +107,7 @@ Guitar Pro eins braucht.
 2. Wähle die Spuren und die Dateien.
 3. Klicke auf **MIDI speichern…**.
 
-Eine MIDI-Datei enthält, was du hörst, nicht was geschrieben steht:
+Eine MIDI-Datei enthält, was du hörst, und nicht, was geschrieben steht:
 
 - **Wiederholungen** sind ausgespielt. Die Datei ist also so lang wie der Song.
 - **Bendings, Slides und Vibrato** ändern die Tonhöhe der Noten.

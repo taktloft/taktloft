@@ -6,7 +6,7 @@ description: Einen Song speichern und deine Arbeit nach einem Absturz oder Neust
 source: 62a936d4c947
 ---
 
-Speichere einen Song, um ihn in einer Datei zu behalten. Wenn Taktloft vorher schließt, bekommst du deine Änderungen
+Speichere einen Song, um ihn in einer Datei zu behalten. Wenn sich Taktloft schließt, bevor du gespeichert hast, bekommst du deine Änderungen
 trotzdem zurück.
 
 ## Einen Song speichern

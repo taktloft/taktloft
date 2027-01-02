@@ -18,7 +18,7 @@ Zeichen unter **Strumming** oder **Dynamik**. Ein zweiter Klick löscht das Stru
 | Strumming abwärts, aufwärts | Spielt die Saiten des Akkords schnell nacheinander |
 | Arpeggio abwärts, aufwärts | Spielt den Akkord langsam Saite für Saite |
 
-Beim Strumming abwärts zeigt der Pfeil in der Partitur nach oben. Er geht von den tiefen zu den hohen Saiten.
+Beim Strumming abwärts zeigt der Pfeil in der Partitur nach oben. Denn das Strumming geht von den tiefen zu den hohen Saiten.
 
 ### Die Geschwindigkeit des Strummings ändern
 
@@ -34,7 +34,7 @@ Ein Doppelklick setzt einen Regler zurück.
 Die Dynamik bestimmt, wie laut ein Schlag ist, von *ppp* (sehr leise) bis *fff* (sehr laut). Ein neuer Song fängt mit *mf* an, das
 ist mittellaut.
 
-Ein Dynamikzeichen ändert nur die ausgewählten Schläge. Soll eine ganze Strophe leise sein, wähle zuerst die Strophe aus. In der
+Ein Dynamikzeichen ändert nur die ausgewählten Schläge. Wenn eine ganze Strophe leise sein soll, wähle zuerst die Strophe aus. In der
 Partitur steht nur dort ein Zeichen, wo sich die Dynamik ändert.
 
 - **Ein Dynamikzeichen setzen:** Klicke in der Gruppe **Dynamik** darauf.

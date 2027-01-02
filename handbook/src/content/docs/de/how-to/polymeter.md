@@ -1,7 +1,7 @@
 ---
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
-title: Eine andere Taktart für eine Spur
+title: Einer Spur eine andere Taktart geben
 description: Ein Riff in 7/8 über Drums in 4/4 laufen lassen.
 source: 67b3f73f6401
 ---
@@ -12,7 +12,7 @@ Eine Spur kann ihre eigene Taktart haben, während die anderen in der Taktart de
 ## Einer Spur ihre eigene Taktart geben
 
 1. Wähle auf der Spur die Takte aus.
-2. Öffne im Bereich **Bearbeiten** im Reiter **Takt** (<kbd>Umschalt</kbd>+<kbd>F2</kbd>) den Abschnitt **Taktart dieser Spur**.
+2. Öffne **Taktart dieser Spur** im Bereich **Bearbeiten** im Reiter **Takt** (<kbd>Umschalt</kbd>+<kbd>F2</kbd>).
 3. Wähle die Taktart, zum Beispiel 7/8.
 4. Klicke auf **Eigene Taktart über den Takten … bis …**.
 

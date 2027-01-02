@@ -13,7 +13,7 @@ Die Datei klingt wie der Song beim **Abspielen**, mit dem Mixer und allen Effekt
 3. Wähle den **Dateityp**, zum Beispiel **MP3** zum Verschicken.
 4. Klicke auf **Exportieren…** und wähle einen Ordner und einen Namen.
 
-Das Fenster zeigt, wenn die Datei fertig ist. Um den Export zu stoppen, klicke auf **Abbrechen**.
+Im Fenster siehst du, wann die Datei fertig ist. Um den Export zu stoppen, klicke auf **Abbrechen**.
 
 ## Den Dateityp wählen
 
@@ -21,7 +21,7 @@ Das Fenster zeigt, wenn die Datei fertig ist. Um den Export zu stoppen, klicke a
 |---|---|
 | **WAV** | Weiterarbeiten in einem anderen Musikprogramm. Große Dateien |
 | **FLAC** | Dieselbe Qualität wie WAV, etwa halb so groß |
-| **MP3** | Verschicken. Spielt überall |
+| **MP3** | Verschicken. Läuft überall |
 | **Ogg Vorbis** | Verschicken. Bessere Qualität als ein gleich großes MP3 |
 
 Mit **Qualität** bestimmst du, wie groß die Datei ist. Nimm bei WAV und FLAC **24 Bit**, wenn du den Song später mischen oder mastern willst.
@@ -30,7 +30,7 @@ Mit **Qualität** bestimmst du, wie groß die Datei ist. Nimm bei WAV und FLAC *
 
 1. Wähle die Takte in der Partitur aus oder mach einen [Loop](/de/getting-started/play/#eine-stelle-loopen) daraus.
 2. Drücke <kbd>Strg</kbd>+<kbd>E</kbd>.
-3. Wähle unter **Was exportiert wird** den Eintrag **Die ausgewählten Takte** oder **Der Loop**. Beides spielt einmal.
+3. Wähle unter **Was exportiert wird** den Eintrag **Die ausgewählten Takte** oder **Der Loop**. In der Datei erklingt beides nur einmal.
 
 ## Eine Datei pro Spur
 
@@ -38,7 +38,7 @@ Um den Song in einem anderen Programm zu mischen, wähle **Eine Datei pro Spur**
 
 - Eine Spur, die du wegen Mute oder Solo nicht hörst, bekommt keine Datei.
 - In den Dateien stecken Sound, Effekte, Lautstärke, Pan und [Automation](/de/how-to/automation/) jeder Spur, dazu die Lautstärke des Masters.
-- Es fehlt, was [Busse und FX-Kanäle](/de/how-to/buses-and-sends/) dazutun, zum Beispiel ein gemeinsamer Reverb oder der Fader eines Busses. Auch die Effekte des Masters fehlen.
+- Es fehlt, was [Busse und FX-Kanäle](/de/how-to/buses-and-sends/) hinzufügen, zum Beispiel ein gemeinsamer Reverb oder der Fader eines Busses. Auch die Effekte des Masters fehlen.
   Zusammen können die Dateien also anders klingen als dein Mix.
 
 ## Einen Klick hinzufügen

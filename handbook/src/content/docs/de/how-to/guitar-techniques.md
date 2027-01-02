@@ -17,8 +17,8 @@ Die üblichen Techniken wie Slides und Hammer-ons stehen unter [Spieltechniken](
 | Technik | Was das ist | In der Partitur |
 |---|---|---|
 | **Weites Vibrato** | Ein doppelt so weites Vibrato | Eine dicke Wellenlinie |
-| **Whammy-Vibrato**, **Weites Whammy-Vibrato** | Vibrato mit dem Whammy Bar, für den ganzen Akkord | Eine Zickzacklinie |
-| **Whammy, Viertelton** | Der Whammy Bar geht kurz nach unten und zurück | Ein Dip mit „¼“ |
+| **Whammy-Vibrato**, **Weites Whammy-Vibrato** | Vibrato mit der Whammy Bar, für den ganzen Akkord | Eine Zickzacklinie |
+| **Whammy, Viertelton** | Die Whammy Bar geht kurz nach unten und zurück | Ein Dip mit „¼“ |
 | **Legatobogen** | Noten ohne Lücke dazwischen | Ein Bindebogen |
 | **Rasgueado** | Ein Flamenco-Strumming, ein Finger nach dem anderen | „rasg.“ und die Finger |
 | **Golpe, Finger**, **Golpe, Daumen** | Ein Klopfen auf die Gitarre | Ein Sternchen, oder *p* in einem Kasten |
@@ -48,7 +48,7 @@ Einen Golpe kannst du auf einen Akkord oder auf eine Pause setzen. Wie er klingt
 | Sound | Golpe | Pick Scrape |
 |---|---|---|
 | **Taktloft Guitar** | Ein Klopfen auf die Gitarre | Das Plektrum auf der Saite. Der Ton fällt oder steigt |
-| **SoundFont** (aufgenommene Instrumente) | Eine Conga | Die Note rutscht weg |
+| **SoundFont** (gesampelte Instrumente) | Eine Conga | Die Note rutscht weg |
 | **Plugin** (ein Instrument, das du installierst) | Nichts | Hängt vom Plugin ab |
 
 **Abwärts** heißt zum Hals hin, **aufwärts** zum Steg hin.

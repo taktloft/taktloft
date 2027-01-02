@@ -6,7 +6,7 @@ description: Mit Surge XT und anderen kostenlosen Instrumenten mehr Sounds bekom
 source: 1f0e630fdc9e
 ---
 
-Du kannst Taktloft um Sounds wie Synthesizer erweitern. Dafür installierst du ein **Instrument-Plugin**. Das ist ein kleines Programm, das in
+Du kannst Taktloft um weitere Sounds erweitern, zum Beispiel mit Synthesizern. Dafür installierst du ein **Instrument-Plugin**. Das ist ein kleines Programm, das in
 Taktloft Sounds erzeugt. Eins kann Taktloft für dich herunterladen: **Surge XT**, einen kostenlosen Synthesizer mit vielen Sounds.
 
 ## Surge XT holen

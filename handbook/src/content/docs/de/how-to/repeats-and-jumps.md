@@ -12,11 +12,11 @@ source: e27b63b1e40f
 2. Klicke im Bereich **Bearbeiten** im Reiter **Takt** (<kbd>Umschalt</kbd>+<kbd>F2</kbd>) unter **Wiederholungen** auf den ersten
    Knopf, **Wiederholungsanfang**.
 3. Setz den Cursor in den letzten Takt des Teils und klicke auf den zweiten Knopf, **Wiederholungsende**.
-4. Optional: Soll der Teil öfter als zweimal spielen, ändere **Gespielt (Mal)**. In der Partitur steht dann die Zahl, zum Beispiel ×3.
+4. Optional: Wenn der Teil öfter als zweimal erklingen soll, ändere **Gespielt (Mal)**. In der Partitur steht dann die Zahl, zum Beispiel ×3.
 
 ## Erste und zweite Klammer schreiben
 
-Eine **Klammer** ist ein Takt, der nur in bestimmten Durchgängen spielt. So schreibst du einen Teil, der beim zweiten Mal anders
+Eine **Klammer** ist ein Takt, der nur in bestimmten Durchgängen erklingt. So schreibst du einen Teil, der beim zweiten Mal anders
 endet:
 
 1. Setz den Cursor in den Takt für das erste Ende. Das ist der Takt mit dem Wiederholungsende. Klicke unter **Wiederholungen** auf
@@ -52,7 +52,7 @@ dann 2 bis 4 und dann von Takt 8 bis zum Ende.
 
 Beim [Abspielen](/de/getting-started/play/) folgt Taktloft den Zeichen:
 
-- Jeden Sprung nimmt es einmal.
+- Jeden Sprung führt es einmal aus.
 - Nach einem Sprung spielt jede Wiederholung nur einmal, mit der letzten Klammer.
 - **Zur Coda** gilt nur nach einem Sprung mit **al Coda**.
 

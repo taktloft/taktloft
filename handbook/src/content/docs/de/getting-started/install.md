@@ -56,7 +56,7 @@ Schreib [deinen ersten Song](/de/getting-started/first-song/). Später kannst du
 Wenn es eine neue Version gibt, erscheint oben rechts **Update verfügbar**.
 
 1. Klicke auf **Update verfügbar** und dann auf **Update herunterladen**. Du kannst solange weiterarbeiten.
-2. Warte auf den Download. Wenn du das Fenster geschlossen hast, öffnest du es oben rechts mit **Zum Aktualisieren
+2. Warte, bis der Download fertig ist. Wenn du das Fenster geschlossen hast, öffnest du es oben rechts mit **Zum Aktualisieren
    neu starten** wieder.
 3. Klicke im Fenster auf **Jetzt neu starten** oder **Neu starten und … Songs wieder öffnen**. In der neuen Version
    sind deine Songs wieder offen, auch mit Änderungen, die du nicht gespeichert hast.
@@ -78,7 +78,7 @@ Fehlern. Wenn du es wieder ausschaltest, behältst du deine Version bis zur näc
   Taktloft.
 - **Linux:** Gib `sudo apt remove taktloft` ein oder lösche das AppImage.
 
-Unter Windows wirst du gefragt, ob auch die Daten von Taktloft weg sollen. Das sind zum Beispiel die Liste der letzten
+Unter Windows fragt dich das Deinstallationsprogramm, ob auch die Daten von Taktloft weg sollen. Das sind zum Beispiel die Liste der letzten
 Songs und Änderungen, die du nicht gespeichert hast. Deine Songdateien bleiben.
 
 [Kostenlose Instrumente](/de/how-to/install-free-instruments/), die du mit Taktloft heruntergeladen hast, bleiben auf
@@ -98,7 +98,7 @@ Unter Windows hängst du `--report sounds.txt` an und öffnest danach die Datei 
 ### Es knackst
 
 Wähle in den [Einstellungen](/de/getting-started/settings/#audio) eine größere **Puffergröße**. Unter Linux prüfst du
-außerdem, ob das Paket `rtkit` installiert ist. Damit kommt Taktloft vor anderen Programmen dran.
+außerdem, ob das Paket `rtkit` installiert ist. Damit bekommt Taktloft Vorrang vor anderen Programmen.
 
 ### Unter Linux ist die Partitur leer oder langsam
 
@@ -111,7 +111,7 @@ MESA_LOADER_DRIVER_OVERRIDE=llvmpipe taktloft-desktop
 
 ### Etwas anderes
 
-[Schreib uns auf GitHub](https://github.com/taktloft/taktloft/issues). Beschreibe, was du gemacht hast, was du erwartet
+[Öffne ein Issue auf GitHub](https://github.com/taktloft/taktloft/issues). Beschreibe, was du gemacht hast, was du erwartet
 hast und was passiert ist.
 
 ## Einen Download prüfen

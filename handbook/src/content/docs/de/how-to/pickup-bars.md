@@ -20,10 +20,10 @@ Für einen vollen Takt nimm das Häkchen bei **Auftakt** wieder weg.
 
 ## So wird es gespielt
 
-Der Auftakt ist das Ende eines Takts. Im 4/4-Takt ist ein Auftakt mit einer Viertel die 4. Der Vorzähler zählt also
+Der Auftakt ist das Ende eines Takts. Im 4/4-Takt liegt ein Auftakt von einer Viertel auf der 4. Der Vorzähler zählt also
 „1 2 3 4 1 2 3“.
 
-Wenn sich der Song von vorn wiederholt, spielt auch der Auftakt noch einmal. Soll er wegbleiben, setz einen
+Wenn sich der Song von vorn wiederholt, erklingt auch der Auftakt noch einmal. Wenn er wegbleiben soll, setz einen
 [Wiederholungsanfang](/de/how-to/repeats-and-jumps/) in Takt 1.
 
 ## Andere Programme

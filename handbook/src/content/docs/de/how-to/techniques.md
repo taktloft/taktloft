@@ -50,4 +50,4 @@ weiter, die der neue Akkord nicht braucht. So stoppst du sie:
 2. Klicke in der Gruppe **Spieltechnik** auf **▾** und wähle **Let Ring beenden** (<kbd>Umschalt</kbd>+<kbd>I</kbd>). Die Noten
    von vorher hören auf, wenn dieser Schlag anfängt.
 
-Wähle es noch einmal, um das Zeichen zu löschen. Es funktioniert auch auf einer Pause.
+Um das Zeichen zu löschen, wähle **Let Ring beenden** noch einmal. Es funktioniert auch auf einer Pause.
