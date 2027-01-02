@@ -7,20 +7,23 @@
 //  - Commands, with their keys (keymap.json and the message catalog);
 //  - Settings of the Edit panel (where they are: "Edit › Bar") and of Page and style, and Preferences (the settings
 //    panel, from settings/settings.tsx);
-//  - Panels, with their keys; tracks.
-// A prefix narrows it: ">" commands, "@" settings and preferences, ":" go to, "#" tracks; the
+//  - Panels, with their keys; tracks;
+//  - Handbook pages and their sections (handbook.ts, #990): Enter opens one in the browser.
+// A prefix narrows it: ">" commands, "@" settings and preferences, ":" go to, "#" tracks, "?"
+// the handbook; the
 // chips under the field do the same. ↑/↓ choose, Tab and Shift+Tab jump between the groups,
 // Enter does it, Esc closes and gives the focus back. Without a query it shows what was chosen
 // lately, the panels and the prefixes. Synonyms in the catalog ("swing" finds Groove) work in
-// English and German. Handbook pages come once the handbook has an address.
+// English and German.
 
 import "./search.css";
 import { createEffect, createMemo, createSignal, For, type JSX, on, Show } from "solid-js";
 import { render } from "solid-js/web";
 import type { LyricText } from "../bridge/api";
 import type { AppStore } from "../app/store";
+import { openHandbook } from "../help";
 import { Icon } from "../icon";
-import { m } from "../i18n";
+import { m, runningLanguage } from "../i18n";
 import { type EditTab, showEditTab } from "../app/edit-tab";
 import type { SectionInfo } from "../bridge/protocol";
 import { SETTING_GROUPS, SETTING_TOPICS, settingShown, SETTINGS } from "../app/settings";
@@ -28,8 +31,9 @@ import { openPageStyle, STYLE_GROUPS, subjectTitle } from "../app/stylesheet";
 import { panelDefinitions } from "../shell/registry";
 import { commandName, matchesCommand, shortcutCommands, shortcutLabel } from "../shortcuts";
 import { barIndex, barNumber } from "../barnumbers";
+import { HANDBOOK_ONLY, type HandbookIndex, pageEntries, sectionEntries, wholeWordPoints } from "./handbook";
 
-export type SearchGroup = "recent" | "goto" | "lyrics" | "commands" | "settings" | "preferences" | "panels" | "tracks";
+export type SearchGroup = "recent" | "goto" | "lyrics" | "commands" | "settings" | "preferences" | "panels" | "tracks" | "handbook";
 
 export interface SearchResult {
   /** Stable (the recent list keeps it): group and what it stands for. */
@@ -40,6 +44,8 @@ export interface SearchResult {
   detail?: string;
   /** The keys, for commands and panels. */
   keys?: string;
+  /** Opens something outside the app: the focus stays where it was. */
+  external?: boolean;
   /** What the query is matched against (lower case): the label, synonyms, the detail. */
   terms: string;
   run: () => void;
@@ -289,6 +295,21 @@ function trackResults(hooks: SearchHooks): SearchResult[] {
   });
 }
 
+/** The handbook's pages, then its sections (all of them without words, for the recent list). */
+function handbookResults(index: HandbookIndex | null, words: string[]): SearchResult[] {
+  if (!index) return [];
+  const language = runningLanguage();
+  return [...pageEntries(index, language), ...sectionEntries(index, language, words)].map((entry) => ({
+    key: `handbook:${entry.page}`,
+    group: "handbook" as const,
+    label: entry.label,
+    detail: entry.detail,
+    terms: entry.terms,
+    external: true,
+    run: () => openHandbook(entry.page),
+  }));
+}
+
 function sectionResults(hooks: SearchHooks): SearchResult[] {
   return hooks.sections().map((section) => {
     const label = [section.letter, section.name].filter((p) => p !== "").join(" ") || m.inspectorSection();
@@ -350,7 +371,7 @@ function score(result: SearchResult, words: string[]): number {
     else if (label.split(/[\s/–-]+/).some((w) => w.startsWith(word))) points += 2;
     else if (label.includes(word)) points += 1;
   }
-  return points;
+  return result.group === "handbook" ? points + wholeWordPoints(label, words) : points;
 }
 
 const PREFIXES: Record<string, SearchGroup[]> = {
@@ -358,9 +379,10 @@ const PREFIXES: Record<string, SearchGroup[]> = {
   "@": ["settings", "preferences"],
   ":": ["goto", "lyrics"],
   "#": ["tracks"],
+  "?": ["handbook"],
 };
 
-const GROUP_ORDER: SearchGroup[] = ["recent", "goto", "lyrics", "commands", "settings", "preferences", "panels", "tracks"];
+const GROUP_ORDER: SearchGroup[] = ["recent", "goto", "lyrics", "commands", "settings", "preferences", "panels", "tracks", "handbook"];
 
 const groupTitle = (group: SearchGroup): string =>
   ({
@@ -372,6 +394,7 @@ const groupTitle = (group: SearchGroup): string =>
     preferences: m.searchGroupPreferences(),
     panels: m.searchGroupPanels(),
     tracks: m.searchGroupTracks(),
+    handbook: m.searchGroupHandbook(),
   })[group];
 
 /** Splits "@ bend" into the prefix's groups and the words. */
@@ -383,11 +406,13 @@ function parse(query: string): { groups: SearchGroup[] | null; words: string[]; 
   return { groups: prefix ?? null, words, rest };
 }
 
-/** The results for a query, grouped and in order (at most `perGroup` per group). */
+/** The results for a query, grouped and in order (at most `perGroup` per group, more of the
+ *  handbook's when `?` narrows to it). */
 export function searchResults(
   hooks: SearchHooks,
   query: string,
   lyrics: LyricText[],
+  handbook: HandbookIndex | null = null,
   perGroup = 6,
 ): SearchResult[] {
   const { groups, words, rest } = parse(query);
@@ -397,6 +422,7 @@ export function searchResults(
     ...settingResults(hooks),
     ...panelResults(hooks),
     ...trackResults(hooks),
+    ...handbookResults(handbook, words),
   ];
   if (words.length === 0) {
     if (groups) return all.filter((r) => groups.includes(r.group)).slice(0, perGroup * 3);
@@ -419,7 +445,8 @@ export function searchResults(
   const out: SearchResult[] = [];
   for (const group of GROUP_ORDER) {
     if (!allowed.includes(group)) continue;
-    out.push(...found.filter((r) => r.group === group).slice(0, perGroup));
+    const most = group === "handbook" && groups ? HANDBOOK_ONLY : perGroup;
+    out.push(...found.filter((r) => r.group === group).slice(0, most));
   }
   return out;
 }
@@ -456,9 +483,10 @@ const CHIPS: Array<{ prefix: string; label: () => string }> = [
   { prefix: "@", label: () => m.searchGroupSettings() },
   { prefix: ":", label: () => m.searchGroupGoTo() },
   { prefix: "#", label: () => m.searchGroupTracks() },
+  { prefix: "?", label: () => m.searchGroupHandbook() },
 ];
 
-function SearchDialog(props: { hooks: SearchHooks; initial: string; close: (run?: () => void) => void }): JSX.Element {
+function SearchDialog(props: { hooks: SearchHooks; initial: string; close: (run?: () => void, external?: boolean) => void }): JSX.Element {
   const [query, setQuery] = createSignal(props.initial);
   const [active, setActive] = createSignal(0);
   const [lyrics, setLyrics] = createSignal<LyricText[]>([]);
@@ -466,7 +494,12 @@ function SearchDialog(props: { hooks: SearchHooks; initial: string; close: (run?
     .lyrics()
     .then(setLyrics)
     .catch(() => setLyrics([]));
-  const results = createMemo(() => searchResults(props.hooks, query(), lyrics()));
+  // A chunk of its own, loaded when the search opens first; without it, no handbook group.
+  const [handbook, setHandbook] = createSignal<HandbookIndex | null>(null);
+  import("virtual:handbook-index")
+    .then((module) => setHandbook(() => module.default))
+    .catch((error: unknown) => console.warn("handbook index:", error));
+  const results = createMemo(() => searchResults(props.hooks, query(), lyrics(), handbook()));
   const words = () => parse(query()).words;
   createEffect(on(query, () => setActive(0)));
   let input!: HTMLInputElement;
@@ -476,7 +509,7 @@ function SearchDialog(props: { hooks: SearchHooks; initial: string; close: (run?
     const result = results()[index];
     if (!result) return;
     remember(result.key);
-    props.close(result.run);
+    props.close(result.run, result.external);
   };
   const move = (to: number) => {
     const count = results().length;
@@ -636,12 +669,12 @@ export function installSearch(button: HTMLElement, hooks: SearchHooks): SearchCo
   document.body.append(host);
   const [openWith, setOpenWith] = createSignal<string | null>(null);
   let back: HTMLElement | null = null;
-  const close = (run?: () => void) => {
+  const close = (run?: () => void, external = false) => {
     setOpenWith(null);
     const target = back;
     back = null;
-    if (run) run();
-    else target?.focus();
+    if (!run || external) target?.focus();
+    run?.();
   };
   const control: SearchControl = {
     open(query = "") {

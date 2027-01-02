@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The search (issue #99): Ctrl+K and the title bar open it; bars, sections and lyrics to go to,
-// commands with their keys, settings of the Edit panel and the preferences, panels and tracks;
-// the prefixes; Enter does it; Esc gives the focus back; the recent list. Needs
+// commands with their keys, settings of the Edit panel and the preferences, panels, tracks and
+// handbook pages (#990); the prefixes; Enter does it; Esc gives the focus back; the recent list. Needs
 // `tools/devserver` with the demo song.
 //
 //   node scripts/search.mjs [URL]
@@ -20,6 +20,12 @@ await context.addInitScript(() => {
     localStorage.clear();
     sessionStorage.setItem("search-test", "1");
   }
+  // What the handbook's results open, instead of opening it.
+  window.__opened = [];
+  window.open = (...args) => {
+    window.__opened.push(args[0]);
+    return null;
+  };
 });
 const page = await context.newPage();
 const errors = [];
@@ -167,12 +173,60 @@ check((await groups())[0] === "Recent" && recent[0] === "track:2", "without a qu
 check((await groups()).includes("Panels"), "and the panels");
 await page.keyboard.press("Escape");
 
+// Handbook pages and their sections (#990), from the app's own index.
+const outside = [];
+page.on("request", (r) => {
+  if (!r.url().startsWith(new URL(url).origin) && r.url().startsWith("http")) outside.push(r.url());
+});
+await open("copy lyrics");
+check((await groups()).includes("Handbook"), "a section's heading finds it, in a Handbook group", await groups());
+const section = "handbook:how-to/lyrics#copy-lyrics";
+check((await results()).includes(section), "with its page and anchor", await results());
+await page.click(`.search-result[data-key="${section}"]`);
+const opened = () => page.evaluate(() => window.__opened);
+check(
+  (await opened()).join() === "https://docs.taktloft.com/next/how-to/lyrics/#copy-lyrics",
+  "choosing it opens that section of the handbook",
+  await opened(),
+);
+check(await page.evaluate(() => document.activeElement?.id === "score"), "and the focus stays where it was");
+await open("?");
+check(
+  (await results()).length > 0 && (await results()).every((k) => k.startsWith("handbook:")),
+  "? lists handbook pages only",
+  await results(),
+);
+await page.keyboard.type("copy");
+await page.waitForTimeout(100);
+check((await results()).length > 6 && (await results()).includes(section), "? shows more than six matches", await results());
+await page.fill("#search-input", "?write lyrics");
+await page.waitForTimeout(100);
+check((await results())[0] === "handbook:how-to/lyrics", "? finds a page by its title", await results());
+await page.keyboard.press("Enter");
+check((await opened()).at(-1) === "https://docs.taktloft.com/next/how-to/lyrics/", "Enter opens it", await opened());
+check(outside.length === 0, "the results came without a request to another server", outside);
+
 // The chips set the prefix.
 await page.click("#search-open");
 await page.locator("#search-input").waitFor();
 await page.click('.search-chips button:has-text("Tracks")');
 check((await page.inputValue("#search-input")) === "#", "a chip puts its prefix into the field");
+await page.click('.search-chips button:has-text("Handbook")');
+check((await page.inputValue("#search-input")) === "?", "the Handbook chip narrows to the handbook");
 await page.keyboard.press("Escape");
+
+// In German: the German headings, and the German page.
+await page.evaluate(() => localStorage.setItem("language", "de"));
+await page.reload();
+await page.waitForFunction(() => window.taktloft?.ready && window.taktloft.view.allColumnsAt > 0, null, { timeout: 60000 });
+await open("?songtext kopieren");
+check((await groups()).join() === "Handbuch", "in German the group is Handbuch", await groups());
+await page.keyboard.press("Enter");
+check(
+  (await opened()).join() === "https://docs.taktloft.com/next/de/how-to/lyrics/#songtext-kopieren",
+  "and opens the German section",
+  await opened(),
+);
 
 check(errors.length === 0, `no errors on the page${errors.length ? `: ${errors.join("; ")}` : ""}`);
 await browser.close();

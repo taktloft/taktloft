@@ -3,13 +3,15 @@
 
 import { defineConfig } from "vite";
 import solid from "vite-plugin-solid";
+import { handbookIndexPlugin } from "./plugins/handbook-index.mjs";
 
 // The UI is a static bundle: the Tauri app embeds `dist/`, and `tools/devserver` serves it
 // to a browser. Relative paths, so both work.
 export default defineConfig({
   base: "./",
   // Solid compiles JSX into direct DOM updates; only the panels use it (plan §8).
-  plugins: [solid()],
+  // The handbook's index for the search (#990) is read from ../handbook.
+  plugins: [solid(), handbookIndexPlugin()],
   clearScreen: false,
   build: {
     target: "es2022",

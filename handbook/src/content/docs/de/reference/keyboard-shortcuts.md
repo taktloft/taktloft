@@ -174,7 +174,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Umschalt</kbd>+<kbd>F2</kbd> | Den Reiter Takt des Bereichs Bearbeiten zeigen ([Mehr](/de/getting-started/inspector/)) |
 | <kbd>Umschalt</kbd>+<kbd>F3</kbd> | Den Reiter Spur des Bereichs Bearbeiten zeigen ([Mehr](/de/getting-started/inspector/)) |
 | <kbd>Umschalt</kbd>+<kbd>F4</kbd> | Den Reiter Song des Bereichs Bearbeiten zeigen ([Mehr](/de/getting-started/inspector/)) |
-| <kbd>Strg</kbd>+<kbd>K</kbd> | Befehle, Einstellungen, Takte, Abschnitte, Spuren und Songtext durchsuchen ([Mehr](/de/getting-started/search/)) |
+| <kbd>Strg</kbd>+<kbd>K</kbd> | Befehle, Einstellungen, Takte, Abschnitte, Spuren, Songtext und Handbuch durchsuchen ([Mehr](/de/getting-started/search/)) |
 | <kbd>F7</kbd> | Zwischen der Desk-Ansicht und der Fokus-Ansicht wechseln ([Mehr](/de/getting-started/panels/)) |
 | <kbd>Strg</kbd>+<kbd>F6</kbd> | Den Fokus zum nächsten Bereich verschieben, die Partitur eingeschlossen ([Mehr](/de/getting-started/panels/)) |
 | <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>F6</kbd> | Den Fokus zum vorigen Bereich verschieben ([Mehr](/de/getting-started/panels/)) |
