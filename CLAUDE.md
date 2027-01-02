@@ -236,9 +236,7 @@ feature. Details in `docs/PLAN.md` §18.1.
   correct every place.
   - The German page is written from the finished English one, not translated word by word. Then
     `cargo run -p docgen -- mark <page>` records which English version it follows, and
-    `docgen check` lists pages that are missing or behind.
-  - Until #944 closes, the German pages are being written new: a feature changes the English page
-    only, unless its German page is already rewritten.
+    `docgen check` fails on pages that are missing or behind.
   - *Developers* pages are in English only and have rules of their own in the skill (#952).
 - **App texts:** every user-visible string goes through the message catalog (`ui/messages/`,
   Paraglide), in English and German, in the same pull request. The handbook names things exactly
@@ -307,7 +305,7 @@ gets a row here. `guard` is the merge guard (`scripts/mergeguard.mjs`), `check` 
 | Pull request closes an issue that has a "Done when" | guard |
 | `owner-approved` for risky paths, `unsafe`, over 800 lines | guard; `unsafe.yml` (#683) |
 | Sign-off and author are the operator, not the agent | guard; DCO app (trailer present) |
-| German pages and app texts complete and up to date | check `docgen` (lists gaps; fails on them from #944 on) |
+| German pages and app texts complete and up to date | check `docgen` (#944) |
 | Only through pull requests, squash, no force-push to `main` | ruleset "Protect main" |
 | No corpus file names in changes (local only) | check `corpusnames` |
 | SPDX lines | check `reuse` |

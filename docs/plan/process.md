@@ -146,10 +146,10 @@ pricing and sign-up pages are on the service's own site.
 
 **Languages:** **0.1.0 ships in English and German**, app and handbook (owner, 2027-01-01, #941). Every UI string goes through Paraglide (`ui/messages/<locale>.json`); Rust reports
 what happened and the UI words it; numbers and dates follow the locale; layouts leave room for
-German. **A change updates both languages in the same pull request**, as soon as the German
-handbook is written new (#944). German is written from the finished English page, not translated
-word by word. Each German page records the English version it follows (`source:`), and `docgen
-check` lists those behind. The *Developers* pages are in English only (#952).
+German. **A change updates both languages in the same pull request.** German is written from the
+finished English page, not translated word by word. Each German page records the English version it
+follows (`source:`), and `docgen check` fails on those behind. The *Developers* pages are in English
+only (#952).
 
 **CI checks:**
 1. The handbook builds with links and anchors checked (`starlight-links-validator`); lychee
@@ -159,8 +159,8 @@ check` lists those behind. The *Developers* pages are in English only (#952).
 4. Docs trailer: a change to user-facing code without `handbook/` changes needs
    `Docs: none needed (<reason>)` (`docgen trailers`). ✔
 5. Example songs in `handbook/examples/` open in tests (#257).
-6. Translations: `docgen check` lists gaps; `--strict` fails on them (on every pull request from
-   #944 on). ✔
+6. Translations: `docgen check` fails on a German page that is missing or behind, and on an app
+   text without German (#944). ✔
 7. Demo-song screenshots (`ui/scripts/screenshots.mjs`), prose linter (`scripts/prose.mjs` measures
    pages; not in CI, #257).
 
