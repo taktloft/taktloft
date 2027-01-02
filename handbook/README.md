@@ -161,6 +161,16 @@ check relative links.
 HANDBOOK_BASE=/next ./build.sh handbook
 ```
 
+The installation page links to the installers of its release (#958). Its version comes from
+`HANDBOOK_VERSION`, which `scripts/package-handbook.sh` sets. The page writes file names as
+`Taktloft_…_amd64.deb`, and the build puts the version in (`src/plugins/installer-names.mjs`).
+A build without a version, such as `/next/`, links to the page with all releases, and the browser
+fills in the version that `/versions.json` names. To see the page as a release has it:
+
+```bash
+HANDBOOK_VERSION=0.1.0 ./build.sh handbook
+```
+
 `scripts/package-handbook.sh <tag> <prerelease|stable>` builds the handbook of a release for its
 folder (and, for a stable release, once more for the root) and packs both with a `manifest.json`
 into `handbook-v<version>.zip`. The release workflow attaches that file to every release, a

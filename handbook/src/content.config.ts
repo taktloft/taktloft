@@ -20,7 +20,25 @@ const versionTexts = z.object({
   "version.banner.link": z.string(),
 });
 
+// The texts of the installation page's downloads (#958); `{version}` as above.
+const installTexts = z.object({
+  "install.systems": z.string(),
+  "install.choose": z.string(),
+  "install.linux": z.string(),
+  "install.linux.deb": z.string(),
+  "install.linux.other": z.string(),
+  "install.button.windows": z.string(),
+  "install.button.deb": z.string(),
+  "install.button.appimage": z.string(),
+  "install.link.windows": z.string(),
+  "install.link.deb": z.string(),
+  "install.link.appimage": z.string(),
+  "install.version": z.string(),
+  "install.all": z.string(),
+  "install.checksums": z.string(),
+});
+
 export const collections = {
   docs: defineCollection({ loader: docsLoader(), schema: docsSchema() }),
-  i18n: defineCollection({ loader: i18nLoader(), schema: i18nSchema({ extend: versionTexts.partial() }) }),
+  i18n: defineCollection({ loader: i18nLoader(), schema: i18nSchema({ extend: versionTexts.extend(installTexts.shape).partial() }) }),
 };

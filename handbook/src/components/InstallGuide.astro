@@ -1,0 +1,263 @@
+---
+// SPDX-FileCopyrightText: 2027 Taktloft contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The installation steps for the reader's own system (#958). The page writes one
+// `<section data-system="…">` per system, the Linux one with a `<div data-linux="…">` per
+// package. Without JavaScript they all show, one below the other, with their headings. The
+// script turns them into tabs and opens the one for the reader's system. Nothing is sent
+// anywhere. A link to a heading inside opens its tab.
+import Download from "./Download.astro";
+
+interface Props {
+  /** The anchor of the page's section on checksums. */
+  checksums: string;
+}
+const t = Astro.locals.t;
+const version = process.env.HANDBOOK_VERSION;
+---
+
+<install-guide data-version={version}>
+  <div class="tabs" role="tablist" aria-label={t("install.systems")} hidden>
+    <button type="button" role="tab" data-tab="windows">Windows</button>
+    <button type="button" role="tab" data-tab="linux">Linux</button>
+    <button type="button" role="tab" data-tab="macos">macOS</button>
+  </div>
+  <div class="steps">
+    <p data-choose hidden>{t("install.choose")}</p>
+    <div class="packages" role="group" aria-label={t("install.linux")} hidden>
+      <span aria-hidden="true">{t("install.linux")}</span>
+      <span class="choice">
+        <button type="button" data-package="deb">{t("install.linux.deb")}</button>
+        <button type="button" data-package="appimage">{t("install.linux.other")}</button>
+      </span>
+    </div>
+    <slot />
+  </div>
+  <p class="all">
+    <span data-version-text data-template={t("install.version")} hidden={!version}
+      >{version && t("install.version").replace("{version}", version)}</span
+    >
+    {" "}{t("install.all")}{" "}
+    <Download file="windows" link /> · <Download file="deb" link /> · <Download file="appimage" link />{" · "}
+    <a href={Astro.props.checksums}>{t("install.checksums")}</a>
+  </p>
+</install-guide>
+
+<script>
+  import { detectSystem, downloadUrl, fileName, fillVersion, offeredVersion } from "../lib/downloads.mjs";
+  import { loadVersions } from "../lib/versions.mjs";
+
+  // The build had no version (`/next/`): put the offered one into the links, the names and the
+  // commands of the whole page, also what their copy buttons copy.
+  function fillPage(guide: HTMLElement, version: string) {
+    for (const link of document.querySelectorAll<HTMLAnchorElement>("a[data-download]")) {
+      const file = link.dataset.download ?? "";
+      link.href = downloadUrl(file, version) + (link.dataset.checksum === undefined ? "" : ".sha256");
+      const name = link.querySelector("[data-file-name]");
+      if (name) name.textContent = fileName(file, version);
+    }
+    for (const code of document.querySelectorAll("main code")) {
+      const texts = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
+      while (texts.nextNode()) {
+        const node = texts.currentNode;
+        node.nodeValue = fillVersion(node.nodeValue ?? "", version);
+      }
+    }
+    for (const button of document.querySelectorAll<HTMLElement>("main button[data-code]")) {
+      button.dataset.code = fillVersion(button.dataset.code ?? "", version);
+    }
+    const text = guide.querySelector<HTMLElement>("[data-version-text]");
+    if (text) {
+      text.textContent = (text.dataset.template ?? "").replace("{version}", version);
+      text.hidden = false;
+    }
+  }
+
+  class InstallGuide extends HTMLElement {
+    connectedCallback() {
+      const all = <T extends HTMLElement>(selector: string) => [...this.querySelectorAll<T>(selector)];
+      const tabs = all<HTMLButtonElement>("[data-tab]");
+      const sections = all("[data-system]");
+      const packageButtons = all<HTMLButtonElement>("[data-package]");
+      const packages = all("[data-linux]");
+      const choose = this.querySelector<HTMLElement>("[data-choose]")!;
+      const packageChoice = this.querySelector<HTMLElement>(".packages")!;
+
+      const show = (system: string | null) => {
+        for (const [i, tab] of tabs.entries()) {
+          const on = tab.dataset.tab === system;
+          tab.setAttribute("aria-selected", String(on));
+          tab.tabIndex = on || (!system && i === 0) ? 0 : -1;
+        }
+        for (const section of sections) section.hidden = section.dataset.system !== system;
+        choose.hidden = system !== null;
+        packageChoice.hidden = system !== "linux";
+      };
+      const showPackage = (name: string) => {
+        for (const button of packageButtons) {
+          button.setAttribute("aria-pressed", String(button.dataset.package === name));
+        }
+        for (const part of packages) part.hidden = part.dataset.linux !== name;
+      };
+      // Opens what a link's anchor points to; false if that isn't in here.
+      const open = (hash: string) => {
+        const target = hash.length > 1 && document.getElementById(decodeURIComponent(hash.slice(1)));
+        const section = target && this.contains(target) && target.closest<HTMLElement>("[data-system]");
+        if (!section) return false;
+        show(section.dataset.system ?? null);
+        const part = target.closest<HTMLElement>("[data-linux]");
+        if (part) showPackage(part.dataset.linux ?? "");
+        this.scrollIntoView();
+        return true;
+      };
+
+      for (const section of sections) {
+        const tab = tabs.find((t) => t.dataset.tab === section.dataset.system);
+        if (!tab) continue;
+        section.id ||= `steps-${section.dataset.system}`;
+        tab.id = `tab-${section.dataset.system}`;
+        tab.setAttribute("aria-controls", section.id);
+        section.setAttribute("role", "tabpanel");
+        section.setAttribute("aria-labelledby", tab.id);
+      }
+      for (const tab of tabs) tab.addEventListener("click", () => show(tab.dataset.tab ?? null));
+      this.querySelector(".tabs")?.addEventListener("keydown", (event) => {
+        const { key } = event as KeyboardEvent;
+        const at = tabs.indexOf(event.target as HTMLButtonElement);
+        const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 }[key];
+        if (at < 0 || to === undefined) return;
+        event.preventDefault();
+        const tab = tabs[(to + tabs.length) % tabs.length];
+        show(tab?.dataset.tab ?? null);
+        tab?.focus();
+      });
+      for (const button of packageButtons) {
+        button.addEventListener("click", () => showPackage(button.dataset.package ?? ""));
+      }
+      addEventListener("hashchange", () => open(location.hash));
+      // A link to the anchor that is in the address already changes no hash.
+      document.addEventListener("click", (event) => {
+        const link = (event.target as Element).closest?.<HTMLAnchorElement>("a[href*='#']");
+        if (link && link.hash === location.hash && link.pathname === location.pathname) open(link.hash);
+      });
+
+      this.querySelector<HTMLElement>(".tabs")!.hidden = false;
+      this.dataset.ready = "";
+      showPackage("deb");
+      if (!open(location.hash)) show(detectSystem(navigator as Parameters<typeof detectSystem>[0]));
+
+      if (!this.dataset.version) {
+        loadVersions().then((versions) => {
+          const version = offeredVersion(versions);
+          if (version) fillPage(this, version);
+        });
+      }
+    }
+  }
+  customElements.define("install-guide", InstallGuide);
+</script>
+
+<style is:global>
+  install-guide {
+    display: block;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.75rem;
+  }
+  install-guide [hidden] {
+    display: none !important;
+  }
+  /* Until the script has chosen a tab, don't flash the steps of every system. */
+  @media (scripting: enabled) {
+    install-guide:not([data-ready]) [data-system] {
+      display: none;
+    }
+  }
+  /* The tabs say what these headings say; links and screen readers still find them. */
+  install-guide[data-ready] .sl-heading-wrapper {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  install-guide .tabs,
+  install-guide .steps,
+  install-guide .all,
+  install-guide .tabs button,
+  install-guide .packages *,
+  install-guide[data-ready] [data-system],
+  install-guide[data-ready] [data-linux],
+  install-guide li > p,
+  install-guide[data-ready] section > .sl-heading-wrapper + *,
+  install-guide[data-ready] [data-linux] > .sl-heading-wrapper + * {
+    margin: 0 !important;
+  }
+  install-guide li + li {
+    margin-top: 0.5rem !important;
+  }
+  install-guide .tabs {
+    display: flex;
+    border-bottom: 1px solid var(--sl-color-gray-5);
+  }
+  install-guide button[role="tab"] {
+    flex: 1;
+    padding: 0.75rem 0.25rem;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    background: none;
+    color: var(--sl-color-gray-2);
+    font: inherit;
+    cursor: pointer;
+  }
+  install-guide button[role="tab"]:hover {
+    color: var(--sl-color-white);
+  }
+  install-guide button[role="tab"][aria-selected="true"] {
+    border-bottom-color: var(--sl-color-accent);
+    color: var(--sl-color-white);
+    font-weight: 600;
+  }
+  install-guide .steps {
+    padding: 1rem 1.25rem;
+  }
+  install-guide .packages {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1rem !important;
+  }
+  install-guide .choice {
+    display: inline-flex;
+    flex-wrap: wrap;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.5rem;
+    overflow: hidden;
+  }
+  install-guide .choice button {
+    flex: 1 0 auto;
+    padding: 0.35rem 0.7rem;
+    border: 0;
+    background: none;
+    color: var(--sl-color-gray-2);
+    font: inherit;
+    font-size: var(--sl-text-sm);
+    cursor: pointer;
+  }
+  install-guide .choice button[aria-pressed="true"] {
+    background-color: var(--sl-color-accent-low);
+    color: var(--sl-color-accent-high);
+    font-weight: 600;
+  }
+  install-guide .choice button:focus-visible,
+  install-guide .tabs button:focus-visible {
+    outline-offset: -2px;
+  }
+  install-guide .all {
+    padding: 0.75rem 1.25rem;
+    border-top: 1px solid var(--sl-color-gray-5);
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-sm);
+  }
+</style>

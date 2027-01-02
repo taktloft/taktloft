@@ -1,0 +1,57 @@
+---
+// SPDX-FileCopyrightText: 2027 Taktloft contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// A download of the installation page (#958): a button, or with `link` a plain link, or with
+// `checksum` a link to the installer's checksum file. InstallGuide.astro's script fills in the
+// version where the build has none.
+import { downloadUrl, fileName } from "../lib/downloads.mjs";
+
+interface Props {
+  file: "windows" | "deb" | "appimage";
+  link?: boolean;
+  checksum?: boolean;
+}
+const { file, link = false, checksum = false } = Astro.props;
+const t = Astro.locals.t;
+const version = process.env.HANDBOOK_VERSION;
+const href = downloadUrl(file, version) + (checksum && version ? ".sha256" : "");
+const data = { "data-download": file, "data-checksum": checksum ? "" : undefined };
+---
+
+{
+  link || checksum ? (
+    <a href={href} {...data}>{t(`install.link.${file}`)}</a>
+  ) : (
+    <a class="download" href={href} {...data}>
+      <strong>{t(`install.button.${file}`)}</strong>
+      <span data-file-name>{fileName(file, version)}</span>
+    </a>
+  )
+}
+
+<style>
+  .download {
+    display: inline-flex;
+    flex-direction: column;
+    max-width: 100%;
+    margin-block: 0.25rem;
+    padding: 0.55rem 1rem;
+    border-radius: 0.5rem;
+    background-color: hsl(2, 70%, 45%);
+    color: #fff;
+    line-height: 1.5;
+    text-decoration: none;
+  }
+  .download:hover {
+    background-color: hsl(2, 70%, 38%);
+    color: #fff;
+  }
+  .download strong {
+    color: inherit;
+  }
+  .download span {
+    font-size: var(--sl-text-xs);
+    overflow-wrap: anywhere;
+  }
+</style>
