@@ -49,7 +49,7 @@ Wenn du mehrere Noten ausgewählt hast, bekommen alle dieses Bending. Zum Lösch
 |---|---|
 | <kbd>↑</kbd> <kbd>↓</kbd> | Verschiebt den Punkt einen Viertelton nach oben oder unten |
 | <kbd>←</kbd> <kbd>→</kbd> | Verschiebt den Punkt nach früher oder später |
-| <kbd>Bild auf</kbd> <kbd>Bild ab</kbd> | Geht zum Punkt davor oder danach |
+| <kbd>Bild ↑</kbd> <kbd>Bild ↓</kbd> | Geht zum Punkt davor oder danach |
 | <kbd>+</kbd> oder <kbd>Einfg</kbd> | Fügt einen Punkt hinzu |
 | <kbd>Entf</kbd> | Löscht den Punkt |
 | <kbd>Eingabe</kbd> | Übernimmt das Bending |

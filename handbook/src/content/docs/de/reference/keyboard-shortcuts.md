@@ -41,7 +41,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>→</kbd> | Auswahl bis zum Taktende, dann um einen Takt nach rechts erweitern ([Mehr](/de/how-to/copy-and-paste/)) |
 | <kbd>Strg</kbd>+<kbd>A</kbd> | Den ganzen Song auswählen, alle Notensysteme ([Mehr](/de/how-to/copy-and-paste/)) |
 | <kbd>Esc</kbd> | Auswahl aufheben ([Mehr](/de/how-to/copy-and-paste/)) |
-| <kbd>L</kbd> | Vom ersten bis zum letzten gewählten Ton wiederholen, sonst den ganzen Song; nochmal zum Beenden ([Mehr](/de/getting-started/play/)) |
+| <kbd>L</kbd> | Von der ersten bis zur letzten ausgewählten Note loopen, sonst den ganzen Song; nochmal beendet den Loop ([Mehr](/de/getting-started/play/)) |
 | <kbd>V</kbd> | Zwischen der waagerechten Zeile und der zuletzt benutzten Ansicht wechseln ([Mehr](/de/getting-started/views/)) |
 | – | Ansicht: waagerechte Zeile ([Mehr](/de/getting-started/views/)) |
 | – | Ansicht: fortlaufend ([Mehr](/de/getting-started/views/)) |
@@ -60,7 +60,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | – | Den Song als Datei für Guitar Pro 7 oder 8 speichern (.gp, experimentell) ([Mehr](/de/how-to/print-and-export/)) |
 | – | Den Song als MIDI-Datei speichern, etwa für eine DAW ([Mehr](/de/how-to/print-and-export/)) |
 | <kbd>Strg</kbd>+<kbd>E</kbd> | Den Song als Audio exportieren: WAV, FLAC, MP3 oder Ogg Vorbis, den ganzen Song oder einige Takte, den Mix oder eine Datei pro Spur ([Mehr](/de/how-to/export-audio/)) |
-| <kbd>Strg</kbd>+<kbd>N</kbd>, <kbd>Strg</kbd>+<kbd>T</kbd> | Einen neuen Song in einem neuen Tab beginnen ([Mehr](/de/how-to/several-songs/)) |
+| <kbd>Strg</kbd>+<kbd>N</kbd>, <kbd>Strg</kbd>+<kbd>T</kbd> | Einen neuen Song in einem neuen Reiter beginnen ([Mehr](/de/how-to/several-songs/)) |
 | <kbd>Strg</kbd>+<kbd>W</kbd>, <kbd>Strg</kbd>+<kbd>F4</kbd> | Den Song im Vordergrund schließen ([Mehr](/de/how-to/several-songs/)) |
 | <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>T</kbd> | Den zuletzt geschlossenen Song wieder öffnen ([Mehr](/de/how-to/several-songs/)) |
 | <kbd>Strg</kbd>+<kbd>Tab</kbd>, <kbd>Strg</kbd>+<kbd>Bild ↓</kbd> | Zum nächsten Song wechseln ([Mehr](/de/how-to/several-songs/)) |
@@ -152,7 +152,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Pos1</kbd>, <kbd>Ende</kbd> | Am Fader: +10 dB, oder minus unendlich ([Mehr](/de/getting-started/mixer/)) |
 | <kbd>Eingabe</kbd> | Auf der Pegelzahl: einen Pegel in Dezibel tippen; Eingabe übernimmt, Esc bricht ab ([Mehr](/de/getting-started/mixer/)) |
 | <kbd>←</kbd>, <kbd>→</kbd> | Am Pan-Regler: 5 % nach links oder rechts (Umschalt: 1 %); Entf zentriert ihn ([Mehr](/de/getting-started/mixer/)) |
-| <kbd>Eingabe</kbd> | Auf den Tasten M und S: Mute, Solo ([Mehr](/de/getting-started/mixer/)) |
+| <kbd>Eingabe</kbd> | Auf den Knöpfen M und S: Mute, Solo ([Mehr](/de/getting-started/mixer/)) |
 | <kbd>Esc</kbd> | Den Mixer verlassen und zurück zur Partitur gehen ([Mehr](/de/getting-started/mixer/)) |
 
 ## Bereiche
@@ -165,7 +165,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>F9</kbd>, <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>O</kbd> | Die Spurübersicht zeigen und fokussieren, oder ausblenden ([Mehr](/de/getting-started/panels/)) |
 | <kbd>Strg</kbd>+<kbd>,</kbd> | Die Einstellungen zeigen und fokussieren, oder ausblenden ([Mehr](/de/getting-started/settings/)) |
 | <kbd>F3</kbd>, <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>F</kbd> | Das Instrument (Griffbrett, Klaviatur oder Drumset) zeigen und fokussieren, oder ausblenden ([Mehr](/de/how-to/instrument-view/)) |
-| <kbd>F4</kbd>, <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>A</kbd> | Die Automationsspuren zeigen und fokussieren, oder ausblenden ([Mehr](/de/how-to/automation/)) |
+| <kbd>F4</kbd>, <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>A</kbd> | Die Automation zeigen und fokussieren, oder ausblenden ([Mehr](/de/how-to/automation/)) |
 | <kbd>F10</kbd>, <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>U</kbd> | Das Stimmgerät zeigen und fokussieren, oder ausblenden ([Mehr](/de/how-to/tune/)) |
 | <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>P</kbd> | Seite und Stil zeigen und den Fokus dorthin setzen, oder ausblenden ([Mehr](/de/how-to/stylesheet/)) |
 | <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>D</kbd> | Das Drum-Grid zeigen und fokussieren, oder ausblenden ([Mehr](/de/how-to/enter-drums/)) |
@@ -184,16 +184,16 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 
 | Tasten | Was sie tun |
 |---|---|
-| <kbd>Tab</kbd>, <kbd>Umschalt</kbd>+<kbd>Tab</kbd> | Zur nächsten oder vorigen Gruppe von Tasten gehen ([Mehr](/de/getting-started/inspector/)) |
-| <kbd>←</kbd>, <kbd>→</kbd>, <kbd>↑</kbd>, <kbd>↓</kbd>, <kbd>Pos1</kbd>, <kbd>Ende</kbd> | Zwischen den Tasten einer Gruppe wechseln ([Mehr](/de/getting-started/inspector/)) |
-| <kbd>Eingabe</kbd> | Die fokussierte Taste drücken ([Mehr](/de/getting-started/inspector/)) |
-| <kbd>Esc</kbd> | Die Tasten des Bereichs Bearbeiten verlassen und zurück zur Partitur gehen ([Mehr](/de/getting-started/inspector/)) |
+| <kbd>Tab</kbd>, <kbd>Umschalt</kbd>+<kbd>Tab</kbd> | Zur nächsten oder vorigen Gruppe von Knöpfen gehen ([Mehr](/de/getting-started/inspector/)) |
+| <kbd>←</kbd>, <kbd>→</kbd>, <kbd>↑</kbd>, <kbd>↓</kbd>, <kbd>Pos1</kbd>, <kbd>Ende</kbd> | Zwischen den Knöpfen einer Gruppe wechseln ([Mehr](/de/getting-started/inspector/)) |
+| <kbd>Eingabe</kbd> | Den fokussierten Knopf drücken ([Mehr](/de/getting-started/inspector/)) |
+| <kbd>Esc</kbd> | Die Knöpfe des Bereichs Bearbeiten verlassen und zurück zur Partitur gehen ([Mehr](/de/getting-started/inspector/)) |
 
 ## Im Drum-Grid
 
 | Tasten | Was sie tun |
 |---|---|
-| <kbd>←</kbd>, <kbd>→</kbd>, <kbd>↑</kbd>, <kbd>↓</kbd> | Zwischen den Feldern des Grids wechseln; auf dem Kopf einer Gruppe: ← klappt sie ein, → aus ([Mehr](/de/how-to/enter-drums/)) |
+| <kbd>←</kbd>, <kbd>→</kbd>, <kbd>↑</kbd>, <kbd>↓</kbd> | Zwischen den Kacheln des Grids wechseln; auf dem Kopf einer Gruppe: ← klappt sie ein, → aus ([Mehr](/de/how-to/enter-drums/)) |
 | <kbd>Eingabe</kbd> | Einen Hit setzen oder löschen, oder die Auswahl füllen; auf dem Kopf einer Gruppe: sie ein- oder ausklappen ([Mehr](/de/how-to/enter-drums/)) |
 | <kbd>Umschalt</kbd>+<kbd>Eingabe</kbd> | Hit mit Akzent, oder zurück zum normalen ([Mehr](/de/how-to/enter-drums/)) |
 | <kbd>Alt</kbd>+<kbd>Eingabe</kbd> | Ghost Note, oder zurück zum normalen Hit ([Mehr](/de/how-to/enter-drums/)) |
@@ -203,17 +203,17 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>N</kbd> | Einzeln: Ein Klick setzt einen Hit, Ziehen wählt aus ([Mehr](/de/how-to/enter-drums/)) |
 | <kbd>P</kbd> | Malen: Ziehen setzt einen Hit auf jede Linie, die es kreuzt ([Mehr](/de/how-to/enter-drums/)) |
 | <kbd>Alt</kbd>+<kbd>↑</kbd>, <kbd>Alt</kbd>+<kbd>↓</kbd> | Die fokussierte Zeile innerhalb ihrer Gruppe oder die fokussierte Gruppe nach oben oder unten verschieben ([Mehr](/de/how-to/drum-grid-lanes/)) |
-| <kbd>Alt</kbd>+<kbd>←</kbd>, <kbd>Alt</kbd>+<kbd>→</kbd>, <kbd>Alt</kbd>+<kbd>↑</kbd>, <kbd>Alt</kbd>+<kbd>↓</kbd> | Die ausgewählten Hits oder den fokussierten um eine Zeile oder ein Feld verschieben ([Mehr](/de/how-to/edit-drum-patterns/)) |
+| <kbd>Alt</kbd>+<kbd>←</kbd>, <kbd>Alt</kbd>+<kbd>→</kbd>, <kbd>Alt</kbd>+<kbd>↑</kbd>, <kbd>Alt</kbd>+<kbd>↓</kbd> | Die ausgewählten Hits oder den fokussierten um eine Zeile oder eine Kachel verschieben ([Mehr](/de/how-to/edit-drum-patterns/)) |
 | <kbd>Strg</kbd>+<kbd>D</kbd> | Die Auswahl direkt danach wiederholen ([Mehr](/de/how-to/edit-drum-patterns/)) |
-| <kbd>F</kbd> | Die Auswahl füllen: jedes Feld oder jedes 2., 3. oder 4. ([Mehr](/de/how-to/edit-drum-patterns/)) |
+| <kbd>F</kbd> | Die Auswahl füllen: jede Kachel oder jede 2., 3. oder 4. ([Mehr](/de/how-to/edit-drum-patterns/)) |
 | <kbd>D</kbd> | Den Lautstärkeverlauf der Auswahl formen ([Mehr](/de/how-to/edit-drum-patterns/)) |
-| <kbd>Strg</kbd>+<kbd>←</kbd>, <kbd>Strg</kbd>+<kbd>→</kbd>, <kbd>Strg</kbd>+<kbd>↑</kbd>, <kbd>Strg</kbd>+<kbd>↓</kbd> | Zur nächsten Kategorie oder zum nächsten Takt ([Mehr](/de/how-to/enter-drums/)) |
-| <kbd>C</kbd>, <kbd>R</kbd>, <kbd>H</kbd>, <kbd>J</kbd>, <kbd>U</kbd>, <kbd>I</kbd>, <kbd>O</kbd>, <kbd>S</kbd>, <kbd>K</kbd> | Einen Hit zur Zeit des fokussierten Felds setzen: Crash, Ride, Hi-Hat, offene Hi-Hat, Toms, Snare, Bassdrum ([Mehr](/de/how-to/enter-drums/)) |
-| <kbd>Umschalt</kbd>+<kbd>←</kbd>, <kbd>Umschalt</kbd>+<kbd>→</kbd>, <kbd>Umschalt</kbd>+<kbd>↑</kbd>, <kbd>Umschalt</kbd>+<kbd>↓</kbd> | Zellen auswählen ([Mehr](/de/how-to/edit-drum-patterns/)) |
+| <kbd>Strg</kbd>+<kbd>←</kbd>, <kbd>Strg</kbd>+<kbd>→</kbd>, <kbd>Strg</kbd>+<kbd>↑</kbd>, <kbd>Strg</kbd>+<kbd>↓</kbd> | Zur nächsten Gruppe oder zum nächsten Takt ([Mehr](/de/how-to/enter-drums/)) |
+| <kbd>C</kbd>, <kbd>R</kbd>, <kbd>H</kbd>, <kbd>J</kbd>, <kbd>U</kbd>, <kbd>I</kbd>, <kbd>O</kbd>, <kbd>S</kbd>, <kbd>K</kbd> | Einen Hit zur Zeit der fokussierten Kachel setzen: Crash, Ride, Hi-Hat, offene Hi-Hat, Toms, Snare, Bassdrum ([Mehr](/de/how-to/enter-drums/)) |
+| <kbd>Umschalt</kbd>+<kbd>←</kbd>, <kbd>Umschalt</kbd>+<kbd>→</kbd>, <kbd>Umschalt</kbd>+<kbd>↑</kbd>, <kbd>Umschalt</kbd>+<kbd>↓</kbd> | Kacheln auswählen ([Mehr](/de/how-to/edit-drum-patterns/)) |
 | <kbd>Strg</kbd>+<kbd>A</kbd> | Das ganze Grid auswählen ([Mehr](/de/how-to/edit-drum-patterns/)) |
 | <kbd>Strg</kbd>+<kbd>C</kbd> | Die ausgewählten Hits kopieren ([Mehr](/de/how-to/edit-drum-patterns/)) |
 | <kbd>Strg</kbd>+<kbd>X</kbd> | Die ausgewählten Hits ausschneiden ([Mehr](/de/how-to/edit-drum-patterns/)) |
-| <kbd>Strg</kbd>+<kbd>V</kbd> | Hits an der fokussierten Zelle einfügen ([Mehr](/de/how-to/edit-drum-patterns/)) |
+| <kbd>Strg</kbd>+<kbd>V</kbd> | Hits an der fokussierten Kachel einfügen ([Mehr](/de/how-to/edit-drum-patterns/)) |
 | <kbd>Entf</kbd>, <kbd>Rücktaste</kbd> | Die ausgewählten Hits löschen ([Mehr](/de/how-to/edit-drum-patterns/)) |
 | <kbd>Esc</kbd> | Das Drum-Grid verlassen und zurück zur Partitur gehen ([Mehr](/de/how-to/enter-drums/)) |
 | <kbd>T</kbd> | Den fokussierten oder gewählten Schlag in Achteltriolen teilen, oder zurück auf gerade ([Mehr](/de/how-to/enter-drums/)) |

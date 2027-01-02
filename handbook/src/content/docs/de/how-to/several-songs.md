@@ -29,8 +29,8 @@ geändert, nimmt dein Song seinen Platz ein.
 ## Zwischen Songs wechseln
 
 Klicke auf einen Reiter. Mit <kbd>Strg</kbd>+<kbd>Tab</kbd> gehst du zum nächsten, mit
-<kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>Tab</kbd> zum vorigen. <kbd>Strg</kbd>+<kbd>Bild ab</kbd> und
-<kbd>Strg</kbd>+<kbd>Bild auf</kbd> machen dasselbe.
+<kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>Tab</kbd> zum vorigen. <kbd>Strg</kbd>+<kbd>Bild ↓</kbd> und
+<kbd>Strg</kbd>+<kbd>Bild ↑</kbd> machen dasselbe.
 
 Beim Wechseln stoppt die Wiedergabe. Jeder Song behält seine eigene Ansicht, seinen Cursor, seinen Mixer, seine Sounds und
 seine Schritte zum Rückgängigmachen. Er kann auch seine eigene

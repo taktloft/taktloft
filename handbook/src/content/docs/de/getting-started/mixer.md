@@ -83,7 +83,7 @@ Mit <kbd>Tab</kbd> gehst du von Regler zu Regler, mit <kbd>Esc</kbd> zurück zur
 | --- | --- | --- |
 | <kbd>↑</kbd> <kbd>↓</kbd> | 0,5&nbsp;dB | 5&nbsp;% |
 | <kbd>Umschalt</kbd>+<kbd>↑</kbd> <kbd>↓</kbd> | 0,1&nbsp;dB | 1&nbsp;% |
-| <kbd>Bild auf</kbd> <kbd>Bild ab</kbd> | 3&nbsp;dB | |
+| <kbd>Bild ↑</kbd> <kbd>Bild ↓</kbd> | 3&nbsp;dB | |
 | <kbd>Pos1</kbd>, <kbd>Ende</kbd> | +10&nbsp;dB, Stille | |
 | <kbd>←</kbd> <kbd>→</kbd> | | Nach links oder rechts |
 | <kbd>Entf</kbd> | | Mitte |

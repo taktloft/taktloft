@@ -61,7 +61,7 @@ deutschen Workshops und DAW-Handbüchern? Dieses Wort nehmen wir.
 - Lange Ketten auflösen: „die Lautstärke der Spur“, nicht „Spurlautstärkeregler“.
 - Anführungszeichen „so“, Dezimalkomma, geschütztes Leerzeichen vor Einheiten (50&nbsp;%).
 - Tasten: <kbd>Strg</kbd>, <kbd>Umschalt</kbd>, <kbd>Alt</kbd>, <kbd>Entf</kbd>,
-  <kbd>Eingabe</kbd>, <kbd>Esc</kbd>, <kbd>Leertaste</kbd>, <kbd>Bild auf</kbd>, <kbd>Pos1</kbd>.
+  <kbd>Eingabe</kbd>, <kbd>Esc</kbd>, <kbd>Leertaste</kbd>, <kbd>Bild ↑</kbd>, <kbd>Pos1</kbd>.
 
 ## Beispiel
 

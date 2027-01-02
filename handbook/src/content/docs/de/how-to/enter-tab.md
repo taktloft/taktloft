@@ -106,7 +106,7 @@ Diese Tasten ändern den Takt in allen Spuren. Taktart und Tonart änderst du im
 |---|---|
 | Denselben Ton auf einer anderen Saite spielen | <kbd>Alt</kbd>+<kbd>↑</kbd> <kbd>↓</kbd> |
 | Einen Halbton höher oder tiefer | <kbd>Alt</kbd>+<kbd>Umschalt</kbd>+<kbd>↑</kbd> <kbd>↓</kbd> |
-| Eine Oktave höher oder tiefer | <kbd>Alt</kbd>+<kbd>Umschalt</kbd>+<kbd>Bild auf</kbd> <kbd>Bild ab</kbd> |
+| Eine Oktave höher oder tiefer | <kbd>Alt</kbd>+<kbd>Umschalt</kbd>+<kbd>Bild ↑</kbd> <kbd>Bild ↓</kbd> |
 
 Um einen ganzen Akkord zu verschieben, geh zuerst auf eine Saite ohne Note. Um mehrere Schläge zu verschieben, wähle sie aus. Wenn eine
 Note auf keine Saite passt, ändert sich nichts, und eine Meldung sagt dir den Grund.
