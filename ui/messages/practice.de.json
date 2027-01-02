@@ -39,7 +39,7 @@
   "settingsMetronome": "Metronom an",
   "settingsMetronomeHint": "Der Klick auf jedem Schlag. Der Knopf „Metronom“ in der Leiste ist dieselbe Einstellung.",
   "settingsBeatLights": "Lichter im Takt",
-  "settingsBeatLightsHint": "Beim Abspielen ein Licht pro Schlag neben dem Tempo, auch ohne Klick.",
+  "settingsBeatLightsHint": "Beim Abspielen ein Licht pro Schlag neben der Geschwindigkeit, auch ohne Klick.",
   "settingsCountInBars": "Takte vor dem Start",
   "settingsCountInOff": "Aus",
   "settingsCountInOne": "1 Takt",

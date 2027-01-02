@@ -69,7 +69,7 @@
   "drumGridVelocityLane": "Velocity",
   "drumGridVelocityLaneTooltip": "Zeigt die Velocity jedes Hits als Balken unter dem Drum-Grid, zum Zeichnen",
   "drumGridVelocityLaneHint": "Ziehen zeichnet die Velocity; mit einer Auswahl ändern sich nur ihre Hits",
-  "drumGridVelocityLanes": "{n} Spuren",
+  "drumGridVelocityLanes": "{n} Zeilen",
   "drumGridTripletTooltip": "Die gewählten Schläge (oder den Schlag der fokussierten Kachel) in drei oder sechs teilen, oder zurück auf gerade. T: Achteltriolen, oder zurück.",
   "drumGridEighthTriplets": "Achteltriolen (3)",
   "drumGridSixteenthTriplets": "Sechzehnteltriolen (6)",
