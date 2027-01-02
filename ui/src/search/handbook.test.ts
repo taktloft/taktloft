@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 
 import { anchor, readHandbookIndex, readPage } from "../../plugins/handbook-index.mjs";
-import { type HandbookIndex, pageEntries, sectionEntries } from "./handbook";
+import { type HandbookIndex, pageEntries, sectionEntries, wholeWordPoints } from "./handbook";
 
 const source = `---
 # a comment: not a field
@@ -66,6 +66,11 @@ describe("the handbook in the search", () => {
   it("finds a page by its title and description, and opens it in the language's folder", () => {
     expect(pageEntries(index, "en")).toEqual([{ page: "how-to/lyrics", label: "Write lyrics", terms: "write lyrics words under the notes." }]);
     expect(pageEntries(index, "de")[0]?.page).toBe("de/how-to/lyrics");
+  });
+
+  it("ranks a whole word above the beginning of one", () => {
+    expect(wholeWordPoints("Einen Takt auswählen", ["takt"])).toBe(4);
+    expect(wholeWordPoints("Taktloft installieren", ["takt"])).toBe(0);
   });
 
   it("finds a section by its heading, not by its page's title alone", () => {

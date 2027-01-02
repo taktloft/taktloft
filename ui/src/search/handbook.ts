@@ -34,6 +34,17 @@ const lower = (text: string) => text.toLocaleLowerCase();
 
 const address = (language: Language, path: string) => (language === "en" ? path : `${language}/${path}`);
 
+/** How many the handbook shows when `?` narrows the search to it: it has hundreds of sections,
+ * and the list scrolls. */
+export const HANDBOOK_ONLY = 50;
+
+/** What a handbook result gains for the words it has whole, so that "takt" puts "Select a
+ * bar" ("Einen Takt auswählen") above the many headings with "Taktloft". */
+export function wholeWordPoints(label: string, words: string[]): number {
+  const has = new Set(lower(label).split(/[^\p{L}\p{N}]+/u));
+  return words.filter((word) => has.has(word)).length * 4;
+}
+
 /** The pages, in the handbook's order. */
 export function pageEntries(index: HandbookIndex, language: Language): HandbookEntry[] {
   return index[language].map((page) => ({

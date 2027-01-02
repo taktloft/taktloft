@@ -5,7 +5,7 @@ title: Suchen
 description: Takte, Befehle, Einstellungen, Songtext und Handbuchseiten mit einem Suchfeld finden.
 sidebar:
   order: 8
-source: f9dd0c91eaeb
+source: bdc15305180b
 ---
 
 Wenn du nicht weißt, wo etwas ist, such danach:
@@ -35,8 +35,8 @@ mit `bpm` **Tempo**.
 
 ## Im Handbuch suchen
 
-Tippe, was du machen willst, zum Beispiel `songtext`. Die passenden Seiten und Abschnitte aus diesem Handbuch stehen
-unter **Handbuch**, unter den anderen Ergebnissen.
+Tippe, was du machen willst, zum Beispiel `songtext`. Unter **Handbuch**, unter den anderen Ergebnissen, siehst du die
+sechs besten Seiten und Abschnitte dazu. Wenn du mehr sehen willst, tippe zuerst `?`, also `?songtext`.
 
 Drücke <kbd>Eingabe</kbd> oder klicke auf ein Ergebnis. Taktloft öffnet es in deinem Browser.
 

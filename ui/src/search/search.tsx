@@ -31,7 +31,7 @@ import { openPageStyle, STYLE_GROUPS, subjectTitle } from "../app/stylesheet";
 import { panelDefinitions } from "../shell/registry";
 import { commandName, matchesCommand, shortcutCommands, shortcutLabel } from "../shortcuts";
 import { barIndex, barNumber } from "../barnumbers";
-import { type HandbookIndex, pageEntries, sectionEntries } from "./handbook";
+import { HANDBOOK_ONLY, type HandbookIndex, pageEntries, sectionEntries, wholeWordPoints } from "./handbook";
 
 export type SearchGroup = "recent" | "goto" | "lyrics" | "commands" | "settings" | "preferences" | "panels" | "tracks" | "handbook";
 
@@ -371,7 +371,7 @@ function score(result: SearchResult, words: string[]): number {
     else if (label.split(/[\s/–-]+/).some((w) => w.startsWith(word))) points += 2;
     else if (label.includes(word)) points += 1;
   }
-  return points;
+  return result.group === "handbook" ? points + wholeWordPoints(label, words) : points;
 }
 
 const PREFIXES: Record<string, SearchGroup[]> = {
@@ -406,7 +406,8 @@ function parse(query: string): { groups: SearchGroup[] | null; words: string[]; 
   return { groups: prefix ?? null, words, rest };
 }
 
-/** The results for a query, grouped and in order (at most `perGroup` per group). */
+/** The results for a query, grouped and in order (at most `perGroup` per group, more of the
+ *  handbook's when `?` narrows to it). */
 export function searchResults(
   hooks: SearchHooks,
   query: string,
@@ -444,7 +445,8 @@ export function searchResults(
   const out: SearchResult[] = [];
   for (const group of GROUP_ORDER) {
     if (!allowed.includes(group)) continue;
-    out.push(...found.filter((r) => r.group === group).slice(0, perGroup));
+    const most = group === "handbook" && groups ? HANDBOOK_ONLY : perGroup;
+    out.push(...found.filter((r) => r.group === group).slice(0, most));
   }
   return out;
 }

@@ -34,8 +34,8 @@ Other words for the same thing work too, in English and German. `swing` finds **
 
 ## Search the handbook
 
-Type what you want to do, such as `lyrics`. The pages and sections of this handbook about it are under **Handbook**,
-below the other results.
+Type what you want to do, such as `lyrics`. Under **Handbook**, below the other results, you see the six best pages and
+sections of this handbook about it. To see more of them, type `?` first, as in `?lyrics`.
 
 Press <kbd>Enter</kbd> or click a result. Taktloft opens it in your browser.
 

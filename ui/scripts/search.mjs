@@ -196,7 +196,10 @@ check(
   "? lists handbook pages only",
   await results(),
 );
-await page.keyboard.type("write lyrics");
+await page.keyboard.type("copy");
+await page.waitForTimeout(100);
+check((await results()).length > 6 && (await results()).includes(section), "? shows more than six matches", await results());
+await page.fill("#search-input", "?write lyrics");
 await page.waitForTimeout(100);
 check((await results())[0] === "handbook:how-to/lyrics", "? finds a page by its title", await results());
 await page.keyboard.press("Enter");
