@@ -100,10 +100,11 @@ What you hide here still plays.
 
 A **preset** keeps all these settings under a name, such as *Large print*. You can use it in every song.
 
-- **Save a preset:** click the button at the bottom left of the panel, then **Save preset…**. Type a name.
-- **Use it in another song:** open the song, click the button and choose the name.
-- **Change it:** use it, change the settings and save it again under the same name.
-- **Delete it:** click the button, then **✕** beside the name.
+1. Click the button at the bottom left of the panel.
+2. Click **Save preset…** and type a name.
+
+To use the preset in another song, click the button there and choose the name. To change a preset, save it again under the
+same name. To delete it, click **✕** beside its name.
 
 Songs that use the preset don't change when you change or delete it. In a low panel, the button is **⋯** at the top.
 

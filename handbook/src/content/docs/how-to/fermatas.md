@@ -5,6 +5,9 @@ title: Hold a note with a fermata
 description: Let the whole band wait on a note.
 ---
 
+A **fermata** makes a note last longer, and all tracks wait for it. The fastest way is
+<kbd>Shift</kbd>+<kbd>H</kbd>.
+
 1. Put the cursor on the beat where the music waits.
 2. On the **Note** tab of the **Edit** panel (<kbd>F2</kbd>), under **Marks**, click the fermata
    (<kbd>Shift</kbd>+<kbd>H</kbd>).

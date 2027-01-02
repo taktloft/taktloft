@@ -5,6 +5,9 @@ title: Write text above the notes
 description: Write words such as "with distortion" above a beat, and mark bars in free time.
 ---
 
+You can write a text above every beat, such as a hint how to play it. Press <kbd>Shift</kbd>+<kbd>X</kbd> and type. You can
+also mark bars that have [no fixed beat](#free-time).
+
 ## Text above a beat
 
 1. Put the cursor on the beat.

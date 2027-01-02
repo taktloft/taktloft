@@ -19,14 +19,14 @@ Then choose a format on the left:
 
 ## Print
 
+To print the whole song right away, press <kbd>Ctrl</kbd>+<kbd>P</kbd> and then <kbd>Enter</kbd>. To choose what you print:
+
 1. Press <kbd>Ctrl</kbd>+<kbd>P</kbd>.
 2. Under **Tracks**, check the tracks you want.
 3. Under **Prints**, choose [the score, the parts or both](#score-and-parts).
 4. Optional: under **Pages**, type the pages you want, such as `1-3, 5`.
 5. Click **Print…**. The print window of your computer opens.
 6. Choose the printer and print.
-
-To print the whole song right away, press <kbd>Ctrl</kbd>+<kbd>P</kbd> and then <kbd>Enter</kbd>.
 
 On the right, you see the pages before you print. If the print window asks for a size, choose 100 % and no margins. The
 pages already have margins.
@@ -65,8 +65,8 @@ The tracks you check here don't have to be the ones you see in the score.
 
 **Compressed (.mxl)** makes a smaller file. Most programs can open it.
 
-The file contains the notes with their frets, and also the techniques, chords, lyrics, repeats and the tempo. Effects, plugins
-and the page style are not in it. If something in your song can't be saved, the window tells you before you save:
+The file contains the notes with their frets, and also the techniques, chords, lyrics, repeats and the tempo. Effects, plugins,
+mute, solo and the page style are not in it. If something in your song can't be saved, the window tells you before you save:
 
 | In your song | In the file |
 |---|---|
@@ -87,8 +87,8 @@ and the page style are not in it. If something in your song can't be saved, the 
 This makes a `.gp` file for Guitar Pro 7 and 8. It is **experimental**. Check the file in Guitar Pro, and also keep your song as
 a Taktloft file.
 
-The file contains the notes, techniques, chords, lyrics, repeats, the tempo, the sounds and the mixer. If something in
-your song can't be saved, the window tells you before you save:
+The file contains the notes, techniques, chords, lyrics, repeats, the tempo, the sounds and the mixer. If you opened the song
+from a Guitar Pro 7 or 8 file, the music stays the same. If something in your song can't be saved, the window tells you before you save:
 
 | In your song | In the file |
 |---|---|
@@ -115,7 +115,7 @@ A MIDI file contains what you hear, not what is written:
 
 - **Repeats** are played out, so the file is as long as the song.
 - **Bends, slides and vibrato** change the pitch of the notes.
-- **Strums, grace notes and trills** are single notes. Palm-muted notes are short.
+- **Strums, grace notes and trills** are single notes. Palm-muted notes are short, ghost notes and dead notes are soft.
 - **Drums** are on channel 10.
 - **Muted tracks** are in the file too.
 

@@ -10,13 +10,13 @@ verse). You hear it in all tracks, and the written notes stay as they are. The m
 
 ## Give a section a groove
 
+The bars need a section. If they have none, [name the section](/how-to/arrange-sections/#name-a-section) first.
+
 1. Put the cursor in the section.
 2. On the **Bar** tab of the **Edit** panel (<kbd>Shift</kbd>+<kbd>F2</kbd>), open **Groove**.
 3. Check **Give the section a groove**.
 4. Under **Swing on**, choose which notes swing: **Eighths** or **Sixteenths**.
 5. Drag **Swing (%)** until it feels right.
-
-If the song has no section yet, go to the first bar of the part and type a name beside **Section** first.
 
 To remove the groove, clear **Give the section a groove**.
 

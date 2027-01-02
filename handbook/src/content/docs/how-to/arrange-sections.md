@@ -28,17 +28,20 @@ The copy comes right after the section, in all tracks.
 3. Press <kbd>Ctrl</kbd>+<kbd>Delete</kbd> to delete them here.
 4. On the first track, click the first beat of the bar that comes after the new place.
 5. Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> to insert the bars.
-6. Type the name of the section again. If it had a [groove](/how-to/swing-and-grooves/), set it again too.
+6. Type the name of the section again. If it had a [groove](/how-to/swing-and-grooves/) or a
+   [different meter for one track](/how-to/polymeter/), set that again too.
 
 ## Delete a section
 
-Select its bars and press <kbd>Ctrl</kbd>+<kbd>Delete</kbd>. This deletes the bars in all tracks. A song always
-keeps one bar.
+1. Drag over all bars of the section.
+2. Press <kbd>Ctrl</kbd>+<kbd>Delete</kbd>.
+
+This deletes the bars in all tracks. A song always keeps one bar.
 
 ## What goes along
 
 If you duplicate a section, its tempo changes, its [groove](/how-to/swing-and-grooves/), its
-[automation](/how-to/automation/) (recorded changes of volume and other settings) and [different
+[automation](/how-to/automation/) (curves that change the volume and other settings) and [different
 meters](/how-to/polymeter/) go along.
 
 To take back any of these steps, press <kbd>Ctrl</kbd>+<kbd>Z</kbd>.

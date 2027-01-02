@@ -50,6 +50,9 @@ These keys are the same as in Guitar Pro:
 | Go to the next or previous bar | <kbd>Ctrl</kbd>+<kbd>→</kbd> or <kbd>Ctrl</kbd>+<kbd>←</kbd> |
 | Go to the next or previous track | <kbd>Ctrl</kbd>+<kbd>↓</kbd> or <kbd>Ctrl</kbd>+<kbd>↑</kbd> |
 
+Shortcuts follow the character that a key types, not its place on the keyboard. So they work with every keyboard
+layout. What you type with <kbd>AltGr</kbd> is never a shortcut.
+
 You can [change all keys](/getting-started/settings/#keyboard-shortcuts). See also the
 [list of keyboard shortcuts](/reference/keyboard-shortcuts/).
 

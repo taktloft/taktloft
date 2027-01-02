@@ -28,7 +28,8 @@ Surge XT needs about 410 MB. Your other music programs can use it too. You don't
 - **Windows:** `%LOCALAPPDATA%\Programs\Common\CLAP\Surge XT`
 - **Linux:** `~/.clap/Surge XT`
 
-Taktloft downloads version 1.3.4 from the makers of Surge XT and checks that the files are right.
+Taktloft downloads version 1.3.4 from the makers of Surge XT and checks that the files are right. If
+your network uses a proxy, the download uses the one from Windows or from the variable `HTTPS_PROXY`.
 
 ### If you already have Surge XT
 
