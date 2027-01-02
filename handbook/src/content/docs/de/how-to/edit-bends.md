@@ -66,5 +66,5 @@ Die Whammy Bar bewegt alle Noten des Schlags. Was sie macht, wählst du an derse
 | **Halten** | Von Anfang an unten |
 | **Release** | Am Anfang unten, dann wieder hoch |
 
-Um die Bewegung selbst zu zeichnen, klicke auf **Whammy-Bar bearbeiten…**. Hier geht es bis zu drei Töne nach unten und einen Ton
+Um die Bewegung selbst zu zeichnen, klicke auf **Whammy Bar bearbeiten…**. Hier geht es bis zu drei Töne nach unten und einen Ton
 nach oben.
