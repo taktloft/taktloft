@@ -150,10 +150,11 @@ async function viewMenu(page, action) {
 }
 {
   // A zoom a song was left in by an older version (the host keeps it for the next session).
+  // Written once the page is gone: an open page sends its own view every second, over this one.
   const page = await open();
-  const old = { mode: "horizontal", zoom: 1, x: -2, y: 0, cursor: null, tracks: null };
-  await page.evaluate(async (view) => fetch("/api/view-state", { method: "POST", body: JSON.stringify(view) }), old);
   await page.context().close();
+  const old = { mode: "horizontal", zoom: 1, x: -2, y: 0, cursor: null, tracks: null };
+  await fetch(`${url}api/view-state`, { method: "POST", body: JSON.stringify(old) });
   const again = await open({}, "");
   check(Math.abs((await again.evaluate(() => window.taktloft.view.zoom)) - 1.25) < 1e-9, "a saved view of an older version comes back at the same size (100 % -> 125 %)");
   await again.evaluate(async (view) => fetch("/api/view-state", { method: "POST", body: JSON.stringify(view) }), { ...old, format: 2, zoom: 1.5 });
