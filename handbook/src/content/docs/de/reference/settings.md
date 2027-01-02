@@ -24,7 +24,7 @@ Hier steht jede Einstellung nach ihrem Thema in den [Einstellungen](/de/getting-
 | Automatisch nach Updates suchen | An | Taktloft sucht beim Start und alle paar Stunden nach einer neuen Version und sagt nur Bescheid. Installiert wird erst, wenn du es willst. |
 | Auch Vorabversionen anbieten | Aus | Neue Funktionen früher bekommen. Vorabversionen heißen etwa 1.2.0-rc.1 und können noch Ecken haben. Folgt die offizielle Version, bekommst du diese. |
 
-**[Rückgängig und Wiederholen](/how-to/undo-and-redo/)**
+**[Rückgängig und Wiederholen](/de/how-to/undo-and-redo/)**
 
 | Einstellung | Standard | Was sie macht |
 |---|---|---|
@@ -57,13 +57,13 @@ Hier steht jede Einstellung nach ihrem Thema in den [Einstellungen](/de/getting-
 | Treiber (unter Windows) | WASAPI, gemeinsam | Exklusiv reagiert schneller, aber kein anderes Programm kann auf dem Gerät spielen, solange Taktloft es benutzt. |
 | Puffergröße | Automatisch | Kleiner reagiert schneller, größer vermeidet Knistern. |
 
-**[Eingang](/how-to/tune/#choose-the-input)**
+**[Eingang](/de/how-to/tune/)**
 
 | Einstellung | Standard | Was sie macht |
 |---|---|---|
 | Gerät | Systemstandard | Darauf hört das Stimmgerät, und nur, solange es offen ist. |
 
-**[Stimmgerät](/how-to/tune/)**
+**[Stimmgerät](/de/how-to/tune/)**
 
 | Einstellung | Standard | Was sie macht |
 |---|---|---|
@@ -78,7 +78,7 @@ Hier steht jede Einstellung nach ihrem Thema in den [Einstellungen](/de/getting-
 |---|---|---|
 | Noten beim Bearbeiten hören | An | Ein geänderter Schlag erklingt einmal, nur auf seiner Spur. Stumm, während der Song läuft. |
 
-**[Metronom](/how-to/practise/#metronome)**
+**[Metronom](/de/how-to/practise/)**
 
 | Einstellung | Standard | Was sie macht |
 |---|---|---|
@@ -86,7 +86,7 @@ Hier steht jede Einstellung nach ihrem Thema in den [Einstellungen](/de/getting-
 | Metronom-Lautstärke | 0 dB |  |
 | Lichter im Takt | An | Beim Abspielen ein Licht pro Schlag neben der Geschwindigkeit, auch ohne Klick. |
 
-**[Vorzähler](/how-to/practise/#count-in)**
+**[Vorzähler](/de/how-to/practise/)**
 
 | Einstellung | Standard | Was sie macht |
 |---|---|---|
@@ -94,7 +94,7 @@ Hier steht jede Einstellung nach ihrem Thema in den [Einstellungen](/de/getting-
 | Stummer Vorzähler | Aus | Die Schläge werden nur angezeigt, nicht gespielt. |
 | Vorzähler in großen Zahlen | An | Beim Einzählen steht der Schlag groß über den Noten. |
 
-**[Geschwindigkeit](/how-to/practise/#speed)**
+**[Geschwindigkeit](/de/how-to/practise/)**
 
 | Einstellung | Standard | Was sie macht |
 |---|---|---|
@@ -111,13 +111,13 @@ Hier steht jede Einstellung nach ihrem Thema in den [Einstellungen](/de/getting-
 
 ## Statusleiste
 
-**[Tipps](/getting-started/status-bar/)**
+**[Tipps](/de/getting-started/status-bar/)**
 
 | Einstellung | Standard | Was sie macht |
 |---|---|---|
 | Tipps anzeigen | An | Unten links: Tasten und Mausgesten für die Stelle, an der du bist. |
 
-**[Felder für den Cursor](/getting-started/status-bar/)**
+**[Felder für den Cursor](/de/getting-started/status-bar/)**
 
 | Einstellung | Standard | Was sie macht |
 |---|---|---|
@@ -129,7 +129,7 @@ Hier steht jede Einstellung nach ihrem Thema in den [Einstellungen](/de/getting-
 | Stimme | An |  |
 | Taktfüllung | Aus |  |
 
-**[Felder für eine Auswahl](/getting-started/status-bar/)**
+**[Felder für eine Auswahl](/de/getting-started/status-bar/)**
 
 | Einstellung | Standard | Was sie macht |
 |---|---|---|
@@ -142,7 +142,7 @@ Hier steht jede Einstellung nach ihrem Thema in den [Einstellungen](/de/getting-
 
 ## Instrumente
 
-**[Griffbrett](/how-to/instrument-view/#the-fretboard)**
+**[Griffbrett](/de/how-to/instrument-view/)**
 
 | Einstellung | Standard | Was sie macht |
 |---|---|---|

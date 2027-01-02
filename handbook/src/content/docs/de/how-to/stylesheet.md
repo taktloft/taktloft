@@ -1,73 +1,136 @@
 ---
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
-title: Das Stylesheet
-description: Papier, Ränder, Systemgröße, Kopf- und Fußzeile und welche Notation die Partitur zeigt; mit dem Song gespeichert, mit deiner eigenen Vorgabe.
-source: 95eae5dd954d
+title: Das Aussehen der Partitur ändern
+description: Papier, Kopf- und Fußzeile, Abstände, Schrift und alles einstellen, was die Notation zeigt.
+source: 1037efe95ac1
 ---
 
-Jeder Song hat ein **Stylesheet**, wie in Guitar Pro (dort Datei → Stylesheet): wie der Song
-auf Papier aussieht und welche Notation die Partitur zeigt. Es wird mit dem Song gespeichert,
-so sieht jeder, der ihn öffnet, dieselbe Partitur. Ein neuer Song beginnt mit den Vorgaben von
-Taktloft oder mit [deinen eigenen](#deine-vorgabe).
+Im Bereich **Seite und Stil** findest du alle Einstellungen für das Aussehen eines Songs. Klicke oben rechts auf **Ansicht** und dann auf **Seite und Stil**
+(<kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>P</kbd>).
 
-## Öffnen
+1. Wähle links ein Thema oder tippe oben ein Wort in das Suchfeld.
+2. Ändere eine Einstellung. Die Partitur ändert sich sofort.
 
-Öffne die [Bearbeiten-Leiste](/de/getting-started/inspector/) (<kbd>F2</kbd>), geh zum Reiter
-**Song** (<kbd>Umschalt</kbd>+<kbd>F4</kbd>) und klapp den Abschnitt **Stylesheet** auf. Jede
-Änderung ist ein Schritt zum Rückgängigmachen (<kbd>Strg</kbd>+<kbd>Z</kbd>).
+Mit <kbd>Strg</kbd>+<kbd>Z</kbd> nimmst du eine Änderung zurück.
+
+Ein Punkt neben einer Einstellung heißt, dass du sie geändert hast. Klicke darauf, um zu [deinem Standard](#dein-standard) zurückzugehen.
+
+Manche Einstellungen siehst du nur auf Seiten. Klicke dann im Bereich auf **Seiten zeigen**. Die Einstellungen sind im Song gespeichert. Alle, die ihn öffnen, sehen also
+dasselbe.
 
 ## Seite
 
-| Einstellung | Vorgabe | |
-|---|---|---|
-| **Papier** | A4 | A4, A3, A5, Letter, Legal oder Tabloid |
-| **Querformat** | aus | Dreht das Papier |
-| **Ränder** (oben, unten, links, rechts) | 15 mm | 0 bis 100 mm |
-| **Notensystemgröße** | 7 mm | Die Höhe eines Fünfliniensystems auf Papier, 3 bis 12 mm: kleinere Systeme fassen mehr Takte pro Zeile |
-
-Die Seiteneinstellungen gelten, sobald die Seitenansicht echte Papierseiten zeigt und der Song
-gedruckt werden kann ([#143](https://github.com/taktloft/taktloft/issues/143),
-[#151](https://github.com/taktloft/taktloft/issues/151)). Bis dahin füllt die Seitenansicht
-die Breite des Fensters, egal welches Papier.
+| Einstellung | Was sie macht |
+|---|---|
+| **Format** | Das Papier, zum Beispiel A4 oder Letter. Mit **Eigenes Format** kann jede Seite 80 bis 600&nbsp;mm lang sein |
+| **Ausrichtung** | **Hochformat** oder **Querformat** |
+| **Ränder** | Der leere Platz an jeder Seite, bis 100&nbsp;mm |
+| **Titel, auf Seite 1** | Was oben auf Seite 1 steht. Titel, Interpret und den Rest tippst du im [Bereich „Bearbeiten“](/de/getting-started/inspector/#der-reiter-song) im Reiter **Song** |
+| **Höhe des Notensystems** | Die Größe der Noten, von 3 bis 12&nbsp;mm. Kleiner heißt: mehr Takte pro Seite |
 
 ## Kopf- und Fußzeile
 
-Jede Seite hat eine Kopf- und eine Fußzeile mit einem Text links, in der Mitte und rechts. Ein
-Text kann Felder enthalten, die für jede Seite ausgefüllt werden, geschrieben wie in Guitar Pro:
+Die Kopfzeile steht oben auf jeder Seite, die Fußzeile unten. Beide haben einen Text links, in der Mitte und rechts.
 
-| Feld | Wird zu |
+Klicke in einen Text und tippe. Was Taktloft selbst ausfüllen soll, zum Beispiel Titel oder Seitenzahl, fügst du mit einem Knopf darunter ein:
+
+| Knopf | Im Text |
 |---|---|
-| `%TITLE%`, `%SUBTITLE%`, `%ARTIST%`, `%ALBUM%` | Die Informationen des Songs (Reiter Song, **Informationen**) |
-| `%WORDS%`, `%MUSIC%`, `%TABBER%`, `%COPYRIGHT%` | Wer Text und Musik schrieb, wer die Tabs schrieb, das Copyright |
-| `%PAGE%`, `%PAGES%` | Die Nummer der Seite und wie viele Seiten es gibt |
+| **Titel**, **Untertitel** | `%TITLE%`, `%SUBTITLE%` |
+| **Interpret**, **Album** | `%ARTIST%`, `%ALBUM%` |
+| **Text**, **Musik** | `%WORDS%`, `%MUSIC%` |
+| **Tab von**, **Copyright** | `%TABBER%`, `%COPYRIGHT%` |
+| **Seite**, **Seiten** (wie viele es sind) | `%PAGE%`, `%PAGES%` |
 
-Als Vorgabe zeigt die Fußzeile links das Copyright und in der Mitte „Seite/Seiten“; die
-Kopfzeile ist leer. Wie die Seiteneinstellungen erscheinen Kopf- und Fußzeile auf Papierseiten
-und im Druck.
+Auf Seite 1 steht der Titel statt der Kopfzeile. Für beides schalte **Kopfzeile auch auf Seite 1** ein.
+
+## Abstände
+
+Ein **System** ist hier eine Zeile der Partitur mit allen Spuren.
+
+| Einstellung | Was sie macht |
+|---|---|
+| **Zwischen den Systemen**, **Zwischen den Spuren**, **Noten zu Tabulatur** | Der kleinste Abstand. Wenn Noten mehr Platz brauchen, wächst er |
+| **Letztes System ausfüllen** | Die letzte Zeile ist so breit wie die anderen |
+| **Systeme über die Seite verteilen** | Die Zeilen füllen die ganze Seite |
+| **Striche zwischen den Systemen** | Zwei schräge Striche zeigen, wo die nächste Zeile anfängt |
+| **Spurnamen** | In jeder Zeile, nur in der ersten oder nie. Die erste Zeile hat die vollen Namen, die anderen die Kurznamen |
+
+## Text und Schrift
+
+Unter **Alle Texte** wählst du eine Schrift für die ganze Partitur. Unter **Größen** machst du jede Art von Text kleiner oder größer, zum Beispiel Songtext oder
+Akkordnamen.
+
+## Akkorde
+
+| Einstellung | Was sie macht |
+|---|---|
+| **Akkorddiagramme** | Zeigt sie über der Partitur, in einer Liste auf Seite 1 oder an beiden Stellen |
+| **Größe** | Klein, mittel oder groß |
+| **Diagramme**, **Akkordnamen** | Ohne **Diagramme** siehst du nur die Namen |
+| **Fingernummern**, **Leere und stumme Saiten (o, x)** | Zeigt sie in den Diagrammen oder nicht |
+| **Gezeigte Bünde** | 4, 5 oder 6 Bünde pro Diagramm |
+| **Wiederholter Akkord** | Wenn derselbe Akkord noch einmal kommt: das Diagramm, nur der Name oder nichts |
+
+Wie du Akkorde in deinen Song schreibst, steht unter [Akkordnamen und Akkorddiagramme](/de/how-to/chord-diagrams/).
 
 ## Notation
 
-| Schalter | Vorgabe | |
-|---|---|---|
-| **Rhythmus in der Tabulatur unter Notenschrift ausblenden** | aus | Eine Tabulatur unter einem Fünfliniensystem zeigt nur die Bünde: keine Hälse, Balken, Fähnchen, Punkte oder Pausen (sie stehen in der Notenschrift darüber). Eine Spur, die nur als Tabulatur gezeigt wird, behält ihren Rhythmus. |
-| **Akkorddiagramme ausblenden** | aus | [Akkorde](/de/how-to/chord-diagrams/) zeigen nur ihren Namen. |
-| **Dynamik ausblenden** | aus | Kein *ppp* … *fff* und keine Gabeln unter den Systemen. Die [Dynamik](/de/how-to/enter-tab/#dynamik) spielt trotzdem. |
-| **Tempo ausblenden** | aus | Keine [Tempoangaben](/de/how-to/automation/#tempoangaben-in-der-partitur) (♩ = 120) über dem System. Das Tempo spielt trotzdem. |
-| **Taktnummern anzeigen** | an | Die Nummer über jedem Takt. |
+Was du hier ausblendest, hörst du trotzdem.
 
-Die Schalter ändern die Partitur sofort, in beiden Ansichten.
+| Einstellung | Was sie macht |
+|---|---|
+| **Taktnummern** | In jedem Takt, am Anfang eines Systems, alle 5 Takte oder gar nicht |
+| **C für 4/4, durchgestrichenes C für 2/2** | Zeigt die alten Zeichen statt Zahlen |
+| **Abschnittsnamen im Rahmen** | Zeichnet einen Rahmen um Namen wie *Strophe* |
+| **Rhythmus in der Tabulatur unter Noten** | Zeigt Hälse und Pausen auch im Tab. Ohne das stehen dort nur die Bünde |
+| **Hälse, wenn nur Tabulatur da ist**, **Pausen in der Tabulatur** | Zeigt sie in Spuren, die nur Tabs haben |
+| **Waagerechte Balken** | Zeichnet die Balken gerade statt schräg |
+| **Zeichen für das Triolen-Feeling** | Zeigt das Zeichen für [Swing](/de/how-to/swing-and-grooves/#die-angaben-in-der-partitur) |
+| **Tempo**, **Dynamik**, **Crescendo-Gabeln**, **Freier Text**, **Songtext**, **Abschlag und Aufschlag** | Zeigt sie oder nicht. Die Gabeln (die Zeichen für lauter und leiser) brauchen **Dynamik** |
+| **H und P über Legato** | Zeigt die Buchstaben bei Hammer-ons und Pull-offs |
+| **Linien nach P.M. und let ring** | Zeigt, wie lange ein Palm Mute oder Let Ring dauert |
+| **Klavierpedal** | Zeigt das [Pedal](/de/how-to/piano/#das-haltepedal) als Linien oder als *Ped.* und ✱ |
+| **Schlüsselwechsel** | Setzt einen neuen [Schlüssel](/de/how-to/clefs-and-octave-signs/#notenschlüssel) vor oder nach den Taktstrich |
+| **8 am Schlüssel von Gitarren und Bässen** | Zeigt, dass sie eine Oktave tiefer klingen als geschrieben |
+| **TAB-Schlüssel** | Zeigt am Anfang der Zeile das Wort *TAB* |
 
-Der Rest des Stylesheets von Guitar
-Pro (Abstände von Systemen und Notenzeilen, Schriften, die übrigen Schalter) folgt in
-[#146](https://github.com/taktloft/taktloft/issues/146).
+## Presets
 
-## Deine Vorgabe
+Ein **Preset** merkt sich alle diese Einstellungen unter einem Namen, zum Beispiel *Großdruck*. Du kannst es in jedem Song nutzen.
 
-- **Als meine Vorgabe speichern** merkt sich das Stylesheet des Songs als deines. Jeder neue
-  Song (<kbd>Strg</kbd>+<kbd>N</kbd>) beginnt damit. Songs, die du öffnest, behalten ihr eigenes.
-- **Meine Vorgabe verwenden** überträgt deine Vorgabe in den Song im Vordergrund (ein Schritt
-  zum Rückgängigmachen).
-- **Taktloft-Vorgaben** setzt den Song auf das Stylesheet von Taktloft zurück.
+1. Klicke unten links im Bereich auf den Knopf.
+2. Klicke auf **Preset speichern …** und tippe einen Namen.
 
-Deine Vorgabe wird auf diesem Computer gespeichert, mit deinen anderen Einstellungen.
+Um das Preset in einem anderen Song zu nutzen, klicke dort auf den Knopf und wähle den Namen. Um ein Preset zu ändern,
+speichere es neu unter demselben Namen. Zum Löschen klicke neben dem Namen auf **✕**.
+
+Wenn du ein Preset änderst oder löschst, bleiben die Songs damit gleich. In einem niedrigen Bereich ist der Knopf das **⋯** oben.
+
+## Dein Standard
+
+So starten alle neuen Songs mit deinem Look:
+
+1. Ändere die Einstellungen in einem Song.
+2. Klicke unten links im Bereich auf den Knopf.
+3. Klicke auf **Als meinen Standard speichern**.
+
+Die Songs, die du schon hast, ändern sich nicht. Um deinen Standard in einem davon zu nutzen, öffne dieselbe Liste und wähle **Meinen Standard verwenden**.
+**Taktlofts Standard** bringt die ursprünglichen Einstellungen zurück.
+
+**Alles zurücksetzen** setzt in diesem Song alles auf deinen Standard zurück. Deine Presets und dein Standard bleiben auf diesem Computer.
+
+## Was du nicht ändern kannst
+
+Wenn du das Stylesheet von Guitar Pro kennst, fehlen dir vielleicht ein paar Einstellungen. Taktloft macht es immer so:
+
+- **Neue Tonarten und Taktarten** am Anfang einer Zeile stehen nur in dieser Zeile.
+- **Bendings und Flageoletts** zeigen in der Standardnotation den gegriffenen Ton.
+- **Slides** haben eine Linie, aber kein „sl.“.
+- **Fingersätze** sind Zahlen.
+- **Das Tuning** steht beim Titel.
+- **Leere Systeme** bleiben in der Partitur.
+- **Alle Texte** haben dieselbe Schrift.
+
+Zeilen- und Seitenumbrüche kannst du noch nicht setzen ([#147](https://github.com/taktloft/taktloft/issues/147)).

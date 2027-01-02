@@ -2,22 +2,52 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: Taktloft-Handbuch
-description: So benutzt du Taktloft, den Tab-Editor für Bands.
+description: So benutzt du Taktloft, den Tab-Editor, der deine Band von der ersten Note bis zum fertigen Demo begleitet.
 template: splash
 hero:
-  tagline: Ein Noten- und Tab-Editor für Bands. Schnell geöffnet, ohne Verzögerung beim Tippen, mit echten Plugins.
+  tagline: Von der ersten Note eines neuen Songs bis zum fertigen Demo, mit deiner Band. Tabs zuerst, schnell offen, ohne Verzögerung beim Tippen, mit echten Plugins.
   actions:
-    - text: Erste Schritte
+    - text: Loslegen
       link: ./getting-started/install/
       icon: right-arrow
-source: d1d408386f25
+source: 14fcaeb38f70
 ---
 
-:::caution[In Entwicklung]
-Taktloft ist noch nicht veröffentlicht. Dieses Handbuch wächst mit jeder Funktion: Es
-beschreibt genau das, was die aktuelle Entwicklungsversion kann, und nicht mehr.
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
+Mit Taktloft schreibst du Songs als Tabs. Tippe ein Riff und hör es sofort. Füge die anderen Instrumente hinzu, ordne die Teile an und
+[schick deiner Band ein Demo](/de/how-to/export-audio/). Taktloft öffnet auch deine Guitar-Pro-Dateien.
+
+:::caution[Noch nicht veröffentlicht]
+Im Moment bekommen nur Tester Taktloft. Songs mit der Band zu teilen und aufzunehmen, ist
+[geplant](https://github.com/taktloft/taktloft/milestones).
 :::
 
-- **[Erste Schritte](/de/getting-started/install/):** Taktloft installieren, einen Song öffnen, die erste Änderung.
-- **[Umstieg von Guitar Pro](/de/coming-from-guitar-pro/):** deine Dateien, und was anders funktioniert.
-- **[Referenz](/de/reference/file-formats/):** alle Dateiformate und Tastenkürzel.
+## Hier geht es los
+
+<CardGrid>
+  <LinkCard title="Taktloft installieren" description="Für Windows und Linux." href="/de/getting-started/install/" />
+  <LinkCard title="Deine ersten zehn Minuten" description="Den Demo-Song öffnen, abspielen und eine Note ändern." href="/de/getting-started/first-song/" />
+  <LinkCard title="Umstieg von Guitar Pro" description="Deine Dateien öffnen, und was anders ist." href="/de/coming-from-guitar-pro/" />
+  <LinkCard title="Tabs mit der Tastatur eingeben" description="Ein Riff mit den Zifferntasten schreiben." href="/de/how-to/enter-tab/" />
+</CardGrid>
+
+## Was du wo findest
+
+- **[Erste Schritte](/de/getting-started/install/):** Taktloft installieren, einen Song abspielen und das Fenster kennenlernen.
+- **[Umstieg von Guitar Pro](/de/coming-from-guitar-pro/):** was anders ist und was noch fehlt.
+- **[Anleitungen](/de/how-to/):** eine Aufgabe pro Seite, zum Beispiel Drums schreiben oder drucken.
+- **[Referenz](/de/reference/keyboard-shortcuts/):** Listen zum Nachschlagen, zum Beispiel alle Tastenkürzel.
+- **[Neuigkeiten](/whats-new/):** was sich in jeder Version geändert hat, auf Englisch.
+- **[Über Taktloft](/de/about/):** was das Projekt ist und wie du mitmachen kannst.
+- **[Entwicklung](/developers/):** wie du Taktloft baust und daran arbeitest, auf Englisch.
+
+## Dieses Handbuch
+
+Jede Version von Taktloft hat ihr eigenes Handbuch. Eine andere wählst du oben auf der Seite im Versionsmenü. Wenn du das Handbuch aus Taktloft öffnest, bekommst du
+die richtige.
+
+## Taktloft unterstützen
+
+Taktloft ist kostenlos und bleibt es. Wenn es dir gefällt, kannst du [über PayPal spenden](https://paypal.me/AndreasStr). Danke! Genauso hilft es, wenn du Taktloft
+benutzt und mir sagst, was für dich nicht funktioniert.

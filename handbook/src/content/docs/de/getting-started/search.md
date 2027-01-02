@@ -1,54 +1,53 @@
 ---
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
-title: Suche
-description: Einen Takt, einen Abschnitt, Liedtext, einen Befehl oder eine Einstellung über ihren Namen finden.
+title: Suchen
+description: Takte, Abschnitte, Befehle, Einstellungen und Songtext mit einem Suchfeld finden.
 sidebar:
-  order: 6
-source: 8cb7bff184d5
+  order: 8
+source: c41f7bd7ab20
 ---
 
-Der Titel des Songs oben im Fenster ist zugleich ein Suchfeld. Klick ihn an oder drück
-<kbd>Strg</kbd>+<kbd>K</kbd> und tippe. Die Suche findet:
+Wenn du nicht weißt, wo etwas ist, such danach:
 
-- **Gehe zu:** einen Takt über seine Nummer (`17` oder `Takt 17`) und einen Abschnitt über
-  seinen Buchstaben oder Namen (`B`, `Refrain`). Eingabe setzt den Cursor auf den ersten Schlag
-  dort und scrollt die Noten dorthin.
-- **Liedtext:** die Takte, deren Worte passen (`stairs`); Eingabe geht dorthin.
-- **Befehle**, mit ihren Tasten: `Schleife` findet **Schleife** und zeigt <kbd>L</kbd>. Eingabe
-  führt den Befehl aus, wie seine Taste.
-- **Einstellungen** des [Bereichs Bearbeiten](/de/getting-started/inspector/), mit ihrem Ort
-  (*Bearbeiten › Takt*): Eingabe zeigt diesen Reiter, öffnet die Gruppe der Einstellung, setzt
-  den Fokus darauf und hebt sie kurz hervor.
-- **Voreinstellungen** aus den [Einstellungen](/de/getting-started/settings/): Eingabe öffnet
-  die Einstellungen dort.
-- **Bereiche**, mit ihren Tasten, und **Spuren**: Eingabe zeigt den Bereich oder setzt den
-  Cursor auf die Spur.
+1. Klicke oben im Fenster auf den Titel des Songs (<kbd>Strg</kbd>+<kbd>K</kbd>).
+2. Tippe ein Wort.
+3. Drücke <kbd>Eingabe</kbd> für das erste Ergebnis oder klicke auf ein anderes.
 
-Auch andere Wörter finden eine Einstellung: `Swing` findet **Groove**, `BPM` findet **Tempo**,
-`Volta` die Volten. Das geht auf Deutsch und auf Englisch.
+## Was du finden kannst
 
-## Eingrenzen
+| Du tippst | Du findest |
+|---|---|
+| `17` oder `takt 17` | Takt 17 |
+| `refrain` oder `B` | Einen [Abschnitt](/de/how-to/arrange-sections/) (einen Teil des Songs mit Namen) |
+| `seite 3` | Seite 3, in einer [Ansicht mit Seiten](/de/getting-started/views/) |
+| Ein Wort aus dem Songtext | Die Takte, in denen es gesungen wird |
+| `loop` | Den Befehl **Loop** mit seiner Taste. <kbd>Eingabe</kbd> führt ihn aus |
+| `tempo` | Die Einstellung im Bereich **Bearbeiten**, und wo sie steht |
+| `mixer` | Den Bereich |
+| Den Namen einer Spur | Die Spur |
 
-Ein Zeichen am Anfang sucht nur eine Art; die Knöpfe unter dem Feld setzen es für dich:
+Du findest hier auch die [Einstellungen](/de/getting-started/settings/) von Taktloft und Befehle, die keine Taste haben.
 
-| Zeichen | Sucht |
+Andere Wörter für dieselbe Sache gehen auch, auf Deutsch und Englisch. Mit `swing` findest du zum Beispiel **Groove** und
+mit `bpm` **Tempo**.
+
+## Nur eine Sorte suchen
+
+Klicke auf einen Knopf unter dem Suchfeld oder tippe zuerst sein Zeichen:
+
+| Zeichen | Findet nur |
 |---|---|
 | `>` | Befehle |
-| `@` | Einstellungen und Voreinstellungen |
-| `:` | Takte, Abschnitte und Liedtext |
+| `@` | Einstellungen |
+| `:` | Takte, Abschnitte und Songtext |
 | `#` | Spuren |
-
-<kbd>Rücktaste</kbd> am Anfang des Felds nimmt das Zeichen wieder weg.
 
 ## Mit der Tastatur
 
-<kbd>↑</kbd> und <kbd>↓</kbd> wählen ein Ergebnis, <kbd>Tab</kbd> und
-<kbd>Umschalt</kbd>+<kbd>Tab</kbd> springen zur nächsten oder vorigen Gruppe, <kbd>Eingabe</kbd>
-führt es aus, und <kbd>Esc</kbd> schließt die Suche und gibt den Fokus dorthin zurück, wo er
-war. Leer geöffnet, zeigt die Suche, was du zuletzt gewählt hast, und die Bereiche.
-
-:::note
-Die Seiten des Handbuchs sind noch nicht in der Suche: Sie kommen, sobald das Handbuch
-veröffentlicht ist.
-:::
+| Taste | Was sie macht |
+|---|---|
+| <kbd>↑</kbd> <kbd>↓</kbd> | Wählt ein Ergebnis |
+| <kbd>Tab</kbd> | Geht zur nächsten Gruppe von Ergebnissen |
+| <kbd>Umschalt</kbd>+<kbd>Tab</kbd> | Geht zur Gruppe davor |
+| <kbd>Esc</kbd> | Schließt die Suche |

@@ -1,87 +1,56 @@
 ---
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
-title: Einen Klang für eine Spur wählen
-description: Eine Spur mit Taktlofts eigenen Klängen oder einem Instrument-Plugin spielen und das Fenster des Plugins öffnen.
-source: 34f0148f89ee
+title: Einen Sound für eine Spur wählen
+description: Zwischen Gitarre, Bass und Drums von Taktloft, der eingebauten Sammlung und deinen Plugins wählen.
+source: 0e9288c77328
 ---
 
-Jede Spur hat einen Klang. Taktloft wählt einen, wenn du einen Song öffnest, und du kannst ihn
-für jede Spur ändern.
+1. Klicke auf den Namen der Spur.
+2. Geh im Bereich **Bearbeiten** im Reiter **Spur** (<kbd>Umschalt</kbd>+<kbd>F3</kbd>) zu **Sound**.
+3. Wähle einen Sound. Wenn der Song gerade spielt, hörst du ihn sofort.
 
-## Wo
+Der Sound ist mit dem Song gespeichert. Mit <kbd>Strg</kbd>+<kbd>Z</kbd> kommst du zurück.
 
-Wähle die Spur (klick sie in der Spurliste des [Bereichs Bearbeiten](/de/getting-started/inspector/#der-reiter-song) an
-oder ihr Namensband im [Mischpult](/de/getting-started/play/#spuren-mischen)), öffne den
-Abschnitt **Klang** im Reiter **Spur** des Bereichs Bearbeiten und wähle eine der Optionen. Welche du
-siehst, hängt von der Spur ab:
+## Die Sounds
 
-- **Automatisch** (die Voreinstellung) zeigt, was gerade spielt. Eine Gitarre oder ein Bass
-  spielt Taktlofts eigene simulierte Gitarre oder eigenen simulierten Bass wie aus einer DI-Box
-  in ihren Verstärker, **Taktloft Amp**, den ersten ihrer Inserts im Mischpult ([Der
-  Verstärker](/de/getting-started/play/#der-verstärker)). Eine
-  Schlagzeugspur spielt das *Taktloft Rock Kit*, wenn das Kit die Trommeln hat, die die Spur
-  benutzt; Percussion mit Congas, Kuhglocken und Ähnlichem bleibt beim General-MIDI-Klang. Alles
-  andere spielt den General-MIDI-Klang.
-- **Taktloft-Gitarre (DI)**, für Gitarren und Bässe: dasselbe simulierte Instrument. Seinen
-  Klang bekommt es von den Inserts dahinter, meist dem Verstärker.
-- **Taktloft Rock Kit**, für Schlagzeugspuren. Fehlen dem Kit einige Trommeln der Spur, sagt der
-  Abschnitt, wie viele es hat; die übrigen bleiben stumm.
-- **General-MIDI-Klang (MuseScore General)**, für jede Spur: der Weg zurück, wenn du ihn
-  vorziehst oder ein anderer Klang zu einer Spur nicht passt.
-- **Instrument-Plugin …** öffnet eine Suche über die VST3- und CLAP-Instrumente auf deinem
-  Computer. Tipp einen Teil des Namens und drück <kbd>Eingabe</kbd> für den ersten Treffer, oder
-  wähle mit den Pfeiltasten oder der Maus. Auf einer Schlagzeugspur stehen Schlagzeug-Plugins
-  zuerst. Ist die Liste leer, installiere zuerst ein Instrument ([Kostenlose Instrumente
-  installieren](/de/how-to/install-free-instruments/)) und drück **Erneut suchen**.
-  <kbd>Esc</kbd> schließt die Suche.
+| Sound | Was das ist | Für |
+|---|---|---|
+| **Taktloft Guitar** | Eine Gitarre, die Taktloft Saite für Saite berechnet | Gitarren |
+| **Taktloft Bass** | Ein Bass, der genauso entsteht | Bässe |
+| **Taktloft Rock Kit** | Ein aufgenommenes akustisches Drumset | Drums |
+| **SoundFont** | Die eingebaute Sammlung mit 128 Instrumenten und 37 Drumkits | Alle Spuren |
+| **Instrument-Plugin …** | Ein Instrument einer anderen Firma auf deinem Computer | Alle Spuren |
 
-## Ein eigenes Amp-Plugin verwenden (NAM)
+Neue Spuren für Gitarre, Bass und Drums nutzen die eigenen Sounds von Taktloft. Alle anderen Spuren starten mit dem **SoundFont**, auch der
+Akustikbass und Percussion wie Congas.
 
-Eine Gitarren- oder Bassspur spielt ihr reines DI-Signal in ihre Inserts, und ihr Verstärker
-ist der erste davon, **Taktloft Amp** ([Der Verstärker](/de/getting-started/play/#der-verstärker)).
-Willst du stattdessen ein Amp-Plugin nehmen, etwa *Neural Amp Modeler* (NAM) mit einem Capture
-deines Verstärkers, schalte **Taktloft Amp** der Spur im Mischpult mit seinem Einschaltknopf aus
-(oder entferne ihn mit **×**) und füge das Plugin in die **Inserts** der Spur ein (**+**, dann
-seinen Namen tippen; [Plugins hinzufügen](/de/getting-started/play/#plugins-effekte-hinzufügen)).
-Öffne sein Fenster mit einem Klick auf seinen Namen im Rack, um ein Capture zu laden. Die
-Inserts werden mit dem Song gespeichert.
+### Taktloft Guitar und Taktloft Bass
 
-## Das Fenster eines Plugins
+- **E-Gitarren und E-Bässe** spielen über einen Amp, den [Taktloft Amp](/de/how-to/effect-plugins/#der-amp).
+- **Akustikgitarren** haben keinen Amp. Du hörst die Saiten und den Korpus aus Holz.
 
-Ein gewähltes Plugin steht unter den Optionen mit **Fenster zeigen**; das öffnet das eigene
-Fenster des Plugins mit Reglern und Presets und schließt es wieder. Plugin-Fenster öffnen sich
-getrennt vom Taktloft-Fenster, vor ihm (unter Windows auch, wenn du aus einer anderen App zu
-Taktloft zurückkommst).
+Zwei Spuren mit demselben Part klingen wie zwei Aufnahmen, weil jede Spur etwas anders spielt. Wie stark, stellst du mit
+[Humanize](/de/how-to/humanize/) ein.
 
-## Was Taktloft sich merkt
+### Taktloft Rock Kit
 
-Die Wahl wird im Song gespeichert, wie das Mischpult: Öffnest du den gespeicherten Song
-wieder, spielt jede Spur, was du gewählt hast. Auch die eigenen Einstellungen des Plugins (der
-Klang, den du gebaut hast) werden gespeichert, wenn du den Song speicherst
-([Speichern und Wiederherstellen](/de/how-to/save-and-restore/)).
+Das Kit hat nicht jede Trommel. Wenn deine Spur andere benutzt, zeigt eine Meldung, wie viel Prozent davon du hörst. Mehr dazu steht unter
+[Das Drumset](/de/reference/drum-kit/).
 
-Nutzt ein Song ein Plugin, das nicht mehr installiert ist, sagt der Abschnitt das, und die Spur
-spielt, was „Automatisch“ wählen würde; Taktloft behält die Einstellungen des Plugins, sie sind
-wieder da, wenn du es installierst.
+## Varianten und Drumkits des SoundFonts
 
-Spielt die Musik, wenn du einen Klang änderst, beginnt sie von dem Takt neu, in dem sie war (die
-Instrumente werden neu aufgebaut). Ohne Musik nutzt das nächste **Abspielen** den neuen Klang.
+Beim **SoundFont** kannst du eine **Variante** des Instruments wählen, zum Beispiel *Mellow Grand Piano*. Manche Instrumente haben nur eine. Auf
+einer Drumspur wählst du ein **Kit**, zum Beispiel *Jazz*, *Brush* oder *TR-808*.
 
-## Schlagzeug-Plugins
+Um aus einer Gitarre ein Klavier zu machen, [ändere das Instrument](/de/how-to/change-the-instrument/).
 
-Taktloft sendet *General-MIDI*-Schlagzeugnoten auf Kanal 10 an ein Schlagzeug-Plugin: Kick auf 35
-und 36, Snare auf 38, geschlossene Hi-Hat auf 42 und so weiter. Wähle im Plugin die General-MIDI-
-Schlagzeugbelegung (viele Plugins nennen sie „GM“ oder „General MIDI“ im MIDI-Map- oder
-Preset-Menü). Die Noten stehen in [Das Schlagzeug](/de/reference/drum-kit/). Halboffene Hi-Hats
-und Rimshots spielen als normale Hi-Hat und Snare, und abgedämpfte Becken entfallen, weil General
-MIDI dafür keine Noten hat.
+## Dein eigenes Amp-Plugin nutzen
 
-Klingt ein Schlagzeug-Plugin falsch, prüf, ob seine Belegung General MIDI entspricht: Ein
-anders belegtes Kit spielt zu denselben Noten die falschen Trommeln. Lade die General-MIDI-
-Belegung des Plugins oder belege seine Pads nach der Tabelle um.
+Du kannst Gitarre und Bass auch über einen anderen Amp spielen, zum Beispiel *Neural Amp Modeler* (NAM).
 
-:::caution
-Taktloft gleicht die Verzögerung eines Plugins noch nicht aus, und Plugins laufen innerhalb von
-Taktloft: Ein Plugin, das abstürzt, reißt Taktloft mit.
-:::
+1. Schalte im Mixer auf der Spur den **Taktloft Amp** aus.
+2. [Füge das Amp-Plugin](/de/how-to/effect-plugins/) auf derselben Spur hinzu.
+3. Wähle im Fenster des Plugins deinen Amp.
+
+Ein Instrument einer anderen Firma spielst du so: [Ein Instrument-Plugin spielen](/de/how-to/instrument-plugins/).

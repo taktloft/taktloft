@@ -1,75 +1,89 @@
 ---
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
-title: Die zwei Ansichten
-description: Einen Song als eine lange Zeile oder in Zeilen untereinander zeigen.
+title: Die Ansicht wählen
+description: Den Song als lange Zeile, fortlaufend oder auf Seiten sehen, zoomen und scrollen.
 sidebar:
-  order: 4
-source: 795e3d8ae053
+  order: 5
+source: 4b38d5e72667
 ---
 
-Taktloft zeigt einen Song in einer von zwei Ansichten. Wechsle mit dem Knopf
-**Seitenansicht** in der Transportleiste oder mit <kbd>V</kbd>; Taktloft merkt sich deine Wahl für das nächste Mal.
-Der Takt, an dem du arbeitest, bleibt beim Wechseln im Bild.
+Klicke in der Leiste mit dem Knopf **Abspielen** auf den Knopf zwischen **Ansicht** und dem Zoom und wähle eine Ansicht.
+In einem schmalen Fenster ist der Knopf nur ein Symbol. Mit <kbd>V</kbd> wechselst du zwischen der langen Zeile und der
+Ansicht, die du zuletzt hattest. Bearbeiten und abspielen kannst du in jeder Ansicht.
+
+| Ansicht | Was du siehst | Gut für |
+|---|---|---|
+| **Waagerechte Zeile** | Den ganzen Song in einer langen Zeile | Schreiben und Mitspielen |
+| **Fortlaufend** | Zeilen so breit wie das Fenster, untereinander | Einen ganzen Teil lesen |
+| **Seiten untereinander** | Die Seiten wie im Druck | Den Druck prüfen |
+| **Seiten nebeneinander** | Die Seiten in einer Reihe | Den Druck prüfen |
+| **Seiten als Raster** | So viele Seiten, wie passen | Überblick über den Song |
+
+Papier, Ränder und Schriften änderst du in derselben Liste unter **Seite und Stil…**. Mehr dazu steht unter
+[Seite und Stil](/de/how-to/stylesheet/).
+
+## Zoomen
+
+| Was du willst | So geht es |
+|---|---|
+| Größer oder kleiner | <kbd>Strg</kbd>+Mausrad, oder <kbd>Strg</kbd>+<kbd>+</kbd> und <kbd>Strg</kbd>+<kbd>-</kbd> |
+| Zurück zu deiner [üblichen Größe](/de/getting-started/settings/) | <kbd>Strg</kbd>+<kbd>0</kbd> |
+| Eine Größe wählen | Klicke auf die Prozentzahl |
+
+Bei Seiten stehen oben in der Liste **Seitenbreite** und **Ganze Seite**. Beide passen sich an, wenn du die Größe des
+Fensters änderst.
 
 ## Scrollen
 
-Du scrollst mit dem Mausrad: in der horizontalen Ansicht seitwärts, in der Seitenansicht nach
-oben und unten (<kbd>Umschalt</kbd>+Mausrad scrollt in der horizontalen Ansicht nach oben und
-unten, <kbd>Strg</kbd>+Mausrad zoomt). Bildlaufleisten am rechten und unteren Rand der Noten
-zeigen, wo im Song du bist; sie erscheinen nur, wenn der Song nicht ins Fenster passt. Zieh den
-Griff einer Leiste, oder klicke daneben, um fast einen Bildschirm weiterzuspringen. Eine
-Leiste, zu der du mit <kbd>Tab</kbd> gegangen bist, nimmt auch die Pfeiltasten,
-<kbd>Bild auf</kbd>/<kbd>Bild ab</kbd>, <kbd>Pos1</kbd> und <kbd>Ende</kbd>.
+- **Mausrad:** bewegt dich durch den Song. In die andere Richtung geht es mit gehaltener <kbd>Umschalt</kbd>-Taste.
+- **Mausrad über den Spurnamen:** bewegt dich durch die Spuren nach oben und unten.
+- **Touchpad:** folgt deinen Fingern.
+- **Scrollbalken:** rechts und unten, wenn der Song nicht ins Fenster passt.
 
-Während der Song spielt, kannst du frei scrollen; siehe [Scrollen beim Abspielen](/de/getting-started/play/#scrollen-beim-abspielen).
+Die Spurübersicht, das Drum-Grid und der Bereich für die Automation scrollen genauso.
+
+Wie du dich umsiehst, während der Song spielt, steht unter
+[Beim Abspielen scrollen](/de/getting-started/play/#beim-abspielen-scrollen).
 
 ## Spurnamen
 
-Eine Spalte am linken Rand der Noten nennt die Spur jedes Notensystems: ihr Instrumentsymbol,
-ihren Namen und ihre Art (etwa „Gitarre, 6 Saiten“), mit einem Streifen in der Farbe der Spur.
-Eine dünne Linie in derselben Farbe läuft dort quer über die Noten, wo eine Spur beginnt, so
-dass Noten- und Tabulatursystem einer Spur leicht von der nächsten zu unterscheiden sind.
+Die Spalte links neben der Partitur zeigt den Namen jeder Spur, dazu **M** (Mute), **S** (Solo), Lautstärke und Pan. Das
+sind dieselben Regler wie im [Mixer](/de/getting-started/mixer/#fader-und-pan-regler).
 
-- Die Spalte scrollt nicht seitwärts: Die Namen bleiben, wenn du nach rechts scrollst.
-- Scrollst du nach unten und der Anfang einer Spur verlässt das Fenster, bleibt ihr Name oben
-  im noch sichtbaren Teil der Spur stehen, bis die nächste Spur ihn wegschiebt.
-- In der Seitenansicht hat jede Zeile ihre eigenen Namen.
-- In der [Fokus-Ansicht](/de/getting-started/panels/#die-fokus-ansicht) zeigt die Spalte nur die
-  Symbole; zeig auf eines, um den Namen zu sehen.
-- Klicke einen Namen an, um diese Spur zu wählen (der Reiter **Spur** des Bereichs Bearbeiten zeigt sie).
+Klicke auf einen Namen, um zu dieser Spur zu gehen. Der Cursor bleibt im selben Takt.
 
-Um die Spalte auszublenden, nimm im Menü **Ansicht** den Haken bei **Spurnamen** weg, oder
-schalte in den [Einstellungen](/de/getting-started/settings/#spurnamen-neben-der-partitur)
-**Spurnamen neben der Partitur** aus.
+Um die Spalte auszublenden, öffne das Menü **Ansicht** und nimm das Häkchen bei **Spurnamen** weg. Auf Seiten stehen die
+Namen stattdessen vor der ersten Zeile.
 
-## Horizontale Ansicht
+## Jeder Song hat seine eigene Ansicht
 
-Der ganze Song ist eine lange Zeile, die du mit dem Mausrad seitwärts bewegst. Jeder Takt hat
-die Breite, die seine Noten brauchen. In dieser Ansicht bearbeitest du und spielst mit: Wenn
-du einen Takt änderst, verschieben sich nur die Takte danach.
+Taktloft merkt sich für jeden Song die Ansicht, den Zoom, die gezeigten Spuren und deine Stelle. Alles ist wieder da,
+wenn du den Song öffnest.
 
-## Seitenansicht
+Das steht auf deinem Computer, nicht im Song. Andere Leute sehen den Song so, wie sie es gewohnt sind. Wenn du die Datei
+außerhalb von Taktloft verschiebst oder umbenennst, startet sie wieder als waagerechte Zeile.
 
-Der Song wird in Zeilen (Systeme) umbrochen, die die Fensterbreite ausfüllen und untereinander
-stehen, wie in einer gedruckten Partitur. Mit dem Mausrad scrollst du.
+## Zeilen und Seiten
 
-- Jede Zeile wird gleichmäßig gedehnt, sodass sie am rechten Rand endet; die letzte Zeile
-  wird nur ein wenig gedehnt.
-- Jede Zeile beginnt mit Schlüssel und Vorzeichen. Die Taktart steht nur dort, wo sie sich
-  ändert.
-- Volten und Haltebögen, die in der nächsten Zeile weitergehen, laufen dort weiter.
-- Taktnummern stehen über jedem Takt, außer das [Stylesheet](/de/how-to/stylesheet/#notation)
-  des Songs schaltet sie aus.
-- Wenn du das Fenster in der Größe änderst oder zoomst, wird für die neue Breite neu
-  umbrochen.
-- Ausgewählte und wiederholte Takte werden Zeile für Zeile hervorgehoben, und die bernsteinfarbene
-  Linie wandert beim Abspielen von Zeile zu Zeile; die Ansicht scrollt zur gespielten Zeile.
+Außer in der waagerechten Zeile teilt Taktloft den Song selbst in Zeilen auf. In der Ansicht **Fortlaufend** richten sie
+sich nach der Breite des Fensters, auf Seiten nach dem Papier.
 
-Klicke eine Note an, um den Cursor dorthin zu setzen. Die Pfeiltasten gehen in die nächste
-Zeile weiter.
+Wenn alle Spuren zusammen höher sind als eine Seite, werden die Noten kleiner. Für größere Noten
+[zeigst du nur einige Spuren](/de/how-to/show-tracks/).
 
-:::note
-Die Seitenansicht ist ein fortlaufendes Scrollen. Papierseiten mit Rändern und Seitenumbrüchen
-kommen mit dem Drucken.
-:::
+Mit <kbd>Strg</kbd>+<kbd>P</kbd> bringst du die Seiten auf Papier oder in eine PDF-Datei. Mehr dazu steht unter
+[Drucken und exportieren](/de/how-to/print-and-export/).
+
+## Was die Partitur zeigt
+
+Jede Spur kann Tabs, Standardnotation, [Slashes](/de/how-to/slash-notation/) oder mehreres davon zeigen. Drumspuren
+haben statt der Tabs ein Drum-System. Das wählst du im Bereich **Bearbeiten** im
+[Reiter Spur](/de/getting-started/inspector/#der-reiter-spur).
+
+Zeichen, die du nicht brauchst, blendest du unter [Seite und Stil](/de/how-to/stylesheet/#notation) aus.
+
+Einige Zeichen aus Guitar Pro fehlen noch. Sie stehen im
+[Vergleich mit Guitar Pro](/de/coming-from-guitar-pro/parity/).
+
+Weiter: [Ordne die Bereiche an](/de/getting-started/panels/).
