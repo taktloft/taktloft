@@ -8,7 +8,7 @@ description: Paste only the rhythm or the effects, repeat a copy, paste into sev
 **Paste special** gives you more choice than <kbd>Ctrl</kbd>+<kbd>V</kbd>.
 
 1. [Copy](/how-to/copy-and-paste/) some notes and put the cursor where they should go.
-2. On the **Note** tab of the **Edit** panel (<kbd>F6</kbd>), click **▾** beside the paste buttons and choose
+2. On the **Note** tab of the **Edit** panel (<kbd>F2</kbd>), click **▾** beside the paste buttons and choose
    **Paste special…** (<kbd>Ctrl</kbd>+<kbd>B</kbd>).
 3. Make your choices and click **Paste** (<kbd>Enter</kbd>).
 

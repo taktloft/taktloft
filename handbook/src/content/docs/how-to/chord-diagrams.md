@@ -1,83 +1,60 @@
 ---
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
-title: Chord diagrams
-description: Write a chord name above a beat, with a small fretboard diagram if you like.
+title: Write chord names and diagrams
+description: Write a chord name above a beat, with a fretboard diagram if you like.
 ---
 
-Press <kbd>C</kbd> on a beat with notes to name its chord and draw its diagram
-([From the notes](#from-the-notes)).
-
-A beat can show a **chord**: its name (for example "Am7") above the staff, and, if you want, a
-small fretboard diagram with the dots, the strings that are not played (x) or open (o), the
-number of the first fret and a bar across the strings of a barre. Chords belong to a track's
-staff: each staff has its own list, and every beat of that staff can refer to one of them.
-Changing a chord in the list changes it everywhere it is shown.
-
-The chords are written above the staff of their track, at their beat. If several tracks are
-shown, every track that uses chords writes its own above its own top staff; a track without
-chords gets no extra room. The first chord of a track makes room above its staff (a name needs
-less than a diagram), so the staves below move down a little.
-
-## Put a chord on a beat
-
-1. Put the cursor on the beat and open the [Edit panel](/getting-started/inspector/#the-note-tab) (<kbd>F2</kbd>).
-2. In the Note tab, open the folded **Chord** row: **Chord** lists the chords of the track. Choose one, or *No chord*
-   to take it off.
-
-Over a selection, the choice goes onto every selected beat.
+Taktloft can name a chord from its notes and draw its diagram.
 
 ## From the notes
 
-Press <kbd>C</kbd> with the cursor on a beat that has notes (or press **New from the notes**
-in the Edit panel). Taktloft
+1. Put the cursor on a beat with at least two notes.
+2. Press <kbd>C</kbd>. The name and the diagram appear above the staff.
 
-- names the chord from the notes that sound together (root and quality: major, m, 7, maj7, m7,
-  sus2, sus4, dim, aug, 5, add9, 6, m6, 9; a seventh or ninth chord may leave out its fifth, and
-  a bass note that is not the root is written as "C/E"), taking the tuning and the capo into
-  account,
-- draws a diagram of the fret numbers of the notes (a string without a note is not played), with
-  a bar where the lowest pressed fret lies across several strings,
-- adds the chord to the track's list, unless it has the same one, and puts it on the beat.
+Taktloft takes the tuning and the capo into account. If it doesn't know the chord, only the diagram appears. You can
+then [type a name](#edit-a-chord).
 
-If the notes fit none of the known qualities the chord has no name and only the diagram: type
-a name in the chord editor. A beat without notes can't be named; Taktloft says so. The whole
-thing is one undo step.
+It knows major and minor chords, power chords (5), and these: 6, m6, 7, maj7, m7, 9, add9, sus2, sus4, dim and aug.
+If the bass plays another note than the root, the name shows it, such as C/E.
+
+## Use a chord again
+
+Each track keeps a list of its chords. To put one on another beat:
+
+1. Put the cursor on the beat, or select several beats.
+2. On the **Note** tab of the **Edit** panel (<kbd>F2</kbd>), open **Chord**.
+3. Choose the chord from the list. To take a chord off the beat, choose **No chord**.
 
 ## Edit a chord
 
-With a chord on the beat, the **Chord** row shows its editor under the **Chord** choice:
+1. Put the cursor on a beat with the chord.
+2. On the **Note** tab of the **Edit** panel (<kbd>F2</kbd>), open **Chord**.
+3. Change the fields.
 
-- **Name:** what is written above the staff.
-- **First fret:** the fret at the top of the diagram. At 1 the top line is the nut; higher
-  numbers are written next to the grid.
-- **Frets:** one box per string, the lowest string first (the numbers are the strings as Guitar
-  Pro counts them, 1 being the highest). Type a fret number, 0 for an open string, or *x* for a
-  string that is not played.
-- **Fingers:** one choice per string, the lowest string first: none, *T* (thumb) or 1 to 4
-  (index to pinky). A chord with fingers shows them as small numbers under its diagram, under
-  the strings they press; only a chord with fingers takes the extra
-  room under its diagram.
-- **Show the diagram:** without it only the name is written.
-- **Delete this chord** removes it from the list and from every beat that showed it; undo brings
-  both back.
+The chord changes on every beat of the track where you use it.
 
-**New empty chord** adds a chord without a name or a shape and puts it on the beat, to fill in.
+| Field | What it does |
+|---|---|
+| **Name** | The name above the staff |
+| **First fret** | The fret at the top of the diagram |
+| **Frets** | One box for each string, the lowest string first: a fret, `0` for an open string or `x` for a string you don't play |
+| **Fingers** | The finger for each string: 1 (index finger) to 4 (little finger) or T (thumb) |
+| **Show the diagram** | If it is off, only the name is written |
 
-## Copy and paste
+**Delete this chord** removes the chord from the list and from all its beats.
 
-A chord goes along with the beats you copy. Pasted into another track, the beats get the chord
-of that track that is the same (same name and diagram), or the chord is added to its list. Paste
-into another song works the same way. Pasting takes the chords back with undo.
+To draw a chord without writing notes, click **New empty chord** and fill in the fields.
 
-## Guitar Pro files
+## Change how diagrams look
 
-Chord names, diagrams and fingering of Guitar Pro 3 to 8 files are imported. A chord with a name
-but no diagram in the file shows only its name. Guitar Pro 3 to 5 repeat the diagram on every
-beat that shows it; Taktloft keeps one chord per different diagram.
+Open [Page and style](/how-to/stylesheet/#chords) and choose **Chords**. You can choose the size of the diagrams, or
+hide them all. You also choose where they stand: above the score, in a list on page 1, or both.
 
-## Where the diagrams stand and how large they are
+## Copy chords
 
-[Page and style](/how-to/stylesheet/#chords) sets it for the whole song: above the score, in a
-list on page 1 or both, small, medium or large, with or without finger numbers, and whether a
-repeated chord shows its diagram again. It can also hide all diagrams.
+When you copy beats, their chords go along, also to another track or song.
+
+## Chords from Guitar Pro
+
+Taktloft reads the chord names, diagrams and fingers of Guitar Pro 3 to 8 files.

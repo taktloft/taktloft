@@ -10,7 +10,7 @@ plugins that are installed on your computer. If you have none, [install a free
 one](/how-to/install-free-instruments/) first.
 
 1. Click the name of the track.
-2. In the **Edit** panel (<kbd>F6</kbd>), open the **Track** tab and go to **Sound**.
+2. On the **Track** tab of the **Edit** panel (<kbd>Shift</kbd>+<kbd>F3</kbd>), go to **Sound**.
 3. Click **Instrument plugin…**, type a part of the name and click the plugin.
 4. Click **Show window** to choose a sound in the plugin.
 

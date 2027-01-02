@@ -10,7 +10,7 @@ description: Copy, move and repeat notes and bars, on one track or for the whole
 3. Click the beat where the copy should start.
 4. Press <kbd>Ctrl</kbd>+<kbd>V</kbd>. The copy replaces the notes that are there.
 
-The same commands are buttons on the **Note** tab of the **Edit** panel (<kbd>F6</kbd>).
+The same commands are buttons on the **Note** tab of the **Edit** panel (<kbd>F2</kbd>).
 To take a paste back, press <kbd>Ctrl</kbd>+<kbd>Z</kbd>.
 
 ## Select

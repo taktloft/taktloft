@@ -2,64 +2,63 @@
 # SPDX-FileCopyrightText: 2026 Taktloft contributors
 # SPDX-License-Identifier: CC-BY-4.0
 title: Tune your instrument
-description: The tuner listens to your guitar or bass, recognises the string you play and shows how far it is off.
+description: Tune your guitar or bass with the built-in tuner, one string at a time or with one strum.
 ---
 
-Press <kbd>F10</kbd> or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd> to open the **Tuner**, choose the [input](#choose-the-input) your instrument
-is plugged into, and play one open string. The tuner recognises which one it is; its row shows how
-many cents it is off:
+The tuner listens to your guitar or bass and shows how far each string is off.
 
-- **✓** and green: in tune, within 5 cents.
-- **↑ up**: too low, tune the string up.
-- **↓ down**: too high, tune it down.
+1. Click the tuning fork at the left edge (<kbd>F10</kbd> or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd>). The
+   **Tuner** opens.
+2. In the list beside the microphone, [choose the input](#choose-the-input) your instrument is plugged into.
+3. Play one open string and let it ring for a second or two. The tuner finds out which string it is.
+4. Tune the string until its row shows a green **✓**.
 
-The panel stays open, and listens, until you close it. The
-tuning fork in the rail and the search (<kbd>Ctrl</kbd>+<kbd>K</kbd>) open it too.
+| The row shows | Your string is |
+|---|---|
+| **✓** | In tune, at most 5 cents off. A **cent** is a hundredth of a half step |
+| **↑ up** | Too low. Tune it up |
+| **↓ down** | Too high. Tune it down |
+
+If the track has a capo, take yours off before you tune.
+
+After you change strings, watch which row moves. If a string is far off, the tuner can take it for the string next to it.
+Tune it close to the right note first, for example by ear.
 
 ## One string or all at once
 
-**One string** at the top of the panel is on to begin with: the tuner looks for a single note, the one
-you play, and strings that ring along don't get a value. That is the surest way, above all for low
-strings.
+At first, **One string** is on. The tuner then listens for one string at a time and ignores others that ring
+along. This is the most reliable way, above all for low strings.
 
-Switch it off to check the whole instrument with one strum: every string gets its value at the same
-time. The choice is remembered, and is also in the [settings](/getting-started/settings/#audio). In
-the smallest windows it is in the **…** menu.
+To check the whole instrument with one strum, switch **One string** off. If a string stays empty, it is too far off
+or too hard to tell from the others. Switch **One string** on again for it.
+
+In a very small window, **One string** is in the **…** menu. It is also in the
+[settings](/getting-started/settings/#audio).
 
 ## Which strings it shows
 
-Those of the track the cursor is on, in its [tuning](/how-to/change-the-tuning/), the highest at the
-top as in the tab. On a track without strings, such as drums, it keeps the last ones; in a song
-without a guitar or a bass it shows a guitar in standard tuning.
+The tuner shows the strings of the track you are working on, in the [tuning](/how-to/change-the-tuning/) of that
+track. For drop D, for example, set the track to drop D first.
 
-If the track has a capo, take yours off to tune: the rows are the open strings.
-
-## Read it well
-
-- Let the strings ring for a second or two. When a string has faded, its last value stays for a few
-  seconds, paler.
-- A string is recognised up to 400 cents from its note, but as its neighbour once it is closer to that.
-- In a strum it is 80 cents, and a string that can't be told apart from the others stays empty: switch
-  **One string** on for it.
-- The bar ends at 50 cents; the number goes on.
+On a track without strings, such as drums, the tuner keeps the last strings. If the song has no guitar or bass,
+it shows a guitar in standard tuning.
 
 ## Choose the input
 
-The list beside the microphone has every input of the computer. An audio interface with several
-sockets has one entry for each: **input 1** is its first socket. The bar beside the list moves when
-sound comes in. The choice is also in the [settings](/getting-started/settings/#audio), under
-*Audio*.
+The list beside the microphone has every input of your computer. If your audio interface has several sockets, each
+has its own entry, and **input 1** is the first socket. Play a string: the bar beside the list moves if you
+chose the right one.
 
-Taktloft opens the input only while the tuner can be seen.
+Taktloft only listens while you can see the tuner.
 
-| The panel says | What to do |
-| --- | --- |
-| Nothing heard yet | If the bar doesn't move when you play, choose another input, or check the cable and the interface's gain. |
-| … isn't connected | Plug the device in; the tuner goes on by itself. |
-| Taktloft isn't allowed to listen | On Windows: *Settings → Privacy & security → Microphone*, and switch on **Let desktop apps access your microphone**. |
-| Another program is using … | Close the input in that program, or choose another one. |
+| Problem | What to do |
+|---|---|
+| The bar doesn't move when you play | Choose another input, or check the cable and the gain of the interface |
+| The device isn't connected | Plug it in. The tuner goes on by itself |
+| Taktloft isn't allowed to listen | On Windows, open **Settings → Privacy & security → Microphone** and switch on **Let desktop apps access your microphone** |
+| Another program is using the input | Close the input there, or choose another one |
 
-## Another concert pitch
+## Tune to another concert pitch
 
-The tuner tunes to A = 440 Hz. **Change** below the strings leads to the setting: 415 to 466 Hz.
-It changes only the tuner, not how the song sounds.
+The tuner uses A = 440 Hz. To change that, click **Change** below the strings and set **Concert pitch** to a value
+from 415 to 466 Hz. This changes only the tuner, not the sound of the song.

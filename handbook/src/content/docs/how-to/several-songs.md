@@ -2,83 +2,59 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: Work on several songs
-description: Open songs side by side in tabs, start a new song, switch, move, close and reopen tabs.
+description: Open songs side by side in tabs, switch between them, and reopen a song you have closed.
 ---
 
-Every song you open gets a tab of its own, in the row of tabs above the score. The song whose tab
-is in front is the one you see, edit, play and mix; the others wait as you left them.
+Each song you open gets its own tab above the score. You see, edit and play the song whose tab is in front.
 
 ## Start a new song
 
-Press <kbd>Ctrl</kbd>+<kbd>N</kbd> (or <kbd>Ctrl</kbd>+<kbd>T</kbd>), click **New** (the button with the page and the plus at the
-left of the transport, next to the folder button), **New song** on the start page or **+** at
-the end of the tabs: all four do the same. The new song has one
-guitar track in standard tuning, 16 empty bars of 4/4 at 120 beats per minute and no title; its
-tab says **Untitled** until you give it a title in the [Edit panel's Song tab](/getting-started/inspector/#the-song-tab)
-or save it. The cursor waits on the top string of the first bar: type a fret to start.
+Click **+** beside the tabs, or **New** at the top left (<kbd>Ctrl</kbd>+<kbd>N</kbd> or
+<kbd>Ctrl</kbd>+<kbd>T</kbd>). The new song has one guitar in standard tuning and 16 empty bars. Type a fret to
+start.
+
+The tab says **Untitled** until you save the song or give it a title on the **Song** tab of the
+[Edit panel](/getting-started/inspector/#the-song-tab).
 
 ## Open songs in tabs
 
-[Opening a song](/how-to/open-a-song/) (<kbd>Ctrl</kbd>+<kbd>O</kbd>, the folder button, a
-recent file or a file dropped on the window) puts it in a new tab next to the one in front, and
-brings it to the front. So does a double click on a song in the file manager while Taktloft is
-open: the song opens in a new tab of the window that is open, which comes to the front, instead
-of in a second window. Nothing is closed, so nothing asks about unsaved changes. A song that is
-open already just comes to the front. A new song or the demo that you haven't changed gives its
-tab to the song you open.
+[Open a song](/how-to/open-a-song/) as usual (<kbd>Ctrl</kbd>+<kbd>O</kbd>). It gets a new tab, and your other
+songs stay open. This also works if you double-click a song file while Taktloft is open.
+
+If the song is open already, its tab comes to the front. If the tab in front is a new song or the demo and you haven't
+changed it, the song you open takes its place.
 
 ## Switch between songs
 
-Click a tab, or press <kbd>Ctrl</kbd>+<kbd>Tab</kbd> (or <kbd>Ctrl</kbd>+<kbd>Page down</kbd>)
-for the next tab and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Tab</kbd> (or
-<kbd>Ctrl</kbd>+<kbd>Page up</kbd>) for the previous one. When a tab has the focus, the arrow
-keys move to its neighbours.
+Click a tab. With the keyboard, go to the next one with <kbd>Ctrl</kbd>+<kbd>Tab</kbd> and to the one before with
+<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Tab</kbd>. <kbd>Ctrl</kbd>+<kbd>Page down</kbd> and
+<kbd>Ctrl</kbd>+<kbd>Page up</kbd> do the same.
 
-While a song is still coming to the front (opening, switching, restoring the last session), what
-you ask for next (another tab, <kbd>Ctrl</kbd>+<kbd>N</kbd>, a file to open) waits its turn and
-then happens, in the order you asked.
+Playback stops when you switch. Each song keeps its own view, cursor, mixer, sounds and undo steps. It can also have
+its own [panel layout](/getting-started/panels/#your-default-and-a-layout-for-each-song). If a song uses plugins
+(instruments and effects from other companies), they load again, which can take a moment.
 
-Switching stops playback. Each song keeps its own view (horizontal line, continuous scroll or pages, zoom, scroll
-position, cursor, shown tracks), its own panel layout ([a layout for each
-song](/getting-started/panels/#your-default-and-a-layout-for-each-song)), its undo history, its mixer, plugins and sounds. Plugins of
-the song that comes to the front load again with their settings, which can take a moment.
-
-Taktloft keeps the drawn score of the songs you switched away from, so going back to one shows
-it at once, however long it is. With many long songs open, the one you left longest ago is drawn
-again when it comes back, as is a song whose view changed in the meantime (in the
-continuous scroll, after you made the window narrower, say).
-
-What you copy in one song can be pasted into another: copy, switch, paste.
+To take notes from one song to another, copy them, switch to the other song and paste.
 
 ## Move and close tabs
 
-Drag a tab to put it somewhere else in the row.
+- **Move:** drag the tab to another place.
+- **Close:** click **×** on the tab, or press <kbd>Ctrl</kbd>+<kbd>W</kbd> for the song in front.
+  <kbd>Ctrl</kbd>+<kbd>F4</kbd> and a click with the middle mouse button work too.
 
-Close a song with the **×** on its tab, a middle click on the tab, or
-<kbd>Ctrl</kbd>+<kbd>W</kbd> (or <kbd>Ctrl</kbd>+<kbd>F4</kbd>) for the song in front. If the song
-has unsaved changes, it comes to the front and Taktloft asks: **Save**, **Discard changes** or
-**Cancel**. When the song in front closes, the tab to its right comes to the front, else the one
-to its left. When you close the last song, the [start page](/how-to/open-a-song/#the-start-page)
-comes back.
-
-The dot after a song's name on its tab shows unsaved changes, as in the title bar.
+A dot after the name means that the song has unsaved changes. If you close it, Taktloft asks whether to **Save** or
+to **Discard changes**.
 
 ## Reopen a closed tab
 
-Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd> to bring back the song you closed last, in
-the place its tab had. Press it again for the one closed before, and so on, newest first. It
-works from the start page too.
+Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd>. The song you closed last comes back. Press the keys again for
+the one before.
 
-A song comes back from its file as last saved, so a song that was never saved isn't offered, and
-changes you discarded when closing are gone. If the file has moved or can't be read, Taktloft
-says so and the next press tries the song before it. A song that is open again just comes to
-the front. Taktloft remembers the last 20 closed songs until you quit.
+The song comes back as you last saved it. A song you never saved can't come back this way. Taktloft remembers the
+last 20 songs until you close the program.
 
 ## When you close Taktloft
 
-Taktloft asks about every song with unsaved changes, one after the other. The next start shows
-the start page; **Restore last session** there opens all tabs again, in the same order and with
-the same song in front; after a crash, the unsaved changes of every song come back too ([save
-and restore](/how-to/save-and-restore/)).
-
-Related: [shortcuts](/reference/keyboard-shortcuts/).
+Taktloft asks about each song with unsaved changes. At the next start, click **Restore last session** to open all
+your tabs again. After a crash, this also brings back unsaved changes
+([save and restore](/how-to/save-and-restore/)).
