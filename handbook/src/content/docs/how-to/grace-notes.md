@@ -1,48 +1,39 @@
 ---
 # SPDX-FileCopyrightText: 2026 Taktloft contributors
 # SPDX-License-Identifier: CC-BY-4.0
-title: Grace notes
-description: Turn any note into a short note before a beat or on it.
+title: Write grace notes
+description: Put a very short note before another one.
 ---
 
-A grace note is a technique like any other. To put one before a note:
+A **grace note** is a small, very short note that leads into the next one. It takes no space in the bar.
 
-1. Put the cursor on the note and press <kbd>Insert</kbd>: a new beat comes before it.
-2. Press <kbd>Shift</kbd>+<kbd>G</kbd>, or click **Grace note** in the Edit panel's **Note** tab,
-   under **Technique**.
-3. Type its fret, on any string.
+1. Put the cursor on the main note and press <kbd>Insert</kbd>. A new beat appears before it.
+2. On the **Note** tab of the **Edit** panel (<kbd>F2</kbd>), under **Technique**, click **Grace note**
+   (<kbd>Shift</kbd>+<kbd>G</kbd>).
+3. Type the fret.
 
-A grace note is written small and takes no space in the bar. <kbd>Shift</kbd>+<kbd>G</kbd> makes it
-a normal note again, and turns a normal note into a grace note too.
+For several grace notes in a row, do this again. To make a normal note of it, click **Grace note** again.
 
-## Change it
+## Change a grace note
 
-Click the small number, or go there with <kbd>←</kbd> and <kbd>→</kbd>. Everything you do with a note
-works on a grace note:
+Click the small number, or go to it with the arrow keys. You can now change it like any other note. For example:
 
-- <kbd>+</kbd> and <kbd>-</kbd> change its note value, shown by its flags. A note longer than a
-  sixteenth becomes a sixteenth when you make it a grace note.
-- The [effects](/how-to/techniques/) have their usual keys. <kbd>H</kbd> is a hammer-on or a
-  pull-off to the next note on the same string, <kbd>G</kbd> a ghost note, <kbd>S</kbd> a slide.
-- More frets on other strings make a chord.
+- **Hammer-on or pull-off** to the next note: press <kbd>H</kbd>.
+- **Slide:** press <kbd>S</kbd>.
+- **Shorter or longer:** press <kbd>+</kbd> or <kbd>-</kbd>.
+- **Chord:** type frets on other strings.
 
-For several grace notes in a row, insert more beats: they are played one after another.
+## Play it before the beat or on it
 
-## Before the beat or on it
+On the **Note** tab, open **Grace note** and choose:
 
-**Grace note** in the Note tab's **Details** says when it plays, and makes a normal note a grace note
-too:
+- **Before the beat:** the main note comes on the beat. The stem of the grace note has a slash.
+- **On the beat:** the grace note comes on the beat, and the main note right after it.
 
-- **Before the beat:** right after the note before it, which ends earlier. Its stem has a slash.
-- **On the beat:** with the beat, and the next note comes right after it.
-
-To put a grace note before the bar line, press <kbd>Alt</kbd>+<kbd>Insert</kbd> on the bar's last
-note, then <kbd>Shift</kbd>+<kbd>G</kbd>.
-
-A grace note lasts as long as its note value, but at most half of the note it takes the time from.
+To put a grace note at the end of a bar, go to the last note of the bar and press
+<kbd>Alt</kbd>+<kbd>Insert</kbd>. Then press <kbd>Shift</kbd>+<kbd>G</kbd>.
 
 ## Other programs
 
-Grace notes come along from Guitar Pro, TuxGuitar, MuseScore and MusicXML files, and are written to
-Guitar Pro and MusicXML files. Imported ones are played as a thirty-second note at most, whatever
-their value; as soon as you change one's note value, it is played for that value.
+Taktloft reads grace notes from Guitar Pro, TuxGuitar, MuseScore and MusicXML files, and writes them to Guitar Pro and
+MusicXML files. Grace notes from a file are played very short until you change their note value.

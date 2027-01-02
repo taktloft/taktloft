@@ -2,10 +2,9 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: Self-hosting
-description: Running your own Taktloft server.
+description: Run your own Taktloft server.
 ---
 
-A server that shares songs within a band, which you can also run yourself, is on the roadmap:
-milestone [M10 Cloud songs](https://github.com/taktloft/taktloft/milestone/7), with self-hosting
-in [#274](https://github.com/taktloft/taktloft/issues/274). This section will explain how to
-install, back up and upgrade it.
+You can't run your own Taktloft server yet. We plan a server that lets a band share songs, and you will be able to run it
+yourself. To follow the work, see [#274](https://github.com/taktloft/taktloft/issues/274) and the milestone
+[M10 Cloud songs](https://github.com/taktloft/taktloft/milestone/7).

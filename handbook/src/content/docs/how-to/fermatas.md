@@ -1,37 +1,34 @@
 ---
 # SPDX-FileCopyrightText: 2026 Taktloft contributors
 # SPDX-License-Identifier: CC-BY-4.0
-title: Fermatas
-description: Let the whole band hold a note, for a short, medium or long time.
+title: Hold a note with a fermata
+description: Let the whole band wait on a note.
 ---
 
-Put the cursor on the beat where the music holds and press <kbd>Shift</kbd>+<kbd>H</kbd>, or
-click the fermata under **Marks** in the Edit panel's **Note** tab. Press it again to take
-the fermata away.
+A **fermata** makes a note last longer, and all tracks wait for it. The fastest way is
+<kbd>Shift</kbd>+<kbd>H</kbd>.
 
-There are three; the short and the long one are behind **▾** in the same group:
+1. Put the cursor on the beat where the music waits.
+2. On the **Note** tab of the **Edit** panel (<kbd>F2</kbd>), under **Marks**, click the fermata
+   (<kbd>Shift</kbd>+<kbd>H</kbd>).
 
-| Sign | How long the notes last |
-| --- | --- |
-| **Short**, a triangle | one and a half times as long as written |
-| **Medium**, the round sign | twice as long |
-| **Long**, a square | three times as long |
+To remove it, click the button again. The short and the long fermata are under **▾**:
 
-## All tracks hold together
+| Sign | How long the note lasts |
+|---|---|
+| **Short fermata** (a triangle) | One and a half times as long |
+| **Fermata** (round) | Twice as long |
+| **Long fermata** (a square) | Three times as long |
 
-A fermata belongs to the place in the bar, not to one track: every staff shows it, and all
-tracks wait there. The music holds until the next beat starts in any track or voice. So if one
-track plays eighths under another's half note, only the eighth under the fermata gets longer; put
-the fermata on the last beat before the pause.
+## All tracks wait together
 
-With several beats selected, the fermata goes over the last one.
+All tracks show the fermata, and all of them wait, the metronome too. If you repeat the part, they wait each time.
 
-The metronome waits too, and a [repeat](/how-to/repeats-and-jumps/) plays the fermata each time.
-A count-in keeps the tempo.
+The music goes on with the next beat of any track. If one track has a half note and another one plays eighths below it,
+only one eighth gets longer. So put the fermata on the last beat before the pause.
 
 ## Other programs
 
-Fermatas come along from Guitar Pro 7 and 8, MuseScore and MusicXML files, and are written to
-Guitar Pro and MusicXML files. In MusicXML a fermata stands over a note or a rest, so one where
-no beat starts is left out. In a MIDI file the tempo is slower while a fermata holds. The length
-that Guitar Pro stores with a fermata stays in the file, but Taktloft plays the lengths above.
+Taktloft reads fermatas from Guitar Pro 7 and 8, MuseScore and MusicXML files, and writes them to Guitar Pro and
+MusicXML files. In MusicXML, a fermata needs a note or a rest that starts there. In a MIDI file, the tempo gets slower
+instead.

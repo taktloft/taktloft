@@ -5,9 +5,11 @@ title: Credits and licences
 description: The works by others that come with Taktloft, and under which licences.
 ---
 
-Taktloft is free software under the GNU General Public License, version 3 or later. The
-installers carry the licence texts (in the folder `licenses`, next to the program) and the
-file `licenses/NOTICES.md` with the same information as this page.
+Taktloft is free software under the GNU General Public License, version 3 or later. This page lists the works of other
+people that come with it.
+
+You find the full licence texts in the folder `licenses`, next to the program. The file `licenses/NOTICES.md` there has the same
+information as this page.
 
 ## Sounds
 
@@ -18,26 +20,24 @@ file `licenses/NOTICES.md` with the same information as this page.
 
 ### The Taktloft Rock Kit: what was changed
 
-*MuldjordKit3* is a recording of a rock and metal drum kit with 16 microphones, made for the
-DrumGizmo drum sampler. Taktloft's kit is a smaller kit made from it:
+*MuldjordKit3* is a recording of a rock and metal drum kit with 16 microphones, made for the drum sampler DrumGizmo.
+Taktloft's kit is a smaller version of it. These are the changes:
 
-- the 16 microphone channels were mixed to stereo (the snare's bottom microphone with its
-  polarity inverted, the kick triggers left out);
-- a selection of hits per drum and cymbal was kept and sorted into velocity layers, with
-  several alternating hits per layer;
-- hits were trimmed at the start and the end, long cymbal tails were cut and faded out;
-- the whole kit was set to one level and converted to 16-bit FLAC;
-- some keys play other hits of the kit, or the same hits changed in pitch or length, where the
-  original has no sample of its own (for example the half-open hi-hat).
+- **Stereo:** the 16 microphones were mixed to stereo. The polarity of the microphone below the snare was inverted. The kick
+  triggers were left out.
+- **Fewer hits:** a selection of hits was kept for each drum and sorted by loudness. Each level has several hits.
+- **Shorter:** the start and the end of each hit were cut. Long cymbals were faded out.
+- **Level and format:** the whole kit has one level and was converted to 16-bit FLAC.
+- **Replacements:** where there is no recording, other hits are used, some with another pitch or length. An example is the
+  half-open hi-hat.
 
-The changed kit is shared under the same licence, CC BY 4.0. Its zip file contains the
-credits again (`CREDITS.md`) and a list of which key plays what (`KEYMAP.md`).
+The changed kit has the same licence, CC BY 4.0. Its zip file contains these credits (`CREDITS.md`) and a list of the keys
+(`KEYMAP.md`).
 
 ## Downloaded for you, not included
 
-Taktloft can download this instrument into your plugin folder when you ask ([Install free
-instruments](/how-to/install-free-instruments/)). It is not part of the installers: it comes
-from its makers' own release, unchanged.
+Taktloft can [download this instrument](/how-to/install-free-instruments/) if you want it. It is not part of the installer. It
+comes unchanged from its makers.
 
 | Work | By | Licence | What it is in Taktloft |
 |---|---|---|---|
@@ -50,8 +50,6 @@ from its makers' own release, unchanged.
 | *LAME* | The LAME authors ([lame.sourceforge.io](https://lame.sourceforge.io)) | LGPL-2.0-or-later, distributed under the GPL 3 | Writes the MP3 files of the [audio export](/how-to/export-audio/). |
 | *libvorbis* with *aoTuV*, *libogg* | Xiph.Org Foundation; aoTuV by Aoyumi ([xiph.org](https://xiph.org)) | BSD-3-Clause | Write the Ogg Vorbis files of the audio export. |
 
-The full licence texts are in `licenses/NOTICES.md` next to the program.
-
 ## Fonts
 
 | Work | By | Licence | What it is in Taktloft |
@@ -61,6 +59,5 @@ The full licence texts are in `licenses/NOTICES.md` next to the program.
 
 ## Taktloft itself
 
-GNU General Public License, version 3 or later. The source code is the source of truth for
-what Taktloft does; the libraries it is built from are checked for compatible licences before
-they are added.
+Taktloft has the GNU General Public License, version 3 or later. You find its
+[source code on GitHub](https://github.com/taktloft/taktloft). Before we add a library, we check that its licence allows this.

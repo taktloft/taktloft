@@ -7,63 +7,77 @@ sidebar:
   order: 1
 ---
 
-This section is for people who work on Taktloft's code or this handbook. To use Taktloft, start
-with [Getting started](/getting-started/install/).
+These pages are for people who want to change Taktloft or this handbook. They are in English only. To use Taktloft, see
+[Getting started](/getting-started/install/).
 
 ## Where to start
 
-- **Build it:** [Build from source](/developers/build-from-source/).
-- **Contribute:** `CONTRIBUTING.md` in the [repository](https://github.com/taktloft/taktloft):
-  an issue first, the checks, and the DCO sign-off.
-- **Plan and decisions:** `docs/PLAN.md` holds the lasting decisions and architecture,
-  `docs/adr/` one record per technical decision. What is planned, its order and its status are
-  GitHub [milestones](https://github.com/taktloft/taktloft/milestones) and issues.
+1. [Build Taktloft from source](/developers/build-from-source/).
+2. Read [`CONTRIBUTING.md`](https://github.com/taktloft/taktloft/blob/main/CONTRIBUTING.md). It says how a change gets in:
+   first an issue, then a pull request with signed-off commits.
+3. Look for an [issue](https://github.com/taktloft/taktloft/issues), or open one.
+
+| To find | Look in |
+|---|---|
+| What is planned, and in which order | The [milestones](https://github.com/taktloft/taktloft/milestones) and issues |
+| Lasting decisions | `docs/PLAN.md` |
+| The reason for one technical decision | `docs/adr/` |
+| What each crate is for | `docs/architecture.md` |
+| Results of research, with sources | `knowledge/` |
 
 ## Architecture
+
+Taktloft is a Rust engine in `crates/` with a TypeScript interface in `ui/`. Both are built in layers. A crate or a UI folder may
+use only the layers that its own layer allows, and the build fails if it uses another one.
 
 ![The crate layers and the UI's folder layers as floors, highest first, with what is in each. Layers
 that don't use each other stand side by side. An arrow points from a floor to a floor it may use;
 where there is no arrow, it may not. Crates are coloured by whether they depend on the foundation
 directly, only through other crates, or not at all.](./architecture.svg)
 
-Taktloft's code is built in layers, and the build fails when a crate or a UI folder uses a layer
-it may not. In the diagram each layer is a floor, the highest first; layers that don't use each
-other stand side by side. An arrow points from a floor to a floor it may use; where there is no
-arrow, it may not. An arrow down the side skips the floors between, and "and every floor below"
-means the floor may use all of them.
+Each floor is a layer. To read the diagram:
 
-The crates are coloured by their dependencies, read from `cargo metadata`: green for a crate that
-depends on a foundation crate (`model`, `timing`, `technique`) directly, dashed light green for
-one that reaches the foundation only through other crates, plain grey for one with no path to
-it. The diagram is generated from the layer rules and the crates' manifests. The map with every
-crate, what it is for and what it uses is `docs/architecture.md`; the reasons are in
+- **Arrow:** the floor may use the floor that the arrow points to. An arrow at the side skips floors.
+- **"and every floor below":** the floor may use all floors below it.
+- **Side by side:** these layers don't use each other.
+
+The colours show how a crate depends on the foundation (`model`, `timing` and `technique`):
+
+- **Green:** directly.
+- **Light green, dashed:** only through other crates.
+- **Grey:** not at all.
+
+`docgen` draws the diagram from the layer rules and `cargo metadata`. For the reasons, see
 `docs/adr/0009-architecture-rules.md`.
 
 ## The drum kit
 
-The *Taktloft Rock Kit* is built by `tools/kitbuild` from the *MuldjordKit3* download
-(CC BY 4.0): it mixes the kit's 16 microphones to stereo, picks velocity layers and alternating
-hits, trims them, encodes them as FLAC and writes an SFZ kit in a zip that is the same on every
-build. `crates/sampler` plays it (an SFZ subset). See `tools/kitbuild/README.md` and
-`docs/adr/0006-virtual-instruments.md`; what was changed, for the licence, is in
-[Credits and licences](/reference/credits/#the-taktloft-rock-kit-what-was-changed).
+`tools/kitbuild` makes the *Taktloft Rock Kit* from the recordings of *MuldjordKit3*. The result is a zip file with FLAC
+samples and an SFZ file (a text format that says which sample a key plays). It is the same in every build. `crates/sampler`
+plays it.
+
+See `tools/kitbuild/README.md` and `docs/adr/0006-virtual-instruments.md`. The licence asks for a
+[list of the changes](/reference/credits/#the-taktloft-rock-kit-what-was-changed).
 
 ## Working on this handbook
 
-The handbook is a [Starlight](https://starlight.astro.build/) site in `handbook/`;
-`handbook/README.md` explains how to preview, build and publish it. Preview it while writing:
+The handbook is a [Starlight](https://starlight.astro.build/) site in `handbook/`. To see your changes while you write, run:
 
 ```sh
-cd handbook && npm ci && npm run dev
+cd handbook
+npm ci
+npm run dev
 ```
 
-- **Pages** are Markdown files in `handbook/src/content/docs/`; German pages go under `de/` at
-  the same path.
-- **Generated pages** say so at the top: change the code's metadata and run
-  `cargo run -p docgen -- write`, never the page.
-- **How a page is written:** the rules for both languages are in
-  [`.claude/skills/handbook/`](https://github.com/taktloft/taktloft/blob/main/.claude/skills/handbook/SKILL.md).
-  `node scripts/prose.mjs <page>` finds long sentences and words to avoid.
-- **Checks:** `./build.sh check` (and CI on every pull request) fails when a generated page is
-  out of date, a link is broken, or a change to the app comes without a handbook change or a
-  `Docs:` commit trailer.
+- **Pages** are Markdown files in `handbook/src/content/docs/`. German pages have the same path under `de/`. A change that
+  users see needs both languages. Developer pages have no German version.
+- **Generated pages** say so at the top. Change their source in the code, then run `cargo run -p docgen -- write`.
+- **Writing rules** for both languages are in
+  [`.claude/skills/handbook/`](https://github.com/taktloft/taktloft/blob/main/.claude/skills/handbook/SKILL.md). To find long
+  sentences and words to avoid, run `node scripts/prose.mjs <page>`.
+- **What's new** has one small file for each change, in `handbook/changes/`.
+
+CI fails if a link is broken or a generated page is out of date. It also fails if the app changes without the handbook. If a
+change needs no handbook text, say why in a `Docs:` trailer of the commit.
+
+For more, see `handbook/README.md`.

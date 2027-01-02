@@ -2,58 +2,53 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: The drum kit
-description: What the Taktloft Rock Kit plays, which Guitar Pro drum sounds it knows and how chokes and stand-ins work.
+description: Which sounds the Taktloft Rock Kit has, and how it plays drums from Guitar Pro files.
 ---
 
-Drum tracks play the *Taktloft Rock Kit*: a sampled acoustic rock kit, mixed to stereo from
-the microphones of *MuldjordKit3* by Lars Muldjord (CC BY 4.0, see [Credits and
-licences](/reference/credits/)). Every drum has several strengths and alternating hits.
+Drum tracks play the **Taktloft Rock Kit**, recordings of a real rock kit. Each drum was recorded several times, soft and loud, so
+repeated hits don't all sound the same. See [who recorded it](/reference/credits/).
 
-A drum track plays the kit when the kit has the drums the track uses (at least 90 % of its
-notes). Tracks with many other percussion sounds (congas, cowbells, shakers…) play the General
-MIDI sounds of the SoundFont ([Choose a sound for a track](/how-to/choose-a-sound/)).
+If a track uses many other sounds, such as congas or shakers, it plays the **SoundFont** instead, a collection of recorded
+instruments. This happens when the kit has less than 90 % of the notes. You can also [choose the sound
+yourself](/how-to/choose-a-sound/).
 
-## Guitar Pro articulations
+## Sounds from Guitar Pro
 
-Guitar Pro 7 has more drum sounds than General MIDI has notes: a rim shot, a half-open hi-hat,
-a choked cymbal. Taktloft reads them from the name of the drum in the song ("Snare (rim shot)",
-"Hi-Hat (half)", "Ride (choke)"). The kit plays each; sounds that only General MIDI knows
-(SoundFonts and instrument plugins) get the plain note, and chokes are left out there.
+Guitar Pro has some drum sounds that General MIDI, the usual list of drum sounds, doesn't have. The kit plays them too. For some
+there is no recording, so the kit uses a similar sound.
 
-| Guitar Pro drum | Kit key | General MIDI note | In the kit |
+| Guitar Pro drum | Key in the kit | General MIDI note | What you hear |
 |---|---|---|---|
-| Kick | 35, 36 | 35, 36 | the two bass drum samples |
-| Snare (hit) | 38 | 38 | snare |
-| Snare (rim shot) | 91 | 38 | stand-in: the loudest snare hits |
-| Snare (side stick) | 37, 31 | 37, 40 | stand-in: the softest snare hits |
-| Hi-Hat (closed) | 42 | 42 | closed hi-hat |
-| Pedal Hi-Hat | 44 | 44 | stand-in: the softest closed hits |
-| Hi-Hat (open) | 46 | 46 | open hi-hat |
-| Hi-Hat (half) | 92 | 46 | stand-in: the open hi-hat, shorter |
-| Toms | 41, 43, 45, 47, 48, 50 | the same | four toms; the highest and the lowest of Guitar Pro's six are the same drums pitched up |
-| Ride (middle) | 51 | 51 | ride |
-| Ride (edge) | 93 | 51 | stand-in: the loudest ride hits |
-| Ride (bell) | 53 | 53 | ride bell |
-| Second ride (edge, middle, bell) | 59, 126, 127 | 59 | the second ride and its bell |
-| Crash high, crash medium, China | 49, 57, 52 | the same | crash and China cymbals |
-| Splash | 55 | 55 | stand-in: the high crash, higher and shorter |
-| Cymbal (choke) | 94 (ride), 95 (splash), 96 (China), 97 (crash high), 98 (crash medium), 29 (second ride) | 51, 55, 52, 49, 57, 59 | stops the cymbal's ringing |
+| Kick | 35, 36 | 35, 36 | Bass drum |
+| Snare (hit) | 38 | 38 | Snare |
+| Snare (rim shot) | 91 | 38 | Similar: the loudest snare |
+| Snare (side stick) | 37, 31 | 37, 40 | Similar: the softest snare |
+| Hi-Hat (closed) | 42 | 42 | Closed hi-hat |
+| Pedal Hi-Hat | 44 | 44 | Similar: the softest closed hi-hat |
+| Hi-Hat (open) | 46 | 46 | Open hi-hat |
+| Hi-Hat (half) | 92 | 46 | Similar: a shorter open hi-hat |
+| Toms | 41, 43, 45, 47, 48, 50 | The same | Four toms. The highest and the lowest are the same drums with a higher pitch |
+| Ride (middle) | 51 | 51 | Ride |
+| Ride (edge) | 93 | 51 | Similar: the loudest ride |
+| Ride (bell) | 53 | 53 | Bell of the ride |
+| Second ride (edge, middle, bell) | 59, 126, 127 | 59 | Second ride and its bell |
+| Crash high, crash medium, China | 49, 57, 52 | The same | Crash and China cymbals |
+| Splash | 55 | 55 | Similar: a higher, shorter crash |
+| Ride (choke) | 94 | 51 | Stops the ride |
+| Splash (choke) | 95 | 55 | Stops the splash |
+| China (choke) | 96 | 52 | Stops the China |
+| Crash high (choke) | 97 | 49 | Stops the high crash |
+| Crash medium (choke) | 98 | 57 | Stops the medium crash |
+| Second ride (choke) | 29 | 59 | Stops the second ride |
 
-A *stand-in* is a sound the kit's recording doesn't have, made from the nearest one; it is
-good for practice, not a studio replacement.
+The SoundFont and [drum plugins](/how-to/instrument-plugins/#drum-plugins) (drums you install yourself) get the General MIDI note,
+on channel 10. They don't play chokes.
 
 ## Chokes
 
-A choke note (a hand grabbing the cymbal) makes no sound itself; it stops the cymbal that is
-ringing. The hi-hat does the same: a closed hit ends an open hi-hat.
+A **choke** is a hand that grabs a cymbal. It makes no sound, but stops the cymbal. In the same way, a closed hi-hat stops an
+open one.
 
-## Editing while the song plays
+## If you change notes while the song plays
 
-A change you make while the song plays swaps in the new notes at the play position, and the
-ringing notes are faded out over a short moment. A long cymbal that rings at that moment is
-therefore cut short.
-
-## Using a drum plugin
-
-Drum plugins get the notes in the "General MIDI note" column, on channel 10
-([Drum plugins](/how-to/instrument-plugins/#drum-plugins)).
+Cymbals that still ring may stop early when you change a note. This happens only while you edit.
