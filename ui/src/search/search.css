@@ -18,8 +18,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 .search-dialog {
   zoom: var(--ui-zoom);
-  width: min(640px, calc(100vw - 32px));
-  max-height: calc(100vh - 96px);
+  /* The window's units are zoomed with the dialog: divide, or it leaves the window. */
+  width: min(640px, calc((100vw - 32px) / var(--ui-zoom)));
+  max-height: calc((100vh - 96px) / var(--ui-zoom));
   display: flex;
   flex-direction: column;
   border: 1px solid var(--border);
@@ -154,6 +155,21 @@ SPDX-License-Identifier: GPL-3.0-or-later
   border-top: 1px solid var(--line);
   color: var(--faint);
   font-size: 11.5px;
+}
+
+/* A short window: the results need the room more than the list of keys does. */
+@media (max-height: 520px) {
+  .search-backdrop {
+    padding-top: 16px;
+  }
+
+  .search-dialog {
+    max-height: calc((100vh - 32px) / var(--ui-zoom));
+  }
+
+  .search-help {
+    display: none;
+  }
 }
 
 /* A setting the search went to flashes once. */
