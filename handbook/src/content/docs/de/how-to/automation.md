@@ -1,141 +1,111 @@
 ---
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
-title: "Automation: Lautstärke, Panorama und Tempo im Zeitverlauf"
-description: "Eine Spur einblenden, das Panorama wandern lassen, am Ende langsamer werden: Lautstärke, Panorama und Tempo als Kurven über den Song zeichnen."
-source: 4e4704482f6e
+title: Automation
+description: Eine Spur einblenden, von links nach rechts bewegen oder den Song langsamer machen, mit Kurven über den Takten.
+source: e17016f0462b
 ---
 
-**Automation** verändert eine Einstellung, während der Song läuft: eine Gitarre, die über vier
-Takte eingeblendet wird, ein Keyboard, das von links nach rechts wandert, ein Ritardando am
-Schluss. Du zeichnest sie als Kurve im **Automationsbereich**, eine Spur pro Einstellung.
-Guitar-Pro-Dateien, die solche Änderungen schon enthalten, bringen sie als Spuren mit
-([Umsteigen von Guitar Pro](/de/coming-from-guitar-pro/)).
+**Automation** bewegt einen Regler für dich, während der Song spielt. Du zeichnest eine Kurve, und ein Regler folgt ihr, zum Beispiel die Lautstärke. So blendest du
+eine Gitarre über vier Takte ein.
 
-## Den Bereich öffnen
+Zeichnen kannst du an zwei Stellen:
 
-Drücke <kbd>F4</kbd> oder wähle **Automation** im Menü **Ansicht**. Er liegt als Reiter beim
-Mischpult am unteren Rand ([die Bereiche](/de/getting-started/panels/)). Oben sind die Takte des
-Songs nummeriert, darüber stehen die Abschnittsnamen; der Takt mit dem Cursor ist umrandet, und
-während der Song spielt, markiert eine Linie den Takt, der gerade klingt. Der Bereich hat eine
-eigene Zeitleiste und einen eigenen Zoom: mit den Knöpfen **+** und **−** oder
-<kbd>Strg</kbd>+Mausrad. Er scrollt dem Cursor nach. (Seine Takte stehen nicht auf einer Linie
-mit den Spalten der Partitur.)
+- **Über der Partitur** siehst du Noten und Kurve zusammen. Das ist gut für Lautstärke, Pan und die Einstellungen von **Plugins** (Instrumente und
+  Effekte, die du selbst installierst).
+- **Im Bereich „Automation“** änderst du auch das Tempo und die Lautstärke des ganzen Songs und tippst genaue Werte.
 
-## Die Spuren
+## Eine Spur einblenden
 
-Der Bereich zeigt eine Spur nur, wenn sie etwas zu zeigen hat:
+1. Drücke <kbd>Umschalt</kbd>+<kbd>A</kbd>. Die Noten werden grau, und jede Spur zeigt ihre Lautstärke über den Takten.
+2. Wähle oben **Gerade** statt **Stift**.
+3. Zieh auf der Spur vom unteren Rand des ersten Takts nach oben zur gestrichelten Linie, ein paar Takte weiter.
+4. Drücke noch einmal <kbd>Umschalt</kbd>+<kbd>A</kbd>, um zu den Noten zurückzugehen.
+5. Drücke die <kbd>Leertaste</kbd> und hör es dir an.
 
-- **Tempo**, sobald der Song ein Tempo hat (hat er, wenn du es nicht entfernt hast).
-- **Gesamtlautstärke**, die Lautstärke des ganzen Songs.
-- **Lautstärke** und **Panorama** jeder Spur.
+Die gestrichelte Linie ist 0&nbsp;dB, der untere Rand ist Stille. Mit <kbd>Strg</kbd>+<kbd>Z</kbd> nimmst du die Kurve zurück.
 
-Wähle **Spur** → **Spur hinzufügen …** und eine Spur, um sie zu zeigen; sie erscheint leer. Im
-Song gespeichert wird sie erst, wenn sie einen Punkt hat. Das **×** am linken Ende einer Spur
-entfernt sie mit ihren Punkten (Rückgängig holt sie zurück).
+## Über der Partitur zeichnen
 
-Eine Lautstärkespur ist in Dezibel (−60 ist stumm, +6 das Maximum) und wird zum Regler der Spur im
-Mischpult **addiert**: 0 dB in der Spur heißt „wie der Regler sagt“, der Regler bleibt also deine
-Grundeinstellung. Eine Panoramaspur (−100 links … 100 rechts) **ersetzt** das Panorama des Reglers,
-solange der Song spielt. Vor dem ersten Punkt einer Spur und nach dem letzten bleibt der Wert
-stehen.
+- **Werkzeuge:** Der **Stift** zeichnet frei. **Gerade**, **Stufe**, **Exp**, **Log** und **S-Kurve** verbinden zwei Punkte. **Sinus**, **Sägezahn**,
+  **Dreieck** und **Rechteck** machen Wellen. Der **Radierer** löscht Punkte.
+- **Raster:** Solange **Snap** an ist, springen Punkte auf das Raster. Das Raster wählst du in der Liste daneben.
+- **Genauer Wert:** Klicke mit rechts auf einen Punkt und tippe den Wert.
 
-## Punkte zeichnen
+Unter dem Namen der Spur wählst du, was die Kurve ändert: **Lautstärkeregler** oder **Pan**. Bei Pan ist die mittlere Linie die Mitte.
 
-- **Klicke auf freie Fläche** in einer Spur, um einen Punkt zu setzen. Er rastet auf dem Raster
-  ein, das du unter **Einrasten auf** gewählt hast (Takt, Schlag, Achtel, Sechzehntel oder aus);
-  mit <kbd>Umschalt</kbd> setzt du ihn frei.
-- **Ziehe** einen Punkt, um ihn in Zeit und Wert zu verschieben. Wert und Takt werden beim Ziehen
-  angezeigt; geschrieben wird erst beim Loslassen, das ist ein einziger Rückgängig-Schritt. Mit
-  <kbd>Strg</kbd> oder <kbd>Alt</kbd> änderst du den Wert in feinen Schritten, mit
-  <kbd>Umschalt</kbd> ignorierst du das Raster. Mehrere Punkte wählst du mit
-  <kbd>Strg</kbd>+Klick oder <kbd>Umschalt</kbd>+Klick; sie bewegen sich gemeinsam.
-- <kbd>Entf</kbd> oder <kbd>Rücktaste</kbd> löscht die gewählten Punkte.
-- Zahlen tippst du so ein: Wähle einen Punkt, dann erscheinen Wert, Takt und Schlag in der
-  Werkzeugleiste. Ein Doppelklick auf einen Punkt springt ins Wertfeld.
+### Die Einstellung eines Plugins ändern
 
-Jede Änderung ist ein Rückgängig-Schritt: <kbd>Strg</kbd>+<kbd>Z</kbd> funktioniert auch im Bereich.
+1. Öffne die Liste unter dem Namen der Spur und wähle **+ Hinzufügen …**.
+2. Öffne das Plugin und wähle die Einstellung.
+3. Klicke auf **← Hinzufügen** und dann auf **Fertig**.
 
-## Die Kurve zwischen den Punkten
+Das geht mit Instrumenten und Effekten im Format VST3. Wenn die Einstellung ein Schalter ist, springt die Kurve zwischen an und aus.
 
-Jeder Punkt hat eine **Form**: die Kurve **von diesem Punkt zum nächsten**. Wähle einen Punkt und
-die Form in der Werkzeugleiste, oder klicke den Punkt mit der rechten Maustaste an:
+## Der Bereich „Automation“
 
-| Form | Was sie tut |
+Wähle im Menü **Ansicht** den Eintrag **Automation** (<kbd>F4</kbd> oder <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>A</kbd>). Jede Lautstärke, jeder Pan und
+jedes Tempo, das sich ändert, hat eine **Zeile** mit seiner Kurve. Kurven von Plugins gibt es nur über der Partitur.
+
+1. Öffne für eine neue Zeile **Spur hinzufügen …** und wähle die Spur und **Lautstärke** oder **Pan**. Für den ganzen Song wähle **Gesamtlautstärke**.
+2. Klicke in die Zeile, um einen Punkt zu setzen. Zieh ihn, um ihn zu verschieben.
+3. Klicke auf einen Punkt, um ihn auszuwählen. Oben im Bereich kannst du jetzt Wert, Takt und Schlag tippen.
+
+Die Zeile für das Tempo ist immer die erste. Um eine andere Zeile mit allen Punkten zu entfernen, klicke auf **×**.
+
+| Was du willst | So geht es |
 |---|---|
-| **Sprung** | Hält den Wert und springt beim nächsten Punkt. |
-| **Linear** | Eine Gerade. Bei der Lautstärke ist das eine gleichmäßige Blende: gleich viele Dezibel pro Sekunde. |
-| **Exponentiell** | Erst langsam, am Ende schnell. |
-| **S-Kurve** | An beiden Enden sanft. |
+| Einen Punkt zwischen die Rasterlinien setzen | Halte <kbd>Umschalt</kbd>, oder stell **Einrasten auf** auf **Aus** |
+| Den Wert fein ändern | Halte <kbd>Alt</kbd> und zieh |
+| Mehrere Punkte auswählen | Klicke sie mit <kbd>Strg</kbd> an |
+| Die ausgewählten Punkte löschen | <kbd>Entf</kbd> |
+| Zoomen | **+** und **−**, oder <kbd>Strg</kbd> und das Mausrad |
 
-Die Form des letzten Punkts hat keine Wirkung. Liegen zwei Punkte an derselben Stelle, springt der
-Wert dort.
+Auf der Tastatur springst du mit <kbd>Tab</kbd> von Punkt zu Punkt. Die Pfeiltasten verschieben den Punkt. <kbd>Eingabe</kbd> auf einer Zeile setzt einen Punkt
+in den Takt des Cursors. Mit <kbd>Esc</kbd> kommst du zurück zur Partitur.
 
-## Die Tempospur
+### Die Kurve wählen
 
-Die Tempospur zeigt die Tempowechsel des Songs und kennt nur **Sprung** (das Tempo wechselt beim
-nächsten Punkt) und **Linear** (eine allmähliche Änderung, **Accelerando** oder **Ritardando**,
-bis zum nächsten Punkt). Klicke, um einen Tempowechsel zu setzen; das Feld BPM ist das Tempo in
-Schlägen pro Minute. Der erste Tempowechsel am Anfang des Songs kann seinen Wert ändern, aber
-nicht seine Stelle. Tempopunkte lassen sich wie die der anderen Spuren gemeinsam auswählen und bearbeiten (siehe
-unten). Es ist dasselbe Tempo, das du im
-[Reiter Takt des Bereichs Bearbeiten](/de/getting-started/inspector/#der-reiter-takt) für einen Takt eintragen kannst, der aber nur den
-Taktanfang erreicht; die Spur reicht auch in einen Takt hinein.
+Klicke mit rechts auf einen Punkt und wähle, wie der Wert zum nächsten Punkt kommt:
 
-## Tempoangaben in der Partitur
+| Kurve | Was sie macht |
+|---|---|
+| **Sprung** | Bleibt gleich und springt dann |
+| **Linear** | Ändert sich gleichmäßig. Das ist der übliche Fade |
+| **Exponentiell** | Fängt langsam an und endet schnell |
+| **S-Kurve** | Fängt sanft an und endet sanft |
 
-Jeder Tempowechsel steht über dem System an seinem Takt oder Schlag, wie in Guitar Pro: der
-Schlag als Note und wie viele pro Minute (♩ = 120, ♩. = 80 für punktierte Viertel), hinter dem
-Text des Tempos, wenn es einen hat („Moderate ♩ = 120“). Eine allmähliche Änderung trägt
-**accel.**, wenn das nächste Tempo schneller ist, und **rit.**, wenn es langsamer ist.
+## Das Tempo ändern
 
-Der Text ist das Feld **Tempotext** im
-[Reiter Takt des Bereichs Bearbeiten](/de/getting-started/inspector/#der-reiter-takt): Er gehört
-zum Tempowechsel am Anfang des Takts, in dem der Cursor steht; ein Text an einem Takt ohne
-Tempowechsel setzt dort einen, mit dem geltenden Tempo. Guitar-Pro-Dateien bringen ihre
-Tempotexte mit (Guitar Pro 5 bis 8). **Tempo ausblenden** im Stylesheet blendet die Angaben aus
-([Stylesheet](/de/how-to/stylesheet/#notation)).
+1. Klicke in der Zeile **Tempo** an die Stelle, an der sich das Tempo ändern soll.
+2. Tippe oben im Bereich unter **BPM** (Schläge pro Minute) das neue Tempo.
 
-## Mehrere Punkte auswählen
+Dann wählst du, wie sich das Tempo ändert:
 
-In jeder Spur, auch in der Tempospur, nimmt <kbd>Umschalt</kbd>+Klick oder <kbd>Strg</kbd>+Klick
-einen Punkt in die Auswahl auf oder heraus. Ziehst du einen der gewählten Punkte, bewegen sich
-alle, in Zeit und Wert; die Pfeiltasten und die Formtasten wirken auf alle, und <kbd>Entf</kbd>
-löscht alle. Das Verschieben oder Löschen mehrerer Punkte ist ein einziger Rückgängig-Schritt. In
-der Tempospur bleibt der erste Tempowechsel beim Verschieben am Anfang des Songs, und der Song
-behält mindestens einen Tempowechsel.
+- **Zum neuen Tempo springen:** Wähle für den Punkt **Sprung**.
+- **Nach und nach langsamer oder schneller:** Wähle **Linear**. Das Tempo geht dann gleichmäßig zum nächsten Punkt.
 
-## Mit der Tastatur
+Das Tempo eines Takts stellst du auch im Bereich **Bearbeiten** im [Reiter Takt](/de/getting-started/inspector/#der-reiter-takt) ein.
 
-Mit <kbd>Tab</kbd> springst du von Punkt zu Punkt und von Spur zu Spur. Auf einem Punkt verschieben
-<kbd>←</kbd> und <kbd>→</kbd> ihn um einen Rasterschritt, <kbd>↑</kbd> und <kbd>↓</kbd> ändern den
-Wert um einen Schritt (mit <kbd>Strg</kbd> um einen feinen), <kbd>Entf</kbd> löscht ihn. Auf einer
-Spur (nicht auf einem Punkt) setzt <kbd>Eingabe</kbd> einen Punkt am Takt des Cursors.
-<kbd>Esc</kbd> kehrt zur Partitur zurück.
+### Tempoangaben in der Partitur
 
-## Kopieren, Einfügen und Arrangieren
+Die Partitur zeigt jeden Tempowechsel als Note und Zahl, zum Beispiel ♩ = 120. Bei einem langsamen Wechsel steht *accel.*, wenn es schneller wird, und
+*rit.*, wenn es langsamer wird.
 
-Automation reist mit der Musik. Beim Kopieren **ganzer Takte** nimmst du die Punkte in ihnen mit:
-die der kopierten Spuren und der Gesamtlautstärke. Beim Einfügen landen sie in den Spuren, in die
-du einfügst: **Überschreiben** ersetzt die Punkte in den eingefügten Takten (nur in den Spuren,
-für die die Kopie Punkte hat), **Einschieben** fügt sie hinzu und verschiebt die folgenden Punkte
-mit ihren Takten, **Verschmelzen** behält, was da ist, und ergänzt. Ein Teil eines Takts nimmt
-keine mit, ebenso wenig „Einfügen speziell“. [Einen Abschnitt zu verdoppeln](/de/how-to/arrange-sections/)
-kopiert auch seine Punkte, und beim Verschieben gehen sie mit. Beim Löschen von Takten werden die
-Punkte darin verborgen; Rückgängig holt sie zurück.
+Ein Wort wie *Moderato* tippst du im [Reiter Takt](/de/getting-started/inspector/#der-reiter-takt) neben **Tempo**. Ausblenden kannst du die Angaben unter
+[Seite und Stil](/de/how-to/stylesheet/#notation).
 
-## Gut zu wissen
+## Automation und der Mixer
 
-- Beim Spielen ändern sich Lautstärke und Panorama etwa alle 20 Millisekunden, das klingt glatt;
-  ein Sprung dauert etwa 10 Millisekunden. Es ist nicht sample-genau, was ein Regler auch nicht
-  braucht.
-- Die Regler und Pan-Regler im [Mischpult](/de/getting-started/play/#spuren-mischen) folgen den
-  Spuren (mit **A** markiert). Ein Takt, der zweimal gespielt wird (Wiederholung), zeigt den Wert
-  der Spur an seiner Stelle; das weicht von dem Gehörten nur dort ab, wo eine Blende vom einen
-  Durchgang in den nächsten läuft.
-- Solch einen Regler oder Pan-Regler kannst du jederzeit bewegen, auch während der Song spielt.
-  Solange du den Regler hältst, zeigt er deine Grundeinstellung; lässt du los, zeigt er wieder
-  die Spur zur neuen Grundeinstellung addiert. Der Pan-Regler setzt das Panorama des Kanals,
-  das wieder gilt, sobald die Panoramaspur entfernt ist. Die Automationsspur selbst bleibt
-  unverändert.
-- Plugin-Parameter lassen sich noch nicht automatisieren.
+Ein Regler mit Kurve hat im [Mixer](/de/getting-started/mixer/) ein **A** und bewegt sich, während der Song spielt.
+
+- **Lautstärke:** Die Kurve kommt zum Fader dazu. Mit dem Fader machst du also weiter die ganze Spur lauter oder leiser.
+- **Pan:** Die Kurve ersetzt den Pan-Regler. Er wirkt wieder, wenn du die Kurve entfernst.
+
+## Kopieren, einfügen und anordnen
+
+Wenn du ganze Takte kopierst, kommen ihre Kurven mit. Das gilt auch, wenn du einen [Abschnitt](/de/how-to/arrange-sections/) verschiebst oder
+verdoppelst. Wenn du nur einen Teil eines Takts kopierst oder [Inhalte einfügen](/de/how-to/paste-special/) nimmst, bekommst du die Noten ohne die
+Kurven.
+
+Die Kurven von Plugins wandern nicht mit den Takten. Zeichne sie an der neuen Stelle neu.

@@ -1,85 +1,114 @@
 ---
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
-title: Schlagzeug eingeben
-description: Schlagzeugnoten mit ihren General-MIDI-Nummern tippen.
-source: 688f8b0ea517
+title: Drums eingeben
+description: Einen Beat im Drum-Grid klicken, mit Buchstaben eingeben oder mit Drum-Nummern tippen.
+source: 0786ac4b7d29
 ---
 
-## Schlagzeugnummern tippen
+Drums schreibst du im **Drum-Grid**. Dort gibt es eine **Zeile** pro Trommel und eine Kachel pro Schritt. Klicke auf eine
+Kachel, und du hast einen Hit.
 
-Auf einer Schlagzeugzeile sind die Ziffern General-MIDI-Schlagzeugnummern, keine Bünde:
-<kbd>3</kbd> <kbd>6</kbd> ist die Bassdrum (36), <kbd>3</kbd> <kbd>8</kbd> die Snare,
-<kbd>4</kbd> <kbd>2</kbd> die geschlossene Hi-Hat. Tippe beide Ziffern innerhalb von etwa einer
-halben Sekunde. Eine Nummer, die nicht im Schlagzeug des Songs liegt, wird mit einer Meldung
-abgelehnt. <kbd>↑</kbd> <kbd>↓</kbd> gehen durch die Noten des Schlags, von oben nach unten.
-<kbd>Entf</kbd> löscht die Note unter dem Cursor.
+## Dein erster Beat
 
-Alle anderen Tasten wirken wie bei Saiten: [Tabulatur eingeben](/de/how-to/enter-tab/). Um einen
-Groove aus Teilen zu bauen, kopiere ein Muster und [verschmelze](/de/how-to/copy-and-paste/#einfügemodi)
-es. Mit [Inhalte einfügen](/de/how-to/copy-and-paste/#inhalte-einfügen) kannst du nur einzelne
-Instrumente einfügen (etwa Bassdrum und Snare), Takte mit einem Muster füllen und ein
-Instrument umbelegen, zum Beispiel die geschlossene Hi-Hat auf das Ride.
+1. Wenn der Song noch keine Drums hat, [füge eine Spur hinzu](/de/how-to/add-a-track/) und wähle *Drumset*.
+2. Öffne das **Drum-Grid** (<kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>D</kbd>).
+3. Klicke in der Zeile **Bassdrum** auf die Kacheln der Schläge 1 und 3. Jeder Hit ist eine Raute.
+4. Klicke in der Zeile **Snare** auf die Schläge 2 und 4.
+5. Klicke auf **Malen** (<kbd>P</kbd>) und zieh über die Zeile **Hi-Hat**. Du bekommst einen Hit an jeder Linie, über die du ziehst.
+6. Drücke die <kbd>Leertaste</kbd> zum Anhören.
 
-## Das Schlagzeug-Raster
+Klicke auf einen Hit, um ihn zu löschen, oder drücke <kbd>Strg</kbd>+<kbd>Z</kbd>.
 
-Der Bereich **Schlagzeug-Raster** (Menü **Ansicht** oder <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>D</kbd>)
-zeigt eine Schlagzeugspur als Raster: eine Reihe pro Schlagzeugklang, eine Spalte pro Schritt
-des Takts. Er liegt unten als Reiter beim Mixer und erscheint von selbst, wenn der Cursor zum
-ersten Mal auf eine Schlagzeugzeile kommt. Er folgt dem Takt des Cursors.
+Wie du den Beat in den nächsten Takten wiederholst, steht unter
+[Drum-Patterns kopieren und ändern](/de/how-to/edit-drum-patterns/).
 
-Welche Schlagzeugspur er zeigt, wählt er selbst. Hat der Song nur eine Schlagzeugspur, gibt es
-nichts zu wählen: Das Raster zeigt sie (und nennt ihren Namen), auf welcher Spur der Cursor auch
-steht. Bei mehreren Schlagzeugspuren listet ein Auswahlmenü **Spur** sie mit Namen. Es beginnt
-bei der Spur des Cursors, wenn sie eine Schlagzeugspur ist, sonst bei der ersten. Wählst du
-eine Spur, springt der Cursor der Partitur auf sie, in dem Takt, in dem er steht, und die
-Partitur scrollt dorthin. Kommt der Cursor in der Partitur auf eine andere Schlagzeugspur,
-folgt das Auswahlmenü. Ein Song ohne Schlagzeugspur zeigt einen Hinweis: Füge im
-[Reiter Song des Bereichs Bearbeiten](/de/getting-started/inspector/#der-reiter-song) mit **Spur hinzufügen** eine hinzu.
+## Wählen, was die Maus macht
 
-- **Klicke** ein Feld, um einen Schlag zu setzen (mf), klicke ein gesetztes Feld, um ihn zu
-  löschen. Die Partitur ändert sich sofort, jeder Klick ist ein Rückgängig-Schritt.
-- **Umschalt+Klick** setzt einen lauten Schlag (f) mit Akzent.
-- Das **Mausrad** über einem gesetzten Feld oder <kbd>Bild auf</kbd> und <kbd>Bild ab</kbd> auf
-  einem fokussierten Feld ändern die Lautstärke von ppp bis fff; die Farbe des Felds zeigt sie.
-- Die Pfeiltasten wechseln zwischen den Feldern, <kbd>Eingabe</kbd> drückt
-  eines, <kbd>Esc</kbd> geht zurück zur Partitur.
-- **Schritt** wählt das Raster: Sechzehntel, Achtel, Zweiunddreißigstel oder die Triolenraster
-  1/12 und 1/24 (siehe [Triolen-Schläge](#triolen-schläge)). Ein anderer Schritt löscht nie eine
-  Note: Liegen unter einem Feld mehrere Noten oder eine, die nicht am Anfang des Felds beginnt,
-  zeigt das Feld ihre **Anzahl** (Sechzehntel im Achtelraster zeigen viele „2“). Ein solches Feld
-  zu löschen entfernt alle Noten darunter; neu gesetzt folgt es dem aktuellen Raster. Nur Noten
-  in anderen N-tolen (Quintolen, Septolen …) werden nicht gezeigt; der Bereich zählt sie als
-  neben dem Raster.
+| Modus | Klicken | Ziehen |
+| --- | --- | --- |
+| **Auswählen** (<kbd>V</kbd>) | bewegt den Cursor | wählt Kacheln aus |
+| **Einzeln** (<kbd>N</kbd>) | setzt oder löscht einen Hit | wählt Kacheln aus |
+| **Malen** (<kbd>P</kbd>) | setzt oder löscht einen Hit | setzt viele Hits, oder löscht sie, wenn du auf einem Hit anfängst |
 
-Ein Schlag auf einem Schritt, den eine längere Pause oder Note überdeckt, teilt sie; ein
-gelöschter Schlag fügt die Pausen daneben wieder zusammen (bis zur Viertelpause). Nur der Schlag,
-den du berührst, ändert sich; Änderungen von Bandkollegen im selben Takt bleiben erhalten. Jeder
-Schlag hat seine eigene Lautstärke, im [Reiter Note](/de/getting-started/inspector/#der-reiter-note) als Dynamik der
-Note zu sehen.
+Um einen Modus nur kurz zu benutzen, halte seine Taste gedrückt.
 
-### Triolen-Schläge
+## Akzente, Ghost Notes und Velocity
 
-Ein Schlag (eine Viertel) lässt sich in **3 Felder** (Achteltriolen) oder **6 Felder**
-(Sechzehnteltriolen) teilen. Er behält die Breite eines geraden Schlags, so bleiben die Schläge
-über alle Reihen und mit dem Lineal in einer Linie. Das Lineal zeigt über einem Triolen-Schlag
-eine Klammer **3** oder **6**, seine Felder sind getönt.
+- **Akzent:** Halte <kbd>Umschalt</kbd> gedrückt und klicke. Noch einmal, und der Hit ist wieder normal.
+- **Ghost Note** (ein sehr leiser Hit): Halte <kbd>Alt</kbd> gedrückt und klicke. Wenn dein Linux-Desktop <kbd>Alt</kbd>+Klick selbst
+  braucht, drücke <kbd>Alt</kbd>+<kbd>Eingabe</kbd>.
+- **Neue Hits:** Die Knöpfe **ppp** (sehr leise) bis **fff** (sehr laut) bestimmen ihre **Velocity**. Sie sagt, wie hart die
+  Trommel angeschlagen wird.
+- **Vorhandene Hits:** Halte in **Einzeln** oder **Auswählen** <kbd>Alt</kbd> gedrückt und zieh den Hit nach oben oder unten.
 
-- Wähle einen oder mehrere Schläge (Klick auf eine Schlagnummer im Lineal oder Felder auswählen)
-  und drücke <kbd>T</kbd>: Die Schläge werden Achteltriolen, oder wieder gerade, wenn sie schon
-  Triolen sind. **Triole** in der Werkzeugleiste oder ein Rechtsklick ins Raster öffnet ein Menü
-  mit Achteltriolen, Sechzehnteltriolen und gerade. Jedes Umschalten ist ein Rückgängig-Schritt.
-- Im Song wird nichts zusätzlich gespeichert: Ein Schlag ist ein Triolen-Schlag, wenn die Noten
-  der Schlagzeugspur darin eine Triole sind. Ein umgeschalteter Schlag ohne Note gilt nur in
-  dieser Sitzung, seine Klammer ist **gestrichelt**; der erste Schlag schreibt die Triole.
-- Ein Schlag in einem Triolen-Schlag schreibt eine ganze Triolengruppe in seine Stimme, die den
-  Schlag füllt; innerhalb der Gruppe dauert ein Schlag bis zum nächsten.
-- **Zurück auf gerade:** Schläge am Anfang des Schlags bleiben, die anderen rücken auf das
-  nächste gerade Feld, und eine Meldung sagt, wie viele. Kämen zwei auf dasselbe Feld, wird das
-  Umschalten mit einer Meldung abgelehnt. Rückgängig holt die Triole zurück.
-- Triolen, die schon im Song stehen (aus Guitar Pro oder in der Partitur eingegeben), erscheinen
-  von selbst als Triolen-Schläge. Takte in Achteln (6/8, 12/8 …) bleiben gerade.
+Je größer die Raute, desto lauter der Hit.
 
-**Das ganze Raster in Triolen.** Die Schritte **1/12** und **1/24** zeigen jeden Schlag als Achtel-
-bzw. Sechzehnteltriolen. Ein Schlag mit geraden Noten bleibt dort gerade und zeigt seine Noten
-auf geraden Feldern, wo nötig mit Anzahl.
+## Feinere Schritte und Triolen
+
+**Auflösung** bestimmt, wie lang ein Schritt ist. **Automatisch** folgt dem Zoom: Für feinere Schritte zoomst du mit
+<kbd>Strg</kbd>+Mausrad hinein. Deine Noten bleiben dabei, wie sie sind.
+
+Wenn du weit herausgezoomt bist, können in einer Kachel mehrere Hits liegen. Ein Klick löscht sie alle. Zoome also zuerst
+hinein.
+
+### Triolen auf einem Schlag
+
+1. Klicke oben im Grid auf die Zahl eines Schlags. Der Schlag ist ausgewählt.
+2. Drücke <kbd>T</kbd>, oder klicke auf **Triole** und wähle **Achteltriolen (3)**. Der Schlag hat drei Kacheln.
+3. Setz einen Hit in den Schlag. Ohne Hit ist die Triole weg, wenn du den Song das nächste Mal öffnest.
+
+Mit <kbd>T</kbd> kommst du wieder zurück. Hits dazwischen rücken auf die nächste Kachel.
+
+- Für sechs Kacheln in einem Schlag klicke auf **Triole** und wähle **Sechzehnteltriolen (6)**.
+- Für einen ganzen Song in Triolen, zum Beispiel einen Shuffle, stell **Auflösung** auf **1/8t** oder **1/16t**.
+- Triolen auf einem Schlag gehen in Takten, die in Vierteln zählen, wie 4/4. In 6/8 oder 12/8 gehen sie nicht.
+
+## Drums mit der Tastatur eingeben
+
+Mit den Pfeiltasten gehst du von Kachel zu Kachel. Ein Buchstabe setzt oder löscht an dieser Stelle einen Hit, egal in welcher
+Zeile du bist:
+
+| Taste | Trommel | Taste | Trommel |
+| --- | --- | --- | --- |
+| <kbd>K</kbd> | Bassdrum | <kbd>U</kbd> | Hohes Tom |
+| <kbd>S</kbd> | Snare | <kbd>I</kbd> | Mittleres Tom |
+| <kbd>H</kbd> | geschlossene Hi-Hat | <kbd>O</kbd> | Standtom |
+| <kbd>J</kbd> | offene Hi-Hat | <kbd>C</kbd> | Crash |
+| <kbd>R</kbd> | Ride | | |
+
+- Mit <kbd>Umschalt</kbd> bekommst du einen Akzent, mit <kbd>Alt</kbd> eine Ghost Note.
+- <kbd>Eingabe</kbd> setzt oder löscht einen Hit in der Zeile, in der du bist.
+- <kbd>1</kbd> bis <kbd>8</kbd> setzen die Velocity von ppp bis fff. <kbd>Bild auf</kbd> und <kbd>Bild ab</kbd> ändern sie um
+  eine Stufe.
+- <kbd>Strg</kbd>+<kbd>←</kbd> <kbd>→</kbd> springen um einen Takt.
+- <kbd>Esc</kbd> geht zurück zur Partitur.
+
+## Drum-Nummern in der Partitur tippen
+
+Du kannst Drums auch in der Partitur schreiben. Jede Trommel hat dort eine Nummer aus **General MIDI**, einer genormten Liste
+von Sounds. 36 ist die Bassdrum, 38 die Snare, 42 die geschlossene Hi-Hat. Im Drum-Grid steht die Nummer neben jedem Namen.
+
+Setz den Cursor auf das Drum-System und tippe beide Ziffern schnell hintereinander: <kbd>3</kbd> <kbd>6</kbd> ist eine
+Bassdrum. Wenn das Drumset die Nummer nicht hat, sagt dir das eine Meldung. Alle anderen Tasten funktionieren wie bei
+[Tabs](/de/how-to/enter-tab/).
+
+## Wie die Noten in der Partitur aussehen
+
+- Ein Hit dauert bis zum nächsten. So ist die Partitur nicht voller Pausen.
+- Hände und Füße stehen getrennt: Die Hälse der Hände zeigen nach oben, die der Füße nach unten.
+- Quintolen und andere seltene N-tolen zeigt das Drum-Grid nicht. Es sagt dir, wie viele es sind. Bearbeite sie in der
+  Partitur.
+
+## Den Sound der Drums wählen
+
+Was die Drums spielt, wählst du im Menü oben links neben dem Namen der Spur. Es gibt das **Taktloft Rock Kit**, den
+**SoundFont** und [Drum-Plugins](/de/how-to/choose-a-sound/). Der SoundFont ist eine Sammlung gesampelter Instrumente, die zu Taktloft gehört.
+
+Die Lautstärke einzelner Trommeln stellst du so ein:
+[Einzelne Trommeln mischen](/de/how-to/buses-and-sends/#einzelne-trommeln-mischen).
+
+Wenn der Song mehrere Drumspuren hat, wählst du die Spur in einem zweiten Menü. Der Cursor geht dann auch dorthin.
+
+Weiter: [Kopiere und ändere Drum-Patterns](/de/how-to/edit-drum-patterns/) oder
+[ordne die Zeilen des Drum-Grids an](/de/how-to/drum-grid-lanes/).

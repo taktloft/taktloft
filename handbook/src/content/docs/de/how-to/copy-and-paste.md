@@ -1,119 +1,90 @@
 ---
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
-title: Kopieren und Einfügen
-description: Auswählen, kopieren, ausschneiden, überschreibend einfügen, einschieben oder verschmelzen, Inhalte einfügen (Rhythmus, Tonhöhen, Effekte, Dynamik, Schlagzeug-Instrumente, mehrere Spuren, andere Stimmungen), Takte füllen und Takte verdoppeln.
-source: cad1551ceac6
+title: Kopieren und einfügen
+description: Noten und Takte kopieren, verschieben und wiederholen, auf einer Spur oder für die ganze Band.
+source: 60d92d770a4e
 ---
+
+1. Doppelklicke auf einen Schlag, um seinen Takt auszuwählen.
+2. Drücke <kbd>Strg</kbd>+<kbd>C</kbd>, um ihn zu kopieren.
+3. Klicke auf den Schlag, an dem die Kopie anfangen soll.
+4. Drücke <kbd>Strg</kbd>+<kbd>V</kbd>. Die Kopie ersetzt die Noten, die dort stehen.
+
+Dieselben Befehle findest du als Knöpfe im Bereich **Bearbeiten** im Reiter **Note** (<kbd>F2</kbd>). Mit
+<kbd>Strg</kbd>+<kbd>Z</kbd> machst du das Einfügen rückgängig.
 
 ## Auswählen
 
-- <kbd>Umschalt</kbd>+<kbd>←</kbd> <kbd>→</kbd> erweitern die Auswahl um einen Schlag,
-  <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>←</kbd> <kbd>→</kbd> um einen Takt,
-  <kbd>Umschalt</kbd>+<kbd>↑</kbd> <kbd>↓</kbd> auf das Notensystem darüber oder darunter.
-- Ein Rechteck aufziehen oder Umschalt+Klick ([Maus](/de/how-to/edit-with-the-mouse/)).
-- <kbd>Alt</kbd>+Ziehen wählt nur die Noten im Rechteck
-  ([einzelne Noten](/de/how-to/edit-with-the-mouse/#einzelne-noten-auswählen)); kopiert behalten
-  sie den Rhythmus ihrer Schläge, die anderen Noten bleiben weg.
-- <kbd>Strg</kbd>+<kbd>A</kbd> wählt den ganzen Song, <kbd>Esc</kbd> hebt die Auswahl auf.
+Mit der Maus:
 
-Die Auswahl wird auf den Notensystemen gezeigt, die sie umfasst. Die Schleife nutzt ihre Takte
-([Schleife](/de/getting-started/play/)).
+- **Einen Takt:** Doppelklicke auf einen Schlag.
+- **Mehr Schläge oder Spuren:** Zieh darüber. Oder klicke auf den ersten Schlag und mit <kbd>Umschalt</kbd> auf den letzten.
+- **Einzelne Noten:** Halte <kbd>Alt</kbd> und zieh darüber
+  ([Einzelne Noten auswählen](/de/how-to/edit-with-the-mouse/#einzelne-noten-auswählen)).
 
-## Kopieren, Ausschneiden und Einfügen
+Mit der Tastatur:
 
-<kbd>Strg</kbd>+<kbd>C</kbd> kopiert die Auswahl, <kbd>Strg</kbd>+<kbd>X</kbd> schneidet sie
-aus (der Inhalt wird zu Pausen), <kbd>Strg</kbd>+<kbd>V</kbd> fügt am Cursor ein. Das erste
-kopierte Notensystem geht auf das Notensystem des Cursors, die weiteren auf die Notensysteme darunter.
-Schlagzeug lässt sich nicht auf Saiten oder Noten einfügen und umgekehrt; diese Notensysteme werden
-mit einer Meldung übersprungen. Zwischen zwei Saiteninstrumenten bleiben die Bünde unverändert
-(Saite und Bund bleiben), auch wenn die Stimmung abweicht; Noten auf einer Saite, die das Ziel
-nicht hat, etwa Saite 5 auf einem Bass mit vier Saiten, entfallen, und Taktloft sagt, wie
-viele. Ein Notensystem mit Saiten und eines mit Tasten werden nach der Tonhöhe umgewandelt.
-[Inhalte einfügen](#inhalte-einfügen) kann stattdessen die Tonhöhe beibehalten.
+| Tasten | Was sie auswählen |
+|---|---|
+| <kbd>Umschalt</kbd>+<kbd>←</kbd> <kbd>→</kbd> | Einen Schlag mehr |
+| <kbd>Umschalt</kbd>+<kbd>↑</kbd> <kbd>↓</kbd> | Auch das Notensystem darüber oder darunter |
+| <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>→</kbd> | Bis zum Ende des Takts, dann jedes Mal einen Takt mehr |
+| <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>←</kbd> | Zurück bis zum Anfang des Takts, dann jedes Mal einen Takt mehr |
+| <kbd>Strg</kbd>+<kbd>A</kbd> | Den ganzen Song |
+| <kbd>Esc</kbd> | Nichts |
 
-Taktloft legt die Noten auch als ASCII-Tabulatur in die Zwischenablage des Systems, sodass du
-sie in einen Text einfügen kannst. Das Einfügen zurück in Taktloft nutzt die exakte Kopie. Hast
-du seitdem etwas anderes kopiert (einen Text in einem anderen Programm), liegt das in der
-Zwischenablage, und <kbd>Strg</kbd>+<kbd>V</kbd> meldet, dass es nichts einzufügen gibt:
-ASCII-Tabulatur liest Taktloft noch nicht.
+## Kopieren, ausschneiden und einfügen
 
-## Einfügemodi
+| Tasten | Was sie machen |
+|---|---|
+| <kbd>Strg</kbd>+<kbd>C</kbd> | Kopiert die Auswahl |
+| <kbd>Strg</kbd>+<kbd>X</kbd> | Schneidet die Auswahl aus. An ihrer Stelle stehen Pausen |
+| <kbd>Strg</kbd>+<kbd>V</kbd> | Fügt am Cursor ein |
 
-- **Überschreiben** (<kbd>Strg</kbd>+<kbd>V</kbd>): Die eingefügten Noten ersetzen, was in
-  ihrer Zeitspanne liegt.
-- **Einschieben** (<kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>V</kbd>): Ganze Takte werden vor dem
-  Takt des Cursors in allen Spuren eingefügt, mit Taktarten und Tempowechseln (und [Automation](/de/how-to/automation/#kopieren-einfügen-und-arrangieren)); alles andere
-  wird vor dem Schlag des Cursors eingeschoben und schiebt den Rest nach rechts.
-- **Verschmelzen** (<kbd>Strg</kbd>+<kbd>M</kbd>): Die eingefügten Noten werden mit den
-  vorhandenen kombiniert. Kopiere ein Hi-Hat-Muster aus Achteln und verschmelze es mit einem
-  Groove aus Bassdrum und Snare in Vierteln, dann hast du einen Takt mit allen dreien; Bassdrum
-  und Snare behalten ihre Plätze. Lassen sich die Rhythmen nicht zusammen schreiben, kommen die
-  eingefügten Schläge in eine freie Stimme, und Taktloft sagt es.
+- **Mehrere Spuren:** Die erste kopierte Spur kommt auf die Spur mit dem Cursor, die anderen auf die Spuren darunter.
+- **Anderes Tuning:** Die Bünde bleiben gleich, also klingen die Noten vielleicht anders. Damit der Ton gleich bleibt, nimm
+  [Inhalte einfügen](/de/how-to/paste-special/#die-tonhöhe-auf-einem-anderen-instrument-behalten).
+- **Weniger Saiten:** Noten auf Saiten, die es auf der Spur nicht gibt, fallen weg. Eine Meldung sagt dir, wie viele.
+- **Drums:** Drums kannst du nur auf Drums einfügen.
+- **Ende des Songs:** Wenn die Kopie länger ist als der Rest des Songs, hängt Taktloft Takte an.
 
-Ganze Takte nehmen auch die [Automation](/de/how-to/automation/#kopieren-einfügen-und-arrangieren)-Punkte
-in ihnen mit (Lautstärke und Panorama der kopierten Spuren und die Gesamtlautstärke).
-Überschreiben ersetzt die Punkte in den eingefügten Takten der Spuren, für die die Kopie Punkte
-hat; Einschieben fügt sie hinzu (die Punkte nach den eingefügten Takten wandern mit ihren Takten);
-Verschmelzen behält die vorhandenen Punkte und ergänzt die neuen. Beim Einfügen in andere Spuren
-geht jede Spur an die Spur, in die ihre Noten gehen. Ein Teil eines Takts nimmt keine Automation
-mit.
+### Alle Spuren kopieren
 
-Ein Einfügen ist ein Rückgängig-Schritt.
+Du kannst einen Teil des Songs für die ganze Band kopieren. Wähle auf einer Spur die Takte aus und drücke
+<kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>C</kbd>. Auch ausgeblendete Spuren kommen mit. Setz vor dem Einfügen den Cursor auf
+die erste Spur.
 
-## Inhalte einfügen
-
-<kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>M</kbd> (auch **▾** neben Einfügen im Reiter Note
-des Bereichs Bearbeiten) öffnet einen Dialog mit allem, was ein einfaches Einfügen nicht sagen kann.
-<kbd>Tab</kbd> springt durch die Felder, <kbd>Eingabe</kbd> fügt ein, <kbd>Esc</kbd> bricht ab.
-Taktloft merkt sich deine Wahl, bis du das Fenster schließt.
-
-- **Modus:** Überschreiben, Einschieben oder Verschmelzen, wie oben.
-- **Was eingefügt wird.** *Alles* ist das einfache Einfügen. Die anderen schreiben über die
-  vorhandenen Noten, an Ort und Stelle, und ignorieren den Modus und die Eigenschaften der Takte:
-  - **Nur den Rhythmus:** die Notenwerte und Pausen der Kopie, mit deinen Noten. Die Noten, die
-    im Ziel klingen, gehen der Reihe nach auf die klingenden Schläge der Kopie und beginnen von
-    vorn, wenn die Kopie mehr hat; eine Note, die in der Kopie mit einem Haltebogen an die davor gebunden ist,
-    daran gebunden. Eine Pause der Kopie ist eine Pause. Ein Ziel ohne Noten wird zu Pausen.
-  - **Nur Tonhöhen und Bünde:** die Noten der Kopie auf dem eigenen Rhythmus des Ziels, der
-    Reihe nach. Das Ziel behält Notenwerte, Pausen, Effekte und Dynamik; die Noten der Kopie
-    beginnen von vorn, wenn das Ziel mehr Schläge hat.
-  - **Nur Effekte und Artikulationen:** die Noteneffekte (Palm Mute, Bendings, Slides, Akzente
-    und so weiter) und die Schlagmarken (Anschläge, Tremolo-Picking, Slap) der Kopie, auf die
-    Noten des Ziels gesetzt, die im selben Moment beginnen. Eine Note übernimmt die Effekte der
-    Note der Kopie auf derselben Saite (oder Tonhöhe); bei Saiten und Tonhöhen gilt sonst die
-    Note an derselben Stelle im Akkord. Bünde, Rhythmus und Dynamik bleiben.
-  - **Nur die Dynamik:** die Dynamik des Schlags und die Dynamik der einzelnen Noten, ebenso.
-- **So oft einfügen** setzt die Kopie so oft hintereinander, in einem Rückgängig-Schritt.
-  **So viele Takte füllen** wiederholt die Kopie, bis so viele Takte voll sind, ab dem Takt des
-  Cursors, und schneidet sie am Ende ab: Eine Kopie aus zwei Takten, die fünf Takte füllt, endet
-  nach ihrem ersten Takt. Beim Einschieben fügt eine Kopie aus ganzen Takten genau so viele Takte
-  ein. Eine Kopie, die nur ein Teil eines Takts ist, wird bis zum Ende des letzten Takts
-  wiederholt.
-- **In diese Spuren einfügen:** die angekreuzten Spuren, der Reihe nach. Vorgabe sind die Spur
-  des Cursors und so viele danach, wie die Kopie Notensysteme hat, wie beim einfachen Einfügen. Eine
-  Kopie mit einem Notensystem geht in jede angekreuzte Spur zugleich (auffächern); eine mit mehreren
-  gibt ihr erstes Notensystem an die erste angekreuzte Spur, die zweite an die zweite und so weiter.
-- **Schlagzeug-Instrumente** (bei einer Schlagzeug-Kopie). Die Instrumente der Kopie stehen in
-  einer Liste: Nimm das Häkchen weg, um eines auszulassen. Verschmelzen hält jedes Instrument
-  getrennt, ein Hi-Hat-Muster auf einem Groove aus Bassdrum und Snare kommt also hinzu. Beim
-  Überschreiben mit ausgelassenen Instrumenten werden nur die eingefügten Instrumente dort
-  geleert, wo sie landen: Füge ein Bassdrum-Muster mit nur der Bassdrum an und Hi-Hat und Snare
-  des Ziels bleiben. Der Pfeil rechts von jedem Instrument **belegt es um**, auf ein anderes
-  Instrument des Sets, etwa die geschlossene Hi-Hat auf das Ride.
-- **Bei anderer Stimmung und anderem Instrument** (bei Saiten und Tasten). *Bünde beibehalten*
-  ist die Vorgabe. *Tonhöhe beibehalten* sucht für jede Note auf der Stimmung des Ziels Saite
-  und Bund: den niedrigsten Bund, der in Reichweite der Hand bei den Noten davor liegt, Akkorde
-  auf verschiedenen Saiten. Eine Note, die die Saiten des Ziels nicht erreichen, zu tief oder zu
-  hoch, rückt um ganze Oktaven in den Bereich, und Taktloft sagt, wie viele es verschoben hat.
-  **Um Oktaven verschieben** verschiebt vorher alle Tonhöhen, zum Beispiel eine Oktave tiefer
-  für ein Gitarrenriff auf dem Bass. Eine Note mit Haltebogen bleibt auf ihrer Saite.
-
-Schlagzeug und Melodieinstrumente tauschen nie Noten aus. Abschnitte über alle Spuren
-beschreibt [Verdoppeln](#verdoppeln).
+Du kannst auch in der [Spurübersicht](/de/getting-started/panels/#die-spurübersicht) über die Takte mehrerer Spuren ziehen und
+<kbd>Strg</kbd>+<kbd>C</kbd> drücken.
 
 ## Verdoppeln
 
-<kbd>Strg</kbd>+<kbd>D</kbd> kopiert die gewählten Takte in allen Spuren direkt hinter den
-letzten von ihnen, mit Taktarten, Tempowechseln und Abschnittsmarken. Ohne Auswahl verdoppelt
-es den Takt des Cursors.
+Um Takte direkt dahinter zu wiederholen, wähle sie aus und drücke <kbd>Strg</kbd>+<kbd>D</kbd>. Das kopiert alle Spuren, auch
+Tempowechsel, Namen der Abschnitte und [Automation](/de/how-to/automation/). Ohne Auswahl wiederholt es den Takt mit dem
+Cursor.
+
+## Arten einzufügen
+
+Es gibt drei Arten einzufügen. Mit den letzten beiden ergänzt du, was schon da ist:
+
+| Modus | Tasten | Was mit den Noten passiert, die dort stehen |
+|---|---|---|
+| **Überschreiben** | <kbd>Strg</kbd>+<kbd>V</kbd> | Die Kopie ersetzt sie |
+| **Einfügen** | <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>V</kbd> | Sie rücken nach rechts |
+| **Zusammenführen** | <kbd>Strg</kbd>+<kbd>M</kbd> | Sie bleiben, und die Kopie kommt dazu |
+
+- **Einfügen** setzt ganze Takte als neue Takte vor den Takt mit dem Cursor, in allen Spuren.
+- **Zusammenführen** legt zum Beispiel ein Hi-Hat-Pattern über einen Groove aus Bassdrum und Snare. Wenn die Rhythmen nicht
+  zusammenpassen, kommt die Kopie in eine andere [Stimme](/de/how-to/enter-tab/#stimmen).
+
+Nur den Rhythmus einfügen, eine Kopie wiederholen oder die Spuren wählen: Das geht mit
+[Inhalte einfügen](/de/how-to/paste-special/).
+
+## Andere Programme
+
+Kopierte Noten kannst du in einen Text einfügen, zum Beispiel in eine E-Mail. Dort stehen sie als Tab aus normalen Zeichen.
+Für ein anderes Notenprogramm [speicherst du eine MusicXML-Datei](/de/how-to/print-and-export/#als-musicxml-speichern).
+
+Du kannst auch den Text einer MusicXML-Datei kopieren und in Taktloft einfügen. Tabs aus einem Text einzufügen
+[geht noch nicht](https://github.com/taktloft/taktloft/issues/156).

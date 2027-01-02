@@ -29,7 +29,8 @@ Under **What to paste**, choose what the copy gives to the notes that are there:
 The change reaches as far as the copy is long. For a longer passage, [repeat the copy](#repeat-the-copy).
 
 - **Different number of notes:** with **Rhythm only**, your notes start again from the first if the copy has
-  more notes. With **Pitches and frets only**, the copied notes do.
+  more notes. With **Pitches and frets only**, the copied notes start again if your passage
+  has more notes.
 - **Different rhythm:** effects and dynamics reach only the notes that start at the same moment as a copied
   note.
 

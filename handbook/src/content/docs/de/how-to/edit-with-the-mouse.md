@@ -2,63 +2,75 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: Mit der Maus bearbeiten
-description: Klicken, ziehen, doppelklicken und auswählen mit der Maus.
-source: cad1551ceac6
+description: Noten in der Partitur mit der Maus auswählen, verschieben und hinzufügen.
+source: 817fa0ea9fa9
 ---
 
-Maus und [Tastatur](/de/how-to/enter-tab/) bearbeiten denselben Cursor und dieselbe Auswahl.
-
-## Klicken
-
-Ein Klick setzt den Cursor auf den Schlag, der dem Zeiger am nächsten liegt, auf die Saite
-darunter. Ein Klick rechts vom letzten Schlag eines nicht vollen Takts setzt ihn auf den
-Endplatz, an dem Tippen einen Schlag anfügt. In einem leeren Takt landet der Klick ebenfalls
-am Endplatz.
+| Was du willst | So geht es |
+|---|---|
+| Den Cursor auf einen Schlag setzen | Klicke darauf |
+| Schläge auswählen | Zieh darüber |
+| Einen Takt auswählen | Doppelklicke auf einen Schlag darin |
+| Eine ganze Spur auswählen | Klicke dreimal auf einen Schlag der Spur |
+| Einzelne Noten auswählen | Halte <kbd>Alt</kbd> und zieh darüber |
+| Eine Note hinzufügen | Doppelklicke hinter den letzten Schlag eines Takts |
+| Eine Note verschieben | Halte <kbd>Strg</kbd> und zieh sie |
 
 ## Auswählen
 
-**Ziehe** ein Rechteck auf, egal wo du anfängst, auch auf einer Note: Es wählt jeden Schlag
-darin auf jedem Notensystem, das es berührt. Schon beim Ziehen reicht das Rechteck über die ganze
-Höhe dieser Notensysteme (Noten und Tabulatur einer Spur), denn genau das wird ausgewählt: alle Noten
-der Schläge, egal wie hoch du es aufziehst. **Umschalt+Klick** wählt vom Cursor, oder von wo
-die Auswahl begann, bis zum angeklickten Schlag. Beides geht über mehrere Notensysteme. Siehe
-[Kopieren, Ausschneiden und Einfügen](/de/how-to/copy-and-paste/).
+Zieh über die Partitur, auch über mehrere Spuren. Alles, was du berührst, ist ausgewählt, mit allen Noten der Schläge.
+Wenn du bis zum Rand ziehst, scrollt die Partitur mit.
+
+Für eine lange Stelle klickst du auf ihren ersten Schlag. Halte dann <kbd>Umschalt</kbd> und klicke auf den letzten.
+
+Um die Auswahl aufzuheben, klicke irgendwo in die Partitur.
+
+### Einen Takt auswählen
+
+Doppelklicke auf einen Schlag. Sein Takt ist auf dieser Spur ausgewählt. Jetzt kannst du ihn zum Beispiel
+[kopieren](/de/how-to/copy-and-paste/).
+
+### Eine ganze Spur auswählen
+
+Klicke dreimal auf einen Schlag. Wenn du dreimal hinter den letzten Schlag eines Takts klickst, fügst du dort eine Note
+hinzu. Mit <kbd>Strg</kbd>+<kbd>Z</kbd> nimmst du sie wieder weg.
+
+### Eine Auswahl an den Rändern ändern
+
+Eine Auswahl hat an jedem Ende eine Linie mit einem Griff. Zieh an einer Linie, um die Auswahl länger oder kürzer zu machen.
+Wenn ein Loop an ist, ändert sich auch der Loop.
 
 ### Einzelne Noten auswählen
 
-Halte <kbd>Alt</kbd> und **ziehe**, um nur die Noten im Rechteck auszuwählen, zum Beispiel die
-Noten einer Saite in einem Riff. Eine Note zählt, wenn ihre Bundzahl in der Tabulatur oder ihr
-Notenkopf in der Notenzeile im Rechteck liegt. Die ausgewählten Noten werden einzeln
-hervorgehoben.
+Halte <kbd>Alt</kbd> und zieh über die Noten, zum Beispiel über die Noten auf einer Saite eines Riffs. Nur die Noten im
+Rechteck sind ausgewählt.
 
-- <kbd>Alt</kbd>+Klick auf eine Note wählt nur diese Note.
-- <kbd>Umschalt</kbd>+<kbd>Alt</kbd>+Ziehen fügt die Noten im Rechteck zu den schon
-  ausgewählten hinzu; <kbd>Umschalt</kbd>+<kbd>Alt</kbd>+Klick fügt eine Note hinzu oder nimmt
-  sie wieder heraus.
-- <kbd>Esc</kbd> hebt die Auswahl auf.
+- **Eine Note:** Halte <kbd>Alt</kbd> und klicke darauf.
+- **Mehr Noten:** Halte <kbd>Umschalt</kbd>+<kbd>Alt</kbd> und zieh darüber. Ein Klick nimmt eine Note dazu oder heraus.
+- **Keine Noten:** Drücke <kbd>Esc</kbd>.
 
-Noteneffekte (Palm Mute <kbd>P</kbd>, Let Ring, Akzente und die anderen), die
-Noteneinstellungen im Bereich Bearbeiten und <kbd>Entf</kbd> ändern dann nur diese Noten. Befehle für
-Schläge (Notenwerte, Punktierung, N-tolen, Pausen, Schlageffekte, Dynamik) ändern die Schläge,
-in denen eine ausgewählte Note liegt. Kopieren nimmt die Schläge der Auswahl mit ihrem Rhythmus,
-darin aber nur die ausgewählten Noten.
+Palm Mute, Akzente und andere Zeichen für Noten setzt du jetzt nur bei den ausgewählten Noten. <kbd>Entf</kbd> löscht nur sie. Was
+für einen Schlag gilt, zum Beispiel der Notenwert, ändert weiter den ganzen Schlag.
 
-Unter Linux verschieben manche Desktops das Fenster, wenn du mit <kbd>Alt</kbd> ziehst. Tut
-deiner das, schalte es in seinen Einstellungen ab (oder lege das Fensterverschieben auf
-<kbd>Super</kbd>). <kbd>AltGr</kbd> wählt keine einzelnen Noten.
+Auf manchen Linux-Systemen verschiebt Ziehen mit <kbd>Alt</kbd> das Fenster. Wähle dafür in den Einstellungen deines Desktops
+eine andere Taste, zum Beispiel <kbd>Super</kbd>.
 
 ## Eine Note hinzufügen
 
-**Doppelklick** auf eine Saite der Tabulatur fügt eine Note mit dem zuletzt getippten Bund
-hinzu. Doppelklick auf einer Notenzeile oder Schlagzeugzeile fügt die Note in dieser Höhe
-hinzu: Taktloft errechnet die Tonhöhe aus Schlüssel und Tonart und wählt auf einer Gitarre
-unter den freien Saiten die mit dem niedrigsten Bund.
+Doppelklicke im Tab auf eine Saite, hinter dem letzten Schlag eines Takts oder in einem leeren Takt. Die neue Note bekommt
+den Bund, den du zuletzt getippt hast.
+
+Du kannst auch zwischen die Linien der Standardnotation oder eines Drum-Notensystems doppelklicken. Die Höhe bestimmt die
+Note. Auf einer Gitarre wählt Taktloft die Saite mit dem tiefsten Bund.
+
+Wenn der Schlag schon da ist, klicke auf die Saite und tippe den Bund.
 
 ## Eine Note verschieben
 
-Halte <kbd>Strg</kbd> (<kbd>Cmd</kbd> auf dem Mac) und **ziehe eine Note** auf eine andere Saite
-ihres Schlags, um sie mit derselben Tonhöhe zu verschieben (der Bund passt sich der neuen Saite
-an). Halte beim Loslassen zusätzlich <kbd>Umschalt</kbd>, um stattdessen den Bund zu behalten.
-Ziehe sie auf einen anderen Schlag, um sie dorthin zu verschieben. Ziehen ohne <kbd>Strg</kbd>
-wählt aus, auch wenn es auf einer Note beginnt. Eine Note, die auf einer Saite landen würde, auf der schon eine Note liegt, wird
-abgelehnt.
+Halte <kbd>Strg</kbd> und zieh die Note:
+
+- **Auf eine andere Saite:** Der Ton bleibt gleich, und Taktloft ändert den Bund. Soll der Bund gleich bleiben, halte beim
+  Loslassen auch <kbd>Umschalt</kbd>.
+- **Auf einen anderen Schlag:** Die Note wandert dorthin.
+
+Auf eine Saite, die an diesem Schlag schon eine Note hat, kannst du keine zweite ziehen.

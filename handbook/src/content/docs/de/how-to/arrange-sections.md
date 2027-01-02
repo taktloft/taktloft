@@ -1,25 +1,48 @@
 ---
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
-title: Abschnitte arrangieren
-description: Takte und Abschnitte verdoppeln, verschieben und löschen.
-source: d1d408386f25
+title: Abschnitte anordnen
+description: Den Teilen deines Songs Namen geben, sie verdoppeln, verschieben oder löschen.
+source: 7e3d7c15521b
 ---
 
-Ein **Abschnitt** ist ein benannter Block des Songs (Strophe, Refrain, …), der an einem Takt
-beginnt. Die Engine kann ganze Abschnitte samt Noten, Tempowechseln, [Automation](/de/how-to/automation/) und [Polymeter](/de/how-to/polymeter/) verdoppeln,
-verschieben und löschen; ein Bereich dafür folgt. Vorerst arbeitest du mit einer Auswahl von
-Takten:
+Ein **Abschnitt** ist ein Teil des Songs mit Namen, zum Beispiel die Strophe oder der Refrain. Er fängt bei einem Takt an und hört
+dort auf, wo der nächste Abschnitt beginnt.
 
-1. Wähle die Takte (zum Beispiel mit <kbd>Umschalt</kbd>+Klick, oder die Takte des Abschnitts
-   durch Ziehen).
-2. <kbd>Strg</kbd>+<kbd>D</kbd> verdoppelt sie hinter dem letzten gewählten Takt, in allen
-   Spuren.
-3. <kbd>Strg</kbd>+<kbd>Entf</kbd> löscht sie; der letzte Takt eines Songs bleibt.
+## Einem Abschnitt einen Namen geben
 
-Kopieren und Einfügen ganzer Takte ([Einfügemodi](/de/how-to/copy-and-paste/#einfügemodi))
-verschiebt sie an eine andere Stelle. Der [Groove](/de/how-to/swing-and-grooves/) eines Abschnitts
-geht mit, wenn du den Abschnitt duplizierst oder verschiebst, ebenso die Automationspunkte der
-Takte: Beim Duplizieren werden sie kopiert, beim Verschieben wandern sie mit, und beim Löschen
-von Takten werden die Punkte darin verborgen (Rückgängig holt sie zurück). Jeder Schritt lässt sich mit <kbd>Strg</kbd>+<kbd>Z</kbd>
-rückgängig machen.
+1. Setz den Cursor in den ersten Takt des Teils.
+2. Tippe im Bereich **Bearbeiten** im Reiter **Takt** (<kbd>Umschalt</kbd>+<kbd>F2</kbd>) neben **Abschnitt** einen Buchstaben und
+   einen Namen.
+
+## Einen Abschnitt verdoppeln
+
+1. Zieh über alle Takte des Abschnitts.
+2. Drücke <kbd>Strg</kbd>+<kbd>D</kbd>.
+
+Die Kopie kommt direkt hinter den Abschnitt, in allen Spuren.
+
+## Einen Abschnitt verschieben
+
+1. Zieh über alle Takte des Abschnitts.
+2. Drücke <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>C</kbd>, um die Takte in allen Spuren zu kopieren.
+3. Drücke <kbd>Strg</kbd>+<kbd>Entf</kbd>, um sie hier zu löschen.
+4. Klicke auf der ersten Spur auf den ersten Schlag des Takts, vor den der Abschnitt soll.
+5. Drücke <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>V</kbd>, um die Takte einzufügen.
+6. Tippe den Namen des Abschnitts neu. Wenn er einen [Groove](/de/how-to/swing-and-grooves/) oder eine
+   [eigene Taktart für eine Spur](/de/how-to/polymeter/) hatte, stell auch das neu ein.
+
+## Einen Abschnitt löschen
+
+1. Zieh über alle Takte des Abschnitts.
+2. Drücke <kbd>Strg</kbd>+<kbd>Entf</kbd>.
+
+Das löscht die Takte in allen Spuren. Ein Takt bleibt immer übrig.
+
+## Was mitkommt
+
+Beim Verdoppeln kommen die Tempowechsel, der [Groove](/de/how-to/swing-and-grooves/) und
+[eigene Taktarten](/de/how-to/polymeter/) des Abschnitts mit. Auch die [Automation](/de/how-to/automation/) kommt mit, also die
+Kurven, die die Lautstärke und andere Einstellungen ändern.
+
+Jeden dieser Schritte machst du mit <kbd>Strg</kbd>+<kbd>Z</kbd> rückgängig.
