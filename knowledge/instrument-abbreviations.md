@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-13
+updated: 2027-01-01
 area: notation
 ---
 
@@ -13,8 +13,7 @@ and band abbreviations (*Vln.*, *Vc.*, *Tpt.*, *E.Gtr.*); RISM was only cross-ch
 
 **Used by:** issue #573 (Add Track dialog: short name), `ui/messages/gm.en.json` (`gmShort…` keys)
 
-**Related:** [german-music-terminology](german-music-terminology.md) (German terms for the UI;
-German abbreviations are still to come, #407)
+**Related:** [german-music-terminology](german-music-terminology.md) (German terms for the UI)
 
 ## Findings
 
@@ -41,6 +40,10 @@ German abbreviations are still to come, #407)
   practice (Gould, *Behind Bars*; MuseScore's and Guitar Pro's defaults); confirm against one of
   them before the list is published as a reference.
 
+- The German short names are in `ui/messages/gm.de.json` (#944): the score conventions above where
+  there is one, otherwise Taktloft's own (*A-Git.*, *E-Git.*, *Bs.*, *Dr.*). **unverified** against
+  printed German band scores.
+
 ## Dead ends
 
 - `opac.rism.info/scoring-abbreviations` is behind an Anubis proof-of-work bot check; automated
@@ -50,4 +53,5 @@ German abbreviations are still to come, #407)
 
 ## Changelog
 
+- 2027-01-01: German short names added; the names are now in `ui/messages/gm.*.json` (#944)
 - 2026-12-13: created (is RISM the right standard for the default short names, #573?)

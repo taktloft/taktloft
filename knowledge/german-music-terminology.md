@@ -51,7 +51,7 @@ Tuning) and German for notation and basics (Takt, Schlag, Spur, Saite, Bund, Hal
 
 ### Glossary (English UI term, German term)
 
-"was" names the older German app text; #944 changes the app to this list.
+"was" names the word the app used before #944.
 
 | English | German | Note |
 |---|---|---|
@@ -74,6 +74,7 @@ Tuning) and German for notation and basics (Takt, Schlag, Spur, Saite, Bund, Hal
 | Rest | Pause | |
 | Bar / measure | Takt | |
 | Beat | Schlag | rhythmic position; never for a drum hit |
+| Drums; drum kit; drum track | Drums; Drumset, Drumkit; Drumspur | was Schlagzeug, Schlagzeugspur |
 | Hit (drums) | Hit | was Schlag |
 | Time signature | Taktart | |
 | Key signature / key | Tonart | |
@@ -87,7 +88,13 @@ Tuning) and German for notation and basics (Takt, Schlag, Spur, Saite, Bund, Hal
 | Count-in | Vorzähler | was Einzähler |
 | Loop | Loop | was Schleife |
 | Mute, solo | Mute, Solo | was Stummschalten |
-| Speed (playback) | Geschwindigkeit | "Tempo" is the written tempo |
+| Speed (playback) | Geschwindigkeit; "Geschw." in the transport bar | "Tempo" is the written tempo; Tempotrainer stays |
+| Fade in, fade out, volume swell | Fade-in, Fade-out, Volume Swell | was Einblenden, Ausblenden, Anschwellen |
+| Slash (notation) | Slash, die Slashes | was Schrägstrich |
+| Standard notation | Standardnotation | was Notenschrift |
+| Simile sign | Faulenzer | |
+| Laid back | Laid back | |
+| Amp | Amp, die Amps | was Verstärker |
 | Mixer, pan, send, bus | Mixer, Pan, Send, Bus | was Mischpult, Panorama |
 | Preset | Preset | was also Voreinstellung |
 | Sound | Sound | was Klang |
@@ -118,4 +125,5 @@ Tuning) and German for notation and basics (Takt, Schlag, Spur, Saite, Bund, Hal
 - 2026-11-25: created for issue #100 (glossary and sources).
 - 2027-01-01: reworked for #942: checked against German DAW manuals and workshops; more English
   terms (Mixer, Loop, Sound, Tuning, Let Ring …); "Hit" split from "Schlag".
+- 2027-01-01: the app texts follow the list (#944).
 - 2026-12-13: linked to instrument-abbreviations (related note only; facts unchanged).

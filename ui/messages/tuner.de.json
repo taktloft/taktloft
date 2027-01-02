@@ -12,7 +12,7 @@
   "tunerHowOne": "Spiel eine Saite nach der anderen.",
   "tunerOne": "Eine Saite",
   "tunerOneTooltip": "Auf eine Saite hören: die, die du spielst. Aus: auf alle Saiten zugleich",
-  "tunerCapo": "Stimm ohne Kapodaster.",
+  "tunerCapo": "Stimm ohne Capo.",
   "tunerReferenceShown": "A = {hz} Hz",
   "tunerNothing": "Noch nichts gehört. Spiel eine Saite: Der Balken neben dem Eingang muss sich bewegen. Wenn nicht, wähl einen anderen Eingang oder prüf das Kabel.",
   "tunerNoInput": "Kein Eingang gewählt. Wähl den, an dem dein Instrument hängt, oder ein Mikrofon.",

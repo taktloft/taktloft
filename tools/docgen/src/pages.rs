@@ -250,7 +250,7 @@ fn keyboard_shortcuts(lang: Lang) -> Page {
                 ("mixer", "Im Mixer"),
                 ("panels", "Bereiche"),
                 ("palette", "In den Kacheln des Bereichs Bearbeiten"),
-                ("drumGrid", "Im Schlagzeug-Raster"),
+                ("drumGrid", "Im Drum-Grid"),
             ],
         ),
     };
@@ -488,11 +488,11 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
-    /// The app's real catalogs parse.
+    /// Every message of the app has a German text (#944).
     #[test]
-    fn app_catalogs_parse() {
+    fn app_messages_are_all_translated() {
         let ui = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui");
-        untranslated_messages(&ui).unwrap();
+        assert_eq!(untranslated_messages(&ui).unwrap(), [] as [String; 0]);
     }
 
     /// Check 5 of plan §18.1: every example song the handbook offers opens.
