@@ -2,90 +2,78 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: Install free instruments
-description: Let Taktloft download Surge XT into your plugin folder, or install other free synthesizers and drum plugins.
+description: Get more sounds with Surge XT and other free instruments.
 ---
 
-For synthesizers, organs, pianos and other drum kits beyond the built-in sounds, install a VST3
-or CLAP instrument and choose it as the track's sound
-([Instrument plugins](/how-to/instrument-plugins/)). Taktloft downloads one free
-synthesizer for you, Surge XT.
+You can add more sounds, such as synthesizers, to Taktloft. For this, you install an **instrument plugin**, a small program that
+makes sounds inside Taktloft. Taktloft can download one for you: **Surge XT**, a free synthesizer with many sounds.
 
-## Surge XT, downloaded by Taktloft
+## Get Surge XT
 
-*Surge XT* is a free, open-source synthesizer (GPL-3.0) by the Surge Synth Team, with a large
-library of patches. To get it:
+1. Put the cursor on the track.
+2. On the **Track** tab of the **Edit** panel (<kbd>Shift</kbd>+<kbd>F3</kbd>), under **Sound**, click
+   **Instrument plugin…**.
+3. Click **Surge XT (not installed)**. The download starts. It is about 300 MB on Windows and 350 MB on Linux.
+4. When the download is done, the track plays Surge XT. Choose a sound in
+   [its window](/how-to/instrument-plugins/).
 
-- **Choose it as a sound:** in a track's **Sound** section, **Instrument plugin…** lists
-  **Surge XT (not installed)**. Choose it: Taktloft downloads it (with a progress bar and
-  **Cancel**), and the track plays it.
-- **Or in the settings:** **Settings → Free instruments → Download**.
-- **A song that uses it** on a computer without it shows **Download Surge XT** in the track's
-  **Sound** section.
+You can also download it in the [settings](/getting-started/settings/), under **Free instruments**.
 
-Then choose it like any instrument (type *surge*) and pick a patch in its window.
+If you open a song that needs Surge XT and you don't have it, click **Download Surge XT** under **Sound**.
 
-**What is downloaded:** version 1.3.4, the CLAP plugin with its patches and wavetables, from the
-Surge team's own release on GitHub: about 300 MB on Windows and 350 MB on Linux, about 410 MB on
-disk. Each file is checked against the size and checksum Taktloft knows before anything is
-unpacked. It goes into your standard plugin folder, where other music programs find it too, with
-no administrator rights:
+### Where it is
+
+Surge XT needs about 410 MB. Your other music programs can use it too. You don't need administrator rights.
 
 - **Windows:** `%LOCALAPPDATA%\Programs\Common\CLAP\Surge XT`
 - **Linux:** `~/.clap/Surge XT`
 
-A cancelled or failed download leaves nothing behind, and the message says what went wrong.
-Downloads use your system's proxy (the `HTTPS_PROXY` variable, or the Windows proxy setting).
+Taktloft downloads version 1.3.4 from the makers of Surge XT and checks that the files are right.
 
-### Your own Surge XT stays yours
+### If you already have Surge XT
 
-Taktloft never changes or removes a Surge XT it didn't install. If you have one, Taktloft finds
-it and doesn't offer the download. If you download Taktloft's copy anyway, a note in the
-settings says where the other one is: two versions can sound different, and presets saved with
-one may not load in the other. A folder named `Surge XT` that Taktloft didn't create is left
-alone.
+Taktloft uses yours and never changes it. If you download it here too, you have two versions. They can sound different.
 
 ### Remove it
 
-**Settings → Free instruments → Remove** deletes the Surge XT folder Taktloft installed (it
-leaves a small `taktloft-download.txt` in it to know which), and nothing else. Uninstalling
-Taktloft on Windows keeps it unless you tick **Also remove the plugins Taktloft downloaded**
-([Remove Taktloft](/getting-started/install/#remove-taktloft)).
+In the settings, under **Free instruments**, click **Remove**. Only the Surge XT that Taktloft downloaded is deleted.
 
-### From a terminal
+If you [remove Taktloft](/getting-started/install/#remove-taktloft), Surge XT stays. On Windows, the uninstaller can remove it too.
+
+### In a terminal
+
+On Linux, you can do the same with commands:
 
 ```sh
-taktloft-desktop --fetch-instrument surge-xt    # download it, with the progress
+taktloft-desktop --fetch-instrument surge-xt    # download it
 taktloft-desktop --remove-instrument surge-xt   # remove it
-taktloft-desktop --list-instruments -           # list what Taktloft installed
+taktloft-desktop --list-instruments -           # list what Taktloft downloaded
 ```
 
-They print what they do and quit without opening a window (with the AppImage, put the options
-after its name; on Windows use the settings). `--fetch-instrument` ends with status 2 when it
-installed Surge XT but found another one on the computer.
+For the AppImage, write its name instead of `taktloft-desktop`.
 
-## Install an instrument yourself
+## Install another instrument
 
-Install any VST3 or CLAP instrument with its installer, or copy its files into a standard
-folder, then press **Scan again** in the instrument picker:
+Taktloft can use instruments in the formats **VST3** and **CLAP**.
 
-- **Windows:** `C:\Program Files\Common Files\VST3` and `…\CLAP`.
-- **Linux:** `~/.vst3` and `~/.clap` (make the folders if they don't exist), or `/usr/lib/vst3`
-  and `/usr/lib/clap` for a distribution's package.
+1. Install the instrument with its own installer.
+2. Under **Sound**, click **Instrument plugin…**, then **Scan again**.
+3. Choose the instrument.
 
-All the folders Taktloft scans, and how to add others:
-[Add effect plugins](/how-to/effect-plugins/).
+If it has no installer, copy its files into one of these folders first:
 
-Free and open-source instruments for Windows and Linux (check each project's page for its
-formats):
+| System | VST3 | CLAP |
+|---|---|---|
+| Windows | `C:\Program Files\Common Files\VST3` | `C:\Program Files\Common Files\CLAP` |
+| Linux | `~/.vst3` | `~/.clap` |
 
-- **Surge XT** itself, as VST3 or for macOS:
-  [surge-synthesizer.github.io](https://surge-synthesizer.github.io/).
-- **Dexed**, an FM synthesizer that loads DX7 sounds.
-- **OB-Xf**, a subtractive synthesizer in the style of the Oberheim OB-X.
-- **Odin 2**, a polyphonic synthesizer.
+To use other folders, see [Add effect plugins](/how-to/effect-plugins/).
 
-**Drum plugins** such as EZdrummer, Superior Drummer or Addictive Drums install the same way;
-set them to their General MIDI map ([Drum plugins](/how-to/instrument-plugins/#drum-plugins)).
+These instruments are free:
 
-Taktloft doesn't bundle these instruments: their licences, names and libraries are the makers'
-to give. Surge XT is downloaded from the Surge team's own release when you ask.
+- **[Surge XT](https://surge-synthesizer.github.io/)**, also as VST3
+- **Dexed**, a synthesizer that can load sounds of the Yamaha DX7
+- **OB-Xf**, a synthesizer that sounds like the Oberheim OB-X
+- **Odin 2**, a synthesizer with many kinds of sounds
+
+For drums, such as EZdrummer or Superior Drummer, see [Drum plugins](/how-to/instrument-plugins/#drum-plugins).

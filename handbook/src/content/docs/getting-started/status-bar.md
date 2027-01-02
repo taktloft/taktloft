@@ -2,57 +2,47 @@
 # SPDX-FileCopyrightText: 2026 Taktloft contributors
 # SPDX-License-Identifier: CC-BY-4.0
 title: The status bar
-description: Tips for where you are at the bottom left, and where the cursor is or what you have selected at the bottom right.
+description: See tips and information about the cursor at the bottom of the window.
 sidebar:
   order: 10
 ---
 
-The bar at the bottom of the window tells you two things: at the left **what you can do here**,
-at the right **where you are**.
+The status bar is at the bottom of the window. On the left, it shows what you can do. On the right, it shows where you
+are.
 
 ## Tips
 
-Up to four keys or mouse gestures for the place you are in. The tip follows the mouse first: rest
-it on a fader, a knob, a track's name, a tab or an automation lane, for example, and the tip says
-what that control understands, such as a right-click to type a fader's value. Elsewhere it
-follows the keyboard focus (the mixer, the track overview and the track list, the drum grid, the
-Edit panel's buttons), and with the focus in the score, the cursor or the selection. In a text
-field or a drop-down list, where what you type goes into the field, there is no tip.
+The tips show keys and mouse actions for the place you are in. Point at something, such as a fader in the mixer, to see
+what you can do with it.
 
-The keys in the tips are yours: change a [shortcut](/getting-started/settings/#keyboard-shortcuts)
-and the tip shows the new one.
+If you change a [shortcut](/getting-started/settings/#keyboard-shortcuts), the tips show the new key.
 
-## Cursor and selection
+## Where the cursor is
 
-While there is a cursor, the right side shows:
-
-| Field | What it says |
+| Field | What it shows |
 |---|---|
-| Track | the track the cursor is in |
-| Bar | the bar's number and how many bars the song has |
-| Beat | the beat's place among the beats written in the bar |
-| String, Note or Drum | the string with its fret and sounding pitch; the pitch on a staff without tab; the drum |
-| Note value | the value of the beat, such as an eighth note, dotted or a rest |
-| Voice | the voice you write in |
-| Bar fill | how much of the bar is written, against its time signature (off at first) |
+| **Track** | The track |
+| **Bar** | The bar, and how many bars the song has |
+| **Beat** | The beat in the bar |
+| **String**, **Note** or **Drum** | The string with the fret and the pitch, the note, or the drum |
+| **Note value** | The length of the beat, such as an eighth note |
+| **Voice** | The [voice](/how-to/enter-tab/#voices) you write in (one of several parts that play at the same time) |
+| **Bar fill** | How much of the bar is filled. This field is off at first |
 
-With a selection, it shows **Selection** and then:
+## What you selected
 
-| Field | What it says |
+| Field | What it shows |
 |---|---|
-| Bars | how many bars, and which |
-| Beats, Notes, Tracks | how many of each |
-| Pitch range | the lowest and highest pitch |
-| Length | how long the selected music plays, each bar once, at the song's tempo |
+| **Bars** | How many bars, and which ones |
+| **Beats**, **Notes**, **Tracks** | How many of each |
+| **Pitch range** | The lowest and the highest note |
+| **Length** | How long the selection plays |
 
-When the bar has no room for every field, **+n** lists them all; <kbd>Esc</kbd> closes the list.
+If there is not enough room for all fields, click **+** and the number to see the others.
 
-Messages, such as the file you opened or the bar that is playing, show at the left of the tip.
+## Choose what you see
 
-## Choose what shows
+In the [settings](/getting-started/settings/), under **Status bar**, you can switch the tips and each field on or off.
 
-Under **Status bar** in the [settings](/getting-started/settings/), **Show tips** turns the tips
-off or on, and each field has its own checkbox.
-
-The [focus layout](/getting-started/panels/#the-focus-layout) and the
-[compact layout](/reference/window/#the-compact-layout) have no status bar.
+The [Focus layout](/getting-started/panels/#the-focus-layout) and the [compact
+layout](/reference/window/#the-compact-layout) have no status bar.

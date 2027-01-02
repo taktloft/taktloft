@@ -2,16 +2,22 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: How-to guides
-description: Step-by-step guides, one task per page.
+description: Step-by-step guides, one task on each page.
 ---
 
-Each guide here explains one task from start to finish.
+Each page shows how to do one thing, step by step.
+
+## Songs
 
 - [Open a song](/how-to/open-a-song/)
-- [Show only some tracks](/how-to/show-tracks/)
+- [Save and restore](/how-to/save-and-restore/)
+- [Work on several songs](/how-to/several-songs/)
+- [Print and export](/how-to/print-and-export/)
+- [Export audio](/how-to/export-audio/)
+
+## Write notes
+
 - [Enter tab with the keyboard](/how-to/enter-tab/)
-- [Add techniques](/how-to/techniques/)
-- [Strums and dynamics](/how-to/strums-and-dynamics/)
 - [Edit with the mouse](/how-to/edit-with-the-mouse/)
 - [Copy and paste](/how-to/copy-and-paste/)
 - [Paste special](/how-to/paste-special/)
@@ -19,34 +25,56 @@ Each guide here explains one task from start to finish.
 - [Enter drums](/how-to/enter-drums/)
 - [Copy and change drum patterns](/how-to/edit-drum-patterns/)
 - [Arrange the lanes of the drum grid](/how-to/drum-grid-lanes/)
-- [Edit bends](/how-to/edit-bends/)
-- [Chord diagrams](/how-to/chord-diagrams/)
-- [Page and style: paper, header and footer, spacing, fonts, notation switches](/how-to/stylesheet/)
-- [Lyrics](/how-to/lyrics/)
-- [Text above the notes and free time](/how-to/text-and-free-time/)
+- [Write piano pedal and fingering](/how-to/piano/)
+
+## Techniques and signs
+
+- [Add techniques](/how-to/techniques/)
+- [Write special guitar techniques](/how-to/guitar-techniques/)
+- [Write bends and whammy bar moves](/how-to/edit-bends/)
+- [Write grace notes](/how-to/grace-notes/)
+- [Strums and dynamics](/how-to/strums-and-dynamics/)
+- [Hold a note with a fermata](/how-to/fermatas/)
+- [Change the clef or write 8va](/how-to/clefs-and-octave-signs/)
+- [Write rhythm slashes](/how-to/slash-notation/)
+
+## Words and chords
+
+- [Write chord names and diagrams](/how-to/chord-diagrams/)
+- [Write lyrics](/how-to/lyrics/)
+- [Write text above the notes](/how-to/text-and-free-time/)
+
+## The form of a song
+
 - [Arrange sections](/how-to/arrange-sections/)
-- [Group tracks with buses and sends](/how-to/buses-and-sends/)
-- [Automation: volume, pan and tempo over time](/how-to/automation/)
-- [Swing and grooves](/how-to/swing-and-grooves/)
-- [Different meters per track (polymeter)](/how-to/polymeter/)
-- [Pickup bars](/how-to/pickup-bars/)
-- [Fermatas](/how-to/fermatas/)
-- [Clefs and octave signs](/how-to/clefs-and-octave-signs/)
-- [Slash notation](/how-to/slash-notation/)
-- [Rasgueado, golpe, pick scrape and other guitar techniques](/how-to/guitar-techniques/)
-- [Piano pedal and fingering](/how-to/piano/)
-- [Repeats, endings and jumps](/how-to/repeats-and-jumps/)
+- [Write repeats, endings and jumps](/how-to/repeats-and-jumps/)
+- [Start with a pickup bar](/how-to/pickup-bars/)
+- [Use a different meter for one track](/how-to/polymeter/)
+- [Add swing and grooves](/how-to/swing-and-grooves/)
+
+## Tracks and instruments
+
 - [Add a track](/how-to/add-a-track/)
+- [Show only some tracks](/how-to/show-tracks/)
 - [Change the instrument of a track](/how-to/change-the-instrument/)
-- [Change the strings and the tuning](/how-to/change-the-tuning/)
+- [Change the tuning](/how-to/change-the-tuning/)
+- [Enter notes on a fretboard, keyboard or drum kit](/how-to/instrument-view/)
+
+## Sound and mix
+
 - [Choose a sound for a track](/how-to/choose-a-sound/)
 - [Play an instrument plugin](/how-to/instrument-plugins/)
-- [Add effects and set the amp](/how-to/effect-plugins/)
-- [Humanize a track](/how-to/humanize/)
-- [Tune your instrument](/how-to/tune/)
-- [Practise a passage: speed, speed trainer, count-in, metronome](/how-to/practise/)
-- [Save and restore](/how-to/save-and-restore/)
-- [Print and export: paper, PDF, score and parts](/how-to/print-and-export/)
-- [Export audio](/how-to/export-audio/)
-- [Work on several songs](/how-to/several-songs/)
 - [Install free instruments](/how-to/install-free-instruments/)
+- [Add effects and set the amp](/how-to/effect-plugins/)
+- [Group tracks with buses and sends](/how-to/buses-and-sends/)
+- [Automation](/how-to/automation/)
+- [Make a track sound human](/how-to/humanize/)
+
+## Practise
+
+- [Practise a passage](/how-to/practise/)
+- [Tune your instrument](/how-to/tune/)
+
+## Look of the score
+
+- [Change how the score looks](/how-to/stylesheet/)

@@ -1,62 +1,55 @@
 ---
 # SPDX-FileCopyrightText: 2026 Taktloft contributors
 # SPDX-License-Identifier: CC-BY-4.0
-title: Piano pedal and fingering
-description: Write when the sustain pedal goes down and up, and which finger plays a note.
+title: Write piano pedal and fingering
+description: Write when to press the sustain pedal and which finger plays a note.
 ---
 
-Put the cursor on a beat and press <kbd>Shift</kbd>+<kbd>P</kbd> to press the sustain pedal there.
-<kbd>Alt</kbd>+<kbd>1</kbd> to <kbd>Alt</kbd>+<kbd>5</kbd> write the finger of a note. The Edit
-panel's **Note** tab has both under **Pedal** and **Fingering**.
-
-Every track has them except guitars, basses and drums.
+Both are on the **Note** tab of the **Edit** panel (<kbd>F2</kbd>), for all tracks except guitars, basses and drums.
 
 ## The sustain pedal
 
-A track has one pedal for all its staves. You can write a mark at a beat of either hand; it stands
-under the lowest staff.
+1. Put the cursor on the beat where the pedal goes down.
+2. Under **Pedal**, click **Press the pedal** (<kbd>Shift</kbd>+<kbd>P</kbd>). A line starts under the staff.
+3. Put the cursor on the beat where the pedal goes up and click **Lift the pedal**.
 
-| On the Note tab | What it means | On the score |
-|---|---|---|
-| **Press the pedal** | Down from this beat on | The line begins |
-| **Renew the pedal** | Up and down again, for a new harmony | A notch in the line |
-| **Lift the pedal** | Up from this beat on | The line ends |
+To lift the pedal for a moment when the chord changes, click **Renew the pedal** on that beat.
 
-<kbd>Shift</kbd>+<kbd>P</kbd> goes through what makes sense at the beat: where the pedal is up, it
-presses it; where it is down, it renews it, then lifts it. Once more takes the mark away.
+Notes ring on while the pedal is down. You hear this with all sounds, also with plugins (instruments you install
+yourself).
 
-**For several bars at once**, select them and press <kbd>Shift</kbd>+<kbd>P</kbd>: the pedal is held
-from the first beat to the end of the selection and renewed at every bar. Press it again to take
-all of that away. Inside a longer pedal, what follows the selection stays held. Where the harmony changes inside a bar, add **Renew the pedal** there.
+### Pedal for several bars
 
-What you play while the pedal is down rings on until it is renewed or lifted. You hear it with
-every sound of the track, plugins too: they get it as MIDI controller 64. The pedal also stays down
-over repeats and jumps, unless the bar the music goes to is written without it.
+Select the bars and press <kbd>Shift</kbd>+<kbd>P</kbd>. The pedal stays down and is renewed at each bar. To remove
+all of it, press the keys again.
 
-**Lines or *Ped.* and ✱:** choose **Piano pedal** under **Techniques** in
-[Page and style](/how-to/stylesheet/#notation). It changes how the song looks, not how it sounds.
+### With the key only
+
+<kbd>Shift</kbd>+<kbd>P</kbd> sets the mark that fits. If the pedal is up, it presses it. If the pedal is down, it
+first renews it, then lifts it. The next press removes the mark.
+
+### Show *Ped.* instead of lines
+
+Open [Page and style](/how-to/stylesheet/#notation) and change **Piano pedal** to **Ped. and ✱**.
 
 ## Fingering
 
-<kbd>Alt</kbd>+<kbd>1</kbd> is the thumb, <kbd>Alt</kbd>+<kbd>5</kbd> the little finger. The same
-key again removes the number.
+1. Put the cursor on a note.
+2. Press <kbd>Alt</kbd>+<kbd>1</kbd> for the thumb, up to <kbd>Alt</kbd>+<kbd>5</kbd> for the little finger. The
+   buttons are under **Fingering**.
 
-In a chord, type the fingers from the lowest note to the highest: <kbd>Alt</kbd>+<kbd>1</kbd>,
-<kbd>Alt</kbd>+<kbd>3</kbd>, <kbd>Alt</kbd>+<kbd>5</kbd> for a triad of the right hand. Each number
-goes to the lowest note that has none. When every note has one, the next number starts at the lowest
-note again.
+To remove the number, press the same keys again.
 
-The numbers stand above the notes, and below them in the lowest staff of a track with several. Two
-voices in a staff have theirs on the outside. Fingering changes nothing you hear.
+For a chord, type the fingers from the lowest note to the highest. For a triad with the right hand, press
+<kbd>Alt</kbd>+<kbd>1</kbd>, <kbd>Alt</kbd>+<kbd>3</kbd> and <kbd>Alt</kbd>+<kbd>5</kbd>.
 
-## In files of other programs
+## Files from other programs
 
-| | Pedal | Fingering |
+| Format | Pedal | Fingering |
 |---|---|---|
 | MusicXML | Opened and saved | Opened and saved |
-| MIDI | Opened and saved (controller 64) | A MIDI file has none |
+| MIDI | Opened and saved | Not in MIDI files |
 | MuseScore | Opened | Opened |
-| Guitar Pro | Left out when you save | Left out when you save |
+| Guitar Pro | Not saved | Not saved |
 
-Taktloft puts the marks of a file on the nearest beat. A pedal that comes up again before another
-beat is nearer leaves no mark. A message tells you when something had to be left out.
+If something is left out, a message tells you.
